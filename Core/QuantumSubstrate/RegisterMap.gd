@@ -46,6 +46,15 @@ var _all_coords: Dictionary = {}
 ## }
 var axes: Dictionary = {}
 
+## Session identities for observations. Their indices can change when an earlier axis is removed.
+static var _next_uid: int = 1
+var _uids: Dictionary = {}
+
+
+func register_uid(qubit_index: int) -> int:
+	return int(_uids.get(qubit_index, -1))
+
+
 ## Number of qubits registered
 var num_qubits: int = 0
 var _verbose: bool = OS.get_environment("REGISTERMAP_VERBOSE") == "1"
@@ -55,6 +64,7 @@ func clear() -> void:
 	coordinates.clear()
 	_all_coords.clear()
 	axes.clear()
+	_uids.clear()
 	num_qubits = 0
 
 
@@ -73,7 +83,11 @@ func register_axis(qubit_index: int, north_emoji: String, south_emoji: String) -
 	assert(north_emoji != south_emoji,
 		"Qubit %d: poles must differ! Got '%s' for both" % [qubit_index, north_emoji])
 
-	axes[qubit_index] = {"north": north_emoji, "south": south_emoji}
+	var labels := {"north": north_emoji, "south": south_emoji}
+	if axes.get(qubit_index) != labels:
+		_uids[qubit_index] = _next_uid
+		_next_uid += 1
+	axes[qubit_index] = labels
 	num_qubits = max(num_qubits, qubit_index + 1)
 	_rebuild_lookups()
 
@@ -88,11 +102,15 @@ func remove_qubit(qubit_index: int) -> bool:
 	if not axes.has(qubit_index):
 		return false
 	var new_axes: Dictionary = {}
+	var new_uids: Dictionary = {}
 	for q in axes.keys():
 		if q == qubit_index:
 			continue
-		new_axes[q - 1 if q > qubit_index else q] = axes[q]
+		var index: int = q - 1 if q > qubit_index else q
+		new_axes[index] = axes[q]
+		new_uids[index] = _uids.get(q, -1)
 	axes = new_axes
+	_uids = new_uids
 	num_qubits = max(num_qubits - 1, 0)
 	_rebuild_lookups()
 	return true
