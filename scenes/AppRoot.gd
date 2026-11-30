@@ -180,6 +180,10 @@ func get_player_shell() -> Node:
 
 
 func _maybe_auto_start() -> void:
+	if RuntimeEnv.is_headless() and "--playtest-demos" in OS.get_cmdline_user_args():
+		var acceptance = load("res://Core/Boot/DemosKeyboardAcceptance.gd").new()
+		await acceptance.run(self)
+		return
 	var request = _peek_pending_boot_request()
 	var should_start := RuntimeEnv.is_headless() or bool(request.get("_pending", false)) or RuntimeEnv.autostart()
 	if should_start:
