@@ -112,6 +112,7 @@ var _field_blocked := ""
 var _sv: SubViewport
 var _world: Node3D
 var _pivot: Node3D
+const PIVOT_BASE := Vector3(0, -0.45, 0)
 var _lights: MultiMeshInstance3D = null   # ONE batched draw for every register's phi light
 var _cam: Camera3D
 var _bubbles: Array = []            # {reg, mesh, ring, sprite, dot, mat, rmat, pos, grid_pos}
@@ -146,6 +147,8 @@ var _dragging := false
 # plane) .. 1.5 (1.5x farther). _update_camera_framing reads _cam.position, so
 # the pan offsets and unproject_position-based picking stay exact after a zoom.
 const CAM_BASE_POS := Vector3(0, 1.5, 7.1)
+const CAM_BASE := CAM_BASE_POS   # orbit-centroid code/tests: the unzoomed framing
+var _orbit_anchor := Vector3.ZERO  # pivot/camera offset (lone register's north pole)
 const CAM_LOOK_AT := Vector3(0, -0.45, 0)
 const CAM_DIST_MIN := 0.5
 const CAM_DIST_MAX := 1.5
@@ -231,7 +234,7 @@ func _ready() -> void:
 	# the light rig that used to sit here was dead weight)
 
 	_pivot = Node3D.new()
-	_pivot.position = Vector3(0, -0.45, 0)   # sit the field below the top HUD chrome
+	_pivot.position = PIVOT_BASE   # sit the field below the top HUD chrome
 	_world.add_child(_pivot)
 	_build_phi_lights()
 
@@ -535,7 +538,7 @@ func _update_camera_framing() -> void:
 			# balance, not a bug fix. Zero it out if it overshoots on review.
 			pc.y = (band.x + band.y) * 0.5 + CENTER_BIAS_DOWN_PX
 	var vc: Vector2 = size * 0.5
-	var dist := _cam.position.length()   # camera → pivot origin
+	var dist := (_cam.position - _pivot.position).length()   # camera → pivot origin
 	var world_per_px := 2.0 * dist * tan(deg_to_rad(_cam.fov * 0.5)) / size.y
 	# camera pans opposite to where the subject should appear: play-centre right of the
 	# window centre → camera left; play-centre BELOW (screen y grows down) → camera up.
@@ -691,23 +694,30 @@ func _rebuild(biome) -> void:
 		var p := _layout_pos(i, n)
 		raw.append(p)
 		centroid += p
-	# A single point's centroid IS that point, so subtracting it below always
-	# collapsed n=1 back to Vector3.ZERO regardless of what _layout_pos gave
-	# it -- the centering step only makes sense once there's more than one
-	# point to center. This is what actually erased the n==1 fix above: the
-	# real, first-explorable register (TheDemos's fresh-boot starter) landed
-	# at the pivot origin, projected to a degenerate near-corner screen
-	# point, and no tap could ever hit it. Mouse-only campaign, 2026-08-05.
-	if n > 1:
-		centroid /= float(n)
-	else:
-		centroid = Vector3.ZERO
+	# Orbit pivot = centroid of what is rendered. For n>1 the cloud is shifted onto the
+	# base pivot (local = raw - centroid). A lone register keeps its camera-facing
+	# "north pole" WORLD position (the 2026-08-05 tappability fix) but is now carried by
+	# moving the pivot (and the camera with it, so framing is unchanged) up to it, so its
+	# local position is ZERO and an orbit drag spins it in place.
+	centroid /= float(maxi(n, 1))
+	var anchor := centroid if n == 1 else Vector3.ZERO
+	_set_orbit_anchor(anchor)
 	for i in range(n):
 		var pos: Vector3 = raw[i] - centroid
 		var axis = vc.get_axis(i)
 		var north_e := str(axis.get("north", "")) if typeof(axis) == TYPE_DICTIONARY else ""
 		var south_e := str(axis.get("south", "")) if typeof(axis) == TYPE_DICTIONARY else ""
 		_spawn(i, pos, north_e, south_e, reg_gpos.get(i, Vector2i(i, 0)))
+
+
+## Move the orbit pivot (and the camera, rigidly) to `anchor`, an offset from the base
+## framing. The camera keeps its orientation and distance, so framing/picking math holds.
+func _set_orbit_anchor(anchor: Vector3) -> void:
+	if _pivot == null or _cam == null:
+		return
+	_pivot.position = PIVOT_BASE + anchor
+	_orbit_anchor = anchor
+	_cam.position = CAM_BASE_POS * _cam_dist_scale + anchor
 
 
 ## register index -> grid position, via the SAME slot->qubit authority the 2D renderer
@@ -1975,8 +1985,8 @@ func zoom_by(factor: float) -> float:
 	if factor <= 0.0 or _cam == null:
 		return _cam_dist_scale
 	_cam_dist_scale = clampf(_cam_dist_scale / factor, CAM_DIST_MIN, CAM_DIST_MAX)
-	_cam.position = CAM_BASE_POS * _cam_dist_scale
-	_cam.look_at(CAM_LOOK_AT, Vector3.UP)
+	_cam.position = CAM_BASE_POS * _cam_dist_scale + _orbit_anchor
+	_cam.look_at(CAM_LOOK_AT + _orbit_anchor, Vector3.UP)
 	_update_camera_framing()
 	return _cam_dist_scale
 
