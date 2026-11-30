@@ -1,81 +1,223 @@
-# Tests that already failed before the guidance work landed (see tests/conftest.py).
-# They run as non-strict xfail. A test NOT listed here that fails is a new break.
-# When one of these starts passing it shows as XPASS: delete its line.
-# Never add a line for a test that passed before.
-# Snapshot: 2026-10-24, SW_SKIP_LONG=1, Linux, Godot 4.5.stable.
+# Known failures audited on 2026-11-29 with SW_SKIP_LONG=1, Linux, Godot 4.6.2.stable.
+# These tests run as non-strict xfail (see tests/conftest.py).
+# Delete entries that XPASS or are no longer collected.
+# Failures outside this list fail the suite. Never add an entry for a new failure.
+
+# Arc row classification no longer uses the asserted live_tutorial expression.
 tests/test_arc_grammar_and_knot_honesty.py::test_accepted_arc_is_now_not_open
+
+# The berry fast-forward check depends on the old Ace F handler layout.
 tests/test_arc_grammar_and_knot_honesty.py::test_ace_f_fast_fwd_when_berry_tracked
+
+# PlayerShell and RuntimeMount compute their own toast offsets.
 tests/test_arc_grammar_and_knot_honesty.py::test_hint_toast_stays_on_screen
+
+# X toggles Playthrough and Y explicitly selects Arc.
 tests/test_arc_grammar_and_knot_honesty.py::test_keyboard_x_lands_arc
+
+# Accepting a knot no longer uses the old biome_loops_linked special case.
 tests/test_arc_grammar_and_knot_honesty.py::test_knot_accept_is_not_a_handshake
+
+# The save check depends on the old knot reoffer branch.
 tests/test_arc_grammar_and_knot_honesty.py::test_knot_save_reoffers_when_lifts_still_open
+
+# S³ closure is checked by separate predicates from mutual winding.
 tests/test_arc_grammar_and_knot_honesty.py::test_loops_linked_needs_closed_lifts
+
+# Reap preview reads the loaded economy configuration directly.
 tests/test_arc_grammar_and_knot_honesty.py::test_reap_cost_quiet_before_economy
+
+# Arc offer priority no longer uses the old post-tutorial helper.
 tests/test_arc_grammar_and_knot_honesty.py::test_unsigned_arc_now_prefers_later_act
+
+# Captain charts a biome directly without the proposed discovery submenu.
 tests/test_discover_biome_confirm.py::test_add_biome_opens_a_pick_submenu
+
+# Captain charting names the story door's destination directly.
 tests/test_discover_biome_confirm.py::test_banner_and_chip_name_the_fish
+
+# The proposed confirm flow's separate plant price is absent.
 tests/test_discover_biome_confirm.py::test_claim_biome_is_the_plant_price
+
+# The network view lacks forecast links to unexplored biomes.
 tests/test_discover_biome_confirm.py::test_n_network_shows_fog_links_to_unexplored
+
+# The proposed discovery flow lacks a frozen peek candidate.
 tests/test_discover_biome_confirm.py::test_peek_freezes_the_named_land_until_confirm
+
+# Forecasts lack the proposed expandable candidate pool.
 tests/test_discover_biome_confirm.py::test_pressured_story_land_enters_a_pool_that_omitted_it
+
+# Woodlot now directs players to Captain R Chart Woodlot.
 tests/test_discover_biome_confirm.py::test_woodlot_door_names_timber_country_and_completes_on_load
+
+# The Woodlot cue no longer routes through the old Add Biome helper.
 tests/test_discover_biome_confirm.py::test_woodlot_off_rail_mills_captain_add_biome
+
+# Disabled chips clear the displayed cost.
 tests/test_druid_chip_costs.py::test_disabled_chips_keep_their_price_badge
+
+# The multi-Druid path bypasses the single-action cost preflight.
 tests/test_druid_chip_costs.py::test_multi_druid_batch_charges_the_board
+
+# Druid E no longer uses the asserted Shift or batch routing branch.
 tests/test_druid_chip_costs.py::test_multi_e_superpose_batches_and_applies_now
+
+# The multi-Druid path does not record the expected Hadamard projection event.
 tests/test_druid_chip_costs.py::test_multi_superpose_records_hadamard
+
+# The two-qubit gate path lacks the proposed entanglement graph bookkeeping.
 tests/test_harvest_balloons.py::test_bell_2q_writes_entanglement_graph
+
+# Bell collapse lacks the proposed weave-partner lookup for harvests.
 tests/test_harvest_balloons.py::test_bell_collapse_counts_weave_partners
+
+# The entanglement lesson records Bell without requiring bell_collapse.
 tests/test_harvest_balloons.py::test_bell_lesson_is_weave_then_strike_one
+
+# The proposed partner harvest stamping helper is absent.
 tests/test_harvest_balloons.py::test_bell_partner_stamp_uses_biome_row_not_demos
+
+# The tutorial cue lacks the proposed post-weave Ace handoff.
 tests/test_harvest_balloons.py::test_entanglement_walk_stays_on_ace_after_weave
+
+# Gather lacks the proposed focused-plot balloon cash-out path.
 tests/test_harvest_balloons.py::test_gather_cashes_focused_plot_only
+
+# Gather can still release the terminal.
 tests/test_harvest_balloons.py::test_gather_does_not_collapse_or_blank
+
+# Gather lacks the proposed per-emoji balloon credit payload.
 tests/test_harvest_balloons.py::test_gather_flier_splits_credits_by_emoji
+
+# Gather lacks the proposed unstruck-plot balloon guard.
 tests/test_harvest_balloons.py::test_gather_refuses_unstruck_plots
+
+# Operator Bell lacks the proposed persistent gate stamp.
 tests/test_harvest_balloons.py::test_operator_bell_leaves_a_visible_mark
+
+# Reap lacks the proposed harvest-season cue in this tutorial branch.
 tests/test_harvest_balloons.py::test_reap_mills_explore_every_qubit_then_harvests_all_bound
+
+# Terminals lack the proposed harvest balloon state.
 tests/test_harvest_balloons.py::test_strike_hangs_a_harvest_balloon
+
+# Terminals lack the proposed sleep and stacked harvest balloon behavior.
 tests/test_harvest_balloons.py::test_strike_sleeps_plot_frfr_stacks_q_takes_pile
+
+# The Gear bench check depends on the old Pack Lords offer branch.
 tests/test_hive_testing_stack.py::test_gear_bench_does_not_accept_pack_lords
+
+# The Market body no longer uses the old mill seating guard.
 tests/test_hive_testing_stack.py::test_market_body_does_not_name_arc_while_mill_seated
+
+# The mill wake cue no longer uses the old plant ask branch.
 tests/test_hive_testing_stack.py::test_mill_wakes_is_not_plant_ask_once_mill_seated
+
+# The walk cue lacks the asserted seated-millwright precedence path.
 tests/test_hive_testing_stack.py::test_millwright_outranks_leftover_plant_ask_when_seated
+
+# The walk cue lacks the old mill seating helper ahead of Arc routing.
 tests/test_hive_testing_stack.py::test_millwright_seated_outranks_empty_arc
+
+# The room cue no longer has the old post-delivery Refresh branch.
 tests/test_hive_testing_stack.py::test_refresh_after_deliver_beats_leftover_accept_in_room_cue
+
+# The mill shortfall cue no longer has the old Refresh rabbit plot branch.
 tests/test_hive_testing_stack.py::test_refresh_shortfall_mills_rabbit_plot
+
+# The sensor guide no longer advertises the old Q Refresh wording.
 tests/test_hive_testing_stack.py::test_sensor_laws_advertise_q_refresh_and_act0_tap_lamb
+
+# Learning a word lacks the proposed helper for seating it at home.
 tests/test_mill_plant_honesty.py::test_first_learn_seats_the_word_in_demos
+
+# The hammer cue check depends on the removed emoji need helper.
 tests/test_mill_plant_honesty.py::test_hammer_need_mills_icon_not_captain
+
+# Icon Q uses different resolver methods from the expected resolve_q.
 tests/test_mill_plant_honesty.py::test_icon_q_trim_disabled_when_wolf_short
+
+# The mill intro voice classifier no longer checks the old atom_in_biome predicate.
 tests/test_mill_plant_honesty.py::test_intro_voice_treats_mill_union_as_plant
+
+# Market delivery no longer uses the old exercise_immediate call.
 tests/test_mill_plant_honesty.py::test_market_delivery_does_not_pay_unadvertised_born_pole
+
+# New Voices can complete without the asserted hammer-specific injection predicate.
 tests/test_mill_plant_honesty.py::test_new_voices_requires_mill_hammer_in_village
+
+# The Icon injection picker lacks the proposed prefer_atom override.
 tests/test_mill_plant_honesty.py::test_picker_pins_quest_atom_to_q
+
+# The walk cue lacks the old unsigned New Voices priority helper.
 tests/test_mill_plant_honesty.py::test_unsigned_new_voices_beats_cull_walk
+
+# The walk cue checks the Icon submenu before the planting resource shortfall.
 tests/test_mill_plant_honesty.py::test_walk_names_hammer_cost_before_q_plant
+
+# Field3D does not check for qubit count growth in its refresh path.
 tests/test_plant_shows_and_opens_board.py::test_field3d_rebuilds_when_qubit_count_grows
+
+# The force graph only lazy-seeds when empty and does not detect lagging bubbles.
 tests/test_plant_shows_and_opens_board.py::test_force_graph_seeds_when_registers_outrun_bubbles
+
+# MarketLattice lacks the proposed planted-word offer helper.
 tests/test_plant_shows_and_opens_board.py::test_planted_word_opens_that_faction_board
-tests/test_save_load_adversarial.py::test_demos_normal_is_the_packed_new_game
+
+# Act 0 derives its step from quest progression.
 tests/test_save_load_adversarial.py::test_packed_new_game_is_act0_until_tutorial_seen
+
+# The Windows reset helper leaves legacy backup folders.
 tests/test_save_load_adversarial.py::test_reset_bat_wipes_backup_folders
+
+# Packed scenario loading does not bypass the resource cache as asserted.
 tests/test_save_load_adversarial.py::test_scenario_load_ignores_resource_cache
+
+# Welcome routing lacks the proposed close-generation guard.
 tests/test_save_load_adversarial.py::test_welcome_ghost_pop_does_not_onboard
+
+# Save wiping leaves backups and nested directories.
 tests/test_save_load_adversarial.py::test_wipe_play_state_kills_backups_and_nested_dirs
+
+# The Z New path no longer requests the asserted wipe-first restart.
 tests/test_save_load_adversarial.py::test_z_new_wipes_title_f_does_not
+
+# Granary recipe selection now reaches loop_remembers first.
 tests/test_spine_recipe.py::test_gold_off_spine_catches_icon_on_granary
+
+# The mill_wakes hint advertises C outside the compiled recipe keys.
 tests/test_spine_recipe.py::test_hint_keys_subset_of_recipe
+
+# The live recipe now selects first_breath in the asserted New Voices setup.
 tests/test_spine_recipe.py::test_live_recipe_pair_missing_outranks_children
-tests/test_spine_recipe.py::test_mermaid_names_the_village_band
+
+# The quest schema no longer has the asserted nullable authored clock fields.
 tests/test_spine_recipe.py::test_quest_schema_and_manager_read_authored_clocks
-tests/test_spine_recipe.py::test_targets_parse_matches_gloss_kinds
+
+# The tutorial no longer has the expected authored auto-advance values.
 tests/test_spine_recipe.py::test_tutorial_clocks_are_authored
+
+# Village-to-Mill recipes no longer classify the asserted steps as expected.
 tests/test_spine_recipe.py::test_village_to_mill_kinds
+
+# The walk and dock cues no longer share the asserted SurfaceRooms lookup.
 tests/test_surface_rooms.py::test_walk_cues_and_dock_share_one_table
+
+# Contracts is signed and requires manual acceptance after Core Loop.
 tests/test_title_boot_path.py::test_title_menu_restart_path_reaches_arc_handover
+
+# Ace Strike no longer advertises the expected Mass Strike binding.
 tests/test_verb_grammar.py::test_ace_q_shift_is_mass_gather_not_reap
+
+# Multi-select no longer emits the old Shift+F mass-explore toast.
 tests/test_verb_grammar.py::test_multi_click_arms_batch_and_toasts_shift_f
+
+# Action chips can still include a shift_hint.
 tests/test_verb_grammar.py::test_qerf_swaps_instead_of_cramming
+
+# Reap no longer uses the old dedicated _ReapButton.
 tests/test_verb_grammar.py::test_reap_is_the_season_button
+
+# Progression no longer maps Ace Shift+F to the asserted unlock step.
 tests/test_verb_grammar.py::test_unlock_keys_match_the_grammar
