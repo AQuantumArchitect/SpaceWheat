@@ -19,12 +19,9 @@ why):
   village_stirs:accepted   accepted on the Arc tab
   millwright:+N       kept Millwright deliveries via the Village board's market
   village_stirs:ready  access ≥ 0.06 — the teaching's bar fills
-  village_stirs:claimed claimed on Commitments (teaches 💨/🔨)
+  village_stirs:claimed claimed on Charge (teaches 💨/🔨)
   first_breath … new_voices   the Icon hat: berry ritual, then plant a known word
-  woodlot_door + spring_door  Captain [7] R (Add Biome) until both biomes stand
-  woodlot_contact, lumber_flows   kept Millwright deliveries (standing ladder)
-  spring_contact, spring_connects kept Hearth Keepers deliveries
-  forest_evolving     the forest's third berry; ends at forest_listener offered
+  forest_listener     follow the visible country and forest objectives until the offer opens
 Gathering spends 🧺; when the baskets run dry the drive keeps the Hearth
 Keepers' standing 👥→🧺 Village trade (the spec's rescue), as a player would.
 
@@ -38,6 +35,8 @@ import re
 import sys
 import time
 from pathlib import Path
+
+from banner_follow import parse_keys
 
 _RUNNER_ROOT = Path(__file__).resolve().parents[1] / "\U0001F39B️"  # 🍄/🎛️
 SEL_KEYS = ["g", "h", "j", "k", "l", ";"]
@@ -86,8 +85,8 @@ class HonestDrive:
         r = self.t("resource_snapshot").get("resources", {})
         return (r.get("resources", r) or {})
 
-    def lines(self):
-        return [str(x.get("text", "")).strip() for x in (self.t("overlay_text").get("lines", []) or [])]
+    def lines(self, **scope):
+        return [str(x.get("text", "")).strip() for x in (self.t("overlay_text", **scope).get("lines", []) or [])]
 
     def biome_key(self, name):
         for s in self.t("biome_slots").get("slots", []):
@@ -104,15 +103,6 @@ class HonestDrive:
         self.report["stopped_at"] = stage
         self.report["why"] = why
         return self.report
-
-    def step_live(self, teach):
-        for q in self.offers():
-            if str(q.get("tutorial_teaches", "")) == teach:
-                return "offer", q
-        for q in self.actives():
-            if str(q.get("tutorial_teaches", "")) == teach:
-                return "active", q
-        return "", {}
 
     def past(self, teach):
         idx = ACT0.index(teach)
@@ -147,9 +137,9 @@ class HonestDrive:
                 rows[cur].append(s)
         return rows
 
-    def accept_on_arc(self, snippet):
+    def sign_or_claim_story(self, snippet, tab):
         self.press("x", settle=6)
-        self.press("i", settle=6)
+        self.press(tab, settle=6)
         row = self.row_key_for(snippet)
         if row is None:
             self.press("escape", settle=6)
@@ -213,77 +203,28 @@ class HonestDrive:
         return float(self.wallet().get(resource, 0)) >= quantity
 
     # ---- act 0 ------------------------------------------------------------
-    def run_auto(self, teach, drive, rounds=12):
-        where, _q = self.step_live(teach)
-        if where == "":
-            return self.past(teach)
-        for rnd in range(rounds):
-            drive(rnd)
-            if self.step_live(teach)[0] == "":
-                return True
-        return False
+    def follow_objective(self, complete, timeout=150):
+        """Re-read the visible objective after each key, like a keyboard player."""
+        deadline = time.monotonic() + timeout
+        banner = ""
+        while time.monotonic() < deadline:
+            if complete():
+                return None
+            banner = next((line for line in self.lines(under="BannerLines") if line), "")
+            keys = parse_keys(banner)
+            if keys:
+                key, shift = keys[0]
+                self.press(key, shift=shift, settle=12)
+            else:
+                self.wait(0.5)
+        return "objective did not advance; last banner: " + (banner or "empty")
 
     def act0(self):
-        dk, fk = self.biome_key("TheDemos"), self.biome_key("StarterForest")
-
-        def d0(_r):
-            self.strike_gather(dk, "g")
-        if not self.run_auto("core_loop", d0):
-            return "core_loop never advanced"
-        self.reached("act0:core_loop")
-
-        where, q = self.step_live("contracts")
-        if where != "active":
-            return "contracts step not auto-accepted (%s)" % where
-        for rnd in range(12):
-            if float(self.wallet().get("🌾", 0)) < 2:
-                self.strike_gather(dk, SEL_KEYS[rnd % 6])
-            else:
-                self.claim_on_commitments(int(q.get("id", -1)))
-            if self.step_live("contracts")[0] == "":
-                break
-        else:
-            return "contracts never delivered on Commitments"
-        self.reached("act0:contracts")
-
-        if not self.run_auto("wayfinding", lambda _r: self.press(fk, settle=10)):
-            return "wayfinding never advanced"
-        self.reached("act0:wayfinding")
-
-        def d3(rnd):
-            self.press(fk, settle=8)
-            self.press("0", settle=4)
-            self.press(SEL_KEYS[rnd % 6], settle=4)
-            self.press("e", settle=8)
-        if not self.run_auto("superposition", d3):
-            return "superposition never advanced"
-        self.reached("act0:superposition")
-        if "loom_opens" not in self.flags():
-            return "loom_opens did not fire — Operator hat stays locked"
-
-        def d4(_r):
-            self.press(fk, settle=8)
-            self.press("9", settle=4)
-            if self.t("instrument_state").get("checked_plots"):
-                self.t("press_key", keycode=39, settle_frames=6)  # ' = bulk clear
-            self.press("g", settle=6, shift=True)
-            self.press("h", settle=6, shift=True)
-            self.press("r", settle=10)
-            self.press("q", settle=12)
-            self.wait(1.0)
-        if not self.run_auto("entanglement", d4, rounds=8):
-            return "entanglement never advanced"
-        self.reached("act0:entanglement")
-
-        def d5(rnd):
-            self.press(dk, settle=8)
-            self.press("8", settle=4)
-            self.press(SEL_KEYS[rnd % 6], settle=4)
-            self.press("f", settle=8)
-            self.press("f", settle=12, shift=True)
-        if not self.run_auto("reap_season", d5):
-            return "reap_season never advanced (wallet %s)" % json.dumps(self.wallet(), ensure_ascii=False)
-        self.reached("act0:reap_season")
+        for teach in ACT0:
+            why = self.follow_objective(lambda: self.past(teach))
+            if why:
+                return why
+            self.reached("act0:" + teach)
         return None
 
     # ---- act 1 ------------------------------------------------------------
@@ -311,6 +252,9 @@ class HonestDrive:
         body = str(q.get("body", "")).strip()
         return name or body[:24]
 
+    def story_title(self, q):
+        return str(q.get("body", "")).split(" — ")[0].strip() or self.snippet(q)
+
     def accept_beat(self, fid):
         """Accept fid's offer on the Arc tab: select the row titled with the
         beat's name, press R. If R signs a DIFFERENT offer than the row shown
@@ -322,10 +266,8 @@ class HonestDrive:
             if not q:
                 return True
             before = {str(o.get("source_flag", "")) for o in self.offers()}
-            body = str(q.get("body", ""))
-            # The Arc row title is the beat's name — the body's lead before " — ".
-            title = body.split(" — ")[0].strip() or self.snippet(q)
-            self.accept_on_arc(title)
+            title = self.story_title(q)
+            self.sign_or_claim_story(title, "y")  # Arc
             after = {str(o.get("source_flag", "")) for o in self.offers()}
             if fid not in after:
                 return True
@@ -425,160 +367,28 @@ class HonestDrive:
             return self.stop("village_stirs:ready", "bar not full after %d deliveries (progress %.2f)"
                              % (self.report["deliveries"], float(q.get("progress", 0) or 0)))
         self.reached("village_stirs:ready")
-        if not self.claim_on_commitments(int(q.get("id", -1))) or self.active_for("village_stirs"):
-            return self.stop("village_stirs:claimed", "claim on Commitments did not land")
+        if not self.sign_or_claim_story(self.story_title(q), "u") or self.active_for("village_stirs"):
+            return self.stop("village_stirs:claimed", "claim on Charge did not land")
         self.reached("village_stirs:claimed")
         if not self.wait_flag("first_breath"):
             return self.stop("first_breath", "did not open after the mill teaching was claimed")
         self.reached("first_breath:offered")
         return None
 
-    # ---- act 1 (the first taste) and act 2's doors -------------------------
-    def berry_ritual(self, biome, target, rounds=14):
-        """Icon hat: F tracks each plot, the clock runs fast, R incorporates
-        every ripe loop — until the biome has consumed `target` berries."""
-        self.press(self.biome_key(biome), settle=10)
-        self.press("5", settle=6)
-        for _ in range(5):
-            self.press("=", settle=4)  # clock to max
-        for _ in range(rounds):
-            bs = self.t("berry_state", biome=biome)
-            if int(bs.get("consumed_count", 0)) >= target:
-                return True
-            for i, q in enumerate((bs.get("qubits", []) or [])[:6]):
-                if q.get("ripe"):
-                    self.press(SEL_KEYS[i], settle=4)
-                    self.press("r", settle=8)
-                elif not q.get("tracked"):
-                    self.press(SEL_KEYS[i], settle=4)
-                    self.press("f", settle=4)
-            self.wait(3.0)
-        return int(self.t("berry_state", biome=biome).get("consumed_count", 0)) >= target
-
+    # ---- the Village and country doors -----------------------------------
     def done(self, fid):
-        """Fired, and its door no longer open (claimed — nothing left on the board)."""
+        """Fired, and the player has resolved its open offer."""
         return fid in self.flags() and not self.offer_for(fid) and not self.active_for(fid)
 
-    def take_beat(self, fid, work, label=None):
-        label = label or fid
-        if not self.wait_flag(fid):
-            return self.stop(label, "never opened")
-        if self.offer_for(fid) and not self.accept_beat(fid):
-            return self.stop(label + ":accepted", "Arc tab row not found / R did not accept")
-        why = work() if work else None
-        if why:
-            return self.stop(label, why)
-        for _ in range(6):
-            q = self.active_for(fid)
-            if not q:
-                break
-            if q.get("status") == "ready":
-                self.claim_on_commitments(int(q.get("id", -1)))
-            self.wait(0.5)
-        if not self.done(fid):
-            q = self.active_for(fid)
-            return self.stop(label + ":claimed", "still open (status %s, progress %.2f)" % (
-                q.get("status"), float(q.get("progress", 0) or 0)))
-        self.reached(label + ":claimed")
-        return None
-
-    def inject_known_word(self):
-        if not self.gather("🌱", 5, biome_names=("StarterForest",)):
-            return "could not gather 🌱×5 for the inject"
-        vk = self.biome_key("Village")
-        self.press(vk, settle=10)
-        self.press("5", settle=6)
-        empty = [p["key"] for p in self.t("plot_glance").get("plots", [])
-                 if p.get("biome") == "Village" and p.get("empty")]
-        if not empty:
-            return "no empty Village plot to plant a word in"
-        self.press(empty[0].lower(), settle=6)
-        self.press("r", settle=10)   # Add Icon → word picker
-        self.press("e", settle=12)   # 🌾/👥 — the word every Demos player knows
-        return None
-
-    def chart_story_biomes(self, wanted, tries=5):
-        """Captain [7] R (Add Biome) — the discovery draw leans on open doors."""
-        for _ in range(tries):
-            have = {s.get("biome") for s in self.t("biome_slots").get("slots", [])}
-            if all(b in have for b in wanted):
-                return None
-            if not self.gather("🦅", 22, biome_names=("StarterForest",), rounds=30):
-                return "could not gather 🦅×21 to chart (wallet %s)" % json.dumps(self.wallet(), ensure_ascii=False)
-            self.press("7", settle=6)
-            self.press("r", settle=30)
-        have = {s.get("biome") for s in self.t("biome_slots").get("slots", [])}
-        missing = [b for b in wanted if b not in have]
-        return ("still missing %s after %d draws" % (missing, tries)) if missing else None
-
     def act2_doors(self):
-        if self.take_beat("first_breath", lambda: None if self.berry_ritual("StarterForest", 1)
-                          else "no berry ripened in StarterForest"):
-            return self.report
-        if self.take_beat("spiral_breaks", lambda: None if self.berry_ritual("StarterForest", 2)
-                          else "second berry never ripened"):
-            return self.report
-        if self.take_beat("new_voices", self.inject_known_word):
-            return self.report
-        # Both doors open together; accept both, then chart until both biomes stand.
-        for fid in ("woodlot_door", "spring_door"):
-            if not self.wait_flag(fid):
-                return self.stop(fid, "never opened after new_voices")
-            if self.offer_for(fid) and not self.accept_beat(fid):
-                return self.stop(fid + ":accepted", "Arc tab row not found")
-        why = self.chart_story_biomes(["Woodlot", "FreshwaterSpring"])
+        for fid in ("first_breath", "spiral_breaks", "new_voices"):
+            why = self.follow_objective(lambda: self.done(fid))
+            if why:
+                return self.stop(fid, why)
+            self.reached(fid + ":claimed")
+        why = self.follow_objective(lambda: "forest_listener" in self.flags(), timeout=480)
         if why:
-            return self.stop("woodlot_door+spring_door", why)
-        for fid in ("woodlot_door", "spring_door"):
-            if self.take_beat(fid, None):
-                return self.report
-        for fid in ("woodlot_contact", "spring_contact"):
-            if not self.wait_flag(fid):
-                return self.stop(fid, "never opened after its door")
-            self.reached(fid + ":offered")
-        # The standing ladder: each gate is a few kept deliveries on the Village board.
-        def deliveries(fid, faction, cap=5):
-            def work():
-                for _ in range(cap):
-                    q = self.active_for(fid)
-                    if not q or q.get("status") == "ready":
-                        return None
-                    why = self.millwright_delivery(faction)
-                    if why:
-                        return why
-                    self.reached("%s:+%d" % ("millwright" if faction.startswith("Mill") else "hearth",
-                                             self.report["deliveries"]))
-                    self.wait(0.5)
-                return None
-            return work
-        if self.take_beat("woodlot_contact", deliveries("woodlot_contact", "Millwright's Union")):
-            return self.report
-        for fid in ("lumber_flows",):
-            if not self.wait_flag(fid):
-                return self.stop(fid, "never opened after woodlot_contact")
-            self.reached(fid + ":offered")
-        if self.take_beat("lumber_flows", deliveries("lumber_flows", "Millwright's Union")):
-            return self.report
-        if not self.wait_flag("woodlot_wakes"):
-            return self.stop("woodlot_wakes", "never opened after lumber_flows")
-        self.reached("woodlot_wakes:offered")
-        if self.take_beat("spring_contact", deliveries("spring_contact", "Hearth Keepers")):
-            return self.report
-        if not self.wait_flag("spring_connects"):
-            return self.stop("spring_connects", "never opened after spring_contact")
-        self.reached("spring_connects:offered")
-        # spring_connects: Hearth Keepers trust 0.65, teaches 💧/🌊.
-        if self.take_beat("spring_connects", deliveries("spring_connects", "Hearth Keepers", cap=8)):
-            return self.report
-        # Act 3 opens on lumber_flows ∧ spring_connects: the forest chapter.
-        if not self.wait_flag("forest_evolving"):
-            return self.stop("forest_evolving", "never opened after lumber_flows and spring_connects")
-        self.reached("forest_evolving:offered")
-        if self.take_beat("forest_evolving", lambda: None if self.berry_ritual("StarterForest", 3)
-                          else "third forest berry never ripened"):
-            return self.report
-        if not self.wait_flag("forest_listener"):
-            return self.stop("forest_listener", "never opened after forest_evolving")
+            return self.stop("forest_listener", why)
         self.reached("forest_listener:offered")
         return self.report
 

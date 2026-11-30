@@ -370,6 +370,12 @@ def main(argv=None) -> int:
                              ensure_ascii=False), flush=True)
     if args.out:
         Path(args.out).write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
+    if args.journey and args.until:
+        reached = sum(1 for r in results if r.get("stopped") == "reached")
+        print("reached %s in %d of %d runs" % (args.until, reached, len(results)))
+        return int(reached != len(results))
+    if args.journey:
+        return 0
     moved = sum(1 for r in results if r.get("outcome") == "moved")
     print("moved %d of %d" % (moved, len(results)))
     return 0

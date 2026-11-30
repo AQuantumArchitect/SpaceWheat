@@ -411,7 +411,8 @@ def run_browser(
     dump_stderr = ""
     dump_exit: int | None = None
     try:
-        dump = subprocess.run(dump_cmd, capture_output=True, text=True, timeout=browser_timeout_s)
+        dump = subprocess.run(dump_cmd, capture_output=True, encoding="utf-8",
+                              errors="replace", timeout=browser_timeout_s)
         dump_dom = dump.stdout
         dump_stderr = dump.stderr[-4000:]
         dump_exit = dump.returncode
@@ -441,7 +442,8 @@ def run_browser(
     shot_stderr = ""
     shot_exit: int | None = None
     try:
-        shot = subprocess.run(screenshot_cmd, capture_output=True, text=True, timeout=browser_timeout_s)
+        shot = subprocess.run(screenshot_cmd, capture_output=True, encoding="utf-8",
+                              errors="replace", timeout=browser_timeout_s)
         shot_stderr = shot.stderr[-4000:]
         shot_exit = shot.returncode
     except subprocess.TimeoutExpired as exc:
