@@ -69,8 +69,7 @@ func toggle_paused() -> void:
 ## true once BootManager finishes wiring the runtime. Toggled by AppRoot via
 ## set_farm_attached(). Farm-bound chrome (action bars, biome tab bar, FPS,
 ## quantum mode indicator, touch buttons, the FarmUIContainer itself) is only
-## visible when this is true. Shell-level overlays (X, Z) stay reachable
-## either way.
+## visible when this is true. At the title, AppRoot routes X to the System menu.
 var _farm_attached: bool = false
 
 
@@ -438,6 +437,8 @@ func _handle_shell_action(event: InputEvent) -> bool:
 	# Game overlays (C, V, B, N, M): game content overlays
 	# TAB: current-tool mode-cycle alias (only when no menu active)
 	var keycode = event.keycode
+	if keycode == KEY_X and not _farm_attached:
+		return false  # AppRoot owns the advertised X shortcut until the farm is attached.
 
 	# E still pauses a toast's decay when the hat has no E verb. F is
 	# intercepted earlier in _input so overlays cannot swallow it.

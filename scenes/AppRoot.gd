@@ -97,7 +97,7 @@ func _input(event: InputEvent) -> void:
 
 	if open_menu:
 		get_viewport().set_input_as_handled()
-		_open_x_to_keep_tab()
+		player_shell._open_escape_menu()
 	elif start_fresh:
 		get_viewport().set_input_as_handled()
 		_start_fresh_demo()
@@ -227,26 +227,9 @@ func _start_fresh_demo() -> void:
 		gsm.session_lifecycle.request_fresh_restart(false, SaveStore.DEFAULT_SCENARIO_ID)
 
 
-func _open_x_to_keep_tab() -> void:
-	# Title-screen entrypoint: open the X system surface so the player can
-	# start a new game or load a save. Currently EscapeMenu serves as X.
-	if not player_shell:
-		return
-	player_shell._open_escape_menu()
-
-
 func _x_is_open() -> bool:
-	if not player_shell:
-		return false
-	var om = player_shell.get("overlay_manager")
-	if om == null:
-		return false
-	var x = om.get("escape_menu")
-	if x == null or not is_instance_valid(x):
-		return false
-	if "is_active" in x:
-		return bool(x.is_active)
-	return bool(x.visible)
+	var manager = player_shell.overlay_manager
+	return manager != null and manager._overlay_is_open("escape_menu")
 
 
 func _create_player_shell() -> void:
