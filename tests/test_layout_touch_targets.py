@@ -63,3 +63,23 @@ def test_touch_floor(cases):
         else:
             assert c["touch_min"] == 0 and c["chip_h_30"] == 30
         assert c["chip_h_60"] == 60
+
+
+def test_text_scale_touch_vs_desktop(cases):
+    """#176: 2.2x HUD type on touch / phone viewports; desktop 1280x720 unchanged."""
+    for c in cases:
+        w = c["size"][0]
+        phone = c["touch"] or w < 800
+        assert c["text_scale"] == (2.2 if phone else 1.0), c["size"]
+        assert c["sizes"] == ([31, 22, 40] if phone else [14, 10, 18]), c["size"]
+    desk = next(c for c in cases if c["size"] == [1280, 720] and not c["touch"])
+    assert desk["hud"][:3] == [14, 10, 12]  # pre-change sizes, untouched
+
+
+def test_hud_fonts_pick_up_text_scale(cases):
+    phone = next(c for c in cases if c["size"] == [540, 1200] and c["touch"])
+    base = next(c for c in cases if c["size"] == [1280, 720] and not c["touch"])
+    # Explicit label/button/rich-text sizes and the theme default all scale once (idempotent).
+    assert phone["hud"][:3] == [31, 22, 26]
+    assert phone["hud"][3] == round(base["hud"][4] * 2.2)
+    assert phone["modals"]["large"][0] <= 540 - 2 * EDGE
