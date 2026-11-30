@@ -102,6 +102,7 @@ signal input_mode_changed(is_touch: bool)
 func _ready():
 	# Detect input mode
 	_detect_input_mode()
+	_setup_text_scaling()
 
 	# Connect to viewport resize signal
 	get_viewport().size_changed.connect(_on_viewport_resize)
@@ -287,6 +288,98 @@ func get_scaled_font_size(base_size: int) -> int:
 	# Scaled font size, capped at 1.5× to prevent text overflow
 	var font_scale = min(scale_factor, 1.5)
 	return int(base_size * font_scale)
+
+
+## Phone typography (#176). Touch mode or a phone-sized logical viewport reads HUD
+## type 2.2x larger; desktop at 1280x720+ is untouched (multiplier 1.0 = no-op).
+const TOUCH_TEXT_SCALE = 2.2
+const SMALL_VIEWPORT_MAX_WIDTH = 800.0
+const _TEXT_SCALE_META = "sw_base_font"
+const _TEXT_SCALE_SWEEP_SEC = 0.5
+const _FONT_SIZE_KEYS = {
+	"Label": ["font_size"], "Button": ["font_size"], "LineEdit": ["font_size"],
+	"RichTextLabel": ["normal_font_size", "bold_font_size", "italics_font_size",
+		"bold_italics_font_size", "mono_font_size"],
+}
+var _text_sweep_timer: Timer = null
+
+
+func get_text_scale() -> float:
+	# The single typography multiplier: 2.2 on touch / phone-sized viewports, else 1.0.
+	var small = viewport_size.x > 0.0 and viewport_size.x < SMALL_VIEWPORT_MAX_WIDTH
+	return TOUCH_TEXT_SCALE if (is_touch_device or small) else 1.0
+
+
+func scale_text_size(base_size: int) -> int:
+	# Apply the phone multiplier to an already-scaled font size.
+	return int(round(base_size * get_text_scale()))
+
+
+func apply_text_scale(root: Node) -> void:
+	# Scale every font size under root by get_text_scale(). Idempotent: the base size is
+	# remembered per node, and a widget that re-sets its own size is re-based, not compounded.
+	var mult = get_text_scale()
+	_apply_text_scale_node(root, mult)
+
+
+func _apply_text_scale_node(node: Node, mult: float) -> void:
+	if node is Control:
+		for cls in _FONT_SIZE_KEYS:
+			if node.is_class(cls):
+				for key in _FONT_SIZE_KEYS[cls]:
+					_scale_font_key(node, key, mult)
+				break
+	for child in node.get_children():
+		_apply_text_scale_node(child, mult)
+
+
+func _scale_font_key(c: Control, key: String, mult: float) -> void:
+	var meta: Dictionary = c.get_meta(_TEXT_SCALE_META, {})
+	var has_override = c.has_theme_font_size_override(key)
+	var cur = c.get_theme_font_size(key)
+	if meta.has(key) and has_override and cur == meta[key].y:
+		# Our own previous result: re-derive from the remembered base (handles mult changes).
+		var base_s: int = meta[key].x
+		var target = int(round(base_s * mult))
+		if target != cur:
+			c.add_theme_font_size_override(key, target)
+			meta[key] = Vector2i(base_s, target)
+			c.set_meta(_TEXT_SCALE_META, meta)
+		return
+	if mult == 1.0 and not meta.has(key):
+		return
+	var base = cur
+	var target2 = int(round(base * mult))
+	if mult == 1.0:
+		return
+	c.add_theme_font_size_override(key, target2)
+	meta[key] = Vector2i(base, target2)
+	c.set_meta(_TEXT_SCALE_META, meta)
+
+
+func _setup_text_scaling() -> void:
+	var tree = get_tree()
+	if tree == null:
+		return
+	tree.node_added.connect(_on_node_added_for_text)
+	_text_sweep_timer = Timer.new()
+	_text_sweep_timer.wait_time = _TEXT_SCALE_SWEEP_SEC
+	_text_sweep_timer.timeout.connect(_sweep_text_scale)
+	add_child(_text_sweep_timer)
+	_text_sweep_timer.start()
+	input_mode_changed.connect(func(_t): _sweep_text_scale())
+	layout_changed.connect(func(_l): _sweep_text_scale())
+
+
+func _on_node_added_for_text(node: Node) -> void:
+	if get_text_scale() != 1.0 and node is Control:
+		_apply_text_scale_node.call_deferred(node, get_text_scale())
+
+
+func _sweep_text_scale() -> void:
+	# Catches widgets that set their font sizes after being added (or re-set them later).
+	if get_text_scale() != 1.0 and get_tree():
+		apply_text_scale(get_tree().root)
 
 
 func get_perimeter_position(index: int, total: int) -> Vector2:
