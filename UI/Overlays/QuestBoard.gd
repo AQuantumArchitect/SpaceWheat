@@ -2119,28 +2119,13 @@ func _vital_stock(emoji: String) -> int:
 	return int(econ.get_resource(emoji)) if econ else 0
 
 
-## When a standing (rescue) trade is on its board. The three vitals (👥 people,
-## 🍞 bread, 🧺 baskets) while critical (2 or fewer); 🌱 🔥 🔨 🪓 🌊 🦅 only
-## while a live quest asks for them; anything else while it is below the
-## campaign table's low-water mark. Everything else on a board is procedural or arc-spawned.
+## The shared campaign policy applies when the board considers a fresh rescue offer.
 func _rescue_open(emoji: String) -> bool:
-	if emoji == "":
-		return false
-	# Owner ruling 2026-10-29. A staple's rescue (👥 🍞 🧺) stands on the
-	# Village board while that staple is critical — STAPLE_CRITICAL or fewer.
-	if emoji in STAPLES:
-		# Fee deadlock (wave 19 strict follower, 43 flags): 0 🧺 and 3 👥. 👥 is
-		# gathered (Q costs 🧺), 🧺 is bought with more 👥 than held, and the 👥
-		# rescue stayed shut because 3 > critical. While the gather fee is
-		# unaffordable, a gathered staple can't be gathered — its rescue stands.
-		if emoji != "🧺" and _vital_stock("🧺") < UIProgression.gather_price():
-			return true
-		return _vital_stock(emoji) <= STAPLE_CRITICAL
-	# 🌱 🔥 🔨 🪓 🌊 🦅 🪔 stand only while a live quest asks for them: not
-	# before (no stockpiling ahead of the story), not after (the door closes).
-	if emoji in QUEST_GATED_RESCUES:
-		return UIProgression.quest_requests_resource(emoji)
-	return _vital_stock(emoji) < maxi(1, CampaignRuntime.low_water(emoji))
+	var stock := _vital_stock(emoji)
+	return CampaignRuntime.fresh_rescue_offer(emoji, stock,
+		_vital_stock("🧺") < UIProgression.gather_price(),
+		UIProgression.quest_requests_resource(emoji),
+		stock < maxi(1, CampaignRuntime.low_water(emoji)))
 
 
 func _was_completed(quest_id) -> bool:
@@ -2767,8 +2752,6 @@ func _market_rows() -> Array:
 
 
 const STAPLES: Array = ["👥", "🍞", "🧺"]
-const QUEST_GATED_RESCUES: Array = ["🌱", "🔥", "🔨", "🪓", "🌊", "🦅", "🪔"]
-const STAPLE_CRITICAL: int = 2
 
 ## Stable: staples in STAPLES order, then the rest in table order.
 func _staples_first(offers: Array) -> Array:

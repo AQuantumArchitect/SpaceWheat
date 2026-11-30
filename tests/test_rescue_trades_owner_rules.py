@@ -49,11 +49,16 @@ def test_every_rescue_is_on_the_village_board():
 
 def test_board_visibility_rules():
     body = _fn(QB, "_rescue_open")
-    assert "return _vital_stock(emoji) <= STAPLE_CRITICAL" in body
+    assert "CampaignRuntime.fresh_rescue_offer" in body
     assert "UIProgression.quest_requests_resource(emoji)" in body
-    src = QB.read_text(encoding="utf-8")
-    assert 'const QUEST_GATED_RESCUES: Array = ["🌱", "🔥", "🔨", "🪓", "🌊", "🦅", "🪔"]' in src
-    assert "const STAPLE_CRITICAL: int = 2" in src
+    policy = json.loads(CAMPAIGN.read_text(encoding="utf-8"))["rescue_offer"]
+    assert policy["critical_stock"] == 2
+    assert policy["default"] == ["below_low_water"]
+    assert policy["by_resource"]["🧺"] == ["critical_stock"]
+    for atom in ("👥", "🍞"):
+        assert set(policy["by_resource"][atom]) == {"critical_stock", "gather_unaffordable"}
+    for atom in ("🌱", "🔥", "🔨", "🪓", "🌊", "🦅", "🪔"):
+        assert policy["by_resource"][atom] == ["quest_demand"]
 
 
 def test_quest_request_reads_the_live_quests():

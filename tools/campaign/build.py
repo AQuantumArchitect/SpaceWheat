@@ -73,6 +73,17 @@ def compile_flag(camp: dict, act: dict, ch: dict, b: dict) -> dict:
     return flag
 
 
+def compile_rescue_offer(policy: dict) -> dict:
+    conditions = {"critical_stock", "gather_unaffordable", "quest_demand", "below_low_water"}
+    if type(policy["critical_stock"]) is not int or policy["critical_stock"] < 0:
+        raise ValueError("rescue_offer critical_stock must be a nonnegative integer")
+    rows = {"default": policy["default"], **policy["by_resource"]}
+    for resource, names in rows.items():
+        if not isinstance(names, list) or not names or any(name not in conditions for name in names):
+            raise ValueError(f"invalid rescue_offer conditions for {resource}")
+    return {key: policy[key] for key in ("critical_stock", "default", "by_resource")}
+
+
 def compile_runtime(spec: dict) -> dict:
     unlocks = {"hats": {}, "menus": {}, "viz": {}}
     charts = {}
@@ -112,6 +123,7 @@ def compile_runtime(spec: dict) -> dict:
         "charts": charts,
         "chart_cost": spec.get("chart_cost", {}),
         "resources": res,
+        "rescue_offer": compile_rescue_offer(spec["rescue_offer"]),
         "guide": {k: v for k, v in spec.get("guide", {}).items() if not k.startswith("_")},
     }
 

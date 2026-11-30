@@ -111,6 +111,26 @@ static func low_water(emoji: String) -> int:
 	return int(resource(emoji).get("low_water", 0))
 
 
+## Eligibility for a fresh offer. Each resource's policy lists the facts that can open it.
+static func fresh_rescue_offer(emoji: String, stock: int, gather_unaffordable: bool,
+		quest_demand: bool, below_low_water: bool) -> bool:
+	if emoji.is_empty():
+		return false
+	var policy: Dictionary = data().get("rescue_offer", {})
+	var by_resource: Dictionary = policy.get("by_resource", {})
+	var conditions: Array = by_resource.get(emoji, policy.get("default", []))
+	var facts := {
+		"critical_stock": stock <= int(policy.get("critical_stock", 0)),
+		"gather_unaffordable": gather_unaffordable,
+		"quest_demand": quest_demand,
+		"below_low_water": below_low_water,
+	}
+	for condition in conditions:
+		if facts.get(condition, false):
+			return true
+	return false
+
+
 ## True when some biome's registers carry `emoji` (gatherable).
 static func has_plots(emoji: String) -> bool:
 	var p = resource(emoji).get("plots", [])

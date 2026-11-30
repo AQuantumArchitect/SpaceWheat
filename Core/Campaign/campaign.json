@@ -45,6 +45,23 @@
    "purity": 0.55
   }
  },
+ "rescue_offer": {
+  "_doc": "Fresh standing offers open when any listed condition holds. Adapters supply current stock, affordability of Gather, live quest demand, and the resource's low-water policy. Already held trades retain their terms.",
+  "critical_stock": 2,
+  "default": ["below_low_water"],
+  "by_resource": {
+   "👥": ["critical_stock", "gather_unaffordable"],
+   "🍞": ["critical_stock", "gather_unaffordable"],
+   "🧺": ["critical_stock"],
+   "🌱": ["quest_demand"],
+   "🔥": ["quest_demand"],
+   "🔨": ["quest_demand"],
+   "🪓": ["quest_demand"],
+   "🌊": ["quest_demand"],
+   "🦅": ["quest_demand"],
+   "🪔": ["quest_demand"]
+  }
+ },
  "resources": {
   "_doc": "Every resource a story step spends, and where it comes from. `plots`: biomes whose registers carry it (gather). `trades`: table-priced contracts on that biome's board (they never requote and can't be locked; the board shows one only while the player is short, see Visibility below) — the market is how south poles are earned. A trade in the Village whose `give` a broke player can always raise is the RESCUE: an empty wallet is never a dead end. `low_water`: the objective banner switches to this resource's supply walk before a spend would take the wallet below it. Two more routes exist and stay legitimate strategy: ordinary market contracts (issuer rewards), and descending the fractal atlas (] key) into an INCORPORATED word's child world, whose registers carry that word's resources. The validator does not count those two, so a campaign that passes is playable without them. The three staples of the economy loop — 👥 (strike), 🍞 (explore), 🧺 (gather) — each have a rescue trade priced in 🐇, the forest's commonest harvest, so a player with only forest produce can buy back into the loop; the board sorts staples first. Paying (owner ruling 2026-10-29): 👥 and 🍞 are bought with 🌾, 🧺 with 👥; every other resource with 🍞 only. Visibility (QuestBoard._rescue_open): a staple's rescue stands only while it is critical (2 or fewer held); 🌱 🔥 🔨 🪓 🌊 🦅 🪔 stand only while a live quest asks for them.",
   "👥": {

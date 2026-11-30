@@ -457,6 +457,46 @@
       ]
     }
   },
+  "rescue_offer": {
+    "critical_stock": 2,
+    "default": [
+      "below_low_water"
+    ],
+    "by_resource": {
+      "👥": [
+        "critical_stock",
+        "gather_unaffordable"
+      ],
+      "🍞": [
+        "critical_stock",
+        "gather_unaffordable"
+      ],
+      "🧺": [
+        "critical_stock"
+      ],
+      "🌱": [
+        "quest_demand"
+      ],
+      "🔥": [
+        "quest_demand"
+      ],
+      "🔨": [
+        "quest_demand"
+      ],
+      "🪓": [
+        "quest_demand"
+      ],
+      "🌊": [
+        "quest_demand"
+      ],
+      "🦅": [
+        "quest_demand"
+      ],
+      "🪔": [
+        "quest_demand"
+      ]
+    }
+  },
   "guide": {
     "fade_after_s": [
       15,

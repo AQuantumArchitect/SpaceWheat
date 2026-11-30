@@ -163,7 +163,8 @@ def test_staple_rescue_stands_while_the_gather_fee_is_short():
     # 🧺 costs more 👥 than held, Q costs 🧺. The rescue now stands during
     # the fee deadlock, and the Guide only routes to a rescue the board shows.
     qb = src("UI/Overlays/QuestBoard.gd").split("func _rescue_open(")[1].split("\nfunc ")[0]
-    assert qb.index('emoji != "🧺" and _vital_stock("🧺") < UIProgression.gather_price()') < qb.index("return _vital_stock(emoji) <= STAPLE_CRITICAL")
+    assert "CampaignRuntime.fresh_rescue_offer" in qb
+    assert '_vital_stock("🧺") < UIProgression.gather_price()' in qb
     g = src("Core/Campaign/Guide.gd").split("static func _gather(")[1].split("\nstatic func ")[0]
     assert "fee_board._rescue_open(res)" in g
 

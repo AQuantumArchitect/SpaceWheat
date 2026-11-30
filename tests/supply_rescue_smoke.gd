@@ -212,6 +212,29 @@ func _run() -> void:
 		_fail("🪓 refusal does not name the Village 🪓 trade: %s" % str(_out["axe_refusal"]))
 	UIProgression.note_plant_south("")
 
+	# A refused 🪓 request opens a standing offer. Holding it survives clearing that request.
+	var axe_id := QuestPipeline.supply_offer_id("🪓", "Village")
+	UIProgression.note_plant_south("🪓")
+	board._refresh_pool()
+	var axe_rows: Array = board._market_rows()
+	var axe_row := -1
+	for i in range(axe_rows.size()):
+		if int(axe_rows[i].get("data", {}).get("id", -1)) == axe_id:
+			axe_row = i
+			break
+	if axe_row < 0:
+		_fail("a live 🪓 request did not open its Village offer")
+	else:
+		board._select(axe_row)
+		board._on_action_r()
+		UIProgression.note_plant_south("")
+		board._sync_supply_offers()
+		if not qm.active_quests.has(axe_id):
+			_fail("clearing demand dropped the held 🪓 trade")
+		if board._rescue_open("🪓"):
+			_fail("clearing demand left fresh 🪓 offers eligible")
+	UIProgression.note_plant_south("")
+
 	# --- accept ------------------------------------------------------------
 	rows = board._market_rows()
 	for i in range(rows.size()):
