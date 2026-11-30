@@ -139,6 +139,21 @@ var _time_scale: float = 1.0
 var _edges: MeshInstance3D = null   # live MI correlation lines between orbs
 var _vectors: MeshInstance3D = null # live Bloch state-vector lines (centre → state point)
 var _dragging := false
+
+# --- Pinch / wheel zoom (#177): a dolly of the camera along its own pivot ray. ---
+# _cam_dist_scale multiplies CAM_BASE_POS: 1.0 = the original framing, <1 closer.
+# Clamps: 0.5 (half the distance, ~2x zoom; nearest orb stays well past the near
+# plane) .. 1.5 (1.5x farther). _update_camera_framing reads _cam.position, so
+# the pan offsets and unproject_position-based picking stay exact after a zoom.
+const CAM_BASE_POS := Vector3(0, 1.5, 7.1)
+const CAM_LOOK_AT := Vector3(0, -0.45, 0)
+const CAM_DIST_MIN := 0.5
+const CAM_DIST_MAX := 1.5
+const WHEEL_ZOOM_STEP := 0.92
+var _cam_dist_scale := 1.0
+var _touch_pos: Dictionary = {}       # finger index -> screen position (field-local)
+var _pinch_prev_span := 0.0
+var _pinch_blocking := false          # true from 2nd finger down until ALL fingers lift
 var _press_pos := Vector2.ZERO
 var _press_moved := false
 var _chain_mode := false          # a left-drag that began on an orb builds a gate chain
@@ -194,7 +209,7 @@ func _ready() -> void:
 	_world = Node3D.new()
 	_sv.add_child(_world)
 	_cam = Camera3D.new()
-	_cam.position = Vector3(0, 1.5, 7.1)
+	_cam.position = CAM_BASE_POS
 	_cam.fov = 54.0
 	_world.add_child(_cam)
 	_cam.look_at(Vector3(0, -0.45, 0), Vector3.UP)   # slight top-down so Bloch spheres read as spheres
@@ -1954,6 +1969,65 @@ func _clear_lindblad_glyphs() -> void:
 	_lindblad_glyphs.clear()
 
 
+## Multiply the zoom by `factor` (>1 = zoom in), clamped to [CAM_DIST_MIN, CAM_DIST_MAX]
+## of the base camera distance. Returns the resulting distance scale.
+func zoom_by(factor: float) -> float:
+	if factor <= 0.0 or _cam == null:
+		return _cam_dist_scale
+	_cam_dist_scale = clampf(_cam_dist_scale / factor, CAM_DIST_MIN, CAM_DIST_MAX)
+	_cam.position = CAM_BASE_POS * _cam_dist_scale
+	_cam.look_at(CAM_LOOK_AT, Vector3.UP)
+	_update_camera_framing()
+	return _cam_dist_scale
+
+
+## Two-finger pinch. Raw touch is tracked in _input (it runs before GUI routing and
+## sees every finger); the emulated mouse from finger 0 is suppressed in _gui_input
+## while a pinch is live, and a gesture that began on an orb is cancelled so it can
+## neither chain nor tap on release. Single-finger paths are untouched.
+func _input(ev: InputEvent) -> void:
+	if ev is InputEventMagnifyGesture:
+		if is_visible_in_tree() and get_global_rect().has_point(get_global_mouse_position()):
+			zoom_by(ev.factor)
+		return
+	if ev is InputEventScreenTouch:
+		var local: Vector2 = ev.position - global_position
+		if ev.pressed:
+			if not is_visible_in_tree() or not get_global_rect().has_point(ev.position):
+				return
+			_touch_pos[ev.index] = local
+			if _touch_pos.size() == 2:
+				_pinch_blocking = true
+				_chain_mode = false
+				_chain = []
+				_end_chain()
+				_press_moved = true
+				_dragging = false
+				_pinch_prev_span = _pinch_span()
+		else:
+			_touch_pos.erase(ev.index)
+			_pinch_prev_span = _pinch_span() if _touch_pos.size() == 2 else 0.0
+			if _touch_pos.is_empty():
+				_pinch_blocking = false
+	elif ev is InputEventScreenDrag and _touch_pos.has(ev.index):
+		_touch_pos[ev.index] = ev.position - global_position
+		if _touch_pos.size() == 2 and _pinch_prev_span > 1.0:
+			var span := _pinch_span()
+			if span > 1.0:
+				zoom_by(span / _pinch_prev_span)
+				_pinch_prev_span = span
+			get_viewport().set_input_as_handled()
+
+
+func is_pinching() -> bool:
+	return _pinch_blocking
+
+
+func _pinch_span() -> float:
+	var pts: Array = _touch_pos.values()
+	return (pts[0] as Vector2).distance_to(pts[1] as Vector2) if pts.size() == 2 else 0.0
+
+
 ## The first meaningful orbit drag is a campaign fact (wayfinding: "look around").
 ## Recorded once per field as the "orbit" gate; touch drags arrive as emulated mouse.
 const ORBIT_LESSON_PX: float = 60.0
@@ -1968,6 +2042,18 @@ func _note_orbit() -> void:
 
 
 func _gui_input(ev: InputEvent) -> void:
+	if _pinch_blocking and (ev is InputEventMouseButton or ev is InputEventMouseMotion):
+		# Touch emulates a mouse from finger 0; during/after a pinch that must not
+		# orbit, chain, or tap-pick.
+		accept_event()
+		return
+	if ev is InputEventMouseButton and ev.pressed and not ev.is_echo():
+		if ev.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom_by(1.0 / WHEEL_ZOOM_STEP)
+			return
+		if ev.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom_by(WHEEL_ZOOM_STEP)
+			return
 	if ev is InputEventMouse:
 		_pointer_pos = ev.position
 	# ONE pointer, three gestures, disambiguated by where the press lands and whether it moves:
