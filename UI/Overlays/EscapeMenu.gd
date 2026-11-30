@@ -1293,9 +1293,14 @@ const _MUSIC_ROW := {"id": "music_volume", "label": "Music volume", "category": 
 const _FEEDBACK_ROW := {"id": "feedback_intensity", "label": "Feedback", "category": "Audio", "value_path": [], "kind": "feedback_pct", "step": 25, "min": 0, "max": 100, "default": 100}
 const _MOTION_ROW := {"id": "reduced_motion", "label": "Reduced motion", "category": "Audio", "value_path": [], "kind": "toggle_motion", "step": 1, "min": 0, "max": 1, "default": 0}
 
+const _DISPLAY_ROW := {"id": "display_mode", "label": "Display (F11)", "category": "Display", "value_path": [], "kind": "display_mode", "step": 1, "min": 0, "max": 1, "default": 0}
+
+func _display_settings() -> Node:
+	return get_node_or_null("/root/DisplaySettings")
+
 func _ensure_balance_settings_loaded() -> void:
 	if _balance_settings.is_empty():
-		_balance_settings = [_MUSIC_ROW.duplicate(true), _FEEDBACK_ROW.duplicate(true), _MOTION_ROW.duplicate(true)]
+		_balance_settings = [_MUSIC_ROW.duplicate(true), _FEEDBACK_ROW.duplicate(true), _MOTION_ROW.duplicate(true), _DISPLAY_ROW.duplicate(true)]
 		var closed: bool = not BalanceConfig.dissipative_enabled()
 		for d in BalanceConfig.board_specs():
 			if closed and bool(d.get("open_only", false)):
@@ -1317,6 +1322,9 @@ func _balance_setting_value(setting: Dictionary) -> Variant:
 		return int(round(FeedbackTuning.intensity() * 100.0))
 	if kind == "toggle_motion":
 		return 1 if FeedbackTuning.reduced_motion() else 0
+	if kind == "display_mode":
+		var ds = _display_settings()
+		return 1 if (ds and ds.is_fullscreen()) else 0
 	var path: Array = setting.get("value_path", [])
 	if path.is_empty():
 		return setting.get("default", 0.0)
@@ -1344,6 +1352,11 @@ func _balance_setting_set_value(setting: Dictionary, value: Variant) -> void:
 		return
 	if kind == "toggle_motion":
 		FeedbackTuning.set_reduced_motion(int(value) != 0)
+		return
+	if kind == "display_mode":
+		var ds = _display_settings()
+		if ds:
+			ds.set_fullscreen(int(value) != 0)
 		return
 	var path: Array = setting.get("value_path", [])
 	if path.is_empty():
@@ -1374,6 +1387,8 @@ func _balance_setting_format(setting: Dictionary) -> String:
 			return "%d%%" % int(v)
 		"toggle_motion":
 			return "On" if int(v) != 0 else "Off"
+		"display_mode":
+			return "Fullscreen" if int(v) != 0 else "Windowed"
 		"int":
 			return "%d" % int(v)
 		"float":
@@ -1393,7 +1408,7 @@ func _nudge_balance_setting(direction: int) -> void:
 	var current = _balance_setting_value(setting)
 	var next
 	match kind:
-		"music_pct", "feedback_pct", "toggle_motion", "int":
+		"music_pct", "feedback_pct", "toggle_motion", "display_mode", "int":
 			next = clampi(int(current) + direction * int(step), int(lo), int(hi))
 		_:
 			next = clampf(float(current) + direction * step, float(lo), float(hi))
