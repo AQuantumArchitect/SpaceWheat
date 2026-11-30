@@ -14,6 +14,7 @@ Messy conditions this file is allowed to name:
 - Z New vs title mash (wipe vs keep)
 - ResourceLoader cache of the packed scenario
 """
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,8 +35,7 @@ def _scenario_arrays(text: str, key: str) -> list[str]:
 
 def test_demos_normal_is_the_packed_new_game() -> None:
     """A wiped user:// still boots this tres. Village + Forest stay on the
-    deck because Act-0 wayfinding stands in StarterForest and Superpose
-    warms up at Village. Stripping them is a tutorial break, not a save fix.
+    deck for Act-0 travel. Wayfinding and Superpose take place in StarterForest.
     """
     text = _read("Scenarios/demos_normal.tres")
     unlocked = _scenario_arrays(text, "unlocked_biomes")
@@ -44,9 +44,10 @@ def test_demos_normal_is_the_packed_new_game() -> None:
     assert '"🌾": 34' in text
     assert '"🧺": 21' in text
     assert '"❄️": 13' in text
-    tutorial = _read("Core/Quests/data/tutorial_arc.json")
-    assert '"biome": "StarterForest"' in tutorial
-    assert "warm up at Village" in tutorial
+    tutorial = json.loads(_read("Core/Quests/data/tutorial_arc.json"))
+    lesson_biomes = {step["tutorial_teaches"]: step.get("biome") for step in tutorial["steps"]}
+    assert lesson_biomes["wayfinding"] == "StarterForest"
+    assert lesson_biomes["superposition"] == "StarterForest"
 
 
 def test_wipe_play_state_kills_backups_and_nested_dirs() -> None:
