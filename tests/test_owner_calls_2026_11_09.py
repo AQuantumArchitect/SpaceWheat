@@ -105,6 +105,18 @@ def test_guide_never_names_an_unaffordable_optional_spin():
     assert '["Spin +", "R"] if spin_up else ["Spin −", "Q"]' in nudge
 
 
+def test_berry_travel_prepares_a_fogged_destination_before_boarding():
+    guide = src("Core/Campaign/Guide.gd")
+    travel = guide.split('\t\t"travel":', 1)[1].split('\n\t\t"', 1)[0]
+    assert travel.index("_prepare_berry_trip(") < travel.index("return _travel(")
+    prep = guide.split("static func _prepare_berry_trip(")[1].split("\nstatic func ")[0]
+    assert '"berry" in walk or "berry_axis" in walk' in prep
+    assert prep.index("_berry_needs_reveal(only, biome)") < prep.index("_free_terminal(q)")
+    assert 'ActionCostRuntime.preflight_action(UIP._active_farm(), "explore")' in prep
+    assert "UIP._wallet(str(resource)) < float(cost[resource])" in prep
+    assert "_supply(str(resource), q, 1)" in prep
+
+
 def test_biome_change_reaches_quests_after_a_load():
     """A .bind(farm) callable died with the farm on load: after any load,
     travel never reached QuestManager (Past the Hedge froze at 50%)."""

@@ -463,7 +463,11 @@ static func _step(step: String, pred: Dictionary, q: Dictionary) -> Dictionary:
 	var arg := parts[1] if parts.size() > 1 else ""
 	match kind:
 		"travel":
-			return _travel(str(pred.get("biome", "")), q)
+			var biome := str(pred.get("biome", ""))
+			var preparation := _prepare_berry_trip(biome, pred, q)
+			if not preparation.is_empty():
+				return preparation
+			return _travel(biome, q)
 		"hat":
 			# The Icon walks track a plot next; if it is still fog, explore it
 			# first in Ace (the berry step routes that) instead of donning Icon.
@@ -710,6 +714,34 @@ static func _hat(hat: String, q: Dictionary) -> Dictionary:
 	return _chord(parts, q, "hat")
 
 
+## A berry walk may need a probe or the Explore fee when it arrives. Resolve
+## that work before boarding, or the same walk can send the player back to
+## the destination as soon as they reach the supplier.
+static func _prepare_berry_trip(biome: String, pred: Dictionary, q: Dictionary) -> Dictionary:
+	if biome == "" or UIP._active_biome_name() == biome:
+		return {}
+	var walk = _walks().get(str(pred.get("type", "")), [])
+	if not (walk is Array) or not ("berry" in walk or "berry_axis" in walk):
+		return {}
+	var only: Array = []
+	if "berry_axis" in walk:
+		only = _axis_cols(biome, str(pred.get("north", "")), str(pred.get("south", "")))
+	if not _berry_needs_reveal(only, biome):
+		return {}
+	var free := _free_terminal(q)
+	if not free.is_empty():
+		return free
+	var preflight := ActionCostRuntime.preflight_action(UIP._active_farm(), "explore")
+	if not bool(preflight.get("ok", false)):
+		var cost: Dictionary = preflight.get("cost", {})
+		for resource in cost:
+			if UIP._wallet(str(resource)) < float(cost[resource]):
+				var supply := _supply(str(resource), q, 1)
+				if not supply.is_empty():
+					return supply
+	return {}
+
+
 ## Berry ritual on the active biome: incorporate a ripe loop, else track a
 ## qubit that is not tracked yet (any qubit — tracking needs a focused
 ## register column, not an explored plot), else let time ripen the loops.
@@ -718,14 +750,16 @@ static func _hat(hat: String, q: Dictionary) -> Dictionary:
 ## Ace the hat step won ("▸ Icon hat [5]"), then in Icon _berry sent the
 ## player back to Ace to explore — a strict banner-follower ping-ponged
 ## between hats forever (overnight strict-follower run, 21 flags in).
-static func _berry_needs_reveal(only: Array = []) -> bool:
-	var reg = UIP._berry_register()
-	var biome := UIP._active_biome_name()
+static func _berry_needs_reveal(only: Array = [], biome: String = "") -> bool:
+	if biome == "":
+		biome = UIP._active_biome_name()
 	var farm = UIP._active_farm()
-	if reg == null or farm == null or farm.grid == null or farm.grid.get_biome(biome) == null:
+	var destination = farm.grid.get_biome(biome) if farm != null and farm.grid != null else null
+	var qc = destination.quantum_computer if destination != null else null
+	if qc == null or qc.register_map == null or qc.berry_register == null:
 		return false
-	var qc = farm.grid.get_biome(biome).quantum_computer
-	var nq: int = int(qc.register_map.num_qubits) if qc != null and qc.register_map != null else 0
+	var reg = qc.berry_register
+	var nq: int = int(qc.register_map.num_qubits)
 	var n := mini(nq, BERRY_ROWS)
 	for col in range(n):
 		if (only.is_empty() or col in only) and bool(reg.is_ripe(col)):
