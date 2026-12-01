@@ -2,6 +2,7 @@ class_name QuestBoard
 extends "res://UI/Core/Surface.gd"
 
 const UIProgression = preload("res://UI/Core/UIProgression.gd")
+const ContractLesson = preload("res://UI/Core/ContractLesson.gd")
 
 ## C — Contract Surface, pipeline-aligned.
 ##
@@ -1419,8 +1420,11 @@ func _make_offer_row(offer: Dictionary, key_str: String, selected: bool) -> Cont
 
 	top_hbox.add_child(_make_key_chip(key_str, selected))
 
+	var lesson := ContractLesson.is_offer(offer)
+	if lesson:
+		top_hbox.add_child(ContractLesson.seal())
 	var faction_lbl := Label.new()
-	faction_lbl.text = str(offer.get("faction", "?"))
+	faction_lbl.text = str(offer.get("lesson_title", "A Kept Contract")) if lesson else str(offer.get("faction", "?"))
 	faction_lbl.add_theme_font_size_override("font_size", 13)
 	faction_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_TAB_ACTIVE if selected else UIStyleFactory.COLOR_ITEM_IDLE)
 	faction_lbl.custom_minimum_size = Vector2(160, 0)
@@ -1459,28 +1463,34 @@ func _make_offer_row(offer: Dictionary, key_str: String, selected: bool) -> Cont
 	view_lbl.add_theme_font_size_override("font_size", 13)
 	view_lbl.add_theme_color_override("font_color", _comfort_color(comfort))
 	view_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if lesson:
+		view_lbl.text = "→ %s" % _offer_reward_text(offer)
+		view_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD)
 	top_hbox.add_child(view_lbl)
 
-	# Provenance line — biome / qubit pair / tension. Traces back to T.
-	var biome_a: String = str(offer.get("pair_a", ""))
-	var biome_b: String = str(offer.get("pair_b", str(offer.get("biome", ""))))
-	var tension: float = float(offer.get("tension", 0.0))
-	var prov_lbl := Label.new()
-	prov_lbl.add_theme_font_size_override("font_size", 10)
-	prov_lbl.add_theme_color_override("font_color", _tension_color(tension))
-	if _is_supply(offer):
-		prov_lbl.text = "    ⇄ trade · table price, it doesn't move — on the %s board while you're short" % str(offer.get("biome", ""))
-	elif _is_channel_offer(offer):
-		prov_lbl.text = "    ⇄ channel on %s Q%d · open ground · runs until you close it (Merchant F, or Q on Commitments)" % [
-			str(offer.get("biome", "")), int(offer.get("register_id", -1))]
-	elif biome_a != "" and biome_b != "":
-		prov_lbl.text = "    from %s ⊗ %s · τ=%.2f" % [biome_a, biome_b, tension]
+	if lesson:
+		vbox.add_child(ContractLesson.status_line("%s · Fixed terms · Take contract [R]" % str(offer.get("faction", ""))))
 	else:
-		prov_lbl.text = "    from %s · τ=%.2f" % [biome_b, tension]
-	var lock_note := _lock_note(offer)
-	if lock_note != "":
-		prov_lbl.text += "  ·  " + lock_note
-	vbox.add_child(prov_lbl)
+		# Provenance line — biome / qubit pair / tension. Traces back to T.
+		var biome_a: String = str(offer.get("pair_a", ""))
+		var biome_b: String = str(offer.get("pair_b", str(offer.get("biome", ""))))
+		var tension: float = float(offer.get("tension", 0.0))
+		var prov_lbl := Label.new()
+		prov_lbl.add_theme_font_size_override("font_size", 10)
+		prov_lbl.add_theme_color_override("font_color", _tension_color(tension))
+		if _is_supply(offer):
+			prov_lbl.text = "    ⇄ trade · table price, it doesn't move — on the %s board while you're short" % str(offer.get("biome", ""))
+		elif _is_channel_offer(offer):
+			prov_lbl.text = "    ⇄ channel on %s Q%d · open ground · runs until you close it (Merchant F, or Q on Commitments)" % [
+				str(offer.get("biome", "")), int(offer.get("register_id", -1))]
+		elif biome_a != "" and biome_b != "":
+			prov_lbl.text = "    from %s ⊗ %s · τ=%.2f" % [biome_a, biome_b, tension]
+		else:
+			prov_lbl.text = "    from %s · τ=%.2f" % [biome_b, tension]
+		var lock_note := _lock_note(offer)
+		if lock_note != "":
+			prov_lbl.text += "  ·  " + lock_note
+		vbox.add_child(prov_lbl)
 
 	# Substrate quartet kept on tooltip.
 	var proj: Dictionary = offer.get("market_projection", {})
@@ -1562,6 +1572,9 @@ func _make_commitment_row(quest: Dictionary, key_str: String, selected: bool) ->
 	vbox.add_child(hbox)
 
 	hbox.add_child(_make_key_chip(key_str, selected))
+	var lesson := ContractLesson.is_offer(quest)
+	if lesson:
+		hbox.add_child(ContractLesson.seal())
 
 	var status_lbl := Label.new()
 	if is_history:
@@ -1580,7 +1593,7 @@ func _make_commitment_row(quest: Dictionary, key_str: String, selected: bool) ->
 	hbox.add_child(status_lbl)
 
 	var faction_lbl := Label.new()
-	faction_lbl.text = str(quest.get("faction", "?"))
+	faction_lbl.text = str(quest.get("lesson_title", "A Kept Contract")) if lesson else str(quest.get("faction", "?"))
 	faction_lbl.add_theme_font_size_override("font_size", 13)
 	faction_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_TAB_ACTIVE if selected else UIStyleFactory.COLOR_ITEM_IDLE)
 	faction_lbl.custom_minimum_size = Vector2(170, 0)
@@ -1614,7 +1627,12 @@ func _make_commitment_row(quest: Dictionary, key_str: String, selected: bool) ->
 	# (`body`). The how (`tutorial_hint` / `hint`) and the math live behind
 	# E — `_commitments_inspect_text_for`. Everyday rows must not wear 9px
 	# inspect chrome.
-	if selected and not is_history:
+	if lesson and selected:
+		if not is_history:
+			vbox.add_child(ContractLesson.status_line("Contract held · Deliver [R] · %s" % _supply_deal_words(quest)))
+		elif status == "completed":
+			vbox.add_child(ContractLesson.status_line("Contract delivered · %s" % _supply_deal_words(quest)))
+	elif selected and not is_history:
 		var body_text := str(quest.get("body", "")).strip_edges()
 		if body_text != "":
 			var body_lbl := Label.new()
@@ -2157,21 +2175,12 @@ func _lesson_offers(bname: String) -> Array:
 	if quest_manager == null or not ("active_quests" in quest_manager):
 		return out
 	for q in quest_manager.active_quests.values():
-		if not (q is Dictionary) or str(q.get("category", "")) != "TUTORIAL":
+		if not (q is Dictionary) or str(q.get("biome", "")) != bname:
 			continue
-		var lo = q.get("lesson_offer", null)
-		if not (lo is Dictionary) or str(q.get("biome", "")) != bname:
-			continue
-		var trade: Dictionary = (lo as Dictionary).duplicate(true)
-		trade["biome"] = bname
-		var offer := QuestPipeline.supply_offer(trade)
-		if offer.is_empty():
-			continue
+		var offer := QuestPipeline.lesson_offer(q)
 		# A one-time contract: once it has been delivered it does not return.
-		if _was_completed(offer.get("id", -1)):
-			continue
-		offer["lesson_offer"] = true
-		out.append(offer)
+		if not offer.is_empty() and not _was_completed(offer.get("id", -1)):
+			out.append(offer)
 	return out
 
 
@@ -2198,6 +2207,9 @@ func _sync_supply_offers() -> void:
 	var kept: Array = []
 	for o in _offer_pool:
 		if _is_supply(o) and quest_manager.active_quests.has(o.get("id", -1)):
+			continue
+		if _is_supply(o) and ContractLesson.is_offer(o) and o.has("lesson_quest_id") \
+				and not quest_manager.active_quests.has(o["lesson_quest_id"]):
 			continue
 		if _is_supply(o) and not bool(o.get("lesson_offer", false)) \
 				and not _rescue_open(str(o.get("supply_emoji", ""))):
@@ -2736,7 +2748,11 @@ func _market_rows() -> Array:
 	for o in _get_visible_offers():
 		if not (o is Dictionary):
 			continue
-		if _is_supply(o):
+		if ContractLesson.is_offer(o):
+			# The signed lesson names this authored row. Ordinary offers keep
+			# their relative order and still settle normally.
+			rows.append({"kind": "offer", "data": o})
+		elif _is_supply(o):
 			if _supply_urgent(o):
 				urgent.append(o)
 			else:
@@ -2940,7 +2956,9 @@ func _accept_selected() -> void:
 			var econ = _get_economy()
 			if econ != null and ask_res != "":
 				held = int(econ.get_resource(ask_res))
-			if _is_supply(offer):
+			if ContractLesson.is_offer(offer):
+				_toast_feedback("Contract held · Commitments [U] → Deliver [R]")
+			elif _is_supply(offer):
 				_toast_feedback("✓ trade accepted — [R] on its stall delivers %s" % _supply_deal_words(offer))
 			elif ask_qty > 0 and held < ask_qty:
 				_toast_feedback("✓ accepted — you hold %s %d/%d. It waits on Commitments [U] while you gather" \
@@ -2996,7 +3014,9 @@ func _complete_selected() -> void:
 				# The trade re-opens on the board at once.
 				_sync_supply_offers()
 			_render_all()
-			if _is_supply(quest):
+			if ContractLesson.is_offer(quest):
+				_toast_feedback("Contract delivered · Story [X] → Charge [U] → Claim [R]")
+			elif _is_supply(quest):
 				_toast_feedback("✓ traded %s" % _supply_deal_words(quest))
 			# Floating rewards + the next banner are the landing. A gold
 			# "payout is in your stores" sat over wayfinding into the forest.

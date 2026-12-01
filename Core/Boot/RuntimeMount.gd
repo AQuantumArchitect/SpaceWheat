@@ -437,11 +437,11 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 					and shell.quest_manager.has_signal("story_flag_fired"):
 				var qm_ref = shell.quest_manager
 				var farm_ref = farm
-				var act_cb := func(flag_id: String, flag: Dictionary):
-					if CampaignFixture.replaying:
-						return  # a start-at-beat fixture replaying ancestors earns no postcards
+				var act_cb := func(_flag_id: String, flag: Dictionary):
+					if CampaignFixture.replaying or bool(flag.get("ending", false)):
+						return  # Finale postcards are earned on claim.
 					var act: int = int(flag.get("act", -1))
-					if act < 0 or not ("story_flags_fired" in farm_ref):
+					if act < 0 or not is_instance_valid(farm_ref) or not ("story_flags_fired" in farm_ref):
 						return
 					if not qm_ref.has_method("get_all_story_flags"):
 						return
@@ -454,31 +454,12 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 					var cap = farm_ref.get_tree().get_first_node_in_group("postcard_capture")
 					if cap != null and cap.has_method("capture"):
 						cap.capture("📮 Act %d complete (%s) — postcard saved" % [int(flag.get("campaign_act", act)), StoryAtlas.campaign_title_for_flag(flag)])
-				if not shell.quest_manager.story_flag_fired.is_connected(act_cb):
-					shell.quest_manager.story_flag_fired.connect(act_cb)
-					_verbose.info("boot", "📮", "Act-postcard listener armed")
-
-				# island_free ceremony: the campaign's political finale gets a
-				# real close (title → postcard montage → stats → credits →
-				# door). Headed only, same guard as postcards; the flag has
-				# already fired when this spawns (pure presentation).
-				var shell_ref = shell
-				var overlay_layer_ref = shell_overlay_layer
-				var ending_cb := func(_flag_id: String, flag: Dictionary):
-					# The main campaign's ending (spec: campaigns[demos].ending).
-					if not bool(flag.get("ending", false)) \
-							or str(flag.get("campaign", "")) != StoryAtlas.MAIN_CAMPAIGN \
-							or CampaignFixture.replaying:
-						return
-					if overlay_layer_ref.get_node_or_null("EndingOverlay") != null:
-						return
-					var ending := EndingOverlay.new()
-					ending.name = "EndingOverlay"
-					overlay_layer_ref.add_child(ending)
-					ending.begin(farm_ref, shell_ref)
-				if not shell.quest_manager.story_flag_fired.is_connected(ending_cb):
-					shell.quest_manager.story_flag_fired.connect(ending_cb)
-					_verbose.info("boot", "🚪", "island_free ceremony listener armed")
+				qm_ref.story_flag_fired.connect(act_cb)
+				farm.tree_exiting.connect(func():
+					if is_instance_valid(qm_ref) and qm_ref.story_flag_fired.is_connected(act_cb):
+						qm_ref.story_flag_fired.disconnect(act_cb)
+				, CONNECT_ONE_SHOT)
+				_verbose.info("boot", "📮", "Act-postcard listener armed")
 
 	# Autosave ring: every story beat + a 5-minute heartbeat write into the
 	# 3 rotating auto slots (SaveLoadCoordinator.autosave is throttled and
@@ -490,8 +471,27 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 			var auto_cb := func(_flag_id: String, _flag: Dictionary):
 				# Deferred: the flag fires mid-action; capture at a frame boundary.
 				gsm_auto.save_load.call_deferred("autosave", "story beat")
-			if not shell.quest_manager.story_flag_fired.is_connected(auto_cb):
-				shell.quest_manager.story_flag_fired.connect(auto_cb)
+			var autosave_quests: QuestManager = shell.quest_manager
+			autosave_quests.story_flag_fired.connect(auto_cb)
+			farm.tree_exiting.connect(func():
+				if is_instance_valid(autosave_quests) and autosave_quests.story_flag_fired.is_connected(auto_cb):
+					autosave_quests.story_flag_fired.disconnect(auto_cb)
+			, CONNECT_ONE_SHOT)
+		if "quest_manager" in shell and shell.quest_manager:
+			var quests: QuestManager = shell.quest_manager
+			var ending_id := str(CampaignRuntime.campaign(StoryAtlas.MAIN_CAMPAIGN).get("ending", ""))
+			var finish_cb := func(quest_id: int, _rewards: Dictionary):
+				if ending_id == "" or CampaignFixture.replaying:
+					return
+				for row in quests.completed_quests:
+					if int(row.get("id", -1)) == quest_id and str(row.get("source_flag", "")) == ending_id:
+						_finish_demos.call_deferred(farm, shell, gsm_auto)
+						break
+			quests.quest_completed.connect(finish_cb)
+			farm.tree_exiting.connect(func():
+				if is_instance_valid(quests) and quests.quest_completed.is_connected(finish_cb):
+					quests.quest_completed.disconnect(finish_cb)
+			, CONNECT_ONE_SHOT)
 		var auto_timer := Timer.new()
 		auto_timer.name = "AutosaveHeartbeat"
 		auto_timer.wait_time = 300.0
@@ -514,6 +514,28 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 	_verbose.info("boot", "🎛️", "SnapshotService ready (diagnostics + rig snapshots)")
 
 	_verbose.info("boot", "✓", "QuantumInstrumentInput created (Musical Spindle)")
+
+
+func _finish_demos(farm: Node, shell: Node, gsm: Node) -> void:
+	if not is_instance_valid(farm) or not is_instance_valid(shell) or gsm.active_farm != farm:
+		return
+	# Capture after StoryEngine writes the payoff. The opening beat may have
+	# just occupied the ordinary timed autosave.
+	gsm.save_load.autosave("The Demos completed", true)
+	if RuntimeEnv.is_headless():
+		return
+	var layer := shell.get_node_or_null("OverlayLayer")
+	if layer == null or layer.has_node("EndingOverlay"):
+		return
+	var capture := farm.get_tree().get_first_node_in_group("postcard_capture")
+	if capture != null and capture.has_method("capture"):
+		await capture.capture("📮 The Demos complete — postcard saved")
+	if not is_instance_valid(layer) or not is_instance_valid(farm) or gsm.active_farm != farm:
+		return
+	var ending := EndingOverlay.new()
+	ending.name = "EndingOverlay"
+	layer.add_child(ending)
+	ending.begin(farm, shell)
 
 
 func stage_music() -> void:

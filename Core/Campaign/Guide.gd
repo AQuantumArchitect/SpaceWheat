@@ -878,12 +878,14 @@ static func _deliver_to(faction: String, q: Dictionary, home_override: String = 
 		return {}
 	var home := home_override if home_override != "" else str(_km().get("boards", {}).get(faction, "Village"))
 	var qm = UIP._quest_manager()
+	var lesson_id := int(QuestPipeline.lesson_offer(q).get("id", -1))
 	var held: Array = []
 	if qm != null and qm.has_method("commitment_quests"):
 		for c in qm.commitment_quests():
 			if c is Dictionary and str(c.get("source_flag", "")) == "" \
 					and str(c.get("faction", "")) == faction and str(c.get("resource", "")) != "":
-				held.append(c)
+				if lesson_id < 0 or int(c.get("id", -1)) == lesson_id:
+					held.append(c)
 	for c in held:
 		var res := str(c.get("resource", ""))
 		var need := int(c.get("quantity", 0))
@@ -908,6 +910,8 @@ static func _deliver_to(faction: String, q: Dictionary, home_override: String = 
 		if str(r.get("kind", "")) != "offer" or not (d is Dictionary):
 			continue
 		if bool(d.get("supply_trade", false)) and not bool(d.get("lesson_offer", false)):
+			continue
+		if lesson_id >= 0 and int(d.get("id", -1)) != lesson_id:
 			continue
 		if str(d.get("faction", "")) != faction:
 			continue

@@ -1,7 +1,7 @@
 # Builds both shipping exports from the same commit and deploys Web-Slim to
 # GitHub Pages.
 #
-# - Web-Slim: no music, no raster art (SVG only), non-threaded engine +
+# - Web-Slim: no music, compact Demos illustrations, non-threaded engine +
 #   native/bin/web/libquantummatrix.nothreads.wasm, so Pages needs no COOP/COEP.
 # - Windows Desktop: the full itch build (checked for the exe and native DLL,
 #   not uploaded — 260 MB; releases go through tools/release.ps1).

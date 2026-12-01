@@ -1,7 +1,7 @@
 #!/bin/bash
 # build-web-slim.sh — the Web-Slim build (GitHub Pages), same as CI.
 #
-# Exports preset "Web-Slim": no music, no raster art (SVG only), the
+# Exports preset "Web-Slim": no music, compact Demos illustrations, the
 # NON-threaded engine + native/bin/web/libquantummatrix.nothreads.wasm, so it
 # needs no COOP/COEP headers. Custom feature "slim" tells MusicManager the
 # music is absent. .github/workflows/pages-slim.yml runs the same export on

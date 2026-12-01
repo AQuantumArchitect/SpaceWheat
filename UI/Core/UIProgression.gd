@@ -506,6 +506,16 @@ static func _guide():
 	return load("res://Core/Campaign/Guide.gd")
 
 
+static func objective_view() -> Dictionary:
+	var step: Dictionary = _guide().next_step()
+	return {
+		"text": objective_text() if step.is_empty() else str(step.get("text", "")),
+		"readings": preload("res://UI/Core/DemosObjectiveReadout.gd").lines(
+			_quest_manager(), _active_farm(), _active_biome_manager(), str(step.get("beat", ""))
+		),
+	}
+
+
 static func objective_text() -> String:
 	var qm := _quest_manager()
 	if qm == null or not ("active_quests" in qm):

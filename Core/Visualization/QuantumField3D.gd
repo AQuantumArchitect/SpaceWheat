@@ -92,6 +92,8 @@ const SLOT_LABEL_COLOR := Color(0.95, 0.97, 0.88, 0.95)
 const CHECK_CYAN := Color(0.0, 1.0, 1.0, 0.95)
 ## Hover lift on a rail orb — matches the HUD chips' hover_color (SelectionButtonRow 1.35)
 ## so "the pointer is over something clickable" reads identically in 2D and 3D.
+const DemosBiomeRail = preload("res://UI/Widgets/DemosBiomeRail.gd")
+
 const RAIL_HOVER_LIFT := Color(1.35, 1.35, 1.35)
 ## Below this the reported free band is a layout still settling, not a real strip —
 ## fall back to the play-area centre rather than jam the cloud into a sliver.
@@ -106,6 +108,7 @@ var farm_ref = null
 ## A blank field used to be indistinguishable from a field showing the wrong biome
 ## (#519) — this is the channel that tells them apart, read by rig_field_status().
 var _field_blocked := ""
+var _travel_rail: Control
 var _sv: SubViewport
 var _world: Node3D
 var _pivot: Node3D
@@ -452,6 +455,38 @@ func on_overlay_changed(overlay_name: String, is_open: bool) -> void:
 		_mi_dirty = true
 
 
+## The campaign chrome lives above the opaque 3D target and below PlayerShell.
+## Only FarmView enables it. The standalone cognifold instrument keeps its own view.
+func enable_campaign_art() -> void:
+	if is_instance_valid(_travel_rail):
+		return
+	_travel_rail = DemosBiomeRail.new()
+	_travel_rail.name = "BiomeTravel"
+	add_child(_travel_rail)
+	_travel_rail.destination_pressed.connect(func(biome_id: String):
+		_dive_to_biome(biome_id)
+		_consume_tap()
+	)
+
+
+func _layout_travel_rail() -> void:
+	if not is_instance_valid(_travel_rail):
+		return
+	var band := Vector2(size.y * 0.22, size.y * 0.82)
+	var bars = _action_bars_ref()
+	if bars != null and bars.has_method("get_free_band"):
+		var hud_band: Vector2 = bars.get_free_band()
+		if hud_band.y > hud_band.x:
+			band = hud_band - Vector2.ONE * global_position.y
+	_travel_rail.layout_in_band(band)
+	var show_orbs := not _travel_rail.is_visible_in_tree()
+	for portal in _portals:
+		for key in ["mesh", "hue_ring", "sprite", "label"]:
+			var node = portal.get(key)
+			if is_instance_valid(node) and node.visible != show_orbs:
+				node.visible = show_orbs
+
+
 ## E-pause contract (same signature as QuantumForceGraph's): 0 freezes the live state
 ## trail + force dynamics so a paused game LOOKS paused.
 func set_time_flow_scale(s: float) -> void:
@@ -770,7 +805,7 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 	var b := {"reg": reg, "mesh": mi, "eq": eq, "axisline": axisline, "np": np,
 		"spr": spr, "dot": dot, "ring": ring, "pos": pos, "anchor": pos, "grid_pos": grid_pos,
 		"trail": [], "north_e": north_emoji, "south_e": south_emoji, "revealed": false,
-		"slot_lbl": slot_lbl}
+		"slot_lbl": slot_lbl, "banked": false}
 	_bubbles.append(b)
 	# Explore-on-action (owner ruling 2026-08-02): a register stays UNLABELLED until the
 	# player actually explores its plot — mirrors QuantumForceGraph's own reveal gate so
@@ -809,6 +844,8 @@ func _update_bank_badge(b: Dictionary, bname: String) -> void:
 	if sig == str(b.get("bank_sig", "{}")) and b.get("bank_nodes") != null:
 		return
 	b["bank_sig"] = sig
+	b["banked"] = not totals.is_empty()
+	b["bank_origin"] = b.pos
 	for n in b.get("bank_nodes", []):
 		if n != null and is_instance_valid(n):
 			n.queue_free()
@@ -928,6 +965,8 @@ func _rebuild_portals(active_name: String) -> void:
 			_spawn_placeholder_portal(str(e.name), pos, str(e.key))
 
 	_rebuild_fractal_portals(active_name)
+	if is_instance_valid(_travel_rail):
+		_travel_rail.set_locations(active_name, _portals)
 
 
 ## Fractal icon→world nav (FractalAtlas/FractalWorldService/ProceduralIconBiome): a small
@@ -1100,7 +1139,7 @@ func _spawn_portal(biome, pos: Vector3, key: String = "") -> void:
 
 	var lbl := _spawn_portal_label(nm, key, pos)
 	_portals.append({"mesh": mi, "hue_ring": pring, "sprite": sp, "label": lbl,
-		"name": nm, "key": key, "pos": pos, "placeholder": false})
+		"name": nm, "key": key, "pos": pos, "placeholder": false, "glyph": emoji})
 
 
 ## An assigned slot whose biome isn't renderable yet still needs a rail orb — the
@@ -1165,6 +1204,8 @@ func _clear_portals() -> void:
 			if p.get(k) != null and is_instance_valid(p[k]):
 				p[k].queue_free()
 	_portals.clear()
+	if is_instance_valid(_travel_rail):
+		_travel_rail.clear()
 	_rail_hover_name = ""
 
 
@@ -1176,13 +1217,15 @@ func set_spotlight_biome(nm: String) -> void:
 	if nm == _spotlight_biome:
 		return
 	_spotlight_biome = nm
+	if is_instance_valid(_travel_rail):
+		_travel_rail.spotlight(nm)
 	_spot_t = 0.0
 	if nm == "":
 		_reset_rail_scales()
 
 
 func _tick_rail_spotlight(dt: float) -> void:
-	if _spotlight_biome == "":
+	if _spotlight_biome == "" or (is_instance_valid(_travel_rail) and _travel_rail.visible):
 		return
 	_spot_t += dt
 	# 1.0 → 1.22 → 1.0 breath every 0.8s; cosine, so the loop seam never snaps.
@@ -1272,6 +1315,7 @@ func _tick_field(dt: float) -> void:
 		if OS.has_environment("SW_FIELD_3D_DEBUG"):
 			print("[QF3D] rebuilt biome=", bname, " registers=", _bubbles.size(), " portals=", _portals.size())
 
+	_layout_travel_rail()
 	var vc = biome.viz_cache
 	var t1 := Time.get_ticks_usec()
 	_apply_force_dynamics(vc, dt)
@@ -1451,6 +1495,12 @@ func _reposition_bubble_visuals(b: Dictionary) -> void:
 	var slot_lbl = b.get("slot_lbl")
 	if slot_lbl != null and is_instance_valid(slot_lbl):
 		slot_lbl.position = pos
+	var bank_origin: Vector3 = b.get("bank_origin", pos)
+	if bank_origin != pos:
+		for node in b.get("bank_nodes", []):
+			if is_instance_valid(node):
+				node.position += pos - bank_origin
+		b["bank_origin"] = pos
 
 
 ## Combine live MI (primary, 0.7 weight) and static H-coupling magnitude (secondary, 0.3
@@ -1822,7 +1872,7 @@ func _portal_hit_radius() -> float:
 ## hand, so the pointer itself says "clickable" — port of the 2D graph's
 ## cursor-on-hover (QuantumForceGraph), which the 3D field never had.
 func _update_rail_hover(screen_pos: Vector2) -> void:
-	if _cam == null:
+	if _cam == null or (is_instance_valid(_travel_rail) and _travel_rail.visible):
 		return
 	var hov := ""
 	var best_d := _portal_hit_radius()
@@ -1956,6 +2006,20 @@ func _dive_to_biome(nm: String) -> void:
 	biome_selected.emit(nm)
 
 
+## Use the painted button's hit rectangle when the native rail is visible.
+## Deferred HUD taps and the rig use the same geometry as a direct pointer click.
+func _portal_hit_distance(portal: Dictionary, screen_pos: Vector2) -> float:
+	if is_instance_valid(_travel_rail) and _travel_rail.visible:
+		var rect: Rect2 = _travel_rail.target_rect(str(portal.name))
+		return 0.0 if rect.has_point(screen_pos) else INF
+	if not is_instance_valid(portal.mesh):
+		return INF
+	var world_pos: Vector3 = portal.mesh.global_position
+	if _cam.is_position_behind(world_pos):
+		return INF
+	return _cam.unproject_position(world_pos).distance_to(screen_pos)
+
+
 func _try_pick(screen_pos: Vector2, button: int, shift: bool = false) -> void:
 	if _cam == null:
 		return
@@ -1973,12 +2037,7 @@ func _try_pick(screen_pos: Vector2, button: int, shift: bool = false) -> void:
 	var bestp = null
 	var bestp_d := _portal_hit_radius()
 	for p in _portals:
-		if not is_instance_valid(p.mesh):
-			continue
-		var wpp: Vector3 = p.mesh.global_position
-		if _cam.is_position_behind(wpp):
-			continue
-		var dp := _cam.unproject_position(wpp).distance_to(screen_pos)
+		var dp := _portal_hit_distance(p, screen_pos)
 		if dp < bestp_d:
 			bestp_d = dp
 			bestp = p
@@ -2062,12 +2121,7 @@ func has_pickable_target(screen_pos: Vector2) -> bool:
 		if not _cam.is_position_behind(wpa) and _cam.unproject_position(wpa).distance_to(screen_pos) < _portal_hit_radius():
 			return true
 	for p in _portals:
-		if not is_instance_valid(p.mesh):
-			continue
-		var wpp: Vector3 = p.mesh.global_position
-		if _cam.is_position_behind(wpp):
-			continue
-		if _cam.unproject_position(wpp).distance_to(screen_pos) < _portal_hit_radius():
+		if _portal_hit_distance(p, screen_pos) < _portal_hit_radius():
 			return true
 	if not _orb_at(screen_pos).is_empty():
 		return true
@@ -2101,12 +2155,7 @@ func has_pickable_target_near(screen_pos: Vector2, radius: float) -> bool:
 		if not _cam.is_position_behind(wpa) and _cam.unproject_position(wpa).distance_to(screen_pos) < radius:
 			return true
 	for p in _portals:
-		if not is_instance_valid(p.mesh):
-			continue
-		var wpp: Vector3 = p.mesh.global_position
-		if _cam.is_position_behind(wpp):
-			continue
-		if _cam.unproject_position(wpp).distance_to(screen_pos) < radius:
+		if _portal_hit_distance(p, screen_pos) < radius:
 			return true
 	if not _orb_at(screen_pos).is_empty() and _cam.unproject_position(_orb_at(screen_pos).mesh.global_position).distance_to(screen_pos) < radius:
 		return true
@@ -2214,6 +2263,7 @@ func rig_bubble_state() -> Array:
 			"pos": [int(b.grid_pos.x), int(b.grid_pos.y)],
 			"visible": _bubble_shown(b),
 			"measured": _is_plot_measured(b.grid_pos),
+			"harvest_banked": bool(b.get("banked", false)),
 			"biome": _last_biome,
 			"register_id": int(b.reg),
 			"axis": "%s%s" % [str(b.get("north_e", "")), str(b.get("south_e", ""))],
@@ -2222,10 +2272,8 @@ func rig_bubble_state() -> Array:
 	return out
 
 
-## Rig support: the rail as data — name, key, live screen center, placeholder flag —
-## so a blind mouse seat can enumerate and click the biome doors. The rail is 3D
-## meshes: the Control-walking `clickables` verb cannot see it by design, so this is
-## the seat's ONLY enumeration of the mouse biome-switch affordance.
+## Rig support: the rail as data — name, key, live screen center, placeholder flag.
+## This contract also covers the standalone 3D portal orbs and compact fallback.
 func rig_portals() -> Array:
 	var out: Array = []
 	for p in _portals:
@@ -2233,7 +2281,7 @@ func rig_portals() -> Array:
 			continue
 		var sp := Vector2(-1, -1)
 		if _cam != null and not _cam.is_position_behind(p.mesh.global_position):
-			sp = _cam.unproject_position(p.mesh.global_position)
+			sp = _portal_screen_center(p)
 		out.append({
 			"name": str(p.name),
 			"key": str(p.get("key", "")),
@@ -2338,8 +2386,16 @@ func dev_tap_portal(idx: int) -> String:
 	var p = _portals[idx]
 	if not is_instance_valid(p.mesh) or _cam == null:
 		return "<none>"
-	_try_pick(_cam.unproject_position(p.mesh.global_position), MOUSE_BUTTON_LEFT)
+	_try_pick(_portal_screen_center(p), MOUSE_BUTTON_LEFT)
 	return str(p.name)
+
+
+func _portal_screen_center(portal: Dictionary) -> Vector2:
+	if is_instance_valid(_travel_rail) and _travel_rail.visible:
+		var rect: Rect2 = _travel_rail.target_rect(str(portal.name))
+		if rect.has_area():
+			return rect.get_center()
+	return _cam.unproject_position(portal.mesh.global_position)
 
 
 ## Screen-space targeting circle. Lives as a Control child of this container so it
@@ -2365,6 +2421,8 @@ func _paint_camera_reticle() -> void:
 	if _sel_reticle == null or _cam == null:
 		return
 	for b in _bubbles:
+		if not _bubble_shown(b) or bool(b.get("banked", false)):
+			_paint_plot_state(b)
 		if selected_plot_positions.has(b.get("grid_pos", Vector2i(-1, -1))):
 			_stroke_camera_circle(b, CHECK_CYAN, 2.4, 1.16)
 	var focused := _selected_bubble()
@@ -2372,6 +2430,33 @@ func _paint_camera_reticle() -> void:
 		return
 	var pulse := 1.0 + 0.05 * (0.5 + 0.5 * sin(_sel_pulse))
 	_stroke_camera_circle(focused, Color(1.0, 0.90, 0.32, 0.98), 3.4, 1.32 * pulse)
+
+
+## An unobserved plot has a broken outline. A banked harvest has a diamond
+## marker beside the bank totals, independent of the terminal's measured flag.
+func _paint_plot_state(bubble: Dictionary) -> void:
+	var mesh = bubble.get("mesh")
+	if not is_instance_valid(mesh) or _cam.is_position_behind(mesh.global_position):
+		return
+	var world: Vector3 = mesh.global_position
+	var center := _cam.unproject_position(world)
+	var right := _cam.global_transform.basis.x.normalized()
+	var radius := center.distance_to(_cam.unproject_position(world + right * R))
+	if not _bubble_shown(bubble):
+		for quadrant in range(4):
+			var angle := float(quadrant) * PI * 0.5
+			_sel_reticle.draw_arc(center, radius, angle + 0.12, angle + 1.45, 18,
+				Color(0.62, 0.68, 0.70, 0.8), 1.8, true)
+	if bool(bubble.get("banked", false)):
+		var origin := center + Vector2(-radius * 0.7, radius * 0.8)
+		var extent := clampf(radius * 0.21, 4.0, 10.0)
+		var diamond := PackedVector2Array([
+			origin + Vector2(0.0, -extent), origin + Vector2(extent, 0.0),
+			origin + Vector2(0.0, extent), origin + Vector2(-extent, 0.0),
+			origin + Vector2(0.0, -extent),
+		])
+		_sel_reticle.draw_colored_polygon(diamond, Color("#253d37"))
+		_sel_reticle.draw_polyline(diamond, Color("#a8d7bb"), 2.0, true)
 
 
 func _stroke_camera_circle(b: Dictionary, color: Color, width: float, radius_scale: float) -> void:

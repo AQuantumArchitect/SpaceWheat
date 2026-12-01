@@ -28,8 +28,9 @@ func _init(gsm: Node = null, verbose = null) -> void:
 
 ## Write the current game into the autosave ring (oldest of 3 slots).
 ## Cheap to call from anywhere — throttled, boot-gated, never touches
-## last_active_slot so continue/restart targeting stays on manual slots.
-func autosave(reason: String = "") -> bool:
+## last_active_slot. The completed Demos claim bypasses the interval so the
+## preceding ending offer cannot consume the only write.
+func autosave(reason: String = "", bypass_interval: bool = false) -> bool:
 	if not _gsm.active_farm:
 		return false
 	var farm = _gsm.active_farm
@@ -38,7 +39,7 @@ func autosave(reason: String = "") -> bool:
 	if _gsm.phase != SessionLifecycle.SessionPhase.RUNNING:
 		return false
 	var now := Time.get_ticks_msec()
-	if now - _last_autosave_ms < AUTOSAVE_MIN_INTERVAL_MS:
+	if not bypass_interval and now - _last_autosave_ms < AUTOSAVE_MIN_INTERVAL_MS:
 		return false
 	_last_autosave_ms = now
 	var idx := SaveStore.pick_next_auto_slot()
@@ -131,6 +132,40 @@ func load_game_state_by_path(save_path: String) -> GameState:
 	if _verbose:
 		_verbose.info("save", "⚠", "No save found for path: " + save_path)
 	return null
+
+
+## Continue can recover a completed Demos run from the autosave ring. A newer
+## save takes precedence, as does a manual save that already holds the claim.
+func find_demos_recovery_slot(manual_slot: int) -> int:
+	var newest_time := FileAccess.get_modified_time(SaveStore.get_save_path(manual_slot)) if manual_slot >= 0 else 0
+	var recovery_slot := -1
+	for slot in SaveStore.NUM_AUTO_SLOTS:
+		if not SaveStore.auto_save_exists(slot):
+			continue
+		var path := SaveStore.get_auto_save_path(slot)
+		var written_at := FileAccess.get_modified_time(path)
+		if written_at < newest_time:
+			continue
+		var state := SaveStore.load_state_by_path(path)
+		if written_at > newest_time:
+			recovery_slot = -1
+			newest_time = written_at
+		if _has_demos_claim(state):
+			recovery_slot = slot
+	if recovery_slot >= 0 and manual_slot >= 0 \
+			and FileAccess.get_modified_time(SaveStore.get_save_path(manual_slot)) == newest_time \
+			and _has_demos_claim(SaveStore.load_state(manual_slot)):
+		return -1
+	return recovery_slot
+
+
+func _has_demos_claim(state: GameState) -> bool:
+	if state == null:
+		return false
+	var completed = state.quest_state.get("completed")
+	return completed is Array and completed.any(
+		func(quest): return quest is Dictionary and quest.get("source_flag") == "island_free"
+	)
 
 
 func load_and_apply(slot: int) -> bool:

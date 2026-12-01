@@ -10,10 +10,8 @@ extends Control
 ## stage; the last input returns to play — the door stays open, the game
 ## continues.
 ##
-## Purely presentational (anti-gating: the flag fired before this spawned;
-## nothing here touches mechanics). Sim is soft-paused for the duration and
-## restored on close. Spawned by RuntimeMount's story_flag_fired listener,
-## headed sessions only.
+## The ceremony follows the final claim. The sim is soft-paused until the
+## player returns to the field. RuntimeMount opens it in headed sessions.
 
 signal ceremony_finished
 
@@ -23,6 +21,7 @@ const STAGE_STATS := 2
 const STAGE_CREDITS := 3
 const STAGE_DOOR := 4
 
+const DemosArt = preload("res://UI/Core/DemosArt.gd")
 const POSTCARD_DIR := "user://postcards"
 const MAX_MONTAGE_CARDS := 8
 const MONTAGE_CARD_S := 2.4
@@ -55,7 +54,8 @@ func begin(farm: Node, shell: Node) -> void:
 			size = get_viewport_rect().size
 	)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	z_index = 110  # above toasts (100) — the ceremony owns the screen
+	z_as_relative = false
+	z_index = 200
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 	var backdrop := ColorRect.new()
@@ -192,9 +192,26 @@ func _pause_sim(value: bool) -> void:
 # =============================================================================
 
 func _build_title_stage() -> void:
+	var artwork := DemosArt.texture_for("island_free")
+	if artwork != null:
+		var painting := TextureRect.new()
+		painting.texture = artwork
+		painting.name = "EndingIllustration"
+		painting.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		painting.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		painting.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_content.add_child(painting)
+		painting.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+		var shade := ColorRect.new()
+		shade.color = Color(0.02, 0.03, 0.025, 0.42)
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_content.add_child(shade)
+		shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
 	var box := _centered_vbox()
 	box.add_child(_big_label("The Demos are free.", 44, Color(0.98, 0.92, 0.62)))
-	var sub := _big_label("Your island never collapsed.", 20, Color(0.85, 0.9, 0.82, 0.0))
+	var sub := _big_label("Your island never collapsed.", 20, Color(0.85, 0.9, 0.82))
 	box.add_child(sub)
 	var tw := create_tween()
 	tw.tween_interval(1.4)

@@ -124,6 +124,7 @@ func boot_session(request: Dictionary = {}, farm_parent: Node = null) -> Node:
 	var boot_request := SaveStore.normalize_boot_request(request)
 	var request_slot := int(boot_request.get("slot", -1))
 	var request_scenario := str(boot_request.get("scenario_id", SaveStore.DEFAULT_SCENARIO_ID))
+	var recovery_slot := int(boot_request.get("recovery_slot", -1))
 	var request_headless := bool(boot_request.get("headless", false))
 
 	var gsm = get_node_or_null("/root/GameStateManager")
@@ -140,7 +141,7 @@ func boot_session(request: Dictionary = {}, farm_parent: Node = null) -> Node:
 		push_warning("BootManager: GameStateManager not found")
 		return null
 
-	var farm = await gsm.session_lifecycle.start_session(request_slot, request_scenario, true, farm_parent, false)
+	var farm = await gsm.session_lifecycle.start_session(request_slot, request_scenario, true, farm_parent, false, recovery_slot)
 	if not farm:
 		push_warning("BootManager: Farm not available after start_session")
 		return null

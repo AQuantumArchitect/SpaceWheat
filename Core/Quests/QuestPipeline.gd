@@ -111,6 +111,21 @@ static func supply_offer(trade: Dictionary) -> Dictionary:
 	return q
 
 
+## Same fixed supply identity whether the Market or the guide is reading it.
+static func lesson_offer(lesson: Dictionary) -> Dictionary:
+	var authored = lesson.get("lesson_offer")
+	if str(lesson.get("category", "")) != "TUTORIAL" or not (authored is Dictionary):
+		return {}
+	var trade: Dictionary = authored.duplicate()
+	trade["biome"] = str(lesson.get("biome", ""))
+	var offer := supply_offer(trade)
+	if not offer.is_empty():
+		offer["lesson_offer"] = true
+		offer["lesson_quest_id"] = int(lesson.get("id", -1))
+		offer["lesson_title"] = str(lesson.get("display_name", "Lesson contract"))
+	return offer
+
+
 ## STORY source: build a canonical story/arc quest from a story_flags.json arc_quest def.
 ## (Relocated from QuestManager.offer_story_quest — same fields, now canonical.)
 static func from_story_def(quest_def: Dictionary, source_flag: String, quest_id: int) -> Dictionary:

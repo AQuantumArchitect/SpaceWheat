@@ -6,7 +6,7 @@
 | Repo / canonical folder | github.com/AQuantumArchitect/SpaceWheat - Windows `C:\Users\Luke Spooner\ws-win\SpaceWheat` (see "Location" below) |
 | itch page | https://aquantumarchitect.itch.io/spacewheat |
 | itch channels | `windows` (full build) |
-| Web | GitHub Pages slim build (SVG only, no music): https://aquantumarchitect.github.io/SpaceWheat/ - built by `.github/workflows/pages-slim.yml` on every push to `main`, preset `Web-Slim`. Not on itch. The live site changes only through a merged PR whose CI passed. |
+| Web | GitHub Pages slim build (compact Demos illustrations, no music): https://aquantumarchitect.github.io/SpaceWheat/ - built by `.github/workflows/pages-slim.yml` on every push to `main`, preset `Web-Slim`. Not on itch. The live site changes only through a merged PR whose CI passed. |
 | Engine | Godot 4.6.2 + GDExtension `libquantummatrix` built against godot-cpp 10.0.0-stable (api_version=4.6) |
 | Export presets | `Windows Desktop` (itch), `Web-Slim` (Pages, non-threaded), `Web` (threaded, unused), `Linux Desktop`. `pages-slim.yml` exports Web-Slim **and** Windows Desktop on every PR, so both always build from main. |
 | Native binaries | `native/bin/windows/*.dll`, `native/bin/web/libquantummatrix.wasm` (threaded) and `native/bin/web/libquantummatrix.nothreads.wasm` (Web-Slim) - rebuild on Windows with `.\scripts\build-all-platforms.ps1` (MinGW + emsdk 4.0.20); commit them, never ship uncommitted DLLs |

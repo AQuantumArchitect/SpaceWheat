@@ -122,6 +122,7 @@ var _pending_action: int = PendingAction.NONE
 # Tab-local selection indices.
 var _keep_slot: int = 0
 var _keep_peeking: bool = false  # E toggles expanded save-slot inspector
+var _run_recovery_slot := -1
 var _run_peeking: bool = false   # E toggles expanded run-stats inspector
 var _new_item: int = 0           # selected scenario index in New tab
 var _new_peeking: bool = false   # E toggles scenario detail panel
@@ -409,7 +410,7 @@ func _current_verb_labels() -> Dictionary:
 			var loaded_game := _has_loaded_game()
 			# F: when peek is open, F flattens it. Otherwise F = continue
 			# without saving (force-equivalent of R's "save & resume").
-			var run_f := "flatten" if _run_peeking else ("continue" if loaded_game else "play")
+			var run_f := "flatten" if _run_peeking else ("continue" if loaded_game or _run_recovery_slot >= 0 else "play")
 			return {"Q": "quit", "E": run_label, "R": "save & resume" if loaded_game else "", "F": run_f}
 		Tab.KEEP:
 			var peek_label := "inspect ▾" if not _keep_peeking else "—"
@@ -434,6 +435,8 @@ func _build_run_body() -> void:
 	var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
 	var last_touched_slot := _get_last_touched_slot(gsm)
 	var last_touched_info := _get_last_touched_info(gsm, last_touched_slot)
+	_run_recovery_slot = gsm.save_load.find_demos_recovery_slot(last_touched_slot) \
+		if gsm != null and not _has_loaded_game() else -1
 
 	var farm = InstrumentLocator.resolve_active_farm(self)
 	var biome_count := "—"
@@ -450,7 +453,9 @@ func _build_run_body() -> void:
 			done_q = "%d" % qm.completed_quests.size()
 
 	_body_box.add_child(_make_section_header("run state"))
-	if last_touched_info.is_empty():
+	if _run_recovery_slot >= 0:
+		_body_box.add_child(_make_kv_row("continue", "The Demos complete · autosave %d" % (_run_recovery_slot + 1)))
+	elif last_touched_info.is_empty():
 		_body_box.add_child(_make_kv_row("default run", "The Demos"))
 		_body_box.add_child(_make_kv_row("scenario", DEFAULT_RUN_SCENARIO_ID))
 	else:
@@ -1922,6 +1927,11 @@ func _continue_or_play() -> void:
 	if gsm == null:
 		return
 	var slot := _get_last_touched_slot(gsm)
+	var recovery_slot: int = gsm.save_load.find_demos_recovery_slot(slot)
+	if recovery_slot >= 0:
+		deactivate()
+		await gsm.session_lifecycle.restart_into(-1, recovery_slot)
+		return
 	var info := _get_last_touched_info(gsm, slot) if slot >= 0 else {}
 	if slot >= 0 and not info.is_empty() and "save_load" in gsm:
 		if not _save_looks_meaningful(info):

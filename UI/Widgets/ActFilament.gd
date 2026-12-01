@@ -31,6 +31,7 @@ const BANNER_HEIGHT := 56.0   # one 14px ask + toast 12px margins. Chapter / Nex
 var _overlay_manager: Node = null
 var _box: VBoxContainer = null
 var _label: Label = null
+var _readout: Label = null
 var _accum: float = 0.0
 var _text: String = ""
 var _ladder: ClickLadder = ClickLadder.new()
@@ -72,6 +73,15 @@ func setup(_quest_manager: Node, _farm: Node, overlay_manager: Node) -> void:
 		_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_box.add_child(_label)
+	if _readout == null:
+		_readout = Label.new()
+		_readout.name = "ObjectiveReadings"
+		_readout.add_theme_font_size_override("font_size", 12)
+		_readout.add_theme_color_override("font_color", Color("#c8dfdf"))
+		_readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_readout.hide()
+		_box.add_child(_readout)
 	_ladder.has_detail = false
 	_ladder.has_scoot = false
 	_apply_banner_home()
@@ -91,16 +101,23 @@ func _process(delta: float) -> void:
 
 
 func _refresh() -> void:
-	var obj := UIProgression.objective_text()
-	# Hint fading (GuideFade): past the tutorial the banner waits for the
-	# player to stall before it speaks. Headless seats keep it always on.
-	if obj != "" and not _GUIDE_FADE.speaks(UIProgression._quest_manager(), UIProgression._active_farm()):
+	var objective := UIProgression.objective_view()
+	var obj := str(objective["text"])
+	var readings: Array = objective["readings"]
+	# Late instruments stay visible while they are the current ask. Ordinary
+	# hints still recede as the player learns the controls.
+	if readings.is_empty() and obj != "" \
+			and not _GUIDE_FADE.speaks(UIProgression._quest_manager(), UIProgression._active_farm()):
 		obj = ""
-	if obj == _text and (obj != "") == visible:
+	var detail_text := "" if obj.is_empty() else "\n".join(readings)
+	if obj == _text and detail_text == _readout.text and (obj != "") == visible:
 		return
 	if obj != _text:
 		_ladder.reset()
 	_text = obj
+	_readout.text = detail_text
+	_readout.visible = not detail_text.is_empty()
+	_apply_rung_visuals()
 	if obj == "":
 		visible = false  # nothing to point at (no quest, no offer, no story yet)
 		queue_redraw()
@@ -114,7 +131,9 @@ func _refresh() -> void:
 
 
 func _banner_height() -> float:
-	return BANNER_HEIGHT
+	if not _readout or not _readout.visible:
+		return BANNER_HEIGHT
+	return BANNER_HEIGHT + 18.0 * float(_readout.text.get_slice_count("\n")) + 2.0
 
 
 func _apply_rung_visuals() -> void:
@@ -123,6 +142,9 @@ func _apply_rung_visuals() -> void:
 		offset_top = offset_bottom - _banner_height()
 	else:
 		offset_bottom = offset_top + _banner_height()
+	var stack := get_parent().get_node_or_null("HintToastStack") as VBoxContainer
+	if stack != null and anchor_top >= 1.0:
+		stack.offset_bottom = offset_top - 16.0
 	var obj := _text
 	if not _ladder.has_home:
 		tooltip_text = ("Now: %s" % obj) if obj != "" else ""

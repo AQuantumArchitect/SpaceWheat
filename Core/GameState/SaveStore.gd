@@ -60,6 +60,7 @@ static func normalize_boot_request(request: Dictionary) -> Dictionary:
 		sid = DEFAULT_SCENARIO_ID
 	return {
 		"slot": int(request.get("slot", -1)),
+		"recovery_slot": int(request.get("recovery_slot", -1)),
 		"scenario_id": sid,
 		"headless": bool(request.get("headless", RuntimeEnv.is_headless())),
 	}
@@ -76,8 +77,8 @@ static func save_exists(slot: int) -> bool:
 # =============================================================================
 # AUTOSAVE RING — 3 rotating slots beside the manual 3, written by the game
 # (story-flag fires + a periodic timer via SaveLoadCoordinator.autosave()).
-# Deliberately OUTSIDE the manual slot index space so continue/restart
-# targeting (find_best_save_slot, last_active_slot) never points at them.
+# Outside the manual slot index space. Continue can restore the completed
+# Demos from here without making an autosave a manual save target.
 # =============================================================================
 
 const NUM_AUTO_SLOTS = 3

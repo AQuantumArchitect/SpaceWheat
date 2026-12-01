@@ -17,11 +17,13 @@ enum SessionPhase { IDLE, BOOTING, RUNNING, RESTARTING, QUITTING }
 
 class BootRequest:
 	var slot: int = -1
+	var recovery_slot: int = -1
 	var requested: bool = false
 	var scenario_id: String = "new_game_easy"
 
 	func clear() -> void:
 		slot = -1
+		recovery_slot = -1
 		requested = false
 		scenario_id = "new_game_easy"
 
@@ -42,7 +44,7 @@ func ensure_pending_boot() -> BootRequest:
 	return _gsm.pending_boot
 
 
-func start_session(load_slot: int = -1, scenario_id: String = SaveStore.DEFAULT_SCENARIO_ID, reset_farm: bool = true, farm_parent: Node = null, apply_state_after_create: bool = true) -> Node:
+func start_session(load_slot: int = -1, scenario_id: String = SaveStore.DEFAULT_SCENARIO_ID, reset_farm: bool = true, farm_parent: Node = null, apply_state_after_create: bool = true, recovery_slot: int = -1) -> Node:
 	# Phase contract: enter BOOTING on first work, leave as RUNNING on success
 	# or back to IDLE on failure. This is the only place the constructive
 	# transitions live; destructive transitions (RESTARTING, QUITTING) live in
@@ -50,7 +52,12 @@ func start_session(load_slot: int = -1, scenario_id: String = SaveStore.DEFAULT_
 	_gsm.phase = SessionPhase.BOOTING
 
 	var state: GameState = null
-	if load_slot >= 0:
+	if recovery_slot >= 0:
+		state = _gsm.save_load.load_game_state_by_path(SaveStore.get_auto_save_path(recovery_slot))
+		if state == null:
+			_gsm.phase = SessionPhase.IDLE
+			return null
+	elif load_slot >= 0:
 		state = _gsm.save_load.load_game_state(load_slot)
 		if not state:
 			# The slot is empty, unreadable, or pre-beta (refused by the
@@ -352,7 +359,7 @@ func request_fresh_restart(reset_progress: bool = true, scenario_id: String = ""
 	await restart_into(-1)
 
 
-func restart_into(slot: int) -> void:
+func restart_into(slot: int, recovery_slot: int = -1) -> void:
 	# Single restart path: proper shutdown → set pending boot → reload scene.
 	_gsm.phase = SessionPhase.RESTARTING
 	await shutdown_session(true, false)
@@ -361,6 +368,7 @@ func restart_into(slot: int) -> void:
 	_gsm.session_load_slot = slot
 	var pb = ensure_pending_boot()
 	pb.slot = slot
+	pb.recovery_slot = recovery_slot
 	pb.requested = true
 	pb.scenario_id = scenario
 

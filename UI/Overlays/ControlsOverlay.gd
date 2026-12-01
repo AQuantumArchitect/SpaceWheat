@@ -27,6 +27,7 @@ const PredicateGloss = preload("res://Core/Quests/PredicateGloss.gd")
 const ToolConfig      = preload("res://Core/GameState/ToolConfig.gd")
 const UIProgression   = preload("res://UI/Core/UIProgression.gd")
 const IntroVoice      = preload("res://Core/Story/IntroVoice.gd")
+const ContractLesson  = preload("res://UI/Core/ContractLesson.gd")
 
 # =============================================================================
 # TABS / FRAMES
@@ -1981,7 +1982,20 @@ func _on_arc_flag_changed(_flag_id: String, _flag: Dictionary) -> void:
 
 func _build_arc_body() -> void:
 	var rows: Array = _arc_rows()
+	var signed_lesson := false
+	for quest in _charge_rows():
+		if quest is Dictionary and ContractLesson.is_lesson(quest):
+			var line := HBoxContainer.new()
+			line.add_child(ContractLesson.seal())
+			line.add_child(ContractLesson.status_line("%s · %s" % [
+				str(quest.get("display_name", "")), ContractLesson.next_step(quest, _arc_quest_manager()),
+			]))
+			_body_box.add_child(line)
+			signed_lesson = true
+			break
 	if rows.is_empty():
+		if signed_lesson:
+			return
 		# Just after Accept the signed step LEAVES the Arc for Charge, so a bare
 		# "the next door hasn't opened" read as "Accept did nothing" (lost-lamb
 		# wall, 2026-11-09). Say where the step went when something is held.
@@ -2253,6 +2267,9 @@ func _make_arc_row(entry: Dictionary, key_str: String, selected: bool, idx: int)
 	if kind == "live_tutorial" or kind == "arc_quest":
 		var data: Dictionary = entry.get("data", {})
 		var card: Dictionary = IntroVoice.quest_postcard(data)
+		var lesson := ContractLesson.is_lesson(data)
+		if lesson:
+			top_hbox.add_child(ContractLesson.seal())
 		var badge := Label.new()
 		badge.text = "NOW" if kind == "live_tutorial" else "OPEN"
 		badge.add_theme_font_size_override("font_size", 11)
@@ -2275,6 +2292,9 @@ func _make_arc_row(entry: Dictionary, key_str: String, selected: bool, idx: int)
 				ClickWire.attach(r_lbl, func() -> void: handle_action("R"))
 				top_hbox.add_child(r_lbl)
 				call_deferred("_start_hint_pulse", r_lbl)
+			if lesson:
+				vbox.add_child(ContractLesson.status_line(ContractLesson.next_step(data, _arc_quest_manager())))
+				return row
 			var beat := str(card.get("beat", "")).strip_edges()
 			if beat != "":
 				var beat_lbl := Label.new()
@@ -2606,6 +2626,9 @@ func _make_charge_row(q: Dictionary, key_str: String, selected: bool, idx: int) 
 	top.add_theme_constant_override("separation", 10)
 	vbox.add_child(top)
 	top.add_child(_make_key_chip(key_str))
+	var lesson := ContractLesson.is_lesson(q)
+	if lesson:
+		top.add_child(ContractLesson.seal())
 	var card: Dictionary = IntroVoice.quest_postcard(q)
 	var badge := Label.new()
 	badge.text = "READY" if ready else "%d%%" % int(round(_charge_progress(q) * 100.0))
@@ -2620,6 +2643,9 @@ func _make_charge_row(q: Dictionary, key_str: String, selected: bool, idx: int) 
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
 	if selected:
+		if lesson:
+			vbox.add_child(ContractLesson.status_line(ContractLesson.next_step(q, _arc_quest_manager(), true)))
+			return row
 		for ask in card.get("asks", []):
 			var ask_str := str(ask).strip_edges()
 			if ask_str == "":

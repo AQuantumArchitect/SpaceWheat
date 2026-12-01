@@ -816,7 +816,7 @@ func _execute_inject_icon(icon: Dictionary) -> void:
 		# Success speaks too (anti-gating): a silent success reads exactly like a
 		# dead key — the biome grows a qubit off-screen and the player sees nothing.
 		UIProgression.note_plant_south("")
-		_toast_player("✓ %s/%s took root in %s — +1 qubit" % [
+		_toast_player("✓ Planted %s/%s in %s · +1 biome axis" % [
 			str(icon.get("north", "")), str(icon.get("south", "")), str(biome.get_biome_type())])
 
 		_append_dispatch_ledger("inject_icon", true)
@@ -926,7 +926,7 @@ func _execute_toggle_berry_track() -> Dictionary:
 	if qc.has_method("qubit_has_transverse_term") and not qc.qubit_has_transverse_term(qid):
 		track_msg = "⌖ tracking — but this axis barely precesses alone (no transverse term). Couple it — plant a word that speaks to it — or it will not ripen."
 	else:
-		track_msg = "⌖ tracking — time ripens the loop; Icon-hat R incorporates when ripe."
+		track_msg = "⌖ Tracking this plot · Time ripens its loop. Icon [R] incorporates when ripe."
 	# Teach the per-biome clock at the exact moment waiting begins, once per
 	# run — fleet data says players never learned −/= existed (some pressed
 	# fast-forward ~50× per berry instead of touching the dial).
@@ -1273,7 +1273,7 @@ func _native_speaker_for(biome) -> String:
 ## The moment a Berry loop is incorporated — the harvest is no longer mute.
 func _toast_berry_whisper(biome, north: String, south: String, phase: float) -> void:
 	var speaker := _native_speaker_for(biome)
-	_toast_whisper("🧬 %s/%s woven into your signature · Ω = %+.2f rad" % [north, south, phase],
+	_toast_whisper("🧬 Incorporated %s/%s · +1 signature icon · Ω = %+.2f rad" % [north, south, phase],
 			speaker, QuestVoice.whisper("berry", speaker))
 
 
@@ -2225,7 +2225,7 @@ func _perform_action(action_key: String) -> void:
 					var after: float = SpectralPreview.preview_gap_without(trim_biome, qid)
 					if cur >= 0.0 and after >= 0.0:
 						var arrow := "▼" if after < cur - 0.005 else ("▲" if after > cur + 0.005 else "→")
-						gap_note = "  ·  gap %.2f→%.2f %s" % [cur, after, arrow]
+						gap_note = "  ·  simulated gap %.2f→%.2f %s" % [cur, after, arrow]
 			elif action_name in ["remove_biome"]:
 				# Keeper sitting 11 stopped rather than cull blind: the confirm
 				# never said what a cull costs. (Farm.remove_biome: flux and mass

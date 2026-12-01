@@ -76,7 +76,7 @@ static func _annotate_gap_preview(page_options: Array, biome) -> void:
 			continue
 		var arrow := "▼" if g < cur - 0.005 else ("▲" if g > cur + 0.005 else "→")
 		option["gap_after"] = g
-		option["hint"] = "%s · gap %.2f→%.2f %s" % [str(option.get("hint", "")), cur, g, arrow]
+		option["hint"] = "%s · simulated gap %.2f→%.2f %s" % [str(option.get("hint", "")), cur, g, arrow]
 
 
 ## Per candidate: how many of its poles are NEW atoms to this biome (0/1/2).

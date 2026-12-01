@@ -63,6 +63,8 @@ func prepare_runtime_visuals(is_headless: bool) -> void:
 		return
 
 	_create_biome_background_layer()
+	if field3d != null:
+		field3d.enable_campaign_art()
 	_connect_quantum_viz_to_farm()
 
 

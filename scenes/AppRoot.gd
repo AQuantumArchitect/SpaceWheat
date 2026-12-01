@@ -196,6 +196,7 @@ func _peek_pending_boot_request() -> Dictionary:
 		return {
 			"_pending": true,
 			"slot": gsm.pending_boot.slot,
+			"recovery_slot": gsm.pending_boot.recovery_slot,
 			"scenario_id": gsm.pending_boot.scenario_id,
 			"headless": RuntimeEnv.is_headless(),
 		}

@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Headless acceptance uses the same title and key dispatch as a fresh player.
-## It reads the visible objective and checks the story ledger for the ending.
+## It follows the visible objective through the final claim and checks the autosave.
 ## Run in an isolated user-data directory with --headless -- --playtest-demos.
 
 const DEADLINE_MS := 30 * 60 * 1000
@@ -44,8 +44,14 @@ func run(app: AppRoot) -> void:
 			if not seen.has(flag):
 				seen[flag] = true
 				print("DEMOS ACCEPTANCE flag %s at press %d" % [flag, presses])
-		if seen.has("island_free"):
-			print("DEMOS ACCEPTANCE PASS island_free in %d presses after %.1f seconds" % [
+		var quests = InstrumentLocator.resolve_quest_manager(app, farm)
+		if quests != null and quests.has_completed_flag("island_free"):
+			await tree.process_frame  # Deferred completion autosave.
+			if not _completion_saved(farm):
+				printerr("DEMOS ACCEPTANCE: Stay Many was claimed without a complete autosave")
+				tree.quit(1)
+				return
+			print("DEMOS ACCEPTANCE PASS claimed island_free and autosaved in %d presses after %.1f seconds" % [
 				presses, float(Time.get_ticks_msec() - started) / 1000.0])
 			tree.quit(0)
 			return
@@ -73,6 +79,22 @@ func run(app: AppRoot) -> void:
 
 	printerr("DEMOS ACCEPTANCE STOP after %d presses at %s" % [presses, last_line])
 	tree.quit(1)
+
+
+func _completion_saved(farm) -> bool:
+	if not farm.story_log.any(func(beat): return beat.get("id") == "island_free:done"):
+		return false
+	for slot in SaveStore.NUM_AUTO_SLOTS:
+		if not SaveStore.auto_save_exists(slot):
+			continue
+		var state := SaveStore.load_state_by_path(SaveStore.get_auto_save_path(slot))
+		if state != null \
+				and state.story_log.any(func(beat): return beat.get("id") == "island_free:done") \
+				and state.quest_state.get("completed", []).any(
+					func(quest): return quest.get("source_flag") == "island_free"
+				):
+			return true
+	return false
 
 
 func _key(tree: SceneTree, code: Key, shift: bool = false, ctrl: bool = false) -> void:
