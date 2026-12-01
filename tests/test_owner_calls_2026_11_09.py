@@ -117,6 +117,18 @@ def test_berry_travel_prepares_a_fogged_destination_before_boarding():
     assert "_supply(str(resource), q, 1)" in prep
 
 
+def test_gather_resolves_an_off_focus_target_before_choosing_its_verb():
+    guide = src("Core/Campaign/Guide.gd")
+    gather = guide.split("static func _gather(")[1].split("\nstatic func ")[0]
+    target = gather.index("col = target")
+    assert gather.index("_pick_plot(target)") < target
+    assert target < gather.index("UIP._plot_measured(col)") < gather.index('["Explore", _verb("explore")]')
+    assert '_chord(parts + [["Gather", _verb("gather")]]' in gather
+    assert '_chord(parts + [["Strike", _verb("strike")]]' in gather
+    for verb, fee in (("gather", "🧺"), ("strike", "👥"), ("explore", "🍞")):
+        assert f'_cost_or(["{verb}", "{fee}"]' in gather
+
+
 def test_biome_change_reaches_quests_after_a_load():
     """A .bind(farm) callable died with the farm on load: after any load,
     travel never reached QuestManager (Past the Hedge froze at 50%)."""

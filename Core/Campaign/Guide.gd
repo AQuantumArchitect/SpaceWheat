@@ -1129,8 +1129,23 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 	if not h.is_empty():
 		return h
 	var col := _live_col()
-	var label := "gather %s %d/%d" % [res, int(UIP._wallet(res)), need]
-	var frozen = _frozen(col, UIP._active_biome_name()) if col >= 0 else null
+	var frozen = _frozen(col, where) if col >= 0 else null
+	var parts: Array = _close_first() + ["gather %s %d/%d" % [res, int(UIP._wallet(res)), need]]
+	if col < 0 or (not UIP._plot_bound(col) and frozen == null):
+		var target := _plot_keys().find(UIP._glyph_plot_key(res))
+		if target < 0:
+			target = 0
+		# Scout another plot if the picker reached a tracked one.
+		if _tracked(target):
+			target = _first_live_col(where)
+			if _tracked(target):
+				return _wait("every plot here is tracking a loop — they open once the loops are taken in", q, "tracked")
+		if target != col:
+			parts.append_array(_pick_plot(target))
+			col = target
+			# An overlay can clear focus without releasing the target probe.
+			# Read that register before choosing F, which would fast-forward it.
+			frozen = _frozen(col, where)
 	if col >= 0 and (UIP._plot_measured(col) or frozen != null):
 		# Strike as often as you like; Q gathers the bank (Ace R). When the
 		# bank holds none of `res` yet, another strike on this plot is the
@@ -1146,7 +1161,7 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 			# A lap counter: "Strike again" ×5 with nothing visible read as a loop to
 			# every memoryless sensor (lost-lamb w14, w31; masher). Then Q gathers.
 			var lap := "strike %d of %d, then Gather" % [term.strikes.size() + 1, STRIKE_TRIES]
-			return _chord(_close_first() + [label, lap, ["Strike again", _verb("strike")]], q, "strike again")
+			return _chord(parts + [lap, ["Strike again", _verb("strike")]], q, "strike again")
 		var got := UIP._measured_glyph(col) if frozen == null else str(frozen.measured_outcome)
 		# Strike-bank model: a plot holding banked strikes is not "measured",
 		# so measured_outcome is "" and no miss was ever counted — MISS_CAP's
@@ -1160,25 +1175,13 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 		elif got != "" and not _counted.get(res, false):
 			_misses[res] = int(_misses.get(res, 0)) + 1
 		_counted[res] = true
-		return _cost_or(["gather", "🧺"], _chord(_close_first() + [label, ["Gather", _verb("gather")]], q, "gather"), q, depth)
+		return _cost_or(["gather", "🧺"], _chord(parts + [["Gather", _verb("gather")]], q, "gather"), q, depth)
 	_counted[res] = false
 	if col >= 0 and UIP._plot_bound(col):
-		return _cost_or(["strike", "👥"], _chord(_close_first() + [label, ["Strike", _verb("strike")]], q, "strike"), q, depth)
+		return _cost_or(["strike", "👥"], _chord(parts + [["Strike", _verb("strike")]], q, "strike"), q, depth)
 	var fr := _free_terminal(q)
 	if not fr.is_empty():
 		return fr
-	var key := UIP._glyph_plot_key(res)
-	if key == "":
-		key = _plot_key(0)
-	# The glyph's own plot is tracked (checked before the trip): open another.
-	if _tracked(_plot_keys().find(key)):
-		var free_col := _first_live_col(where)
-		if _tracked(free_col):
-			return _wait("every plot here is tracking a loop — they open once the loops are taken in", q, "tracked")
-		key = _plot_key(free_col)
-	var parts: Array = _close_first() + [label]
-	if col < 0 or _plot_key(col) != key:
-		parts.append(["plot", key])
 	parts.append(["Explore", _verb("explore")])
 	return _cost_or(["explore", "🍞"], _chord(parts, q, "explore"), q, depth)
 
