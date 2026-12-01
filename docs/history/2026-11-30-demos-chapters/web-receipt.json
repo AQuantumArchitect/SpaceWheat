@@ -1,0 +1,65 @@
+{
+  "result": "pass",
+  "commit": "c705e1504a9aa7e0a19271ebd7ae88298826cf25",
+  "ci_run": 46595472271,
+  "artifact_id": 15460583986,
+  "artifact_archive_sha256": "sha256:a185449425cb05d85bd9ea5a2cbf0fcfc46f17f01e5a7dd723772d516600ae4b",
+  "pck": {
+    "bytes": 20406076,
+    "sha256": "7dc01ebce95088fc61bdddb94de9cfd6cd743b597b332d5da19e1aef40d87632",
+    "added_bytes": 833228,
+    "art_bytes": 796663,
+    "art_count": 12,
+    "scratch_paths": 0
+  },
+  "browser": "Chrome headless via Playwright, new browser context, loopback HTTP",
+  "browser_exit": 0,
+  "console_1_based_lines": {
+    "new_game_ready": 154,
+    "authored_contract_accepted": 199,
+    "spent_wheat": 202,
+    "received_bread": 203,
+    "settled_900085403": 205,
+    "saved_slot_1": 319,
+    "continued_slot_1": 368,
+    "continued_game_ready": 529
+  },
+  "browser_log": {
+    "bytes": 35818,
+    "sha256": "a55a64b43a5ae7f27547939648a2746d1f9a0bb4d5164e4dc84bec3b4a6e04d1"
+  },
+  "screenshots": {
+    "01-fresh.png": {
+      "bytes": 164403,
+      "sha256": "99c283f169b5fc937e1264315134a1387addbcefbc5af179d8a41d562077d070"
+    },
+    "02-signed-lesson.png": {
+      "bytes": 185237,
+      "sha256": "9c34bda7183f79747a6c74c5c53917c0cd50a19ac127cef1341c818c73eff3a6"
+    },
+    "03-held-contract.png": {
+      "bytes": 188880,
+      "sha256": "2bc8bff28c3a0b452c174f4d1808501f3e0c459b6c270c007a68be161e49d31b"
+    },
+    "04-settled.png": {
+      "bytes": 172149,
+      "sha256": "585b740233cd1d8571ce4ce93ac1fc117a328339a3d0688fd20471ecca888310"
+    },
+    "05-loom.png": {
+      "bytes": 204184,
+      "sha256": "928333865c39700c486e19dababe5eecf641e21106281b7bbbe6ee9c35495188"
+    },
+    "06-reap.png": {
+      "bytes": 198493,
+      "sha256": "6d2e1d9d2f635563e5320b76ccbaf36f6c8bd2a55922d56254aee4b90f8cffbb"
+    },
+    "07-saved.png": {
+      "bytes": 198510,
+      "sha256": "655d1dfc4f01835e5acc8b8cb499077873d5b1210ac6348baa3fde73308ca130"
+    },
+    "08-continued.png": {
+      "bytes": 198450,
+      "sha256": "7c613e05de70b4471697bf2e590c998b048b87d7027a4131e9715656e901f867"
+    }
+  }
+}
