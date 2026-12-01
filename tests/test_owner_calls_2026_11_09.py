@@ -129,6 +129,22 @@ def test_gather_resolves_an_off_focus_target_before_choosing_its_verb():
         assert f'_cost_or(["{verb}", "{fee}"]' in gather
 
 
+def test_people_and_basket_rescue_breaks_unaffordable_barter_before_gathering():
+    guide = src("Core/Campaign/Guide.gd")
+    supply = guide.split("static func _supply(")[1].split("\nstatic func ")[0]
+    assert 'res in ["👥", "🧺"]' in supply
+    assert "CampaignRuntime.trade_give(best)" in supply
+    assert supply.index("_recover_people(q, farm)") < supply.index("return _supply_via(")
+    rescue = guide.split("static func _recover_people(")[1].split("\nstatic func ")[0]
+    assert rescue.index("qm.commitment_quests()") < rescue.index("board._market_rows()")
+    assert rescue.index("_affordable_people_contract(offer, farm)") < rescue.index("_reap_for_people(q, farm)")
+    payable = guide.split("static func _affordable_people_contract(")[1].split("\nstatic func ")[0]
+    assert 'reward.get("👥", 0)' in payable and 'resource != "👥"' in payable
+    assert "ActionCostRuntime.preflight_cost(farm, {resource: quantity})" in payable
+    reap = guide.split("static func _reap_for_people(")[1].split("\nstatic func ")[0]
+    assert reap.index("ActionCostRuntime.preflight_cost(farm, cost)") < reap.index("return _reap(")
+
+
 def test_biome_change_reaches_quests_after_a_load():
     """A .bind(farm) callable died with the farm on load: after any load,
     travel never reached QuestManager (Past the Hedge froze at 50%)."""

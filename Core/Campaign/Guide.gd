@@ -613,7 +613,7 @@ static func _charge_index(q: Dictionary) -> int:
 
 
 static func _arc_row_index(q: Dictionary) -> int:
-	var rows: Array = IntroVoice.doors_ahead(BERRY_ROWS)
+	var rows: Array = IntroVoice.doors_ahead(IntroVoice.ALL_DOORS)
 	for i in range(rows.size()):
 		var data = rows[i].get("data", {})
 		if data is Dictionary and int(data.get("id", -1)) == int(q.get("id", -2)):
@@ -1253,9 +1253,88 @@ static func _supply(res: String, q: Dictionary, depth: int) -> Dictionary:
 		if rank < best_rank:
 			best_rank = rank
 			best = tr
+	var farm = UIP._active_farm()
+	# With no wheat to buy people and no people to strike for wheat, the
+	# authored barter chain cannot fund itself. A missing basket can create
+	# the same loop even when a few people remain in the wallet.
+	if farm != null and UIP.current_tutorial_step() == UIP.NO_TUTORIAL_SENTINEL \
+			and res in ["👥", "🧺"] and not best.is_empty() \
+			and not ActionCostRuntime.preflight_cost(farm, CampaignRuntime.trade_give(best)).get("ok", false):
+		if res == "🧺":
+			for offer in CampaignRuntime.supply_trades("👥"):
+				if not _trade_ruled_out("👥", str(offer.get("biome", ""))) \
+						and ActionCostRuntime.preflight_cost(farm, CampaignRuntime.trade_give(offer)).get("ok", false):
+					return _supply("👥", q, depth)
+		var recovery := _recover_people(q, farm)
+		if not recovery.is_empty():
+			return recovery
 	if best.is_empty():
 		return {}
 	return _supply_via(best, res, q, depth)
+
+
+static func _recover_people(q: Dictionary, farm) -> Dictionary:
+	var qm = UIP._quest_manager()
+	if qm != null:
+		for held in qm.commitment_quests():
+			if held is Dictionary and _affordable_people_contract(held, farm):
+				var delivery := _market_held_chord(held, "", ["Deliver", _verb("deliver")], q, "earn people")
+				if not delivery.is_empty():
+					return delivery
+	var at_market := UIP._active_biome_name() == "Village" and SurfaceGraph.on("C/market")
+	var board = UIP._quest_board()
+	if at_market and board != null:
+		var rows: Array = board._market_rows()
+		for i in range(rows.size()):
+			var offer = rows[i].get("data", {})
+			if offer is Dictionary and _affordable_people_contract(offer, farm):
+				var label := "%s ×%d for %s 👥" % [
+					str(offer["resource"]), int(offer["quantity"]), offer["reward_resources"]["👥"]]
+				return _chord(_page_to(i) + _row(label, i) + [["Accept", _verb("accept")]], q, "earn people")
+	var reap := _reap_for_people(q, farm)
+	if not reap.is_empty():
+		return reap
+	if board == null:
+		return {}
+	var travel := _travel("Village", q)
+	if not travel.is_empty():
+		return travel
+	if not at_market:
+		return _open_surface("market", q)
+	return _wait("No affordable contract paying 👥 or useful Reap available", q, "people shortage")
+
+
+static func _affordable_people_contract(delivery: Dictionary, farm) -> bool:
+	if str(delivery.get("source_flag", "")) != "" or bool(delivery.get("supply_trade", false)) \
+			or bool(delivery.get("channel", false)) or bool(delivery.get("channel_offer", false)):
+		return false
+	var reward = delivery.get("reward_resources", {})
+	var resource := str(delivery.get("resource", ""))
+	var quantity := int(delivery.get("quantity", 0))
+	return reward is Dictionary and float(reward.get("👥", 0)) > 0.0 \
+			and resource != "" and resource != "👥" and quantity > 0 \
+			and bool(ActionCostRuntime.preflight_cost(farm, {resource: quantity}).get("ok", false))
+
+
+static func _reap_for_people(q: Dictionary, farm) -> Dictionary:
+	var cost := BalanceService.get_reap_cost(farm, farm.get_reap_count())
+	if not ActionCostRuntime.preflight_cost(farm, cost).get("ok", false):
+		return {}
+	# Reap samples all registers in an active biome. Use the starter wheat /
+	# people axis so either outcome can fund the rescue rather than reaping
+	# a biome whose registers cannot give either resource.
+	for biome in ProbeActions._get_active_biomes_for_reap(farm):
+		var name := str(biome.get_biome_type())
+		var wheat := _qubit_in(name, "🌾")
+		if not biome.quantum_computer.is_open_here() and wheat >= 0 and wheat == _qubit_in(name, "👥"):
+			return _reap(UIP._active_biome_name(), q)
+	var col := _qubit_in("TheDemos", "🌾")
+	if col < 0 or col >= BERRY_ROWS or farm.terminal_pool == null \
+			or farm.terminal_pool.get_unbound_count() <= 0 \
+			or not ActionCostRuntime.preflight_action(farm, "explore").get("ok", false):
+		return {}
+	var travel := _travel("TheDemos", q)
+	return travel if not travel.is_empty() else _reveal(col, q)
 
 
 static func _supply_via(tr: Dictionary, res: String, q: Dictionary, depth: int) -> Dictionary:

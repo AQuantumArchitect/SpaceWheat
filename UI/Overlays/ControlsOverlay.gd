@@ -939,11 +939,7 @@ func _build_story_body() -> void:
 ## Live top section: chapter + lens. Activity lives on the toast ring.
 func _fill_story_live_top() -> void:
 	var box := _story_live_top
-	var chapter := Label.new()
-	chapter.text = IntroVoice.chapter_line()
-	chapter.add_theme_font_size_override("font_size", 13)
-	chapter.add_theme_color_override("font_color", Color(0.78, 0.72, 0.45, 0.95))
-	box.add_child(chapter)
+	box.add_child(_make_demos_chapter_card())
 	var lens: Dictionary = IntroVoice.lens_beat()
 	var lens_title := str(lens.get("title", "")).strip_edges()
 	if lens_title != "":
@@ -1982,6 +1978,7 @@ func _on_arc_flag_changed(_flag_id: String, _flag: Dictionary) -> void:
 
 func _build_arc_body() -> void:
 	var rows: Array = _arc_rows()
+	_body_box.add_child(_make_arc_chapter_header(rows))
 	var signed_lesson := false
 	for quest in _charge_rows():
 		if quest is Dictionary and ContractLesson.is_lesson(quest):
@@ -2010,7 +2007,6 @@ func _build_arc_body() -> void:
 	# six slots with a muted "… N more not shown" and no way to reach them.
 	var page_count: int = maxi(1, int(ceil(float(rows.size()) / float(MAX_VISIBLE_ITEMS))))
 	_arc_page = clampi(_arc_page, 0, page_count - 1)
-	_body_box.add_child(_make_arc_chapter_header())
 	var base: int = _arc_page * MAX_VISIBLE_ITEMS
 	for i in range(MAX_VISIBLE_ITEMS):
 		var idx: int = base + i
@@ -2063,7 +2059,7 @@ func _make_arc_footer() -> Control:
 ## edge scope, so rows sort purely by score then fired-state.)
 func _arc_rows() -> Array:
 	# One chapter of doors from the spine. Fired beats live on Story memoir.
-	return IntroVoice.doors_ahead(6, _arc_quest_manager(), InstrumentLocator.resolve_active_farm(self))
+	return IntroVoice.doors_ahead(IntroVoice.ALL_DOORS, _arc_quest_manager(), InstrumentLocator.resolve_active_farm(self))
 
 ## Mouse parity for GHJKL; row selection (wave-4 sensor wall: rows had no
 ## click affordance at all, only the R-accept chip did — a mouse player
@@ -2384,16 +2380,21 @@ func _make_arc_row(entry: Dictionary, key_str: String, selected: bool, idx: int)
 
 	return row
 
-func _make_arc_chapter_header() -> Control:
-	var lbl := _make_muted_label(_current_chapter_label(), 12)
-	lbl.add_theme_color_override("font_color", Color(0.78, 0.72, 0.45, 0.95))
-	return lbl
+func _make_arc_chapter_header(rows: Array) -> Control:
+	var selected_beat := ""
+	if _arc_selected_idx >= 0 and _arc_selected_idx < rows.size():
+		var selected: Dictionary = rows[_arc_selected_idx]
+		var quest: Dictionary = selected.get("data", {})
+		selected_beat = str(quest.get("source_flag", selected.get("flag", {}).get("id", "")))
+		if quest.get("category", "") == "TUTORIAL":
+			selected_beat = "tutorial"
+	return _make_demos_chapter_card(selected_beat)
 
-## Current chapter — StoryAtlas's contiguous-prefix current act, NOT max act
-## fired: act-5's second_loop needs only an act-1 flag, so a player who closed
-## a second loop in act 2 used to read "Chapter IV" here (act inflation).
-func _current_chapter_label() -> String:
-	return IntroVoice.chapter_line()
+
+func _make_demos_chapter_card(selected_beat: String = "") -> Control:
+	var chapter_art = preload("res://UI/Core/DemosChapterArt.gd")
+	var chapter := chapter_art.current(_arc_quest_manager(), InstrumentLocator.resolve_active_farm(self), selected_beat)
+	return preload("res://UI/Widgets/DemosChapterCard.gd").build(chapter)
 
 func _arc_inspect_text() -> String:
 	var rows: Array = _arc_rows()

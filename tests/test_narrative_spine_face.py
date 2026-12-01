@@ -88,7 +88,7 @@ def test_arc_and_story_consume_the_spine():
     arc = src(ARC)
     assert "IntroVoice.doors_ahead" in arc
     assert "IntroVoice.memoir" in arc
-    assert "IntroVoice.chapter_line" in arc
+    assert "chapter_art.current(_arc_quest_manager()" in arc
     assert "leaning toward" in arc
     face_story = arc.split("func _fill_story_live_top")[1].split("func _fill_story_static_mid")[0]
     assert "activity" not in face_story.lower() or "toast ring" in face_story.lower()

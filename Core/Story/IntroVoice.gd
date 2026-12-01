@@ -311,6 +311,9 @@ static func live_door(qm = null, farm = null) -> Dictionary:
 	return {}
 
 
+const ALL_DOORS := -1
+
+
 static func doors_ahead(limit: int = 6, qm = null, farm = null) -> Array:
 	var rows: Array = []
 	if qm == null:
@@ -345,7 +348,7 @@ static func doors_ahead(limit: int = 6, qm = null, farm = null) -> Array:
 		)
 		for q in offers:
 			rows.append({"kind": "arc_quest", "data": q, "beat": beat_from_quest(q, "ahead")})
-			if rows.size() >= limit:
+			if limit >= 0 and rows.size() >= limit:
 				return rows
 	# Unfired flags are not doors. They become offers when they fire.
 	# Listing a 99% Village / Woodlot row shunted players out of the loom

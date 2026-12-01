@@ -17,7 +17,12 @@ static func lines(qm, farm, travel, beat: String) -> Array[String]:
 	var chart := _chart_line(farm, travel, quest, beat)
 	if not chart.is_empty():
 		out.append(chart)
-	if beat not in ["mill_wakes", "edge_of_the_enclave", "empire_imposes", "island_free"]:
+	var demos := false
+	for flag in qm.get_all_story_flags():
+		if flag.get("id", "") == beat:
+			demos = flag.get("campaign", "") == "demos"
+			break
+	if not demos:
 		return out
 	for pred in quest.get("state_predicates", []):
 		if pred is Dictionary:
@@ -80,6 +85,19 @@ static func _reading(qm, farm, pred: Dictionary) -> String:
 			return "Island diversity · %d / %d kinds" % [qm.atom_diversity_now(), int(ceil(target))]
 		"signature_size_gte":
 			return "Signature · %d / %d icons" % [qm.signature_size_now(), int(ceil(target))]
+		"atom_count_gte":
+			var label := str(CHARTED_COUNTRIES.get(biome, biome))
+			var count := str(qm.atom_count_in(biome)) if farm.grid != null and farm.grid.get_biome(biome) != null else "unobserved"
+			return "%s · %s / %d kinds" % [label, count, int(ceil(target))]
+		"atom_in_biome":
+			var label := str(CHARTED_COUNTRIES.get(biome, biome))
+			var atom := str(pred.get("atom", ""))
+			var seated: bool = qm.evaluate_predicate_score(pred) >= 1.0
+			return "%s · %s %s" % [label, atom, "seated" if seated else "to plant"]
+		"standing_gte":
+			var faction := str(pred.get("faction", ""))
+			var channel := str(pred.get("channel", "trust"))
+			return _measurement("%s %s" % [faction, channel], qm.standing_channel_now(faction, channel), "≥", target)
 		"berry_consumed_count_gte":
 			var count: int = qm.berry_consumed_in(biome)
 			return "%s words incorporated · %d / %d" % [biome, count, int(ceil(target))]
