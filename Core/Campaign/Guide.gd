@@ -828,12 +828,15 @@ static func _nudge(q: Dictionary) -> Dictionary:
 				best = col
 	if best < 0:
 		return {}
+	var spin_up := _can_spin(farm, true)
+	if not spin_up and not _can_spin(farm, false):
+		return {}
 	var parts: Array = _close_first() + ["the country has gone still — nudge the loop"]
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
 		parts.append([_hat_name("druid") + " hat", _hat_key("druid")])
 	if _live_col() != best:
 		parts.append_array(_pick_plot(best))
-	parts.append(["Spin +", "R"])
+	parts.append(["Spin +", "R"] if spin_up else ["Spin −", "Q"])
 	return _chord(parts, q, "nudge")
 
 
@@ -2436,6 +2439,11 @@ static var _tip_p0 := {}
 const TIP_STALL_MS := 5000
 
 
+static func _can_spin(farm, spin_up: bool) -> bool:
+	var action := "rotate_up" if spin_up else "rotate_down"
+	return bool(ActionCostRuntime.preflight_action(farm, action).get("ok", false))
+
+
 static func _tip_toward(res: String, q: Dictionary) -> Dictionary:
 	if UIP.current_tutorial_step() != UIP.NO_TUTORIAL_SENTINEL:
 		return {}
@@ -2455,6 +2463,10 @@ static func _tip_toward(res: String, q: Dictionary) -> Dictionary:
 		p = 1.0 - p
 	var in_druid: bool = str(ToolConfig.get_current_frame()) == "druid"
 	if p >= (0.5 if in_druid else 0.4):
+		return {}
+	# Tipping is optional. If the live spin costs more than the wallet holds,
+	# leave the plot to the ordinary strike instead of advertising a dead key.
+	if not _can_spin(UIP._active_farm(), north_is):
 		return {}
 	# A stirring biome can swing the plot back between spins (sf2: 33%↔59% for
 	# a dozen spins). Tip for a short while, then strike whatever the odds.

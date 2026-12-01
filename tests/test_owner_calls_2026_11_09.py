@@ -92,6 +92,19 @@ def test_druid_tips_toward_the_resource_before_the_first_strike():
     assert re.search(r"0\.5 if in_druid else 0\.4", tip) and "TIP_MS" in tip
 
 
+def test_guide_never_names_an_unaffordable_optional_spin():
+    guide = src("Core/Campaign/Guide.gd")
+    afford = guide.split("static func _can_spin(")[1].split("\nstatic func ")[0]
+    assert 'var action := "rotate_up" if spin_up else "rotate_down"' in afford
+    assert "ActionCostRuntime.preflight_action(farm, action)" in afford
+    tip = guide.split("static func _tip_toward(")[1].split("\nstatic func ")[0]
+    assert 'if not _can_spin(UIP._active_farm(), north_is):\n\t\treturn {}' in tip
+    assert tip.index("_can_spin(") < tip.index('_hat("druid", q)')
+    nudge = guide.split("static func _nudge(")[1].split("\nstatic func ")[0]
+    assert "if not spin_up and not _can_spin(farm, false):\n\t\treturn {}" in nudge
+    assert '["Spin +", "R"] if spin_up else ["Spin −", "Q"]' in nudge
+
+
 def test_biome_change_reaches_quests_after_a_load():
     """A .bind(farm) callable died with the farm on load: after any load,
     travel never reached QuestManager (Past the Hedge froze at 50%)."""
