@@ -23,7 +23,7 @@ func _drag(pos: Vector2, idx: int) -> InputEventScreenDrag:
 
 
 func _run() -> void:
-	var field = QuantumField3D.new()
+	var field = load("res://Core/Visualization/QuantumField3D.gd").new()
 	root.add_child(field)
 	await process_frame
 	field.size = Vector2(1080, 2400)
@@ -47,8 +47,7 @@ func _run() -> void:
 	_check(absf(field._cam.position.length() - base * field.CAM_DIST_MIN) < 0.01, "zoom-in clamps at CAM_DIST_MIN")
 
 	# pinch together clamps at the maximum
-	field._input(_drag(Vector2(699, 500), 0))
-	field._input(_drag(Vector2(700, 500), 0))
+	field._input(_drag(Vector2(690, 500), 0))   # span 4700 -> 10 (spans <= 1px are ignored)
 	_check(absf(field._cam.position.length() - base * field.CAM_DIST_MAX) < 0.01, "zoom-out clamps at CAM_DIST_MAX")
 
 	# lifting every finger clears the pinch
