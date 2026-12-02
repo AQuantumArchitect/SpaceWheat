@@ -1352,6 +1352,9 @@ func _touch_drag_button(event: InputEventScreenTouch) -> void:
 	if event.pressed:
 		if _touch_index != -1:
 			return  # one finger only; a second finger is ignored
+		for f in get_tree().get_nodes_in_group("quantum_field_3d"):
+			if f.has_method("is_pinching") and f.is_pinching():
+				return  # a pinch on the 3D field is not a rack selection (#177)
 		var plot_pos = _get_plot_at_screen_position(event.position)
 		if plot_pos == GridSentinel.INVALID_POSITION:
 			return
