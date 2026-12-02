@@ -8,6 +8,7 @@ extends Node
 
 const CONFIG_PATH := "user://settings.cfg"
 const SECTION := "display"
+const RotateOverlayScript := preload("res://Core/Settings/RotateOverlay.gd")
 const KEY := "window_mode"
 const MODE_WINDOWED := "windowed"
 const MODE_FULLSCREEN := "fullscreen"
@@ -60,6 +61,8 @@ func apply(mode: String) -> void:
 ## Apply live and persist.
 func set_mode(mode: String) -> void:
 	apply(mode)
+	if last_applied_mode == MODE_FULLSCREEN:
+		RotateOverlayScript.try_lock_landscape()  # web phones: landscape only (#182)
 	save_mode(last_applied_mode)
 
 
