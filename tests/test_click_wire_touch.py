@@ -8,7 +8,7 @@ from conftest import read_source
 HANDLERS = [
     "UI/Widgets/ActionPreviewRow.gd", "UI/Widgets/SelectionButtonRow.gd",
     "UI/Widgets/ReapButton.gd", "UI/Widgets/ContractChip.gd",
-    "UI/Widgets/HintToast.gd", "UI/Overlays/EscapeMenu.gd",
+    "UI/Core/ClickableText.gd", "UI/Overlays/EscapeMenu.gd",
     "UI/Overlays/QuestBoard.gd",
 ]
 

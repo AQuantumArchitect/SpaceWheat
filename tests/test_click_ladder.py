@@ -4,7 +4,11 @@ Playtest 2026-09-09: clicks meant three different things depending on the
 card. ClickLadder is the one grammar — detail, then the menu that already
 holds this, then scoot toward the task.
 """
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 LADDER = ROOT / "UI" / "Core" / "ClickLadder.gd"
@@ -135,3 +139,15 @@ def test_market_is_one_board_with_stalls():
     tab_row = text.split("const TAB_ROW")[1].split("const HANDS_MAX")[0]
     assert 'SurfaceRooms.NAME_COMMITMENTS' in tab_row  # one table: UI/Core/SurfaceRooms.gd
     assert 'SurfaceRooms.NAME_MARKET' in tab_row
+
+
+def test_click_ladder_smoke():
+    if shutil.which("godot") is None:
+        pytest.skip("godot not available on PATH")
+    result = subprocess.run(
+        ["godot", "--headless", "--script", "tests/click_ladder_smoke.gd"],
+        cwd=ROOT, capture_output=True, text=True, timeout=180,
+    )
+    tail = (result.stdout + result.stderr)[-4000:]
+    assert result.returncode == 0, tail
+    assert "0 failed" in result.stdout, tail

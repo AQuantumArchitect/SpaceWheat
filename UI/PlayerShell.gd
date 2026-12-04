@@ -259,13 +259,15 @@ func show_hint(bbcode_text: String, importance: int = 1, path: String = "", rout
 	toast.home_key = home_key
 	var home := _route_to_callable(home_key)
 	var scoot := Callable()
-	if home_key != "" and home_key != "cancel_confirm" \
+	var cancels_confirm := home_key == "cancel_confirm"
+	if home_key != "" and not cancels_confirm \
 			and overlay_manager != null and overlay_manager.has_method("scoot_toward"):
 		scoot = Callable(overlay_manager, "scoot_toward")
 	var home_name := _home_name_for(home_key)
 	# Notifications never carry menu copy. The tap opens the home; detail is
 	# ignored even if a caller still passes one.
-	toast.show_text(bbcode_text, importance, path, home, "", scoot, home_name)
+	var home_kind := ClickableText.Kind.ACTION if cancels_confirm else ClickableText.Kind.LINK
+	toast.show_text(bbcode_text, importance, path, home, "", scoot, home_name, home_kind)
 	_sync_toast_stack_mouse()
 	_raise_notification_column()
 
