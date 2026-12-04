@@ -15,6 +15,8 @@
 | Release command | bump `config/version` in `project.godot`, commit, `git tag v<that version>` (e.g. `v0.3.1-alpha`), then `.\tools\release.ps1 -Channel windows`. Rehearse with `-DryRun` (add `-AllowUntagged` for an untagged HEAD). The script refuses a dirty tree, an untagged or mismatched tag, and a Godot that isn't 4.6.2, and checks butler before building. |
 | Last verified build | `0.3.0-alpha-e74be06-20261030` on itch `windows`: downloaded 2026-10-31, byte-identical to C:\Games\SpaceWheat, launched 75 s with no crash. Gameplay NOT yet verified by a human. |
 
+See the [tip-jar draft](docs/itch/TIP_JAR.md). With Luke's approval for production, set the Web-Slim preset's `html/head_include` to a `<meta name="SW_TIP_JAR_URL" content="…">` tag containing the approved HTTPS URL and obtain approval for any Pages-bound merge needed to enable it.
+
 ## Location
 Canonical dev is **Windows**, `C:\Users\Luke Spooner\ws-win\SpaceWheat` (issue #47), in native PowerShell 7:
 builds, exports and `tools/release.ps1` all run there.
