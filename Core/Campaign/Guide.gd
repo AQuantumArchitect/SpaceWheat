@@ -584,6 +584,14 @@ static func _step(step: String, pred: Dictionary, q: Dictionary) -> Dictionary:
 			return _berry(q, _axis_cols(UIP._active_biome_name(), str(pred.get("north", "")), str(pred.get("south", ""))))
 		"survey":
 			return _survey(q)
+		"reveal":
+			var biome := UIP._active_biome_name()
+			var live_cols := _live_cols(biome)
+			var col := _live_col()
+			if col < 0 or col >= live_cols:
+				col = 0
+			if live_cols > 0 and not _is_revealed(biome, col):
+				return _reveal(col, q)
 		"attend_charge":
 			return _attend_charge(q)
 		"explore_each":

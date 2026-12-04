@@ -51,7 +51,9 @@ def test_forest_lessons_survey_the_field_first():
     assert "mass_strike" in walks["lesson:wayfinding"]
     assert "mass_gather" in walks["lesson:wayfinding"]
     assert "survey" not in walks["lesson:wayfinding"]
-    assert "survey" not in walks["lesson:superposition"]
+    w = walks["lesson:superposition"]
+    assert "survey" not in w
+    assert w.index("go:StarterForest") < w.index("reveal") < w.index("hat:druid") < w.index("plot_verb:E")
     w = walks["lesson:entanglement"]
     assert w.index("survey") < next(i for i, s in enumerate(w) if s.startswith("hat:"))
     guide = src("Core/Campaign/Guide.gd")

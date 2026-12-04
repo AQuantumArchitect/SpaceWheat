@@ -664,6 +664,7 @@
       ],
       "lesson:superposition": [
         "go:StarterForest",
+        "reveal",
         "hat:druid",
         "plot_verb:E"
       ],
