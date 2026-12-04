@@ -137,10 +137,10 @@ def test_the_glow_is_taught_on_the_beat_after_the_millwright_vocabulary():
     assert beats["village_stirs"]["offer"]["teaches"] == ["💨", "🔨"]
     fb = beats["first_breath"]
     assert fb["requires"] == ["village_stirs"]
-    for text in (fb["beat"], fb["offer"]["body"]):  # body + hint are the E-inspect text
+    for text in (fb["beat"], fb["offer"]["detail"].partition("\n")[0]):  # body + hint are the E-inspect text
         assert "glow" in text, text
     assert "×6" in fb["beat"] and "×2" in fb["beat"]
-    assert "×6" in fb["offer"]["body"] and "×2" in fb["offer"]["body"]
+    assert "×6" in fb["offer"]["detail"].partition("\n")[0] and "×2" in fb["offer"]["detail"].partition("\n")[0]
     assert "glows" in fb["done"]
 
 
@@ -149,7 +149,7 @@ def test_spiral_breaks_leads_with_the_strike_on_the_word_just_learned():
     first = sb["objective"][0]
     assert (first["type"], first.get("gate"), first.get("lead")) == (
         "gate_sequence_contains", "strike_known", True)
-    assert "glow" in sb["offer"]["hint"].split(".")[0]
+    assert "glow" in sb["offer"]["detail"].partition("\n")[2].split(".")[0]
     guide = read_source("Core/Campaign/Guide.gd")
     across = guide.split("static func _across(")[1].split("\nstatic func ")[0]
     assert 'get("lead", false)' in across

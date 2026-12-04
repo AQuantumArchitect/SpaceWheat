@@ -417,7 +417,7 @@
     },
     "arc_quest": {
       "body": "The Timber Teaching — keep the Union's timber contracts moving and they will teach you timber itself (🪵/🪓).",
-      "hint": "Arc [X] [I] [R] accept. Then [C] board, [Y] Market, keep deliveries.",
+      "hint": "Keep deliveries on [C] → [Y]. Claim on [X] → Charge [U].",
       "faction": "Millwright's Union",
       "type": 1,
       "category": "ARC",
@@ -498,7 +498,7 @@
     },
     "arc_quest": {
       "body": "The Gear-Bench — keep timber country's contracts turning and the Union will teach you its deep word: the factory axis (🏭/⚙).",
-      "hint": "Arc [X] [I] [R] accept. Then keep Millwright deliveries until READY; claim on the Arc row.",
+      "hint": "Keep Millwright deliveries until READY; claim on Charge [U].",
       "faction": "Millwright's Union",
       "type": 1,
       "category": "ARC",
@@ -613,7 +613,7 @@
     },
     "arc_quest": {
       "body": "The Water Teaching — keep carrying water for the Hearth Keepers, and they will teach you water itself (💧/🌊).",
-      "hint": "Arc [X] [I] [R] accept. Then keep Hearth Keeper deliveries until READY; claim on the Arc row.",
+      "hint": "Keep Hearth Keeper deliveries until READY; claim on Charge [U].",
       "faction": "Hearth Keepers",
       "type": 1,
       "category": "ARC",
@@ -1171,7 +1171,7 @@
     },
     "arc_quest": {
       "body": "The Eagle's Word — watch your own village long enough and the Throne's axis resolves: blood under the eagle (🩸/🦅).",
-      "hint": "Arc [X] [I] [R] accept. Then one more Village word: Icon [5], track, ripen, [R]. Claim when READY.",
+      "hint": "One more Village word: Icon [5], track, ripen, [R]. Claim when READY.",
       "faction": "Carrion Throne",
       "type": 1,
       "category": "ARC",
@@ -1211,7 +1211,7 @@
     },
     "arc_quest": {
       "body": "The Serfs' Word — walk the shared forest one more season and the tally resolves: debt over the dead (💸/💀).",
-      "hint": "Arc [X] [I] [R] accept. Then one more Starter Forest word: Icon [5], track, ripen, [R]. Claim when READY.",
+      "hint": "One more Starter Forest word: Icon [5], track, ripen, [R]. Claim when READY.",
       "faction": "Void Serfs",
       "type": 1,
       "category": "ARC",

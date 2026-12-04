@@ -76,6 +76,12 @@ def resolve(obj, params: dict):
     return obj
 
 
+def quest_text(definition: dict) -> tuple[str, str]:
+    """Project the Charge detail into its explanation and short gameplay hint."""
+    body, _, hint = definition.get("detail", "").partition("\n")
+    return body.strip(), hint.strip()
+
+
 def global_act(campaign: dict, act: dict) -> int:
     if campaign.get("kind") == "postgame":
         return POSTGAME_ACT_BASE + int(act["act"]) - 1

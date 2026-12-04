@@ -38,7 +38,7 @@ def _beat(cid: str) -> dict:
 def test_fill_the_urn_names_its_lever():
     # Druid Superpose lifts the urn off its 💀 pole past the tipping point;
     # the basin fills itself (urn11: ⚱ 0% → 100%, held hands-off).
-    hint = _beat("the_basin")["offer"]["hint"]
+    hint = _beat("the_basin")["offer"]["detail"].partition("\n")[2]
     assert "Druid [0]" in hint and "Superpose [E]" in hint
     guide = _read("Core/Campaign/Guide.gd")
     assert "static func _lift_off_pole(" in guide
@@ -72,7 +72,7 @@ def test_gate_walks_lock_the_clock_first():
     for fn in ("_gate_word(", "_entangle("):
         body = guide.split("static func " + fn, 1)[1].split("\nstatic func ", 1)[0]
         assert "_hold_clock(q)" in body
-    assert "− (⏪)" in _find_by_body("Two Chores, One Thread")["offer"]["hint"]
+    assert "− (⏪)" in _find_by_body("Two Chores, One Thread")["offer"]["detail"].partition("\n")[2]
 
 
 def _find_by_body(prefix: str) -> dict:
@@ -80,7 +80,7 @@ def _find_by_body(prefix: str) -> dict:
 
     def walk(o):
         if isinstance(o, dict):
-            if str(o.get("offer", {}).get("body", "")).startswith(prefix):
+            if str(o.get("offer", {}).get("detail", "")).startswith(prefix):
                 out.append(o)
             for v in o.values():
                 walk(v)
@@ -131,7 +131,7 @@ def test_literalist_text_fixes():
     assert "nothing on Charge right now" in _read("UI/Overlays/ControlsOverlay.gd")
     spec = _read("Core/Campaign/campaign.json")
     assert "Claim the weave and it leaves you a 🍼" in spec
-    assert "Accept here, take one of their contracts from the Market" in spec
+    assert "take a Millwright contract on Market [Y]" in spec
 
 
 def test_loom_post_game_soft_locks():

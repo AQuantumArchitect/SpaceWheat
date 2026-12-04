@@ -59,7 +59,7 @@ def test_chart_hints_name_the_ledger_price():
     for _, _, _, b in S.iter_beats(_spec()):
         if not b.get("chart"):
             continue
-        hint = str((b.get("offer") or {}).get("hint", ""))
+        _, hint = S.quest_text(b.get("offer") or {})
         assert "🦅×21" not in hint, b["id"]
         if "Need " in hint:
             assert "Need 📜×5" in hint, (b["id"], hint)

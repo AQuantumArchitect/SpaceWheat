@@ -105,9 +105,15 @@ static func quest_hook(quest: Dictionary, max_chars: int = 160) -> String:
 	return ""
 
 
+## The same player-facing explanation follows a quest from Arc to Charge.
 static func quest_detail(quest: Dictionary) -> String:
-	var hint := str(quest.get("tutorial_hint", quest.get("hint", ""))).strip_edges()
-	return hint
+	var body := str(quest.get("body", "")).strip_edges()
+	var hint := _quest_hint(quest)
+	if body.is_empty() or body == hint:
+		return hint
+	if hint.is_empty():
+		return body
+	return body + "\n" + hint
 
 
 ## PlayerEventBridge composes offer toasts from this.
@@ -562,10 +568,13 @@ static func beat_from_quest(quest: Dictionary, tense: String) -> Dictionary:
 	}
 
 
-static func ask_line(quest: Dictionary) -> String:
+static func _quest_hint(quest: Dictionary) -> String:
 	var hint := str(quest.get("tutorial_hint", "")).strip_edges()
-	if hint == "":
-		hint = str(quest.get("hint", "")).strip_edges()
+	return str(quest.get("hint", "")).strip_edges() if hint.is_empty() else hint
+
+
+static func ask_line(quest: Dictionary) -> String:
+	var hint := _quest_hint(quest)
 	if hint != "":
 		return StoryAtlas.sentence_cut(hint, ASK_MAX_CHARS)
 	var gloss := _first_unsatisfied_gloss(quest)

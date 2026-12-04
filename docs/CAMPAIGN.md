@@ -74,7 +74,13 @@ Every threshold is a named parameter (`params.ladder`, `params.berry`,
 `params.hub`), written `"$hub.signature"` in a predicate. Text can quote one as
 `{$hub.signature}`, so a hint never states a stale number.
 
-### Hints
+### Charge detail
+
+Write quest explanations in `offer.detail` for campaign beats and `detail`
+for tutorial steps. The first line explains the quest and the following line
+gives the gameplay hint. Arc [Y] shows this text on the offer and Charge [U]
+shows it after accepting with R. E unfolds the same detail and pauses the
+simulation on either tab.
 
 A hint is the ask. Its first sentence must stand alone on the banner, so it is
 capped at 70 characters (`validate.py` errors past it); later sentences carry

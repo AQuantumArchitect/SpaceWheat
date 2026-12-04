@@ -24,7 +24,7 @@ OUT_FLAGS = DATA / "story_flags.json"
 OUT_TUTORIAL = DATA / "tutorial_arc.json"
 OUT_RUNTIME = DATA / "campaign_runtime.json"
 
-OFFER_KEYS = ("body", "hint", "faction", "type", "category", "math_note")
+OFFER_KEYS = ("faction", "type", "category", "math_note")
 
 
 def compile_flag(camp: dict, act: dict, ch: dict, b: dict) -> dict:
@@ -50,7 +50,9 @@ def compile_flag(camp: dict, act: dict, ch: dict, b: dict) -> dict:
     on_open = b.get("on_open", {})
     flag["standing_grants"] = on_open.get("standing", {})
     if offer is not None:
-        aq = {k: offer[k] for k in OFFER_KEYS if k in offer}
+        body, hint = S.quest_text(offer)
+        aq = {"body": body, "hint": hint}
+        aq.update({k: offer[k] for k in OFFER_KEYS if k in offer})
         aq["state_predicates"] = b.get("objective", [])
         # `done` is the payoff prose, read when the quest is claimed. `beat`
         # is read when the door opens, so it must not describe the deed as done.
@@ -121,9 +123,14 @@ def compile_all(spec: dict) -> dict:
     # File order is the Arc tab's documented tiebreak: act order, stable.
     flags.sort(key=lambda f: f["act"])
     tch = S.tutorial_chapter(spec)
+    steps = S.resolve(tch.get("steps", []), spec.get("params", {}))
+    for step in steps:
+        body, hint = S.quest_text(step)
+        del step["detail"]
+        step.update(body=body, tutorial_hint=hint)
     tutorial = {"_generated": "from Core/Campaign/campaign.json by tools/campaign/build.py — do not edit",
                 "_doc": tch.get("_doc", ""),
-                "steps": S.resolve(tch.get("steps", []), spec.get("params", {}))}
+                "steps": steps}
     return {
         OUT_FLAGS: flags,
         OUT_TUTORIAL: tutorial,

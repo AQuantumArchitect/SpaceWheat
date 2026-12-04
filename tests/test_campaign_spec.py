@@ -156,3 +156,23 @@ def test_the_ending_warns_that_the_post_game_is_in_development():
     tail = (r.stdout + r.stderr)[-2000:]
     assert r.returncode == 0 and " 0 failed" in r.stdout, tail
     assert "SCRIPT ERROR" not in r.stdout + r.stderr, tail
+
+
+def test_charge_detail_has_one_authored_source():
+    campaign = S.load()
+    outputs = build.compile_all(campaign)
+    offers = {flag["id"]: flag["arc_quest"] for flag in outputs[build.OUT_FLAGS]}
+    definitions = [
+        (beat["offer"], offers[beat["id"]], "hint")
+        for _, _, _, beat in S.iter_beats(campaign) if "offer" in beat
+    ]
+    definitions += [
+        (step, compiled, "tutorial_hint")
+        for step, compiled in zip(S.tutorial_steps(campaign), outputs[build.OUT_TUTORIAL]["steps"], strict=True)
+    ]
+
+    for source, compiled, hint_key in definitions:
+        assert not {"body", "hint", "tutorial_hint"} & source.keys()
+        detail = S.resolve(source["detail"], campaign["params"])
+        assert all(detail.split("\n", 1)) and detail.count("\n") == 1
+        assert detail == "\n".join((compiled["body"], compiled[hint_key]))

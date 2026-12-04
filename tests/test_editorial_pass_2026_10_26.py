@@ -60,7 +60,7 @@ def test_no_code_names_in_demos_prose_or_travel_line():
     for b in _beats().values():
         assert not code.search(b.get("beat", "")), b["id"]
         o = b.get("offer") or {}
-        assert not code.search(o.get("body", "") + o.get("hint", "")), b["id"]
+        assert not code.search(o.get("detail", "")), b["id"]
     guide = src("Core/Campaign/Guide.gd")
     assert "static func biome_label(" in guide
     assert '["to " + biome_label(biome), key]' in guide
@@ -69,10 +69,10 @@ def test_no_code_names_in_demos_prose_or_travel_line():
 def test_offers_do_not_quote_stale_standing_numbers():
     b = _beats()
     for bid in ("woodlot_contact", "spring_contact", "village_stirs"):
-        assert not re.search(r"\b0\.\d+", b[bid]["offer"]["body"]), bid
-    assert "{$hub.enclave_signature}" in b["edge_of_the_enclave"]["offer"]["body"]
-    assert "gap" not in b["pond_depths"]["offer"]["body"]
-    assert "8%" not in b["mill_wakes"]["offer"]["body"]
+        assert not re.search(r"\b0\.\d+", b[bid]["offer"]["detail"].partition("\n")[0]), bid
+    assert "{$hub.enclave_signature}" in b["edge_of_the_enclave"]["offer"]["detail"].partition("\n")[0]
+    assert "gap" not in b["pond_depths"]["offer"]["detail"].partition("\n")[0]
+    assert "8%" not in b["mill_wakes"]["offer"]["detail"].partition("\n")[0]
     assert b["mill_master"].get("offer"), "a bar with no ask"
 
 
@@ -93,7 +93,7 @@ def test_spiral_breaks_hint_spells_the_strike_route():
     """#102: the strike is an Ace verb on the farm, not an Icon [5] verb. The
     hint walks Esc → the Demos' biome key [T] → Ace [8] → [R]. demos_normal
     seats TheDemos/Village/StarterForest on T/Y/U."""
-    hint = _beats()["spiral_breaks"]["offer"]["hint"]
+    hint = _beats()["spiral_breaks"]["offer"]["detail"].partition("\n")[2]
     strike = hint.split("Then", 1)[0]
     assert "Icon [5]" not in strike
     for step in ("Esc", "[T] to the Demos", "Ace [8]", "[R]: strike"):
@@ -151,8 +151,8 @@ def test_offered_beats_do_not_claim_the_deed_before_it_is_done():
 
 def test_berry_counts_in_prose_match_the_gates():
     b = _beats()
-    assert "Four" in b["forest_listener"]["done"] and "four" in b["forest_listener"]["offer"]["body"]
-    assert "once more" in b["forest_evolving"]["offer"]["body"]
+    assert "Four" in b["forest_listener"]["done"] and "four" in b["forest_listener"]["offer"]["detail"].partition("\n")[0]
+    assert "once more" in b["forest_evolving"]["offer"]["detail"].partition("\n")[0]
 
 
 def test_gather_decides_fees_before_the_trip():

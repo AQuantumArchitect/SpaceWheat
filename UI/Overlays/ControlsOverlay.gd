@@ -167,7 +167,7 @@ var _arc_signal_connected: bool = false
 # The arm flag tracks "this row was deliberately picked" so a flash still
 # happens; it never fires accept.
 var _arc_row_confirm_armed: bool = false
-var _arc_inspect_open: bool = false        # E / first tap unfolds physics in the row; F flattens. No toast.
+var _quest_inspect_open: bool = false        # E opens the selected Arc or Charge row; F flattens.
 
 # Charge tab state: the story beats you have signed (QuestManager.charge_quests).
 var _charge_selected_idx: int = 0
@@ -287,24 +287,27 @@ func _declare_tab_actions() -> void:
 			if _selected_arc_kind() == "arc_quest":
 				infos = {
 					"Q": {"label": "Dismiss"},
-					"E": {"label": "Flatten" if _arc_inspect_open else "Inspect"},
+					"E": {"label": "Flatten" if _quest_inspect_open else "Inspect"},
 					"R": {"label": "Accept"},
 				}
 			else:
 				infos = {
-					"E": {"label": "Flatten" if _arc_inspect_open else "Inspect"},
+					"E": {"label": "Flatten" if _quest_inspect_open else "Inspect"},
 				}
-			if _arc_inspect_open:
+			if _quest_inspect_open:
 				infos["F"] = {"label": "Flatten"}
 		Tab.SELF:
 			infos = {
 				"R": {"label": "Assign"},
 			}
 		Tab.CHARGE:
+			infos = {}
+			if not _charge_rows().is_empty():
+				infos["E"] = {"label": "Flatten" if _quest_inspect_open else "Inspect"}
+				if _quest_inspect_open:
+					infos["F"] = {"label": "Flatten"}
 			if _selected_charge_ready():
-				infos = {"R": {"label": "Claim"}}
-			else:
-				infos = {}
+				infos["R"] = {"label": "Claim"}
 		_:
 			infos = {}
 	push_action_infos(infos)
@@ -1776,7 +1779,7 @@ func get_inspect_text() -> String:
 		Tab.SELF:
 			return _self_inspect_text()
 		Tab.ARC:
-			# Unfolds in the selected row (_arc_inspect_open). A toast here
+			# Unfolds in the selected row (_quest_inspect_open). A toast here
 			# was a second copy of the same postcard — the menu is the room.
 			return ""
 		_:
@@ -1903,8 +1906,13 @@ func _on_action_e() -> void:
 		Tab.STORY:
 			_story_inspect_open = not _story_inspect_open  # E = pause + inspect (toggle panel)
 			_refresh_body()
-		Tab.ARC:
-			_arc_inspect_open = not _arc_inspect_open
+		Tab.ARC, Tab.CHARGE:
+			if _current_tab == Tab.CHARGE and _charge_rows().is_empty():
+				return
+			_quest_inspect_open = not _quest_inspect_open
+			var shell = InstrumentLocator.resolve_player_shell(self)
+			if shell != null:
+				shell._set_global_paused(true)
 			_refresh_body()
 			_declare_tab_actions()
 		_:
@@ -1936,9 +1944,12 @@ func _on_action_f() -> void:
 			if _story_inspect_open:
 				_story_inspect_open = false
 				_refresh_body()
-		Tab.ARC:
-			if _arc_inspect_open:
-				_arc_inspect_open = false
+		Tab.ARC, Tab.CHARGE:
+			if _quest_inspect_open:
+				_quest_inspect_open = false
+				var shell = InstrumentLocator.resolve_player_shell(self)
+				if shell != null:
+					shell._set_global_paused(false)
 				_refresh_body()
 				_declare_tab_actions()
 		_: pass
@@ -2066,15 +2077,15 @@ func _select_arc_row(idx: int) -> void:
 		return
 	if _arc_selected_idx != idx:
 		_arc_selected_idx = idx
-		_arc_inspect_open = true
+		_quest_inspect_open = true
 		_arc_row_confirm_armed = true
 		_refresh_body()
 		_declare_tab_actions()
 		return
 	# Same row. First tap inspects. Next tap accepts an offer, or shunts
 	# any other row to the work.
-	if not _arc_inspect_open:
-		_arc_inspect_open = true
+	if not _quest_inspect_open:
+		_quest_inspect_open = true
 		_arc_row_confirm_armed = true
 		_flash_arc_row(idx)
 		_refresh_body()
@@ -2295,7 +2306,7 @@ func _make_arc_row(entry: Dictionary, key_str: String, selected: bool, idx: int)
 				hint_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
 				hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				vbox.add_child(hint_lbl)
-			if _arc_inspect_open:
+			if _quest_inspect_open:
 				_append_arc_inspect(vbox, entry)
 			elif kind == "arc_quest":
 				vbox.add_child(_make_muted_label("row key for details  ·  [R] Accept", 10))
@@ -2359,7 +2370,7 @@ func _make_arc_row(entry: Dictionary, key_str: String, selected: bool, idx: int)
 			pred_lbl.add_theme_color_override("font_color", Color(0.78, 0.82, 0.70, 0.95))
 			pred_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			vbox.add_child(pred_lbl)
-		if _arc_inspect_open:
+		if _quest_inspect_open:
 			_append_arc_inspect(vbox, entry)
 		else:
 			vbox.add_child(_make_muted_label("tap to inspect  ·  tap again for the work", 10))
@@ -2387,17 +2398,7 @@ func _arc_inspect_text() -> String:
 func _arc_inspect_physics(entry: Dictionary) -> String:
 	var kind := str(entry.get("kind", ""))
 	if kind == "arc_quest" or kind == "live_tutorial":
-		# Player prose only. math_note is the designer's note on the gate
-		# (IntroVoice: "not written for the player"); it leaked here as "Count
-		# gate on StarterForest berry_consumed_count ≥ 2 AND one strike_known
-		# gate … (ProbeActions.action_measure → …)" (lost-lamb, wave 4).
-		var data: Dictionary = entry.get("data", {})
-		var lines: Array[String] = []
-		for key in ["body", "hint"]:
-			var t := str(data.get(key, "")).strip_edges()
-			if t != "" and not lines.has(t):
-				lines.append(t)
-		return "\n".join(lines)
+		return IntroVoice.quest_detail(entry.get("data", {}))
 	var flag: Dictionary = entry.get("flag", {})
 	var postcard: Dictionary = IntroVoice.flag_postcard(flag, entry.get("pred_scores", []), _arc_quest_manager())
 	var flag_lines: Array[String] = []
@@ -2418,12 +2419,21 @@ func _arc_inspect_physics(entry: Dictionary) -> String:
 
 
 func _append_arc_inspect(vbox: VBoxContainer, entry: Dictionary) -> void:
-	var physics := _arc_inspect_physics(entry).strip_edges()
-	if physics == "":
-		vbox.add_child(_make_muted_label("nothing more on this door", 11))
+	if not _append_quest_inspect(vbox, _arc_inspect_physics(entry)):
 		return
+	var kind := str(entry.get("kind", ""))
+	if kind == "arc_quest":
+		vbox.add_child(_make_muted_label("[R] Accept  ·  E/F flatten", 10))
+	else:
+		vbox.add_child(_make_muted_label("tap again for the work  ·  E/F flatten", 10))
+
+
+func _append_quest_inspect(vbox: VBoxContainer, detail: String) -> bool:
+	if detail.is_empty():
+		vbox.add_child(_make_muted_label("nothing more on this quest", 11))
+		return false
 	var panel := PanelContainer.new()
-	panel.name = "ArcInspect"
+	panel.name = "QuestInspect"
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.06, 0.09, 0.08, 0.92)
 	sb.border_color = UIStyleFactory.COLOR_ACCENT_GOLD
@@ -2435,17 +2445,13 @@ func _append_arc_inspect(vbox: VBoxContainer, entry: Dictionary) -> void:
 	sb.content_margin_bottom = 6
 	panel.add_theme_stylebox_override("panel", sb)
 	var body := Label.new()
-	body.text = physics
+	body.text = detail
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_size_override("font_size", 12)
 	body.add_theme_color_override("font_color", Color(0.88, 0.90, 0.82, 0.95))
 	panel.add_child(body)
 	vbox.add_child(panel)
-	var kind := str(entry.get("kind", ""))
-	if kind == "arc_quest":
-		vbox.add_child(_make_muted_label("[R] Accept  ·  E/F flatten", 10))
-	else:
-		vbox.add_child(_make_muted_label("tap again for the work  ·  E/F flatten", 10))
+	return true
 
 
 func _start_hint_pulse(node: Control) -> void:
@@ -2653,6 +2659,11 @@ func _make_charge_row(q: Dictionary, key_str: String, selected: bool, idx: int) 
 				now_lbl.add_theme_color_override("font_color", Color(0.6, 0.75, 0.85, 0.95))
 				now_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				vbox.add_child(now_lbl)
+		if _quest_inspect_open:
+			_append_quest_inspect(vbox, IntroVoice.quest_detail(q))
+			vbox.add_child(_make_muted_label("E/F flatten", 10))
+		else:
+			vbox.add_child(_make_muted_label("[E] Inspect", 10))
 	return row
 
 
@@ -2711,6 +2722,7 @@ func _claim_selected_charge() -> void:
 	if ok:
 		_charge_selected_idx = 0
 		_charge_page = 0
+		_quest_inspect_open = false
 	_render_all()
 
 
@@ -2758,7 +2770,7 @@ func _show_tab(tab: int) -> void:
 		_render_all()   # re-pressing the open tab re-reads it
 		return
 	_disarm_arc_confirm()  # a tab change reshuffles what "the selected row" means
-	_arc_inspect_open = false
+	_quest_inspect_open = false
 	# Every tab opens on its first page with the first row picked, so a path
 	# computed before it opened (SurfaceGraph) still lands on the same row.
 	_arc_page = 0

@@ -2826,7 +2826,7 @@ func restore_from_save_dict(data: Dictionary) -> void:
 	# every save that had accepted it. A ready (latched) quest keeps its state.
 	for rqid in active_quests:
 		var rq4: Dictionary = active_quests[rqid]
-		if str(rq4.get("category", "")) != "ARC" or str(rq4.get("status", "")) == "ready":
+		if not is_charge_hold(rq4) or str(rq4.get("category", "")) == "TUTORIAL":
 			continue
 		var src4 := str(rq4.get("source_flag", ""))
 		if src4 == "":
@@ -2835,6 +2835,8 @@ func restore_from_save_dict(data: Dictionary) -> void:
 		if not (cur4 is Dictionary) or (cur4 as Dictionary).is_empty():
 			continue
 		for field in ["state_predicates", "hint", "body", "math_note"]:
+			if field == "state_predicates" and str(rq4.get("status", "")) == "ready":
+				continue
 			if (cur4 as Dictionary).has(field):
 				var v4 = cur4[field]
 				rq4[field] = v4.duplicate(true) if (v4 is Dictionary or v4 is Array) else v4
