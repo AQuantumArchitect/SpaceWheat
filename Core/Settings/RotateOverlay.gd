@@ -77,7 +77,10 @@ func is_showing() -> bool:
 
 func _input(event: InputEvent) -> void:
 	# First tap is a user gesture: the only moment a browser lets us lock orientation.
-	if mobile_web and not _locked_on_tap and DisplaySettings.is_fullscreen() \
+	# Resolve the autoload at runtime: a global-name reference would make a
+	# compile cycle with DisplaySettings, which preloads this script.
+	var ds := get_node_or_null("/root/DisplaySettings")
+	if mobile_web and not _locked_on_tap and ds != null and ds.is_fullscreen() \
 			and event is InputEventScreenTouch and event.pressed:
 		_locked_on_tap = true
 		try_lock_landscape()
