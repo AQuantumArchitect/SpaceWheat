@@ -224,14 +224,6 @@ def test_first_plot_press_after_a_load_picks_not_marks():
     assert "_instrument.last_selected_position == target_grid_pos" in hl
 
 
-def test_gate_plant_uses_the_predicates_biome():
-    # Night 2: lantern_wakes wants a plant IN Lanternfall (biome-stamped gate
-    # key) but the Guide always planted in the Village — the Trim ⇄ Plant
-    # churn that held every strict follower at 43-48 flags.
-    g = src("Core/Campaign/Guide.gd").split("static func _gate(")[1].split("\nstatic func ")[0]
-    assert '_plant(str(pred.get("biome", _km().get("plant_home", "Village")))' in g
-
-
 def test_loop_came_home_has_a_walk():
     import json
     walks = json.loads(src("Core/Campaign/campaign.json"))["guide"]["walks"]

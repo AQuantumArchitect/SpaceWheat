@@ -686,7 +686,7 @@
         {
          "id": "new_voices",
          "display_name": "New Voices",
-         "beat": "Every word taught to you wants ground. The village listens for new voices: put a word you know into an empty plot — if one already stands there, the village heard it land. A planted word is a new qubit, and a new qubit is new law: the Hamiltonian you farm is the one you author. Every act ahead asks for more words than the enclave seeded you — your signature is your reach.",
+         "beat": "Every word taught to you wants ground. Give a word you know a seat in a biome whose signature lacks it. A planted word is a new qubit, and a new qubit is new law: the Hamiltonian you farm is the one you author. Every act ahead asks for more words than the enclave seeded you — your signature is your reach.",
          "requires": [
           "first_breath"
          ],
@@ -698,10 +698,10 @@
           }
          ],
          "offer": {
-          "body": "Plant a New Voice — put a word you know into the ground and hear the biome change key.",
+          "body": "Plant a New Voice — seat a known word where it has yet to grow and hear the biome change key.",
           "hint": "Need 🌱×5 from the Forest. Then Icon [5], empty plot, [R] plants.",
           "faction": "Millwright's Union",
-          "math_note": "Structural count over the durable gate ledger: 1.0 the instant one plant lands (clamped hits/count, same law as the tutorial's strike and reap gates). The ledger is saved with the run — a load does not forget it, and a refused plant never counts."
+          "math_note": "Complete after a successful plant recorded in the durable ledger, or when every loaded biome already holds every word you know. A refused plant never counts."
          }
         }
        ]
@@ -1993,7 +1993,9 @@
            "type": "gate_sequence_contains",
            "gate": "inject_icon",
            "count": 1,
-           "biome": "Lanternfall"
+           "biome": "Lanternfall",
+           "north": "🌉",
+           "south": "🪔"
           }
          ],
          "offer": {

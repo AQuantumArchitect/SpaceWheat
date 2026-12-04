@@ -94,3 +94,19 @@ def test_free_probe_never_gathers_the_plots_the_step_needs():
     guide = src("Core/Campaign/Guide.gd")
     ft = guide.split("static func _free_terminal(")[1].split("\nstatic func ")[0]
     assert "protect.has(tcol)" in ft
+
+
+def test_campaign_planting_uses_live_biome_signatures():
+    import shutil
+    import subprocess
+
+    import pytest
+
+    if shutil.which("godot") is None:
+        pytest.skip("godot not available on PATH")
+    result = subprocess.run(
+        ["godot", "--headless", "--script", "tests/quest_planting_smoke.gd"],
+        cwd=ROOT, capture_output=True, text=True, timeout=90,
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 0 and "0 failed" in output and "SCRIPT ERROR" not in output, output
