@@ -77,8 +77,8 @@ def test_disabled_chips_keep_their_price_badge() -> None:
 def test_multi_druid_batch_charges_the_board() -> None:
     qii = src(QII)
     batch = qii.split("func _run_shift_batch(")[1].split("\nfunc ")[0]
-    assert "ActionCostRuntime.preflight_action(farm, action_name)" in batch
-    assert "ActionCostRuntime.commit_action(farm, action_name" in batch
+    assert "ActionCostRuntime.preflight_cost(farm, cost)" in batch
+    assert "ActionCostRuntime.commit_cost(farm, charged, action_name)" in batch
     sig = qii.split("func _perform_batch_gate_action(")[1].split("\n")[0]
     assert "-> Dictionary" in sig
 
@@ -91,8 +91,8 @@ def test_multi_superpose_records_hadamard() -> None:
     injected H without record_projection_action("gate_inject:hadamard").
     """
     qii = src(QII)
-    batch = qii.split("func _perform_batch_gate_action(")[1].split("\nfunc ")[0]
-    assert 'record_projection_action("gate_inject:hadamard"' in batch
+    batch = qii.split("func _run_shift_batch(")[1].split("\nfunc ")[0]
+    assert '_notify_quest_projection("gate_inject:hadamard"' in batch
     had = src(QI).split("func action_hadamard(")[1].split("\nfunc ")[0]
     assert '_notify_quest_projection("gate_inject:hadamard"' in had
 

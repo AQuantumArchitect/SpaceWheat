@@ -315,27 +315,26 @@ func _open_positions_of(positions: Array[Vector2i]) -> Array[Vector2i]:
 func _spark_context(pos: Vector2i, charge_pole: int) -> Dictionary:
 	# Drive-cost context: charge the surprisal of the pole being driven —
 	# forcing an improbable pole is more work (cost-side mirror of harvest).
-	var context: Dictionary = {}
-	var north_emoji = LindbladHandler._resolve_north_emoji(farm, pos)
-	context["north_emoji"] = north_emoji
-	var south_emoji = LindbladHandler._resolve_south_emoji(farm, pos)
-	context["south_emoji"] = south_emoji
-	var charged = north_emoji if charge_pole == 0 else south_emoji
 	var biome = farm.grid.get_biome_for_plot(pos) if farm and farm.grid else null
-	if biome and biome.quantum_computer and charged != "":
+	if not biome or not biome.quantum_computer:
+		return {}
+	var pair := LindbladHandler.spark_axis(farm, pos, biome)
+	var context := {"north_emoji": pair.get("north", ""), "south_emoji": pair.get("south", "")}
+	var charged := str(context.north_emoji if charge_pole == 0 else context.south_emoji)
+	if charged != "":
 		var kT = EnergyPricing.biome_temperature(biome, farm)
 		var p_target = clampf(float(biome.quantum_computer.get_population(charged)), 0.0, 1.0)
 		context["drive_units"] = EnergyPricing.drive_units(p_target, kT)
 	return context
 
 
-func action_spark_north(positions: Array[Vector2i]) -> Dictionary:
+func action_spark_north(positions: Array[Vector2i], quoted_context = null) -> Dictionary:
 	var guard = _action_guard(positions)
 	if not guard.is_empty(): return guard
 	var open_positions = _open_positions_of(positions)
 	if open_positions.is_empty():
 		return _enclave_holds("The Spark's jolt")
-	var context = _spark_context(open_positions[0], 0)
+	var context: Dictionary = _spark_context(open_positions[0], 0) if quoted_context == null else quoted_context
 	var gate = preflight_action_cost("spark_north", context)
 	if not gate.get("ok", true):
 		return {"success": false, "error": "insufficient_resources",
@@ -349,13 +348,13 @@ func action_spark_north(positions: Array[Vector2i]) -> Dictionary:
 	return result
 
 
-func action_spark_south(positions: Array[Vector2i]) -> Dictionary:
+func action_spark_south(positions: Array[Vector2i], quoted_context = null) -> Dictionary:
 	var guard = _action_guard(positions)
 	if not guard.is_empty(): return guard
 	var open_positions = _open_positions_of(positions)
 	if open_positions.is_empty():
 		return _enclave_holds("The Spark's jolt")
-	var context = _spark_context(open_positions[0], 1)
+	var context: Dictionary = _spark_context(open_positions[0], 1) if quoted_context == null else quoted_context
 	var gate = preflight_action_cost("spark_south", context)
 	if not gate.get("ok", true):
 		return {"success": false, "error": "insufficient_resources",
@@ -369,14 +368,14 @@ func action_spark_south(positions: Array[Vector2i]) -> Dictionary:
 	return result
 
 
-func action_plant(positions: Array[Vector2i]) -> Dictionary:
+func action_plant(positions: Array[Vector2i], quoted_context = null) -> Dictionary:
 	# Ace R — coherent Rabi pulse toward each plot's north pole. Unitary:
 	# works in ANY regime (the one investment verb the enclave allows), and
 	# purity-preserving by theorem — it aligns the Bloch vector but cannot
 	# lengthen it. A fog must be measured, or jolted with the Spark.
 	var guard = _action_guard(positions)
 	if not guard.is_empty(): return guard
-	var context = _spark_context(positions[0], 0)
+	var context: Dictionary = _spark_context(positions[0], 0) if quoted_context == null else quoted_context
 	var gate = preflight_action_cost("plant", context)
 	if not gate.get("ok", true):
 		return {"success": false, "error": "insufficient_resources",
@@ -394,27 +393,27 @@ func action_plant(positions: Array[Vector2i]) -> Dictionary:
 # GROUP 2: LINDBLADIAN ACTIONS (Merchant frame)
 # ============================================================================
 
-func action_drain(positions: Array[Vector2i], kind: String = "damp") -> Dictionary:
+func action_drain(positions: Array[Vector2i], kind: String = "damp", price: Dictionary = {}) -> Dictionary:
 	# Merchant Q (export) — a channel out. kind picks the canonical
 	# channel: thermal / dephase / damp. Per-plot regime gating lives in the
 	# handler: openness is a place.
 	var guard = _action_guard(positions)
 	if not guard.is_empty(): return guard
 
-	var result = LindbladHandler.enable_persistent_decay(farm, positions, LindbladHandler.PERSISTENT_RATE, kind)
+	var result = LindbladHandler.enable_persistent_decay(farm, positions, LindbladHandler.PERSISTENT_RATE, kind, price)
 	action_performed.emit("drain", result)
 	if result.get("success", false):
 		_notify_quest_projection("drain", result)
 	return result
 
 
-func action_pump(positions: Array[Vector2i], kind: String = "damp") -> Dictionary:
+func action_pump(positions: Array[Vector2i], kind: String = "damp", price: Dictionary = {}) -> Dictionary:
 	# Merchant R (import) — a channel in. kind: thermal / damp
 	# (dephase-import is refused: decoherence is irreversible).
 	var guard = _action_guard(positions)
 	if not guard.is_empty(): return guard
 
-	var result = LindbladHandler.enable_persistent_drive(farm, positions, LindbladHandler.PERSISTENT_RATE, kind)
+	var result = LindbladHandler.enable_persistent_drive(farm, positions, LindbladHandler.PERSISTENT_RATE, kind, price)
 	action_performed.emit("pump", result)
 	if result.get("success", false):
 		_notify_quest_projection("pump", result)

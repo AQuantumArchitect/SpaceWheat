@@ -133,7 +133,7 @@ def test_channel_signing_prices_through_the_market():
     assert "lattice.channel_quote(biome, qubit_idx, direction, kind)" in stake
     for fn in ("static func enable_persistent_drive(", "static func enable_persistent_decay("):
         body = _body(h, fn)
-        assert "_channel_stake(farm, biome, qubit_idx" in body, fn
+        assert "_channel_price(farm, biome, binding" in body, fn
         assert "lattice.record_channel(" in body, fn
     assert "lattice.close_channel(" in _body(h, "static func settle_channels(")
     lat = read_source("Core/Markets/MarketLattice.gd")

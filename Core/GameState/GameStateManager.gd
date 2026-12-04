@@ -164,8 +164,8 @@ func apply_state_to_game(state: GameState) -> void:
 # Canonical Farm accessor for overlays and tools.
 func get_active_farm() -> Node:
 	# A freed farm (scene change / test teardown) must read as null, not error.
-	if active_farm != null and not is_instance_valid(active_farm):
-		active_farm = null
+	if not is_instance_valid(active_farm):
+		return null
 	return active_farm
 
 

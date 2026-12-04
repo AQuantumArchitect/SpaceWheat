@@ -9,6 +9,7 @@ extends Object
 ## tests read this file.
 
 const BalanceService = preload("res://Core/GameMechanics/BalanceService.gd")
+const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 
 const REAP_KEYCODE := KEY_SPACE
 const REAP_CHORD := "Ctrl+Shift+F"
@@ -61,6 +62,18 @@ static func is_multi_live(qii) -> bool:
 	if qii != null and "multi_select_mode" in qii and bool(qii.multi_select_mode):
 		return true
 	return Input.is_key_pressed(KEY_SHIFT)
+
+
+## F has a batch only in Ace. The season chord is dispatched separately.
+static func uses_shift_batch(explicit_shift: bool, multi_mode: bool, info: Dictionary) -> bool:
+	# Sticky MULTI also selects operands for verbs that open a picker.
+	return explicit_shift or (multi_mode and not info.has("submenu") and not info.get("destructive", false))
+
+
+static func shift_action(frame: String, key: String, info: Dictionary) -> String:
+	if key == "F":
+		return "explore" if frame == ToolConfig.FRAME_ACE else ""
+	return str(info.get("shift_action", info.get("action", "")))
 
 
 static func project_chip(action_info: Dictionary, multi_live: bool) -> Dictionary:

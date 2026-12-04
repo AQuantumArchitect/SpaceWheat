@@ -37,6 +37,16 @@ static func get_action_cost(source, action_name: String, context: Dictionary = {
 	return EconomyConstants.get_action_cost(action_name, context)
 
 
+## Each target carries the context used to price its invocation.
+static func get_multi_cost(source, action_name: String, target_contexts: Array) -> Dictionary:
+	var total := {}
+	for context in target_contexts:
+		var cost := get_action_cost(source, action_name, context)
+		for emoji in cost:
+			total[emoji] = total.get(emoji, 0) + cost[emoji]
+	return total
+
+
 static func preflight_action(source, action_name: String, context: Dictionary = {}, allow_missing_economy: bool = false) -> Dictionary:
 	var economy = resolve_economy(source)
 	if not economy:

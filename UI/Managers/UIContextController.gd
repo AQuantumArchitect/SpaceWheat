@@ -26,11 +26,14 @@ const ACTION_KEYS = ["Q", "E", "R", "F"]
 # while the loop swept (fleet #7). A slow heartbeat keeps them honest.
 const HEARTBEAT_S := 0.5
 var _heartbeat_accum: float = 0.0
+var _multi_live := false
 
 
 func _process(delta: float) -> void:
 	_heartbeat_accum += delta
-	if _heartbeat_accum >= HEARTBEAT_S:
+	var multi_live := VerbGrammar.is_multi_live(quantum_input)
+	if _heartbeat_accum >= HEARTBEAT_S or multi_live != _multi_live:
+		_multi_live = multi_live
 		_heartbeat_accum = 0.0
 		refresh()
 
@@ -323,6 +326,8 @@ func _build_action_projection() -> Dictionary:
 
 func _build_frame_actions(frame_name: String) -> Dictionary:
 	var actions: Dictionary = {}
+	var multi_live := VerbGrammar.is_multi_live(quantum_input)
+	var shift := Input.is_key_pressed(KEY_SHIFT)
 	# Chip text runs through the SAME resolver as dispatch (QII._perform_action)
 	# so a contextual chip (e.g. Ace F = Explore on an unexplored plot) never
 	# shows a verb its key wouldn't fire.
@@ -349,7 +354,22 @@ func _build_frame_actions(frame_name: String) -> Dictionary:
 			})
 			continue
 		var action_info = ToolConfig.get_action(frame_name, action_key)
-		if chip_ctx != null:
+		var builds_batch := VerbGrammar.uses_shift_batch(shift, multi_live, action_info)
+		var batch_action := ""
+		if builds_batch and not action_info.get("destructive", false):
+			batch_action = VerbGrammar.shift_action(frame_name, action_key, action_info)
+		if batch_action != "" and quantum_input and quantum_input.has_method("get_shift_batch"):
+			if action_key == "F":
+				action_info = action_info.duplicate()
+				action_info.shift_action = batch_action
+				action_info.shift_label = VerbGrammar.MASS_EXPLORE_LABEL
+				action_info.emoji = "?"
+			action_info = VerbGrammar.project_chip(action_info, multi_live)
+			var batch: Dictionary = quantum_input.get_shift_batch(batch_action, quantum_input.collect_shift_targets(batch_action))
+			action_info.batch = true
+			action_info.cost = batch.cost
+			action_info.available = not batch.targets.is_empty() and bool(ActionCostRuntime.preflight_cost(_get_farm(), batch.cost).get("ok", false))
+		elif chip_ctx != null:
 			action_info = ChipResolverRegistry.resolve(action_info, chip_ctx)
 			# Price on the chip: every verb advertises what it would charge
 			# (playtest 6: "all the actions need to display their costs").
@@ -373,7 +393,7 @@ func _build_frame_actions(frame_name: String) -> Dictionary:
 				action_info.label = "🔒 " + str(action_info.get("label", ""))
 		actions[action_key] = _project_action_info(action_info)
 
-	if frame_name == ToolConfig.FRAME_ACE and ToolConfig.get_frame_mode_name(frame_name) == "probe":
+	if not multi_live and frame_name == ToolConfig.FRAME_ACE and ToolConfig.get_frame_mode_name(frame_name) == "probe":
 		_apply_probe_preview(actions)
 		_apply_tap_preview_highlight(actions)
 
@@ -428,7 +448,7 @@ func _project_action_info(action_info: Dictionary) -> Dictionary:
 		"icon": str(action_info.get("icon", "")),
 		"disabled": bool(action_info.get("disabled", false)),
 		"dlc_locked": bool(action_info.get("dlc_locked", false)),
-		"available": false,
+		"available": bool(action_info.get("available", false)),
 		# "A tap on the focused plot fires THIS chip right now" — distinct from
 		# `available` (which for F is "has any action bound", nearly always true
 		# in Ace, so it can't tell the player which one is live). Only
@@ -439,6 +459,7 @@ func _project_action_info(action_info: Dictionary) -> Dictionary:
 		# each option as it builds it). Single cost authority: whoever holds the payload
 		# computes the cost; the controller preserves it rather than re-deriving.
 		"cost": action_info.get("cost", {}) if (action_info.get("cost") is Dictionary) else {},
+		"batch": bool(action_info.get("batch", false)),
 		"shift_label": str(action_info.get("shift_label", "")),
 		"shift_action": str(action_info.get("shift_action", "")),
 		"destructive": bool(action_info.get("destructive", false)),
@@ -491,7 +512,8 @@ func _apply_runtime_state(actions: Dictionary) -> void:
 			continue
 		var action_info: Dictionary = actions[action_key]
 		# Closed-mode honesty: open-quantum-only verbs render as a locked DLC teaser.
-		if closed_mode and str(action_info.get("action", "")) in CLOSED_BLOCKED_ACTIONS:
+		if closed_mode and not bool(action_info.get("batch", false)) \
+				and str(action_info.get("action", "")) in CLOSED_BLOCKED_ACTIONS:
 			action_info.disabled = true
 			action_info.available = false
 			action_info.cost = {}
@@ -502,7 +524,9 @@ func _apply_runtime_state(actions: Dictionary) -> void:
 			continue
 		if bool(action_info.get("disabled", false)):
 			action_info.available = false
-			action_info.cost = {}
+			continue
+
+		if bool(action_info.get("batch", false)):
 			continue
 
 		if action_key == "F":
@@ -595,9 +619,6 @@ func _get_cost_for_action(action_info: Dictionary) -> Dictionary:
 	if action_name == "":
 		return {}
 
-	var shift_action = str(action_info.get("shift_action", ""))
-	if shift_action != "":
-		return _get_cost_for_action_name(shift_action, action_info)
 	return _get_cost_for_action_name(action_name, action_info)
 
 
