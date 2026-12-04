@@ -2750,8 +2750,8 @@ func _run_action(action_name: String, log_symbol: String, action_label: String) 
 	return result
 
 
-## Staple each farm verb spends: Gather 🧺, Strike 👥, Explore 🍞.
-const STAPLE_FOR_VERB := {"pop": "🧺", "measure": "👥", "explore": "🍞"}
+## Staple each farm verb spends: Gather 🧺, Strike 👥, Explore and Fast-Fwd 🍞.
+const STAPLE_FOR_VERB := {"pop": "🧺", "measure": "👥", "explore": "🍞", "fast_forward": "🍞"}
 
 
 ## Tap route for a refusal caused by a short staple (owner ruling 2026-10-29):
@@ -2932,6 +2932,14 @@ func _execute_action(action_name: String) -> Dictionary:
 			result = _instrument.action_measure(grid_pos)
 			_maybe_toast_measure_whisper(result)
 		"fast_forward":
+			var gate := ActionCostRuntime.preflight_action(farm, action_name)
+			if not gate.get("ok", false) or not ActionCostRuntime.commit_cost(farm, gate.get("cost", {}), action_name):
+				return {
+					"success": false,
+					"error": "insufficient_resources",
+					"message": gate.get("message", "Cannot afford Fast-Fwd"),
+					"cost": gate.get("cost", {}),
+				}
 			# Ace F is one player action. Berry Track then mash F until ripe
 			# was 8+ Fast-Fwds (~90s sim). Skip until ripe in this press.
 			# Cap 900 phrames (90s at PHRAME_HZ=10) so a stuck loop cannot hang.
