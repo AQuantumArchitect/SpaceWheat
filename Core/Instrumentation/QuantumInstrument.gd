@@ -312,30 +312,13 @@ func _open_positions_of(positions: Array[Vector2i]) -> Array[Vector2i]:
 	return open
 
 
-func _spark_context(pos: Vector2i, charge_pole: int) -> Dictionary:
-	# Drive-cost context: charge the surprisal of the pole being driven —
-	# forcing an improbable pole is more work (cost-side mirror of harvest).
-	var context: Dictionary = {}
-	var north_emoji = LindbladHandler._resolve_north_emoji(farm, pos)
-	context["north_emoji"] = north_emoji
-	var south_emoji = LindbladHandler._resolve_south_emoji(farm, pos)
-	context["south_emoji"] = south_emoji
-	var charged = north_emoji if charge_pole == 0 else south_emoji
-	var biome = farm.grid.get_biome_for_plot(pos) if farm and farm.grid else null
-	if biome and biome.quantum_computer and charged != "":
-		var kT = EnergyPricing.biome_temperature(biome, farm)
-		var p_target = clampf(float(biome.quantum_computer.get_population(charged)), 0.0, 1.0)
-		context["drive_units"] = EnergyPricing.drive_units(p_target, kT)
-	return context
-
-
 func action_spark_north(positions: Array[Vector2i]) -> Dictionary:
 	var guard = _action_guard(positions)
 	if not guard.is_empty(): return guard
 	var open_positions = _open_positions_of(positions)
 	if open_positions.is_empty():
 		return _enclave_holds("The Spark's jolt")
-	var context = _spark_context(open_positions[0], 0)
+	var context = LindbladHandler.spark_context(farm, open_positions[0], 0)
 	var gate = preflight_action_cost("spark_north", context)
 	if not gate.get("ok", true):
 		return {"success": false, "error": "insufficient_resources",
@@ -355,7 +338,7 @@ func action_spark_south(positions: Array[Vector2i]) -> Dictionary:
 	var open_positions = _open_positions_of(positions)
 	if open_positions.is_empty():
 		return _enclave_holds("The Spark's jolt")
-	var context = _spark_context(open_positions[0], 1)
+	var context = LindbladHandler.spark_context(farm, open_positions[0], 1)
 	var gate = preflight_action_cost("spark_south", context)
 	if not gate.get("ok", true):
 		return {"success": false, "error": "insufficient_resources",
@@ -376,7 +359,7 @@ func action_plant(positions: Array[Vector2i]) -> Dictionary:
 	# lengthen it. A fog must be measured, or jolted with the Spark.
 	var guard = _action_guard(positions)
 	if not guard.is_empty(): return guard
-	var context = _spark_context(positions[0], 0)
+	var context = LindbladHandler.spark_context(farm, positions[0], 0)
 	var gate = preflight_action_cost("plant", context)
 	if not gate.get("ok", true):
 		return {"success": false, "error": "insufficient_resources",
