@@ -332,8 +332,8 @@ def test_open_country_drops_the_dlc_padlock():
     # wore the closed-mode 🔒, so it was never pressed.
     ucc = src("UI/Managers/UIContextController.gd")
     # Superseded on main (#65) by _ground_is_open, which reads the open
-    # country of the selected plot (else the active biome).
-    assert "var closed_mode := not _ground_is_open()" in ucc
+    # country of the action target (else the active biome).
+    assert "var closed_mode := not _ground_is_open(chip_ctx)" in ucc
     assert "is_open_here()" in ucc.split("func _ground_is_open(")[1].split("\nfunc ")[0]
 
 

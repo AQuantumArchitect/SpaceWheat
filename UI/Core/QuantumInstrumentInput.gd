@@ -854,16 +854,10 @@ func build_chip_context() -> ChipContext:
 	# what its key fires.
 	var biome = _get_current_biome()
 	var qc = biome.quantum_computer if biome else null
-	# Sticky focus, same law as _get_selected_positions(): off the plot ring
-	# (hat switch / B lens clear current_plot_idx) the last-focused register is
-	# still the action target — the chip must describe THAT plot.
-	var qid: int = int(_instrument.current_plot_idx) if _instrument else -1
-	var ctx_pos := GridSentinel.INVALID_POSITION
-	if qid >= 0:
-		ctx_pos = _get_grid_position()
-	elif _instrument and _instrument.last_selected_position != GridSentinel.INVALID_POSITION:
-		ctx_pos = _instrument.last_selected_position
-		qid = ctx_pos.x
+	# Use the single-press dispatch target, including sticky focus off the ring.
+	var positions = _get_selected_positions()
+	var ctx_pos: Vector2i = positions[0] if not positions.is_empty() else GridSentinel.INVALID_POSITION
+	var qid := ctx_pos.x
 	var bound := false
 	var lit := true
 	if farm and farm.grid and ctx_pos != GridSentinel.INVALID_POSITION:
@@ -877,7 +871,14 @@ func build_chip_context() -> ChipContext:
 		bound = term != null and (bool(term.is_bound) or bool(term.is_measured))
 		# Struck plots keep their probe but go dark: F attends to them again.
 		lit = not (term != null and bool(term.is_bound) and not bool(term.lit))
-	return ChipContext.new(qc, qid, bound, farm, lit)
+	var ctx := ChipContext.new(qc, qid, bound, farm, lit)
+	ctx.cost_target = {
+		"target_position": ctx_pos,
+		"cursor_position": _get_grid_position() if _instrument else GridSentinel.INVALID_POSITION,
+		"target_biome": _get_current_biome_name(),
+		"channel_kind": _merchant_channel_kind(),
+	}
+	return ctx
 
 
 func _build_chip_context() -> ChipContext:

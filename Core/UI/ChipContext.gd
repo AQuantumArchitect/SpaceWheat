@@ -11,6 +11,8 @@ var register_bound: bool = false  # focused plot has a bound terminal (explored)
 var farm = null               # economy/affinity source for cost annotation (may be null)
 var register_lit: bool = true     # focused plot is attended; a struck plot is bound but dark
 
+var cost_target: Dictionary = {}
+
 
 func _init(qc = null, qid: int = -1, bound: bool = false, farm_ref = null, lit: bool = true) -> void:
 	quantum_computer = qc

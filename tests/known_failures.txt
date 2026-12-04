@@ -55,7 +55,6 @@ tests/test_discover_biome_confirm.py::test_woodlot_door_names_timber_country_and
 tests/test_discover_biome_confirm.py::test_woodlot_off_rail_mills_captain_add_biome
 
 # Disabled chips clear the displayed cost.
-tests/test_druid_chip_costs.py::test_disabled_chips_keep_their_price_badge
 
 # The multi-Druid path bypasses the single-action cost preflight.
 tests/test_druid_chip_costs.py::test_multi_druid_batch_charges_the_board
