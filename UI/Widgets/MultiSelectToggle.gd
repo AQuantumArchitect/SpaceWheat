@@ -8,8 +8,8 @@ extends "res://UI/Widgets/SelectionButtonRow.gd"
 ## multi-select is on, and tapping it flips the mode. While on, a tap on an
 ## orb adds/drops it instead of firing Explore/Strike/Gather.
 ##
-## Authority: the bit lives on QuantumInstrumentInput. This row only displays
-## it and asks for a toggle, so keyboard Shift-tap and the chip cannot drift.
+## UIContextController supplies the live display state. The row asks
+## QuantumInstrumentInput to toggle sticky mode when tapped.
 
 const CHIP_ID := 0
 
@@ -28,35 +28,13 @@ func _ready() -> void:
 	if not button_selected.is_connected(_on_button_selected):
 		button_selected.connect(_on_button_selected)
 	_rebuild_buttons()
-	call_deferred("_bind_qii")
 
 
 func _draws_own_casing() -> bool:
 	return false
 
 
-func _bind_qii() -> void:
-	if not is_inside_tree():
-		return
-	var matches := get_tree().get_nodes_in_group("quantum_instrument_input")
-	if matches.is_empty():
-		return
-	var qii = matches[0]
-	if qii.has_signal("multi_select_mode_changed") \
-			and not qii.multi_select_mode_changed.is_connected(sync_from):
-		qii.multi_select_mode_changed.connect(sync_from)
-	if qii.has_signal("plot_checked") and not qii.plot_checked.is_connected(_on_plot_checked):
-		qii.plot_checked.connect(_on_plot_checked)
-	if "multi_select_mode" in qii:
-		var n := 0
-		if qii.has_method("get_checked_plots"):
-			n = qii.get_checked_plots().size()
-		sync_from(bool(qii.multi_select_mode), n)
-
-
-func sync_from(on: bool, count: int = -1) -> void:
-	if count < 0:
-		count = _count
+func sync_from(on: bool, count: int) -> void:
 	if on == _on and count == _count and not buttons.is_empty():
 		return
 	_on = on
@@ -64,23 +42,12 @@ func sync_from(on: bool, count: int = -1) -> void:
 	_rebuild_buttons()
 
 
-func _on_plot_checked(_pos: Vector2i, _checked: bool) -> void:
-	var matches := get_tree().get_nodes_in_group("quantum_instrument_input")
-	if matches.is_empty():
-		return
-	var qii = matches[0]
-	var n := 0
-	if qii.has_method("get_checked_plots"):
-		n = qii.get_checked_plots().size()
-	sync_from(bool(qii.multi_select_mode) if "multi_select_mode" in qii else _on, n)
-
-
 func _rebuild_buttons() -> void:
 	var label := "one"
 	var tip := "Tap to pick several plots at once. Then weave, strike, or gather them together."
 	if _on:
 		label = "MULTI ×%d" % _count if _count > 0 else "MULTI"
-		tip = "MULTI-SELECT is on. Tap plots to add or drop them. Tap here to go back to one."
+		tip = "MULTI-SELECT is on. Tap plots to add or drop them. Tap here to toggle persistent multi-select."
 	var specs: Array[Dictionary] = [
 		{
 			"id": CHIP_ID,
@@ -95,7 +62,7 @@ func _rebuild_buttons() -> void:
 		var container: Control = buttons[i].get("container")
 		if container:
 			container.name = "MultiSelectChip_%d" % i
-	# Persistent mode wears the gold underline + warm lift, like a selected hat.
+	# Live MULTI wears the gold underline + warm lift, like a selected hat.
 	if _on:
 		set_selected(CHIP_ID)
 	else:

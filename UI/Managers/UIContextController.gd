@@ -26,11 +26,38 @@ const ACTION_KEYS = ["Q", "E", "R", "F"]
 # while the loop swept (fleet #7). A slow heartbeat keeps them honest.
 const HEARTBEAT_S := 0.5
 var _heartbeat_accum: float = 0.0
+var _multi_live: bool = false
+var _window_focused: bool = true
+var _awaiting_shift_event: bool = false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_window_focused = false
+		# A key released outside the window may never send a release here.
+		_awaiting_shift_event = true
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_window_focused = true
+
+
+func _input(event: InputEvent) -> void:
+	if _window_focused and event is InputEventKey and event.keycode == KEY_SHIFT and not event.echo:
+		_awaiting_shift_event = false
 
 
 func _process(delta: float) -> void:
+	var allow_shift := _window_focused and not _awaiting_shift_event
+	var multi_live := is_instance_valid(quantum_input) and VerbGrammar.is_multi_live(quantum_input, allow_shift)
+	var multi_changed := multi_live != _multi_live
+	_multi_live = multi_live
+	if action_bar_manager:
+		var multi_row = action_bar_manager.get_multi_select_row()
+		if multi_row:
+			var count: int = quantum_input.get_checked_plots().size() if _multi_live else 0
+			multi_row.sync_from(_multi_live, count)
+
 	_heartbeat_accum += delta
-	if _heartbeat_accum >= HEARTBEAT_S:
+	if multi_changed or _heartbeat_accum >= HEARTBEAT_S:
 		_heartbeat_accum = 0.0
 		refresh()
 
@@ -143,14 +170,6 @@ func bind_quantum_input(instrument_input) -> void:
 		if multi_row and multi_row.has_signal("mode_toggle_requested"):
 			InstrumentLocator._safe_connect(multi_row.mode_toggle_requested,
 					Callable(quantum_input, "toggle_multi_select_mode"))
-		if multi_row and quantum_input.has_signal("multi_select_mode_changed") \
-				and multi_row.has_method("sync_from"):
-			InstrumentLocator._safe_connect(quantum_input.multi_select_mode_changed,
-					Callable(multi_row, "sync_from"))
-			var n := 0
-			if quantum_input.has_method("get_checked_plots"):
-				n = quantum_input.get_checked_plots().size()
-			multi_row.sync_from(bool(quantum_input.multi_select_mode), n)
 
 	refresh()
 
@@ -349,8 +368,13 @@ func _build_frame_actions(frame_name: String) -> Dictionary:
 			})
 			continue
 		var action_info = ToolConfig.get_action(frame_name, action_key)
-		if chip_ctx != null:
+		# Q/E/R batch the frame verb directly. F needs an explicit Shift binding,
+		# since some hats give F a contextual single action or just resume time.
+		var batch_chip: bool = _multi_live and (action_key != "F" or action_info.has("shift_action"))
+		if chip_ctx != null and not batch_chip:
 			action_info = ChipResolverRegistry.resolve(action_info, chip_ctx)
+		action_info = VerbGrammar.project_chip(action_info, batch_chip)
+		if chip_ctx != null:
 			# Price on the chip: every verb advertises what it would charge
 			# (playtest 6: "all the actions need to display their costs").
 			action_info = ChipResolverRegistry.annotate_cost(action_info, chip_ctx)
@@ -373,7 +397,7 @@ func _build_frame_actions(frame_name: String) -> Dictionary:
 				action_info.label = "🔒 " + str(action_info.get("label", ""))
 		actions[action_key] = _project_action_info(action_info)
 
-	if frame_name == ToolConfig.FRAME_ACE and ToolConfig.get_frame_mode_name(frame_name) == "probe":
+	if not _multi_live and frame_name == ToolConfig.FRAME_ACE and ToolConfig.get_frame_mode_name(frame_name) == "probe":
 		_apply_probe_preview(actions)
 		_apply_tap_preview_highlight(actions)
 
@@ -439,8 +463,6 @@ func _project_action_info(action_info: Dictionary) -> Dictionary:
 		# each option as it builds it). Single cost authority: whoever holds the payload
 		# computes the cost; the controller preserves it rather than re-deriving.
 		"cost": action_info.get("cost", {}) if (action_info.get("cost") is Dictionary) else {},
-		"shift_label": str(action_info.get("shift_label", "")),
-		"shift_action": str(action_info.get("shift_action", "")),
 		"destructive": bool(action_info.get("destructive", false)),
 		# A producer-supplied consequence annotation (e.g. IconInjectionSubmenu's
 		# "+2 new atoms · gap 0.61→0.54 ▼") — dropped here for years since no
@@ -595,9 +617,6 @@ func _get_cost_for_action(action_info: Dictionary) -> Dictionary:
 	if action_name == "":
 		return {}
 
-	var shift_action = str(action_info.get("shift_action", ""))
-	if shift_action != "":
-		return _get_cost_for_action_name(shift_action, action_info)
 	return _get_cost_for_action_name(action_name, action_info)
 
 

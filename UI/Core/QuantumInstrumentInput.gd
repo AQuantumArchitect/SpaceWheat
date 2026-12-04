@@ -240,7 +240,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	# Handle keyboard input for the quantum instrument.
 	if not event is InputEventKey or not event.pressed:
 		return
-	if event.echo:
+	if event.echo or event.keycode == KEY_SHIFT:
 		return
 
 	var key = InputBindingRegistry.get_label_for_keycode(event.keycode)
@@ -408,7 +408,7 @@ func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) 
 				var f_action = ToolConfig.get_action(ToolConfig.get_current_frame(), "F")
 				if shift and not ctrl and str(ToolConfig.get_current_frame()) == "ace":
 					_mass_explore()
-				elif shift and ctrl and str(f_action.get("shift_action", "")) != "":
+				elif shift and ctrl and str(f_action.get("ctrl_shift_action", "")) != "":
 					# This branch bypasses _perform_action/ActionValidator entirely
 					# (today only Ace's Shift+F reap), so the verb-level funnel has
 					# to be checked here too — gated on the BASE key (F), same as
@@ -423,12 +423,12 @@ func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) 
 					# only bottle on an undeveloped field. Redirect names the live
 					# objective, per the funnel law.
 					if not UIProgression.is_verb_active(ToolConfig.get_current_frame(), "shift+F"):
-						UIProgression.redirect_locked(str(f_action.get("shift_label", "")))
+						UIProgression.redirect_locked(str(f_action.get("ctrl_shift_label", "")))
 						return
 					# Shift+F = the season-scale time verb (Ace: Reap Season).
 					# Biome-wide — no checked-plot batch, dispatch directly.
-					_run_action(str(f_action["shift_action"]), str(f_action.get("emoji", "")),
-						str(f_action.get("shift_label", f_action.get("label", ""))))
+					_run_action(str(f_action["ctrl_shift_action"]), str(f_action.get("emoji", "")),
+						str(f_action.get("ctrl_shift_label", f_action.get("label", ""))))
 				elif not f_action.is_empty():
 					_perform_action("F")
 				else:

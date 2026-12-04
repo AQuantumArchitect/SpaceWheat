@@ -57,21 +57,22 @@ static func is_reap_chord(event: InputEvent) -> bool:
 			and k.ctrl_pressed and k.shift_pressed
 
 
-static func is_multi_live(qii) -> bool:
+static func is_multi_live(qii, window_focused: bool = true) -> bool:
 	if qii != null and "multi_select_mode" in qii and bool(qii.multi_select_mode):
 		return true
-	return Input.is_key_pressed(KEY_SHIFT)
+	return window_focused and Input.is_key_pressed(KEY_SHIFT)
 
 
 static func project_chip(action_info: Dictionary, multi_live: bool) -> Dictionary:
 	if action_info.is_empty():
 		return action_info
 	var out: Dictionary = action_info.duplicate(true)
-	if not multi_live:
-		out["shift_label"] = ""
-		return out
 	var shift_action := str(out.get("shift_action", "")).strip_edges()
 	var shift_label := str(out.get("shift_label", "")).strip_edges()
+	out.erase("shift_action")
+	out.erase("shift_label")
+	if not multi_live:
+		return out
 	if shift_action != "":
 		out["action"] = shift_action
 	if shift_label != "":
@@ -80,7 +81,6 @@ static func project_chip(action_info: Dictionary, multi_live: bool) -> Dictionar
 		var base := str(out.get("label", "")).strip_edges()
 		if base != "" and base != "-" and base != "—" and not base.begins_with("Mass "):
 			out["label"] = "Mass %s" % base
-	out["shift_label"] = ""
 	return out
 
 

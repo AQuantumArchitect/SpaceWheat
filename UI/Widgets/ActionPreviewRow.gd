@@ -307,7 +307,6 @@ func _apply_button_projection(action_key: String, action_info: Dictionary) -> vo
 	var label_text = str(action_info.get("label", "-"))
 	var emoji = str(action_info.get("emoji", ""))
 	var icon_path = str(action_info.get("icon", ""))
-	var shift_hint = str(action_info.get("shift_label", ""))
 	# Producer-computed consequence annotation (IconInjectionSubmenu's
 	# "+2 new atoms · gap 0.61→0.54 ▼" etc.) — this is the only place it's
 	# ever rendered; the projection carries it through but no widget read it.
@@ -323,7 +322,6 @@ func _apply_button_projection(action_key: String, action_info: Dictionary) -> vo
 		label_text = "Farm" if flatten_mode == 1 else "Back"
 		emoji = "🌾" if flatten_mode == 1 else "↩"
 		icon_path = ""
-		shift_hint = ""
 		is_disabled = false
 		is_available = true
 		action_info = {}
@@ -337,8 +335,7 @@ func _apply_button_projection(action_key: String, action_info: Dictionary) -> vo
 				has_icon = true
 
 	if has_icon:
-		btn_data.label.text = "[%s] %s%s%s" % [
-				action_key, label_text, " (%s)" % shift_hint if shift_hint != "" else "", hint_suffix]
+		btn_data.label.text = "[%s] %s%s" % [action_key, label_text, hint_suffix]
 		# Same lane the chip was built with — this runtime path overrides the
 		# construction-time offsets, so it has to read the same constants or the
 		# source describes a layout the game never draws.
@@ -346,8 +343,7 @@ func _apply_button_projection(action_key: String, action_info: Dictionary) -> vo
 		btn_data.base_label_offset = LABEL_LANE_LEFT * scale_factor
 	else:
 		var prefix = ("%s " % emoji) if emoji != "" else ""
-		var suffix = " (%s)" % shift_hint if shift_hint != "" else ""
-		btn_data.label.text = "[%s] %s%s%s%s" % [action_key, prefix, label_text, suffix, hint_suffix]
+		btn_data.label.text = "[%s] %s%s%s" % [action_key, prefix, label_text, hint_suffix]
 
 	btn_data.disabled = is_disabled
 	btn_data.available = is_available
@@ -456,12 +452,7 @@ func _on_action_button_input(event: InputEvent, action_key: String) -> void:
 			btn_data.texture.modulate = pressed_color
 		else:
 			_update_single_button_color(action_key)
-			# Mirror the keyboard path's event.is_shift_pressed() (QII._on_unhandled_key):
-			# a mouse click carries the SAME live modifier state, but nothing ever read
-			# it here -- every chip dispatch hardcoded shift=false, so Shift+F's "Reap
-			# Season" (the chip's own tooltip names it) had no mouse path at all, a real
-			# ceiling since tutorial step 2 requires exactly one reap gate. Mouse-only
-			# campaign wave 5, earnest.
+			# Forward the mouse modifier through the same dispatch as keyboard input.
 			action_pressed.emit(action_key, event is InputEventMouseButton and event.shift_pressed)
 		get_viewport().set_input_as_handled()
 

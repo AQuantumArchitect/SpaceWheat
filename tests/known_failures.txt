@@ -207,14 +207,8 @@ tests/test_surface_rooms.py::test_walk_cues_and_dock_share_one_table
 # Contracts is signed and requires manual acceptance after Core Loop.
 tests/test_title_boot_path.py::test_title_menu_restart_path_reaches_arc_handover
 
-# Ace Strike no longer advertises the expected Mass Strike binding.
-tests/test_verb_grammar.py::test_ace_q_shift_is_mass_gather_not_reap
-
 # Multi-select no longer emits the old Shift+F mass-explore toast.
 tests/test_verb_grammar.py::test_multi_click_arms_batch_and_toasts_shift_f
-
-# Action chips can still include a shift_hint.
-tests/test_verb_grammar.py::test_qerf_swaps_instead_of_cramming
 
 # Reap no longer uses the old dedicated _ReapButton.
 tests/test_verb_grammar.py::test_reap_is_the_season_button

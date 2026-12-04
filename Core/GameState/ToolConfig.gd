@@ -310,15 +310,13 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "disabled": true},
 				"R": {"action": "measure", "label": "Strike", "emoji": "!",
 					  "icon": "res://Assets/UI/Science/Measure.svg",
-					  "hint": "Strike — collapse the selected register to one classical outcome, bank what it pays on the plot, and let the plot go dark (a social encounter costs 👥). F attends to it again to strike again; Q gathers the bank. Needs a lit plot — F explores first. When every plot is dark the world sleeps: no music, no evolution."},
+					  "hint": "Strike — collapse the selected register to one classical outcome, bank what it pays on the plot, and let the plot go dark (a social encounter costs 👥). F attends to it again to strike again; Q gathers the bank. Needs a lit plot — F explores first. When every plot is dark the world sleeps: no music, no evolution.",
+					  "shift_action": "measure", "shift_label": "Mass Strike"},
 				"F": {"action": "fast_forward", "label": "Fast-Fwd", "emoji": "⏩",
 					  "icon": "",
 					  "chip_resolver": "ace.f_explore",
-					  "shift_action": "reap", "shift_label": "Reap Season",
-					  # Reap is Ctrl+Shift+F (Shift+F alone mass-explores). The chip
-					  # said "⇧ Reap Season" while the banner said CTRL+SHIFT [F]
-					  # (earnest wall @ capstone, 2026-11-09).
-					  "shift_mod": "Ctrl+⇧",
+					  "shift_action": "explore", "shift_label": "Mass Explore",
+					  "ctrl_shift_action": "reap", "ctrl_shift_label": "Reap Season",
 					  "hint": "Fast-forward — let the Hamiltonian spin the odds (advance time). Also resumes play. On an unexplored plot F mounts an expedition instead: explore it for 🍞. Shift+F explores every unexplored plot here (or the checked ones); Ctrl+Shift+F reaps the whole season (biome-wide harvest, 🍼)."}
 			}
 		}
