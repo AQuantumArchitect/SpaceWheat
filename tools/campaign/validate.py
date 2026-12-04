@@ -429,7 +429,7 @@ def validate(spec: dict, report_table: bool = False) -> Report:
                 if res not in gather | market:
                     R.err(bid, f"charting costs {res}, which no loaded plot or board supplies")
             # the hint names the price the chart actually charges
-            hint = str((b.get("offer") or {}).get("hint", ""))
+            _, hint = S.quest_text(b.get("offer") or {})
             for res, amt in re.findall(r"Need (\S+?)×(\d+)", hint):
                 if int(spec.get("chart_cost", {}).get(res, -1)) != int(amt):
                     price = {k: v for k, v in spec.get("chart_cost", {}).items() if not k.startswith("_")}
@@ -520,7 +520,7 @@ def check_hints(spec: dict, R: "Report") -> None:
     for c, a, ch, b in S.iter_beats(spec):
         if c["id"] != main["id"]:
             continue
-        h = str((b.get("offer") or {}).get("hint", "") or b.get("tutorial_hint", ""))
+        _, h = S.quest_text(b.get("offer") or {})
         if not h:
             continue
         first = re.split(r"(?<=[.;:!?])\s", h, maxsplit=1)[0]
@@ -532,7 +532,7 @@ def check_hints(spec: dict, R: "Report") -> None:
         for a in c["acts"]:
             for ch in a["chapters"]:
                 for st in ch.get("steps", []):
-                    h = str(st.get("tutorial_hint", ""))
+                    _, h = S.quest_text(st)
                     first = re.split(r"(?<=[.;:!?])\s", h, maxsplit=1)[0]
                     if len(first) > HINT_FIRST_SENTENCE_MAX:
                         R.err(st.get("tutorial_teaches", "lesson"), f"hint's first sentence is {len(first)} chars (> {HINT_FIRST_SENTENCE_MAX})")

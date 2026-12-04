@@ -91,7 +91,7 @@ def test_walk_cues_and_dock_share_one_table() -> None:
     assert "the [%s] Contract" not in cue
     assert "no charge yet" not in cue or "ESC closes" in cue
     charge_body = arc.split("func _build_charge_body")[1].split("\nfunc ")[0]
-    assert "_arc_rows()" in charge_body
+    assert "_charge_rows()" in charge_body
     assert "ESC closes, the work is on the field" in charge_body
     assert "SurfaceRooms.walk_open_offers" in board
     assert "[X→I]" not in board

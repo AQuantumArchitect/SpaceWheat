@@ -141,7 +141,7 @@ def test_arc_inspects_in_the_menu_not_a_toast():
     select = arc.split("func _select_arc_row")[1].split("\nfunc ")[0]
     assert "_on_action_r()" not in select
     assert "accept_quest" not in select
-    assert "_arc_inspect_open" in select
+    assert "_quest_inspect_open" in select
     assert "_tunnel_from_arc" in select
     assert 'r_lbl.text = "[R] Accept"' in arc
     assert "COLOR_ACCENT_GOLD" in arc.split("func _make_arc_row")[1].split("func _make_arc_chapter_header")[0]

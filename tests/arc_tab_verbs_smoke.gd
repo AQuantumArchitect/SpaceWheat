@@ -115,17 +115,17 @@ func _run() -> void:
 	await process_frame
 	overlay._show_tab(ControlsOverlay.Tab.ARC)
 	await process_frame
-	_check(overlay._arc_inspect_open == false, "fresh Arc tab is not already inspecting")
+	_check(overlay._quest_inspect_open == false, "fresh Arc tab is not already inspecting")
 	overlay._select_arc_row(0)
 	await process_frame
 	_check(qm.accepted.is_empty(), "first click on the default row does NOT accept")
-	_check(overlay._arc_inspect_open, "first click unfolds inspect in the menu")
+	_check(overlay._quest_inspect_open, "first click unfolds inspect in the menu")
 	_check(overlay._arc_shunt_kind(overlay._arc_rows()[0]) == "",
 		"unsigned offer has no puzzle shunt — sign-on is R")
 	overlay._select_arc_row(0)
 	await process_frame
 	_check(qm.accepted.is_empty(), "second click still does NOT accept")
-	_check(overlay._arc_inspect_open, "unsigned offer stays inspected; R is the door")
+	_check(overlay._quest_inspect_open, "unsigned offer stays inspected; R is the door")
 	overlay._accept_selected_arc()
 	_check(qm.accepted.size() == 1, "Accept [R] is the only door that commits")
 
@@ -144,7 +144,7 @@ func _run() -> void:
 		"mill row shunts to Commitments")
 	qm.accepted.clear()
 	overlay._arc_selected_idx = 0
-	overlay._arc_inspect_open = true
+	overlay._quest_inspect_open = true
 	overlay._tunnel_from_arc()
 	_check(qm.accepted.is_empty(), "mill shunt does not accept")
 
