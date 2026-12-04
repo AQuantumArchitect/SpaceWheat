@@ -97,8 +97,8 @@
       "tutorial_teaches": "superposition",
       "faction": "Hearth Keepers",
       "biome": "StarterForest",
-      "body": "A qubit need not pick a side. Pick one of the bubbles you opened and superpose it with the Druid: spread it across both poles, and it shimmers between states.",
-      "tutorial_hint": "Pick one explored plot and superpose it with the Druid.",
+      "body": "A qubit need not pick a side. Attend a qubit with the Ace's Explore verb so you can see its poles. Then wear the Druid hat and superpose that qubit to spread it across both poles.",
+      "tutorial_hint": "Explore a qubit first, then wear the Druid hat and superpose it.",
       "math_note": "Fires the instant the gate ledger records 1 hadamard (a single Druid E) — a structural count, not a soft gate. The forest's resting coherence used to auto-claim this step on arrival, skipping the lesson and handing the Operator hat before the player had superposed.",
       "state_predicates": [
         {
