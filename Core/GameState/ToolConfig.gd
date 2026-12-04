@@ -39,15 +39,7 @@ const FRAME_IDS: Array = [
 ]
 
 ## Top-row hat keys → archetype frame.
-const HAT_KEY_TO_FRAME: Dictionary = {
-	"4": FRAME_SPARK,
-	"5": FRAME_ICON,
-	"6": FRAME_MERCHANT,
-	"7": FRAME_CAPTAIN,
-	"8": FRAME_ACE,
-	"9": FRAME_OPERATOR,
-	"0": FRAME_DRUID,
-}
+const HAT_KEY_TO_FRAME: Dictionary = InputBindingRegistry.HAT_KEY_TO_FRAME
 
 # =============================================================================
 # RUNTIME STATE
@@ -90,7 +82,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 		"emoji": "⚡",
 		"icon": "res://Assets/UI/Tools/Lindblad/Lindblad.svg",
 		"time_scale": "dissipative",
-		"description": "Energy dyad (Lindblad jolt, wet country only) — Q discharges south (out), R charges north (invest). The kick that can re-purify. Mode 2: Majorana bridges (any regime).",
+		"description": "Energy dyad (Lindblad jolt, wet country only) — {key:action_q} discharges south (out), {key:action_r} charges north (invest). The kick that can re-purify. Mode {key:submode_2}: Majorana bridges (any regime).",
 		"modes": ["shift", "bridge"],
 		"mode_labels": ["⚡", "🌉"],
 		"mode_emojis": ["⚡", "🌉"],
@@ -143,7 +135,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "icon": "res://Assets/UI/Biome/BiomeClear.svg",
 					  "hint": "Remove an icon from the active biome", "destructive": true},
 				"E": {"action": "inspect_qubit", "label": "Loops", "emoji": "🔍", "icon": "",
-					  "hint": "Read this biome's loop card: frozen walks, Wilson cycles, β₁. Same ledger as Operator 🧭 E."},
+					  "hint": "Read this biome's loop card: frozen walks, Wilson cycles, β₁. Same ledger as Operator 🧭 {key:action_e}."},
 				"R": {"action": "inject_icon", "label": "Add Icon", "emoji": "+",
 					  "icon": "res://Assets/UI/Biome/BiomeAssign.svg",
 					  "hint": "Empty plot: inject icon. Tracked + ripe: incorporate icon into your signature.",
@@ -164,7 +156,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 				"R": {"action": "mark_reference", "label": "Stay Home", "emoji": "⌂", "icon": "",
 					  "hint": "Mark the focused qubit as the stay-home reference (starts Berry tracking if needed). Phase is only visible relationally."},
 				"F": {"action": "mirror_noop", "label": "—", "emoji": "·", "icon": "",
-					  "hint": "The mirror only reads. Tracking lives on the Icon mode's F.",
+					  "hint": "The mirror only reads. Tracking lives on the Icon mode's {key:track}.",
 					  "disabled": true}
 			}
 		}
@@ -196,7 +188,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 		"emoji": "🤝",
 		"icon": "res://Assets/UI/Icon/Icon.svg",
 		"time_scale": "discrete",
-		"description": "Channels (wet country only) — Q exports, E reads the price, R imports, F settles (closes it). Modes 1/2/3 pick the channel: thermal / dephase / damp. Price = −kT·log p × the issuing faction's standing; the same quote as the C board.",
+		"description": "Channels (wet country only) — {key:action_q} exports, {key:action_e} reads the price, {key:action_r} imports, {key:action_f} settles (closes it). Modes {key:submode_1}/{key:submode_2}/{key:submode_3} pick the channel: thermal / dephase / damp. Price = −kT·log p × the issuing faction's standing; the same quote as the {key:board} board.",
 		"modes": ["thermal", "dephase", "damp"],
 		"mode_labels": ["~", ".", "|"],
 		"mode_emojis": ["🌡", "💨", "🌊"],
@@ -208,7 +200,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "hint": "Thermal export — couple the plot to a colder reservoir: population flows out at detailed balance, credited to your wallet as it drains (costs 🧺 + south-pole stake). The back-rate keeps the plot warm — the reap bank survives."},
 				"E": {"action": "read_price", "label": "Price", "emoji": "!",
 					  "icon": "res://Assets/UI/Science/Measure.svg",
-					  "hint": "Read the order book — what a channel costs each way on this plot, the same quote the C board shows, and how your standing with the issuing faction moves it"},
+					  "hint": "Read the order book — what a channel costs each way on this plot, the same quote the {key:board} board shows, and how your standing with the issuing faction moves it"},
 				"R": {"action": "pump", "label": "Import", "emoji": "📥",
 					  "icon": "res://Assets/UI/Tools/Lindblad/Drive.svg",
 					  "hint": "Thermal import — couple to a hotter reservoir: population flows in at detailed balance (costs 📜 + north-pole stake). The gentle way in: arrives warm, never pinned."},
@@ -221,7 +213,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "hint": "Sell your phase to the noise — coherence drains, populations untouched (costs 🧺 only). Nothing lands in the wallet: the biome runs hotter, and the season's reap pays kT·ΔS on the entropy you grew."},
 				"E": {"action": "read_price", "label": "Price", "emoji": "!",
 					  "icon": "res://Assets/UI/Science/Measure.svg",
-					  "hint": "Read the order book — what a channel costs each way on this plot, the same quote the C board shows, and how your standing with the issuing faction moves it"},
+					  "hint": "Read the order book — what a channel costs each way on this plot, the same quote the {key:board} board shows, and how your standing with the issuing faction moves it"},
 				"R": {"action": "", "label": "—", "emoji": "🚫", "icon": "",
 					  "hint": "No contract can sell you back your phase — decoherence is irreversible. Coherence returns only through your own gates (Druid, 0).",
 					  "disabled": true},
@@ -234,7 +226,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "hint": "Damping export — one-way drain to the south sink, credited as it flows (costs 🧺 + south-pole stake). Maximum extraction: pins the plot cold and starves the reap bank."},
 				"E": {"action": "read_price", "label": "Price", "emoji": "!",
 					  "icon": "res://Assets/UI/Science/Measure.svg",
-					  "hint": "Read the order book — what a channel costs each way on this plot, the same quote the C board shows, and how your standing with the issuing faction moves it"},
+					  "hint": "Read the order book — what a channel costs each way on this plot, the same quote the {key:board} board shows, and how your standing with the issuing faction moves it"},
 				"R": {"action": "pump", "label": "Import", "emoji": "📥",
 					  "icon": "res://Assets/UI/Tools/Lindblad/Drive.svg",
 					  "hint": "Damping import — one-way pump toward north (costs 📜 + north-pole stake). Pins the pole hard: purity rises, the heat dies."},
@@ -293,7 +285,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 		"emoji": "O",
 		"icon": "res://Assets/UI/Science/Measure.svg",
 		"time_scale": "discrete",
-		"description": "Player vantage — F explores and attends (lights a plot; expeditions cost 🍞), R strikes (👥, collapse; the plot goes dark), Q gathers the bank (🧺, never measures), E pauses. All dark = dormant.",
+		"description": "Player vantage — {key:explore} explores and attends (lights a plot; expeditions cost 🍞), {key:strike} strikes (👥, collapse; the plot goes dark), {key:gather} gathers the bank (🧺, never measures), {key:action_e} pauses. All dark = dormant.",
 		"modes": ["probe"],
 		"mode_labels": ["?"],
 		"mode_emojis": ["?"],
@@ -310,16 +302,14 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "disabled": true},
 				"R": {"action": "measure", "label": "Strike", "emoji": "!",
 					  "icon": "res://Assets/UI/Science/Measure.svg",
-					  "hint": "Strike — collapse the selected register to one classical outcome, bank what it pays on the plot, and let the plot go dark (a social encounter costs 👥). F attends to it again to strike again; Q gathers the bank. Needs a lit plot — F explores first. When every plot is dark the world sleeps: no music, no evolution."},
+					  "hint": "Strike — collapse the selected register to one classical outcome, bank what it pays on the plot, and let the plot go dark (a social encounter costs 👥). {key:explore} attends to it again to strike again; {key:gather} gathers the bank. Needs a lit plot — {key:explore} explores first. When every plot is dark the world sleeps: no music, no evolution."},
 				"F": {"action": "fast_forward", "label": "Fast-Fwd", "emoji": "⏩",
 					  "icon": "",
 					  "chip_resolver": "ace.f_explore",
 					  "shift_action": "reap", "shift_label": "Reap Season",
-					  # Reap is Ctrl+Shift+F (Shift+F alone mass-explores). The chip
-					  # said "⇧ Reap Season" while the banner said CTRL+SHIFT [F]
-					  # (earnest wall @ capstone, 2026-11-09).
-					  "shift_mod": "Ctrl+⇧",
-					  "hint": "Fast-forward — let the Hamiltonian spin the odds (advance time). Also resumes play. On an unexplored plot F mounts an expedition instead: explore it for 🍞. Shift+F explores every unexplored plot here (or the checked ones); Ctrl+Shift+F reaps the whole season (biome-wide harvest, 🍼)."}
+					  # The season button owns Reap, separate from Mass Explore.
+					  "shift_mod": "{key:reap}",
+					  "hint": "Fast-forward — let the Hamiltonian spin the odds (advance time). Also resumes play. On an unexplored plot {key:explore} mounts an expedition instead: explore it for 🍞. {key:mass_explore} explores every unexplored plot here (or the checked ones); {key:reap} reaps the whole season (biome-wide harvest, 🍼)."}
 			}
 		}
 	},

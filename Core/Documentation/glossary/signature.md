@@ -26,9 +26,9 @@ The **player** is a faction (The Demos); the icons it owns are its signature
 
 - **Incorporate / Discorporate** — add / remove an icon to / from the *player's
   signature*. Incorporate harvests a ripe, Berry-phase-tracked register's icon into
-  `known_icons` (Icon-hat R when tracked + ripe → `player_progress.discover_icon`).
-- **Plant / Remove** — add / remove an icon as a *register in a biome* (Icon-hat R on
-  an empty plot injects a known icon → `expand_quantum_system`; Icon-hat Q trims one).
+  `known_icons` (Icon-hat {key:incorporate} when tracked + ripe → `player_progress.discover_icon`).
+- **Plant / Remove** — add / remove an icon as a *register in a biome* (Icon-hat {key:plant} on
+  an empty plot injects a known icon → `expand_quantum_system`; Icon-hat {key:action_q} trims one).
 
 So harvest economics ride the *signature*: the POP/reap bonus is paid only when the
 harvested register's icon is **incorporated** (in `known_icons`), not merely when its

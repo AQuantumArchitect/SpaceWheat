@@ -191,13 +191,15 @@ func _build_frame_tab_row(container: Control, tab_row: Array, opts: Dictionary =
 	container.add_child(box)
 	var labels := {}
 	var on_frame: Callable = opts.get("on_frame", set_frame)
-	for entry in tab_row:
+	for slot in range(tab_row.size()):
+		var entry: Dictionary = tab_row[slot]
+		var key_str := str(entry.get("key", InputBindingRegistry.key_label("biome_%d" % slot)))
 		var lbl := Label.new()
-		lbl.name = "%s%s" % [str(opts.get("name_prefix", "Tab_")), str(entry.get("key", ""))]
+		lbl.name = "%s%s" % [str(opts.get("name_prefix", "Tab_")), key_str]
 		lbl.add_theme_font_size_override("font_size", int(opts.get("font_size", 14)))
 		ClickWire.attach(lbl, on_frame.bind(str(entry.get("frame", ""))))
 		box.add_child(lbl)
-		labels[str(entry.get("key", ""))] = lbl
+		labels[key_str] = lbl
 	return {"box": box, "labels": labels}
 
 
@@ -208,8 +210,9 @@ func _refresh_frame_tab_row(tab_row: Array, labels: Dictionary, opts: Dictionary
 		return
 	var active_color = opts.get("active_color", UIStyleFactory.COLOR_TAB_ACTIVE)
 	var idle_color = opts.get("idle_color", UIStyleFactory.COLOR_TAB_IDLE)
-	for entry in tab_row:
-		var key_str := str(entry.get("key", ""))
+	for slot in range(tab_row.size()):
+		var entry: Dictionary = tab_row[slot]
+		var key_str := str(entry.get("key", InputBindingRegistry.key_label("biome_%d" % slot)))
 		var lbl: Label = labels.get(key_str, null)
 		if lbl == null:
 			continue

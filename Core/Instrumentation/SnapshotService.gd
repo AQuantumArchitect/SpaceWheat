@@ -307,7 +307,7 @@ func show_probe_cycle_status(biome_name: String, probe: Dictionary) -> void:
 	var status_text = "%s %s" % [status_prefix, biome]
 
 	if success:
-		status_text += "  Q✓ E✓ R✓"
+		status_text += InputBindingRegistry.render("  {key:explore}✓ {key:strike}✓ {key:gather}✓")
 	else:
 		if stage == "":
 			stage = "unknown"

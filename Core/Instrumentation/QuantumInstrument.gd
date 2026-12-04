@@ -238,7 +238,7 @@ func _action_guard(positions: Array[Vector2i]) -> Dictionary:
 		return {"success": false, "error": "no_farm", "message": "Farm not initialized"}
 	if positions.is_empty():
 		# Say what is missing and the keys that fix it (#87).
-		return {"success": false, "error": "no_selection", "message": "no plot picked — G H J K L ; picks one"}
+		return {"success": false, "error": "no_selection", "message": InputBindingRegistry.render("no plot picked — {key:plot_row} picks one")}
 	return {}
 
 
@@ -517,7 +517,7 @@ func action_measure(grid_pos: Vector2i) -> Dictionary:
 		var explore_cost: Dictionary = ActionCostRuntime.get_action_cost(economy, "explore", {})
 		var bread_amount := int(round(float(explore_cost.get("🍞", 1))))
 		return {"success": false, "error": "not_explored",
-			"message": "Unexplored — tap this plot (or F) to explore it first (%d🍞)." % bread_amount, "blocked": true}
+			"message": InputBindingRegistry.render("Unexplored — tap this plot (or {key:explore}) to explore it first (%d🍞).") % bread_amount, "blocked": true}
 
 	# Resolve the biome from whichever binding the terminal carries (bound OR already
 	# measured) so the call reaches the single measure authority. ProbeActions.action_measure
@@ -904,7 +904,7 @@ func action_remove_icon(biome_name: String, grid_pos: Vector2i) -> Dictionary:
 	var res: Dictionary = PlotRegisterResolver.resolve(farm, grid_pos)
 	if int(res.get("register_id", -1)) < 0 or res.get("biome") != biome:
 		return {"success": false, "error": "no_target",
-				"message": "Trim needs a focused plot in this biome — G H J K L ; picks one."}
+				"message": InputBindingRegistry.render("Trim needs a focused plot in this biome — {key:plot_row} picks one.")}
 	var target_qubit: int = int(res.get("register_id"))
 	var icon_to_remove: Dictionary = _get_icon_for_qubit(rm, target_qubit)
 
@@ -969,12 +969,12 @@ func action_incorporate(qubit_idx: int = -1) -> Dictionary:
 		qid = int(last_selected_position.x)
 	if qid < 0 or qid >= qc.register_map.num_qubits:
 		return {"success": false, "error": "no_qubit",
-				"message": "Incorporate needs a focused plot — G H J K L ; picks one."}
+				"message": InputBindingRegistry.render("Incorporate needs a focused plot — {key:plot_row} picks one.")}
 	if not qc.berry_register.is_ripe(qid):
 		var tracked := bool(qc.berry_register.is_tracked(qid))
 		return {"success": false, "error": "not_ripe",
 				"message": "Not ripe yet — time ripens the tracked loop." if tracked
-						else "Nothing tracked here — Icon-hat F starts the loop."}
+						else InputBindingRegistry.render("Nothing tracked here — Icon-hat {key:track} starts the loop.")}
 	var axis = qc.register_map.axis(qid)
 	if axis == null or axis.is_empty():
 		return {"success": false, "error": "no_axis"}

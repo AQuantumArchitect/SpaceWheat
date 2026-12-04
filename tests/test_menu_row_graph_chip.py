@@ -1,7 +1,7 @@
 """The Neighborhood Graph ([) chip is on the surface button row (#149).
 
 Behaviour is pinned in tests/menu_row_progression_smoke.gd; the source pin
-keeps "[" in the row's key order.
+keeps the graph after the map in the dock.
 """
 import shutil
 import subprocess
@@ -14,7 +14,9 @@ ROW = ROOT / "UI" / "Widgets" / "MenuSelectionRow.gd"
 
 
 def test_row_key_order_includes_bracket():
-    assert '"M", "["]' in ROW.read_text(encoding="utf-8")
+    row = ROW.read_text(encoding="utf-8")
+    assert "MenuRegistry.get_top_level_menus()" in row
+    assert '"map_meta", "neighborhood_graph"' in row
 
 
 def test_graph_chip_battery():

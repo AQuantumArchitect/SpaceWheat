@@ -122,10 +122,10 @@ func _refresh() -> void:
 
 ## Menu id for a menu-ring key label ("C" → "quests"); "" for non-menu keys.
 func _menu_id_for_key(key: String) -> String:
-	if not (key in ["Z", "X", "C", "V", "B", "N", "M"]):
+	if key.is_empty():
 		return ""
-	for entry in MenuRegistry.TOP_LEVEL_MENUS:
-		if entry is Dictionary and str(entry.get("key_label", "")) == key:
+	for entry in MenuRegistry.get_top_level_menus():
+		if str(entry.get("key_label", "")) == key:
 			return str(entry.get("id", ""))
 	return ""
 

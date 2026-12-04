@@ -111,12 +111,12 @@ def test_banner_points_at_captain_then_r_chart():
     assert "_chart_short" in walk and "_chart_supply_line" in walk
     assert walk.index("_chart_short") < walk.index("Chart")
     assert "_chart_target_biome()" in walk
-    assert '"▸ [7] Captain, then [R] Chart %s"' in walk
-    assert '"▸ [R] Chart %s"' in walk
+    assert '"▸ [{key:hat_captain}] Captain, then [{key:chart}] Chart %s"' in walk
+    assert '"▸ [{key:chart}] Chart %s"' in walk
     target = prog.split("static func objective_target()")[1].split("static func ")[0]
     paid = target.split("if _slots_full():")[1]
     assert "_chart_target_biome()" in paid
     flags = json.loads(src(FLAGS))
     lantern = next(f for f in flags if f.get("id") == "lantern_door")
     hint = str(lantern.get("arc_quest", {}).get("hint", ""))
-    assert "[7]" in hint and "[R] Chart Lanternfall" in hint
+    assert "[{key:hat_captain}]" in hint and "Chart [{key:chart}] Lanternfall" in hint

@@ -16,7 +16,7 @@ extends RefCounted
 # Explicit preload, not the bare class_name identifier — bare autoload/class
 # identifiers are compile bombs under --check-only harnesses (same law as the
 # GameStateManager lookups elsewhere).
-const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
+const Bindings = preload("res://UI/Core/InputBindingRegistry.gd")
 
 
 ## Per-predicate-type structured target: which literal key advances this
@@ -35,9 +35,9 @@ const TARGETS := {
 	"atom_diversity_gte":       {"kind": "hat", "frame": "icon"},
 	"frozen_loops_gte":         {"kind": "hat", "frame": "icon"},
 	"biome_frozen_loops_gte":   {"kind": "hat", "frame": "icon"},
-	"standing_gte":             {"kind": "menu", "key": "C"},
-	"biome_spectral_gap_gte":   {"kind": "menu", "key": "B"},
-	"biome_spectral_gap_lte":   {"kind": "menu", "key": "B"},
+	"standing_gte":             {"kind": "menu", "binding": "board"},
+	"biome_spectral_gap_gte":   {"kind": "menu", "binding": "microscope"},
+	"biome_spectral_gap_lte":   {"kind": "menu", "binding": "microscope"},
 	"gate_sequence_contains":   {"kind": "gate"},
 	"biome_evolving":           {"kind": "biome"},
 	"active_biome_is":          {"kind": "biome"},
@@ -88,7 +88,7 @@ static func target(pred: Dictionary) -> Dictionary:
 			var hk := hat_key_for_frame(str(spec.get("frame", "")))
 			return {} if hk == "" else {"key": hk, "biome": biome, "atom": atom}
 		"menu":
-			return {"key": str(spec.get("key", "")), "biome": biome, "atom": atom}
+			return {"key": Bindings.key_label(str(spec["binding"])), "biome": biome, "atom": atom}
 		"gate":
 			var frame := str(GATE_FRAMES.get(str(pred.get("gate", "")).strip_edges().to_lower(), ""))
 			if frame == "":
@@ -109,13 +109,14 @@ static func verb_home(frame: String) -> String:
 
 
 static func hat_key_for_frame(frame: String) -> String:
-	for hat_key in ToolConfig.HAT_KEY_TO_FRAME:
-		if str(ToolConfig.HAT_KEY_TO_FRAME[hat_key]) == frame:
-			return str(hat_key)
-	return ""
+	return Bindings.key_label("hat_" + frame)
 
 
 static func summary(pred: Dictionary, qm = null) -> String:
+	return Bindings.render(_summary(pred, qm))
+
+
+static func _summary(pred: Dictionary, qm) -> String:
 	var t := str(pred.get("type", "?"))
 	var tgt: float = float(pred.get("value", 0.0))
 	if qm and qm.has_method("predicate_fire_target"):
@@ -128,7 +129,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			# leg L4a walled reading 9% as "1-2 of 15" when it held 12).
 			var sig_have := int(qm.signature_size_now()) if (qm and qm.has_method("signature_size_now")) else -1
 			var sig_str := ("%d/%d" % [sig_have, itgt]) if sig_have >= 0 else str(itgt)
-			return "know %s icons — sign teachings on the Arc (X→Y), claim them on Charge (X→U); Icon hat (5) R incorporates" % sig_str
+			return "know %s icons — sign teachings on the Arc ({key:playthrough}→{key:arc}), claim them on Charge ({key:playthrough}→{key:charge}); Icon hat ({key:hat_icon}) {key:incorporate} incorporates" % sig_str
 		"berry_consumed_count_gte":
 			# Nine fleet testers stalled on "berries[X] ≥ 3" — the gloss must teach
 			# the loop, not just name the count. Live N/M: the ladder is cumulative,
@@ -139,9 +140,9 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			# "F again STOPS" is load-bearing: F is a toggle, and runners who
 			# poll ripeness with F destroy their own loop (fleet #4, hub L4f —
 			# two fleets lost to the same reflex despite the stop-toast).
-			return "berries %s in %s — Icon hat (5): F tracks (F again STOPS the loop), time ripens, R incorporates" % [count_str, b]
+			return "berries %s in %s — Icon hat ({key:hat_icon}): {key:track} tracks ({key:track} again STOPS the loop), time ripens, {key:incorporate} incorporates" % [count_str, b]
 		"berry_total_phase_gte":
-			return "phase[%s] ≥ %.2f — %s: F tracks, wide orbits build phase" % [str(pred.get("biome", "")), tgt, verb_home("icon")]
+			return "phase[%s] ≥ %.2f — %s: {key:track} tracks, wide orbits build phase" % [str(pred.get("biome", "")), tgt, verb_home("icon")]
 		"standing_gte":
 			# Live have/target — a standing gate without the current value reads
 			# as an unpayable toll (the access-0.2 wall cost the fleet ~5 legs).
@@ -151,7 +152,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			var have_str := ""
 			if qm and qm.has_method("standing_channel_now"):
 				have_str = "%.2f/" % qm.standing_channel_now(sg_faction, sg_channel)
-			return "standing %s.%s %s%.2f — their contracts ([C]) raise it" % [sg_faction, sg_channel, have_str, tgt]
+			return "standing %s.%s %s%.2f — their contracts ([{key:board}]) raise it" % [sg_faction, sg_channel, have_str, tgt]
 		"biome_state_gte":
 			return "%s.%s ≥ %.2f" % [str(pred.get("biome", "")), str(pred.get("atom", "")), tgt]
 		"biome_state_lte":
@@ -165,7 +166,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			var sp_have := ""
 			if qm and qm.has_method("soul_purity_now"):
 				sp_have = "%.2f/" % qm.soul_purity_now()
-			return "you · Tr(ρ²) %s%.2f — Icon (5): F track, R take. Fades ~5 min." % [sp_have, tgt]
+			return "you · Tr(ρ²) %s%.2f — Icon ({key:hat_icon}): {key:track} track, {key:incorporate} take. Fades ~5 min." % [sp_have, tgt]
 		"biome_evolving":
 			# A biome you haven't found yet reads as an impossible ask (marathon
 			# #4: "requires BloodLedger to be active" with no verb) — teach
@@ -177,15 +178,15 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			# Story biomes (a door's chart) are charted, not drawn.
 			var price := "%s×%d from the Village board" % [CampaignRuntime.chart_resource(), CampaignRuntime.chart_price()]
 			if CampaignRuntime.charts().values().has(evb):
-				return "%s awake — %s, then Captain [7] [R] Chart %s" % [evb, price, evb]
-			return "%s awake — %s, then Captain [7] [R] Add Biome" % [evb, price]
+				return "%s awake — %s, then Captain [{key:hat_captain}] [{key:chart}] Chart %s" % [evb, price, evb]
+			return "%s awake — %s, then Captain [{key:hat_captain}] [{key:chart}] Add Biome" % [evb, price]
 		"biome_explored":
-			return "explore every plot in %s — Ace hat [8]: select a bubble, tap it again (or F)" % str(pred.get("biome", "?"))
+			return "explore every plot in %s — Ace hat [{key:hat_ace}]: select a bubble, tap it again (or {key:explore})" % str(pred.get("biome", "?"))
 		"active_biome_is":
 			# The wayfinding gate: arrival is the whole ask. The objective banner's
 			# travel line already names the orb + key while you're elsewhere; this
 			# gloss names the same door so the two never disagree on the verb.
-			return "stand in %s — tap its orb on the left rail (T Y U keys work too)" % str(pred.get("biome", "?"))
+			return "stand in %s — tap its orb on the left rail ({key:biome_0} {key:biome_1} {key:biome_2} keys work too)" % str(pred.get("biome", "?"))
 		"story_flag_set":
 			# Speak the beat's display name, not the internal id ("flag
 			# 'village_identity' set" read as a dead end to playtesters).
@@ -205,24 +206,24 @@ static func summary(pred: Dictionary, qm = null) -> String:
 				names.append("'%s'" % adisp)
 			return "choose one door — any of: %s" % ", ".join(names)
 		"signature_growth_gte":
-			return "learn %d new icon%s — Icon hat (5): F tracks, R incorporates" % [maxi(1, itgt), "s" if itgt > 1 else ""]
+			return "learn %d new icon%s — Icon hat ({key:hat_icon}): {key:track} tracks, {key:incorporate} incorporates" % [maxi(1, itgt), "s" if itgt > 1 else ""]
 		"atom_count_gte":
 			# The act-4/5 buildout gate — teach the verb (marathon #3: five legs
 			# never planted an icon because nothing said to).
 			var acb := str(pred.get("biome", ""))
 			var ac_have := int(qm.atom_count_in(acb)) if (qm and qm.has_method("atom_count_in")) else -1
 			var ac_str := ("%d/%d" % [ac_have, itgt]) if ac_have >= 0 else str(itgt)
-			return "settle %s atoms in %s — Icon hat (5): R on an EMPTY plot plants a word you know" % [ac_str, acb]
+			return "settle %s atoms in %s — Icon hat ({key:hat_icon}): {key:plant} on an EMPTY plot plants a word you know" % [ac_str, acb]
 		"atom_diversity_gte":
 			var ad_have := int(qm.atom_diversity_now()) if (qm and qm.has_method("atom_diversity_now")) else -1
 			var ad_str := ("%d/%d" % [ad_have, itgt]) if ad_have >= 0 else str(itgt)
-			return "%s kinds of atom across your lands — plant new icons (%s: R on an EMPTY plot); discover biomes (%s: R)" % [ad_str, verb_home("icon"), verb_home("captain")]
+			return "%s kinds of atom across your lands — plant new icons (%s: {key:plant} on an EMPTY plot); discover biomes (%s: {key:chart})" % [ad_str, verb_home("icon"), verb_home("captain")]
 		"atom_in_biome":
 			# The Act-5 fork's actual gate — for months this glossed as bare set
 			# notation ("Village ∋ 💧") with no verb, leaving the game's one
 			# real narrative choice undiscoverable. Teach the plant verb AND
 			# the full-ring escape hatch (Village runs zero-slack).
-			return "seat %s in %s — %s: R on an EMPTY plot plants it; ring full? Q unseats one first" % [
+			return "seat %s in %s — %s: {key:plant} on an EMPTY plot plants it; ring full? {key:action_q} unseats one first" % [
 					str(pred.get("atom", "")), str(pred.get("biome", "")), verb_home("icon")]
 		"biome_attractor_emoji_gte":
 			return "%s attractor[%s] ≥ %.2f" % [str(pred.get("biome", "")), str(pred.get("emoji", "")), tgt]
@@ -234,12 +235,12 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			var gg_biome := str(pred.get("biome", ""))
 			var gg_now: float = qm.spectral_gap_in(gg_biome) if (qm and qm.has_method("spectral_gap_in")) else -1.0
 			var gg_live := ("gap %.2f → need ≥ %.2f" % [gg_now, tgt]) if gg_now >= 0.0 else ("gap ≥ %.2f" % tgt)
-			return "%s rigid: %s — the microscope (B) reads it" % [gg_biome, gg_live]
+			return "%s rigid: %s — the microscope ({key:microscope}) reads it" % [gg_biome, gg_live]
 		"biome_spectral_gap_lte":
 			var gl_biome := str(pred.get("biome", ""))
 			var gl_now: float = qm.spectral_gap_in(gl_biome) if (qm and qm.has_method("spectral_gap_in")) else -1.0
 			var gl_live := ("gap %.2f → need ≤ %.2f" % [gl_now, tgt]) if gl_now >= 0.0 else ("gap ≤ %.2f" % tgt)
-			return "%s plural: %s — unseat a heavy word (%s Q), seat a stranger one (R); B reads it" % [
+			return "%s plural: %s — unseat a heavy word (%s {key:action_q}), seat a stranger one ({key:plant}); {key:microscope} reads it" % [
 					gl_biome, gl_live, verb_home("icon")]
 		"biome_energy_variance_gte":
 			return "%s restless ≥ %.2f" % [str(pred.get("biome", "")), tgt]
@@ -263,23 +264,23 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			# same digit target() returns.
 			match gname:
 				"measure":
-					return "Strike ×%d — %s: select a live bubble, tap it again (or R); strike again when it has spread" % [gcount, verb_home("ace")]
+					return "Strike ×%d — %s: select a live bubble, tap it again (or {key:strike}); strike again when it has spread" % [gcount, verb_home("ace")]
 				"reap":
-					return "Reap the season ×%d — %s: the season button (or Ctrl+Shift+F)" % [gcount, verb_home("ace")]
+					return "Reap the season ×%d — %s: the season button (or {key:reap})" % [gcount, verb_home("ace")]
 				"pop":
-					return "Gather ×%d — %s: select a struck bubble, tap it again (or Q)" % [gcount, verb_home("ace")]
+					return "Gather ×%d — %s: select a struck bubble, tap it again (or {key:gather})" % [gcount, verb_home("ace")]
 				"explore":
-					return "Explore ×%d — %s: select a sleeping plot, tap it again (or F)" % [gcount, verb_home("ace")]
+					return "Explore ×%d — %s: select a sleeping plot, tap it again (or {key:explore})" % [gcount, verb_home("ace")]
 				"orbit":
 					return "Look around — click and drag the empty dark to turn the 3D graph"
 				"batch_strike":
-					return "Mass Strike — Shift-select the bubbles, then Shift+R (the forest goes dark)"
+					return "Mass Strike — {key:shift}-select the bubbles, then {key:mass_strike} (the forest goes dark)"
 				"batch_gather":
-					return "Mass Gather — with them still selected, Shift+Q pulls what they banked"
+					return "Mass Gather — with them still selected, {key:mass_gather} pulls what they banked"
 				"plant", "inject_icon":
-					return "Plant ×%d — %s: empty plot, R (need 🌱×5 from Forest + 13 of the south pole)" % [gcount, verb_home("icon")]
+					return "Plant ×%d — %s: empty plot, {key:plant} (need 🌱×5 from Forest + 13 of the south pole)" % [gcount, verb_home("icon")]
 				"hadamard":
-					return "Superpose ×%d — %s: tap E" % [gcount, verb_home("druid")]
+					return "Superpose ×%d — %s: tap {key:superpose}" % [gcount, verb_home("druid")]
 			var gframe := str(GATE_FRAMES.get(gname, ""))
 			var ghome := (" — %s: gate a focused plot" % verb_home(gframe)) if gframe != "" else ""
 			return "%s ×%d%s" % [gate_glyph(str(pred.get("gate", "?"))), gcount, ghome]
@@ -303,13 +304,13 @@ static func summary(pred: Dictionary, qm = null) -> String:
 		"eigenvalue_gap_gte":
 			return "compass gap ≥ %.2f" % float(pred.get("value", 0.1))
 		"frozen_loops_gte":
-			return "close %d berry loop%s — %s: F tracks" % [int(pred.get("count", 1)), "s" if int(pred.get("count", 1)) != 1 else "", verb_home("icon")]
+			return "close %d berry loop%s — %s: {key:track} tracks" % [int(pred.get("count", 1)), "s" if int(pred.get("count", 1)) != 1 else "", verb_home("icon")]
 		"loops_linked":
 			return "🪢 link two loops — winding ≥ %d" % int(pred.get("value", 1))
 		"winding_gte":
 			return "🪢 mutual winding ≥ %d" % int(pred.get("value", 1))
 		"biome_frozen_loops_gte":
-			return "bank %d loop%s in %s — %s: F tracks" % [int(pred.get("count", 1)), "s" if int(pred.get("count", 1)) != 1 else "", str(pred.get("biome", "?")), verb_home("icon")]
+			return "bank %d loop%s in %s — %s: {key:track} tracks" % [int(pred.get("count", 1)), "s" if int(pred.get("count", 1)) != 1 else "", str(pred.get("biome", "?")), verb_home("icon")]
 		"biome_loops_linked":
 			return "🪢 link loops in %s — winding ≥ %d" % [str(pred.get("biome", "?")), int(pred.get("value", 1))]
 		"bridge_built_gte":
@@ -319,19 +320,19 @@ static func summary(pred: Dictionary, qm = null) -> String:
 		"bridge_fused_gte":
 			return "⚛ fuse %d bridge%s" % [int(pred.get("value", 1)), "s" if int(pred.get("value", 1)) != 1 else ""]
 		"biome_betti_gte":
-			return "🧭 %s needs %d loop%s in its coupling graph (β₁) — %s R adds icons; cycles make places invariants live" % [
+			return "🧭 %s needs %d loop%s in its coupling graph (β₁) — %s {key:plant} adds icons; cycles make places invariants live" % [
 				str(pred.get("biome", "?")), int(pred.get("count", 1)),
 				"s" if int(pred.get("count", 1)) != 1 else "", verb_home("icon")]
 		"biome_loop_closed_upstairs":
-			return "close a lift upstairs in %s — walk the SAME loop again (%s: F tracks) until the loose ends meet (Ω ≡ 0 mod 4π)" % [
+			return "close a lift upstairs in %s — walk the SAME loop again (%s: {key:track} tracks) until the loose ends meet (Ω ≡ 0 mod 4π)" % [
 				str(pred.get("biome", "?")), verb_home("icon")]
 		"biome_linking_valid":
 			return "🪢 two closed lifts in %s — %s: walk two qubits each to upstairs closure; only then is linking a legal question" % [
 				str(pred.get("biome", "?")), verb_home("icon")]
 		"wilson_survived_flip":
-			return "read the loops, then turn — %s 🧭: E reads the loop card, R flips a plot, the Wilson products hold" % verb_home("operator")
+			return "read the loops, then turn — %s 🧭: {key:action_e} reads the loop card, {key:action_r} flips a plot, the Wilson products hold" % verb_home("operator")
 		"spinor_read":
-			return "🪞 read a sign product of %+d — %s 🪞: R holds a reference home, E compares a ripe traveler against it" % [
+			return "🪞 read a sign product of %+d — %s 🪞: {key:action_r} holds a reference home, {key:action_e} compares a ripe traveler against it" % [
 				int(pred.get("value", -1)), verb_home("icon")]
 		"winding_changed_uncut":
 			return "🪢 make the winding change without cutting — %s: re-walk the partner with its axis swung, bank it, watch the integer move" % verb_home("icon")

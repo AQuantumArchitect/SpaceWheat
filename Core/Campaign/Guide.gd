@@ -7,8 +7,8 @@ extends RefCounted
 ## their own "▸ [KEY]" lines for a beat this resolver covers.
 ##
 ## HOW each kind of objective is done is data: campaign.json `guide.walks`
-## (one ordered step list per objective predicate type) and `guide.keymap`
-## (the only place keys are spelled). Each step kind below is implemented
+## gives one ordered step list per objective predicate type. InputBindingRegistry
+## resolves their key names. Each step kind below is implemented
 ## once: it is either already done in the current state, or it renders the
 ## chord that does it from HERE (which overlay is open, which hat is worn,
 ## which plot is focused). The first step not done is the answer. Docs:
@@ -38,11 +38,16 @@ static func _walks() -> Dictionary:
 
 
 static func _verb(name: String) -> String:
-	return str(_km().get("verbs", {}).get(name, ""))
+	return InputBindingRegistry.key_label(name)
+
+
+## Picker action tables use logical dock slots; a slot's physical label can change.
+static func _action_key(slot: String) -> String:
+	return InputBindingRegistry.key_label("action_" + slot.to_lower())
 
 
 static func _hat_key(hat: String) -> String:
-	return str(_km().get("hats", {}).get(hat, ""))
+	return InputBindingRegistry.key_label("hat_" + hat)
 
 
 static func _hat_name(hat: String) -> String:
@@ -50,8 +55,7 @@ static func _hat_name(hat: String) -> String:
 
 
 static func _row_key(i: int) -> String:
-	var rows: Array = _km().get("rows", [])
-	return str(rows[i]) if i >= 0 and i < rows.size() else ""
+	return _plot_key(i)
 
 
 ## A chord part that picks row `idx` (absolute) — or just its label, keyless,
@@ -83,8 +87,7 @@ static func _row_selected(idx: int) -> bool:
 
 
 static func _plot_key(col: int) -> String:
-	var plots: Array = _km().get("plots", [])
-	return str(plots[col]) if col >= 0 and col < plots.size() else ""
+	return InputBindingRegistry.key_label("plot_%d" % col) if col >= 0 and col < BERRY_ROWS else ""
 
 
 # ---------------------------------------------------------------- chords
@@ -98,24 +101,26 @@ static func _chord(parts: Array, beat: Dictionary = {}, why: String = "") -> Dic
 		if p is Array:  # [label, key]; "shift+F" renders SHIFT [F]
 			var label := str(p[0])
 			var key := str(p[1])
-			keys.append(key)
-			if key.to_lower().begins_with("ctrl+shift+"):
-				words.append(("%s CTRL+SHIFT [%s]" % [label, key.substr(11)]).strip_edges())
-			elif key.to_lower().begins_with("shift+"):
-				words.append(("%s SHIFT [%s]" % [label, key.substr(6)]).strip_edges())
+			var last_modifier := key.rfind("+")
+			if last_modifier > 0:
+				var modifiers := key.left(last_modifier)
+				var base := key.substr(last_modifier + 1)
+				keys.append(modifiers.to_lower() + "+" + base)
+				words.append(("%s %s [%s]" % [label, modifiers.to_upper(), base]).strip_edges())
 			else:
+				keys.append(key)
 				words.append(("%s [%s]" % [label, key]).strip_edges())
 		else:
 			words.append(str(p))
 	# " → " not ", ": a chord is a SEQUENCE. Read as a list, four overnight
 	# sensors (2026-11-09) pressed a later key first — "board [C], Market [Y]"
 	# → Y on the farm, which is the Village tab, not the Market.
-	return {"text": "▸ " + " → ".join(words), "keys": keys,
+	return {"text": InputBindingRegistry.render("▸ " + " → ".join(words)), "keys": keys,
 			"beat": str(beat.get("source_flag", "")), "why": why}
 
 
 static func _wait(text: String, beat: Dictionary, why: String) -> Dictionary:
-	return {"text": "▸ " + text, "keys": [], "beat": str(beat.get("source_flag", "")),
+	return {"text": "▸ " + InputBindingRegistry.render(text), "keys": [], "beat": str(beat.get("source_flag", "")),
 			"why": why, "wait": true}
 
 
@@ -283,7 +288,7 @@ static func next_step() -> Dictionary:
 ## The verb a step's last key fires, by the step's `why`.
 const STEP_VERB := {"gather": "pop", "strike": "measure", "strike again": "measure",
 		"strike known": "measure", "explore": "explore", "reveal": "explore",
-		"superpose": "hadamard", "gate word hadamard": "hadamard"}
+		"superpose": "hadamard", "gate word hadamard": "hadamard", "verb superpose": "hadamard"}
 
 
 ## Guidance follows state, not path (#87). A step whose fee the wallet can't
@@ -299,8 +304,6 @@ static func _afford(step: Dictionary, q: Dictionary) -> Dictionary:
 		return step
 	var why := str(step.get("why", ""))
 	var verb := str(STEP_VERB.get(why, ""))
-	if why.begins_with("verb "):
-		verb = ToolConfig.get_action_name(ToolConfig.get_current_frame(), why.substr(5))
 	var lap := bool(step.get("lap", false))
 	if verb == "" and not lap:
 		return step
@@ -391,7 +394,7 @@ static func _clock_stalled(q: Dictionary) -> Dictionary:
 	var b = farm.grid.get_biome(UIP._active_biome_name()) if farm != null and farm.grid != null else null
 	if b == null or int(GranularityController.get_current_stride([b])) <= 1:
 		return {}
-	return _chord(_close_first() + ["the clock runs faster than this machine keeps up", ["slower clock", "-"]], q, "clock stall")
+	return _chord(_close_first() + ["the clock runs faster than this machine keeps up", ["slower clock", _verb("clock_slower")]], q, "clock stall")
 
 
 static func _beat_step(q: Dictionary) -> Dictionary:
@@ -685,7 +688,7 @@ static func _door_claim(q: Dictionary) -> Dictionary:
 static func _active_view_first() -> Array:
 	var board = UIP._quest_board()
 	if board != null and SurfaceGraph.on("C/commitments") and str(board.get("_commitments_view")) == "history":
-		return [["Active", "1"]]
+		return [["Active", _verb("submode_1")]]
 	return []
 
 
@@ -777,7 +780,7 @@ static func _pick_plot(col: int) -> Array:
 	var inst = UIP._instrument()
 	var out: Array = []
 	if inst != null and "checked_plots" in inst and not inst.checked_plots.is_empty():
-		out.append(["clear marks", str(_km().get("clear_marks", "'"))])
+		out.append(["clear marks", _verb("clear_marks")])
 	out.append(["plot", _plot_key(col)])
 	return out
 
@@ -818,7 +821,7 @@ static func _hat(hat: String, q: Dictionary) -> Dictionary:
 	if not worn:
 		parts.append([_hat_name(hat) + " hat", _hat_key(hat)])
 	if wrong_mode:
-		parts.append([_hat_name(hat) + " first mode", "1"])
+		parts.append([_hat_name(hat) + " first mode", _verb("submode_1")])
 	return _chord(parts, q, "hat")
 
 
@@ -892,7 +895,7 @@ static func _berry(q: Dictionary, only: Array = []) -> Dictionary:
 		parts.append(["Track", _verb("track")])
 		return _chord(parts, q, "track")
 	if UIP._sim_paused():
-		return _chord(_close_first() + [["Ace hat", _hat_key("ace")], ["resume", "E"]], q, "resume")
+		return _chord(_close_first() + [["Ace hat", _hat_key("ace")], ["resume", _verb("action_f")]], q, "resume")
 	var stride := int(GranularityController.get_current_stride([farm.grid.get_biome(biome)]))
 	if stride < int(_km().get("clock_max_stride", 32)) and _clock_room():
 		return _chord(_close_first() + ["loops ripening", ["faster clock", _verb("faster")]], q, "clock")
@@ -945,7 +948,7 @@ static func _nudge(q: Dictionary) -> Dictionary:
 		parts.append([_hat_name("druid") + " hat", _hat_key("druid")])
 	if _live_col() != best:
 		parts.append_array(_pick_plot(best))
-	parts.append(["Spin +", "R"])
+	parts.append(["Spin +", _verb("action_r")])
 	return _chord(parts, q, "nudge")
 
 
@@ -1004,7 +1007,7 @@ static func _deliver_to(faction: String, q: Dictionary, home_override: String = 
 			return _market_held_chord(c, home, ["Deliver", _verb("deliver")], q, "deliver")
 		if need - have <= int(_km().get("reach", 12)):
 			return _gather(res, need, q)
-		return _market_held_chord(c, home, ["Abandon", "Q"], q, "abandon", ["confirm", "F"])
+		return _market_held_chord(c, home, ["Abandon", _verb("action_q")], q, "abandon", ["confirm", _verb("action_f")])
 	var t := _travel(home, q)
 	if not t.is_empty():
 		return t
@@ -1071,9 +1074,9 @@ static func _page_to(idx: int) -> Array:
 	var want := idx / BERRY_ROWS
 	for _p in range(absi(want - cur)):
 		if want > cur:
-			out.append(["next page", str(_km().get("page_next", "D"))])
+			out.append(["next page", _verb("page_next")])
 		else:
-			out.append(["previous page", str(_km().get("page_prev", "A"))])
+			out.append(["previous page", _verb("page_prev")])
 	return out
 
 
@@ -1435,12 +1438,12 @@ static func _plant(biome: String, atom: String, fresh: bool, q: Dictionary) -> D
 	if UIP._in_icon_submenu() and inst != null:
 		var data: Dictionary = inst.current_submenu_data
 		var actions: Dictionary = data.get("actions", {})
-		for key in ["Q", "E", "R"]:
+		for key in actions:
 			var a = actions.get(key, {})
-			if a is Dictionary and _word_fits(a.get("icon", {}), atom) and bool(a.get("can_afford", true)):
+			if a is Dictionary and a.has("icon") and _word_fits(a["icon"], atom) and bool(a.get("can_afford", true)):
 				# "▸ 🌾/👥 [E]" named a key with no verb; an earnest sensor kept
 				# pressing R (another word) at the picker (wave 9, fresh e2e).
-				return _chord([["plant " + str(a.get("label", "word")), key]], q, "pick word")
+				return _chord([["plant " + str(a.get("label", "word")), _action_key(key)]], q, "pick word")
 		# One lap of the pages, then close: the picker wraps, so with no fitting
 		# word on any page "more words [F]" repeated for ever (fresh strict from
 		# zero, 45 flags, night 2).
@@ -1455,7 +1458,9 @@ static func _plant(biome: String, atom: String, fresh: bool, q: Dictionary) -> D
 				_picker_seen["moved"] = 1
 			_picker_seen["t"] = Time.get_ticks_msec()
 			if int(_picker_seen.get("laps", 0)) == 0:
-				return _chord([["more words", "F"]], q, "picker page")
+				for key in actions:
+					if str(actions[key].get("action", "")) == "cycle_page":
+						return _chord([["more words", _action_key(key)]], q, "picker page")
 		_picker_seen = {}
 		return _chord(_close_first(), q, "no fitting word here")
 	var target = farm.grid.get_biome(biome) if biome != "" else null
@@ -1719,7 +1724,7 @@ static func _deliver_lesson(q: Dictionary) -> Dictionary:
 
 
 ## Select a plot (the focused one if any) and press the hat's verb key.
-static func _plot_verb(key: String, q: Dictionary) -> Dictionary:
+static func _plot_verb(verb: String, q: Dictionary) -> Dictionary:
 	var biome := UIP._active_biome_name()
 	var col := _live_col() if _live_col() >= 0 else 0
 	if not _is_revealed(biome, col):
@@ -1730,16 +1735,27 @@ static func _plot_verb(key: String, q: Dictionary) -> Dictionary:
 	var parts: Array = _close_first()
 	if _live_col() != col:
 		parts.append_array(_pick_plot(col))
-	parts.append([str(_km().get("verb_labels", {}).get(key, "do it")), key])
-	return _chord(parts, q, "verb " + key)
+	parts.append([str(_km().get("verb_labels", {}).get(verb, "do it")), _verb(verb)])
+	return _chord(parts, q, "verb " + verb)
 
 
 ## Two marked plots, then the gate: Operator hat, SHIFT-mark G and H, R opens
-## the gate picker, `gate_key` picks the gate.
-static func _pair_gate(gate_key: String, q: Dictionary, gate_label: String = "Bell pair") -> Dictionary:
+## the gate picker, then its live action table locates the gate.
+static func _pair_gate(gate: String, q: Dictionary, gate_label: String = "Bell pair") -> Dictionary:
 	var inst = UIP._instrument()
 	if UIP._in_gate_submenu():
-		return _chord([[gate_label, gate_key]], q, "pick gate")
+		var data: Dictionary = inst.current_submenu_data if inst != null and "current_submenu_data" in inst else {}
+		var actions: Dictionary = data.get("actions", {})
+		var next_page := ""
+		for key in actions:
+			var action: Dictionary = actions[key]
+			if str(action.get("gate_type", "")) == gate:
+				return _chord([[gate_label, _action_key(key)]], q, "pick gate")
+			if str(action.get("action", "")) == "cycle_page":
+				next_page = _action_key(key)
+		if next_page != "":
+			return _chord([["more gates", next_page]], q, "gate page")
+		return {}
 	# Exactly two marks, both on THIS biome's ring: marks left from other
 	# lessons (Ace G marks too) make a cross-biome pair that never weaves.
 	var marks: Array = inst.checked_plots if inst != null and "checked_plots" in inst else []
@@ -1760,9 +1776,9 @@ static func _pair_gate(gate_key: String, q: Dictionary, gate_label: String = "Be
 		# it, re-mark G and loop (lost-lamb, wave 9b: 4 cycles at The Loom).
 		var bad: bool = marks.size() > 2 or rows.size() > 1 or (not marks.is_empty() and not _marks_here(marks))
 		if bad:
-			parts.append(["clear marks", str(_km().get("clear_marks", "'"))])
-			parts.append(["mark", "shift+" + _plot_key(0)])
-			parts.append(["mark", "shift+" + _plot_key(1)])
+			parts.append(["clear marks", _verb("clear_marks")])
+			parts.append(["mark", _verb("shift") + "+" + _plot_key(0)])
+			parts.append(["mark", _verb("shift") + "+" + _plot_key(1)])
 		else:
 			var have := {}
 			for m in marks:
@@ -1776,10 +1792,10 @@ static func _pair_gate(gate_key: String, q: Dictionary, gate_label: String = "Be
 				# for ever — the gate needs two (lm, 2026-11-11, 59 flags).
 				if have.has(c) or (not _is_revealed(biome, c) and not _tracked(c)):
 					continue
-				parts.append(["mark", "shift+" + _plot_key(c)])
+				parts.append(["mark", _verb("shift") + "+" + _plot_key(c)])
 			if have.size() + parts.size() < 2:
 				return {}
-	parts.append(["Gate", "R"])  # the chip reads "[R] Gate" (literalist w32: "Build gate" ≠ "Gate")
+	parts.append(["Gate", _verb("action_r")])  # the chip reads "[R] Gate" (literalist w32: "Build gate" ≠ "Gate")
 	return _chord(parts, q, "pair gate")
 
 
@@ -1887,7 +1903,7 @@ static func _gray(pred: Dictionary, q: Dictionary) -> Dictionary:
 	if _live_col() != col:
 		parts.append_array(_pick_plot(col))
 	parts.append("let the Bath gray it")
-	parts.append(["Superpose", "E"])
+	parts.append(["Superpose", _verb("superpose")])
 	return _chord(parts, q, "gray")
 
 
@@ -1914,13 +1930,13 @@ static func _compass(q: Dictionary, read_first: bool) -> Dictionary:
 			return h
 	var parts: Array = _close_first()
 	if str(ToolConfig.get_frame_mode_name(ToolConfig.FRAME_OPERATOR)) != "compass":
-		parts.append(["compass", "2"])
+		parts.append(["compass", _verb("submode_2")])
 	if _live_col() != col:
 		parts.append_array(_pick_plot(col))
 	if read_first and not _loop_card_read(biome):
-		parts.append(["Loops", "E"])
+		parts.append(["Loops", _verb("action_e")])
 		return _chord(parts, q, "compass read")
-	parts.append(["Turn", "R"])
+	parts.append(["Turn", _verb("action_r")])
 	return _chord(parts, q, "compass turn")
 
 
@@ -1947,7 +1963,7 @@ static func _bridge_verb(q: Dictionary, verb: String) -> Dictionary:
 	if verb == "fuse" and UIP._cull_confirm_pending():
 		var qii = UIP._instrument_input()
 		var lbl := str(qii.pending_confirm_label()) if qii != null and qii.has_method("pending_confirm_label") else ""
-		return _chord([["confirm " + (lbl if lbl != "" else "Fuse"), "F"]], q, "fuse confirm")
+		return _chord([["confirm " + (lbl if lbl != "" else "Fuse"), _verb("action_f")]], q, "fuse confirm")
 	var here := UIP._active_biome_name()
 	var bridge: Dictionary = {}
 	for b in spans:
@@ -1973,12 +1989,12 @@ static func _bridge_verb(q: Dictionary, verb: String) -> Dictionary:
 			return h
 	var parts: Array = _close_first()
 	if str(ToolConfig.get_frame_mode_name(ToolConfig.FRAME_SPARK)) != "bridge":
-		parts.append(["🌉 bridge", "2"])
+		parts.append(["🌉 bridge", _verb("submode_2")])
 	if verb == "braid":
-		parts.append(["Braid", "F"])
+		parts.append(["Braid", _verb("action_f")])
 		return _chord(parts, q, "braid")
-	parts.append(["Fuse", "Q"])
-	parts.append(["confirm", "F"])
+	parts.append(["Fuse", _verb("action_q")])
+	parts.append(["confirm", _verb("action_f")])
 	return _chord(parts, q, "fuse")
 
 
@@ -2002,32 +2018,32 @@ static func _spinor(q: Dictionary) -> Dictionary:
 	var parts: Array = _close_first()
 	if not ref_here:
 		if mode != "mirror":
-			parts.append(["mirror", "2"])
+			parts.append(["mirror", _verb("submode_2")])
 		if _live_col() != home:
 			parts.append_array(_pick_plot(home))
-		parts.append(["Stay Home", "R"])
+		parts.append(["Stay Home", _verb("action_r")])
 		return _chord(parts, q, "spinor home")
 	var reg = UIP._berry_register()
 	if not _tracked(trav):
 		if mode != "inject":
-			parts.append(["Icon mode", "1"])
+			parts.append(["Icon mode", _verb("submode_1")])
 		if _live_col() != trav:
 			parts.append_array(_pick_plot(trav))
 		parts.append(["Track the traveler", _verb("track")])
 		return _chord(parts, q, "spinor track")
 	if reg == null or not reg.has_method("is_ripe") or not bool(reg.is_ripe(trav)):
 		if UIP._sim_paused():
-			return _chord(parts + [["Ace hat", _hat_key("ace")], ["resume", "E"]], q, "resume")
+			return _chord(parts + [["Ace hat", _hat_key("ace")], ["resume", _verb("action_f")]], q, "resume")
 		var farm = UIP._active_farm()
 		var stride := int(GranularityController.get_current_stride([farm.grid.get_biome(biome)])) if farm != null else 0
 		if stride < int(_km().get("clock_max_stride", 32)) and _clock_room():
 			return _chord(parts + ["the traveler is ripening (don't Incorporate)", ["faster clock", _verb("faster")]], q, "clock")
 		return _wait("the traveler is ripening — wait, don't Incorporate", q, "ripen")
 	if mode != "mirror":
-		parts.append(["mirror", "2"])
+		parts.append(["mirror", _verb("submode_2")])
 	if _live_col() != trav:
 		parts.append_array(_pick_plot(trav))
-	parts.append(["Compare", "E"])
+	parts.append(["Compare", _verb("action_e")])
 	return _chord(parts, q, "spinor compare")
 
 
@@ -2063,24 +2079,13 @@ static func _gate_word(pred: Dictionary, q: Dictionary) -> Dictionary:
 		var parts: Array = _close_first()
 		if _live_col() != 0:
 			parts.append_array(_pick_plot(0))
-		parts.append(["Superpose the control", "E"])
+		parts.append(["Superpose the control", _verb("superpose")])
 		return _chord(parts, q, "gate word hadamard")
 	var ho := _hat("operator", q)
 	if not ho.is_empty():
 		return ho
 	var label := nxt.to_upper()
-	if UIP._in_gate_submenu():
-		var inst = UIP._instrument()
-		var data: Dictionary = inst.current_submenu_data if inst != null and "current_submenu_data" in inst else {}
-		var acts: Dictionary = data.get("actions", {}) if data.get("actions", {}) is Dictionary else {}
-		for k in ["Q", "E", "R"]:
-			var a = acts.get(k, {})
-			if a is Dictionary and str(a.get("gate_type", "")) == nxt:
-				return _chord([[label, k]], q, "pick gate")
-		if acts.has("F"):
-			return _chord([["more gates", "F"]], q, "gate page")
-		return {}
-	return _pair_gate("", q, label)
+	return _pair_gate(nxt, q, label)
 
 
 ## Lock the biome's clock before a gate word or a weave (owner call
@@ -2094,7 +2099,7 @@ static func _hold_clock(q: Dictionary) -> Dictionary:
 	var b = farm.grid.get_biome(UIP._active_biome_name()) if farm != null and farm.grid != null else null
 	if b == null or int(GranularityController.get_current_stride([b])) <= 0:
 		return {}
-	return _chord(_close_first() + ["hold the pair still", ["slower clock", "-"]], q, "clock lock")
+	return _chord(_close_first() + ["hold the pair still", ["slower clock", _verb("clock_slower")]], q, "clock lock")
 
 
 ## Entangle a pair past the MI bar: a Bell weave on G and H. (A strike does
@@ -2107,16 +2112,7 @@ static func _entangle(q: Dictionary) -> Dictionary:
 	var ho := _hat("operator", q)
 	if not ho.is_empty():
 		return ho
-	if UIP._in_gate_submenu():
-		var inst = UIP._instrument()
-		var data: Dictionary = inst.current_submenu_data if inst != null and "current_submenu_data" in inst else {}
-		var acts: Dictionary = data.get("actions", {}) if data.get("actions", {}) is Dictionary else {}
-		for k in ["Q", "E", "R"]:
-			var a = acts.get(k, {})
-			if a is Dictionary and str(a.get("gate_type", "")) == "bell":
-				return _chord([["Bell pair", k]], q, "pick gate")
-		return {}
-	return _pair_gate("", q, "Bell pair")
+	return _pair_gate("bell", q, "Bell pair")
 
 
 ## Wayfinding, first ask: open the bubbles one at a time (select, then explore).
@@ -2166,15 +2162,15 @@ static func _mass(pred: Dictionary, q: Dictionary, gate: String, label: String, 
 		parts.append([_hat_name("ace") + " hat", _hat_key("ace")])
 	var have := {}
 	if not marks.is_empty() and not _marks_here(marks):
-		parts.append(["clear marks", str(_km().get("clear_marks", "'"))])
+		parts.append(["clear marks", _verb("clear_marks")])
 	else:
 		for m in marks:
 			if m is Vector2i:
 				have[int(m.x)] = true
 	for c in range(_live_cols(biome)):
 		if not have.has(c):
-			parts.append(["mark", "shift+" + _plot_key(c)])
-	parts.append(["Mass " + label, "shift+" + _verb(verb)])
+			parts.append(["mark", _verb("shift") + "+" + _plot_key(c)])
+	parts.append(["Mass " + label, _verb("mass_" + verb)])
 	return _chord(parts, q, "mass " + label)
 
 
@@ -2194,8 +2190,8 @@ static func _survey(q: Dictionary) -> Dictionary:
 		parts.append([_hat_name("ace") + " hat", _hat_key("ace")])
 	var inst = UIP._instrument()
 	if inst != null and "checked_plots" in inst and _any_mark_here(inst.checked_plots):
-		parts.append(["clear marks", str(_km().get("clear_marks", "'"))])
-	parts.append(["Mass Explore", "shift+" + _verb("explore")])
+		parts.append(["clear marks", _verb("clear_marks")])
+	parts.append(["Mass Explore", _verb("mass_explore")])
 	return _cost_or(["explore", "🍞"], _chord(parts, q, "survey"), q, 0)
 
 
@@ -2237,7 +2233,7 @@ static func _reap(biome: String, q: Dictionary) -> Dictionary:
 	var farm = UIP._active_farm()
 	if farm != null and ProbeActions._get_active_biomes_for_reap(farm).is_empty():
 		if UIP._sim_paused():
-			return _chord(_close_first() + [["resume", "E"]], q, "resume")
+			return _chord(_close_first() + [["resume", _verb("action_f")]], q, "resume")
 		var col := _first_live_col(biome)
 		if col >= 0:
 			return _reveal(col, q)
@@ -2257,7 +2253,7 @@ static func _reap(biome: String, q: Dictionary) -> Dictionary:
 	var parts: Array = _close_first()
 	if _live_col() < 0:
 		parts.append_array(_pick_plot(0))
-	parts.append(["Reap the season", "ctrl+shift+F"])
+	parts.append(["Reap the season", _verb("reap")])
 	return _chord(parts, q, "reap")
 
 
@@ -2270,7 +2266,7 @@ static func _superpose(q: Dictionary) -> Dictionary:
 	var h := _hat("druid", q)
 	if not h.is_empty():
 		return h
-	return _chord(_close_first() + _pick_plot(col) + [["Superpose", "E"]], q, "superpose")
+	return _chord(_close_first() + _pick_plot(col) + [["Superpose", _verb("superpose")]], q, "superpose")
 
 
 ## A coherence_fell that rides with purity_at_most is a fade (Watch It Fade),
@@ -2336,7 +2332,7 @@ static func _still(q: Dictionary) -> Dictionary:
 	if _live_col() != col:
 		parts.append_array(_pick_plot(col))
 	parts.append("spin it toward its nearer pole until the churn settles")
-	parts.append(["Spin +", "R"] if north >= 0.5 else ["Spin −", "Q"])
+	parts.append(["Spin +", _verb("action_r")] if north >= 0.5 else ["Spin −", _verb("action_q")])
 	return _chord(parts, q, "still")
 
 
@@ -2539,12 +2535,12 @@ static func _make_room(biome: String, atom: String, q: Dictionary) -> Dictionary
 		var qii = UIP._instrument_input()
 		var lbl := str(qii.pending_confirm_label()) if qii != null and qii.has_method("pending_confirm_label") else ""
 		if lbl.begins_with("Trim"):
-			return _chord(["the ring is full", ["confirm " + lbl, "F"]], q, "make room confirm")
+			return _chord(["the ring is full", ["confirm " + lbl, _verb("action_f")]], q, "make room confirm")
 	var parts: Array = _close_first() + ["the ring is full"]
 	if UIP._focused_col() != col:
 		parts.append_array(_pick_plot(col))
-	parts.append(["Trim %s/%s" % [str(ax.get("north", "")), str(ax.get("south", ""))], "Q"])
-	parts.append(["confirm", "F"])
+	parts.append(["Trim %s/%s" % [str(ax.get("north", "")), str(ax.get("south", ""))], _verb("action_q")])
+	parts.append(["confirm", _verb("action_f")])
 	return _chord(parts, q, "make room")
 
 
@@ -2561,7 +2557,7 @@ static func _cull(q: Dictionary) -> Dictionary:
 		var qii = UIP._instrument_input()
 		var lbl := str(qii.pending_confirm_label()) if qii != null and qii.has_method("pending_confirm_label") else ""
 		if lbl.begins_with("Cull"):
-			return _chord(["biome slots full", ["confirm " + lbl, "F"]], q, "cull confirm")
+			return _chord(["biome slots full", ["confirm " + lbl, _verb("action_f")]], q, "cull confirm")
 	# The choice is the player's (owner call 2026-11-11): away from every
 	# cullable biome, offer them all by their travel keys; standing in one,
 	# that one is the pick (the farm's own rule prefers where you stand), and
@@ -2595,8 +2591,8 @@ static func _cull(q: Dictionary) -> Dictionary:
 	var parts: Array = _close_first() + ["biome slots full"]
 	if str(ToolConfig.get_current_frame()) != "captain":
 		parts.append([_hat_name("captain") + " hat", _hat_key("captain")])
-	parts.append(["Cull " + want, "Q"])
-	parts.append(["confirm", "F"])
+	parts.append(["Cull " + want, _verb("action_q")])
+	parts.append(["confirm", _verb("action_f")])
 	return _chord(parts, q, "cull")
 
 
@@ -2700,7 +2696,7 @@ static func _tip_toward(res: String, q: Dictionary) -> Dictionary:
 		return hd
 	var other := str(axis[1]) if north_is else str(axis[0])
 	var parts: Array = _close_first() + ["tip it from %s toward %s, then strike (%d%%)" % [other, res, int(round(p * 100.0))]]
-	parts.append(["Spin +", "R"] if north_is else ["Spin −", "Q"])
+	parts.append(["Spin +", _verb("action_r")] if north_is else ["Spin −", _verb("action_q")])
 	return _chord(parts, q, "tip")
 
 
@@ -2748,7 +2744,7 @@ static func _lift_off_pole(biome: String, col: int, res: String, q: Dictionary) 
 	if _live_col() != col:
 		parts.append_array(_pick_plot(col))
 	parts.append("lift it off the %s pole toward %s" % [other, res])
-	parts.append(["Superpose", "E"])
+	parts.append(["Superpose", _verb("superpose")])
 	return _chord(parts, q, "lift")
 
 
@@ -2827,10 +2823,10 @@ static func _take_in_loop(biome: String, col: int, res: String, q: Dictionary) -
 		parts.append(["Incorporate", _verb("incorporate")])
 		return _chord(parts, q, "take in loop")
 	if UIP._sim_paused():
-		return _chord(_close_first() + [label, ["Ace hat", _hat_key("ace")], ["resume", "E"]], q, "resume")
+		return _chord(_close_first() + [label, ["Ace hat", _hat_key("ace")], ["resume", _verb("action_f")]], q, "resume")
 	if b != null and int(GranularityController.get_current_stride([b])) < int(_km().get("clock_max_stride", 32)) and _clock_room():
 		return _chord(_close_first() + [label, ["faster clock", _verb("faster")]], q, "clock")
-	return _wait(label + " — wait for it to ripen, then Incorporate [R]", q, "tracked")
+	return _wait(label + " — wait for it to ripen, then Incorporate [{key:incorporate}]", q, "tracked")
 
 
 static func _tracked_in(biome: String, col: int) -> bool:

@@ -43,19 +43,19 @@ static func welcome_verbs() -> Array:
 	return [
 		{
 			"verb": "Explore",
-			"key": "F",
+			"key": InputBindingRegistry.key_label("explore"),
 			"story": "Wake a sleeping plot.",
 			"how": "tap to select, tap again  ·  costs 🍞",
 		},
 		{
 			"verb": "Strike",
-			"key": "R",
+			"key": InputBindingRegistry.key_label("strike"),
 			"story": "Lock an answer in — it banks on the plot.",
 			"how": "tap the bubble again  ·  costs 👥",
 		},
 		{
 			"verb": "Gather",
-			"key": "Q",
+			"key": InputBindingRegistry.key_label("gather"),
 			"story": "Take what collapse leaves; the plot sleeps.",
 			"how": "tap the struck bubble again  ·  costs 🧺",
 		},
@@ -63,7 +63,7 @@ static func welcome_verbs() -> Array:
 
 
 static func welcome_footer() -> String:
-	return "Tap anywhere (or press F) to begin."
+	return "Tap anywhere or press any key to begin."
 
 
 ## True when this is the 1D lane — already accepted for the player.
@@ -81,7 +81,7 @@ static func quest_title(quest: Dictionary) -> String:
 	var teaches := str(quest.get("tutorial_teaches", "")).strip_edges()
 	if TEACHES_TITLE.has(teaches):
 		return str(TEACHES_TITLE[teaches])
-	var body := str(quest.get("body", "")).strip_edges()
+	var body := InputBindingRegistry.render(str(quest.get("body", ""))).strip_edges()
 	if body != "":
 		# "Title — rest" is the postcard law. Cutting at 42 ate the Wheel
 		# down to "The Wheel Is Yours — open the Arc and…".
@@ -96,17 +96,17 @@ static func quest_title(quest: Dictionary) -> String:
 
 
 static func quest_hook(quest: Dictionary, max_chars: int = 160) -> String:
-	var body := str(quest.get("body", "")).strip_edges()
+	var body := InputBindingRegistry.render(str(quest.get("body", ""))).strip_edges()
 	if body != "":
 		return StoryAtlas.sentence_cut(body, max_chars)
-	var hint := str(quest.get("tutorial_hint", quest.get("hint", ""))).strip_edges()
+	var hint := InputBindingRegistry.render(str(quest.get("tutorial_hint", quest.get("hint", "")))).strip_edges()
 	if hint != "":
 		return StoryAtlas.sentence_cut(hint, max_chars)
 	return ""
 
 
 static func quest_detail(quest: Dictionary) -> String:
-	var hint := str(quest.get("tutorial_hint", quest.get("hint", ""))).strip_edges()
+	var hint := InputBindingRegistry.render(str(quest.get("tutorial_hint", quest.get("hint", "")))).strip_edges()
 	return hint
 
 
@@ -136,7 +136,7 @@ static func toast_for_offer(quest: Dictionary, qm = null) -> Dictionary:
 			"detail": "",
 			"importance": 3,
 			"icon": "📜",
-			"path": "X" + SurfaceRooms.KEY_OFFERS,
+			"path": InputBindingRegistry.render("{key:playthrough}{key:arc}"),
 			"route": "arc",
 		}
 	# Market: log only. Do not say "here" — there is no here to tap.
@@ -148,7 +148,7 @@ static func toast_for_offer(quest: Dictionary, qm = null) -> Dictionary:
 		"detail": "",
 		"importance": 1,
 		"icon": "📜",
-		"path": "Q",
+		"path": InputBindingRegistry.render("{key:board}{key:market}"),
 		"route": "",
 	}
 
@@ -157,7 +157,7 @@ static func toast_for_offer(quest: Dictionary, qm = null) -> Dictionary:
 ## formula is never part of the face (callers that want physics use inspect).
 static func flag_postcard(flag: Dictionary, pred_scores: Array = [], qm = null) -> Dictionary:
 	var title := str(flag.get("display_name", flag.get("id", "?")))
-	var beat := str(flag.get("arc_beat", "")).strip_edges()
+	var beat := InputBindingRegistry.render(str(flag.get("arc_beat", ""))).strip_edges()
 	var asks: Array[String] = []
 	for ps in pred_scores:
 		if not (ps is Dictionary):
@@ -179,7 +179,7 @@ static func flag_postcard(flag: Dictionary, pred_scores: Array = [], qm = null) 
 static func quest_postcard(quest: Dictionary) -> Dictionary:
 	return {
 		"title": quest_title(quest),
-		"beat": str(quest.get("body", "")).strip_edges(),
+		"beat": InputBindingRegistry.render(str(quest.get("body", ""))).strip_edges(),
 		"asks": [ask_line(quest)],
 		"lane": "NOW",
 	}
@@ -385,7 +385,7 @@ static func memoir(limit: int = 12) -> Array:
 			"chapter": StoryAtlas.chapter_for_act(int(entry.get("act", 0))),
 			"act": int(entry.get("act", 0)),
 			"tense": "remembered",
-			"prose": str(entry.get("arc_beat", "")).strip_edges(),
+			"prose": InputBindingRegistry.render(str(entry.get("arc_beat", ""))).strip_edges(),
 			"ask": "",
 			"physics": "",
 			"source": "flag",
@@ -445,7 +445,7 @@ static func toast_for_flag(flag_id: String, flag_data: Dictionary) -> Dictionary
 		"detail": "",
 		"importance": 3,
 		"icon": "✨",
-		"path": "X" + SurfaceRooms.KEY_STORY,
+		"path": InputBindingRegistry.render("{key:playthrough}{key:story}"),
 		"route": "story",
 	}
 
@@ -514,7 +514,7 @@ static func lens_beat() -> Dictionary:
 		"chapter": StoryAtlas.chapter_for_act(int(node.act) if node != null else 0),
 		"act": int(node.act) if node != null else 0,
 		"tense": "remembered" if flag_fired else "ahead",
-		"prose": str(node.arc_beat) if node != null else "",
+		"prose": InputBindingRegistry.render(str(node.arc_beat)) if node != null else "",
 		"ask": "",
 		"physics": "",
 		"source": "flag",
@@ -549,7 +549,7 @@ static func beat_from_quest(quest: Dictionary, tense: String) -> Dictionary:
 		"chapter": StoryAtlas.chapter_for_act(0 if cat == "TUTORIAL" else 0),
 		"act": 0,
 		"tense": tense,
-		"prose": str(quest.get("body", "")).strip_edges(),
+		"prose": InputBindingRegistry.render(str(quest.get("body", ""))).strip_edges(),
 		"ask": ask_line(quest),
 		# math_note is the designer's note on the gate (thresholds, history);
 		# it is not written for the player and went stale. Not shown.
@@ -563,15 +563,15 @@ static func beat_from_quest(quest: Dictionary, tense: String) -> Dictionary:
 
 
 static func ask_line(quest: Dictionary) -> String:
-	var hint := str(quest.get("tutorial_hint", "")).strip_edges()
+	var hint := InputBindingRegistry.render(str(quest.get("tutorial_hint", ""))).strip_edges()
 	if hint == "":
-		hint = str(quest.get("hint", "")).strip_edges()
+		hint = InputBindingRegistry.render(str(quest.get("hint", ""))).strip_edges()
 	if hint != "":
 		return StoryAtlas.sentence_cut(hint, ASK_MAX_CHARS)
 	var gloss := _first_unsatisfied_gloss(quest)
 	if gloss != "":
 		return StoryAtlas.sentence_cut(gloss, ASK_MAX_CHARS)
-	var body := str(quest.get("body", "")).strip_edges()
+	var body := InputBindingRegistry.render(str(quest.get("body", ""))).strip_edges()
 	if body != "":
 		return StoryAtlas.sentence_cut(body, ASK_MAX_CHARS)
 	return ""
@@ -642,7 +642,7 @@ static func beat_from_flag(flag: Dictionary, tense: String, qm = null) -> Dictio
 		"chapter": StoryAtlas.chapter_for_flag(flag),
 		"act": int(flag.get("act", 0)),
 		"tense": tense,
-		"prose": str(flag.get("arc_beat", "")).strip_edges(),
+		"prose": InputBindingRegistry.render(str(flag.get("arc_beat", ""))).strip_edges(),
 		"ask": ask,
 		"physics": "",
 		"source": "flag",

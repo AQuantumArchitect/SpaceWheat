@@ -181,7 +181,7 @@ static func suggest_ward_quest(biome_name: String, faction: String, purity: floa
 	return quantum_quest(QuestTypes.Type.PREVENT_DECOHERENCE, faction, biome_name, {
 		"min_purity": min_purity,
 		"duration": 60.0,
-		"tutorial_hint": "Ward %s: hold purity above %.2f for a minute while the Bath gnaws. Watching keeps — repeated strikes pin the state (Zeno), and Spark's jolt (4) re-purifies." % [biome_name, min_purity],
+		"tutorial_hint": "Ward %s: hold purity above %.2f for a minute while the Bath gnaws. Watching keeps — repeated strikes pin the state (Zeno), and Spark's jolt ({key:hat_spark}) re-purifies." % [biome_name, min_purity],
 	}, quest_id)
 
 

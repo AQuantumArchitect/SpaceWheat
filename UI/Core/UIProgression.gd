@@ -248,10 +248,9 @@ static func is_verb_active(frame_name: String, key: String) -> bool:
 # ============================================================================
 
 const OBJECTIVE_MAX_CHARS := 70
-# Menu keys come from SurfaceRooms (mirroring the campaign keymap); a path
-# from wherever the player is comes from SurfaceGraph.path().
-const OFFER_LINE := "📜 new offer — tap 📖 [X], then Arc [" + SurfaceRooms.KEY_OFFERS + "]"
-const REDIRECT_FALLBACK := "follow the Arc — tap 📖 [X], then [" + SurfaceRooms.KEY_OFFERS + "]"
+# InputBindingRegistry supplies menu keys. SurfaceGraph.path() resolves
+# the live route from wherever the player is.
+const REDIRECT_FALLBACK := "follow the Arc — tap 📖 [{key:playthrough}], then [{key:arc}]"
 
 
 ## One spelling per door — every surface that names a route composes from
@@ -263,15 +262,15 @@ const REDIRECT_FALLBACK := "follow the Arc — tap 📖 [X], then [" + SurfaceRo
 ## (docs/design/MOUSE_PARITY_AUDIT.md: zero keyboard-only gaps), so copy that only
 ## says "press R" lies by omission to a mouse-and-trackpad player.
 static func route_accept() -> String:
-	return "tap 📖 [X], %s [%s], its row, then Accept [R]" % [SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS]
+	return InputBindingRegistry.render("tap 📖 [{key:playthrough}], %s [{key:arc}], its row, then Accept [{key:accept}]" % SurfaceRooms.NAME_ARC)
 
 
 ## Signed story beats are claimed on X → Charge; market contracts on C.
 static func route_claim(q: Dictionary = {}) -> String:
 	var qm = _quest_manager()
 	if not q.is_empty() and qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q)):
-		return "tap 📖 [X], %s [%s], its row, then Claim [R]" % [SurfaceRooms.NAME_CHARGE, SurfaceRooms.KEY_HELD]
-	return "tap 📋 [C], its row for details, then Claim [R]"
+		return InputBindingRegistry.render("tap 📖 [{key:playthrough}], %s [{key:charge}], its row, then Claim [{key:claim}]" % SurfaceRooms.NAME_CHARGE)
+	return InputBindingRegistry.render("tap 📋 [{key:board}], its row for details, then Claim [{key:claim}]")
 
 
 ## True when the live ask is a goods delivery (the mill, a market stall).
@@ -364,7 +363,7 @@ static func objective_detail() -> String:
 	var hint := str(best.get("tutorial_hint", "")).strip_edges()
 	if hint == "":
 		hint = str(best.get("hint", "")).strip_edges()
-	return hint
+	return InputBindingRegistry.render(hint)
 
 
 ## What the banner's "[E] more about this" opens: the live quest's own body
@@ -408,8 +407,8 @@ static func objective_more_hint() -> String:
 	if not best.is_empty() and qm != null and qm.has_method("is_charge_hold") \
 			and bool(qm.is_charge_hold(best)) and str(best.get("status", "")) != "ready" \
 			and qm.has_method("charge_attended") and bool(qm.charge_attended(_active_farm())):
-		return "[%s] then [E] for more" % SurfaceRooms.KEY_HELD
-	return "[E] more about this"
+		return InputBindingRegistry.render("[{key:charge}] then [{key:action_e}] for more")
+	return InputBindingRegistry.render("[{key:action_e}] more about this")
 
 
 ## The single ranked winning quest/offer — shared by objective_text() (the
@@ -628,9 +627,9 @@ static func objective_text() -> String:
 	# Market. Board walk is the live ask, like plant/berry.
 	if _is_board_ask(best):
 		var walk := _board_walk_line(best)
-		# Story overlay is the Arc chord (X → I → R). Overlay ESC here
+		# The story overlay has its own Arc route. Closing it here
 		# ping-pongs grind X/ESC and never Accepts.
-		if "ESC" in walk and _story_surface_open():
+		if InputBindingRegistry.key_label("close") in walk and _story_surface_open():
 			var arc := _waiting_arc_line()
 			if arc != "":
 				return arc
@@ -719,12 +718,12 @@ static func _waiting_arc_line() -> String:
 		# Urn sat on L. SurfaceRooms: ▸ [R] Accept the [L] Teaching.
 		var row := _waiting_arc_row_key()
 		if row != "":
-			return SurfaceRooms.row_item_cue("X", "[R] Accept", row)
-		return "▸ [R] Accept the teaching"
+			return SurfaceRooms.row_item_cue("X", InputBindingRegistry.render("[{key:accept}] Accept"), row)
+		return InputBindingRegistry.render("▸ [{key:accept}] Accept the teaching")
 	if _story_surface_open():
-		return "▸ %s [%s], then Accept [R]" % [SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS]
+		return InputBindingRegistry.render("▸ %s [{key:arc}], then Accept [{key:accept}]" % SurfaceRooms.NAME_ARC)
 	var title := str(q.get("body", "")).split(" — ")[0].strip_edges()
-	var tail := " waits — 📖 [X], %s [%s], Accept [R]" % [SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS]
+	var tail := InputBindingRegistry.render(" waits — 📖 [{key:playthrough}], %s [{key:arc}], Accept [{key:accept}]" % SurfaceRooms.NAME_ARC)
 	var room := OBJECTIVE_MAX_CHARS - tail.length() - 2
 	if title.length() > room:
 		title = title.substr(0, maxi(room - 1, 8)).strip_edges() + "…"
@@ -741,7 +740,7 @@ static func _waiting_arc_row_key() -> String:
 	var rows := IntroVoice.doors_ahead(6, _quest_manager(), _active_farm())
 	var want_id := int(q.get("id", -1))
 	var want_src := str(q.get("source_flag", "")).strip_edges()
-	var keys := ["G", "H", "J", "K", "L", ";", "'"]
+	var keys := InputBindingRegistry.get_plot_keys(7)
 	for i in range(mini(rows.size(), keys.size())):
 		var entry = rows[i]
 		if not (entry is Dictionary):
@@ -803,7 +802,7 @@ static func objective_target() -> Dictionary:
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ICON:
 			return {"key": icon_hat, "hat": icon_hat, "biome": plant_biome}
 		if not _empty_plot_exists(plant_biome):
-			return {"key": "Q", "hat": icon_hat, "biome": plant_biome}
+			return {"key": InputBindingRegistry.key_label("action_q"), "hat": icon_hat, "biome": plant_biome}
 		return {"key": _empty_plot_key(), "hat": icon_hat, "biome": plant_biome}
 	if _is_discover_ask(best) and _chart_short():
 		# lantern_door: empty next-key while the chart price was short named no walk.
@@ -820,7 +819,7 @@ static func objective_target() -> Dictionary:
 					var slot := int(abm.get_slot_for_biome(cull))
 					var rail := str(abm.get_slot_key(slot)).to_upper() if slot >= 0 else ""
 					return {"key": rail, "hat": cap, "biome": cull}
-				return {"key": "Q", "hat": cap, "biome": cull}
+				return {"key": InputBindingRegistry.key_label("action_q"), "hat": cap, "biome": cull}
 		# lantern_door: chart paid + open slots still named no coast.
 		# Chart names the door's biome first (what R will load).
 		var coast := _chart_target_biome()
@@ -828,7 +827,7 @@ static func objective_target() -> Dictionary:
 			coast = _named_discover_target()
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_CAPTAIN:
 			return {"key": cap, "hat": cap, "biome": coast}
-		return {"key": "R", "hat": cap, "biome": coast}
+		return {"key": InputBindingRegistry.key_label("action_r"), "hat": cap, "biome": coast}
 	if _is_teaching_ask(best):
 		return _teaching_target()
 	if _is_braid_ask(best):
@@ -839,12 +838,12 @@ static func objective_target() -> Dictionary:
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ICON:
 			return {"key": berry_hat, "hat": berry_hat, "biome": berry_biome}
 		if _berry_ripe():
-			return {"key": "R", "hat": berry_hat, "biome": berry_biome}
+			return {"key": InputBindingRegistry.key_label("action_r"), "hat": berry_hat, "biome": berry_biome}
 		if not _berry_tracking():
-			return {"key": "F", "hat": berry_hat, "biome": berry_biome}
+			return {"key": InputBindingRegistry.key_label("action_f"), "hat": berry_hat, "biome": berry_biome}
 		return {"key": "", "hat": berry_hat, "biome": berry_biome}
 	if _is_board_ask(best):
-		return {"key": "C", "biome": _board_ask_biome(best)}
+		return {"key": InputBindingRegistry.key_label("board"), "biome": _board_ask_biome(best)}
 	if best.is_empty() or str(best.get("status", "")) == Quest.STATUS_STORY:
 		# The story waits on an Arc offer (objective_text names it): pulse the
 		# book key that opens the Arc, nothing else.
@@ -854,14 +853,14 @@ static func objective_target() -> Dictionary:
 				var row := _waiting_arc_row_key()
 				if row != "":
 					return {"key": ObjectiveTargets.row_id(row), "biome": ""}
-			return {"key": "X", "biome": ""}
+			return {"key": InputBindingRegistry.key_label("playthrough"), "biome": ""}
 		return {}
 	var status := str(best.get("status", ""))
 	if status == "ready":
-		return {"key": "C", "biome": ""}
+		return {"key": InputBindingRegistry.key_label("board"), "biome": ""}
 	# Goods and standing asks are filled on the board — pulse C, not a field verb.
 	if _is_board_ask(best):
-		return {"key": "C", "biome": ""}
+		return {"key": InputBindingRegistry.key_label("board"), "biome": ""}
 	if str(best.get("category", "")) == "TUTORIAL":
 		var step := int(best.get("tutorial_step", -1))
 		# tutorial_arc.json's own "biome" field names where the step's mechanic
@@ -876,7 +875,7 @@ static func objective_target() -> Dictionary:
 		# Returning the hat key as `key` left superposition pulsing 0 forever
 		# (never E) — mash E on Ace paused the sim instead of Hadamarding.
 		if step == 3:
-			return {"key": "E", "hat": _hat_key_for_frame("druid"), "biome": step_biome}
+			return {"key": InputBindingRegistry.key_label("action_e"), "hat": _hat_key_for_frame("druid"), "biome": step_biome}
 		if step == 4:
 			# Bell is a walk, not a skip. Pulse the hat, then the mark, then
 			# Gate, then Bell-on-Q. Never pulse R (Gate) while they still
@@ -884,12 +883,12 @@ static func objective_target() -> Dictionary:
 			var bell := {"key": "", "hat": _hat_key_for_frame("operator"), "biome": step_biome}
 			var n := _checked_count()
 			if _in_gate_submenu() and n >= 2:
-				bell["key"] = "Q"
+				bell["key"] = InputBindingRegistry.key_label("action_q")
 			elif n >= 2:
-				bell["key"] = "R"
+				bell["key"] = InputBindingRegistry.key_label("action_r")
 			return bell
 		if step == 5:
-			return {"key": "F", "hat": _hat_key_for_frame("ace"), "biome": step_biome}
+			return {"key": InputBindingRegistry.key_label("action_f"), "hat": _hat_key_for_frame("ace"), "biome": step_biome}
 		for entry_key in VERB_UNLOCK_STEP:
 			if int(VERB_UNLOCK_STEP[entry_key]) == step:
 				var hat_key := _hat_key_for_frame(str(entry_key).split(":")[0])
@@ -918,10 +917,7 @@ static func objective_target() -> Dictionary:
 
 
 static func _hat_key_for_frame(frame_name: String) -> String:
-	for hat_key in ToolConfig.HAT_KEY_TO_FRAME:
-		if str(ToolConfig.HAT_KEY_TO_FRAME[hat_key]) == frame_name:
-			return str(hat_key)
-	return ""
+	return InputBindingRegistry.key_label("hat_" + frame_name)
 
 
 ## Lead the one live objective with the ROUTE it needs, when it needs one. The two moments a
@@ -1013,7 +1009,7 @@ static func _travel_line(q: Dictionary) -> String:
 	# literalist; wave 5's "ESC closes — then [U]" still printed [U]
 	# twice). After ESC, this line becomes "[U] crosses …" with no rival.
 	if _menu_open():
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	return "▸ [%s] crosses to %s" % [key, want]
 
 
@@ -1049,19 +1045,19 @@ static func _verb_line(q: Dictionary) -> String:
 	var wearing := str(ToolConfig.get_current_frame())
 	if need_frame != "" and wearing != need_frame:
 		return "▸ [%s] %s" % [hat.to_upper(), need_frame.capitalize()]
-	# Reap is Ace Ctrl+Shift+F — never remapped onto plain F, never a hat swap.
+	# Reap uses the season chord independently of the Ace time verb.
 	if step == 5:
-		return "▸ Ctrl+Shift+F %s" % ask
+		return InputBindingRegistry.render("▸ {key:reap} %s" % ask)
 	# Bell pair: Operator R opens Gate. Bell sits on Q once two plots are marked.
 	if step == 4:
 		var n := _checked_count()
 		if _in_gate_submenu() and n >= 2:
-			return "▸ [Q] Bell"
+			return InputBindingRegistry.render("▸ [{key:action_q}] Bell")
 		if n >= 2:
-			return "▸ [R] Gate"
+			return InputBindingRegistry.render("▸ [{key:action_r}] Gate")
 		if n == 1:
-			return "▸ Shift+%s marks the second plot" % _next_unmarked_plot_key()
-		return "▸ Shift+G then Shift+H marks two plots"
+			return InputBindingRegistry.render("▸ {key:shift}+%s marks the second plot" % _next_unmarked_plot_key())
+		return InputBindingRegistry.render("▸ {key:shift}+{key:plot_0} then {key:shift}+{key:plot_1} marks two plots")
 	if key == "":
 		return ""
 	if ("[%s]" % key) in ask:
@@ -1274,12 +1270,12 @@ static func _wait_for_fade_line() -> String:
 	# Ace [F] Fast-Fwd while it fades. Ace E is pause. Do not mash
 	# Druid E (H²=I undoes the Superpose the Bath is drinking).
 	if _in_icon_submenu() or _menu_open():
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ACE:
-		return "▸ [8] Ace — wait for the fade"
+		return InputBindingRegistry.render("▸ [{key:hat_ace}] Ace — wait for the fade")
 	if _sim_paused():
-		return "▸ [F] Play"
-	return "▸ [F] Fast-Fwd while it fades"
+		return InputBindingRegistry.render("▸ [{key:action_f}] Play")
+	return InputBindingRegistry.render("▸ [{key:action_f}] Fast-Fwd while it fades")
 
 
 static var _fade_saw_equator: bool = false
@@ -1301,7 +1297,7 @@ static func _pole_plot_key() -> String:
 	# planted known word. Inject does not bind a probe; mixed leftover
 	# 🌹/🎭 are skipped. Empty plant seats have no axis.
 	var bname := _active_biome_name()
-	for i in range(PLOT_HOMEROW.length()):
+	for i in range(InputBindingRegistry.get_plot_keys().size()):
 		var k := _col_key(i)
 		if k == "":
 			continue
@@ -1324,7 +1320,7 @@ static func _equator_plot_key() -> String:
 	# Already-superposed occupied plot. A new 🌉 may boot on the equator;
 	# mill Fast-Fwds it instead of planting another seat.
 	var bname := _active_biome_name()
-	for i in range(PLOT_HOMEROW.length()):
+	for i in range(InputBindingRegistry.get_plot_keys().size()):
 		var k := _col_key(i)
 		if k == "":
 			continue
@@ -1363,7 +1359,7 @@ static func _wet_workpiece_key() -> String:
 		var rose0 := _glyph_plot_key("🌹", "GildedRot", false)
 		if rose0 != "":
 			var rose_tok0 := ";" if rose0 == ";" else rose0.to_upper()
-			var rose_col0 := PLOT_HOMEROW.find(rose_tok0)
+			var rose_col0 := InputBindingRegistry.get_plot_keys().find(rose_tok0)
 			if rose_col0 >= 0 and (_col_is_pole(rose_col0) or not _bloch_known(rose_col0)):
 				return rose0
 		var pole0 := _pole_plot_key()
@@ -1378,7 +1374,7 @@ static func _wet_workpiece_key() -> String:
 	var rose := _glyph_plot_key("🌹", "GildedRot", false)
 	if rose != "":
 		var rose_tok := ";" if rose == ";" else rose.to_upper()
-		var rose_col := PLOT_HOMEROW.find(rose_tok)
+		var rose_col := InputBindingRegistry.get_plot_keys().find(rose_tok)
 		if rose_col >= 0 and _col_is_pole(rose_col):
 			return rose
 	for glyph in ["🎭", "💃", "🍷"]:
@@ -1386,7 +1382,7 @@ static func _wet_workpiece_key() -> String:
 		if g == "":
 			continue
 		var tok := ";" if g == ";" else g.to_upper()
-		var c := PLOT_HOMEROW.find(tok)
+		var c := InputBindingRegistry.get_plot_keys().find(tok)
 		if c >= 0 and _col_is_pole(c):
 			return g
 	var pole := _pole_plot_key()
@@ -1403,7 +1399,7 @@ static func _wet_workpiece_key() -> String:
 		return rose
 	if _plot_bound(_focused_col()):
 		return _col_key(_focused_col())
-	return "G"
+	return _col_key(0)
 
 
 static func _bloch_of(col: int) -> Dictionary:
@@ -1470,7 +1466,7 @@ static func _fade_walk_line() -> String:
 		if atom != "" and (_in_icon_submenu() or _empty_plot_exists("GildedRot")):
 			return _named_atom_plant_line("GildedRot", atom)
 	if _in_icon_submenu() or _menu_open():
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	var cross := _cross_to("GildedRot")
 	if cross != "":
 		return cross
@@ -1481,16 +1477,16 @@ static func _fade_walk_line() -> String:
 		var rose_key := _glyph_plot_key("🌹", "GildedRot", false)
 		if rose_key != "":
 			var rose_tok := ";" if rose_key == ";" else rose_key.to_upper()
-			var rose_col := PLOT_HOMEROW.find(rose_tok)
+			var rose_col := InputBindingRegistry.get_plot_keys().find(rose_tok)
 			if rose_col >= 0 and _already_superposed(rose_col):
 				if col != rose_col:
 					return "▸ [%s]" % rose_tok
 				if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ACE:
-					return "▸ [8] Ace — collapse the rose"
-				return "▸ [R] Strike — collapse the rose"
+					return InputBindingRegistry.render("▸ [{key:hat_ace}] Ace — collapse the rose")
+				return InputBindingRegistry.render("▸ [{key:strike}] Strike — collapse the rose")
 	var want := _wet_workpiece_key()
 	var token := ";" if want == ";" else want.to_upper()
-	var want_col := PLOT_HOMEROW.find(token) if want != "" else -1
+	var want_col := InputBindingRegistry.get_plot_keys().find(token) if want != "" else -1
 	if want != "" and col != want_col:
 		return "▸ [%s]" % token
 	# Superpose a leftover pole once so the session watermark can pass 0.3.
@@ -1502,9 +1498,9 @@ static func _fade_walk_line() -> String:
 			and not _already_superposed(col) and not _fade_has_drunk(q)
 	if need_h:
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-			return "▸ [0] Druid"
+			return InputBindingRegistry.render("▸ [{key:hat_druid}] Druid")
 		_fade_saw_equator = true
-		return "▸ [E] Superpose"
+		return InputBindingRegistry.render("▸ [{key:action_e}] Superpose")
 	if not _fade_has_drunk(q):
 		return _wait_for_fade_line()
 	return _berry_walk_line(q)
@@ -1543,7 +1539,7 @@ static func _biome_is_open_here(name: String) -> bool:
 static func _spark_walk_line() -> String:
 	# Spark hat (4), ⚡ mode: wet plot, R jolts north. Enclave chips grey.
 	if _in_icon_submenu() or _menu_open():
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	var here := _active_biome_name()
 	if not _biome_is_open_here(here):
 		for name in ["ZenoLatch", "GildedRot", "ShrineOfAshes"]:
@@ -1553,9 +1549,9 @@ static func _spark_walk_line() -> String:
 					return cross
 				break
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_SPARK:
-		return "▸ [4] Spark"
+		return InputBindingRegistry.render("▸ [{key:hat_spark}] Spark")
 	if int(ToolConfig.get_frame_mode_index(ToolConfig.FRAME_SPARK)) != 0:
-		return "▸ [1] ⚡"
+		return InputBindingRegistry.render("▸ [{key:submode_1}] ⚡")
 	# Hat 4 leave_plot_ring clears current_plot_idx. Sticky last-selected
 	# is not a Spark seat — mill named [R] and grind no-op mashed it.
 	var live := -1
@@ -1563,8 +1559,8 @@ static func _spark_walk_line() -> String:
 	if inst != null and "current_plot_idx" in inst:
 		live = int(inst.current_plot_idx)
 	if live != 0:
-		return "▸ [G]"
-	return "▸ [R] jolt north"
+		return InputBindingRegistry.render("▸ [{key:plot_0}]")
+	return InputBindingRegistry.render("▸ [{key:action_r}] jolt north")
 
 
 static func _coast_field_walk_line() -> String:
@@ -1586,7 +1582,7 @@ static func _coast_field_walk_line() -> String:
 		if _in_icon_submenu() or _empty_plot_exists("Lanternfall"):
 			return _named_atom_plant_line("Lanternfall", "🌉")
 	if _in_icon_submenu() or _menu_open():
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	if coast != "":
 		var cross := _cross_to(coast)
 		if cross != "":
@@ -1601,11 +1597,11 @@ static func _coast_field_walk_line() -> String:
 		var urn := _glyph_plot_key("⚱", "ShrineOfAshes", false)
 		if urn == "":
 			urn = _glyph_plot_key("💀", "ShrineOfAshes", false)
-		var token := "G"
+		var token := _col_key(0)
 		var want_col := 0
 		if urn != "":
 			token = ";" if urn == ";" else urn.to_upper()
-			want_col = PLOT_HOMEROW.find(token)
+			want_col = InputBindingRegistry.get_plot_keys().find(token)
 		# Sticky last-selected is Village mill G (empty). Superpose there
 		# no-ops; 💀 stays 1. Seat Shrine's leftover 💀⚱ first.
 		var here := ""
@@ -1624,13 +1620,13 @@ static func _coast_field_walk_line() -> String:
 		# lands, off-pole mill Fast-Fwds. A remash is grind's freeze.
 		if _col_is_pole(col) or not _bloch_known(col):
 			if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-				return "▸ [0] Druid"
-			return "▸ [E] Superpose — seed the urn"
+				return InputBindingRegistry.render("▸ [{key:hat_druid}] Druid")
+			return InputBindingRegistry.render("▸ [{key:action_e}] Superpose — seed the urn")
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ACE:
-			return "▸ [8] Ace — the urn fills"
+			return InputBindingRegistry.render("▸ [{key:hat_ace}] Ace — the urn fills")
 		if _sim_paused():
-			return "▸ [F] Play"
-		return "▸ [F] Fast-Fwd — the urn fills"
+			return InputBindingRegistry.render("▸ [{key:action_f}] Play")
+		return InputBindingRegistry.render("▸ [{key:action_f}] Fast-Fwd — the urn fills")
 	# The Bridge Holds: FLAG fired without 🌉 on Lanternfall (🪔🗼 sat
 	# on G). Fast-Fwd on the leftover lamp never made Claim READY.
 	if coast_name == "Lanternfall" \
@@ -1640,18 +1636,18 @@ static func _coast_field_walk_line() -> String:
 		var br := _glyph_plot_key("🌉", "Lanternfall", false)
 		if br != "":
 			var br_tok := ";" if br == ";" else br.to_upper()
-			var br_col := PLOT_HOMEROW.find(br_tok)
+			var br_col := InputBindingRegistry.get_plot_keys().find(br_tok)
 			if col != br_col:
 				return "▸ [%s] the bridge" % br_tok
 			if _col_is_pole(col) or not _bloch_known(col):
 				if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-					return "▸ [0] Druid"
-				return "▸ [E] Superpose — hold the bridge"
+					return InputBindingRegistry.render("▸ [{key:hat_druid}] Druid")
+				return InputBindingRegistry.render("▸ [{key:action_e}] Superpose — hold the bridge")
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ACE:
-			return "▸ [8] Ace — the bridge holds"
+			return InputBindingRegistry.render("▸ [{key:hat_ace}] Ace — the bridge holds")
 		if _sim_paused():
-			return "▸ [F] Play"
-		return "▸ [F] Fast-Fwd — the bridge holds"
+			return InputBindingRegistry.render("▸ [{key:action_f}] Play")
+		return InputBindingRegistry.render("▸ [{key:action_f}] Fast-Fwd — the bridge holds")
 	# After one Superpose the Bloch is off the pole. Remashing E is H²=I.
 	var off_pole := _bloch_known(col) and not _col_is_pole(col)
 	if _already_superposed(col) or off_pole:
@@ -1665,13 +1661,13 @@ static func _coast_field_walk_line() -> String:
 			if arc != "":
 				return arc
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ACE:
-			return "▸ [8] Ace — hold the coast"
+			return InputBindingRegistry.render("▸ [{key:hat_ace}] Ace — hold the coast")
 		if _sim_paused():
-			return "▸ [F] Play"
-		return "▸ [F] Fast-Fwd"
+			return InputBindingRegistry.render("▸ [{key:action_f}] Play")
+		return InputBindingRegistry.render("▸ [{key:action_f}] Fast-Fwd")
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-		return "▸ [0] Druid"
-	return "▸ [E] Superpose"
+		return InputBindingRegistry.render("▸ [{key:hat_druid}] Druid")
+	return InputBindingRegistry.render("▸ [{key:action_e}] Superpose")
 
 
 static func _standing_wet_country_line() -> String:
@@ -1681,7 +1677,7 @@ static func _standing_wet_country_line() -> String:
 	if abm == null or str(abm.get_active_biome()) != "GildedRot":
 		return ""
 	if _in_icon_submenu() or _menu_open():
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	var col := _focused_col()
 	if _already_superposed(col):
 		# watching_keeps already passed through. Superposed leftover 🌹
@@ -1696,8 +1692,8 @@ static func _standing_wet_country_line() -> String:
 			return arc
 		return _wait_for_fade_line()
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-		return "▸ [0] Druid"
-	return "▸ [E] Superpose"
+		return InputBindingRegistry.render("▸ [{key:hat_druid}] Druid")
+	return InputBindingRegistry.render("▸ [{key:action_e}] Superpose")
 
 
 static func _is_teaching_ask(q: Dictionary) -> bool:
@@ -1739,24 +1735,24 @@ static func _braid_walk_line() -> String:
 	# After honest Superpose, name [9] then [R] Gate then [E] CNOT.
 	# Bell sits on Q in the same picker — that restacks H and is not the word.
 	if _menu_open():
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	var op := _hat_key_for_frame("operator")
 	var wearing := str(ToolConfig.get_current_frame())
 	if wearing != ToolConfig.FRAME_OPERATOR:
 		var col := _focused_col()
 		if wearing != ToolConfig.FRAME_DRUID and not _already_superposed(col):
-			return "▸ [0] Druid"
+			return InputBindingRegistry.render("▸ [{key:hat_druid}] Druid")
 		if wearing == ToolConfig.FRAME_DRUID and not _already_superposed(col):
-			return "▸ [E] Superpose"
+			return InputBindingRegistry.render("▸ [{key:action_e}] Superpose")
 		return "▸ [%s] Operator" % op.to_upper()
 	var n := _checked_count()
 	if _in_gate_submenu() and n >= 2:
-		return "▸ [E] CNOT"
+		return InputBindingRegistry.render("▸ [{key:action_e}] CNOT")
 	if n >= 2:
-		return "▸ [R] Gate"
+		return InputBindingRegistry.render("▸ [{key:action_r}] Gate")
 	if n == 1:
-		return "▸ Shift+%s marks the second plot" % _next_unmarked_plot_key()
-	return "▸ Shift+G then Shift+H marks two plots"
+		return InputBindingRegistry.render("▸ {key:shift}+%s marks the second plot" % _next_unmarked_plot_key())
+	return InputBindingRegistry.render("▸ {key:shift}+{key:plot_0} then {key:shift}+{key:plot_1} marks two plots")
 
 
 static func _braid_target() -> Dictionary:
@@ -1811,7 +1807,6 @@ static func _biome_unlocked(bname: String) -> bool:
 	return int(abm.get_slot_for_biome(bname)) >= 0
 
 
-const PLOT_HOMEROW := "GHJKL;"
 
 
 static func _active_farm():
@@ -1841,15 +1836,14 @@ static func _sprout_short() -> bool:
 
 
 static func _col_key(col: int) -> String:
-	if col < 0 or col >= PLOT_HOMEROW.length():
+	if col < 0 or col >= InputBindingRegistry.get_plot_keys().size():
 		return ""
-	var k := PLOT_HOMEROW.substr(col, 1)
-	return k if k == ";" else k.to_upper()
+	return InputBindingRegistry.key_label("plot_%d" % col)
 
 
 static func _cross_to(want: String) -> String:
 	if _menu_open():
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	var abm := _active_biome_manager()
 	if abm == null:
 		return ""
@@ -1916,7 +1910,7 @@ static func _empty_plot_key() -> String:
 	var farm = _active_farm()
 	var abm := _active_biome_manager()
 	if farm == null or abm == null or farm.grid == null:
-		return "J"
+		return _col_key(2)
 	var bname := str(abm.get_active_biome())
 	var biome = farm.grid.get_biome(bname) if farm.grid.has_method("get_biome") else null
 	var nq := 0
@@ -1941,7 +1935,7 @@ static func _empty_plot_key() -> String:
 			var k := _col_key(int(cols[0]))
 			if k != "":
 				return k
-	return _col_key(nq) if _col_key(nq) != "" else "J"
+	return _col_key(nq) if _col_key(nq) != "" else _col_key(2)
 
 
 static func _sprout_plot_key() -> String:
@@ -2225,9 +2219,9 @@ static func _sprout_gather_line() -> String:
 	# 🌱 lives in StarterForest. One next key. Do not gather for them.
 	# Wave 19: name Explore only when Ace F actually Explores (unbound).
 	if _in_icon_submenu() or _menu_open():
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	if _sim_paused():
-		return "▸ [F] Play"
+		return InputBindingRegistry.render("▸ [{key:action_f}] Play")
 	# Short 🌱 with a payable 🌱 trade: walk that trade, not baskets.
 	if _trade_walk_ok("🌱"):
 		var walk := _supply_walk_line("🌱")
@@ -2246,18 +2240,18 @@ static func _sprout_gather_line() -> String:
 	var wearing := str(ToolConfig.get_current_frame())
 	# Druid Superpose is the even-coin on 💀🌱. Ace never Superposes.
 	if wearing != ToolConfig.FRAME_ACE and wearing != ToolConfig.FRAME_DRUID:
-		return "▸ [8] Ace for " + need
+		return InputBindingRegistry.render("▸ [{key:hat_ace}] Ace for " + need)
 	var want := _sprout_plot_key()
 	var focused := _focused_col()
 	var token := ";" if want == ";" else want.to_upper()
-	var want_col := PLOT_HOMEROW.find(token) if want != "" else -1
+	var want_col := InputBindingRegistry.get_plot_keys().find(token) if want != "" else -1
 	# Wave 23 literalist: banner [F] Explore vs Ace [F] Fast-Fwd on a
 	# marked plot. Only name Explore when Ace F actually Explores.
 	if want != "" and focused != want_col:
 		return "▸ [%s] for %s" % [want, need]
 	if not _plot_bound(focused):
 		if ace_f_would_explore():
-			return "▸ [F] Explore for " + need
+			return InputBindingRegistry.render("▸ [{key:explore}] Explore for " + need)
 		if want != "":
 			return "▸ [%s] for %s" % [want, need]
 		return "▸ pick a sleeping 🌱 plot"
@@ -2267,18 +2261,18 @@ static func _sprout_gather_line() -> String:
 		# (wave 25 hat-toggle: Superpose then Ace then Druid again).
 		if _biased_against_sprout(focused) and not _already_superposed(focused):
 			if wearing != ToolConfig.FRAME_DRUID:
-				return "▸ [0] Druid for " + need
-			return "▸ [E] Superpose for " + need
+				return InputBindingRegistry.render("▸ [{key:hat_druid}] Druid for " + need)
+			return InputBindingRegistry.render("▸ [{key:action_e}] Superpose for " + need)
 		if wearing == ToolConfig.FRAME_DRUID:
-			return "▸ [8] Ace for " + need
-		return "▸ [R] Strike for " + need
+			return InputBindingRegistry.render("▸ [{key:hat_ace}] Ace for " + need)
+		return InputBindingRegistry.render("▸ [{key:strike}] Strike for " + need)
 	# Wave 23: J is 💀🌱. A 💀 strike is not a 🌱 gather. One next key.
 	var got := _measured_glyph(focused)
 	if "🌱" in got:
-		return "▸ [Q] gather 🌱 (%d/5)" % have
+		return InputBindingRegistry.render("▸ [{key:gather}] gather 🌱 (%d/5)" % have)
 	if got != "":
-		return "▸ [Q] take %s" % got
-	return "▸ [Q] gather"
+		return InputBindingRegistry.render("▸ [{key:gather}] take %s" % got)
+	return InputBindingRegistry.render("▸ [{key:gather}] gather")
 
 
 static func _icon_known(atom: String) -> bool:
@@ -2402,10 +2396,10 @@ static func _plant_affordable(farm, biome_name: String, atom: String) -> bool:
 static func _icon_pick_line(atom: String) -> String:
 	var inst = _instrument()
 	if inst == null or not ("current_submenu_data" in inst):
-		return "▸ [R] plant %s" % atom
+		return InputBindingRegistry.render("▸ [{key:plant}] plant %s" % atom)
 	var data = inst.current_submenu_data
 	if not (data is Dictionary):
-		return "▸ [R] plant %s" % atom
+		return InputBindingRegistry.render("▸ [{key:plant}] plant %s" % atom)
 	var actions = data.get("actions", {})
 	if actions is Dictionary:
 		for k in ["Q", "E", "R"]:
@@ -2421,8 +2415,8 @@ static func _icon_pick_line(atom: String) -> String:
 			if atom in blob:
 				return "▸ [%s] plant %s" % [k, atom]
 	if int(data.get("max_pages", 1)) > 1:
-		return "▸ [F] page for %s" % atom
-	return "▸ [R] plant %s" % atom
+		return InputBindingRegistry.render("▸ [{key:action_f}] page for %s" % atom)
+	return InputBindingRegistry.render("▸ [{key:plant}] plant %s" % atom)
 
 
 static func _named_atom_plant_line(biome: String, atom: String) -> String:
@@ -2432,17 +2426,17 @@ static func _named_atom_plant_line(biome: String, atom: String) -> String:
 	if _in_icon_submenu():
 		return _icon_pick_line(atom)
 	if _menu_open():
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	var slot := _empty_plot_key() if _empty_plot_exists(biome) else _blank_plant_key(biome)
 	if slot == "":
 		slot = _non_mill_plot_key(biome)
 	if slot == "":
-		slot = "G"
+		slot = _col_key(0)
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ICON:
-		return "▸ [5] Icon then plant %s" % atom
+		return InputBindingRegistry.render("▸ [{key:hat_icon}] Icon then plant %s" % atom)
 	if _live_plot_key() != slot:
 		return "▸ [%s] then plant %s" % [slot, atom]
-	return "▸ [R] plant %s" % atom
+	return InputBindingRegistry.render("▸ [{key:plant}] plant %s" % atom)
 
 
 static func _plot_axis_pair(biome: String, key: String) -> String:
@@ -2455,8 +2449,7 @@ static func _plot_axis_pair(biome: String, key: String) -> String:
 	var cache = b.viz_cache if "viz_cache" in b else null
 	if cache == null or not cache.has_method("get_axis"):
 		return ""
-	var keys := "GHJKL;"
-	var col := keys.find(key) if key == ";" else keys.find(key.to_upper())
+	var col := InputBindingRegistry.get_plot_keys().find(key.to_upper())
 	if col < 0:
 		return ""
 	var axis: Dictionary = cache.get_axis(col)
@@ -2533,10 +2526,10 @@ static func _blank_plant_key(biome: String) -> String:
 static func _non_mill_plot_key(biome: String) -> String:
 	var farm = _active_farm()
 	if farm == null or farm.grid == null or not farm.grid.has_method("get_biome"):
-		return "G"
+		return _col_key(0)
 	var b = farm.grid.get_biome(biome)
 	if b == null:
-		return "G"
+		return _col_key(0)
 	var nq := 0
 	if b.quantum_computer != null and b.quantum_computer.register_map != null:
 		nq = int(b.quantum_computer.register_map.num_qubits)
@@ -2546,7 +2539,7 @@ static func _non_mill_plot_key(biome: String) -> String:
 		for rp in farm.revealed_plots:
 			revealed[rp] = true
 	if not farm.grid.has_method("get_plot_biome_assignments"):
-		return "K"
+		return _col_key(3)
 	var assignments: Dictionary = farm.grid.get_plot_biome_assignments()
 	var empty_key := ""
 	for pos in assignments.keys():
@@ -2574,7 +2567,7 @@ static func _non_mill_plot_key(biome: String) -> String:
 			return k
 	if empty_key != "":
 		return empty_key
-	return "G"
+	return _col_key(0)
 
 
 static func _plant_walk_line() -> String:
@@ -2592,8 +2585,8 @@ static func _plant_walk_line() -> String:
 			return south_walk
 	if _in_icon_submenu() or _menu_open():
 		if _in_icon_submenu():
-			return "▸ [Q]/[E] pick a word (need 🌱×5 + south×13)"
-		return "▸ ESC closes"
+			return InputBindingRegistry.render("▸ [{key:action_q}]/[{key:action_e}] pick a word (need 🌱×5 + south×13)")
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	var plant_biome := _plant_ask_biome(_banner_quest())
 	if plant_biome != "":
 		var cross := _cross_to(plant_biome)
@@ -2602,11 +2595,11 @@ static func _plant_walk_line() -> String:
 	var wearing := str(ToolConfig.get_current_frame())
 	if wearing != ToolConfig.FRAME_ICON:
 		if not _empty_plot_exists(plant_biome):
-			return "▸ [5] Icon — [Q] unseats"
-		return "▸ [5] Icon, [%s] empty plot, [R] opens picker" % _empty_plot_key()
+			return InputBindingRegistry.render("▸ [{key:hat_icon}] Icon — [{key:action_q}] unseats")
+		return InputBindingRegistry.render("▸ [{key:hat_icon}] Icon, [%s] empty plot, [{key:plant}] opens picker" % _empty_plot_key())
 	if not _empty_plot_exists(plant_biome):
-		return "▸ [Q] unseats"
-	return "▸ [%s] empty plot, [R] opens picker" % _empty_plot_key()
+		return InputBindingRegistry.render("▸ [{key:action_q}] unseats")
+	return InputBindingRegistry.render("▸ [%s] empty plot, [{key:plant}] opens picker" % _empty_plot_key())
 
 
 static func _berry_register():
@@ -2669,7 +2662,7 @@ static func _living_berry_plot_key() -> String:
 		return rose
 	var nq := _active_nq()
 	if nq <= 0:
-		return "G"
+		return _col_key(0)
 	return _col_key(0)
 
 
@@ -2677,7 +2670,7 @@ static func _berry_walk_line(q: Dictionary = {}) -> String:
 	# first_breath live door: one next key. Do not dump F / = / R / X.
 	# Do not incorporate for them. Unsigned berry still paints (like plant).
 	if _in_icon_submenu() or _menu_open():
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	if q.is_empty():
 		q = _banner_quest()
 	var want := _berry_ask_biome(q)
@@ -2690,8 +2683,8 @@ static func _berry_walk_line(q: Dictionary = {}) -> String:
 				return _cull_walk_line()
 			var wearing_chart := str(ToolConfig.get_current_frame())
 			if wearing_chart != ToolConfig.FRAME_CAPTAIN:
-				return "▸ [7] Captain, then [R] Chart %s" % want
-			return "▸ [R] Chart %s" % want
+				return InputBindingRegistry.render("▸ [{key:hat_captain}] Captain, then [{key:chart}] Chart %s" % want)
+			return InputBindingRegistry.render("▸ [{key:chart}] Chart %s" % want)
 		var cross := _cross_to(want)
 		if cross != "":
 			return cross
@@ -2701,30 +2694,30 @@ static func _berry_walk_line(q: Dictionary = {}) -> String:
 	# wait aborted grind (no_followable_key).
 	if _berry_tracking() and not _berry_ripe():
 		if wearing != ToolConfig.FRAME_ACE:
-			return "▸ [8] Ace — loop ripens"
+			return InputBindingRegistry.render("▸ [{key:hat_ace}] Ace — loop ripens")
 		if _sim_paused():
-			return "▸ [F] Play"
-		return "▸ [F] Fast-Fwd — loop ripens (~90s)"
+			return InputBindingRegistry.render("▸ [{key:action_f}] Play")
+		return InputBindingRegistry.render("▸ [{key:action_f}] Fast-Fwd — loop ripens (~90s)")
 	if wearing != ToolConfig.FRAME_ICON:
-		return "▸ [5] Icon"
+		return InputBindingRegistry.render("▸ [{key:hat_icon}] Icon")
 	# Leftover 🌹 is a live qubit with no probe. Naming [G] while G is
 	# already focused mashed G (10-key freeze). Track does not need a
 	# bound terminal.
 	if not _berry_qubit_live(_focused_col()):
 		var live := _living_berry_plot_key()
-		if live == "" or live == "G" or live == "g":
-			return "▸ [G] a living plot"
+		if live == "" or live.to_upper() == _col_key(0):
+			return InputBindingRegistry.render("▸ [{key:plot_0}] a living plot")
 		var tok := ";" if live == ";" else live.to_upper()
 		return "▸ [%s] a living plot" % tok
 	if not _berry_tracking():
-		return "▸ [F] Track"
+		return InputBindingRegistry.render("▸ [{key:track}] Track")
 	if _berry_ripe():
-		return "▸ [R] Incorporate"
+		return InputBindingRegistry.render("▸ [{key:incorporate}] Incorporate")
 	if wearing != ToolConfig.FRAME_ACE:
-		return "▸ [8] Ace — loop ripens"
+		return InputBindingRegistry.render("▸ [{key:hat_ace}] Ace — loop ripens")
 	if _sim_paused():
-		return "▸ [F] Play"
-	return "▸ [F] Fast-Fwd — loop ripens (~90s)"
+		return InputBindingRegistry.render("▸ [{key:action_f}] Play")
+	return InputBindingRegistry.render("▸ [{key:action_f}] Fast-Fwd — loop ripens (~90s)")
 
 
 ## The chart price in hand: CampaignRuntime.chart_resource() (📜, the
@@ -2905,15 +2898,15 @@ static func _supply_walk_line(emoji: String) -> String:
 				var cue := str(board.supply_walk_cue(e)).strip_edges()
 				if cue != "":
 					return cue
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	if _in_icon_submenu() or _menu_open():
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	var cross := _cross_to(biome)
 	if cross != "":
 		return "%s — %s" % [cross, tag]
 	if _active_biome_name() != biome:
 		return "▸ " + CampaignRuntime.supply_route_words(e, "", t)
-	return "▸ [C] opens the board — %s" % tag
+	return InputBindingRegistry.render("▸ [{key:board}] opens the board — %s" % tag)
 
 
 static func _first_key(line: String) -> String:
@@ -3147,7 +3140,7 @@ static func _chart_supply_line() -> String:
 	# The price is 📜, sold on the Village board (Carrion Throne). One next
 	# key; never a trade made for them, never a discover.
 	if _in_icon_submenu() or _menu_open():
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	var res := CampaignRuntime.chart_resource()
 	var short := _chart_trade_short()
 	if short.is_empty():
@@ -3214,7 +3207,7 @@ static func _discover_walk_line() -> String:
 	if str(q.get("status", "")) == Quest.STATUS_STORY:
 		return _waiting_arc_line()
 	if _in_icon_submenu() or _menu_open():
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	if _slots_full():
 		return _cull_walk_line()
 	var chart := _chart_target_biome()
@@ -3222,15 +3215,15 @@ static func _discover_walk_line() -> String:
 	var wearing := str(ToolConfig.get_current_frame())
 	if chart != "":
 		if wearing != ToolConfig.FRAME_CAPTAIN:
-			return "▸ [7] Captain, then [R] Chart %s" % chart
-		return "▸ [R] Chart %s" % chart
+			return InputBindingRegistry.render("▸ [{key:hat_captain}] Captain, then [{key:chart}] Chart %s" % chart)
+		return InputBindingRegistry.render("▸ [{key:chart}] Chart %s" % chart)
 	if wearing != ToolConfig.FRAME_CAPTAIN:
 		if coast != "":
-			return "▸ [7] Captain, then [R] Add Biome for %s" % coast
-		return "▸ [7] Captain, then [R] Add Biome"
+			return InputBindingRegistry.render("▸ [{key:hat_captain}] Captain, then [{key:chart}] Add Biome for %s" % coast)
+		return InputBindingRegistry.render("▸ [{key:hat_captain}] Captain, then [{key:chart}] Add Biome")
 	if coast != "":
-		return "▸ [R] Add Biome — %s" % coast
-	return "▸ [R] Add Biome"
+		return InputBindingRegistry.render("▸ [{key:chart}] Add Biome — %s" % coast)
+	return InputBindingRegistry.render("▸ [{key:chart}] Add Biome")
 
 
 static func _teaching_walk_line() -> String:
@@ -3239,24 +3232,24 @@ static func _teaching_walk_line() -> String:
 	var q := _banner_quest()
 	if str(q.get("status", "")) == Quest.STATUS_STORY:
 		if _menu_open():
-			return "▸ [R] Accept"
-		return "▸ [X] Arc"
+			return InputBindingRegistry.render("▸ [{key:accept}] Accept")
+		return InputBindingRegistry.render("▸ [{key:playthrough}] Arc")
 	if str(q.get("status", "")) == "ready":
 		return _claim_walk_line(q)
 	if _in_icon_submenu() or _menu_open():
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	var cross := _cross_to("Lanternfall")
 	if cross != "":
 		return cross
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-		return "▸ [0] Druid"
+		return InputBindingRegistry.render("▸ [{key:hat_druid}] Druid")
 	var want := _glyph_plot_key("🪔")
 	var focused := _focused_col()
 	var token := ";" if want == ";" else want.to_upper()
-	var want_col := PLOT_HOMEROW.find(token) if want != "" else -1
+	var want_col := InputBindingRegistry.get_plot_keys().find(token) if want != "" else -1
 	if want != "" and focused != want_col:
 		return "▸ [%s] the beacon" % token
-	return "▸ [E] Superpose"
+	return InputBindingRegistry.render("▸ [{key:action_e}] Superpose")
 
 
 static func _teaching_target() -> Dictionary:
@@ -3266,10 +3259,10 @@ static func _teaching_target() -> Dictionary:
 	var coast := "Lanternfall"
 	if str(q.get("status", "")) == Quest.STATUS_STORY:
 		if _menu_open():
-			return {"key": "R", "hat": druid, "biome": ""}
-		return {"key": "X", "hat": druid, "biome": ""}
+			return {"key": InputBindingRegistry.key_label("action_r"), "hat": druid, "biome": ""}
+		return {"key": InputBindingRegistry.key_label("playthrough"), "hat": druid, "biome": ""}
 	if str(q.get("status", "")) == "ready":
-		return {"key": "C", "hat": druid, "biome": coast}
+		return {"key": InputBindingRegistry.key_label("board"), "hat": druid, "biome": coast}
 	if _in_icon_submenu() or _menu_open():
 		return {"key": "", "hat": druid, "biome": coast}
 	var abm := _active_biome_manager()
@@ -3282,10 +3275,10 @@ static func _teaching_target() -> Dictionary:
 	var want := _glyph_plot_key("🪔")
 	var focused := _focused_col()
 	var token := ";" if want == ";" else want.to_upper()
-	var want_col := PLOT_HOMEROW.find(token) if want != "" else -1
+	var want_col := InputBindingRegistry.get_plot_keys().find(token) if want != "" else -1
 	if want != "" and focused != want_col:
 		return {"key": token, "hat": druid, "biome": coast}
-	return {"key": "E", "hat": druid, "biome": coast}
+	return {"key": InputBindingRegistry.key_label("action_e"), "hat": druid, "biome": coast}
 
 
 static func teaching_wrong_hat_refusal() -> String:
@@ -3300,8 +3293,8 @@ static func teaching_wrong_hat_refusal() -> String:
 	if str(ToolConfig.get_current_frame()) == ToolConfig.FRAME_DRUID:
 		return ""
 	var rest := _teaching_walk_line().replace("▸ ", "").strip_edges()
-	if rest == "" or rest == "ESC closes":
-		return "The Bridge Teaching holds the lamp — [0] Druid"
+	if rest == "" or rest == InputBindingRegistry.render("{key:close} closes"):
+		return InputBindingRegistry.render("The Bridge Teaching holds the lamp — [{key:hat_druid}] Druid")
 	return "The Bridge Teaching holds the lamp — %s" % rest
 
 
@@ -3343,23 +3336,23 @@ static func _cull_walk_line() -> String:
 		if not board.is_empty():
 			return _board_walk_line(board)
 		if _in_icon_submenu() or _menu_open():
-			return "▸ ESC closes"
+			return InputBindingRegistry.render("▸ {key:close} closes")
 		return "▸ slots full — keep Woodlot"
 	if _cull_confirm_pending():
 		if want == "":
-			return "▸ [F] confirms cull"
-		return "▸ [F] confirms cull %s" % want
+			return InputBindingRegistry.render("▸ [{key:action_f}] confirms cull")
+		return InputBindingRegistry.render("▸ [{key:action_f}] confirms cull %s" % want)
 	if _in_icon_submenu() or _menu_open():
-		return "▸ ESC closes"
+		return InputBindingRegistry.render("▸ {key:close} closes")
 	if want == "":
 		return "▸ slots full — no named cull"
 	var wearing := str(ToolConfig.get_current_frame())
 	if wearing != ToolConfig.FRAME_CAPTAIN:
-		return "▸ [7] Captain — cull %s" % want
+		return InputBindingRegistry.render("▸ [{key:hat_captain}] Captain — cull %s" % want)
 	var cross := _cross_to(want)
 	if cross != "":
 		return cross
-	return "▸ [Q] culls %s" % want
+	return InputBindingRegistry.render("▸ [{key:action_q}] culls %s" % want)
 
 
 static func chart_short_refusal() -> String:
@@ -3379,7 +3372,7 @@ static func chart_short_refusal() -> String:
 		return basket
 	var rest := _chart_supply_line().replace("▸ ", "").strip_edges()
 	var need := chart_need_words()
-	if rest == "" or rest == "ESC closes":
+	if rest == "" or rest == InputBindingRegistry.render("{key:close} closes"):
 		return need
 	return "%s — %s" % [need, rest]
 
@@ -3398,7 +3391,7 @@ static func basket_short_refusal() -> String:
 static func slots_full_refusal() -> String:
 	# Captain-R Chart / Add Biome when the spindle is full. Name the cull, not a dead [R].
 	var rest := _cull_walk_line().replace("▸ ", "").strip_edges()
-	if rest == "" or rest == "ESC closes":
+	if rest == "" or rest == InputBindingRegistry.render("{key:close} closes"):
 		return "Biome slots full"
 	return "slots full — %s" % rest
 
@@ -3414,8 +3407,8 @@ static func plant_full_refusal() -> String:
 	if _empty_plot_exists(_plant_ask_biome(q)):
 		return ""
 	var rest := _plant_walk_line().replace("▸ ", "").strip_edges()
-	if rest == "" or rest == "ESC closes":
-		return "ring full — [Q] unseats"
+	if rest == "" or rest == InputBindingRegistry.render("{key:close} closes"):
+		return InputBindingRegistry.render("ring full — [{key:action_q}] unseats")
 	return rest
 
 
@@ -3443,13 +3436,13 @@ static func _board_ask_biome(q: Dictionary) -> String:
 
 static func _claim_walk_line(q: Dictionary) -> String:
 	if not _menu_open():
-		return "▸ [C] then [R] Claim"
+		return InputBindingRegistry.render("▸ [{key:board}] then [{key:claim}] Claim")
 	var board = _quest_board()
 	if board != null and board.has_method("claim_walk_cue"):
 		var cue := str(board.claim_walk_cue(q)).strip_edges()
 		if cue != "":
 			return cue
-	return "▸ [U] then [R] Claim"
+	return InputBindingRegistry.render("▸ [{key:commitments}] then [{key:claim}] Claim")
 
 
 static func _board_walk_line(q: Dictionary) -> String:
@@ -3460,7 +3453,7 @@ static func _board_walk_line(q: Dictionary) -> String:
 		var abm := _active_biome_manager()
 		if abm != null and str(abm.get_active_biome()) != want:
 			if _menu_open():
-				return "▸ ESC closes"
+				return InputBindingRegistry.render("▸ {key:close} closes")
 			var slot := int(abm.get_slot_for_biome(want))
 			if slot >= 0:
 				var key := str(abm.get_slot_key(slot)).to_upper()
@@ -3474,38 +3467,35 @@ static func _board_walk_line(q: Dictionary) -> String:
 			# chip fails the stall. Unsigned Arc / waiting door is the mill.
 			if "Abandon" in short:
 				if _menu_open():
-					return "▸ ESC closes"
+					return InputBindingRegistry.render("▸ {key:close} closes")
 				var arc := _waiting_arc_line()
 				if arc != "":
 					return arc
 			else:
 				if _menu_open():
-					return "▸ ESC closes"
+					return InputBindingRegistry.render("▸ {key:close} closes")
 				return short
 	if not _menu_open():
-		return "▸ [C] opens the board"
+		return InputBindingRegistry.render("▸ [{key:board}] opens the board")
 	if board != null and board.has_method("board_walk_cue"):
 		var cue := str(board.board_walk_cue(q)).strip_edges()
 		if cue != "":
 			return cue
-	return "▸ Market [Y] takes a delivery"
+	return InputBindingRegistry.render("▸ Market [{key:market}] takes a delivery")
 
 
 static func _next_unmarked_plot_key() -> String:
-	var keys := "GHJKL;"
+	var keys := InputBindingRegistry.get_plot_keys()
 	var marked := {}
 	var inst = _instrument()
 	if inst != null and "checked_plots" in inst:
 		for pos in inst.checked_plots:
 			if pos is Vector2i:
 				marked[int(pos.x)] = true
-	for i in range(keys.length()):
+	for i in range(keys.size()):
 		if not marked.has(i):
-			var k := keys.substr(i, 1)
-			if k == ";":
-				return ";"
-			return k.to_upper()
-	return "G"
+			return keys[i]
+	return _col_key(0)
 
 
 static func _overlay_manager():
@@ -3698,7 +3688,7 @@ static func redirect_locked(what: String = "") -> void:
 	_last_redirect_ms = now
 	var obj := objective_text()
 	if obj == "":
-		obj = REDIRECT_FALLBACK
+		obj = InputBindingRegistry.render(REDIRECT_FALLBACK)
 	# Name WHAT is locked when the caller knows (playtest 2026-08-24: five
 	# straight reap refusals read as a BUG because "🔒 not yet" never said the
 	# reap itself was the story-gated thing with a road that unlocks it). And

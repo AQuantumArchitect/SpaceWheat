@@ -4,7 +4,7 @@ GUIDANCE_FROM_THE_SPEC.md). No Godot needed.
   * the guide block compiles into campaign_runtime.json unchanged
   * every walk step is a kind Core/Campaign/Guide.gd implements, and every
     kind Guide.gd implements is one the validator knows
-  * every hat key in the keymap is the key ToolConfig binds to that hat
+  * ToolConfig and the guide share the registry’s hat bindings
   * every Act 0 lesson and every main-campaign objective type has a walk
     (the legacy banner is only the fallback when a walk yields no step)
   * the voices read the resolver: the banner and spotlight ask Guide first,
@@ -46,13 +46,12 @@ def test_walk_steps_and_resolver_kinds_agree():
 
 
 def test_hat_keys_match_the_live_bindings():
-    hats = S.load()["guide"]["keymap"]["hats"]
-    tc = _src("Core/GameState/ToolConfig.gd")
-    consts = dict(re.findall(r'const (FRAME_[A-Z]+) := "([a-z]*)"', tc))
-    bound = {consts[c]: k for k, c in re.findall(r'"(\d)": (FRAME_[A-Z]+)', tc)}
-    assert bound, "ToolConfig's number-row table not found"
-    for hat, key in hats.items():
-        assert bound.get(hat) == key, "keymap says %s=[%s], ToolConfig binds %r" % (hat, key, bound.get(hat))
+    hats = S.load()["guide"]["keymap"]["hat_names"]
+    registry = _src("UI/Core/InputBindingRegistry.gd")
+    hat_bindings = registry.split("const HAT_KEY_TO_FRAME", 1)[1].split("}", 1)[0]
+    assert set(re.findall(r'"\d": "([a-z]+)"', hat_bindings)) == set(hats)
+    assert "InputBindingRegistry.HAT_KEY_TO_FRAME" in _src("Core/GameState/ToolConfig.gd")
+    assert 'InputBindingRegistry.key_label("hat_" + hat)' in GUIDE
 
 
 def test_main_campaign_and_act0_are_fully_walked():

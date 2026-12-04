@@ -33,7 +33,7 @@ sits with *you* — the per-axis agreement between your dominant mode and
 their live alignment, printed on every contract you inspect (*kin, warm,
 acquainted, distant, opposed*).
 
-Read yourself back anywhere: **M → Eigenstate** shows the purity band, the
+Read yourself back anywhere: **{key:map} → Eigenstate** shows the purity band, the
 axes you are becoming, and who holds you; factions rank themselves by overlap
 with your principal state on the same card. Some doors in the story open only
 for a resolved soul — the island eventually stops asking questions of anyone

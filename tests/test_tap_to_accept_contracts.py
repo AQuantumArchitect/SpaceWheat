@@ -59,5 +59,5 @@ def test_arc_taps_and_keys_never_accept():
 
 
 def test_hint_copy_names_details_then_r():
-    assert "for details, [R] Accept" in QB.read_text(encoding="utf-8")
+    assert "for details, [{key:accept}] Accept" in QB.read_text(encoding="utf-8")
     assert "again to accept" not in CO.read_text(encoding="utf-8")

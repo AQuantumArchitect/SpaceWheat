@@ -4,6 +4,7 @@ Playtest 2026-09-09: squeeze then re-inflate. These pins are the compiler
 for the cut that should stop that cycle.
 """
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +20,10 @@ HANDOVER = ROOT / "Core" / "Quests" / "data" / "story_flags.json"
 
 def src(p: Path) -> str:
     return p.read_text(encoding="utf-8")
+
+
+def hint_lead(hint: str) -> str:
+    return re.split(r"(?<=[.;:!?])\s", hint, maxsplit=1)[0]
 
 
 def test_lane_auto_accepts_all_tutorial_including_the_mill():
@@ -94,7 +99,7 @@ def test_act0_hints_are_the_ask_not_a_keymap():
         assert "gold banner" not in hint
         assert "Ace hat" not in hint
         assert "number row" not in hint
-        assert len(hint) <= 70
+        assert len(hint_lead(hint)) <= 70
 
 
 def test_handover_does_not_send_you_through_the_banner():
@@ -102,18 +107,18 @@ def test_handover_does_not_send_you_through_the_banner():
     wheel = next(f for f in flags if f.get("id") == "arc_handover")
     hint = str(wheel.get("arc_quest", {}).get("hint", ""))
     assert "gold banner" not in hint
-    assert "Arc" in hint
-    assert len(hint) <= 70
+    assert "Arc [{key:arc}]" in hint and "Accept [{key:accept}]" in hint
+    assert len(hint_lead(hint)) <= 70
 
 
 def test_unpayable_fill_does_not_mill_abandon():
     """have*2 < need is a chip, not gold. Unsigned Arc outranks Abandon."""
     board = src(BOARD)
     short = board.split("func fill_shortfall_cue")[1].split("\nfunc ")[0]
-    assert "[Q] Abandon" in short
+    assert "[{key:action_q}] Abandon" in short
     cue = board.split("func _held_walk_cue")[1].split("\nfunc ")[0]
-    assert "ESC closes — stall" in cue
-    assert 'return "▸ [%s] then [Q] Abandon"' not in cue
+    assert "{key:close} closes — stall" in cue
+    assert 'return "▸ [%s] then [{key:action_q}] Abandon"' not in cue
     walk = src(PROG).split("static func _board_walk_line")[1].split("static func ")[0]
     assert "Abandon" in walk
     assert "_waiting_arc_line" in walk
@@ -162,8 +167,8 @@ def test_ready_claim_outranks_leftover_arc_accept():
     assert obj.index("_is_discover_ask") < obj.index("_is_coast_field_ask")
     assert "_standing_wet_country_line" in obj
     coast = src(PROG).split("static func _coast_field_walk_line")[1].split("static func ")[0]
-    assert "[0] Druid" in coast
-    assert "[E] Superpose" in coast
+    assert "[{key:hat_druid}] Druid" in coast
+    assert "[{key:action_e}] Superpose" in coast
     assert "Never cull Woodlot" in obj or "keep Woodlot" in src(PROG)
     cull = src(PROG).split("static func _cull_walk_line")[1].split("static func ")[0]
     assert 'want == "Woodlot"' in cull
@@ -196,10 +201,10 @@ def test_ready_claim_outranks_leftover_arc_accept():
     fade = src(PROG).split("static func _wait_for_fade_line")[1].split("static func ")[0]
     fade_walk = src(PROG).split("static func _fade_walk_line")[1].split("static func ")[0]
     wet = src(PROG).split("static func _wet_workpiece_key")[1].split("static func ")[0]
-    assert "[0] Druid" in coast
-    assert "[E] Superpose" in coast
+    assert "[{key:hat_druid}] Druid" in coast
+    assert "[{key:action_e}] Superpose" in coast
     assert "H²=I" in coast
-    assert "[F] Fast-Fwd" in coast
+    assert "[{key:action_f}] Fast-Fwd" in coast
     assert "ShrineOfAshes" in coast
     assert "the_basin" in coast
     assert "STATUS_STORY" in coast
@@ -221,7 +226,7 @@ def test_ready_claim_outranks_leftover_arc_accept():
     assert "current_biome" in coast
     assert "the urn" in coast
     assert "_bloch_known" in coast
-    assert coast.index("[E] Superpose") < coast.index("the urn fills")
+    assert coast.index("[{key:action_e}] Superpose") < coast.index("the urn fills")
     keep_ff = src(PROG).split("static func ace_f_keeps_fast_fwd")[1].split("static func ")[0]
     assert "the_basin" in keep_ff
     assert "ShrineOfAshes" in keep_ff
@@ -257,10 +262,10 @@ def test_ready_claim_outranks_leftover_arc_accept():
     assert "keys[1]" in grind
     assert "accept_row_key(blob)" in grind
     assert "Fast-Fwd" in fade
-    assert "[8] Ace" in fade
+    assert "[{key:hat_ace}] Ace" in fade
     assert "STATUS_STORY" in fade_walk
-    assert fade_walk.index("STATUS_STORY") < fade_walk.index("ESC closes")
-    assert fade_walk.index("_named_atom_plant_line") < fade_walk.index("ESC closes")
+    assert fade_walk.index("STATUS_STORY") < fade_walk.index("{key:close} closes")
+    assert fade_walk.index("_named_atom_plant_line") < fade_walk.index("{key:close} closes")
     assert "_wet_workpiece_key" in fade_walk
     assert "_fade_has_drunk" in fade_walk
     assert "_berry_walk_line" in fade_walk
@@ -288,8 +293,8 @@ def test_ready_claim_outranks_leftover_arc_accept():
     assert "func _spark_walk_line" in src(PROG)
     assert "func _is_spark_ask" in src(PROG)
     spark_walk = src(PROG).split("static func _spark_walk_line")[1].split("static func ")[0]
-    assert "[4] Spark" in spark_walk
-    assert "[R] jolt north" in spark_walk
+    assert "[{key:hat_spark}] Spark" in spark_walk
+    assert "[{key:action_r}] jolt north" in spark_walk
     assert "current_plot_idx" in spark_walk
     assert "_plot_bound" not in spark_walk
     obj_fn = src(PROG).split("static func objective_text")[1].split("static func waiting_arc_offer")[0]
@@ -404,8 +409,8 @@ def test_ready_claim_outranks_leftover_arc_accept():
     grind = src(ROOT / "🍄" / "🧪" / "hive" / "grind_follow.py")
     assert "fast-fwd" in grind
     named = src(PROG).split("static func _named_atom_plant_line")[1].split("static func ")[0]
-    assert "[F] Track" not in named
-    assert "[R] plant" in named
+    assert "[{key:track}] Track" not in named
+    assert "[{key:plant}] plant" in named
     assert "_blank_plant_key" in named
     assert "_live_plot_key" in named
 
@@ -416,9 +421,11 @@ def test_mill_apprentice_names_the_board_key():
     flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
     mill = next(f for f in flags if f.get("id") == "village_stirs")
     hint = str(mill.get("arc_quest", {}).get("hint", ""))
-    assert "[C]" in hint
-    assert "[Y]" in hint
-    assert len(hint) <= 70
+    assert "[{key:board}]" in hint
+    assert "[{key:market}]" in hint
+    assert "[{key:deliver}]" in hint and "[{key:commitments}]" in hint
+    assert "[{key:accept}]" not in hint
+    assert len(hint_lead(hint)) <= 70
     prog = src(PROG)
     assert "func _is_board_ask" in prog
     assert "standing_gte" in prog.split("func _is_board_ask")[1].split("func ")[0]
@@ -429,7 +436,7 @@ def test_mill_apprentice_names_the_board_key():
     assert "_live_board_faction" in src(BOARD)
     assert "func propose_faction_offers" in src(ROOT / "Core" / "Markets" / "MarketLattice.gd")
     assert "func fill_shortfall_cue" in src(BOARD)
-    assert "[Q] Abandon" in src(BOARD)
+    assert "[{key:action_q}] Abandon" in src(BOARD)
     assert "func _claim_walk_line" in src(PROG)
     assert "func claim_walk_cue" in src(BOARD)
     assert "_offer_is_keepable" in src(BOARD)
@@ -441,12 +448,12 @@ def test_mill_apprentice_names_the_board_key():
     market = board.split("func _market_rows")[1].split("\nfunc ")[0]
     # Accepted contracts live on Commitments only; the Market ring is offers.
     assert '"held"' not in market
-    assert "[E] Refresh" in board
+    assert "[{key:refresh}] Refresh" in board
     cue = board.split("func board_walk_cue")[1].split("\nfunc ")[0]
     assert "_held_walk_cue" in cue
     held_cue = board.split("func _held_walk_cue")[1].split("\nfunc ")[0]
     assert "_selected_index" in held_cue
-    assert 'return "▸ [R] %s"' in held_cue
+    assert 'return InputBindingRegistry.render("▸ [{key:action_r}] %s"' in held_cue
 
 
 def test_commerce_walk_names_the_market_key():
@@ -475,18 +482,18 @@ def test_commerce_walk_names_the_market_key():
     mill = next(f for f in flags if f.get("id") == "mill_wakes")
     aq = mill.get("arc_quest", {})
     hint = str(aq.get("hint", ""))
-    assert "[C]" in hint
-    assert "[Y]" in hint
+    assert "[{key:board}]" not in hint
+    assert "[{key:market}]" not in hint
     assert "⚙" in hint
-    assert "[5]" not in hint
-    assert "[R]" not in hint
+    assert "[{key:hat_icon}]" not in hint
+    assert "[{key:strike}]" in hint
     # mill_wakes' ONE objective includes 💨 in the Village (it always did,
     # silently, as a flag predicate) — the hint names the plant honestly.
     assert "💨" in hint
-    assert len(hint) <= 70
+    assert len(hint_lead(hint)) <= 70
     assert "Millwright" in str(aq.get("faction", ""))
     walk = prog.split("func _board_walk_line")[1].split("\nstatic func ")[0]
-    assert "Market [Y]" in walk
+    assert "Market [{key:market}]" in walk
 
 
 def test_chart_short_names_the_village_walk():
@@ -521,10 +528,10 @@ def test_chart_short_names_the_village_walk():
     # the trade/cull choreography lives in the banner walk, not the hint.
     assert "Village" in hint
     assert "📜" in hint
-    assert "[7]" in hint
-    assert "[R] Chart Lanternfall" in hint
+    assert "[{key:hat_captain}]" in hint
+    assert "Chart [{key:chart}] Lanternfall" in hint
     assert "F reads" not in hint
-    assert len(hint) <= 70
+    assert len(hint_lead(hint)) <= 70
 
 
 def test_basket_short_walks_the_village_trade_not_a_plot():
@@ -555,7 +562,7 @@ def test_basket_short_walks_the_village_trade_not_a_plot():
     assert "CampaignRuntime.low_water" in sup_short
     walk = prog.split("static func _supply_walk_line(")[1].split("\nstatic func ")[0]
     assert "supply_walk_cue" in walk
-    assert "[C] opens the board" in walk
+    assert "[{key:board}] opens the board" in walk
     assert "_cross_to(biome)" in walk
     # Gather walks restock BEFORE the last basket: sprout and chart both.
     sprout = prog.split("static func _sprout_gather_line()")[1].split("\nstatic func ")[0]
@@ -571,8 +578,8 @@ def test_basket_short_walks_the_village_trade_not_a_plot():
     # The board answers the walk with one next key.
     board = src(BOARD)
     cue = board.split("func supply_walk_cue(")[1].split("\nfunc _market_rows")[0]
-    assert "Market [Y]" in cue
-    assert "[R] %s" in cue
+    assert "Market [{key:market}]" in cue
+    assert "[{key:action_r}] %s" in cue
     # Refusals: strict (a low wallet is not why Strike failed).
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     block = qii.split("func _block_reason_for_player")[1].split("func _tracked_elsewhere_hint")[0]
@@ -595,10 +602,10 @@ def test_basket_short_walks_the_village_trade_not_a_plot():
     # Captain Chart hint: 📜 source + chart key (the 🧺 walk is the banner's).
     assert "Village" in hint
     assert "📜" in hint
-    assert "[7]" in hint
-    assert "[R] Chart Lanternfall" in hint
+    assert "[{key:hat_captain}]" in hint
+    assert "Chart [{key:chart}] Lanternfall" in hint
     assert "F reads" not in hint
-    assert len(hint) <= 70
+    assert len(hint_lead(hint)) <= 70
 
 
 def test_unreadable_wallet_fails_toward_village_basket():
@@ -653,7 +660,7 @@ def test_after_strike_names_q_not_explore():
     probe = src(ROOT / "Core" / "Actions" / "ProbeActions.gd")
     explore = probe.split("static func action_explore")[1].split("static func _first_unbound_register")[0]
     assert "get_measured_terminal_for_register" in explore
-    assert "Already measured — Q harvests it." in explore
+    assert "Already measured — {key:gather} harvests it." in explore
     can = src(ROOT / "Core" / "GameMechanics" / "Terminal.gd")
     expl = can.split("func can_explore()")[1].split("\nfunc ")[0]
     assert "is_measured" in expl
@@ -661,7 +668,7 @@ def test_after_strike_names_q_not_explore():
     ctx = qii.split("func build_chip_context()")[1].split("\nfunc ")[0]
     assert "is_measured" in ctx
     block = qii.split("func _block_reason_for_player")[1].split("func _tracked_elsewhere_hint")[0]
-    assert "Already measured — Q harvests it." in block
+    assert "Already measured — {key:gather} harvests it." in block
 
 
 def test_lantern_teaching_names_one_next_key():
@@ -681,19 +688,19 @@ def test_lantern_teaching_names_one_next_key():
     assert "🪔" in ask
     assert "biome_evolving" not in ask
     walk = prog.split("static func _teaching_walk_line()")[1].split("\nstatic func ")[0]
-    assert "[X] Arc" in walk
-    assert "[R] Accept" in walk
+    assert "[{key:playthrough}] Arc" in walk
+    assert "[{key:accept}] Accept" in walk
     assert "_cross_to" in walk
     assert "Lanternfall" in walk
-    assert "[0] Druid" in walk
-    assert "[E] Superpose" in walk
+    assert "[{key:hat_druid}] Druid" in walk
+    assert "[{key:action_e}] Superpose" in walk
     assert "_claim_walk_line" in walk
     assert "ask_line" not in walk
     target = prog.split("static func _teaching_target()")[1].split("\nstatic func ")[0]
-    assert '"X"' in target
+    assert 'key_label("playthrough")' in target
     assert '"0"' in target or "druid" in target
-    assert '"E"' in target
-    assert '"C"' in target
+    assert 'key_label("action_e")' in target
+    assert 'key_label("board")' in target
     assert "Lanternfall" in target
     text_fn = prog.split("static func objective_text()")[1].split("static func ")[0]
     assert "_is_teaching_ask(best)" in text_fn
@@ -711,22 +718,22 @@ def test_lantern_teaching_names_one_next_key():
     assert "teaching_wrong_hat_refusal" in tracked
     assert "return teach" in tracked
     rest = tracked.split("return teach", 1)[1]
-    assert "Icon hat (5)" in rest
+    assert "Icon hat ({key:hat_icon})" in rest
     chips = src(ROOT / "Core" / "UI" / "IconChipResolvers.gd")
     resolve = chips.split("static func resolve_r")[1].split("\nstatic func ")[0]
     assert "teaching_wrong_hat_refusal" in resolve
-    assert "[0] Druid" in resolve
+    assert "[{key:hat_druid}] Druid" in resolve
     flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
     teach = next(f for f in flags if f.get("id") == "lantern_teaching")
     hint = str(teach.get("arc_quest", {}).get("hint", ""))
     assert "Lanternfall" in hint
-    assert "[0]" in hint
-    assert "[E]" in hint
+    assert "[{key:hat_druid}]" in hint
+    assert "[{key:superpose}]" in hint
     assert "🪔" in hint
-    assert "[C]" in hint
-    assert "[X]" in hint
+    assert "[{key:board}]" not in hint
+    assert "[{key:playthrough}]" not in hint
     assert "Druid" in hint
-    assert len(hint) <= 70
+    assert len(hint_lead(hint)) <= 70
     assert "Icon hat (5)" not in hint
     assert "holds a reference" not in hint
     assert "Track first" not in hint
@@ -743,18 +750,18 @@ def test_lantern_wakes_names_unseat_then_plant():
     assert "func plant_full_refusal" in prog
     walk = prog.split("static func _plant_walk_line()")[1].split("\nstatic func ")[0]
     assert "_empty_plot_exists" in walk
-    assert "[Q] unseats" in walk
+    assert "[{key:action_q}] unseats" in walk
     assert "_cross_to" in walk
     target = prog.split("static func objective_target()")[1].split("static func ")[0]
     assert "_empty_plot_exists" in target
-    assert '"Q"' in target
+    assert 'key_label("action_q")' in target
     assert "_plant_ask_biome" in target
     detail = prog.split("static func objective_detail()")[1].split("static func ")[0]
     assert "_empty_plot_exists" in detail
     chips = src(ROOT / "Core" / "UI" / "IconChipResolvers.gd")
     resolve = chips.split("static func resolve_r")[1].split("\nstatic func ")[0]
     assert "plant_full_refusal" in resolve
-    assert "[Q] unseats" in resolve
+    assert "[{key:action_q}] unseats" in resolve
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     assert "plant_full_refusal" in qii
     proj = src(ROOT / "Core" / "Quests" / "QuestStateProjectionService.gd")
@@ -775,12 +782,13 @@ def test_lantern_wakes_names_unseat_then_plant():
     assert any(p.get("type") == "gate_sequence_contains" and p.get("gate") == "inject_icon"
                and p.get("biome") == "Lanternfall" for p in sp)
     hint = str(aq.get("hint", ""))
-    assert "[5]" in hint
-    assert "[R]" in hint
-    assert "[Q]" in hint
+    assert "[{key:hat_icon}]" in hint
+    assert "[{key:plant}]" in hint
+    assert "Trim [{key:action_q}]" in hint
+    assert "Confirm [{key:action_f}]" in hint
     assert "Lanternfall" in hint
-    assert "unseat" in hint.lower()
-    assert len(hint) <= 70
+    assert "if the ring is full" in hint.lower()
+    assert len(hint_lead(hint)) <= 70
     assert "Icon hat (5)" not in hint
     assert "Track first" not in hint
     assert "Middle Cannot Hold" not in hint
@@ -814,9 +822,9 @@ def test_eagle_overhead_track_keeps_sticky_focus():
         for p in sp
     )
     walk = prog.split("static func _berry_walk_line")[1].split("static func ")[0]
-    assert "[F] Track" in walk
-    assert "[R] Incorporate" in walk
-    assert "[F] Fast-Fwd" in walk
+    assert "[{key:track}] Track" in walk
+    assert "[{key:incorporate}] Incorporate" in walk
+    assert "[{key:action_f}] Fast-Fwd" in walk
     assert "wait — loop ripens" not in walk
     assert walk.index("_berry_tracking() and not _berry_ripe()") < walk.index(
         "FRAME_ICON"
@@ -856,8 +864,8 @@ def test_braid_order_operator_after_hadamard_names_cnot():
     (E in Gate), not Bell-on-Q. Do not mill leftover."""
     shell = src(ROOT / "UI" / "PlayerShell.gd")
     hat_anchor = shell.split(
-        "if kc in [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_N, KEY_M]:"
-    )[1].split("elif kc in [KEY_T")[0]
+        "if not MenuRegistry.get_menu_for_keycode(kc).is_empty():"
+    )[1].split("elif InputBindingRegistry.biome_index_for_keycode")[0]
     assert "instrument_input.set_cursor_layer(1" not in hat_anchor
     assert "elif kc in [KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]:" not in shell
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
@@ -881,10 +889,10 @@ def test_braid_order_operator_after_hadamard_names_cnot():
     assert "_is_braid_ask(best)" in target
     assert "_braid_target()" in target
     walk = prog.split("func _braid_walk_line")[1].split("\nstatic func ")[0]
-    assert "[E] CNOT" in walk
-    assert "[R] Gate" in walk
+    assert "[{key:action_e}] CNOT" in walk
+    assert "[{key:action_r}] Gate" in walk
     assert "] Operator" in walk
-    assert "[Q] Bell" not in walk
+    assert "[{key:action_q}] Bell" not in walk
     flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
     braid = next(f for f in flags if f.get("id") == "braid_order")
     aq = braid.get("arc_quest") or {}
@@ -908,18 +916,18 @@ def test_slots_full_names_cull_target_and_q():
     assert "_slots_full" in disc
     assert "_cull_walk_line" in disc
     cull = prog.split("func _cull_walk_line")[1].split("\nstatic func ")[0]
-    assert "[Q] culls" in cull
-    assert "[F] confirms cull" in cull
+    assert "[{key:action_q}] culls" in cull
+    assert "[{key:action_f}] confirms cull" in cull
     assert "_cull_confirm_pending" in cull
-    assert "[7] Captain" in cull
-    assert "[R] Add Biome" not in cull
+    assert "[{key:hat_captain}] Captain" in cull
+    assert "[{key:chart}] Add Biome" not in cull
     assert "_waiting_arc_line" in cull
     assert 'want == "Woodlot"' in cull
     assert "keep Woodlot" in cull
     assert 'return "▸ [C] Contracts"' not in cull
     target = prog.split("static func objective_target()")[1].split("static func ")[0]
     assert "_slots_full()" in target
-    assert '"Q"' in target
+    assert 'key_label("action_q")' in target
     farm = src(ROOT / "Core" / "Farm.gd")
     assert "func named_cull_target()" in farm
     assert "func _cull_gate_for(" in farm
@@ -933,10 +941,10 @@ def test_slots_full_names_cull_target_and_q():
     lantern = next(f for f in flags if f.get("id") == "lantern_door")
     hint = str(lantern.get("arc_quest", {}).get("hint", ""))
     # Captain Chart hint names [7] then [R] Chart; the cull is the banner's.
-    assert "[7]" in hint
-    assert "[R] Chart" in hint
+    assert "[{key:hat_captain}]" in hint
+    assert "Chart [{key:chart}]" in hint
     assert "F reads" not in hint
-    assert len(hint) <= 70
+    assert len(hint_lead(hint)) <= 70
 
 
 def test_paid_eagles_name_lanternfall_and_the_chart_key():
@@ -950,9 +958,9 @@ def test_paid_eagles_name_lanternfall_and_the_chart_key():
     disc = prog.split("static func _discover_walk_line()")[1].split("\nstatic func ")[0]
     assert "_named_discover_target" in disc
     assert "_chart_target_biome()" in disc
-    assert "[7] Captain, then [R] Chart %s" in disc
-    assert "[R] Chart %s" in disc
-    assert "[R] Add Biome —" in disc  # no open door: random draw
+    assert "[{key:hat_captain}] Captain, then [{key:chart}] Chart %s" in disc
+    assert "[{key:chart}] Chart %s" in disc
+    assert "[{key:chart}] Add Biome —" in disc  # no open door: random draw
     named = prog.split("static func _named_discover_target()")[1].split("\nstatic func ")[0]
     assert "biome_evolving" in named
     assert "biome_state_gte" in named
@@ -963,7 +971,7 @@ def test_paid_eagles_name_lanternfall_and_the_chart_key():
     target = prog.split("static func objective_target()")[1].split("static func ")[0]
     paid = target.split("if _slots_full():")[1]
     assert "_named_discover_target()" in paid
-    assert '"R"' in paid
+    assert 'key_label("action_r")' in paid
     forecast = src(ROOT / "Core" / "Gameplay" / "BiomeDiscoveryForecastService.gd")
     assert "LIVE_DISCOVER_BOOST" in forecast
     assert "arc_quest" in forecast.split("static func _biomes_under_pressure")[1].split("static func _biome_alignment")[0]
@@ -984,10 +992,10 @@ def test_paid_eagles_name_lanternfall_and_the_chart_key():
     assert "Lanternfall" in hint
     assert "Village" in hint
     assert "📜" in hint
-    assert "[7]" in hint
-    assert "[R] Chart Lanternfall" in hint
+    assert "[{key:hat_captain}]" in hint
+    assert "Chart [{key:chart}] Lanternfall" in hint
     assert "F reads" not in hint
-    assert len(hint) <= 70
+    assert len(hint_lead(hint)) <= 70
 
 
 def test_berry_walk_names_one_first_breath_key():
@@ -998,12 +1006,12 @@ def test_berry_walk_names_one_first_breath_key():
     assert "func _berry_walk_line" in prog
     assert "func _unsigned_berry_offer" in prog
     berry = prog.split("func _berry_walk_line")[1].split("\nstatic func ")[0]
-    assert "[5]" in berry
-    assert "[F] Track" in berry
-    assert "[R] Incorporate" in berry
-    assert "[G]" in berry
+    assert "[{key:hat_icon}]" in berry
+    assert "[{key:track}] Track" in berry
+    assert "[{key:incorporate}] Incorporate" in berry
+    assert "[{key:plot_0}]" in berry
     assert "wait" in berry
-    assert "[F] Fast-Fwd" in berry
+    assert "[{key:action_f}] Fast-Fwd" in berry
     assert "wait — loop ripens" not in berry
     assert "⏩" not in berry
     assert "[=]" not in berry
@@ -1018,11 +1026,11 @@ def test_berry_walk_names_one_first_breath_key():
     flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
     breath = next(f for f in flags if f.get("id") == "first_breath")
     hint = str(breath.get("arc_quest", {}).get("hint", ""))
-    assert "[5]" in hint
-    assert "[F]" in hint
-    assert "[R]" in hint
+    assert "[{key:hat_icon}]" in hint
+    assert "[{key:track}]" in hint
+    assert "[{key:incorporate}]" in hint
     assert "90" in hint
-    assert len(hint) <= 70
+    assert len(hint_lead(hint)) <= 70
     assert "⏩" not in hint
 
 
@@ -1033,14 +1041,14 @@ def test_plant_walk_names_the_icon_hat_key():
     assert "func _is_plant_ask" in prog
     assert "func _plant_walk_line" in prog
     plant = prog.split("func _plant_walk_line")[1].split("\nstatic func ")[0]
-    assert "[5]" in plant
-    assert "[R]" in plant
+    assert "[{key:hat_icon}]" in plant
+    assert "[{key:plant}]" in plant
     assert "_empty_plot_key" in prog
     assert "_sprout_gather_line" in prog
     assert "StarterForest" in prog
     assert "never call that a" in prog or "🐺" in prog
-    assert "[8] Ace" in prog
-    assert "[Q] gather" in prog
+    assert "[{key:hat_ace}] Ace" in prog
+    assert "[{key:gather}] gather" in prog
     assert "_sprout_short" in prog
     assert "ace_f_would_explore" in prog
     assert "_plot_bound" in prog
@@ -1066,7 +1074,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "_is_plant_ask(best)" in home
     gather = prog.split("static func _sprout_gather_line()")[1].split("\nstatic func ")[0]
     assert "_measured_glyph" in gather
-    assert '[Q] take %s' in gather
+    assert '[{key:gather}] take %s' in gather
     chip = src(ROOT / "UI" / "Widgets" / "ContractChip.gd")
     assert "Board does not plant" in chip
     assert "func _row_is_plant" in chip
@@ -1079,10 +1087,10 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     hint = str(voices.get("arc_quest", {}).get("hint", ""))
     assert "Forest" in hint
     assert "🌱" in hint
-    assert "[5]" in hint
-    assert "[R]" in hint
+    assert "[{key:hat_icon}]" in hint
+    assert "[{key:plant}]" in hint
     assert "GHJKL" not in hint
-    assert len(hint) <= 70
+    assert len(hint_lead(hint)) <= 70
     gloss = src(ROOT / "Core" / "Quests" / "PredicateGloss.gd")
     assert "need 🌱×5 from Forest" in gloss
     assert '"plant": "icon"' in gloss
@@ -1094,7 +1102,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "Ace Rabi is also named" in inject
     gather = prog.split("static func _sprout_gather_line()")[1].split("\nstatic func ")[0]
     assert "ace_f_would_explore()" in gather
-    assert "[0] Druid" in gather
+    assert "[{key:hat_druid}] Druid" in gather
     assert "_already_superposed" in gather
     assert "FRAME_DRUID" in gather
     plant_ask = prog.split("static func _is_plant_ask")[1].split("\nstatic func ")[0]
@@ -1102,37 +1110,38 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "func _is_discover_ask" in prog
     assert "func _discover_walk_line" in prog
     assert "func _chart_supply_line" in prog
-    assert "[7] Captain" in prog
+    assert "[{key:hat_captain}] Captain" in prog
     disc = prog.split("static func _discover_walk_line()")[1].split("\nstatic func ")[0]
     assert "_chart_short" in disc
-    assert "[R] Add Biome" in disc
+    assert "[{key:chart}] Add Biome" in disc
     wood = next(f for f in flags if f.get("id") == "woodlot_door")
     whint = str(wood.get("arc_quest", {}).get("hint", ""))
     assert "📜" in whint
     assert "Village" in whint
-    assert "[7]" in whint
-    assert "[R]" in whint
+    assert "[{key:hat_captain}]" in whint
+    assert "[{key:chart}]" in whint
     assert "F reads" not in whint
-    assert len(whint) <= 70
+    assert len(hint_lead(whint)) <= 70
     contact = next(f for f in flags if f.get("id") == "woodlot_contact")
     chint = str(contact.get("arc_quest", {}).get("hint", ""))
-    assert "[C]" in chint and "[Y]" in chint
-    assert len(chint) <= 70
+    assert "[{key:board}]" in chint and "[{key:market}]" in chint
+    assert len(hint_lead(chint)) <= 70
     teach = next(f for f in flags if f.get("id") == "lumber_flows")
     thint = str(teach.get("arc_quest", {}).get("hint", ""))
-    assert "[C]" in thint and "[Y]" in thint
-    assert "[X]" in thint
-    assert len(thint) <= 70
+    assert "[{key:board}]" in thint and "[{key:market}]" in thint
+    assert "[{key:playthrough}]" not in thint
+    assert len(hint_lead(thint)) <= 70
     obj = prog.split("static func objective_text()")[1].split("static func ")[0]
     assert "if _is_plant_ask(best):" in obj
     assert "return _plant_walk_line()" in obj
     shell = src(ROOT / "UI" / "PlayerShell.gd")
-    peek = shell.split("if event.keycode == KEY_E:")[1].split("elif event.keycode == KEY_F:")[0]
+    peek = shell.split('if event.keycode == InputBindingRegistry.get_action_keycode("E"):')[1].split(
+        'elif event.keycode == InputBindingRegistry.get_action_keycode("F"):')[0]
     assert "hat_e_is_verb" in peek
     assert "not hat_e_is_verb" in peek
     gather = prog.split("static func _sprout_gather_line()")[1].split("\nstatic func ")[0]
     assert "_sim_paused" in gather
-    assert "[F] Play" in gather
+    assert "[{key:action_f}] Play" in gather
 
 
 def test_arc_row_never_accepts_it_shunts_to_the_puzzle():

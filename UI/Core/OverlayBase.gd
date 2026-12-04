@@ -270,20 +270,20 @@ func handle_input(event: InputEvent) -> bool:
 		if _action_key_declared_live("Q"):
 			_on_action_q()
 		else:
-			RefusalVoice.note("nothing on Q here")
+			RefusalVoice.note("nothing on {key:action_q} here")
 		return true
 	if keycode == InputBindingRegistry.get_action_keycode("E"):
 		if _action_key_declared_live("E"):
 			_on_action_e()
 			_maybe_show_inspect_toast()
 		else:
-			RefusalVoice.note("nothing on E here")
+			RefusalVoice.note("nothing on {key:action_e} here")
 		return true
 	if keycode == InputBindingRegistry.get_action_keycode("R"):
 		if _action_key_declared_live("R"):
 			_on_action_r()
 		else:
-			RefusalVoice.note("nothing on R here")
+			RefusalVoice.note("nothing on {key:action_r} here")
 		return true
 	if keycode == InputBindingRegistry.get_action_keycode("F"):
 		if _action_key_declared_live("F"):

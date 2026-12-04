@@ -83,7 +83,7 @@ func _rebuild_buttons() -> void:
 			"text": "⏪",
 			"icon_path": "",
 			"enabled": true,
-			"tooltip": "Slow this biome's clock [−] — loops ripen slower; the "
+			"tooltip": "Slow this biome's clock [{key:clock_slower}] — loops ripen slower; the "
 					+ "physics is unchanged, only how fast you watch it.",
 		},
 		{
@@ -91,9 +91,9 @@ func _rebuild_buttons() -> void:
 			"text": "▶" if _paused else "⏸",
 			"icon_path": "",
 			"enabled": true,
-			"tooltip": ("Let time run again [F] — the world is frozen."
+			"tooltip": ("Let time run again [{key:action_f}] — the world is frozen."
 					if _paused else
-					"Freeze time [E] — look as long as you like; nothing ripens "
+					"Freeze time [{key:action_e}] — look as long as you like; nothing ripens "
 					+ "and nothing decays while it holds."),
 		},
 		{
@@ -101,10 +101,12 @@ func _rebuild_buttons() -> void:
 			"text": "⏩",
 			"icon_path": "",
 			"enabled": true,
-			"tooltip": "Speed this biome's clock [=] up to ×32 — loops ripen "
+			"tooltip": "Speed this biome's clock [{key:clock_faster}] up to ×32 — loops ripen "
 					+ "faster. Berry-tracking needs real time; this is the dial.",
 		},
 	]
+	for spec in specs:
+		spec["tooltip"] = InputBindingRegistry.render(str(spec["tooltip"]))
 	build_buttons(specs)
 	# Distinct names, for the same reason ModeSelectionRow carries its own
 	# prefix: every SelectionButtonRow names its containers SelectBtn_N, so an

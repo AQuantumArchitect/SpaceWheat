@@ -234,7 +234,7 @@ func build_subspace_view() -> Control:
 	label.add_theme_color_override("font_color", COLOR_HEADER)
 	container.add_child(label)
 	var sub := Label.new()
-	sub.text = "WASD to focus a register"
+	sub.text = InputBindingRegistry.render("{key:ring_nav} to focus a register")
 	sub.add_theme_font_size_override("font_size", 10)
 	sub.add_theme_color_override("font_color", COLOR_MUTED)
 	container.add_child(sub)
@@ -399,10 +399,10 @@ func describe_selection(frame_id: String) -> String:
 
 func _describe_eigen_cell() -> String:
 	if not quantum_computer or register_data.is_empty():
-		return "WASD to select a cell"
+		return InputBindingRegistry.render("{key:ring_nav} to select a cell")
 	var nq: int = quantum_computer.register_map.num_qubits
 	if nq == 0 or selected_index < 0 or selected_index >= nq * nq:
-		return "WASD to select a cell"
+		return InputBindingRegistry.render("{key:ring_nav} to select a cell")
 	var row: int = int(float(selected_index) / float(nq))
 	var col: int = selected_index % nq
 	var rm = quantum_computer.register_map
@@ -440,7 +440,7 @@ func _describe_eigen_cell() -> String:
 
 func _describe_register() -> String:
 	if selected_index < 0 or selected_index >= register_data.size():
-		return "WASD to select a register, E for details"
+		return InputBindingRegistry.render("{key:ring_nav} to select a register, {key:action_e} for details")
 	var reg: Dictionary = register_data[selected_index]
 	var prob: float = reg.get("probability", -1.0)
 	return "Register %d: %s | P=%s | Coherence=%.3f" % [

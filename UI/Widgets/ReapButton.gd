@@ -4,7 +4,7 @@ extends Control
 ## Season button — the top-bar face of Reap.
 ##
 ## Reap is not a QERF verb. This chip is the pointer door; the keyboard
-## twin is VerbGrammar.REAP_CHORD (Ctrl+Shift+Space), written under the
+## twin is VerbGrammar.reap_chord(), written under the
 ## label. Authority lives on QuantumInstrumentInput.request_reap.
 
 const VerbGrammar = preload("res://UI/Core/VerbGrammar.gd")
@@ -124,7 +124,7 @@ func _build() -> void:
 	head.add_child(_cost)
 
 	_chord = Label.new()
-	_chord.text = VerbGrammar.REAP_CHORD
+	_chord.text = VerbGrammar.reap_chord()
 	_chord.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_chord.add_theme_font_size_override("font_size", 10)
 	_chord.add_theme_color_override("font_color", UIStyleFactory.COLOR_TEXT_MUTED)

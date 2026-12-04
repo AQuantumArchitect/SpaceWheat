@@ -52,8 +52,8 @@ def test_market_refresh_is_e_and_f_locks():
     e = board.split("func _on_action_e()")[1].split("\nfunc ")[0]
     assert "_toggle_lock_selected()" in f and "_refresh_pool()" in e
     assert "\"E\": \"Refresh\"" in board  # #69 (Luke's picks): F locks a price, E refreshes
-    keymap = json.loads(src("Core/Campaign/campaign.json"))["guide"]["keymap"]
-    assert keymap["verbs"]["refresh"] == "E"
+    registry = src("UI/Core/InputBindingRegistry.gd")
+    assert '"refresh": "action_e"' in registry
 
 
 def test_arc_quest_titles_are_unique():
@@ -152,7 +152,7 @@ def test_tracked_unbound_plot_names_the_way_out():
     # with "R incorporates there" only. The refusal now names untracking.
     qii = src("UI/Core/QuantumInstrumentInput.gd")
     hint = qii.split("func _tracked_elsewhere_hint(")[1].split("\nfunc ")[0]
-    assert "plot.terminal == null" in hint and "F stops tracking; then Ace F explores it again" in hint
+    assert "plot.terminal == null" in hint and "{key:track} stops tracking; then Ace {key:explore} explores it again" in hint
     block = qii.split("func _block_reason_for_player(")[1].split("\nfunc ")[0]
     pop = block.split('"pop", "reap":')[1]
     assert pop.index("_tracked_elsewhere_hint()") < pop.index("nothing measured to gather here")
@@ -211,7 +211,8 @@ def test_gate_order_doors_have_a_walk():
     assert walks["mutual_information_at_least"] == ["entangle"]
     g = src("Core/Campaign/Guide.gd").split("static func _gate_word(")[1].split("\nstatic func ")[0]
     assert '_hat("druid", q)' in g and '_hat("operator", q)' in g
-    assert 'str(a.get("gate_type", "")) == nxt' in g  # key read from the live picker
+    assert "_pair_gate(nxt, q, label)" in g
+    assert 'str(action.get("gate_type", "")) == gate' in src("Core/Campaign/Guide.gd")
     assert '"gate_word"' in src("tools/campaign/validate.py")
 
 
@@ -237,7 +238,7 @@ def test_loop_came_home_has_a_walk():
     walks = json.loads(src("Core/Campaign/campaign.json"))["guide"]["walks"]
     assert walks["spinor_read"] == ["spinor"]
     sp = src("Core/Campaign/Guide.gd").split("static func _spinor(")[1].split("\nstatic func ")[0]
-    assert '["Stay Home", "R"]' in sp and '["Compare", "E"]' in sp
+    assert '["Stay Home", _verb("action_r")]' in sp and '["Compare", _verb("action_e")]' in sp
     # only the hat, not its first mode: the walk lives in the mirror (mode 2)
     assert "get_current_frame()) != ToolConfig.FRAME_ICON" in sp
 
@@ -359,7 +360,7 @@ def test_banner_verbs_match_the_chip_labels():
     g = src("Core/Campaign/Guide.gd")
     assert '["Build gate", "R"]' not in g and '["Hadamard", "E"]' not in g
     import json
-    assert json.loads(src("Core/Campaign/campaign.json"))["guide"]["keymap"]["verb_labels"]["E"] == "Superpose"
+    assert json.loads(src("Core/Campaign/campaign.json"))["guide"]["keymap"]["verb_labels"]["superpose"] == "Superpose"
 
 
 def test_market_empty_slot_clears_the_pick():
@@ -373,5 +374,5 @@ def test_market_empty_slot_clears_the_pick():
 
 def test_plant_picker_pages_one_lap_then_closes():
     pl = src("Core/Campaign/Guide.gd").split("static func _plant(")[1].split("\nstatic func ")[0]
-    assert "_picker_seen" in pl and pl.index('["more words", "F"]') < pl.index('"no fitting word here"')
+    assert "_picker_seen" in pl and pl.index('["more words", _action_key(key)]') < pl.index('"no fitting word here"')
     assert "static var _picker_seen" in src("Core/Campaign/Guide.gd")

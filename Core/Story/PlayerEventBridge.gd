@@ -67,10 +67,10 @@ func _announce_live_beat() -> void:
 	var unsigned := str(q.get("status", "")) == Quest.STATUS_STORY
 	if unsigned:
 		_push("📜 [b]%s[/b]\na new door on the %s" % [title, SurfaceRooms.NAME_ARC], 3, "📜", "quest",
-				"X" + SurfaceRooms.KEY_OFFERS, "arc")
+				InputBindingRegistry.render("{key:playthrough}{key:arc}"), "arc")
 	else:
 		_push("📜 [b]%s[/b]\nsigned — it's on %s" % [title, SurfaceRooms.NAME_CHARGE], 2, "📜", "quest",
-				"X" + SurfaceRooms.KEY_HELD, "charge")
+				InputBindingRegistry.render("{key:playthrough}{key:charge}"), "charge")
 
 
 func _on_farm_ready(farm: Node, _state) -> void:
@@ -152,8 +152,9 @@ func _on_done_beat_read(flag_id: String, prose: String) -> void:
 	var title := flag_id
 	if _quest_manager != null and _quest_manager.has_method("flag_display_name"):
 		title = str(_quest_manager.flag_display_name(flag_id))
-	_push("📜 [b]%s[/b]  %s" % [title, StoryAtlas.sentence_cut(prose, 140)], 3, "📜", "story",
-			"X" + SurfaceRooms.KEY_STORY, "story")
+	var excerpt := StoryAtlas.sentence_cut(InputBindingRegistry.render(prose), 140)
+	_push("📜 [b]%s[/b]  %s" % [title, excerpt], 3, "📜", "story",
+			InputBindingRegistry.render("{key:playthrough}{key:story}"), "story")
 
 
 func _wire_economy_signals() -> void:
@@ -192,7 +193,7 @@ func _on_story_flag_fired(flag_id: String, flag_data: Dictionary) -> void:
 		return
 	_push(str(toast.get("message", "")), int(toast.get("importance", 3)),
 			str(toast.get("icon", "✨")), "story",
-			str(toast.get("path", "X" + SurfaceRooms.KEY_STORY)), str(toast.get("route", "story")))
+			str(toast.get("path", InputBindingRegistry.render("{key:playthrough}{key:story}"))), str(toast.get("route", "story")))
 
 
 func _on_quest_completed(qid: int, rewards: Dictionary) -> void:

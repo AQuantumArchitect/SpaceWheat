@@ -41,15 +41,15 @@ const FRAME_LABELS_LOCAL := {
 }
 
 const TAB_ROW := [
-	{"key": "T", "frame": FRAME_VECTORS, "name": "Vectors"},
-	{"key": "Y", "frame": FRAME_EIGEN,   "name": "Eigenstate"},
-	{"key": "U", "frame": FRAME_DRIFT,   "name": "Drift"},
-	{"key": "I", "frame": FRAME_BITS,    "name": "Bits"},
-	{"key": "O", "frame": FRAME_ATLAS,   "name": "Atlas"},
-	{"key": "P", "frame": FRAME_GRAPH,   "name": "Graph"},
+	{"frame": FRAME_VECTORS, "name": "Vectors"},
+	{"frame": FRAME_EIGEN,   "name": "Eigenstate"},
+	{"frame": FRAME_DRIFT,   "name": "Drift"},
+	{"frame": FRAME_BITS,    "name": "Bits"},
+	{"frame": FRAME_ATLAS,   "name": "Atlas"},
+	{"frame": FRAME_GRAPH,   "name": "Graph"},
 ]
 
-const ITEM_KEYS := ["G", "H", "J", "K", "L", ";"]
+const ITEMS_PER_PAGE := 6
 # Plot-ring keycode→slot via InputBindingRegistry.plot_index_for_keycode (shared source).
 
 # Eigenstate sort modes — selected automatically from pinned-faction state.
@@ -257,10 +257,10 @@ func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
 			if idx < _graph_selectable.size():
 				_graph_selected_idx = idx
 				moved = true
-		elif keycode == KEY_W:
+		elif keycode == InputBindingRegistry.keycode("ring_up"):
 			_graph_selected_idx = maxi(0, _graph_selected_idx - 1)
 			moved = true
-		elif keycode == KEY_S:
+		elif keycode == InputBindingRegistry.keycode("ring_down"):
 			_graph_selected_idx = mini(_graph_selectable.size() - 1, _graph_selected_idx + 1)
 			moved = true
 		if moved:
@@ -287,14 +287,14 @@ func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
 	if slot >= 0:
 		match frame_id:
 			FRAME_EIGEN:
-				var page_offset: int = _eigen_page * ITEM_KEYS.size()
+				var page_offset: int = _eigen_page * ITEMS_PER_PAGE
 				var abs_idx: int = page_offset + slot
 				if abs_idx < _faction_roster.size():
 					_eigen_selected = abs_idx
 					_render_body()
 				return true
 			FRAME_VECTORS, FRAME_DRIFT, FRAME_BITS:
-				var axis_idx: int = _axis_page * ITEM_KEYS.size() + slot
+				var axis_idx: int = _axis_page * ITEMS_PER_PAGE + slot
 				if axis_idx < AlignmentGraphCls.AXIS_COUNT:
 					_selected_axis = axis_idx
 					_render_body()
@@ -302,33 +302,33 @@ func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
 		return false
 
 	# W/S — page nav. Roster pages on Eigen; axis pages elsewhere.
-	if keycode == KEY_W:
+	if keycode == InputBindingRegistry.keycode("ring_up"):
 		match frame_id:
 			FRAME_EIGEN:
 				_eigen_page = maxi(0, _eigen_page - 1)
-				_eigen_selected = clampi(_eigen_selected, _eigen_page * ITEM_KEYS.size(),
-					mini(_faction_roster.size() - 1, (_eigen_page + 1) * ITEM_KEYS.size() - 1))
+				_eigen_selected = clampi(_eigen_selected, _eigen_page * ITEMS_PER_PAGE,
+					mini(_faction_roster.size() - 1, (_eigen_page + 1) * ITEMS_PER_PAGE - 1))
 				_render_body()
 				return true
 			FRAME_VECTORS, FRAME_DRIFT, FRAME_BITS:
 				if _axis_page > 0:
 					_axis_page = 0
-					_selected_axis = clampi(_selected_axis, 0, ITEM_KEYS.size() - 1)
+					_selected_axis = clampi(_selected_axis, 0, ITEMS_PER_PAGE - 1)
 					_render_body()
 				return true
-	if keycode == KEY_S:
+	if keycode == InputBindingRegistry.keycode("ring_down"):
 		match frame_id:
 			FRAME_EIGEN:
-				var max_page: int = maxi(0, int(float(_faction_roster.size() - 1) / float(ITEM_KEYS.size())))
+				var max_page: int = maxi(0, int(float(_faction_roster.size() - 1) / float(ITEMS_PER_PAGE)))
 				_eigen_page = mini(max_page, _eigen_page + 1)
-				_eigen_selected = clampi(_eigen_selected, _eigen_page * ITEM_KEYS.size(),
-					mini(_faction_roster.size() - 1, (_eigen_page + 1) * ITEM_KEYS.size() - 1))
+				_eigen_selected = clampi(_eigen_selected, _eigen_page * ITEMS_PER_PAGE,
+					mini(_faction_roster.size() - 1, (_eigen_page + 1) * ITEMS_PER_PAGE - 1))
 				_render_body()
 				return true
 			FRAME_VECTORS, FRAME_DRIFT, FRAME_BITS:
-				if _axis_page < 1 and AlignmentGraphCls.AXIS_COUNT > ITEM_KEYS.size():
+				if _axis_page < 1 and AlignmentGraphCls.AXIS_COUNT > ITEMS_PER_PAGE:
 					_axis_page = 1
-					_selected_axis = clampi(_selected_axis, ITEM_KEYS.size(),
+					_selected_axis = clampi(_selected_axis, ITEMS_PER_PAGE,
 						AlignmentGraphCls.AXIS_COUNT - 1)
 					_render_body()
 				return true
@@ -529,7 +529,7 @@ func _normalize_selection_state() -> void:
 	_axis_page = clampi(_axis_page, 0, 1)
 	_selected_axis = clampi(_selected_axis, 0, AlignmentGraphCls.AXIS_COUNT - 1)
 	# Eigen pagination.
-	var max_page: int = maxi(0, int(float(_faction_roster.size() - 1) / float(ITEM_KEYS.size())))
+	var max_page: int = maxi(0, int(float(_faction_roster.size() - 1) / float(ITEMS_PER_PAGE)))
 	_eigen_page = clampi(_eigen_page, 0, max_page)
 	_eigen_selected = clampi(_eigen_selected, 0, max(0, _faction_roster.size() - 1))
 
@@ -539,7 +539,7 @@ func _refresh_header() -> void:
 	var frame_label: String = str(FRAME_LABELS_LOCAL.get(frame_id, frame_id))
 	var pname := _get_pinned_faction_name()
 	var pin_label: String = pname if pname != "" else "Detached"
-	_header_label.text = "M · Affinity Hypercube · [ %s ] · pinned: %s" % [frame_label, pin_label]
+	_header_label.text = InputBindingRegistry.render("{key:map} · Affinity Hypercube · [ %s ] · pinned: %s") % [frame_label, pin_label]
 	if _hint_label:
 		_hint_label.text = _hint_text_for_frame()
 
@@ -622,7 +622,7 @@ func _update_action_labels() -> void:
 				set_action_info("E", {
 					"label": "Drill in" if can_drill else "—",
 					"emoji": "🔬" if can_drill else "",
-					"hint": "Open the selected biome's neighborhood cluster" if can_drill else "Select a biome with GHJKL;",
+					"hint": "Open the selected biome's neighborhood cluster" if can_drill else InputBindingRegistry.render("Select a biome with {key:plot_row}"),
 				})
 				set_action_info("R", {"label": "—"})
 				set_action_info("F", {"label": "—"})
@@ -641,19 +641,19 @@ func _update_action_labels() -> void:
 func _hint_text_for_frame() -> String:
 	match frame_id:
 		FRAME_VECTORS:
-			return "GHJKL; pick axis · W/S page (0–5 / 6–11) · pick B via Y · Eigenstate"
+			return InputBindingRegistry.render("{key:plot_row} pick axis · {key:ring_up}/{key:ring_down} page (0–5 / 6–11) · pick B via {key:eigenstate} · Eigenstate")
 		FRAME_EIGEN:
-			return "Sort follows pin state (Subject when pinned, System when detached) · GHJKL; select · W/S page · E inspect → Bits"
+			return InputBindingRegistry.render("Sort follows pin state (Subject when pinned, System when detached) · {key:plot_row} select · {key:ring_up}/{key:ring_down} page · {key:action_e} inspect → Bits")
 		FRAME_DRIFT:
-			return "GHJKL; pick axis · W/S page · trade in C tugs the player"
+			return InputBindingRegistry.render("{key:plot_row} pick axis · {key:ring_up}/{key:ring_down} page · trade in {key:board} tugs the player")
 		FRAME_BITS:
-			return "GHJKL; pick axis · W/S page · pick faction via Y · Eigenstate"
+			return InputBindingRegistry.render("{key:plot_row} pick axis · {key:ring_up}/{key:ring_down} page · pick faction via {key:eigenstate} · Eigenstate")
 		FRAME_ATLAS:
-			return "GHJKL; pick node · Q/R adjust orbit · E inspect / activate biome"
+			return InputBindingRegistry.render("{key:plot_row} pick node · {key:action_q}/{key:action_r} adjust orbit · {key:action_e} inspect / activate biome")
 		FRAME_GRAPH:
 			if _graph_zoom == "broad":
-				return "Whole-world federation · GHJKL; / W·S pick biome · E drill into its cluster"
-			return "%s cluster · drag/scroll to pan · E activate biome · F back to federation" % _graph_zoom
+				return InputBindingRegistry.render("Whole-world federation · {key:plot_row} / {key:ring_up}·{key:ring_down} pick biome · {key:action_e} drill into its cluster")
+			return InputBindingRegistry.render("%s cluster · drag/scroll to pan · {key:action_e} activate biome · {key:action_f} back to federation") % _graph_zoom
 	return ""
 
 # =============================================================================
@@ -664,7 +664,7 @@ func _build_vectors_body() -> void:
 	var fa = _get_pinned_faction()
 	var fb = _get_faction_by_name(_selected_faction_b)
 	if fa == null or fa.alignment == null or fb == null or fb.alignment == null:
-		_body_box.add_child(_make_muted_label("No pinned faction this run — the pin is who you ARE (set by the scenario; The Demos by default). Pick a comparison faction via Y · Eigenstate.", 12))
+		_body_box.add_child(_make_muted_label(InputBindingRegistry.render("No pinned faction this run — the pin is who you ARE (set by the scenario; The Demos by default). Pick a comparison faction via {key:eigenstate} · Eigenstate."), 12))
 		return
 
 	var ov: float = fa.alignment.overlap(fb.alignment)
@@ -678,17 +678,17 @@ func _build_vectors_body() -> void:
 
 	# Page header
 	var page_lbl := Label.new()
-	page_lbl.text = "axes %d..%d · W/S to flip" % [_axis_page * ITEM_KEYS.size(), mini(AlignmentGraphCls.AXIS_COUNT - 1, (_axis_page + 1) * ITEM_KEYS.size() - 1)]
+	page_lbl.text = InputBindingRegistry.render("axes %d..%d · {key:ring_up}/{key:ring_down} to flip") % [_axis_page * ITEMS_PER_PAGE, mini(AlignmentGraphCls.AXIS_COUNT - 1, (_axis_page + 1) * ITEMS_PER_PAGE - 1)]
 	page_lbl.add_theme_font_size_override("font_size", 10)
 	page_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 	_body_box.add_child(page_lbl)
 
 	# 6 axis rows on the current page.
-	var page_start: int = _axis_page * ITEM_KEYS.size()
-	var page_end: int = mini(AlignmentGraphCls.AXIS_COUNT, page_start + ITEM_KEYS.size())
+	var page_start: int = _axis_page * ITEMS_PER_PAGE
+	var page_end: int = mini(AlignmentGraphCls.AXIS_COUNT, page_start + ITEMS_PER_PAGE)
 	for i in range(page_start, page_end):
 		var slot: int = i - page_start
-		_body_box.add_child(_make_pair_axis_row(i, fa, fb, ITEM_KEYS[slot], i == _selected_axis))
+		_body_box.add_child(_make_pair_axis_row(i, fa, fb, InputBindingRegistry.key_label("plot_%d" % slot), i == _selected_axis))
 
 func _make_pair_axis_row(axis_i: int, fa, fb, key_str: String, selected: bool) -> Control:
 	var row := PanelContainer.new()
@@ -876,18 +876,18 @@ func _build_eigen_body_subject() -> void:
 	_render_eigen_rows(ranked)
 
 func _render_eigen_rows(ranked: Array) -> void:
-	var max_page: int = maxi(0, int(float(ranked.size() - 1) / float(ITEM_KEYS.size())))
+	var max_page: int = maxi(0, int(float(ranked.size() - 1) / float(ITEMS_PER_PAGE)))
 	var page_lbl := Label.new()
-	page_lbl.text = "page %d/%d · W/S" % [_eigen_page + 1, max_page + 1]
+	page_lbl.text = InputBindingRegistry.render("page %d/%d · {key:ring_up}/{key:ring_down}") % [_eigen_page + 1, max_page + 1]
 	page_lbl.add_theme_font_size_override("font_size", 10)
 	page_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 	_body_box.add_child(page_lbl)
 
-	var page_start: int = _eigen_page * ITEM_KEYS.size()
-	var page_end: int = mini(ranked.size(), page_start + ITEM_KEYS.size())
+	var page_start: int = _eigen_page * ITEMS_PER_PAGE
+	var page_end: int = mini(ranked.size(), page_start + ITEMS_PER_PAGE)
 	for abs_i in range(page_start, page_end):
 		var slot: int = abs_i - page_start
-		var eig_row := _make_eigen_row(ranked[abs_i], ITEM_KEYS[slot], abs_i == _eigen_selected)
+		var eig_row := _make_eigen_row(ranked[abs_i], InputBindingRegistry.key_label("plot_%d" % slot), abs_i == _eigen_selected)
 		ClickWire.attach(eig_row, _select_eigen_row.bind(abs_i))
 		_body_box.add_child(eig_row)
 
@@ -991,16 +991,16 @@ func _build_drift_body() -> void:
 
 	# Page nav
 	var page_lbl := Label.new()
-	page_lbl.text = "axes %d..%d · W/S" % [_axis_page * ITEM_KEYS.size(), mini(AlignmentGraphCls.AXIS_COUNT - 1, (_axis_page + 1) * ITEM_KEYS.size() - 1)]
+	page_lbl.text = InputBindingRegistry.render("axes %d..%d · {key:ring_up}/{key:ring_down}") % [_axis_page * ITEMS_PER_PAGE, mini(AlignmentGraphCls.AXIS_COUNT - 1, (_axis_page + 1) * ITEMS_PER_PAGE - 1)]
 	page_lbl.add_theme_font_size_override("font_size", 10)
 	page_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 	_body_box.add_child(page_lbl)
 
-	var page_start: int = _axis_page * ITEM_KEYS.size()
-	var page_end: int = mini(AlignmentGraphCls.AXIS_COUNT, page_start + ITEM_KEYS.size())
+	var page_start: int = _axis_page * ITEMS_PER_PAGE
+	var page_end: int = mini(AlignmentGraphCls.AXIS_COUNT, page_start + ITEMS_PER_PAGE)
 	for i in range(page_start, page_end):
 		var slot: int = i - page_start
-		_body_box.add_child(_make_drift_axis_row(i, player_ag, pinned_ag, ITEM_KEYS[slot], i == _selected_axis))
+		_body_box.add_child(_make_drift_axis_row(i, player_ag, pinned_ag, InputBindingRegistry.key_label("plot_%d" % slot), i == _selected_axis))
 
 func _make_drift_axis_row(axis_i: int, player_ag, pinned_ag, key_str: String, selected: bool) -> Control:
 	var row := PanelContainer.new()
@@ -1061,7 +1061,7 @@ func _build_bits_body() -> void:
 	if fb == null:
 		fb = _get_pinned_faction()
 	if fb == null or fb.alignment == null:
-		_body_box.add_child(_make_muted_label("No faction selected — use Y · Eigenstate to pick one.", 12))
+		_body_box.add_child(_make_muted_label(InputBindingRegistry.render("No faction selected — use {key:eigenstate} · Eigenstate to pick one."), 12))
 		return
 
 	var ag = fb.alignment
@@ -1076,16 +1076,16 @@ func _build_bits_body() -> void:
 
 	# Page nav
 	var page_lbl := Label.new()
-	page_lbl.text = "axes %d..%d · W/S" % [_axis_page * ITEM_KEYS.size(), mini(AlignmentGraphCls.AXIS_COUNT - 1, (_axis_page + 1) * ITEM_KEYS.size() - 1)]
+	page_lbl.text = InputBindingRegistry.render("axes %d..%d · {key:ring_up}/{key:ring_down}") % [_axis_page * ITEMS_PER_PAGE, mini(AlignmentGraphCls.AXIS_COUNT - 1, (_axis_page + 1) * ITEMS_PER_PAGE - 1)]
 	page_lbl.add_theme_font_size_override("font_size", 10)
 	page_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 	_body_box.add_child(page_lbl)
 
-	var page_start: int = _axis_page * ITEM_KEYS.size()
-	var page_end: int = mini(AlignmentGraphCls.AXIS_COUNT, page_start + ITEM_KEYS.size())
+	var page_start: int = _axis_page * ITEMS_PER_PAGE
+	var page_end: int = mini(AlignmentGraphCls.AXIS_COUNT, page_start + ITEMS_PER_PAGE)
 	for i in range(page_start, page_end):
 		var slot: int = i - page_start
-		_body_box.add_child(_make_bits_axis_row(i, ag, ITEM_KEYS[slot], i == _selected_axis))
+		_body_box.add_child(_make_bits_axis_row(i, ag, InputBindingRegistry.key_label("plot_%d" % slot), i == _selected_axis))
 
 func _make_bits_axis_row(axis_i: int, ag, key_str: String, selected: bool) -> Control:
 	var row := PanelContainer.new()
@@ -1218,7 +1218,7 @@ func _build_atlas_status_card() -> Control:
 	var hint := Label.new()
 	hint.add_theme_font_size_override("font_size", 10)
 	hint.add_theme_color_override("font_color", COLOR_MUTED)
-	hint.text = "Q / R adjust orbit. GHJKL; selects a node. E inspects."
+	hint.text = InputBindingRegistry.render("{key:action_q} / {key:action_r} adjust orbit. {key:plot_row} selects a node. {key:action_e} inspects.")
 	vbox.add_child(hint)
 	return card
 
@@ -1261,7 +1261,7 @@ func _build_atlas_node_detail_panel(node_data: Dictionary) -> Control:
 	vbox.add_child(score_lbl)
 
 	var hint := Label.new()
-	hint.text = "F closes · E on a biome activates it (sets the live biome)"
+	hint.text = InputBindingRegistry.render("{key:action_f} closes · {key:action_e} on a biome activates it (sets the live biome)")
 	hint.add_theme_font_size_override("font_size", 10)
 	hint.add_theme_color_override("font_color", COLOR_MUTED)
 	vbox.add_child(hint)

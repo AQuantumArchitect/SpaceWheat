@@ -135,20 +135,13 @@ func cycle_prev() -> void:
 
 func select_biome_by_key(keycode: int) -> bool:
 	# Handle direct biome selection by the shared TYUIOP row.
-	#
-	# Returns: true if key was handled, false otherwise
-	for slot_idx in range(InputBindingRegistry.get_biome_keys().size()):
-		if InputBindingRegistry.get_keycode_for_label(get_slot_key(slot_idx)) != keycode:
-			continue
-
-		var biome_name = get_biome_for_slot(slot_idx)
-		if biome_name == "":
-			return true  # Slot is unassigned, consume the key
-		var direction = _get_direction_to(biome_name)
-		set_active_biome(biome_name, direction)
-		return true
-
-	return false
+	var slot_idx := InputBindingRegistry.biome_index_for_keycode(keycode)
+	if slot_idx < 0:
+		return false
+	var biome_name := get_biome_for_slot(slot_idx)
+	if biome_name != "":
+		set_active_biome(biome_name, _get_direction_to(biome_name))
+	return true
 
 
 func _get_direction_to(target_biome: String) -> int:
@@ -195,16 +188,11 @@ func get_biome_for_slot(slot_idx: int) -> String:
 
 
 func get_slot_key(slot_idx: int) -> String:
-	# Get the key label for a slot index.
-	var slot_keys = InputBindingRegistry.get_biome_keys()
-	if slot_idx < 0 or slot_idx >= slot_keys.size():
-		return ""
-	return slot_keys[slot_idx]
+	return InputBindingRegistry.key_label("biome_%d" % slot_idx)
 
 
 func get_slot_count() -> int:
-	# Total number of biome slots (TYUIOP row).
-	return InputBindingRegistry.get_biome_keys().size()
+	return InputBindingRegistry.BIOME_ROW_KEYCODES.size()
 
 
 func get_open_slot_count() -> int:

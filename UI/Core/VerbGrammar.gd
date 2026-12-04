@@ -10,51 +10,50 @@ extends Object
 
 const BalanceService = preload("res://Core/GameMechanics/BalanceService.gd")
 
-const REAP_KEYCODE := KEY_SPACE
-const REAP_CHORD := "Ctrl+Shift+F"
 const REAP_LABEL := "Reap"
 const REAP_PULSE := "REAP"
 const REAP_UNLOCK_KEY := "reap"
 
-const MASS_EXPLORE_TOAST := "SHIFT [F] to multi explore"
-const MASS_EXPLORE_WALK := "▸ SHIFT [F] to multi explore"
-const MASS_STRIKE_WALK := "▸ SHIFT [R] to multi strike"
-const MASS_MARK_WALK := "▸ MULTI or Shift+G H marks plots"
+const MASS_EXPLORE_TOAST := "%s [%s] to multi explore"
+const MASS_STRIKE_WALK := "▸ %s [%s] to multi strike"
+const MASS_MARK_WALK := "▸ MULTI or {key:shift}+{key:plot_0} {key:plot_1} marks plots"
 const MASS_GATHER_LABEL := "Mass Gather"
 const MASS_EXPLORE_LABEL := "Mass Explore"
 const MASS_STRIKE_LABEL := "Mass Strike"
 
 
 static func mass_explore_toast() -> String:
-	return MASS_EXPLORE_TOAST
+	return MASS_EXPLORE_TOAST % [InputBindingRegistry.key_label("shift").to_upper(), InputBindingRegistry.key_label("explore")]
 
 
 static func mass_explore_walk() -> String:
-	return MASS_EXPLORE_WALK
+	return "▸ " + mass_explore_toast()
 
 
 static func mass_strike_walk() -> String:
-	return MASS_STRIKE_WALK
+	return MASS_STRIKE_WALK % [InputBindingRegistry.key_label("shift").to_upper(), InputBindingRegistry.key_label("strike")]
 
 
 static func mass_mark_walk() -> String:
-	return MASS_MARK_WALK
+	return InputBindingRegistry.render(MASS_MARK_WALK)
 
 
 static func reap_chord() -> String:
-	return REAP_CHORD
+	return InputBindingRegistry.key_label("reap")
 
 
 static func reap_walk() -> String:
-	return "▸ %s %s" % [REAP_CHORD, REAP_LABEL]
+	return "▸ %s %s" % [reap_chord(), REAP_LABEL]
 
 
 static func is_reap_chord(event: InputEvent) -> bool:
 	if not (event is InputEventKey):
 		return false
 	var k := event as InputEventKey
-	return k.pressed and not k.echo and k.keycode == REAP_KEYCODE \
-			and k.ctrl_pressed and k.shift_pressed
+	var binding := InputBindingRegistry.keycode("reap")
+	var modifiers := binding & KEY_MODIFIER_MASK
+	return k.pressed and not k.echo and k.keycode == (binding & KEY_CODE_MASK) \
+			and (k.get_keycode_with_modifiers() & modifiers) == modifiers
 
 
 static func is_multi_live(qii) -> bool:

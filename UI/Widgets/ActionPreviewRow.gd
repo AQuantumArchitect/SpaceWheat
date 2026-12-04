@@ -9,7 +9,7 @@ extends HBoxContainer
 const LindbladHandler = preload("res://Core/Instrumentation/Handlers/LindbladHandler.gd")
 const UIProgression = preload("res://UI/Core/UIProgression.gd")
 
-const ACTION_KEYS = ["Q", "E", "R", "F"]
+const ACTION_KEYS = InputBindingRegistry.ACTION_KEYS
 
 # Action buttons - now stores container references with .texture and .label children
 var action_buttons: Dictionary = {}  # "Q", "E", "R", "F" -> {container, texture, label, disabled}
@@ -262,7 +262,7 @@ func _create_action_button(action_key: String) -> Dictionary:
 	# Label for button text (centered over texture)
 	var label = Label.new()
 	label.name = "ButtonLabel"
-	label.text = "[%s]" % action_key
+	label.text = "[%s]" % InputBindingRegistry.key_label("action_" + action_key.to_lower())
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -304,6 +304,7 @@ func _apply_button_projection(action_key: String, action_info: Dictionary) -> vo
 	btn_data.base_label_offset = 0
 	btn_data.label.offset_left = 0
 
+	var key_text := InputBindingRegistry.key_label("action_" + action_key.to_lower())
 	var label_text = str(action_info.get("label", "-"))
 	var emoji = str(action_info.get("emoji", ""))
 	var icon_path = str(action_info.get("icon", ""))
@@ -338,7 +339,7 @@ func _apply_button_projection(action_key: String, action_info: Dictionary) -> vo
 
 	if has_icon:
 		btn_data.label.text = "[%s] %s%s%s" % [
-				action_key, label_text, " (%s)" % shift_hint if shift_hint != "" else "", hint_suffix]
+				key_text, label_text, " (%s)" % shift_hint if shift_hint != "" else "", hint_suffix]
 		# Same lane the chip was built with — this runtime path overrides the
 		# construction-time offsets, so it has to read the same constants or the
 		# source describes a layout the game never draws.
@@ -347,7 +348,7 @@ func _apply_button_projection(action_key: String, action_info: Dictionary) -> vo
 	else:
 		var prefix = ("%s " % emoji) if emoji != "" else ""
 		var suffix = " (%s)" % shift_hint if shift_hint != "" else ""
-		btn_data.label.text = "[%s] %s%s%s%s" % [action_key, prefix, label_text, suffix, hint_suffix]
+		btn_data.label.text = "[%s] %s%s%s%s" % [key_text, prefix, label_text, suffix, hint_suffix]
 
 	btn_data.disabled = is_disabled
 	btn_data.available = is_available

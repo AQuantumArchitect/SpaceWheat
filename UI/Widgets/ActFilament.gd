@@ -31,7 +31,7 @@ const BANNER_HEIGHT := 56.0   # one 14px ask + toast 12px margins. Chapter / Nex
 ## Room for the small "[E] more about this" line under the ask. Only claimed
 ## while the ask has something to open (the toast stack above reserves it).
 const HINT_EXTRA := 16.0
-const HINT_TEXT := "[E] more about this"
+const HINT_TEXT := "[{key:action_e}] more about this"
 const HINT_COLOR := Color(1.0, 0.82, 0.2, 0.6)
 var _overlay_manager: Node = null
 var _box: VBoxContainer = null
@@ -39,7 +39,7 @@ var _label: Label = null
 var _more_label: Label = null    # the small gold "[E] more about this" line
 var _detail_label: Label = null  # the opened detail (E pauses and shows it)
 var _more_text: String = ""
-var _hint_text: String = HINT_TEXT
+var _hint_text: String = InputBindingRegistry.render(HINT_TEXT)
 var _expanded: bool = false
 var _accum: float = 0.0
 var _text: String = ""
@@ -85,7 +85,7 @@ func setup(_quest_manager: Node, _farm: Node, overlay_manager: Node) -> void:
 	if _more_label == null:
 		_more_label = Label.new()
 		_more_label.name = "MoreLabel"
-		_more_label.text = HINT_TEXT
+		_more_label.text = InputBindingRegistry.render(HINT_TEXT)
 		_more_label.add_theme_font_size_override("font_size", 11)
 		_more_label.add_theme_color_override("font_color", HINT_COLOR)
 		_more_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -165,7 +165,7 @@ func _refresh() -> void:
 	if obj != "" and not _GUIDE_FADE.speaks(UIProgression._quest_manager(), UIProgression._active_farm()):
 		obj = ""
 	var more := UIProgression.objective_more() if obj != "" else ""
-	var hint := UIProgression.objective_more_hint() if more != "" else HINT_TEXT
+	var hint := UIProgression.objective_more_hint() if more != "" else InputBindingRegistry.render(HINT_TEXT)
 	if obj == _text and (obj != "") == visible and more == _more_text and hint == _hint_text:
 		return
 	if obj != _text:
@@ -221,7 +221,7 @@ func _apply_banner_home() -> void:
 	_ladder.has_scoot = false
 	if home == "commitments":
 		_ladder.home_name = "the board"
-		_ladder.home_key = "C"
+		_ladder.home_key = InputBindingRegistry.key_label("board")
 	else:
 		_ladder.home_name = "the Arc"
 		_ladder.home_key = ""

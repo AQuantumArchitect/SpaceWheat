@@ -26,7 +26,7 @@ static func resolve_f(ctx) -> Dictionary:
 			"action": "explore",
 			"label": "Attend",
 			"emoji": "❔",
-			"hint": "Attend — light this dark plot again (free: the probe is still here). Then R strikes; Q gathers what is banked.",
+			"hint": InputBindingRegistry.render("Attend — light this dark plot again (free: the probe is still here). Then {key:strike} strikes; {key:gather} gathers what is banked."),
 		}
 	if ctx.register_bound:
 		return {}
@@ -50,7 +50,7 @@ static func resolve_f(ctx) -> Dictionary:
 		# its −1🍼 read as Explore's price (literalist, wave 32). Shift+F
 		# mass-explores, Ctrl+Shift+F reaps — name both, cost beside the reap.
 		"shift_mod": "⇧",
-		"shift_label": "Mass Explore · Ctrl+⇧ Reap Season",
+		"shift_label": InputBindingRegistry.render("Mass Explore · {key:reap} Reap Season"),
 	}
 
 

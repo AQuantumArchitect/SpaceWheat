@@ -197,7 +197,7 @@
   },
   "🔥": {
    "low_water": 2,
-   "spent_by": "superpose (Druid E)",
+   "spent_by": "superpose with Druid",
    "plots": [],
    "trades": [
     {
@@ -213,7 +213,7 @@
  },
  "chart_cost": {
   "📜": 5,
-  "_doc": "Captain [7] Chart: the deliberate, non-random way to reach a story biome while its door beat is open. Same price as a random Add Biome pull (action_costs.discover_biome). Paid in 📜: the Carrion Throne's paperwork commissions the Captain; 🦅 stays the Throne's emblem. One Village 📜 trade (🍞×13 → 📜×5) is one commission."
+  "_doc": "Captain Chart: the deliberate, non-random way to reach a story biome while its door beat is open. Same price as a random Add Biome pull (action_costs.discover_biome). Paid in 📜: the Carrion Throne's paperwork commissions the Captain; 🦅 stays the Throne's emblem. One Village 📜 trade (🍞×13 → 📜×5) is one commission."
  },
  "menu_steps": {
   "quests": 1
@@ -281,8 +281,8 @@
          "tutorial_teaches": "contracts",
          "faction": "Millwright's Union",
          "biome": "TheDemos",
-         "body": "The Millwright's Union is buying wheat. Accept here, take one of their contracts from the Market, deliver it on Commitments, then claim the lesson on Charge. Kept contracts are how a small country eats — and how factions learn your name.",
-         "tutorial_hint": "Attend to your Charge [U]. Then Market: keep a Millwright contract.",
+         "body": "The Millwright's Union is buying wheat. Accept the lesson on the Arc, take one of their contracts from the Market, deliver it on Commitments, then claim the lesson on Charge. Kept contracts are how a small country eats — and how factions learn your name.",
+         "tutorial_hint": "Visit Charge [{key:charge}]. Then keep a Millwright contract from the Market.",
          "math_note": "Signed lesson (not auto-accepted, not auto-claimed): Accept on the Arc puts it on Charge. contracts_kept_gte counts market contracts kept for the faction; one Millwright 🌾 contract is guaranteed on the board while the lesson is open (lesson_offer: a standing deal on the lesson's own board, 🌾×2 for 🍞×3, held from Accept until the lesson closes). Claim on Charge.",
          "signed": true,
          "lesson_offer": {
@@ -308,7 +308,7 @@
          "tutorial_teaches": "wayfinding",
          "faction": "Hearth Keepers",
          "biome": "StarterForest",
-         "body": "The Demos is one country on a wider island. Past the hedge, the Starter Forest keeps older words in fog. Go and stand under its canopy. Explore every bubble by hand: tap one to select it, tap again to open it (F does the same; R strikes, Q gathers). Then drag the empty dark to turn the graph and see it from every side. Last, hold Shift and tap bubbles to select many, then Shift+R strikes them all (the whole forest goes dark again) and Shift+Q gathers what they banked. Then to the Charge, claim it, and take the Arc (Y).",
+         "body": "The Demos is one country on a wider island. Past the hedge, the Starter Forest keeps older words in fog. Go and stand under its canopy. Explore every bubble by hand. Tap one to select it, then tap it again or use Explore [{key:explore}]. Drag the empty dark to see the graph from every side. Hold {key:shift} and tap bubbles to select several. Mass Strike [{key:mass_strike}] darkens the forest. Mass Gather [{key:mass_gather}] collects what the plots banked. Open the playthrough menu [{key:playthrough}], claim the finished lesson on Charge [{key:charge}], then return to the Arc [{key:arc}].",
          "tutorial_hint": "Explore every bubble in the Starter Forest, one by one.",
          "redarken_biome": "StarterForest",
          "math_note": "Five structural predicates (smooth_and), met in order of play. active_biome_is scores 1.0 the instant StarterForest is under your feet; biome_explored scores 1.0 once every plot of the forest is out of the fog (single explores: tap to select, tap again, or F). The 'orbit' gate is recorded by the first meaningful click-drag on the 3D graph (QuantumField3D) — or, after QuestManager.ORBIT_GRACE_SEC with the field explored, by the lesson itself, so a keyboard-only player is never stuck. The .batch_strike. gate is recorded by one Mass Strike (Shift+R over two or more marked plots) and fogs the forest (redarken_biome; cosmetic reveal state only); the .batch_gather. gate is recorded by one Mass Gather (Shift+Q) after it. Mass Explore (Shift+F) is not taught here. biome_explored may therefore end false at completion. Step ids and indices are unchanged: this stays the one wayfinding step.",
@@ -505,7 +505,7 @@
          "objective": [],
          "offer": {
           "body": "The Wheel Is Yours — open the Arc and read the island's open doors.",
-          "hint": "Open the Arc. Tap a row; Accept [R] takes a quest.",
+          "hint": "Open the playthrough menu [{key:playthrough}]. On the Arc [{key:arc}], select a row and choose Accept [{key:accept}].",
           "math_note": "Handshake, not a second reap. The old state_predicates asked for gate_sequence_contains reap×1 — the same durable ledger count first_harvest and the tutorial capstone already spent. Accepting on the Arc IS the beat; the quest auto-claims. Parallel-dev leftover: a ready stall on C for work the player had just finished."
          }
         }
@@ -533,7 +533,7 @@
          ],
          "offer": {
           "body": "Apprentice to the Mill — keep Millwright contracts until the Union counts you reliable, and they will teach you the windmill (💨/🔨).",
-          "hint": "In the Village, board [C] → Market [Y] takes a Millwright delivery.",
+          "hint": "Keep Millwright contracts in the Village. From the field, open the board [{key:board}], then Market [{key:market}]. Deliver [{key:deliver}] on Commitments [{key:commitments}].",
           "faction": "Millwright's Union",
           "type": 1,
           "category": "ARC",
@@ -590,7 +590,7 @@
          ],
          "offer": {
           "body": "First Breath — track one loop, and keep what it traced. A word you keep glows on every plot that carries it, in every land, and strikes there pay ×6. A shared emoji, faintly lit, pays ×2.",
-          "hint": "Icon [5]: [F] tracks the 🦅/🐇 plot; wait ~90s; [R] Incorporate.",
+          "hint": "With Icon [{key:hat_icon}], Track [{key:track}] 🦅/🐇 and wait ~90s. Then Incorporate [{key:incorporate}].",
           "math_note": "Count gate on StarterForest berry_consumed_count ≥ 1 — fires exactly at the first incorporation (the ritual consumes the berry). The old signature_growth gate moved off this beat when teachings began growing the signature in act 1; berries are the only witness that the word came from the land."
          },
          "done": "You did something. A qubit you tracked came back to where it started, and you incorporated the shape of its walk — the signed solid angle the loop enclosed. And notice what did NOT happen: nothing leaked, nothing faded, nothing was forgotten. The enclave holds. Here, only measurement leaves a scar — and the scar is yours. Look at the field: every plot carrying the word you kept now glows, here and in every land you reach. That glow is your own vocabulary, seen in the ground."
@@ -617,7 +617,7 @@
          ],
          "offer": {
           "body": "The Spiral Breaks — strike a glowing plot, the word you just learned, then take a second word from the land.",
-          "hint": "Esc, [T] to the Demos, Ace [8], [R]: strike a glowing word. It pays ×6. Then Icon [5]: track a fresh plot, ripen, [R].",
+          "hint": "Strike a glowing word in the Demos. Close the menu [{key:close}], travel to the Demos, select Ace [{key:hat_ace}] and Strike [{key:strike}]. It pays ×6. Then use Icon [{key:hat_icon}] to track a fresh plot, let it ripen, and Incorporate [{key:incorporate}].",
           "math_note": "One strike_known gate AND StarterForest berry_consumed_count ≥ 2. strike_known is a measure on a register whose axis is in the player's vocabulary (ProbeActions.word_known — the same check that lights the known-word glow; ProbeActions.action_measure → QuantumInstrument records strike_known). The strike objective is the lead: the Guide walks it first, to the newest incorporated word on the biome (Guide.known_word_col). The payout is the vocabulary tier (ProbeActions.vocabulary_tier): ×6 for a known word (×2 shared emoji × ×3 icon), ×2 for a shared emoji, ×1 otherwise; the vocabulary is the Demos' own axes plus the incorporated ledger."
          },
          "done": "Because you KNOW it — because you walked its loop and kept the shape — every harvest of that word pays more than the strike cost. Six times more. The spiral of spending to look breaks here. Incorporated words pay; taught words plant."
@@ -699,7 +699,7 @@
          ],
          "offer": {
           "body": "Plant a New Voice — put a word you know into the ground and hear the biome change key.",
-          "hint": "Need 🌱×5 from the Forest. Then Icon [5], empty plot, [R] plants.",
+          "hint": "Need 🌱×5 from the Forest. Choose Icon [{key:hat_icon}], select an empty plot, then Plant [{key:plant}].",
           "faction": "Millwright's Union",
           "math_note": "Structural count over the durable gate ledger: 1.0 the instant one plant lands (clamped hits/count, same law as the tutorial's strike and reap gates). The ledger is saved with the run — a load does not forget it, and a refused plant never counts."
          }
@@ -735,7 +735,7 @@
          ],
          "offer": {
           "body": "Find the Woodlot — follow the discovery compass upstream until timber country turns under your feet.",
-          "hint": "Need 📜×5 (Village board). Then Captain [7], [R] Chart Woodlot.",
+          "hint": "Need 📜×5 (Village board). Then choose Captain [{key:hat_captain}] and Chart [{key:chart}] the Woodlot.",
           "faction": "Millwright's Union",
           "math_note": "Structural predicate: fires the instant the Woodlot biome is loaded and has a live QuantumComputer (1.0), no soft gate."
          },
@@ -772,7 +772,7 @@
          ],
          "offer": {
           "body": "Prove Reliable — keep Millwright deliveries until the Union counts you reliable.",
-          "hint": "[C] board, [Y] Market: accept a Millwright row, deliver, claim [U].",
+          "hint": "Keep a Millwright contract in the Village. From the field, open the board [{key:board}], then Market [{key:market}]. Deliver [{key:deliver}] on Commitments [{key:commitments}].",
           "faction": "Millwright's Union",
           "math_note": "Soft gate on Millwright's Union access standing, center 0.05, width 0.01 — fires at access ≈0.059 (a hair past 0.05)."
          },
@@ -803,7 +803,7 @@
          ],
          "offer": {
           "body": "The Timber Teaching — keep the Union's timber contracts moving and they will teach you timber itself (🪵/🪓).",
-          "hint": "Arc [X] [I] [R] accept. Then [C] board, [Y] Market, keep deliveries.",
+          "hint": "Keep Millwright contracts to earn the Timber Teaching. In the Village, open the board [{key:board}] and take contracts from Market [{key:market}]. Deliver [{key:deliver}] on Commitments [{key:commitments}].",
           "faction": "Millwright's Union",
           "type": 1,
           "category": "ARC",
@@ -837,7 +837,7 @@
          ],
          "offer": {
           "body": "Couple the Countries — plant 🪵 into the Village so woodlot and village share one rhythm.",
-          "hint": "Village [Y], Icon [5], empty plot, [R], pick 🪵 (🌱×5 + 13🪓).",
+          "hint": "Plant 🪵 in the Village. Choose Icon [{key:hat_icon}], select an empty plot, and Plant [{key:plant}] for 🌱×5 + 13🪓.",
           "faction": "Millwright's Union",
           "type": "DELIVER",
           "math_note": "Structural predicate: fires the instant 🪵 appears as a register in the Village biome (1.0), no soft gate."
@@ -869,7 +869,7 @@
          ],
          "offer": {
           "body": "The Gear-Bench — keep timber country's contracts turning and the Union will teach you its deep word: the factory axis (🏭/⚙).",
-          "hint": "Arc [X] [I] [R] accept. Then keep Millwright deliveries until READY; claim on the Arc row.",
+          "hint": "Keep Millwright contracts to earn the Gear-Bench teaching. In the Village, open the board [{key:board}], then Market [{key:market}]. Deliver [{key:deliver}] on Commitments [{key:commitments}].",
           "faction": "Millwright's Union",
           "type": 1,
           "category": "ARC",
@@ -913,7 +913,7 @@
          ],
          "offer": {
           "body": "Find the Spring — follow the discovery compass upstream to the cold water.",
-          "hint": "Need 📜×5 (Village board). Then Captain [7], [R] Chart the Spring.",
+          "hint": "Need 📜×5 (Village board). Then choose Captain [{key:hat_captain}] and Chart [{key:chart}] the Spring.",
           "faction": "Hearth Keepers",
           "math_note": "Structural predicate: fires the instant the FreshwaterSpring biome is loaded and has a live QuantumComputer (1.0), no soft gate."
          },
@@ -949,7 +949,7 @@
          ],
          "offer": {
           "body": "Carry Water — keep Hearth Keeper deliveries until the kitchen trusts you.",
-          "hint": "[C] board, [Y] Market: accept a Hearth Keeper row, deliver, claim [U].",
+          "hint": "Keep a Hearth Keeper contract in the Village. From the field, open the board [{key:board}], then Market [{key:market}]. Deliver [{key:deliver}] on Commitments [{key:commitments}].",
           "faction": "Hearth Keepers",
           "math_note": "Soft gate on Hearth Keepers trust standing, center 0.42, width 0.02 — fires at trust ≈0.437."
          },
@@ -979,7 +979,7 @@
          ],
          "offer": {
           "body": "The Water Teaching — keep carrying water for the Hearth Keepers, and they will teach you water itself (💧/🌊).",
-          "hint": "Arc [X] [I] [R] accept. Then keep Hearth Keeper deliveries until READY; claim on the Arc row.",
+          "hint": "Keep Hearth Keeper contracts to earn the Water Teaching. In the Village, open the board [{key:board}], then Market [{key:market}]. Deliver [{key:deliver}] on Commitments [{key:commitments}].",
           "faction": "Hearth Keepers",
           "type": 1,
           "category": "ARC",
@@ -1013,7 +1013,7 @@
          ],
          "offer": {
           "body": "Couple the Spring — plant 💧 into the Village so the spring's rhythm phase-locks with the hearth.",
-          "hint": "Village [Y], Icon [5], empty plot, [R], pick 💧 (🌱×5 + 13🌊).",
+          "hint": "Plant 💧 in the Village. Choose Icon [{key:hat_icon}], select an empty plot, and Plant [{key:plant}] for 🌱×5 + 13🌊.",
           "faction": "Hearth Keepers",
           "type": "DELIVER",
           "math_note": "Structural predicate: fires the instant 💧 appears as a register in the Village biome (1.0), no soft gate."
@@ -1047,7 +1047,7 @@
          ],
          "offer": {
           "body": "Still the Pond — stand in the spring and quiet its surface until it all but stills.",
-          "hint": "In the spring, Druid [0]: spin each plot toward its nearer pole until the churn settles.",
+          "hint": "In the spring, Druid [{key:hat_druid}]: spin each plot toward its nearer pole until the churn settles.",
           "math_note": "Stand in the spring and halve its churn: coherence (pure-state scale) from its resting ~0.85 below 0.55 (fires ≈0.55; Druid spins toward the poles reach ≈0.53 in a few presses, gathering a plot ≈0.45). The spring's H keeps stirring, so a full stillness (<0.15) was not reachable by any key — interim gate, see the 2026-11-09 ledger. Was dynamics_at_most, which read the channel retired with BiomeDynamicsTracker (-1 forever, never completable — 2026-11-09). Ready latches, so one still moment is enough."
          },
          "on_open": {
@@ -1077,7 +1077,7 @@
          ],
          "offer": {
           "body": "Make It Breathe — put coherence back on the spring and let the surface run while the depths hold.",
-          "hint": "Druid [0]: rotate qubits off their poles to superpose energies — the pulse is the energy gap. The compass shows the depths never move.",
+          "hint": "Druid [{key:hat_druid}]: rotate qubits off their poles to superpose energies — the pulse is the energy gap. The compass shows the depths never move.",
           "math_note": "In the spring, coherence ≥ 0.35 (soft gate, width 0.05, fires ≈0.393). The dynamics ≥ 0.25 half read the retired dynamics channel (-1 forever) and was dropped 2026-11-09."
          }
         }
@@ -1136,7 +1136,7 @@
          ],
          "offer": {
           "body": "The Forest Stirs — hear the forest speak once more.",
-          "hint": "Stand in the Starter Forest. Icon [5]: [F] track, ripen, [R] incorporate — one more forest word.",
+          "hint": "Stand in the Starter Forest. With Icon [{key:hat_icon}], Track [{key:track}], let the loop ripen, and Incorporate [{key:incorporate}] one more forest word.",
           "math_note": "Two threads (smooth_and, geometric mean): StarterForest must be loaded (structural 1/0) AND hold berry_consumed_count ≥ 1 (count gate — fires exactly at 1 consumed berry)."
          },
          "on_open": {
@@ -1163,7 +1163,7 @@
          ],
          "offer": {
           "body": "The Forest Listens Back — four words from the same forest.",
-          "hint": "Once more: Icon [5], [F] track, ripen, [R]. Four forest words and the patterns stop being noise.",
+          "hint": "Take one more forest word. With Icon [{key:hat_icon}], Track [{key:track}], let the loop ripen, then Incorporate [{key:incorporate}]. Four forest words and the patterns stop being noise.",
           "math_note": "Count gate on StarterForest berry_consumed_count ≥ 3 — fires exactly at 3, not sooner."
          },
          "on_open": {
@@ -1196,7 +1196,7 @@
          ],
          "offer": {
           "body": "The Druid's Loop — five signatures, two full hemispheres of deliberate angle.",
-          "hint": "Five forest words in all. The second bar is signed solid angle — long, coherent orbits add to it; scribble cancels. Track, let it swing wide, then [R].",
+          "hint": "Five forest words in all. The second bar is signed solid angle — long, coherent orbits add to it; scribble cancels. Track, let it swing wide, then Incorporate [{key:incorporate}].",
           "math_note": "Two thresholds must both clear (smooth_and): berry_consumed_count ≥ 5 in StarterForest (count gate, exact at 5) AND berry_total_phase ≥ 12.566 rad = 2 hemispheres (soft gate, width 0.1, fires ≈12.65)."
          },
          "on_open": {
@@ -1272,7 +1272,7 @@
          ],
          "offer": {
           "body": "Hold Commerce — put wind 💨 in the Village, incorporate two Village words, and hold the mill attractor ⚙.",
-          "hint": "Plant 💨, two Village words. [C] board, Market [Y] 👥 deepens ⚙.",
+          "hint": "Plant 💨 and incorporate two Village words. Strike [{key:strike}] the plot carrying ⚙ and hold a ⚙ outcome to pull the mill toward its attractor.",
           "faction": "Millwright's Union",
           "type": "MAINTAIN_COHERENCE"
          },
@@ -1318,7 +1318,7 @@
          },
          "offer": {
           "body": "Master of the Mill — eight Village words, and eight hemispheres of deliberate angle.",
-          "hint": "In the Village: Icon [5], [F] track, let it swing wide, [R] incorporate. Eight in all.",
+          "hint": "Take eight Village words in all. With Icon [{key:hat_icon}], Track [{key:track}], let the loop swing wide, then Incorporate [{key:incorporate}].",
           "faction": "Millwright's Union"
          },
          "done": "Eight signatures from the village, eight hemispheres of signed angle. You are no longer learning what the village is — you are steering it. The Millwright's Union calls you by name now."
@@ -1405,7 +1405,7 @@
          ],
          "offer": {
           "body": "A Character — the village built to its cap, the island varied, your signature one word deeper.",
-          "hint": "Three bars: {$hub.village_atoms} atoms in the Village ring, {$hub.diversity} kinds across the island, {$hub.signature} words in your signature. Plant what you were taught; Icon [5] tracks a word you lack."
+          "hint": "Three bars: {$hub.village_atoms} atoms in the Village ring, {$hub.diversity} kinds across the island, {$hub.signature} words in your signature. Plant what you were taught. With Icon [{key:hat_icon}], track a word you lack."
          },
          "done": "The ring is full, the island is varied, and your signature is one word deeper by your own choosing. The island has started reading you back."
         },
@@ -1430,7 +1430,7 @@
          ],
          "offer": {
           "body": "Five Keys — 💧 Commons · 🔨 Artisan · 🏭 Manufactory (after Timber Rhythm) · 🦅 Eagle (after The Eagle Overhead) · 💀 Cemetery (after The Serfs' Ledger). Any key seated in the Village ring opens its path.",
-          "hint": "Icon [5], empty plot, [R] plants a key (🌱×5 + 13 of its south pole). Six seats in the ring; if all are taken, [Q] unseats a word you can spare (13🐺 + 3 of each pole; Q arms, F confirms)."
+          "hint": "Plant a key with Icon [{key:hat_icon}]. Open Plant [{key:plant}] on an empty plot for 🌱×5 + 13 of its south pole. If all six seats are taken, arm Trim [{key:action_q}] on a word you can spare and Confirm [{key:action_f}] for 13🐺 + 3 of each pole."
          }
         }
        ]
@@ -1455,7 +1455,7 @@
          ],
          "offer": {
           "body": "The Eagle's Word — watch your own village long enough and the Throne's axis resolves: blood under the eagle (🩸/🦅).",
-          "hint": "Arc [X] [I] [R] accept. Then one more Village word: Icon [5], track, ripen, [R]. Claim when READY.",
+          "hint": "Take one more Village word. With Icon [{key:hat_icon}], track a plot, let the loop ripen, then Incorporate [{key:incorporate}].",
           "faction": "Carrion Throne",
           "type": 1,
           "category": "ARC",
@@ -1488,7 +1488,7 @@
          ],
          "offer": {
           "body": "The Serfs' Word — walk the shared forest one more season and the tally resolves: debt over the dead (💸/💀).",
-          "hint": "Arc [X] [I] [R] accept. Then one more Starter Forest word: Icon [5], track, ripen, [R]. Claim when READY.",
+          "hint": "Take one more Starter Forest word. With Icon [{key:hat_icon}], track a plot, let the loop ripen, then Incorporate [{key:incorporate}].",
           "faction": "Void Serfs",
           "type": 1,
           "category": "ARC",
@@ -1520,7 +1520,7 @@
          ],
          "offer": {
           "body": "Stay Yourself — hold your alignment purity above the fog while the island watches.",
-          "hint": "Icon [5]: track, ripen, [R] — take words from ONE faction. Purity fades in ~5 min, so keep taking. [M] Eigen reads Tr(ρ²); hold {$hub.purity}."
+          "hint": "Take words from one faction. With Icon [{key:hat_icon}], track a plot, let the loop ripen, and Incorporate [{key:incorporate}]. Purity fades in ~5 min, so keep taking. On the map [{key:map}], Eigenstate [{key:eigenstate}] reads Tr(ρ²). Hold {$hub.purity}."
          },
          "done": "Your alignment has climbed out of the mixed fog and stayed out. The island has stopped asking who you are. It has started asking what you will do."
         }
@@ -1559,7 +1559,7 @@
          ],
          "offer": {
           "body": "Hold the Commons — keep working the village's grain-and-water rhythm so it stays the people's own.",
-          "hint": "A shared village answers to the hands that tend it. Icon [5] in the Village: track, ripen, [R] — five words.",
+          "hint": "A shared village answers to the hands that tend it. Icon [{key:hat_icon}] in the Village: track, ripen, and Incorporate [{key:incorporate}] five words.",
           "faction": "Hearth Keepers",
           "type": "DELIVER"
          },
@@ -1597,7 +1597,7 @@
          ],
          "offer": {
           "body": "Feed the Manufactory — keep the works running, whatever it costs the hands that turn them.",
-          "hint": "The hands that turn the works are paying for it. Icon [5] in the Village: track, ripen, [R] — five words.",
+          "hint": "The hands that turn the works are paying for it. Icon [{key:hat_icon}] in the Village: track, ripen, and Incorporate [{key:incorporate}] five words.",
           "faction": "Millwright's Union",
           "type": "DELIVER"
          },
@@ -1638,7 +1638,7 @@
          ],
          "offer": {
           "body": "Keep the Forge Honest — sustain craft and growth together so neither crowds the other out.",
-          "hint": "Made things and grown things, in the same hands. Icon [5] in the Village: track, ripen, [R] — five words.",
+          "hint": "Made things and grown things, in the same hands. Icon [{key:hat_icon}] in the Village: track, ripen, and Incorporate [{key:incorporate}] five words.",
           "faction": "Granary Guilds",
           "type": "DELIVER"
          },
@@ -1679,7 +1679,7 @@
          ],
          "offer": {
           "body": "Read the Watcher — learn how the eagle's heavy mode widens your village's gap and pulls its many voices toward a single imposed shape.",
-          "hint": "You built the empire's word into your home. Icon [5] in the Village: track, ripen, [R] — five words.",
+          "hint": "You built the empire's word into your home. Icon [{key:hat_icon}] in the Village: track, ripen, and Incorporate [{key:incorporate}] five words.",
           "faction": "Carrion Throne",
           "type": "DELIVER"
          },
@@ -1716,7 +1716,7 @@
          ],
          "offer": {
           "body": "Bury the Dead Honestly — keep the village alive enough that the cemetery does not outgrow it.",
-          "hint": "Death and labor on one axis is a debt the living pay. Icon [5] in the Village: track, ripen, [R] — five words.",
+          "hint": "Death and labor on one axis is a debt the living pay. Icon [{key:hat_icon}] in the Village: track, ripen, and Incorporate [{key:incorporate}] five words.",
           "faction": "Void Serfs",
           "type": "DELIVER"
          },
@@ -1756,7 +1756,7 @@
          ],
          "offer": {
           "body": "Read the Ledger's Monolith — find the Blood Ledger and take two of its words.",
-          "hint": "Need 📜×5 (Village board). Captain [7], [R] Chart the Ledger. Then Icon [5]: track and incorporate two Ledger loops (any Ledger plot counts).",
+          "hint": "Need 📜×5 (Village board). Choose Captain [{key:hat_captain}] and Chart [{key:chart}] the Ledger. Then choose Icon [{key:hat_icon}], track and incorporate two Ledger loops (any Ledger plot counts).",
           "faction": "Carrion Throne",
           "type": "DELIVER",
           "teaches": [
@@ -1789,7 +1789,7 @@
          ],
          "offer": {
           "body": "{$hub.enclave_signature} Words — the enclave's vocabulary runs out; what the island cannot grow, the countries teach.",
-          "hint": "Icon [5] where a word still grows: track, ripen, [R]. When the ground refuses, claim a teaching on the Arc when its row reads READY."
+          "hint": "Grow your signature wherever a word still grows. With Icon [{key:hat_icon}], track a plot, let the loop ripen, and Incorporate [{key:incorporate}]. You can also accept teachings on the Arc [{key:arc}] and claim them on Charge [{key:charge}] when ready."
          },
          "on_open": {
           "unlock": {
@@ -1864,7 +1864,7 @@
          ],
          "offer": {
           "body": "Stay Many — hold the island loose, varied, and word-rich while the empire holds one shape.",
-          "hint": "Three bars: the Village's gap under {$hub.free_gap_lte} (microscope [B]; if the ring stiffens, Icon [Q] unseats a heavy word, [R] seats a stranger one), {$hub.free_diversity} kinds of atom, {$hub.free_signature} words."
+          "hint": "Three bars: the Village's gap under {$hub.free_gap_lte} (microscope [{key:microscope}]), {$hub.free_diversity} kinds of atom, {$hub.free_signature} words. If the ring stiffens, use Icon [{key:hat_icon}] to trim [{key:action_q}] a heavy word and Plant [{key:plant}] a stranger one."
          },
          "ending": true,
          "done": "Your island never collapsed. Where the empire holds one shape, the Village holds many — a dense spectrum of modes that coexist, none able to rule the others, all of them in motion at once. Because nothing here dissipates, that plurality never decays into a single answer; the island stays many, and stays moving, forever. The empire still imposes its one shape upstream; it always will. But the island is not one shape. It is a people — many voices the ground holds at once, and no throne can collapse them to a single configuration. This is ours. The Demos are free."
@@ -1906,7 +1906,7 @@
          ],
          "offer": {
           "body": "Find Lanternfall — follow the discovery compass to the coast where five lights stand in a row.",
-          "hint": "Need 📜×5 (Village board). Then Captain [7], [R] Chart Lanternfall.",
+          "hint": "Need 📜×5 (Village board). Then choose Captain [{key:hat_captain}] and Chart [{key:chart}] Lanternfall.",
           "faction": "Lamplighters"
          },
          "chart": "Lanternfall",
@@ -1935,7 +1935,7 @@
          ],
          "offer": {
           "body": "Hold the Lamp — keep the beacon 🪔 bright while the chain runs; witness is the only contract they honor.",
-          "hint": "Feed the chain at its ends, not its middle. Druid [0] on the beacon's plot: [E] excites 🪔; let it run and hold the beacon bright. The bridge lamp 🌉 cannot be lit yet — its word is not in the chain.",
+          "hint": "Feed the chain at its ends. Use Druid [{key:hat_druid}] and Superpose [{key:superpose}] on the beacon's plot to excite 🪔. Let it run and hold the beacon bright. The bridge lamp 🌉 waits for its word.",
           "faction": "Lamplighters"
          },
          "on_open": {
@@ -1964,7 +1964,7 @@
          ],
          "offer": {
           "body": "The Bridge Teaching — hold the beacon once more, deliberately, and the Lamplighters will teach you the bridge (🌉/🪔).",
-          "hint": "Arc [X] accept. Lanternfall, Druid [0]: [E] excites 🪔. Claim [C].",
+          "hint": "Hold the beacon bright in Lanternfall. Use Druid [{key:hat_druid}] and Superpose [{key:superpose}] on the beacon's plot to excite 🪔.",
           "faction": "Lamplighters",
           "type": 1,
           "category": "ARC",
@@ -1998,7 +1998,7 @@
          ],
          "offer": {
           "body": "Light the Bridge — plant the bridge word (🌉/🪔) into Lanternfall and close the chain.",
-          "hint": "Lanternfall: Icon [5], empty plot, [R] plants 🌉. Full? [Q] unseats.",
+          "hint": "Plant 🌉 in Lanternfall. With Icon [{key:hat_icon}], choose an empty plot and Plant [{key:plant}]. If the ring is full, use Trim [{key:action_q}] and Confirm [{key:action_f}] on a plot you can spare.",
           "faction": "Lamplighters"
          },
          "on_open": {
@@ -2032,7 +2032,7 @@
          ],
          "offer": {
           "body": "The Middle Cannot Hold — let the horn go dark and keep the bridge burning: let 📯 settle while 🌉 still burns.",
-          "hint": "In Lanternfall: Druid [0] on the horn's plot: [E] excites 📯 — then stop and watch the bulk disperse it. The chain keeps its ends, not its middle."
+          "hint": "Excite the interior horn in Lanternfall. Use Druid [{key:hat_druid}] and Superpose [{key:superpose}] on the horn's plot to excite 📯. Then stop and watch the bulk disperse it. The chain keeps its ends."
          },
          "on_open": {
           "standing": {
@@ -2073,7 +2073,7 @@
          ],
          "offer": {
           "body": "Bring Light In — carry something coherent into the gilded rot: superpose a qubit there and hold its coherence.",
-          "hint": "Need 📜×5 (Village board). Captain [7], [R] Chart the Gilded Rot. Then Druid [0]: rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson."
+          "hint": "Need 📜×5 (Village board). Choose Captain [{key:hat_captain}] and Chart [{key:chart}] the Gilded Rot. Then use Druid [{key:hat_druid}] to rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson."
          },
          "chart": "GildedRot",
          "on_open": {
@@ -2109,7 +2109,7 @@
          ],
          "offer": {
           "body": "Watch It Fade — take one word from the wet country, hold a qubit coherent, then stand witness while the Bath drinks the color out and the biome grays.",
-          "hint": "The first ask you complete by losing. Icon [5]: one Gilded word (track, ripen, [R]). Then Druid [0] superpose, and wait while the color drains — Operator [9], mode 2, [E] reads the fading live."
+          "hint": "The first ask you complete by losing. With Icon [{key:hat_icon}], track a Gilded plot, let it ripen, and Incorporate [{key:incorporate}]. Then choose Druid [{key:hat_druid}], Superpose [{key:superpose}], and wait while the color drains. Operator [{key:hat_operator}] in mode [{key:submode_2}] can Inspect [{key:action_e}] the fading live."
          },
          "on_open": {
           "standing": {
@@ -2145,7 +2145,7 @@
          ],
          "offer": {
           "body": "Keep the Horn — the Lamplighters' horn is dying into the open air. Watch it alive: measure it over and over, and keep 📯 burning.",
-          "hint": "Need 📜×5 (Village board). Captain [7], [R] Chart the Zeno Latch. Then Ace [8]: strike 📯 again and again — stop watching and the drain wins. Six glances is a start; a vigil is better."
+          "hint": "Need 📜×5 (Village board). Choose Captain [{key:hat_captain}] and Chart [{key:chart}] the Zeno Latch. Then choose Ace [{key:hat_ace}] and Strike [{key:strike}] 📯 again and again. Stop watching and the drain wins. Six glances is a start. A vigil is better."
          },
          "chart": "ZenoLatch",
          "on_open": {
@@ -2184,7 +2184,7 @@
          ],
          "offer": {
           "body": "Rain on the Fields — jolt a wet-country qubit toward a pole with the Spark. One kick, paid in the pole's own emoji.",
-          "hint": "Spark hat (4), ⚡ mode: stand in the fading country, pick a plot, E reads the gauge (odds, kT, price), then R jolts north or Q jolts south. On the island the chips grey — the enclave holds."
+          "hint": "Choose Spark [{key:hat_spark}] in ⚡ mode on wet ground. Pick a plot and check the gauge [{key:action_e}] for odds, kT, and price. Jolt north [{key:action_r}] or south [{key:action_q}]."
          },
          "on_open": {
           "standing": {
@@ -2215,7 +2215,7 @@
          ],
          "offer": {
           "body": "Sign and Settle — open a standing export in wet country, let it pay, then close it yourself.",
-          "hint": "Merchant hat (6): 1/2/3 picks the channel (thermal ~ keeps the field warm · dephase . sells phase for heat · damp | pins and pays). E reads the order book, Q signs the export... and F settles it. A contract left open drinks forever."
+          "hint": "Choose Merchant [{key:hat_merchant}] and pick a channel: thermal [{key:submode_1}] keeps the field warm, dephase [{key:submode_2}] sells phase for heat, and damp [{key:submode_3}] pins and pays. Read the order book [{key:action_e}], sign the export [{key:action_q}], then settle it [{key:action_f}]. A contract left open drinks forever."
          },
          "on_open": {
           "standing": {
@@ -2246,7 +2246,7 @@
          ],
          "offer": {
           "body": "Fill the Urn — push the shrine's urn ⚱ past its threshold and let the basin take over: hold ⚱ above 50% after your hands leave it.",
-          "hint": "In the Shrine of Ashes: Druid [0], Superpose [E] the urn plot off its 💀 pole. Ash calls to ash — past the tipping point the urn fills itself (the gated channel feeds on its own population). Feel the moment the world stops needing you: that is hysteresis."
+          "hint": "In the Shrine of Ashes, choose Druid [{key:hat_druid}] and Superpose [{key:superpose}] the urn plot off its 💀 pole. Ash calls to ash — past the tipping point the urn fills itself (the gated channel feeds on its own population). Feel the moment the world stops needing you: that is hysteresis."
          },
          "chart": "ShrineOfAshes",
          "on_open": {
@@ -2283,7 +2283,7 @@
          ],
          "offer": {
           "body": "The Bridge Holds — with the Bath drinking at Lanternfall, keep the bridge lantern 🌉 above 35% while the biome grays around it.",
-          "hint": "Captain [7], [R] Chart Lanternfall. Feed the ends."
+          "hint": "Choose Captain [{key:hat_captain}] and Chart [{key:chart}] Lanternfall. Feed the ends."
          },
          "chart": "Lanternfall",
          "on_open": {
@@ -2344,7 +2344,7 @@
         {
          "id": "the_rite",
          "display_name": "What Fades V — The Rite",
-         "beat": "Now the harvest festival the island never held. In the enclave, reap was a volley of glances — mass measurement, surprisal paid per collapse, the only economy a closed world can run. Out here the word recovers its old meaning. A season of wet-country farming accumulates dissipation: populations drained to sinks, order surrendered to the Bath, entropy pooling in every register like rain in a cistern. The rite opens the cistern. You are paid kT·ΔS — temperature times the disorder consumed — in the exact units the physics keeps its books. Understand what you have become, because the Throne understood it first: an entropy source in a world of perfect order was a curiosity. An entropy FARMER in a world that leaks is an industry. Maxwell's demon has stopped freelancing and opened a bank. One thing remains before the door: a signature of {$hub.door_signature} icons — a vocabulary wide enough to speak with every country the webways touch. Your lexicon keeps the count (X, the SELF card).",
+         "beat": "Now the harvest festival the island never held. In the enclave, reap was a volley of glances — mass measurement, surprisal paid per collapse, the only economy a closed world can run. Out here the word recovers its old meaning. A season of wet-country farming accumulates dissipation: populations drained to sinks, order surrendered to the Bath, entropy pooling in every register like rain in a cistern. The rite opens the cistern. You are paid kT·ΔS — temperature times the disorder consumed — in the exact units the physics keeps its books. Understand what you have become, because the Throne understood it first: an entropy source in a world of perfect order was a curiosity. An entropy FARMER in a world that leaks is an industry. Maxwell's demon has stopped freelancing and opened a bank. One thing remains before the door: a signature of {$hub.door_signature} icons — a vocabulary wide enough to speak with every country the webways touch. Your lexicon keeps the count on the Self [{key:self}] card in the playthrough menu [{key:playthrough}].",
          "requires": [
           "hiding_in_the_light"
          ],
@@ -2390,7 +2390,7 @@
          ],
          "offer": {
           "body": "{$hub.door_signature} Words — walk through the door carrying every word the whole world taught you.",
-          "hint": "The island grew most of them; the far countries carry the rest. Claim what the teachers still owe you — the eagle's (🩸/🦅), the serfs' (💸/💀), the Ledger's (📜/🏰) — and harvest the words the wet country grows in its own registers: Icon hat (5), F tracks a loop, time ripens it, R incorporates, in any land where a word lives. {$hub.door_signature} is the door's ask."
+          "hint": "The island grew most of them; the far countries carry the rest. Claim what the teachers still owe you — the eagle's (🩸/🦅), the serfs' (💸/💀), the Ledger's (📜/🏰) — and harvest the words the wet country grows in its own registers. With Icon [{key:hat_icon}], Track [{key:track}] a loop, let it ripen, then Incorporate [{key:incorporate}]. {$hub.door_signature} is the door's ask."
          },
          "on_open": {
           "physics_changes": {
@@ -2443,7 +2443,7 @@
          ],
          "offer": {
           "body": "Two Chores, One Thread — superpose then couple: Hadamard first, CNOT second, and push the pair's mutual information past 1 bit.",
-          "hint": "Slow the Forest first: − (⏪) until its clock stops, so the pair holds still; = lets it run again. Druid [0]: Superpose (Hadamard) the control. Operator [9]: mark two plots, CNOT the pair. In that order — the other order makes something else entirely."
+          "hint": "Slow the Forest clock [{key:clock_slower}] until the pair holds still. Speed it up [{key:clock_faster}] to run again. With Druid [{key:hat_druid}], Superpose [{key:superpose}] the control. Choose Operator [{key:hat_operator}], mark two plots, then CNOT the pair. In that order — the other order makes something else entirely."
          },
          "on_open": {
           "standing": {
@@ -2502,7 +2502,7 @@
          ],
          "offer": {
           "body": "The Record Opens — track a forest qubit around a second closed walk and bank both loops in the record.",
-          "hint": "In the Starter Forest: Icon frame F tracks; time and the day/night Hamiltonian drive the walk. A loop freezes when it returns near its seed having enclosed real solid angle. E-inspect shows the record the moment it holds an entry."
+          "hint": "Track [{key:track}] a plot in the Starter Forest with Icon [{key:hat_icon}]. Time and the day/night Hamiltonian drive the walk. A loop freezes when it returns near its seed having enclosed real solid angle. Inspect [{key:action_e}] shows the record as soon as it holds an entry."
          },
          "on_open": {
           "standing": {
@@ -2528,7 +2528,7 @@
          ],
          "offer": {
           "body": "Wind Twice — arrange two recorded loops whose mutual winding reaches 2: one walk that turns twice about the other's axis.",
-          "hint": "In the Starter Forest: Drive one loop tight around the pole with Druid rotations, then walk the second qubit's loop around a different axis. The knot card (E-inspect) reads the pair's winding live."
+          "hint": "In the Starter Forest, drive one loop tight around the pole with Druid rotations, then walk the second qubit's loop around a different axis. Inspect [{key:action_e}] the knot card to read the pair's winding live."
          },
          "on_open": {
           "standing": {
@@ -2553,7 +2553,7 @@
          ],
          "offer": {
           "body": "Ask the Loop What It Kept — hold a reference qubit home, walk another around a ripe loop, and read the pair's sign in the mirror.",
-          "hint": "Icon hat (5). Pick the traveler. Key 2 opens the mirror 🪞: R marks a DIFFERENT plot as stay-home. Key 1, F tracks the traveler. Wait until ripe (do not Incorporate first). Key 2, E compares. A ripe traveler against a stay-home reads −1.",
+          "hint": "Choose Icon [{key:hat_icon}] and pick the traveler. In Mirror mode [{key:submode_2}], mark [{key:action_r}] a different plot as stay-home. In the first mode [{key:submode_1}], Track [{key:track}] the traveler and let it ripen. Return to Mirror mode [{key:submode_2}] and compare [{key:action_e}] before incorporating. A ripe traveler against a stay-home reads −1.",
           "math_note": "γ = Ω/2 = π at ripeness ⇒ |ψ⟩ → e^{iπ}|ψ⟩ = −|ψ⟩. Same Bloch point; opposite lift."
          },
          "on_open": {
@@ -2591,7 +2591,7 @@
          ],
          "offer": {
           "body": "The Braid Alphabet — write into the span the only way a span can be written: braid its end-modes. Three braids, either shore.",
-          "hint": "Spark frame, 🌉 mode: F braids the shore you stand on — S here, √X on the far shore. Watch the parity odds move under the card (E)."
+          "hint": "In Spark's 🌉 mode, Braid [{key:action_f}] the shore you stand on — S here, √X on the far shore. Inspect [{key:action_e}] the card to see the parity odds move."
          },
          "on_open": {
           "standing": {
@@ -2617,7 +2617,7 @@
          ],
          "offer": {
           "body": "Turn Every Needle — re-zero the phase convention at three plots and watch what refuses to move.",
-          "hint": "Operator hat (9), compass mode 🧭: R turns the focused plot's convention (χ = π; every fence touching it flips). Free, always — bookkeeping is not physics. Turn three and compare what changed against what held.",
+          "hint": "Choose Operator [{key:hat_operator}] in Compass mode 🧭. Turn [{key:action_r}] the focused plot's convention (χ = π; every fence touching it flips). The turn is free. Turn three and compare what changed against what held.",
           "math_note": "|ψ⟩ → e^{iχ}|ψ⟩ per plot; A_ij → A_ij + χ_i − χ_j on the fences. Local freedom, no observable moved."
          },
          "on_open": {
@@ -2686,7 +2686,7 @@
          ],
          "offer": {
           "body": "Collect the Span — fuse the braided bridge and take the one harvest whose crop was never in any field.",
-          "hint": "Spark frame, 🌉 mode, standing on a shore the span touches: Q arms the fusion, F commits it. Born answers even or odd, surprisal pays on both shores at once, and the bridge is spent — reading it was localizing it. One fusion is the lesson."
+          "hint": "Choose Spark's 🌉 mode on a shore the span touches. Arm the fusion [{key:action_q}] and commit [{key:action_f}]. Born answers even or odd, surprisal pays on both shores at once, and the bridge is spent — reading it was localizing it. One fusion is the lesson."
          },
          "on_open": {
           "standing": {
@@ -2713,7 +2713,7 @@
          ],
          "offer": {
           "body": "Flip the Posts, Walk the Fence — read the loop card, turn a post, and certify that every closed fence-product held.",
-          "hint": "Operator hat (9), compass mode 🧭: E reads the loop card FIRST (β₁ cycles and their Wilson products), then R turns a post on one of those loops. The record certifies read → turn → held. Q combs the tree flat if you want to see what refuses to go; F scrambles everything for the full red-team.",
+          "hint": "Choose Operator [{key:hat_operator}] in Compass mode 🧭. Read the loop card [{key:action_e}] for β₁ cycles and their Wilson products, then turn a post [{key:action_r}] on one of those loops. The record certifies read → turn → held. Comb the tree flat [{key:action_q}] to see what holds, or scramble everything [{key:action_f}].",
           "math_note": "W(C) = Π s_ij invariant under s_ij → σ_i s_ij σ_j (each σ enters twice). Survivor count: β₁ = E − V + C."
          },
          "on_open": {
@@ -2805,7 +2805,7 @@
   }
  ],
  "guide": {
-  "_doc": "How each kind of objective is DONE, as data. Core/Campaign/Guide.gd turns the live beat plus the game and UI state into the next press; the banner, spotlight and guide toasts all read it. Keys are spelled only in `keymap`. Each `walks` entry is the ordered steps for one objective predicate type; a step is done when its check holds, and the first step not done is the one shown. Docs: docs/design/GUIDANCE_FROM_THE_SPEC.md.",
+  "_doc": "How each kind of objective is DONE, as data. Core/Campaign/Guide.gd turns the live beat plus the game and UI state into the next press. The banner, spotlight and guide toasts all read it. The binding registry owns the key labels. Each `walks` entry lists the ordered steps for one objective predicate type. Guidance shows the first step whose check does not hold. Docs: docs/design/GUIDANCE_FROM_THE_SPEC.md.",
   "fade_after_s": [
    15,
    30,
@@ -2819,15 +2819,6 @@
   ],
   "_fade_note": "GuideFade: seconds without progress before the banner speaks, indexed by the share of story flags fired (first entry at the start, last at the end). The tutorial always speaks; headless seats default to always (SW_GUIDE_MODE=fade|always|off overrides).",
   "keymap": {
-   "hats": {
-    "spark": "4",
-    "icon": "5",
-    "merchant": "6",
-    "captain": "7",
-    "ace": "8",
-    "operator": "9",
-    "druid": "0"
-   },
    "hat_names": {
     "spark": "Spark",
     "icon": "Icon",
@@ -2838,94 +2829,52 @@
     "druid": "Druid"
    },
    "surfaces": {
-    "_doc": "The UI as a graph. A menu opens with `open` onto `reopens` (or the tab it last showed, when absent); its tabs are reached by their keys; `close` from any menu returns to the field. Guide.gd and every toast compute key paths from here and from the surface that is open right now (SurfaceGraph.gd), never by hand.",
+    "_doc": "The UI as a graph. A menu opens using its `binding` onto `reopens` or its last shown tab. Each tab ID names its binding. The `close` binding returns to the field. SurfaceGraph.gd computes paths from the current surface using this graph and the live bindings.",
     "X": {
-     "open": "X",
+     "binding": "playthrough",
      "name": "📖",
      "tabs": [
       {
        "id": "self",
-       "key": "T",
        "name": "Self"
       },
       {
        "id": "arc",
-       "key": "Y",
        "name": "Arc"
       },
       {
        "id": "charge",
-       "key": "U",
        "name": "Charge"
       },
       {
        "id": "guide",
-       "key": "I",
        "name": "Guide"
       },
       {
        "id": "story",
-       "key": "O",
        "name": "Story"
       }
      ]
     },
     "C": {
-     "open": "C",
+     "binding": "board",
      "name": "board",
      "reopens": "commitments",
      "tabs": [
       {
        "id": "manifold",
-       "key": "T",
        "name": "Manifold"
       },
       {
        "id": "market",
-       "key": "Y",
        "name": "Market"
       },
       {
        "id": "commitments",
-       "key": "U",
        "name": "Commitments"
       }
      ]
     }
-   },
-   "rows": [
-    "G",
-    "H",
-    "J",
-    "K",
-    "L",
-    ";"
-   ],
-   "plots": [
-    "G",
-    "H",
-    "J",
-    "K",
-    "L",
-    ";"
-   ],
-   "close": "ESC",
-   "page_next": "D",
-   "page_prev": "A",
-   "verbs": {
-    "explore": "F",
-    "strike": "R",
-    "gather": "Q",
-    "track": "F",
-    "incorporate": "R",
-    "plant": "R",
-    "pick_word": "E",
-    "chart": "R",
-    "accept": "R",
-    "claim": "R",
-    "deliver": "R",
-    "refresh": "E",
-    "faster": "="
    },
    "clock_max_stride": 32,
    "boards": {
@@ -2935,9 +2884,8 @@
    "plant_home": "Village",
    "reach": 12,
    "verb_labels": {
-    "E": "Superpose"
-   },
-   "clear_marks": "'"
+    "superpose": "Superpose"
+   }
   },
   "walks": {
    "icon_incorporated": [
@@ -3006,13 +2954,13 @@
    "lesson:superposition": [
     "go:StarterForest",
     "hat:druid",
-    "plot_verb:E"
+    "plot_verb:superpose"
    ],
    "lesson:entanglement": [
     "go:StarterForest",
     "survey",
     "hat:operator",
-    "pair_gate:Q"
+    "pair_gate:bell"
    ],
    "lesson:reap_season": [
     "reap:TheDemos"

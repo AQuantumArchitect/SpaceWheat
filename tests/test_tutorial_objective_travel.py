@@ -61,7 +61,7 @@ def test_travel_is_derived_from_the_step_biome_not_written_into_prose() -> None:
         "could not follow that (wave 4 mill-chip class)"
     )
     assert "[%s] crosses to %s" in src
-    assert 'return "▸ ESC closes"' in src, (
+    assert 'InputBindingRegistry.render("▸ {key:close} closes")' in body, (
         "while a menu is open name ONLY ESC — do not also print [U] "
         "(wave 7: 'ESC then [U]' still left [U] COMMITMENTS as a second job)"
     )
@@ -93,10 +93,10 @@ def test_superpose_and_bell_name_the_verb_key() -> None:
     )
     assert "HAT_KEY_TO_FRAME" in body
     assert "[%s] %s" in body
-    assert "[Q] Bell" in body, "once Gate is open, Bell is on Q — not R"
-    assert "[R] Gate" in body, "Operator R is Gate, never Weave"
-    assert "Shift+G then Shift+H" in body, "name the mark before Gate"
-    assert "[R] Weave" not in body
+    assert '[{key:action_q}] Bell' in body, "once Gate is open, Bell uses the first action slot"
+    assert "[{key:action_r}] Gate" in body, "the third Operator action opens Gate"
+    assert "{key:shift}+{key:plot_0} then {key:shift}+{key:plot_1}" in body, "name the mark before Gate"
+    assert "[{key:action_r}] Weave" not in body
     hints = {int(s["tutorial_step"]): s.get("tutorial_hint", "") for s in steps()}
     assert "superpose" in hints[3] and "one explored plot" in hints[3]
     assert "[E]" not in hints[3] and "[0]" not in hints[3]
@@ -259,14 +259,14 @@ def test_the_incorporation_teaching_survives_the_banner_and_names_the_wait() -> 
         "first_breath's hint lead is %d chars, over the %d-char banner — the one "
         "line a player reads would be a stump" % (len(first), max_chars())
     )
-    assert "5" in first, "the lead must name the Icon hat key"
-    assert re.search(r"\bF\b", first), "the lead must name the tracking verb F"
-    assert re.search(r"\bR\b", hint), "the hint must name R (incorporate)"
-    assert re.search(r"wait|orbit|ripe|clock|⏩", hint, re.I), (
+    assert "{key:hat_icon}" in first, "the lead must name the Icon hat key"
+    assert "{key:track}" in first, "the lead must name the tracking binding"
+    assert "{key:incorporate}" in hint, "the hint must name the incorporation binding"
+    assert re.search(r"wait|orbit|ripe|clock|⏩", first, re.I), (
         "must name the TIME beat — the loop ripens in real time, and that is the "
         "only step of the ritual that isn't a key press."
     )
-    assert "90" in hint, (
+    assert "90" in first, (
         "must carry the honest duration: two legs measured ~90s at ×1, and the "
         "old authored '~30s'/'half a minute' was simply wrong"
     )

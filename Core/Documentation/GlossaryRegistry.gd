@@ -103,7 +103,13 @@ func reload() -> int:
 
 ## Look up a term. Returns {} if not found.
 func get_term(term: String) -> Dictionary:
-	return _by_term.get(term.strip_edges().to_lower(), {})
+	var entry: Dictionary = _by_term.get(term.strip_edges().to_lower(), {})
+	if entry.is_empty():
+		return {}
+	var display := entry.duplicate()
+	display["short_def"] = InputBindingRegistry.render(entry["short_def"])
+	display["body"] = InputBindingRegistry.render(entry["body"])
+	return display
 
 
 ## All term keys in alphabetical order.

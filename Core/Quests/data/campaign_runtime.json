@@ -298,7 +298,7 @@
   },
   "chart_cost": {
     "📜": 5,
-    "_doc": "Captain [7] Chart: the deliberate, non-random way to reach a story biome while its door beat is open. Same price as a random Add Biome pull (action_costs.discover_biome). Paid in 📜: the Carrion Throne's paperwork commissions the Captain; 🦅 stays the Throne's emblem. One Village 📜 trade (🍞×13 → 📜×5) is one commission."
+    "_doc": "Captain Chart: the deliberate, non-random way to reach a story biome while its door beat is open. Same price as a random Add Biome pull (action_costs.discover_biome). Paid in 📜: the Carrion Throne's paperwork commissions the Captain; 🦅 stays the Throne's emblem. One Village 📜 trade (🍞×13 → 📜×5) is one commission."
   },
   "resources": {
     "👥": {
@@ -451,7 +451,7 @@
     },
     "🔥": {
       "low_water": 2,
-      "spent_by": "superpose (Druid E)",
+      "spent_by": "superpose with Druid",
       "plots": [],
       "trades": [
         {
@@ -478,15 +478,6 @@
       300
     ],
     "keymap": {
-      "hats": {
-        "spark": "4",
-        "icon": "5",
-        "merchant": "6",
-        "captain": "7",
-        "ace": "8",
-        "operator": "9",
-        "druid": "0"
-      },
       "hat_names": {
         "spark": "Spark",
         "icon": "Icon",
@@ -497,94 +488,52 @@
         "druid": "Druid"
       },
       "surfaces": {
-        "_doc": "The UI as a graph. A menu opens with `open` onto `reopens` (or the tab it last showed, when absent); its tabs are reached by their keys; `close` from any menu returns to the field. Guide.gd and every toast compute key paths from here and from the surface that is open right now (SurfaceGraph.gd), never by hand.",
+        "_doc": "The UI as a graph. A menu opens using its `binding` onto `reopens` or its last shown tab. Each tab ID names its binding. The `close` binding returns to the field. SurfaceGraph.gd computes paths from the current surface using this graph and the live bindings.",
         "X": {
-          "open": "X",
+          "binding": "playthrough",
           "name": "📖",
           "tabs": [
             {
               "id": "self",
-              "key": "T",
               "name": "Self"
             },
             {
               "id": "arc",
-              "key": "Y",
               "name": "Arc"
             },
             {
               "id": "charge",
-              "key": "U",
               "name": "Charge"
             },
             {
               "id": "guide",
-              "key": "I",
               "name": "Guide"
             },
             {
               "id": "story",
-              "key": "O",
               "name": "Story"
             }
           ]
         },
         "C": {
-          "open": "C",
+          "binding": "board",
           "name": "board",
           "reopens": "commitments",
           "tabs": [
             {
               "id": "manifold",
-              "key": "T",
               "name": "Manifold"
             },
             {
               "id": "market",
-              "key": "Y",
               "name": "Market"
             },
             {
               "id": "commitments",
-              "key": "U",
               "name": "Commitments"
             }
           ]
         }
-      },
-      "rows": [
-        "G",
-        "H",
-        "J",
-        "K",
-        "L",
-        ";"
-      ],
-      "plots": [
-        "G",
-        "H",
-        "J",
-        "K",
-        "L",
-        ";"
-      ],
-      "close": "ESC",
-      "page_next": "D",
-      "page_prev": "A",
-      "verbs": {
-        "explore": "F",
-        "strike": "R",
-        "gather": "Q",
-        "track": "F",
-        "incorporate": "R",
-        "plant": "R",
-        "pick_word": "E",
-        "chart": "R",
-        "accept": "R",
-        "claim": "R",
-        "deliver": "R",
-        "refresh": "E",
-        "faster": "="
       },
       "clock_max_stride": 32,
       "boards": {
@@ -594,9 +543,8 @@
       "plant_home": "Village",
       "reach": 12,
       "verb_labels": {
-        "E": "Superpose"
-      },
-      "clear_marks": "'"
+        "superpose": "Superpose"
+      }
     },
     "walks": {
       "icon_incorporated": [
@@ -665,13 +613,13 @@
       "lesson:superposition": [
         "go:StarterForest",
         "hat:druid",
-        "plot_verb:E"
+        "plot_verb:superpose"
       ],
       "lesson:entanglement": [
         "go:StarterForest",
         "survey",
         "hat:operator",
-        "pair_gate:Q"
+        "pair_gate:bell"
       ],
       "lesson:reap_season": [
         "reap:TheDemos"

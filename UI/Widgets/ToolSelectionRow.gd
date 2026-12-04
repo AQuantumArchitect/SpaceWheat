@@ -12,18 +12,6 @@ const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const UIProgression = preload("res://UI/Core/UIProgression.gd")
 
 ## Hat-row left → right: Spark, Icon, Merchant, Captain, Ace, Operator, Druid.
-const FRAME_ORDER: Array = [
-	ToolConfig.FRAME_SPARK,
-	ToolConfig.FRAME_ICON,
-	ToolConfig.FRAME_MERCHANT,
-	ToolConfig.FRAME_CAPTAIN,
-	ToolConfig.FRAME_ACE,
-	ToolConfig.FRAME_OPERATOR,
-	ToolConfig.FRAME_DRUID,
-]
-
-const HAT_KEYS: Array = ["4", "5", "6", "7", "8", "9", "0"]
-
 ## Active archetype frame name. Empty string = Ace (no hat).
 var current_frame: String = ToolConfig.FRAME_ACE
 
@@ -53,7 +41,7 @@ func refresh_progression() -> void:
 
 func _rebuild_buttons() -> void:
 	_visible_frames = []
-	for frame_name in FRAME_ORDER:
+	for frame_name in ToolConfig.FRAME_IDS:
 		if UIProgression.is_hat_visible(frame_name):
 			_visible_frames.append(frame_name)
 	var button_specs: Array[Dictionary] = []
@@ -63,8 +51,8 @@ func _rebuild_buttons() -> void:
 		var label_name := str(def.get("name", frame_name))
 		var emoji := str(def.get("emoji", ""))
 		var icon_path := str(def.get("icon", ""))
-		var hat_key: String = HAT_KEYS[FRAME_ORDER.find(frame_name)]
-		var desc: String = str(def.get("description", ""))
+		var hat_key := InputBindingRegistry.key_label("hat_" + frame_name)
+		var desc := InputBindingRegistry.render(str(def.get("description", "")))
 		# Every hat is always selectable — openness is a place, so the Lindblad
 		# verbs grey per-plot on sealed ground (ActionValidator), never the hat.
 		# Icon-only chip: the name + key + description live in the tooltip.
@@ -147,10 +135,7 @@ func set_hat_dim_mask(passing_hats: Dictionary) -> void:
 ## ObjectiveSpotlight to pulse "press me next" — reuses the SAME id-mapping
 ## select_frame()/_frame_for_index() already do, not a second lookup table.
 func get_button_pulse_target(hat_key: String) -> Control:
-	var frame_idx := HAT_KEYS.find(hat_key)
-	if frame_idx < 0:
-		return null
-	var frame_name: String = FRAME_ORDER[frame_idx]
+	var frame_name := str(ToolConfig.HAT_KEY_TO_FRAME.get(hat_key, ""))
 	var idx := _visible_frames.find(frame_name)
 	if idx < 0 or idx >= buttons.size():
 		return null

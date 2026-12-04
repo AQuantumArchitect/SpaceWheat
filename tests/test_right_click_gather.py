@@ -49,4 +49,4 @@ def test_3d_right_click_gathers_not_taps():
 
 def test_left_click_path_unchanged_and_copy_mentions_right_click():
     assert "handle_bubble_tap(plot_pos)" in GRID
-    assert "right click = Q" in CONTROLS
+    assert "right click = {key:gather}" in CONTROLS

@@ -115,7 +115,7 @@ static func action_explore(terminal_pool, biome, economy = null, register_id: in
 			var frozen = terminal_pool.get_measured_terminal_for_register(
 				resolved_register, biome_name)
 			if frozen != null:
-				return _noop("already_measured", "Already measured — Q harvests it.")
+				return _noop("already_measured", InputBindingRegistry.render("Already measured — {key:gather} harvests it."))
 
 	# 3. Preflight cost (after availability gates)
 	var explore_cost_gate = _preflight_action(economy, "explore")
@@ -125,7 +125,7 @@ static func action_explore(terminal_pool, biome, economy = null, register_id: in
 		return {
 			"success": false,
 			"error": "insufficient_resources",
-			"message": "Need %s to explore — contracts pay it (C board), and Q-gathering earns on plots you already hold." % missing
+			"message": InputBindingRegistry.render("Need %s to explore — contracts pay it ({key:board} board), and {key:gather}-gathering earns on plots you already hold.") % missing
 		}
 
 	# 4. Emoji pair for the chosen register (for terminal display)
@@ -230,12 +230,12 @@ static func action_measure(terminal, biome, economy = null, farm = null) -> Dict
 		# Check measured BEFORE bound: a measured terminal releases its register
 		# (is_bound→false), so the bound check would otherwise mislabel it "not bound".
 		if terminal.is_measured:
-			return _noop("already_measured", "Already measured — Q harvests it.")
+			return _noop("already_measured", InputBindingRegistry.render("Already measured — {key:gather} harvests it."))
 		if not terminal.is_bound:
 			return {
 				"success": false,
 				"error": "not_bound",
-				"message": "Nothing to measure — select a plot first (G H J K L ;).",
+				"message": InputBindingRegistry.render("Nothing to measure — select a plot first ({key:plot_row})."),
 				"blocked": true
 			}
 		# Strike needs attention: a dark plot (struck already) is lit by F first.
@@ -243,7 +243,7 @@ static func action_measure(terminal, biome, economy = null, farm = null) -> Dict
 			return {
 				"success": false,
 				"error": "not_lit",
-				"message": "That plot is dark — F attends to it, then R strikes.",
+				"message": InputBindingRegistry.render("That plot is dark — {key:explore} attends to it, then {key:strike} strikes."),
 				"blocked": true
 			}
 		return {
@@ -946,7 +946,7 @@ static func action_reap(farm, economy = null) -> Dictionary:
 		return {
 			"success": false,
 			"error": "no_active_biomes",
-			"message": "Nothing to reap — explore plots first (tap one, or F); then Ctrl+Shift+F (or the season button) reaps every explored plot still in play."
+			"message": InputBindingRegistry.render("Nothing to reap — explore plots first (tap one, or {key:explore}); then {key:reap} (or the season button) reaps every explored plot still in play.")
 		}
 
 	var reap_count_before = _get_reap_count(farm)
@@ -1077,7 +1077,7 @@ static func _prepare_pop_result(terminal, terminal_pool, economy = null, farm = 
 		return {
 			"success": false,
 			"error": "no_terminal",
-			"message": "No terminal to pop. Use E to measure first.",
+			"message": InputBindingRegistry.render("No terminal to pop. Use {key:strike} to measure first."),
 			"blocked": true
 		}
 	if not terminal_pool:
@@ -1104,7 +1104,7 @@ static func _prepare_pop_result(terminal, terminal_pool, economy = null, farm = 
 	# Q on a plot that was only explored (nothing banked) changes nothing and
 	# pays nothing — a silent no-op, the probe stays lit. Strike banks; Q pays.
 	if not terminal.is_measured:
-		return _noop("nothing_banked", "Nothing banked here — R strikes, then Q gathers.")
+		return _noop("nothing_banked", InputBindingRegistry.render("Nothing banked here — {key:strike} strikes, then {key:gather} gathers."))
 
 	var reward_ctx = _resolve_pop_reward_context(terminal, farm)
 	var resource = str(reward_ctx.get("resource", terminal.measured_outcome))

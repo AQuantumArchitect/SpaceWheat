@@ -24,7 +24,7 @@ and its true firing point is `center + width·atanh(...)` — a number the playe
 sees unless they read `predicate_fire_target`. A count gate's `value` **is** the firing
 point; there is no separate target to report.
 
-`PredicateGloss.formula()` (the literalist read-out on Arc E-inspect) labels a count
+`PredicateGloss.formula()` (the literalist read-out on Arc {key:action_e}-inspect) labels a count
 predicate `count_gate` and still prints its `width` alongside it — but that width is
 display context, not a shifted-target width like soft_gate's. It only shapes how much
 partial credit shows on the way to `N` (the transition's steepness); it never moves

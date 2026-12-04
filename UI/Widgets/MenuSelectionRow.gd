@@ -10,6 +10,10 @@ extends "res://UI/Widgets/SelectionButtonRow.gd"
 ## Button id → menu entry. Lets us look up the overlay name on selection.
 var _entry_by_id: Dictionary = {}
 
+# The dock presents System before Playthrough, independently of the menu crawl.
+const DISPLAY_ORDER := ["play", "system", "controls", "quests", "atlas", "biome_detail",
+	"inspector", "map_meta", "neighborhood_graph"]
+
 var overlay_manager: Node = null
 
 
@@ -50,38 +54,21 @@ func _rebuild_buttons() -> void:
 	var specs: Array[Dictionary] = []
 	var idx := 0
 
-	# Emoji-only chips; the name + key live in the tooltip (Apple-minimal).
-	# Keyless entries first (e.g. FarmView), then strict ZXCVBNM order, then the
-	# bracket key ("[" Graph) that sits beside M for mouse / touch players.
-	for entry in MenuRegistry.TOP_LEVEL_MENUS:
-		if str(entry.get("key_label", "")) != "":
-			continue
-		if not UIProgression.is_menu_visible(str(entry.get("id", ""))):
+	# Resolve each displayed menu's current keyboard label from the registry.
+	var by_id := {}
+	for entry in MenuRegistry.get_top_level_menus():
+		by_id[str(entry["id"])] = entry
+	for id in DISPLAY_ORDER:
+		var entry: Dictionary = by_id.get(id, {})
+		if entry.is_empty() or not UIProgression.is_menu_visible(id):
 			continue
 		var emoji := str(entry.get("button_emoji", ""))
 		var display := str(entry.get("display_name", ""))
 		var caption := str(entry.get("caption", display))
+		var key := str(entry.get("key_label", ""))
+		var tooltip := "%s [%s]" % [display, key] if key != "" else display
 		specs.append({"id": idx, "text": emoji if emoji != "" else display,
-				"enabled": true, "tooltip": display, "caption": caption})
-		_entry_by_id[idx] = entry
-		idx += 1
-
-	var key_order: Array = ["Z", "X", "C", "V", "B", "N", "M", "["]
-	var by_key: Dictionary = {}
-	for entry in MenuRegistry.TOP_LEVEL_MENUS:
-		by_key[str(entry.get("key_label", ""))] = entry
-	for key in key_order:
-		if not by_key.has(key):
-			continue
-		var entry: Dictionary = by_key[key]
-		if not UIProgression.is_menu_visible(str(entry.get("id", ""))):
-			continue
-		var emoji := str(entry.get("button_emoji", ""))
-		var display := str(entry.get("display_name", ""))
-		var caption := str(entry.get("caption", display))
-		specs.append({"id": idx, "text": emoji if emoji != "" else key,
-				"enabled": true, "tooltip": "%s [%s]" % [display, key],
-				"caption": caption})
+				"enabled": true, "tooltip": tooltip, "caption": caption})
 		_entry_by_id[idx] = entry
 		idx += 1
 

@@ -35,19 +35,13 @@ const FRAME_COMMITMENTS := "commitments"
 ## C and X share one grammar (SurfaceRooms; the campaign keymap mirrors it
 ## for SurfaceGraph): T identity, Y offers, U what you hold. Commitments are
 ## market contracts only — signed story beats live on X → Charge.
-const TAB_ROW := [
-	{"key": SurfaceRooms.KEY_IDENTITY, "frame": FRAME_MANIFOLD,    "name": SurfaceRooms.NAME_MANIFOLD},
-	{"key": SurfaceRooms.KEY_OFFERS,   "frame": FRAME_MARKET,      "name": SurfaceRooms.NAME_MARKET},
-	{"key": SurfaceRooms.KEY_HELD,     "frame": FRAME_COMMITMENTS, "name": SurfaceRooms.NAME_COMMITMENTS},
-]
-
 # The GHJKL; ring IS the stall count. Held commitments occupy stalls;
 # offers fill whatever is left. Legacy saves that already hold more than
 # six still render (paged) but take no new offers until a stall frees.
 const HANDS_MAX: int = 6
 
 # Item labels (G-;); keycode→slot via InputBindingRegistry.plot_index_for_keycode.
-const ITEM_KEYS := ["G", "H", "J", "K", "L", ";"]
+var _item_keys := InputBindingRegistry.get_plot_keys()
 const MAX_VISIBLE_ITEMS: int = 6
 const MARKET_FETCH_LIMIT: int = 24
 
@@ -56,10 +50,10 @@ var _abandon_arm_qid: int = -1
 var _abandon_arm_channel: Dictionary = {}   # the channel row Q armed to close (F confirms)
 
 # Sort modes inside Market — chord 1/2/3 toggles within the tab.
-const MARKET_SORT_BY_KEY := {
-	KEY_1: MarketView.SortMode.COMFORT,
-	KEY_2: MarketView.SortMode.MAGNITUDE,
-	KEY_3: MarketView.SortMode.TENSION,
+var _market_sort_by_key := {
+	InputBindingRegistry.keycode("submode_1"): MarketView.SortMode.COMFORT,
+	InputBindingRegistry.keycode("submode_2"): MarketView.SortMode.MAGNITUDE,
+	InputBindingRegistry.keycode("submode_3"): MarketView.SortMode.TENSION,
 }
 const MARKET_SORT_LABELS := {
 	MarketView.SortMode.COMFORT:   "Comfort↓",
@@ -68,9 +62,9 @@ const MARKET_SORT_LABELS := {
 }
 
 # Sub-views inside Commitments — chord 1/2 toggles within the tab.
-const COMMITMENTS_VIEW_BY_KEY := {
-	KEY_1: "active",
-	KEY_2: "history",
+var _commitments_view_by_key := {
+	InputBindingRegistry.keycode("submode_1"): "active",
+	InputBindingRegistry.keycode("submode_2"): "history",
 }
 const COMMITMENTS_VIEW_LABELS := {
 	"active":  "Active",
@@ -252,7 +246,7 @@ func _build_tab_row(container: Control) -> void:
 	# Shared frame-tab builder (slop knot #17); ClickWire replaces the old
 	# hand-rolled gui_input handler — same release edge and accept-then-
 	# set_frame order, plus the pointing-hand cursor the other tab rows had.
-	var row := _build_frame_tab_row(container, TAB_ROW,
+	var row := _build_frame_tab_row(container, SurfaceRooms.c_tabs(),
 		{"name_prefix": "BoardTab_", "font_size": 15})
 	_tab_row_box = row["box"]
 	_tab_labels = row["labels"]
@@ -294,7 +288,7 @@ func _build_verb_chips(container: Control) -> void:
 		_verb_chip_box.add_child(cell)
 
 		var key_lbl := Label.new()
-		key_lbl.text = "[%s]" % key
+		key_lbl.text = "[%s]" % InputBindingRegistry.key_label("action_" + key.to_lower())
 		key_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		key_lbl.add_theme_font_size_override("font_size", 16)
 		key_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_KEY_CHIP)
@@ -319,31 +313,33 @@ func _build_close_hint(container: Control) -> void:
 # INPUT
 # =============================================================================
 
-func _on_unhandled_key(keycode: int, event: InputEvent) -> bool:
-	if super._on_unhandled_key(keycode, event):
-		_on_frame_changed_local()
-		return true
+func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
+	for tab in frame_ids:
+		if keycode == InputBindingRegistry.keycode(tab):
+			set_frame(str(tab))
+			_on_frame_changed_local()
+			return true
 	# A/D = step INNER (the item page inside the active tab), the same layer
 	# ControlsOverlay/EscapeMenu/QubitAtlasOverlay bind. Before this the board's
 	# six-key ring could only ever address the first six rows of any list.
-	if keycode == KEY_A:
+	if keycode == InputBindingRegistry.keycode("page_prev"):
 		_on_navigate(Vector2i(-1, 0))
 		return true
-	if keycode == KEY_D:
+	if keycode == InputBindingRegistry.keycode("page_next"):
 		_on_navigate(Vector2i(1, 0))
 		return true
-	var item_idx := InputBindingRegistry.plot_index_for_keycode(keycode, ITEM_KEYS.size())
+	var item_idx := InputBindingRegistry.plot_index_for_keycode(keycode, _item_keys.size())
 	if item_idx >= 0:
 		# GHJKL; give a SLOT on the current page; _select takes an absolute index.
 		_select(_item_page * MAX_VISIBLE_ITEMS + item_idx)
 		return true
-	if frame_id == FRAME_MARKET and MARKET_SORT_BY_KEY.has(keycode):
-		_market_sort_mode = int(MARKET_SORT_BY_KEY[keycode])
+	if frame_id == FRAME_MARKET and _market_sort_by_key.has(keycode):
+		_market_sort_mode = int(_market_sort_by_key[keycode])
 		_reset_item_cursor()
 		_render_all()
 		return true
-	if frame_id == FRAME_COMMITMENTS and COMMITMENTS_VIEW_BY_KEY.has(keycode):
-		_commitments_view = str(COMMITMENTS_VIEW_BY_KEY[keycode])
+	if frame_id == FRAME_COMMITMENTS and _commitments_view_by_key.has(keycode):
+		_commitments_view = str(_commitments_view_by_key[keycode])
 		_reset_item_cursor()
 		_render_all()
 		return true
@@ -422,7 +418,7 @@ func _on_row_gui_input(event: InputEvent, idx: int) -> void:
 func _toast_feedback(text: String) -> void:
 	var shell = InstrumentLocator.resolve_player_shell(self)
 	if shell and shell.has_method("show_hint"):
-		shell.show_hint(text, 2)
+		shell.show_hint(InputBindingRegistry.render(text), 2)
 
 # =============================================================================
 # VERB ACTIONS
@@ -458,7 +454,7 @@ func _on_action_r() -> void:
 	match frame_id:
 		FRAME_MARKET:
 			if _pick_cleared:
-				_toast_feedback("• pick a row first — G H J K L ;")
+				_toast_feedback("• pick a row first — {key:plot_0} {key:plot_1} {key:plot_2} {key:plot_3} {key:plot_4} {key:plot_5}")
 				return
 			if str(_selected_market_row().get("kind", "")) == "offer":
 				_accept_selected()
@@ -585,7 +581,7 @@ func _commitments_inspect_text_for(quest: Dictionary) -> String:
 	var card_tip: String = _faction_card_tooltip(str(quest.get("faction", "")), farm)
 	if card_tip != "":
 		lines.append(card_tip)
-	return "\n".join(lines)
+	return InputBindingRegistry.render("\n".join(lines))
 
 func _manifold_inspect_text() -> String:
 	if current_biome == null or current_biome.quantum_computer == null:
@@ -764,7 +760,7 @@ func _toggle_lock_selected() -> void:
 	var r: Dictionary = lattice.lock(cid, offer)
 	if not bool(r.get("ok", false)):
 		if str(r.get("error", "")) == "locks_full":
-			_toast_feedback("• locks full (%d/%d) — unlock one or accept it [R]" % [
+			_toast_feedback("• locks full (%d/%d) — unlock one or accept it [{key:accept}]" % [
 				int(r.get("locked", 0)), int(r.get("slots", 0))])
 		else:
 			_toast_feedback("✗ couldn't lock this offer (%s)" % str(r.get("error", "?")))
@@ -772,7 +768,7 @@ func _toggle_lock_selected() -> void:
 	offer["locked"] = true
 	offer["lock_seconds_left"] = float(r.get("seconds_left", 0.0))
 	offer["live_ask"] = int(offer.get("quantity", 0))
-	_toast_feedback("🔒 %s held for %ds (%d/%d locks) — [R] accepts at this price" % [
+	_toast_feedback("🔒 %s held for %ds (%d/%d locks) — [{key:accept}] accepts at this price" % [
 		ask_words, int(round(float(r.get("seconds_left", 0.0)))), int(r.get("locked", 0)), int(r.get("slots", 0))])
 	_render_all()
 
@@ -797,12 +793,12 @@ func _render_all() -> void:
 func _refresh_close_hint() -> void:
 	if not _close_hint:
 		return
-	var paging_hint := "  ·  A/D page" if _current_row_count() > MAX_VISIBLE_ITEMS else ""
+	var paging_hint := "  ·  {key:page_prev}/{key:page_next} page" if _current_row_count() > MAX_VISIBLE_ITEMS else ""
 	if frame_id == FRAME_MARKET:
 		var sort_label := str(MARKET_SORT_LABELS.get(_market_sort_mode, "?"))
-		_close_hint.text = "tap a row — again to act  ·  prices move live, [F] locks one  ·  ESC close  ·  T Y U tabs%s  ·  [1] Comfort↓  [2] Magnitude↓  [3] Tension↓  ·  active: %s" % [paging_hint, sort_label]
+		_close_hint.text = InputBindingRegistry.render("tap a row — again to act  ·  prices move live, [{key:action_f}] locks one  ·  {key:close} close  ·  {key:manifold} {key:market} {key:commitments} tabs%s  ·  [{key:submode_1}] Comfort↓  [{key:submode_2}] Magnitude↓  [{key:submode_3}] Tension↓  ·  active: %s" % [paging_hint, sort_label])
 	else:
-		_close_hint.text = "tap a row  ·  ESC close   ·   T Y U tabs%s" % paging_hint
+		_close_hint.text = InputBindingRegistry.render("tap a row  ·  {key:close} close   ·   {key:manifold} {key:market} {key:commitments} tabs%s" % paging_hint)
 
 func _refresh_status() -> void:
 	if not _status_line:
@@ -828,13 +824,13 @@ func _refresh_status() -> void:
 		]
 
 func _current_tab_label() -> String:
-	for entry in TAB_ROW:
+	for entry in SurfaceRooms.c_tabs():
 		if str(entry.get("frame", "")) == frame_id:
 			return str(entry.get("name", frame_id))
 	return str(frame_id)
 
 func _refresh_tab_row() -> void:
-	_refresh_frame_tab_row(TAB_ROW, _tab_labels)
+	_refresh_frame_tab_row(SurfaceRooms.c_tabs(), _tab_labels)
 
 func _refresh_body() -> void:
 	if not _body_box:
@@ -955,10 +951,10 @@ func _build_manifold_body() -> void:
 	for i in range(MAX_VISIBLE_ITEMS):
 		var q: int = start + i
 		if q < num_q:
-			_body_box.add_child(_make_manifold_row(qc, q, ITEM_KEYS[i], q == _selected_index))
+			_body_box.add_child(_make_manifold_row(qc, q, _item_keys[i], q == _selected_index))
 		else:
 			# Empty slots fill out the GHJKL; row.
-			_body_box.add_child(_make_empty_row(ITEM_KEYS[i]))
+			_body_box.add_child(_make_empty_row(_item_keys[i]))
 	if num_q > MAX_VISIBLE_ITEMS:
 		_body_box.add_child(_make_item_pager(num_q, "qubits"))
 
@@ -1125,9 +1121,9 @@ func _build_manifold_edge_body() -> void:
 		var abs_i: int = edge_start + i
 		if abs_i < ordered.size():
 			var emoji: String = str(ordered[abs_i])
-			_body_box.add_child(_make_edge_row(emoji, marg_a, marg_b, ITEM_KEYS[i], abs_i == _selected_index))
+			_body_box.add_child(_make_edge_row(emoji, marg_a, marg_b, _item_keys[i], abs_i == _selected_index))
 		else:
-			_body_box.add_child(_make_empty_row(ITEM_KEYS[i]))
+			_body_box.add_child(_make_empty_row(_item_keys[i]))
 	if ordered.size() > MAX_VISIBLE_ITEMS:
 		_body_box.add_child(_make_item_pager(ordered.size(), "emojis"))
 
@@ -1271,13 +1267,13 @@ func _build_market_body() -> void:
 	var free_n: int = maxi(0, HANDS_MAX - held_n)
 	var hands := "hands %d/%d" % [held_n, HANDS_MAX]
 	if free_n == 0:
-		hands += " — full. deliver or abandon a commitment [U] to take another"
+		hands += " — full. deliver or abandon a commitment [{key:commitments}] to take another"
 	else:
 		hands += " · %d open" % free_n
 	# Prices move with ρ; F locks one in place without taking a hand.
 	var lattice = _market_lattice()
 	if lattice != null and lattice.has_method("locked_count"):
-		hands += "  ·  locks %d/%d [F]" % [lattice.locked_count(), MarketLattice.LOCK_SLOTS]
+		hands += "  ·  locks %d/%d [{key:action_f}]" % [lattice.locked_count(), MarketLattice.LOCK_SLOTS]
 	_body_box.add_child(_make_muted_label(hands, 11))
 	var rows: Array = _market_rows()
 	_reanchor_market_selection(rows)
@@ -1285,7 +1281,7 @@ func _build_market_body() -> void:
 		var empty_msg: String = _market_status_note
 		if empty_msg == "":
 			empty_msg = "no offers here yet"
-		empty_msg += "\nthe market follows your active biome — walk somewhere with factions, or press a row key [G H J K L ;] for details"
+		empty_msg += "\nthe market follows your active biome — walk somewhere with factions, or press a row key [{key:plot_0} {key:plot_1} {key:plot_2} {key:plot_3} {key:plot_4} {key:plot_5}] for details"
 		_body_box.add_child(_make_muted_label(empty_msg, 12))
 		return
 	var start: int = _item_page_start(rows.size())
@@ -1298,16 +1294,16 @@ func _build_market_body() -> void:
 			var made: Control
 			var lit: bool = abs_i == _selected_index and not _pick_cleared
 			if kind == "held":
-				made = _make_commitment_row(data, ITEM_KEYS[i], lit)
+				made = _make_commitment_row(data, _item_keys[i], lit)
 			else:
-				made = _make_offer_row(data, ITEM_KEYS[i], lit)
+				made = _make_offer_row(data, _item_keys[i], lit)
 			made.name = "BoardRow_%d" % i
-			ObjectiveTargets.register(ObjectiveTargets.row_id(ITEM_KEYS[i]), made)
+			ObjectiveTargets.register(ObjectiveTargets.row_id(_item_keys[i]), made)
 			made.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			made.gui_input.connect(_on_row_gui_input.bind(abs_i))
 			_body_box.add_child(made)
 		else:
-			_body_box.add_child(_make_empty_row(ITEM_KEYS[i]))
+			_body_box.add_child(_make_empty_row(_item_keys[i]))
 	if rows.size() > MAX_VISIBLE_ITEMS:
 		_body_box.add_child(_make_item_pager(rows.size(), "stalls"))
 
@@ -1454,7 +1450,7 @@ func _make_offer_row(offer: Dictionary, key_str: String, selected: bool) -> Cont
 	if _is_supply(offer):
 		prov_lbl.text = "    ⇄ trade · table price, it doesn't move — on the %s board while you're short" % str(offer.get("biome", ""))
 	elif _is_channel_offer(offer):
-		prov_lbl.text = "    ⇄ channel on %s Q%d · open ground · runs until you close it (Merchant F, or Q on Commitments)" % [
+		prov_lbl.text = InputBindingRegistry.render("    ⇄ channel on %s Q%d · open ground · runs until you close it (Merchant {key:action_f}, or {key:action_q} on Commitments)") % [
 			str(offer.get("biome", "")), int(offer.get("register_id", -1))]
 	elif biome_a != "" and biome_b != "":
 		prov_lbl.text = "    from %s ⊗ %s · τ=%.2f" % [biome_a, biome_b, tension]
@@ -1495,7 +1491,7 @@ func _make_offer_row(offer: Dictionary, key_str: String, selected: bool) -> Cont
 func _build_commitments_body() -> void:
 	var view_name: String = str(COMMITMENTS_VIEW_LABELS.get(_commitments_view, "Active"))
 	_body_box.add_child(_make_muted_label(
-		"%s  ·  [1] Active  [2] History  ·  new offers live on Market [Y]" % view_name, 11))
+		"%s  ·  [{key:submode_1}] Active  [{key:submode_2}] History  ·  new offers live on Market [{key:market}]" % view_name, 11))
 
 	var rows: Array = _commitments_rows()
 	if rows.is_empty():
@@ -1505,14 +1501,14 @@ func _build_commitments_body() -> void:
 	for i in range(MAX_VISIBLE_ITEMS):
 		var abs_i: int = start + i
 		if abs_i < rows.size():
-			var c_row := _make_commitment_row(rows[abs_i], ITEM_KEYS[i], abs_i == _selected_index)
+			var c_row := _make_commitment_row(rows[abs_i], _item_keys[i], abs_i == _selected_index)
 			c_row.name = "BoardRow_%d" % i
-			ObjectiveTargets.register(ObjectiveTargets.row_id(ITEM_KEYS[i]), c_row)
+			ObjectiveTargets.register(ObjectiveTargets.row_id(_item_keys[i]), c_row)
 			c_row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			c_row.gui_input.connect(_on_row_gui_input.bind(abs_i))
 			_body_box.add_child(c_row)
 		else:
-			_body_box.add_child(_make_empty_row(ITEM_KEYS[i]))
+			_body_box.add_child(_make_empty_row(_item_keys[i]))
 	if rows.size() > MAX_VISIBLE_ITEMS:
 		_body_box.add_child(_make_item_pager(rows.size(), "contracts"))
 
@@ -1852,7 +1848,7 @@ func _sign_channel_offer(offer: Dictionary) -> void:
 	var inst = InstrumentLocator.resolve_quantum_instrument(self)
 	var pos: Vector2i = offer.get("plot_pos", GridSentinel.INVALID_POSITION)
 	if inst == null or pos == GridSentinel.INVALID_POSITION:
-		_toast_feedback("✗ no plot carries this register — sign it from the Merchant hat [6]")
+		_toast_feedback("✗ no plot carries this register — sign it from the Merchant hat [{key:hat_merchant}]")
 		return
 	var ps: Array[Vector2i] = [pos]
 	var kind := str(offer.get("channel_kind", "thermal"))
@@ -1864,7 +1860,7 @@ func _sign_channel_offer(offer: Dictionary) -> void:
 	if bool(result.get("success", false)):
 		_drop_from_pool(offer.get("id", -1))
 		_render_all()
-		_toast_feedback("✓ channel signed — %s. It runs on Commitments [U] until you close it" % _channel_line(offer))
+		_toast_feedback("✓ channel signed — %s. It runs on Commitments [{key:commitments}] until you close it" % _channel_line(offer))
 	else:
 		_toast_feedback("✗ %s" % str(result.get("message", "couldn't sign this channel")))
 
@@ -2423,8 +2419,8 @@ func fill_shortfall_cue(q: Dictionary) -> String:
 		var have := int(s.get("have", 0))
 		var need := int(s.get("need", 0))
 		if have * 2 < need:
-			return "▸ [C] then [Q] Abandon — the ask is %s %d of %d" % [res, need, have]
-		return "▸ gather %s %d of %d — [F] Explore then [R] Strike" % [res, need, have]
+			return InputBindingRegistry.render("▸ [{key:board}] then [{key:action_q}] Abandon — the ask is %s %d of %d" % [res, need, have])
+		return InputBindingRegistry.render("▸ gather %s %d of %d — [{key:explore}] Explore then [{key:strike}] Strike" % [res, need, have])
 	return ""
 
 
@@ -2567,7 +2563,7 @@ func board_walk_cue(q: Dictionary) -> String:
 	if held_cue != "":
 		return held_cue
 	if frame_id != FRAME_MARKET:
-		return "▸ Market [Y] takes a delivery"
+		return InputBindingRegistry.render("▸ Market [{key:market}] takes a delivery")
 	var rows: Array = _market_rows()
 	var start: int = _item_page_start(rows.size())
 	for i in range(rows.size()):
@@ -2582,17 +2578,17 @@ func board_walk_cue(q: Dictionary) -> String:
 			continue
 		var vis: int = i - start
 		var key := ""
-		if vis >= 0 and vis < ITEM_KEYS.size():
-			key = str(ITEM_KEYS[vis])
+		if vis >= 0 and vis < _item_keys.size():
+			key = str(_item_keys[vis])
 		if str(entry.get("kind", "")) == "offer":
 			if i == _selected_index:
-				return "▸ [R] Accept"
+				return InputBindingRegistry.render("▸ [{key:accept}] Accept")
 			if key == "":
-				return "▸ [R] Accept"
-			return "▸ [%s] for details, [R] Accept" % key
+				return InputBindingRegistry.render("▸ [{key:accept}] Accept")
+			return InputBindingRegistry.render("▸ [%s] for details, [{key:accept}] Accept" % key)
 	if want != "":
-		return "▸ no %s offer yet — walk the market, or [Y] to look again" % want
-	return "▸ [E] Refresh"
+		return InputBindingRegistry.render("▸ no %s offer yet — walk the market, or [{key:market}] to look again" % want)
+	return InputBindingRegistry.render("▸ [{key:refresh}] Refresh")
 
 
 ## A contract already accepted is delivered on Commitments, not on the Market.
@@ -2613,24 +2609,24 @@ func _held_walk_cue(want: String) -> String:
 			var need := int(short.get("need", 0))
 			# Wave 14 lost-lamb: 104/221 and ▸ still named Deliver.
 			if have * 2 < need:
-				return "▸ ESC closes — stall %s %d of %d" % [res, need, have]
-			return "▸ ESC closes — gather %s %d of %d" % [res, need, have]
+				return InputBindingRegistry.render("▸ {key:close} closes — stall %s %d of %d" % [res, need, have])
+			return InputBindingRegistry.render("▸ {key:close} closes — gather %s %d of %d" % [res, need, have])
 		var verb := "Claim" if str(data.get("status", "")).to_lower() == "ready" else "Deliver"
 		if frame_id != FRAME_COMMITMENTS:
-			return "▸ [U] then [R] %s" % verb
+			return InputBindingRegistry.render("▸ [{key:commitments}] then [{key:action_r}] %s" % verb)
 		if i == _selected_index:
-			return "▸ [R] %s" % verb
+			return InputBindingRegistry.render("▸ [{key:action_r}] %s" % verb)
 		var vis: int = i - start
-		if vis < 0 or vis >= ITEM_KEYS.size():
-			return "▸ [R] %s" % verb
-		return "▸ [%s] then [R] %s" % [ITEM_KEYS[vis], verb]
+		if vis < 0 or vis >= _item_keys.size():
+			return InputBindingRegistry.render("▸ [{key:action_r}] %s" % verb)
+		return InputBindingRegistry.render("▸ [%s] then [{key:action_r}] %s" % [_item_keys[vis], verb])
 	return ""
 
 
 ## READY claim on Commitments — not Market Accept (wave 15 literalist).
 func claim_walk_cue(q: Dictionary) -> String:
 	if frame_id != FRAME_COMMITMENTS:
-		return "▸ [U] then [R] Claim"
+		return InputBindingRegistry.render("▸ [{key:commitments}] then [{key:claim}] Claim")
 	var want_id := int(q.get("id", -1))
 	var want := str(q.get("faction", "")).strip_edges()
 	var rows: Array = _commitments_rows()
@@ -2647,14 +2643,14 @@ func claim_walk_cue(q: Dictionary) -> String:
 			continue
 		var vis: int = i - start
 		var key := ""
-		if vis >= 0 and vis < ITEM_KEYS.size():
-			key = str(ITEM_KEYS[vis])
+		if vis >= 0 and vis < _item_keys.size():
+			key = str(_item_keys[vis])
 		if i == _selected_index:
-			return "▸ [R] Claim"
+			return InputBindingRegistry.render("▸ [{key:claim}] Claim")
 		if key == "":
-			return "▸ [R] Claim"
-		return "▸ [%s] then [R] Claim" % key
-	return "▸ [U] then [R] Claim"
+			return InputBindingRegistry.render("▸ [{key:claim}] Claim")
+		return InputBindingRegistry.render("▸ [%s] then [{key:claim}] Claim" % key)
+	return InputBindingRegistry.render("▸ [{key:commitments}] then [{key:claim}] Claim")
 
 
 ## Supply walk while this board is open (UIProgression._supply_walk_line):
@@ -2672,7 +2668,7 @@ func supply_walk_cue(emoji: String) -> String:
 				continue
 			return _supply_row_cue(cq, "held", ci, cstart)
 	if frame_id != FRAME_MARKET:
-		return "▸ Market [Y] — %s" % tag
+		return InputBindingRegistry.render("▸ Market [{key:market}] — %s" % tag)
 	var rows: Array = _market_rows()
 	var start: int = _item_page_start(rows.size())
 	for i in range(rows.size()):
@@ -2694,15 +2690,15 @@ func _supply_row_cue(q: Dictionary, kind: String, i: int, start: int) -> String:
 		for k in give:
 			var have := int(econ.get_resource(str(k))) if econ else 0
 			if have < int(give[k]):
-				return "▸ ESC closes — the trade needs %s %d of %d" % [str(k), int(give[k]), have]
+				return InputBindingRegistry.render("▸ {key:close} closes — the trade needs %s %d of %d" % [str(k), int(give[k]), have])
 	if i == _selected_index:
-		return "▸ [R] %s — %s" % [verb, deal]
+		return InputBindingRegistry.render("▸ [{key:action_r}] %s — %s" % [verb, deal])
 	var vis: int = i - start
 	if vis < 0:
-		return "▸ [A] previous page — the %s trade" % str(q.get("supply_emoji", ""))
-	if vis >= ITEM_KEYS.size():
-		return "▸ [D] next page — the %s trade" % str(q.get("supply_emoji", ""))
-	return "▸ [%s] then [R] %s — %s" % [str(ITEM_KEYS[vis]), verb, deal]
+		return InputBindingRegistry.render("▸ [{key:page_prev}] previous page — the %s trade" % str(q.get("supply_emoji", "")))
+	if vis >= _item_keys.size():
+		return InputBindingRegistry.render("▸ [{key:page_next}] next page — the %s trade" % str(q.get("supply_emoji", "")))
+	return InputBindingRegistry.render("▸ [%s] then [{key:action_r}] %s — %s" % [str(_item_keys[vis]), verb, deal])
 
 
 func _market_rows() -> Array:
@@ -2903,7 +2899,7 @@ func _accept_selected() -> void:
 		# name that case honestly instead of blaming the cost.
 		var offer_id = offer.get("id", -1)
 		if "active_quests" in quest_manager and quest_manager.active_quests.has(offer_id):
-			_toast_feedback("• already accepted — it's on Commitments [U]")
+			_toast_feedback("• already accepted — it's on Commitments [{key:commitments}]")
 			return
 		if _held_count() >= HANDS_MAX and not _is_supply(offer):
 			_toast_feedback("• hands full (%d/%d) — claim or abandon a stall first" % [_held_count(), HANDS_MAX])
@@ -2927,12 +2923,12 @@ func _accept_selected() -> void:
 			if econ != null and ask_res != "":
 				held = int(econ.get_resource(ask_res))
 			if _is_supply(offer):
-				_toast_feedback("✓ trade accepted — [R] on its stall delivers %s" % _supply_deal_words(offer))
+				_toast_feedback("✓ trade accepted — [{key:deliver}] on its stall delivers %s" % _supply_deal_words(offer))
 			elif ask_qty > 0 and held < ask_qty:
-				_toast_feedback("✓ accepted — the ask is %s %d of %d. It waits on Commitments [U] while you gather" \
+				_toast_feedback("✓ accepted — the ask is %s %d of %d. It waits on Commitments [{key:commitments}] while you gather" \
 						% [ask_res, ask_qty, held])
 			else:
-				_toast_feedback("✓ contract accepted — pinned on Commitments [U]")
+				_toast_feedback("✓ contract accepted — pinned on Commitments [{key:commitments}]")
 		else:
 			_toast_feedback("✗ couldn't accept this contract")
 
@@ -2946,7 +2942,7 @@ func _complete_selected() -> void:
 	if quest.is_empty():
 		return
 	if _is_channel(quest):
-		_toast_feedback("• a channel settles as it flows — nothing to deliver. [Q] closes it")
+		_toast_feedback("• a channel settles as it flows — nothing to deliver. [{key:action_q}] closes it")
 		return
 	var qid: int = int(quest.get("id", -1))
 	if qid < 0:
@@ -3036,7 +3032,7 @@ func _abandon_selected() -> void:
 		return
 	var quest: Dictionary = _selected_held_quest()
 	if quest.is_empty():
-		_toast_feedback("• nothing selected to abandon — G H J K L ; picks a stall")
+		_toast_feedback("• nothing selected to abandon — {key:plot_0} {key:plot_1} {key:plot_2} {key:plot_3} {key:plot_4} {key:plot_5} picks a stall")
 		return
 	var qid: int = int(quest.get("id", -1))
 	if qid < 0:
@@ -3048,10 +3044,10 @@ func _abandon_selected() -> void:
 	_abandon_arm_qid = qid
 	_abandon_arm_channel = quest.duplicate(true) if _is_channel(quest) else {}
 	if _is_channel(quest):
-		_toast_feedback("⚠ close %s — free, standing unchanged. F confirms · any other key cancels" \
+		_toast_feedback("⚠ close %s — free, standing unchanged. {key:action_f} confirms · any other key cancels" \
 				% _channel_line(quest))
 	else:
-		_toast_feedback("⚠ abandon %s — counts as FAILED. F confirms · any other key cancels" \
+		_toast_feedback("⚠ abandon %s — counts as FAILED. {key:action_f} confirms · any other key cancels" \
 				% str(quest.get("faction", "this commitment")))
 	_refresh_verb_chips()
 
@@ -3165,7 +3161,7 @@ func _select(idx: int) -> void:
 	# often on another page — and the next R accepted a contract nobody saw
 	# (wave 26 distractible: L on "—", then R took Hearth Keepers ×231).
 	if idx >= total:
-		_toast_feedback("• no row on that key — G H J K L ; pick a row on this page")
+		_toast_feedback("• no row on that key — {key:plot_0} {key:plot_1} {key:plot_2} {key:plot_3} {key:plot_4} {key:plot_5} pick a row on this page")
 		# …and nothing stays picked: the old row still took the next R (wave 33
 		# distractible: L on "—", R accepted the earlier Hearth Keepers row).
 		_pick_cleared = true
@@ -3217,7 +3213,7 @@ func _make_item_pager(total: int, noun: String) -> Control:
 	var first: int = _item_page * MAX_VISIBLE_ITEMS + 1
 	var last: int = mini(total, first + MAX_VISIBLE_ITEMS - 1)
 	var page_lbl := _make_muted_label(
-		"%d–%d of %d %s  ·  page %d/%d  ·  A/D" % [first, last, total, noun, _item_page + 1, pages], 10)
+		"%d–%d of %d %s  ·  page %d/%d  ·  {key:page_prev}/{key:page_next}" % [first, last, total, noun, _item_page + 1, pages], 10)
 	page_lbl.name = "BoardPagerLabel"
 	page_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	row.add_child(page_lbl)
@@ -3348,11 +3344,11 @@ func _scope_counterparty_name() -> String:
 
 func _scope_source_label() -> String:
 	if _pair_a_name != "" and _pair_b_name != "":
-		return "N handoff"
+		return InputBindingRegistry.render("{key:inspector} handoff")
 	if _nb_name != "" and _nb_auto_scoped:
-		return "auto (N to choose)"
+		return InputBindingRegistry.render("auto ({key:inspector} to choose)")
 	if _nb_name != "":
-		return "N handoff"
+		return InputBindingRegistry.render("{key:inspector} handoff")
 	return "current biome"
 
 func _scope_mode_label() -> String:

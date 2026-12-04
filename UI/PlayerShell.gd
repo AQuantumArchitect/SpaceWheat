@@ -87,14 +87,14 @@ func _input(event: InputEvent) -> void:
 	# Side-effect peek: E pauses, F resumes. No set_input_as_handled,
 	# no return — fall through to normal dispatch so tools/menus still
 	# receive their primary E/F verb.
-	if event.keycode == KEY_ESCAPE and (overlay_stack == null or overlay_stack.is_empty()):
+	if event.keycode == InputBindingRegistry.keycode("close") and (overlay_stack == null or overlay_stack.is_empty()):
 		var open_banner = _objective_banner()
 		if open_banner != null and open_banner.is_expanded():
 			toggle_objective_more()
 			_mark_input_handled()
 			return
 
-	if event.keycode == KEY_E:
+	if event.keycode == InputBindingRegistry.get_action_keycode("E"):
 		# Re-pressing E while already paused on the bare field is silent —
 		# blind round-1 testers read it as "stuck in pause". Re-show the way
 		# out. Only when no overlay is up AND no QII submenu/confirm owns E/F:
@@ -120,7 +120,7 @@ func _input(event: InputEvent) -> void:
 				toggle_objective_more()
 		if paused and (overlay_stack == null or overlay_stack.is_empty()) \
 				and not qii_owns_ef and not hat_e_is_verb:
-			show_hint("⏸ time paused — F plays on", 2)
+			show_hint("⏸ time paused — {key:action_f} plays on", 2)
 		# The hint above was already suppressed when a submenu/confirm owns E/F
 		# (E is a real picker verb there, not pause) — but the actual pause
 		# side-effect below fired unconditionally regardless, silently
@@ -128,13 +128,13 @@ func _input(event: InputEvent) -> void:
 		# first-arc pass). Gate it on the same check.
 		if not qii_owns_ef and not hat_e_is_verb:
 			_set_global_paused(true)
-	elif event.keycode == KEY_F:
+	elif event.keycode == InputBindingRegistry.get_action_keycode("F"):
 		_set_global_paused(false)
 
 	# Live toast owns F only when it advertises a home ([F] opens …).
 	# Refusal / mark toasts have no home — Ace F is still Explore.
-	# Shift+F is mass explore, Ctrl+Shift+F is Reap — never intercept. Confirm/submenu still own E/F.
-	if event.keycode == KEY_F and not event.is_shift_pressed():
+	# Mass Explore bypasses the toast. Confirm/submenu still own E/F.
+	if event.keycode == InputBindingRegistry.get_action_keycode("F") and not event.is_shift_pressed():
 		var top_toast := _topmost_toast()
 		var modal_owns_ef: bool = instrument_input != null \
 				and instrument_input.has_method("owns_ef_keys") \
@@ -160,7 +160,7 @@ func _input(event: InputEvent) -> void:
 			return
 
 		# F flattens out of an open surface that did not claim F itself.
-		if event.keycode == KEY_F and not event.is_shift_pressed() and not event.ctrl_pressed \
+		if event.keycode == InputBindingRegistry.get_action_keycode("F") and not event.is_shift_pressed() and not event.ctrl_pressed \
 				and _flatten_surface():
 			_mark_input_handled()
 			return
@@ -180,7 +180,7 @@ func _input(event: InputEvent) -> void:
 			var now := Time.get_ticks_msec()
 			if now - _last_swallow_toast_ms > 4000:
 				_last_swallow_toast_ms = now
-				show_hint("Menu open — Esc to act on the field.", 2)
+				show_hint("Menu open — {key:close} to act on the field.", 2)
 			_mark_input_handled()
 			return
 
@@ -192,18 +192,18 @@ func _input(event: InputEvent) -> void:
 	# Anchors do NOT mark the event as handled.
 	if event is InputEventKey and instrument_input:
 		var kc = event.keycode
-		if kc in [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_N, KEY_M]:
+		if not MenuRegistry.get_menu_for_keycode(kc).is_empty():
 			instrument_input.set_cursor_layer(0)
 		# Hat row 4-0 is not anchored here. QII._select_frame_hat owns the
 		# layer write (keep_plot_selection) so a locked/redirected 9 cannot
 		# paint a plot-ring leave before the Operator chips exist.
 		# braid_order: KEY_9 after honest Druid Hadamard killed the seat
 		# when this early set_cursor_layer ran first.
-		elif kc in [KEY_T, KEY_Y, KEY_U, KEY_I, KEY_O, KEY_P]:
+		elif InputBindingRegistry.biome_index_for_keycode(kc) >= 0:
 			# keep_plot_selection: the biome-switch handler re-maps the SAME
 			# slot letter into the new biome; clearing here forced it to G.
 			instrument_input.set_cursor_layer(2, true)
-		elif kc in [KEY_G, KEY_H, KEY_J, KEY_K, KEY_L, KEY_SEMICOLON]:
+		elif InputBindingRegistry.plot_index_for_keycode(kc) >= 0:
 			instrument_input.set_cursor_layer(3)
 
 	# LAYER 2: Shell actions
@@ -232,6 +232,7 @@ func show_hint(bbcode_text: String, importance: int = 1, path: String = "", rout
 		return
 	if not _hint_toast_stack or not is_inside_tree():
 		return
+	bbcode_text = InputBindingRegistry.render(bbcode_text)
 	var home_key := str(route).strip_edges()
 	if home_key == "":
 		home_key = str(path).strip_edges()
@@ -472,7 +473,7 @@ func _set_global_paused(value: bool) -> void:
 	paused_changed.emit(paused)
 	_verbose.info("input", "⏸" if value else "▶", "Sim %s" % ("paused" if value else "resumed"))
 	# State change is player-visible in text too (fleet: "unclear if paused").
-	show_hint("⏸ time paused — F plays on" if value else "▶ time flows", 2)
+	show_hint("⏸ time paused — {key:action_f} plays on" if value else "▶ time flows", 2)
 
 
 func _handle_shell_action(event: InputEvent) -> bool:
@@ -490,7 +491,7 @@ func _handle_shell_action(event: InputEvent) -> bool:
 	var top_toast := _topmost_toast()
 	var modal_owns_ef: bool = instrument_input != null and instrument_input.has_method("owns_ef_keys") and bool(instrument_input.owns_ef_keys())
 	if top_toast != null and not modal_owns_ef:
-		if keycode == KEY_E and ToolConfig.get_action(ToolConfig.get_current_frame(), "E").is_empty():
+		if keycode == InputBindingRegistry.get_action_keycode("E") and ToolConfig.get_action(ToolConfig.get_current_frame(), "E").is_empty():
 			top_toast.pause_decay()
 			return true
 
@@ -498,7 +499,7 @@ func _handle_shell_action(event: InputEvent) -> bool:
 	#   open overlay/menu → close it
 	#   else a gameplay modal (submenu → pending confirm → plot selection) → unwind it
 	#   else (nothing left) → open the system (escape) menu
-	if keycode == KEY_ESCAPE:
+	if keycode == InputBindingRegistry.keycode("close"):
 		if _any_menu_open():
 			_close_all_menus()
 			return true
@@ -545,7 +546,7 @@ func _handle_shell_action(event: InputEvent) -> bool:
 	if _any_menu_open():
 		return false
 
-	if keycode == KEY_TAB:
+	if keycode == InputBindingRegistry.keycode("cycle_hat"):
 		_cycle_frame_hat(1)
 		return true
 
@@ -810,7 +811,7 @@ func _ready() -> void:
 			ov.action_labels_changed.connect(_refresh_flatten_label))
 	overlay_stack.overlay_popped.connect(func(_ov):
 		if paused and overlay_stack.is_empty():
-			show_hint("⏸ time paused — F plays on", 2))
+			show_hint("⏸ time paused — {key:action_f} plays on", 2))
 
 	# Push the play sentinel as the permanent bottom of the stack. Makes
 	# gameplay a navigable surface-ring position. Never popped; never

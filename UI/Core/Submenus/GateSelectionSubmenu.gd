@@ -28,7 +28,7 @@ static func generate_submenu(biome, farm, selection: Array, page: int = 0) -> Di
 		return BaseSubmenu.empty_submenu(
 			"gate_selection",
 			"Build Gate",
-			"Shift-click two plots (or Shift+G H)"
+			InputBindingRegistry.render("{key:shift}-click two plots (or {key:shift}+{key:plot_0} {key:plot_1})")
 		)
 
 	var options = _collect_options(selection)

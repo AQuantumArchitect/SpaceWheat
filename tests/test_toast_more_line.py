@@ -20,7 +20,7 @@ def _func(src: str, name: str) -> str:
 
 
 def test_line_text_and_gating():
-    assert 'HINT_TEXT := "[E] more about this"' in BANNER
+    assert 'HINT_TEXT := "[{key:action_e}] more about this"' in BANNER
     assert "_more_label.visible = has_more() and not _expanded" in BANNER
     assert "UIProgression.objective_more()" in BANNER
     assert "static func objective_more()" in PROG
@@ -30,7 +30,8 @@ def test_e_esc_and_tap_toggle_detail():
     toggle = _func(SHELL, "toggle_objective_more")
     assert "expand_more()" in toggle and "_set_global_paused(true)" in toggle
     assert "_set_global_paused(false)" in toggle
-    assert "KEY_ESCAPE" in SHELL.split("func _input")[1].split("event.keycode == KEY_E:")[0]
+    handler = _func(SHELL, "_input")
+    assert handler.index('keycode("close")') < handler.index('get_action_keycode("E")')
     assert "toggle_objective_more" in BANNER  # tap on the small line
 
 
@@ -50,8 +51,8 @@ def test_more_path_never_accepts():
 
 def test_held_lesson_line_reads_u_then_e_after_charge_attended():
     hint = _func(PROG, "objective_more_hint")
-    assert '"[%s] then [E] for more" % SurfaceRooms.KEY_HELD' in hint
-    assert '"[E] more about this"' in hint
+    assert '"[{key:charge}] then [{key:action_e}] for more"' in hint
+    assert '"[{key:action_e}] more about this"' in hint
     assert "charge_attended" in hint and "is_charge_hold" in hint
     assert '!= "ready"' in hint  # a claimable lesson keeps the plain line
     assert "objective_more_hint()" in BANNER and "_more_label.text = hint" in BANNER

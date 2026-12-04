@@ -55,7 +55,7 @@ def test_forest_lessons_survey_the_field_first():
     w = walks["lesson:entanglement"]
     assert w.index("survey") < next(i for i, s in enumerate(w) if s.startswith("hat:"))
     guide = src("Core/Campaign/Guide.gd")
-    assert '"shift+" + _verb("explore")' in guide.split("static func _survey(")[1].split("\nstatic func ")[0]
+    assert '_verb("mass_explore")' in guide.split("static func _survey(")[1].split("\nstatic func ")[0]
 
 
 def test_strike_banks_and_gather_pays_the_bank():
@@ -70,11 +70,12 @@ def test_strike_banks_and_gather_pays_the_bank():
     assert "_pay_bank(" in pop
 
 
-def test_reap_is_ctrl_shift_f_and_shift_f_is_mass_explore():
-    assert 'REAP_CHORD := "Ctrl+Shift+F"' in src("UI/Core/VerbGrammar.gd")
+def test_reap_uses_its_bound_chord_and_shift_explore_still_surveys():
+    bindings = src("UI/Core/InputBindingRegistry.gd")
+    assert '"reap": KEY_MASK_CTRL | KEY_MASK_SHIFT | KEY_SPACE' in bindings
     qii = src("UI/Core/QuantumInstrumentInput.gd")
     assert "_mass_explore()" in qii and "elif shift and ctrl" in qii
-    assert '"ctrl+shift+F"' in src("Core/Campaign/Guide.gd")
+    assert '_verb("reap")' in src("Core/Campaign/Guide.gd")
 
 
 def test_reap_is_blocked_while_a_market_commitment_is_open():

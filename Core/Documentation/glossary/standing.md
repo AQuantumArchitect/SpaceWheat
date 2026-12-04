@@ -26,7 +26,7 @@ center, not merely touch it once (`predicate_fire_target` reports the real numbe
 Nothing but completed contracts and story beats move standing — there is no panel to
 spend it against; v0 tracks it only (`project_standing_tracked_only`).
 
-The X-panel standing table (`ControlsOverlay._render_faction_standings_grid`) renders
+The {key:playthrough}-panel standing table (`ControlsOverlay._render_faction_standings_grid`) renders
 eight cells per row: the faction name, the six channel columns (`trst dbt attn acc
 leg ent`), and one non-channel field — **sig** is `sig_known/sig_total`, how much of
 that faction's icon [signature](signature.md) you've

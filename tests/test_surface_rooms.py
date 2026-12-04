@@ -15,10 +15,10 @@ def src(rel: str) -> str:
 
 def test_surface_rooms_is_the_tyu_table() -> None:
     rooms = src("UI/Core/SurfaceRooms.gd")
-    assert 'KEY_IDENTITY := "T"' in rooms
-    assert 'KEY_OFFERS := "Y"' in rooms
-    assert 'KEY_HELD := "U"' in rooms
-    assert 'KEY_INFO := "I"' in rooms
+    assert 'ROOM_SELF := "self"' in rooms
+    assert 'ROOM_ARC := "arc"' in rooms
+    assert 'ROOM_CHARGE := "charge"' in rooms
+    assert 'ROOM_GUIDE := "guide"' in rooms
     assert "NAME_MARKET" in rooms
     assert "NAME_COMMITMENTS" in rooms
     assert "NAME_ARC" in rooms
@@ -26,7 +26,7 @@ def test_surface_rooms_is_the_tyu_table() -> None:
     assert "NAME_GUIDE" in rooms
     assert "func c_tabs" in rooms
     assert "func x_tabs" in rooms
-    assert 'return "▸ [X] then Arc [%s]" % KEY_OFFERS' in rooms
+    assert "▸ [{key:playthrough}] then Arc [{key:arc}]" in rooms
     assert 'NOUN_C := "Contract"' in rooms
     assert 'NOUN_X := "Teaching"' in rooms
     assert "func item_noun" in rooms
@@ -37,25 +37,10 @@ def test_surface_rooms_is_the_tyu_table() -> None:
 def test_c_and_x_tabs_read_surface_rooms() -> None:
     board = src("UI/Overlays/QuestBoard.gd")
     arc = src("UI/Overlays/ControlsOverlay.gd")
-    for token in (
-        "SurfaceRooms.KEY_IDENTITY",
-        "SurfaceRooms.KEY_OFFERS",
-        "SurfaceRooms.KEY_HELD",
-        "SurfaceRooms.NAME_MARKET",
-        "SurfaceRooms.NAME_COMMITMENTS",
-    ):
-        assert token in board, token
-    for token in (
-        "SurfaceRooms.KEY_IDENTITY",
-        "SurfaceRooms.KEY_OFFERS",
-        "SurfaceRooms.KEY_HELD",
-        "SurfaceRooms.KEY_INFO",
-        "Tab.CHARGE",
-        "FRAME_CHARGE",
-    ):
-        assert token in arc, token
-    # Story (the world's chatter) keeps a tab, on O — after the shared TYUI.
-    assert "SurfaceRooms.KEY_STORY" in arc
+    assert "SurfaceRooms.c_tabs()" in board
+    assert "SurfaceRooms.x_tabs()" in arc
+    assert "InputBindingRegistry.keycode(frame)" in arc
+    assert "Tab.CHARGE" in arc and "FRAME_CHARGE" in arc
 
 
 def test_commitments_are_market_holds_charge_is_story() -> None:
@@ -89,10 +74,10 @@ def test_walk_cues_and_dock_share_one_table() -> None:
     assert 'row_item_cue("X"' in cue
     assert "_charge_selected_item_key" in cue
     assert "the [%s] Contract" not in cue
-    assert "no charge yet" not in cue or "ESC closes" in cue
+    assert "no charge yet" not in cue or "{key:close} closes" in cue
     charge_body = arc.split("func _build_charge_body")[1].split("\nfunc ")[0]
     assert "_arc_rows()" in charge_body
-    assert "ESC closes, the work is on the field" in charge_body
+    assert "{key:close} closes, the work is on the field" in charge_body
     assert "SurfaceRooms.walk_open_offers" in board
     assert "[X→I]" not in board
     assert "push_action_infos" in board

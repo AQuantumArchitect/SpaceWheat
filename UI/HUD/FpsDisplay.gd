@@ -95,7 +95,7 @@ func _update_fps() -> void:
 
 func _build_ui() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP  # the chip is tappable
-	tooltip_text = "Time flow — tap (or E/F) to pause/resume"
+	tooltip_text = InputBindingRegistry.render("Time flow — tap (or {key:action_e}/{key:action_f}) to pause/resume")
 	custom_minimum_size = Vector2(44, 30)
 
 	var row := HBoxContainer.new()

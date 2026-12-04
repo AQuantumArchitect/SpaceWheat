@@ -51,7 +51,7 @@ def test_bubble_tap_cancels_through_the_loud_authority():
 def test_confirm_banner_copy_names_the_tap():
     """The banner claims 'any other key or tap cancels' — true only while the
     bubble-tap cancel stays loud; both must hold together."""
-    banners = re.findall(r"press \[b\]F\[/b\] to confirm([^\"]*)", _src())
+    banners = re.findall(r"press \[b\]\{key:action_f\}\[/b\] to confirm([^\"]*)", _src())
     assert banners, "confirm banner copy not found"
     for tail in banners:
         assert "tap" in tail, (

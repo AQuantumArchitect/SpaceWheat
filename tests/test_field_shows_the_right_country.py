@@ -164,7 +164,7 @@ def test_the_meta_state_gate_shows_a_number_and_names_a_verb() -> None:
     # OBJECTIVE_MAX_CHARS budget while still naming the hat digit in (N) form
     # (predicate_target_smoke pins the spotlight off that digit) — the verb
     # is still named, just not with the word "hat".
-    assert "Icon (5)" in seg, (
+    assert "Icon ({key:hat_icon})" in seg and "{key:incorporate} take" in seg, (
         "and name the verb that moves it — incorporation pumps the owning faction "
         "(Farm._pump_for_icon), which is what sharpens ρ out of the fog"
     )

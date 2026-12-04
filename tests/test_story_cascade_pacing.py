@@ -157,7 +157,9 @@ def test_standing_gte_fires_at_the_authored_value():
                   if p.get("type") == "standing_gte")
     assert float(access["value"]) > 0.02  # at least one kept delivery past the tutorial's
     hint = str(flags["village_stirs"]["arc_quest"]["hint"])
-    assert len(hint) <= 70
+    ask, _, route = hint.partition(". ")
+    assert len(ask + ".") <= 70
+    assert "{key:market}" in route and "{key:deliver}" in route
     assert "GHJKL" not in hint
 
 
@@ -178,7 +180,7 @@ def test_empty_arc_copy_is_player_voice():
 def test_superposition_spotlight_is_e_not_the_druid_hat():
     target = src(PROG).split("static func objective_target()")[1].split("static func _hat_key_for_frame")[0]
     assert 'step == 3' in target
-    assert '"E"' in target
+    assert 'InputBindingRegistry.key_label("action_e")' in target
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     assert "_maybe_wear_live_hat" not in qii
     verb = src(PROG).split("static func _verb_line(")[1].split("static func ")[0]
@@ -279,7 +281,7 @@ def test_catalog_with_woodlot_offer_does_not_peek_the_mill():
 def test_reap_spotlight_is_the_f_chip_not_the_ace_hat():
     target = src(PROG).split("static func objective_target()")[1].split("static func _hat_key_for_frame")[0]
     assert 'step == 5' in target
-    assert '"F"' in target
+    assert 'InputBindingRegistry.key_label("action_f")' in target
     assert '"hat"' in target
 
 
@@ -300,11 +302,11 @@ def test_superposition_is_a_hadamard_not_forest_weather():
 
 
 def test_ace_f_on_a_bound_plot_is_not_silently_reap():
-    """Ace F stays Explore/Fast-Fwd. Reap is Shift+F, named on the banner."""
+    """Ace F stays Explore/Fast-Fwd. The banner teaches the separate Reap chord."""
     ace = src(ACE)
     resolve = ace.split("static func resolve_f")[1]
     assert "reap_season" not in resolve
     assert '"reap"' not in resolve
     prog = src(PROG)
     verb = prog.split("static func _verb_line(")[1].split("static func ")[0]
-    assert "Shift+F" in verb
+    assert "{key:reap}" in verb

@@ -14,11 +14,6 @@ extends PanelContainer
 const MAX_ROWS := 2
 const ACCENT := UIStyleFactory.COLOR_ACCENT_GOLD
 
-# The COMMITMENTS board's row letters (QuestBoard.ITEM_KEYS) — the chip labels
-# its rows with the same letters so "the second quest" in this corner and
-# "row H on the board" are one thing, not two orderings to reconcile.
-const BOARD_KEYS := ["G", "H", "J", "K", "L", ";"]
-
 const PredicateGloss = preload("res://Core/Quests/PredicateGloss.gd")
 
 var _quest_manager: Node = null
@@ -119,19 +114,20 @@ func _refresh() -> void:
 	visible = true
 
 	var shown := 0
+	var row_keys := InputBindingRegistry.get_plot_keys()
 	for i in range(quests.size()):
 		if shown >= MAX_ROWS:
 			break
 		var quest = quests[i]
 		if not (quest is Dictionary):
 			continue
-		var key_str: String = BOARD_KEYS[i] if i < BOARD_KEYS.size() else "·"
+		var key_str: String = row_keys[i] if i < row_keys.size() else "·"
 		_rows_box.add_child(_build_row(quest, key_str))
 		shown += 1
 
 	if quests.size() > MAX_ROWS:
 		var more := Label.new()
-		more.text = "+%d more — [C]" % (quests.size() - MAX_ROWS)
+		more.text = InputBindingRegistry.render("+%d more — [{key:board}]") % (quests.size() - MAX_ROWS)
 		more.add_theme_font_size_override("font_size", 12)
 		more.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8, 0.8))
 		_rows_box.add_child(more)
@@ -245,7 +241,7 @@ func _ladder_for(qid: int, plant: bool = false) -> ClickLadder:
 	if not _ladders.has(qid):
 		var ladder := ClickLadder.new()
 		ladder.home_name = "the board"
-		ladder.home_key = "C"
+		ladder.home_key = InputBindingRegistry.key_label("board")
 		ladder.has_detail = false
 		# Board does not plant. Mill/standing still climb to C.
 		ladder.has_home = (not plant) and _overlay_manager != null \

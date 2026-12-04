@@ -87,8 +87,8 @@ func _rebuild_buttons() -> void:
 			# The tooltip has to carry the whole story: which hat, which key,
 			# and what the mode actually re-binds, because the glyph alone
 			# ("🌉") teaches nothing.
-			"tooltip": "%s mode: %s [%d] — %s" % [
-				hat_name, label, i + 1, _verb_summary(actions.get(mode_name, {}))],
+			"tooltip": "%s mode: %s [%s] — %s" % [
+				hat_name, label, InputBindingRegistry.key_label("submode_%d" % (i + 1)), _verb_summary(actions.get(mode_name, {}))],
 		})
 	build_buttons(specs)
 	# Distinct names: every SelectionButtonRow names its containers SelectBtn_N,
@@ -104,16 +104,14 @@ func _rebuild_buttons() -> void:
 ## "Q Fuse · E Inspect · R Span · F Braid" — the verbs this mode re-binds, so a
 ## player can tell the modes apart before committing a click.
 func _verb_summary(mode_actions: Dictionary) -> String:
-	if mode_actions.is_empty():
-		return "changes what Q/E/R/F do"
 	var parts: PackedStringArray = []
-	for key in ["Q", "E", "R", "F"]:
+	for key in InputBindingRegistry.ACTION_KEYS:
 		var entry = mode_actions.get(key, null)
 		if entry is Dictionary:
 			var verb := str(entry.get("label", ""))
 			if verb != "" and verb != "—":
-				parts.append("%s %s" % [key, verb])
-	return " · ".join(parts) if parts.size() > 0 else "changes what Q/E/R/F do"
+				parts.append("%s %s" % [InputBindingRegistry.key_label("action_" + key.to_lower()), verb])
+	return " · ".join(parts) if parts.size() > 0 else InputBindingRegistry.render("changes what {key:action_q}/{key:action_e}/{key:action_r}/{key:action_f} do")
 
 
 ## Re-read the live mode index and move the highlight. Called after any change,

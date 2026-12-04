@@ -39,7 +39,7 @@ def test_fill_the_urn_names_its_lever():
     # Druid Superpose lifts the urn off its 💀 pole past the tipping point;
     # the basin fills itself (urn11: ⚱ 0% → 100%, held hands-off).
     hint = _beat("the_basin")["offer"]["hint"]
-    assert "Druid [0]" in hint and "Superpose [E]" in hint
+    assert "Druid [{key:hat_druid}]" in hint and "Superpose [{key:superpose}]" in hint
     guide = _read("Core/Campaign/Guide.gd")
     assert "static func _lift_off_pole(" in guide
     steer = guide.split("static func _steer(", 1)[1].split("\nstatic func ", 1)[0]
@@ -47,7 +47,7 @@ def test_fill_the_urn_names_its_lever():
     lift = guide.split("static func _lift_off_pole(", 1)[1].split("\nstatic func ", 1)[0]
     # Banked strikes must not skip the lift (that sent Shrine ⇄ Village).
     assert "_plot_measured" not in lift
-    assert '["Superpose", "E"]' in lift
+    assert '["Superpose", _verb("superpose")]' in lift
 
 
 def test_charge_row_shows_where_each_end_condition_stands():
@@ -72,7 +72,7 @@ def test_gate_walks_lock_the_clock_first():
     for fn in ("_gate_word(", "_entangle("):
         body = guide.split("static func " + fn, 1)[1].split("\nstatic func ", 1)[0]
         assert "_hold_clock(q)" in body
-    assert "− (⏪)" in _find_by_body("Two Chores, One Thread")["offer"]["hint"]
+    assert "[{key:clock_slower}]" in _find_by_body("Two Chores, One Thread")["offer"]["hint"]
 
 
 def _find_by_body(prefix: str) -> dict:
@@ -115,7 +115,7 @@ def test_ace_f_is_gather_first_on_a_struck_plot():
     ace = _read("Core/UI/AceChipResolvers.gd")
     f = ace.split("static func resolve_f(", 1)[1].split("\nstatic func ", 1)[0]
     assert "_plot_measured(" in f
-    assert '"shift_label": "Mass Explore · Ctrl+⇧ Reap Season"' in f
+    assert 'InputBindingRegistry.render("Mass Explore · {key:reap} Reap Season")' in f
 
 
 def test_lamp_oil_has_a_resources_entry():
@@ -131,7 +131,7 @@ def test_literalist_text_fixes():
     assert "nothing on Charge right now" in _read("UI/Overlays/ControlsOverlay.gd")
     spec = _read("Core/Campaign/campaign.json")
     assert "Claim the weave and it leaves you a 🍼" in spec
-    assert "Accept here, take one of their contracts from the Market" in spec
+    assert "take one of their contracts from the Market" in spec
 
 
 def test_loom_post_game_soft_locks():
@@ -165,6 +165,6 @@ def test_a_still_country_gets_a_nudge_not_an_endless_wait():
     berry = guide.split("static func _berry(", 1)[1].split("\nstatic func ", 1)[0]
     assert "_nudge(q)" in berry
     nudge = guide.split("static func _nudge(", 1)[1].split("\nstatic func ", 1)[0]
-    assert '["Spin +", "R"]' in nudge and "NUDGE_AFTER_MS" in nudge
+    assert '["Spin +", _verb("action_r")]' in nudge and "NUDGE_AFTER_MS" in nudge
     # The Icon-hat steps defer to a due nudge while the Druid is worn.
     assert guide.count("var nd := _nudge(q)") >= 2

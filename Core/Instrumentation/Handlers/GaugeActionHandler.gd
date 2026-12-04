@@ -166,7 +166,7 @@ static func interfere(farm, biome, qid: int, reference: Dictionary) -> Dictionar
 	# which is exactly what an interferometric readout would reveal.
 	if reference.is_empty():
 		return {"success": false, "error": "no_reference",
-			"message": "No reference marked. R holds a qubit home first — a phase is only visible in company."}
+			"message": InputBindingRegistry.render("No reference marked. {key:action_r} holds a qubit home first — a phase is only visible in company.")}
 	if biome == null or biome.quantum_computer == null:
 		return {"success": false, "error": "no_biome", "message": "No living biome under this plot."}
 	var qc = biome.quantum_computer
@@ -182,7 +182,7 @@ static func interfere(farm, biome, qid: int, reference: Dictionary) -> Dictionar
 	# Live entry OR a frozen loop record — the knot outlives harvest.
 	if not reg_here.has_fiber_ledger(qid):
 		return {"success": false, "error": "untracked",
-			"message": "q%d keeps no travel log — track it (Icon F) and walk it first." % qid}
+			"message": InputBindingRegistry.render("q%d keeps no travel log — track it (Icon {key:track}) and walk it first.") % qid}
 	if not reg_home.has_fiber_ledger(ref_id):
 		return {"success": false, "error": "reference_untracked", "message": "The reference lost its log. Mark home again."}
 	var gamma_here: float = reg_here.get_fiber_angle(qid)

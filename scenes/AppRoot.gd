@@ -87,11 +87,11 @@ func _input(event: InputEvent) -> void:
 	var open_menu := false
 	var start_fresh := false
 	if event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
-			KEY_X:
-				open_menu = true
-			KEY_F, KEY_R, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
-				start_fresh = true
+		open_menu = event.keycode == InputBindingRegistry.keycode("playthrough")
+		start_fresh = event.keycode in [
+			InputBindingRegistry.keycode("action_f"), InputBindingRegistry.keycode("action_r"),
+			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE,
+		]
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		start_fresh = true
 
@@ -326,7 +326,7 @@ func _build_title() -> void:
 	version_lbl.offset_bottom = -12
 
 	_title_hint = Label.new()
-	_title_hint.text = "Click — or F — to play  ·  X for menu"
+	_title_hint.text = InputBindingRegistry.render("Click — or {key:action_f} — to play  ·  {key:playthrough} for menu")
 	_title_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_hint.add_theme_font_size_override("font_size", 24)
 	_title_hint.add_theme_color_override("font_color", Color(0.95, 0.97, 0.88, 1.0))

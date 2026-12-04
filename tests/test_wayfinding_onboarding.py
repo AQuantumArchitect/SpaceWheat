@@ -24,7 +24,9 @@ def test_wayfinding_asks_in_order_and_keeps_its_slot():
                      ("gate_sequence_contains", "batch_gather")]
     assert "Shift" not in st["tutorial_hint"] and len(st["tutorial_hint"]) <= 70
     assert st["redarken_biome"] == "StarterForest"
-    assert "Shift+R" in st["body"] and "Shift+Q" in st["body"] and "Shift+F" not in st["body"]
+    assert "[{key:mass_strike}]" in st["body"]
+    assert "[{key:mass_gather}]" in st["body"]
+    assert "[{key:mass_explore}]" not in st["body"]
 
 
 def test_walk_runs_single_explore_then_orbit_then_mass_strike_then_gather():

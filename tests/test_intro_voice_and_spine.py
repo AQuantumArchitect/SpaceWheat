@@ -29,9 +29,9 @@ def src(p: Path) -> str:
 def test_arc_now_row_does_not_ask_accept():
     """Auto-accepted NOW doors inspect then shunt; OPEN (optional) doors pulse R."""
     row = _make_arc_row_body()
-    assert "[R] Accept" in row
+    assert "[{key:accept}] Accept" in row
     assert 'kind == "arc_quest"' in row
-    assert '_make_muted_label("row key for details  ·  [R] Accept"' in row
+    assert '_make_muted_label("row key for details  ·  [{key:accept}] Accept"' in row
     assert '_make_muted_label("tap to inspect  ·  tap again for the work"' in row
 
 
@@ -143,7 +143,7 @@ def test_arc_inspects_in_the_menu_not_a_toast():
     assert "accept_quest" not in select
     assert "_arc_inspect_open" in select
     assert "_tunnel_from_arc" in select
-    assert 'r_lbl.text = "[R] Accept"' in arc
+    assert 'r_lbl.text = InputBindingRegistry.render("[{key:accept}] Accept")' in arc
     assert "COLOR_ACCENT_GOLD" in arc.split("func _make_arc_row")[1].split("func _make_arc_chapter_header")[0]
 
 

@@ -34,16 +34,16 @@ def test_board_home_names_the_c_key():
     text = src(LADDER)
     assert 'KEY_OPENS := "[%s] opens %s"' in text
     assert "func key_for_home" in text
-    assert 'return "C"' in text
+    assert 'return InputBindingRegistry.key_label("board")' in text
     # X reopens on its last tab, so "[X] opens the Arc" was true only by
     # luck: the Arc is a tap home, and the banner names the path.
     assert 'return "X"' not in text
     chip = src(CHIP)
     assert 'home_name = "the board"' in chip
-    assert 'home_key = "C"' in chip
+    assert 'home_key = InputBindingRegistry.key_label("board")' in chip
     banner = src(BANNER)
     assert '_ladder.home_name = "the board"' in banner
-    assert '_ladder.home_key = "C"' in banner
+    assert '_ladder.home_key = InputBindingRegistry.key_label("board")' in banner
 
 
 def test_information_chips_climb_the_ladder():
@@ -96,7 +96,7 @@ def test_f_follows_a_live_toast_into_its_menu():
     assert '_ladder.commit("home")' in follow
     assert "_on_tap.call()" in follow
     assert "flatten()" in follow
-    assert "[F] opens" in toast
+    assert "[{key:action_f}] opens" in toast
     shell = src(ROOT / "UI" / "PlayerShell.gd")
     inp = shell.split("func _input(")[1].split("func _mark_input_handled")[0]
     assert "top_toast.follow()" in inp
@@ -132,6 +132,8 @@ def test_market_is_one_board_with_stalls():
     assert "held" in text and "offer" in text
     # Fill tab is Commitments (U). Market (Y) is the stall board. History is
     # a Commitments chord, not a top-level tab.
-    tab_row = text.split("const TAB_ROW")[1].split("const HANDS_MAX")[0]
-    assert 'SurfaceRooms.NAME_COMMITMENTS' in tab_row  # one table: UI/Core/SurfaceRooms.gd
-    assert 'SurfaceRooms.NAME_MARKET' in tab_row
+    assert "SurfaceRooms.c_tabs()" in text
+    rooms = src(ROOT / "UI" / "Core" / "SurfaceRooms.gd")
+    tab_row = rooms.split("static func c_tabs")[1].split("static func x_tabs")[0]
+    assert "_room(ROOM_COMMITMENTS, NAME_COMMITMENTS)" in tab_row
+    assert "_room(ROOM_MARKET, NAME_MARKET)" in tab_row

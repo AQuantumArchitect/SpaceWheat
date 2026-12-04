@@ -43,22 +43,14 @@ const FRAME_LABELS_LOCAL := {
 }
 
 const TAB_ROW := [
-	{"key": "T", "frame": FRAME_LEXICON,   "name": "Lexicon"},
-	{"key": "Y", "frame": FRAME_AFFINITY,  "name": "Affinity"},
-	{"key": "U", "frame": FRAME_ALIGNMENT, "name": "Alignment"},
-	{"key": "I", "frame": FRAME_COVERAGE,  "name": "Coverage"},
-	{"key": "O", "frame": FRAME_HINTS,     "name": "Hints"},
-	{"key": "P", "frame": FRAME_SUBSPACE,  "name": "Subspace"},
+	{"frame": FRAME_LEXICON,   "name": "Lexicon"},
+	{"frame": FRAME_AFFINITY,  "name": "Affinity"},
+	{"frame": FRAME_ALIGNMENT, "name": "Alignment"},
+	{"frame": FRAME_COVERAGE,  "name": "Coverage"},
+	{"frame": FRAME_HINTS,     "name": "Hints"},
+	{"frame": FRAME_SUBSPACE,  "name": "Subspace"},
 ]
 
-const TAB_BY_KEYCODE := {
-	KEY_T: FRAME_LEXICON,
-	KEY_Y: FRAME_AFFINITY,
-	KEY_U: FRAME_ALIGNMENT,
-	KEY_I: FRAME_COVERAGE,
-	KEY_O: FRAME_HINTS,
-	KEY_P: FRAME_SUBSPACE,
-}
 
 # Layout constants
 const CARDS_PER_PAGE := 9
@@ -187,7 +179,7 @@ func _select_card(idx: int) -> void:
 		_rebuild_display()
 
 
-## One tab-switch authority — keyboard (TAB_BY_KEYCODE) and tab clicks land here.
+## One tab-switch authority — keyboard (biome row) and tab clicks land here.
 func _switch_frame(target_frame: String) -> void:
 	if target_frame == "" or target_frame == frame_id:
 		return
@@ -204,8 +196,9 @@ func _refresh_tab_row() -> void:
 
 # Direct-jump tab via T/Y/U/I/O; GHJKL; selects within current frame.
 func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
-	if TAB_BY_KEYCODE.has(keycode):
-		_switch_frame(str(TAB_BY_KEYCODE[keycode]))
+	var tab_slot := InputBindingRegistry.biome_index_for_keycode(keycode)
+	if tab_slot >= 0 and tab_slot < TAB_ROW.size():
+		_switch_frame(str(TAB_ROW[tab_slot]["frame"]))
 		return true
 	var slot: int = InputBindingRegistry.plot_index_for_keycode(keycode, 6)
 	if slot >= 0:
@@ -215,9 +208,9 @@ func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
 		return true
 	# A/D pages the grid frames (Lexicon, Hints). Other frames have ≤6 items
 	# fully visible, so A/D is unbound there.
-	if keycode == KEY_A or keycode == KEY_D:
+	if keycode == InputBindingRegistry.keycode("page_prev") or keycode == InputBindingRegistry.keycode("page_next"):
 		if frame_id == FRAME_LEXICON or frame_id == FRAME_HINTS:
-			_step_page(-1 if keycode == KEY_A else 1)
+			_step_page(-1 if keycode == InputBindingRegistry.keycode("page_prev") else 1)
 			return true
 	return false
 
@@ -458,7 +451,7 @@ func _build_lexicon_body() -> void:
 	# regardless of how many card rows follow.
 	if pages > 1:
 		_page_label = Label.new()
-		_page_label.text = "Page %d / %d  ·  A/D step page" % [_current_page + 1, pages]
+		_page_label.text = InputBindingRegistry.render("Page %d / %d  ·  {key:page_prev}/{key:page_next} step page") % [_current_page + 1, pages]
 		_page_label.add_theme_font_size_override("font_size", 12)
 		_page_label.add_theme_color_override("font_color", Color(0.5, 0.6, 0.7))
 		_page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -511,9 +504,7 @@ func _build_affinity_body() -> void:
 	for i in range(rows.size()):
 		var row: Dictionary = rows[i]
 		var is_sel: bool = (i == _selected_idx)
-		var key_str: String = ""
-		if i < ITEM_KEYS_INNER.size():
-			key_str = ITEM_KEYS_INNER[i]
+		var key_str := InputBindingRegistry.key_label("plot_%d" % i) if i < 6 else ""
 		var hbox := HBoxContainer.new()
 		hbox.add_theme_constant_override("separation", 8)
 		var key_chip := Label.new()
@@ -597,9 +588,7 @@ func _build_alignment_body() -> void:
 		var has_0: bool = known_set.has(pole_0)
 		var has_1: bool = known_set.has(pole_1)
 		var is_sel: bool = (i == _selected_idx)
-		var key_str: String = ""
-		if i < ITEM_KEYS_INNER.size():
-			key_str = ITEM_KEYS_INNER[i]
+		var key_str := InputBindingRegistry.key_label("plot_%d" % i) if i < 6 else ""
 		var hbox := HBoxContainer.new()
 		hbox.add_theme_constant_override("separation", 8)
 		var key_chip := Label.new()
@@ -700,7 +689,7 @@ func _build_hints_body() -> void:
 	# a trailing pager row off the bottom of the viewport).
 	if pages > 1:
 		_page_label = Label.new()
-		_page_label.text = "Page %d / %d  ·  A/D step page" % [_current_page + 1, pages]
+		_page_label.text = InputBindingRegistry.render("Page %d / %d  ·  {key:page_prev}/{key:page_next} step page") % [_current_page + 1, pages]
 		_page_label.add_theme_font_size_override("font_size", 12)
 		_page_label.add_theme_color_override("font_color", Color(0.5, 0.6, 0.7))
 		_page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -747,7 +736,6 @@ func _build_subspace_body() -> void:
 # ICONCARD DRILL-IN
 # =============================================================================
 
-const ITEM_KEYS_INNER: Array = ["G", "H", "J", "K", "L", ";"]
 
 # Renders an IconCard panel below the dynamic body for the currently-selected item.
 func _render_selected_icon_card() -> void:
@@ -884,7 +872,7 @@ func get_inspect_text() -> String:
 		# Fallback: describe the active hat frame so E is always informative.
 		var def := ToolConfig.get_frame(ToolConfig.get_current_frame())
 		var name_str := str(def.get("name", ""))
-		var desc_str := str(def.get("description", ""))
+		var desc_str := InputBindingRegistry.render(str(def.get("description", "")))
 		if desc_str != "":
 			return "%s — %s" % [name_str, desc_str]
 		return ""

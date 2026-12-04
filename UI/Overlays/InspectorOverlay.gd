@@ -49,23 +49,18 @@ const FRAME_LABELS_LOCAL := {
 
 # Visible tab row — TYUIOP slots: Network, Bridges, Selector, Live, Whole, Matrix.
 const TAB_ROW := [
-	{"key": "T", "frame": FRAME_NETWORK, "name": "Network"},
-	{"key": "Y", "frame": FRAME_BRIDGES, "name": "Bridges"},
-	{"key": "U", "frame": FRAME_MAP,     "name": "Selector"},
-	{"key": "I", "frame": FRAME_LIVE,    "name": "Live"},
-	{"key": "O", "frame": FRAME_WHOLE,   "name": "Whole"},
-	{"key": "P", "frame": FRAME_MATRIX,  "name": "Matrix"},
+	{"frame": FRAME_NETWORK, "name": "Network"},
+	{"frame": FRAME_BRIDGES, "name": "Bridges"},
+	{"frame": FRAME_MAP,     "name": "Selector"},
+	{"frame": FRAME_LIVE,    "name": "Live"},
+	{"frame": FRAME_WHOLE,   "name": "Whole"},
+	{"frame": FRAME_MATRIX,  "name": "Matrix"},
 ]
 
 # Bridges sub-sections — paged via G/H/J on the home row.
 const BRIDGES_SECTION_BRIDGES := 0
 const BRIDGES_SECTION_GATES := 1
 const BRIDGES_SECTION_LINKS := 2
-const BRIDGES_SECTION_KEYCODES := {
-	KEY_G: BRIDGES_SECTION_BRIDGES,
-	KEY_H: BRIDGES_SECTION_GATES,
-	KEY_J: BRIDGES_SECTION_LINKS,
-}
 const BRIDGES_SECTION_LABELS := {
 	BRIDGES_SECTION_BRIDGES: "Bridges",
 	BRIDGES_SECTION_GATES: "Bell gates",
@@ -73,17 +68,9 @@ const BRIDGES_SECTION_LABELS := {
 }
 
 # Network-frame layout
-const NETWORK_HOMEROW := ["G", "H", "J", "K", "L", ";"]
-const NETWORK_KEYCODES := {
-	KEY_G: 0, KEY_H: 1, KEY_J: 2, KEY_K: 3, KEY_L: 4, KEY_SEMICOLON: 5,
-}
+
 const NETWORK_MAX_VISIBLE: int = 6
 
-# TYUIOP slot keycodes — Map frame consumes these for slot selection
-# (frame-local override; see KEYBOARD_GRAMMAR.md "Action × Selection algebra").
-const SLOT_KEYCODES := {
-	KEY_T: 0, KEY_Y: 1, KEY_U: 2, KEY_I: 3, KEY_O: 4, KEY_P: 5,
-}
 const COLOR_MUTED := Color(0.55, 0.6, 0.7)
 const COLOR_HIGHLIGHT := Color(1.0, 0.95, 0.7)
 const COLOR_CARD_BG := Color(0.15, 0.17, 0.22, 0.85)
@@ -230,18 +217,18 @@ func _refresh_label() -> void:
 		var idx := frame_ids.find(frame_id)
 		var total := frame_ids.size()
 		var page_text := "%d/%d" % [idx + 1 if idx >= 0 else 1, total if total > 0 else 1]
-		var subtitle := "TYUIOP jump · ESC close"
+		var subtitle := InputBindingRegistry.render("{key:biome_row} jump · {key:close} close")
 		if frame_id == FRAME_NETWORK and _network_selected >= 0 and _network_selected < _network_edges.size():
 			var edge: Dictionary = _network_edges[_network_selected]
 			var edge_b := str(edge.get("b", ""))
 			if bool(edge.get("faction_edge", false)):
 				edge_b = "★%s" % edge_b
-			subtitle = "Selected %s ⊗ %s · C opens contracts" % [
+			subtitle = InputBindingRegistry.render("Selected %s ⊗ %s · {key:board} opens contracts") % [
 				str(edge.get("a", "")),
 				edge_b,
 			]
 		elif frame_id == FRAME_MAP:
-			subtitle = "Bind biomes to TYUIOP · TYUIOP slot · GHJKL; biome · R bind · Q clear · ESC leave"
+			subtitle = InputBindingRegistry.render("Bind biomes to {key:biome_row} · {key:biome_row} slot · {key:plot_row} biome · {key:action_r} bind · {key:action_q} clear · {key:close} leave")
 		_frame_label.text = "[ %s ]  page %s  ·  %s" % [
 			FRAME_LABELS_LOCAL.get(frame_id, frame_id),
 			page_text,
@@ -252,11 +239,11 @@ func _refresh_label() -> void:
 			FRAME_NETWORK:
 				_hint_label.text = _network_hint_text()
 			FRAME_BRIDGES:
-				_hint_label.text = "G bridges · H gates · J links  — three views of inter-qubit & inter-biome structure."
+				_hint_label.text = InputBindingRegistry.render("{key:plot_0} bridges · {key:plot_1} gates · {key:plot_2} links  — three views of inter-qubit & inter-biome structure.")
 			FRAME_MAP:
-				_hint_label.text = "Map binds biomes to TYUIOP keys — press the slot key (T..P), pick a biome (G..;), R binds, Q clears. ESC leaves Map (or click another tab)."
+				_hint_label.text = InputBindingRegistry.render("Map binds biomes to {key:biome_row} keys — press the slot key ({key:biome_0}..{key:biome_5}), pick a biome ({key:plot_0}..{key:plot_5}), {key:action_r} binds, {key:action_q} clears. {key:close} leaves Map (or click another tab).")
 			FRAME_LIVE:
-				_hint_label.text = "Ranked by recent chatter activity. E opens the biome inspector."
+				_hint_label.text = InputBindingRegistry.render("Ranked by recent chatter activity. {key:action_e} opens the biome inspector.")
 			FRAME_WHOLE:
 				_hint_label.text = "Whole-biome summary for the active biome — purity, qubits, harvest, dissipation."
 			FRAME_MATRIX:
@@ -319,13 +306,13 @@ func _build_map_view() -> void:
 	_map_target_slot = clampi(_map_target_slot, 0, maxi(0, slot_count - 1))
 
 	var hdr := Label.new()
-	hdr.text = "TYUIOP bindings  ·  %d slots  ·  %d unlocked biomes" % [slot_count, _map_unlocked_biomes.size()]
+	hdr.text = InputBindingRegistry.render("{key:biome_row} bindings  ·  %d slots  ·  %d unlocked biomes") % [slot_count, _map_unlocked_biomes.size()]
 	hdr.add_theme_font_size_override("font_size", 14)
 	hdr.add_theme_color_override("font_color", Color(0.9, 0.85, 0.5))
 	_body_box.add_child(hdr)
 
 	var sub := Label.new()
-	sub.text = "TYUIOP pick slot  ·  GHJKL; pick biome  ·  R bind  ·  Q clear  ·  ESC leave Map"
+	sub.text = InputBindingRegistry.render("{key:biome_row} pick slot  ·  {key:plot_row} pick biome  ·  {key:action_r} bind  ·  {key:action_q} clear  ·  {key:close} leave Map")
 	sub.add_theme_font_size_override("font_size", 11)
 	sub.add_theme_color_override("font_color", COLOR_MUTED)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -346,13 +333,13 @@ func _build_map_view() -> void:
 		_body_box.add_child(empty)
 		return
 
-	var visible_count: int = mini(_map_unlocked_biomes.size(), NETWORK_HOMEROW.size())
-	var page_start: int = int(float(_map_biome_idx) / float(NETWORK_HOMEROW.size())) * NETWORK_HOMEROW.size()
-	var page_end: int = mini(page_start + NETWORK_HOMEROW.size(), _map_unlocked_biomes.size())
+	var visible_count: int = mini(_map_unlocked_biomes.size(), NETWORK_MAX_VISIBLE)
+	var page_start: int = int(float(_map_biome_idx) / float(NETWORK_MAX_VISIBLE)) * NETWORK_MAX_VISIBLE
+	var page_end: int = mini(page_start + NETWORK_MAX_VISIBLE, _map_unlocked_biomes.size())
 	visible_count = page_end - page_start
 	for i in range(visible_count):
 		var idx: int = page_start + i
-		_body_box.add_child(_make_map_biome_row(idx, NETWORK_HOMEROW[i], biomes, abm))
+		_body_box.add_child(_make_map_biome_row(idx, InputBindingRegistry.key_label("plot_%d" % i), biomes, abm))
 
 func _make_map_slot_row(slot_idx: int, abm) -> Control:
 	var hbox := HBoxContainer.new()
@@ -445,7 +432,7 @@ func _on_slot_assignment_changed(_slot_idx: int, _biome_name: String) -> void:
 func _build_bridges_view() -> void:
 	var section_label: String = BRIDGES_SECTION_LABELS.get(_bridges_section, "Bridges")
 	var hdr := Label.new()
-	hdr.text = "[%s]  ·  G bridges · H gates · J links" % section_label
+	hdr.text = InputBindingRegistry.render("[%s]  ·  {key:plot_0} bridges · {key:plot_1} gates · {key:plot_2} links") % section_label
 	hdr.add_theme_font_size_override("font_size", 13)
 	hdr.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
 	_body_box.add_child(hdr)
@@ -819,7 +806,7 @@ func _build_network_view() -> void:
 	_body_box.add_child(hdr)
 
 	var sub := Label.new()
-	sub.text = "GHJKL; pick edge  ·  E inline inspect  ·  R open contract board  ·  ★ color shifts toward amber as a neighborhood's installed signature spans more live biomes"
+	sub.text = InputBindingRegistry.render("{key:plot_row} pick edge  ·  {key:action_e} inline inspect  ·  {key:action_r} open contract board  ·  ★ color shifts toward amber as a neighborhood's installed signature spans more live biomes")
 	sub.add_theme_font_size_override("font_size", 11)
 	sub.add_theme_color_override("font_color", COLOR_MUTED)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -842,7 +829,7 @@ func _build_network_view() -> void:
 
 	var _visible_count: int = int(min(_network_edges.size(), NETWORK_MAX_VISIBLE))
 	for i in range(_visible_count):
-		var net_row := _make_network_row(_network_edges[i], NETWORK_HOMEROW[i], i == _network_selected)
+		var net_row := _make_network_row(_network_edges[i], InputBindingRegistry.key_label("plot_%d" % i), i == _network_selected)
 		ClickWire.attach(net_row, _select_network_edge.bind(i))
 		_body_box.add_child(net_row)
 
@@ -893,7 +880,7 @@ func _build_network_summary_card(live_count: int, faction_count: int) -> Control
 	row.add_child(network_lbl)
 
 	var handoff_text := "Ready" if (_network_selected >= 0 and _network_selected < _network_edges.size()) else "Pick a relation"
-	var handoff_lbl := _make_summary_block("C handoff", handoff_text)
+	var handoff_lbl := _make_summary_block(InputBindingRegistry.render("{key:board} handoff"), handoff_text)
 	row.add_child(handoff_lbl)
 
 	return panel
@@ -931,14 +918,14 @@ func _build_network_selection_card() -> Control:
 		var edge: Dictionary = _network_edges[_network_selected]
 		body.text = "%s" % _network_relation_summary(edge)
 	else:
-		body.text = "Use G/H/J/K/L/; to pick a relation."
+		body.text = InputBindingRegistry.render("Use {key:plot_row} to pick a relation.")
 	vbox.add_child(body)
 
 	var hint := Label.new()
 	hint.add_theme_font_size_override("font_size", 10)
 	hint.add_theme_color_override("font_color", COLOR_MUTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.text = "C transfers the selected relation into the contract board. E opens or closes the detail panel."
+	hint.text = InputBindingRegistry.render("{key:board} transfers the selected relation into the contract board. {key:action_e} opens or closes the detail panel.")
 	vbox.add_child(hint)
 
 	return panel
@@ -977,12 +964,12 @@ func _network_relation_summary(edge: Dictionary) -> String:
 
 func _network_hint_text() -> String:
 	if _network_selected < 0 or _network_selected >= _network_edges.size():
-		return "Select an edge with G/H/J/K/L/;."
+		return InputBindingRegistry.render("Select an edge with {key:plot_row}.")
 	var edge: Dictionary = _network_edges[_network_selected]
 	var edge_b := str(edge.get("b", ""))
 	if bool(edge.get("faction_edge", false)):
 		edge_b = "★%s" % edge_b
-	return "Selected: %s ⊗ %s · C opens the contract board" % [
+	return InputBindingRegistry.render("Selected: %s ⊗ %s · {key:board} opens the contract board") % [
 		str(edge.get("a", "")),
 		edge_b,
 	]
@@ -1168,7 +1155,7 @@ func _make_network_detail_panel(edge: Dictionary) -> Control:
 	vbox.add_child(score_lbl)
 
 	var hint := Label.new()
-	hint.text = "  F flattens · press C to open the contract board for this relation"
+	hint.text = InputBindingRegistry.render("  {key:action_f} flattens · press {key:board} to open the contract board for this relation")
 	hint.add_theme_font_size_override("font_size", 10)
 	hint.add_theme_color_override("font_color", COLOR_MUTED)
 	vbox.add_child(hint)
@@ -1354,12 +1341,12 @@ func _emoji_marginals_for_biome(biome) -> Dictionary:
 
 func _on_unhandled_key(keycode: int, _event) -> bool:
 	# Bridges sub-section paginator: G/H/J pick which sub-list renders.
-	if frame_id == FRAME_BRIDGES and BRIDGES_SECTION_KEYCODES.has(keycode):
-		_bridges_section = int(BRIDGES_SECTION_KEYCODES[keycode])
+	var idx := InputBindingRegistry.plot_index_for_keycode(keycode)
+	if frame_id == FRAME_BRIDGES and idx in BRIDGES_SECTION_LABELS:
+		_bridges_section = idx
 		_rebuild_body()
 		return true
-	if NETWORK_KEYCODES.has(keycode):
-		var idx: int = int(NETWORK_KEYCODES[keycode])
+	if idx >= 0:
 		if frame_id == FRAME_NETWORK:
 			if idx < _network_edges.size():
 				_network_selected = idx
@@ -1386,8 +1373,9 @@ func _on_unhandled_key(keycode: int, _event) -> bool:
 	# Players leave Map via ESC, or by clicking another tab in the frame row.
 	# NOT via [ or ]: [ opens the Neighborhood Graph and ] is a PAID fractal
 	# dive — four on-screen hints used to advertise "[/]" here (2026-08-10).
-	if frame_id == FRAME_MAP and SLOT_KEYCODES.has(keycode):
-		_map_target_slot = int(SLOT_KEYCODES[keycode])
+	var slot := InputBindingRegistry.biome_index_for_keycode(keycode)
+	if frame_id == FRAME_MAP and slot >= 0:
+		_map_target_slot = slot
 		_update_action_labels()
 		_rebuild_body()
 		return true
@@ -1509,7 +1497,7 @@ func _build_live_view() -> void:
 	_body_box.add_child(hdr)
 
 	var sub := Label.new()
-	sub.text = "GHJKL; pick biome  ·  R activate (sets the live biome)"
+	sub.text = InputBindingRegistry.render("{key:plot_row} pick biome  ·  {key:action_r} activate (sets the live biome)")
 	sub.add_theme_font_size_override("font_size", 11)
 	sub.add_theme_color_override("font_color", COLOR_MUTED)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1527,7 +1515,7 @@ func _build_live_view() -> void:
 	for i in range(visible_count):
 		var bname: String = str(_live_sorted_biomes[i])
 		_body_box.add_child(
-			_make_live_row(bname, biome_data[bname], i == _live_selected, NETWORK_HOMEROW[i], bname == active_name)
+			_make_live_row(bname, biome_data[bname], i == _live_selected, InputBindingRegistry.key_label("plot_%d" % i), bname == active_name)
 		)
 		var sentence := str(biome_data[bname].get("glyph_sentence", ""))
 		if sentence != "":
@@ -1659,7 +1647,7 @@ func get_visible_data() -> Dictionary:
 	elif frame_id == FRAME_MAP:
 		payload["handoff_target"] = "C"
 		payload["handoff_ready"] = false
-		payload["network_hint"] = "Browse biomes here; use Network to seed C with a relation."
+		payload["network_hint"] = InputBindingRegistry.render("Browse biomes here; use Network to seed {key:board} with a relation.")
 	elif frame_id == FRAME_BRIDGES:
 		payload["network_hint"] = "Bridges show which factions travel across multiple biomes."
 	if frame_id == FRAME_BRIDGES:

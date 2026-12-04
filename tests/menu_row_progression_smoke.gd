@@ -48,7 +48,7 @@ func _run() -> void:
 	# not the input device.
 	var x_emoji := ""
 	var c_emoji := ""
-	for entry in MenuRegistryScript.TOP_LEVEL_MENUS:
+	for entry in MenuRegistryScript.get_top_level_menus():
 		if str(entry.get("key_label", "")) == "X":
 			x_emoji = str(entry.get("button_emoji", ""))
 		elif str(entry.get("key_label", "")) == "C":

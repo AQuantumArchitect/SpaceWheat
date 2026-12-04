@@ -90,14 +90,12 @@ def test_spiral_breaks_requires_the_strike_it_teaches():
 
 
 def test_spiral_breaks_hint_spells_the_strike_route():
-    """#102: the strike is an Ace verb on the farm, not an Icon [5] verb. The
-    hint walks Esc → the Demos' biome key [T] → Ace [8] → [R]. demos_normal
-    seats TheDemos/Village/StarterForest on T/Y/U."""
+    """#102: the strike is an Ace verb on the farm. Look up the four bindings
+    for closing the menu, traveling to the Demos, choosing Ace, and striking."""
     hint = _beats()["spiral_breaks"]["offer"]["hint"]
     strike = hint.split("Then", 1)[0]
-    assert "Icon [5]" not in strike
-    for step in ("Esc", "[T] to the Demos", "Ace [8]", "[R]: strike"):
-        assert step in strike, step
+    assert "{key:hat_icon}" not in strike
+    assert re.findall(r"\{key:(\w+)\}", strike) == ["close", "biome_0", "hat_ace", "strike"]
     tres = src("Scenarios/demos_normal.tres")
     assert 'unlocked_biomes = Array[String](["TheDemos", "Village", "StarterForest"])' in tres
 
@@ -131,7 +129,7 @@ def test_no_player_text_says_shift_f_reaps():
         for line in src(rel).splitlines():
             if line.strip().startswith("#"):
                 continue
-            if "reap" in line.lower() and "Shift+F" in line and "Ctrl+Shift+F" not in line:
+            if "reap" in line.lower() and "Shift+F" in line and "Ctrl+Shift+Space" not in line:
                 raise AssertionError("%s: %s" % (rel, line.strip()[:90]))
 
 

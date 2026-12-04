@@ -170,14 +170,14 @@ func _create_buttons(parent: Control) -> void:
 
 	# Reset to defaults button
 	var reset_btn = Button.new()
-	reset_btn.text = "Reset to Defaults [R]"
+	reset_btn.text = InputBindingRegistry.render("Reset to Defaults [{key:action_r}]")
 	reset_btn.custom_minimum_size = Vector2(170, 40)
 	reset_btn.pressed.connect(_on_reset_pressed)
 	button_hbox.add_child(reset_btn)
 
 	# Close button
 	var close_btn = Button.new()
-	close_btn.text = "Close [ESC]"
+	close_btn.text = InputBindingRegistry.render("Close [{key:close}]")
 	close_btn.custom_minimum_size = Vector2(150, 40)
 	close_btn.pressed.connect(deactivate)
 	button_hbox.add_child(close_btn)

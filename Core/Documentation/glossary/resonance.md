@@ -16,7 +16,7 @@ biome's measured observables (Gaussian match per axis, weighted toward purity
 and entropy) and returns one number in [0, 1]: how much this place *agrees with
 what the faction believes the world should be like*.
 
-That number is never shown as a bare statistic. The quest board's E-inspect
+That number is never shown as a bare statistic. The quest board's {key:action_e}-inspect
 speaks it as mood — *"this place sings to them"*, *"at ease here"*, *"wary of
 this place"*, *"restless — the biome grates on their axioms"* — beside the
 faction's axiom profile in canon words (`chaos / murk / order / crystal`,
@@ -40,7 +40,7 @@ player can *court a faction* by shaping a biome toward its axioms.
 ### What resonance does (v0)
 
 1. **Speaks** — every market offer carries `faction_alignment` +
-   `faction_preferences`; press E on an offer to read the mood
+   `faction_preferences`; press {key:action_e} on an offer to read the mood
    (`QuestBoard._market_inspect_text`).
 2. **Chooses the companion voice** — the physics-derived quantum quest offered
    beside the deliveries is voiced by the offer pool's *most resonant* faction
@@ -65,4 +65,4 @@ amplitude < 0.55, coherence < 0.65, ratio balance < 0.62, multi coherence
 < 0.55 (`QuestPipeline.suggest_*`).
 
 Verification: the resonance path is pure derivation over live state — no RNG,
-no persistence; boot the game, open a quest board, press E on any offer.
+no persistence; boot the game, open a quest board, press {key:action_e} on any offer.

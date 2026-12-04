@@ -192,7 +192,7 @@ func _follow_cue() -> String:
 	# Wave 19: do not print [F] opens Arc while Ace F is Explore.
 	if not owns_f():
 		return ""
-	return "[F] opens %s" % _ladder.home_name
+	return InputBindingRegistry.render("[{key:action_f}] opens %s") % _ladder.home_name
 
 
 func _overlay_is_open() -> bool:

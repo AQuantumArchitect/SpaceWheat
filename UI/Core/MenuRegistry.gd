@@ -19,8 +19,7 @@ const TOP_LEVEL_MENUS := [
 	{
 		"id": "controls",
 		"overlay_name": "controls",
-		"keycode": KEY_X,
-		"key_label": "X",
+		"binding": "playthrough",
 		"display_name": "Playthrough",
 		"caption": "Story",
 		"description": "Self, story, balance, guide — this run",
@@ -31,8 +30,7 @@ const TOP_LEVEL_MENUS := [
 	{
 		"id": "system",
 		"overlay_name": "escape_menu",
-		"keycode": KEY_Z,
-		"key_label": "Z",
+		"binding": "system",
 		"display_name": "System",
 		"caption": "System",
 		"description": "Now, save, scenarios, verbs, dev",
@@ -43,8 +41,7 @@ const TOP_LEVEL_MENUS := [
 	{
 		"id": "quests",
 		"overlay_name": "quests",
-		"keycode": KEY_C,
-		"key_label": "C",
+		"binding": "board",
 		"display_name": "Quest Board",
 		"caption": "Board",
 		"description": "View and manage quests",
@@ -55,8 +52,7 @@ const TOP_LEVEL_MENUS := [
 	{
 		"id": "atlas",
 		"overlay_name": "atlas",
-		"keycode": KEY_V,
-		"key_label": "V",
+		"binding": "atlas",
 		"display_name": "Knowledge Atlas",
 		"caption": "Atlas",
 		"description": "atoms · icons · signature · affinity",
@@ -67,8 +63,7 @@ const TOP_LEVEL_MENUS := [
 	{
 		"id": "biome_detail",
 		"overlay_name": "biome_detail",
-		"keycode": KEY_B,
-		"key_label": "B",
+		"binding": "microscope",
 		"display_name": "Biome Inspector",
 		"caption": "Biome",
 		"description": "Whole-biome view",
@@ -79,8 +74,7 @@ const TOP_LEVEL_MENUS := [
 	{
 		"id": "inspector",
 		"overlay_name": "inspector",
-		"keycode": KEY_N,
-		"key_label": "N",
+		"binding": "inspector",
 		"display_name": "Biome Network",
 		"caption": "Network",
 		"description": "Network of biomes",
@@ -91,8 +85,7 @@ const TOP_LEVEL_MENUS := [
 	{
 		"id": "map_meta",
 		"overlay_name": "map_meta",
-		"keycode": KEY_M,
-		"key_label": "M",
+		"binding": "map",
 		"display_name": "Biome Map",
 		"caption": "Map",
 		"description": "Biome x neighborhood relationships",
@@ -104,8 +97,7 @@ const TOP_LEVEL_MENUS := [
 		# ZXCVBNM is full; the neighborhood graph takes the adjacent "[" key.
 		"id": "neighborhood_graph",
 		"overlay_name": "neighborhood_graph",
-		"keycode": KEY_BRACKETLEFT,
-		"key_label": "[",
+		"binding": "neighborhood_graph",
 		"display_name": "Neighborhood Graph",
 		"caption": "Graph",
 		"description": "Cluster graph of the active biome's reservoir",
@@ -133,14 +125,15 @@ const DEBUG_MENUS := [
 static func get_top_level_menus() -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
 	for entry in TOP_LEVEL_MENUS:
-		entries.append(entry)
+		entries.append(_with_binding(entry))
 	return entries
 
 
 static func get_menu_for_keycode(keycode: int) -> Dictionary:
 	for entry in TOP_LEVEL_MENUS:
-		if int(entry.get("keycode", -1)) == keycode:
-			return entry
+		var id := str(entry.get("binding", ""))
+		if not id.is_empty() and InputBindingRegistry.keycode(id) == keycode:
+			return _with_binding(entry)
 	return {}
 
 
@@ -148,7 +141,7 @@ static func get_touch_button_menus() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for entry in TOP_LEVEL_MENUS:
 		if bool(entry.get("touch_button", false)):
-			result.append(entry)
+			result.append(_with_binding(entry))
 	return result
 
 
@@ -157,3 +150,13 @@ static func get_debug_menus() -> Array[Dictionary]:
 	for entry in DEBUG_MENUS:
 		entries.append(entry)
 	return entries
+
+
+static func _with_binding(entry: Dictionary) -> Dictionary:
+	var id := str(entry.get("binding", ""))
+	if id.is_empty():
+		return entry
+	return entry.merged({
+		"keycode": InputBindingRegistry.keycode(id),
+		"key_label": InputBindingRegistry.key_label(id),
+	})

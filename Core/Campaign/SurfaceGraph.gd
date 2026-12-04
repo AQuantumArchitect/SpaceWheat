@@ -28,7 +28,7 @@ static func _surfaces() -> Dictionary:
 
 
 static func close_key() -> String:
-	return str(CampaignRuntime.guide().get("keymap", {}).get("close", "ESC"))
+	return InputBindingRegistry.key_label("close")
 
 
 ## Menu ids ("X", "C") in the spec.
@@ -56,7 +56,9 @@ static func tab(menu: String, tab_id: String) -> Dictionary:
 ## place without walking to it ("it's on Charge [U]").
 static func tab_key(node: String) -> String:
 	var parts := node.split("/")
-	return str(tab(parts[0], parts[1] if parts.size() > 1 else "").get("key", "")) if parts.size() > 1 else ""
+	if parts.size() > 1 and not tab(parts[0], parts[1]).is_empty():
+		return InputBindingRegistry.key_label(parts[1])
+	return ""
 
 
 static func tab_name(node: String) -> String:
@@ -117,12 +119,13 @@ static func edges(node: String) -> Array:
 			for t in tabs(m):
 				var tid := str(t.get("id", ""))
 				if node != m + "/" + tid:
-					out.append({"to": m + "/" + tid, "key": str(t.get("key", "")), "label": str(t.get("name", tid))})
+					out.append({"to": m + "/" + tid, "key": InputBindingRegistry.key_label(tid), "label": str(t.get("name", tid))})
 		elif node == FIELD:
 			# Opening a menu lands on its `reopens` tab, else on whatever tab it
 			# last showed — a node the path must still step out of with a tab key.
 			var land := str(spec.get("reopens", ANY_TAB))
-			out.append({"to": m + "/" + land, "key": str(spec.get("open", "")), "label": str(spec.get("name", m))})
+			var key := InputBindingRegistry.key_label(str(spec.get("binding", "")))
+			out.append({"to": m + "/" + land, "key": key, "label": str(spec.get("name", m))})
 	return out
 
 

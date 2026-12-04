@@ -39,21 +39,13 @@ enum PendingAction {
 # Tab row — TYUIOP slots. We bind T/Y/U/I/O; P is honestly empty
 # under the under-fill policy in KEYBOARD_GRAMMAR.md (Verbs reference
 # moved to X/Guide). Balance (I) is the live economy/system tunables board.
-const TAB_ROW := [
-	{"key": "T", "tab": Tab.RUN,     "name": "Now",     "frame": "run"},
-	{"key": "Y", "tab": Tab.KEEP,    "name": "Save",    "frame": "save_load"},
-	{"key": "U", "tab": Tab.NEW,     "name": "New",     "frame": "new_game"},
-	{"key": "I", "tab": Tab.BALANCE, "name": "Balance", "frame": "balance"},
-	{"key": "O", "tab": Tab.DEV,     "name": "Dev",     "frame": "dev"},
+const TAB_SPECS := [
+	{"binding": "system_now", "tab": Tab.RUN,     "name": "Now",     "frame": "run"},
+	{"binding": "system_save", "tab": Tab.KEEP,    "name": "Save",    "frame": "save_load"},
+	{"binding": "system_new", "tab": Tab.NEW,     "name": "New",     "frame": "new_game"},
+	{"binding": "system_balance", "tab": Tab.BALANCE, "name": "Balance", "frame": "balance"},
+	{"binding": "system_dev", "tab": Tab.DEV,     "name": "Dev",     "frame": "dev"},
 ]
-
-const TAB_BY_KEYCODE := {
-	KEY_T: Tab.RUN,
-	KEY_Y: Tab.KEEP,
-	KEY_U: Tab.NEW,
-	KEY_I: Tab.BALANCE,
-	KEY_O: Tab.DEV,
-}
 
 # Dev actions — navigate with GHJ/W/S, execute with R.
 const DEV_ACTIONS := [
@@ -76,7 +68,7 @@ const DEV_ACTIONS := [
 # so slot 1 is G, slot 2 is H, etc. — the menu reads left-to-right.)
 # Item labels (G-;) for display. Keycode→slot lookups go through
 # InputBindingRegistry.plot_index_for_keycode (single shared ring source).
-const ITEM_KEYS := ["G", "H", "J", "K", "L", ";"]
+var _item_keys := InputBindingRegistry.get_plot_keys()
 
 const NUM_KEEP_SLOTS := 3
 # Save tab shows the 3 manual slots (rows 0-2) plus the 3-slot autosave ring
@@ -212,16 +204,16 @@ func _build_tab_row(container: Control) -> void:
 	_tab_row_box.add_theme_constant_override("separation", 18)
 	container.add_child(_tab_row_box)
 	_tab_labels.clear()
-	for entry in TAB_ROW:
+	for entry in TAB_SPECS:
 		var lbl := Label.new()
-		lbl.name = "MenuTab_%s" % str(entry.get("key", ""))
+		lbl.name = "MenuTab_%s" % InputBindingRegistry.key_label(str(entry["binding"]))
 		lbl.add_theme_font_size_override("font_size", 15)
 		# Mouse parity: tabs are tappable, same dispatch as the T/Y/U/I/O keys.
 		# Via ClickWire (slop knot #18) — same release edge and STOP filter as
 		# the old hand-rolled handler.
 		ClickWire.attach(lbl, _on_tab_clicked.bind(int(entry.get("tab", 0))))
 		_tab_row_box.add_child(lbl)
-		_tab_labels[str(entry.get("key", ""))] = lbl
+		_tab_labels[InputBindingRegistry.key_label(str(entry["binding"]))] = lbl
 
 
 func _on_tab_clicked(tab: int) -> void:
@@ -270,7 +262,7 @@ func _build_verb_chips(container: Control) -> void:
 		_verb_chip_box.add_child(cell)
 
 		var key_lbl := Label.new()
-		key_lbl.text = "[%s]" % key
+		key_lbl.text = "[%s]" % InputBindingRegistry.key_label("action_" + key.to_lower())
 		key_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		key_lbl.add_theme_font_size_override("font_size", 16)
 		key_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_KEY_CHIP)
@@ -297,7 +289,7 @@ func _on_verb_chip_gui_input(event: InputEvent, key: String) -> void:
 
 func _build_close_hint(container: Control) -> void:
 	_close_hint = Label.new()
-	_close_hint.text = "ESC close   ·   T Y U I tabs   ·   G H J K L ; items"
+	_close_hint.text = InputBindingRegistry.render("{key:close} close   ·   {key:system_now} {key:system_save} {key:system_new} {key:system_balance} tabs   ·   {key:plot_0} {key:plot_1} {key:plot_2} {key:plot_3} {key:plot_4} {key:plot_5} items")
 	_close_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_close_hint.add_theme_font_size_override("font_size", 11)
 	_close_hint.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
@@ -348,8 +340,8 @@ func _refresh_status_line() -> void:
 func _refresh_tab_row() -> void:
 	if _tab_labels.is_empty():
 		return
-	for entry in TAB_ROW:
-		var key_str := str(entry.get("key", ""))
+	for entry in TAB_SPECS:
+		var key_str := InputBindingRegistry.key_label(str(entry["binding"]))
 		var tab_enum = int(entry.get("tab", Tab.RUN))
 		var name_str := str(entry.get("name", ""))
 		var lbl: Label = _tab_labels.get(key_str, null)
@@ -500,7 +492,7 @@ func _build_keep_body() -> void:
 		else:
 			_body_box.add_child(_make_auto_peek_panel(_keep_slot - NUM_KEEP_SLOTS))
 	_body_box.add_child(_make_spacer(4))
-	var hint := _make_muted_label("GHJ slots · KL; autosaves  ·  Q load  ·  E inspect  ·  R save", 11)
+	var hint := _make_muted_label("{key:plot_0}{key:plot_1}{key:plot_2} slots · {key:plot_3}{key:plot_4}{key:plot_5} autosaves  ·  {key:action_q} load  ·  {key:action_e} inspect  ·  {key:action_r} save", 11)
 	_body_box.add_child(hint)
 
 func _toggle_keep_peek() -> void:
@@ -613,7 +605,7 @@ func _make_keep_slot_row(idx: int) -> Control:
 	row.add_theme_constant_override("separation", 10)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	var key_str: String = ITEM_KEYS[idx] if idx < ITEM_KEYS.size() else str(idx + 1)
+	var key_str: String = _item_keys[idx] if idx < _item_keys.size() else str(idx + 1)
 	row.add_child(_make_key_chip(key_str))
 
 	var name_lbl := Label.new()
@@ -645,7 +637,7 @@ func _make_auto_slot_row(auto_idx: int) -> Control:
 	row.add_theme_constant_override("separation", 10)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	var key_str: String = ITEM_KEYS[virtual_idx] if virtual_idx < ITEM_KEYS.size() else str(virtual_idx + 1)
+	var key_str: String = _item_keys[virtual_idx] if virtual_idx < _item_keys.size() else str(virtual_idx + 1)
 	row.add_child(_make_key_chip(key_str))
 
 	var name_lbl := Label.new()
@@ -703,7 +695,7 @@ func _make_auto_peek_panel(auto_idx: int) -> Control:
 	var path := SaveStore.get_auto_save_path(auto_idx)
 	box.add_child(_make_kv_row("written", _auto_slot_detail_text(auto_idx).trim_suffix(" ★")))
 	box.add_child(_make_kv_row("file", path.get_file()))
-	box.add_child(_make_muted_label("written automatically on story beats + every 5 min · Q loads it", 11))
+	box.add_child(_make_muted_label("written automatically on story beats + every 5 min · {key:action_q} loads it", 11))
 	return panel
 
 
@@ -728,7 +720,7 @@ func _build_new_body() -> void:
 		_body_box.add_child(_make_spacer(6))
 		_body_box.add_child(_make_scenario_peek_panel(_new_item))
 	_body_box.add_child(_make_spacer(4))
-	var hint := _make_muted_label("GH pick  ·  E inspect  ·  R start", 11)
+	var hint := _make_muted_label("{key:plot_0}{key:plot_1} pick  ·  {key:action_e} inspect  ·  {key:action_r} start", 11)
 	_body_box.add_child(hint)
 
 func _make_scenario_row(idx: int) -> Control:
@@ -736,7 +728,7 @@ func _make_scenario_row(idx: int) -> Control:
 	var row := HBoxContainer.new()
 	ClickWire.attach(row, _select_item_in_tab.bind(idx))
 	row.add_theme_constant_override("separation", 10)
-	var key_str: String = ITEM_KEYS[idx] if idx < ITEM_KEYS.size() else "?"
+	var key_str: String = _item_keys[idx] if idx < _item_keys.size() else "?"
 	row.add_child(_make_key_chip(key_str))
 	var name_lbl := Label.new()
 	name_lbl.text = str(entry.get("label", entry.get("id", "—")))
@@ -852,7 +844,7 @@ func _build_dev_body() -> void:
 	for i in range(DEV_ACTIONS.size()):
 		_body_box.add_child(_make_dev_action_row(i))
 	_body_box.add_child(_make_spacer(4))
-	_body_box.add_child(_make_muted_label("GHJ pick  ·  W/S nav  ·  E refresh metrics  ·  R run", 11))
+	_body_box.add_child(_make_muted_label("{key:plot_0}{key:plot_1}{key:plot_2} pick  ·  {key:ring_up}/{key:ring_down} nav  ·  {key:action_e} refresh metrics  ·  {key:action_r} run", 11))
 
 func _make_dev_action_row(idx: int) -> Control:
 	var row := HBoxContainer.new()
@@ -860,7 +852,7 @@ func _make_dev_action_row(idx: int) -> Control:
 	row.add_theme_constant_override("separation", 10)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	var key_str: String = ITEM_KEYS[idx] if idx < ITEM_KEYS.size() else "?"
+	var key_str: String = _item_keys[idx] if idx < _item_keys.size() else "?"
 	row.add_child(_make_key_chip(key_str))
 
 	var action: Dictionary = DEV_ACTIONS[idx]
@@ -968,7 +960,7 @@ func _build_beat_picker() -> void:
 		crumbs += "  ›  act %d" % _beat_pick_act
 	_body_box.add_child(_make_section_header(crumbs))
 	var rows := _beat_pick_rows()
-	var page_size := ITEM_KEYS.size()
+	var page_size := _item_keys.size()
 	var max_page: int = max(0, int(float(rows.size() - 1) / float(page_size)))
 	_beat_pick_page = clampi(_beat_pick_page, 0, max_page)
 	var start := _beat_pick_page * page_size
@@ -976,7 +968,7 @@ func _build_beat_picker() -> void:
 		var row := HBoxContainer.new()
 		ClickWire.attach(row, _select_item_in_tab.bind(i - start))
 		row.add_theme_constant_override("separation", 10)
-		row.add_child(_make_key_chip(ITEM_KEYS[i - start]))
+		row.add_child(_make_key_chip(_item_keys[i - start]))
 		var name_lbl := Label.new()
 		name_lbl.text = str(rows[i].get("label", ""))
 		name_lbl.add_theme_font_size_override("font_size", 13)
@@ -995,14 +987,14 @@ func _build_beat_picker() -> void:
 		row.add_child(desc_lbl)
 		_body_box.add_child(row)
 	if max_page > 0:
-		_body_box.add_child(_make_nav_pager("page %d/%d · A/D" % [_beat_pick_page + 1, max_page + 1]))
+		_body_box.add_child(_make_nav_pager("page %d/%d · {key:page_prev}/{key:page_next}" % [_beat_pick_page + 1, max_page + 1]))
 	_body_box.add_child(_make_spacer(4))
 	var verb := "start here" if _beat_pick_level == 3 else "open"
-	_body_box.add_child(_make_muted_label("GHJKL; pick  ·  R %s  ·  F back  ·  Q close" % verb, 11))
+	_body_box.add_child(_make_muted_label("{key:plot_0}{key:plot_1}{key:plot_2}{key:plot_3}{key:plot_4}{key:plot_5} pick  ·  {key:action_r} %s  ·  {key:action_f} back  ·  {key:action_q} close" % verb, 11))
 
 
 func _beat_pick_select(slot: int) -> void:
-	var idx := _beat_pick_page * ITEM_KEYS.size() + slot
+	var idx := _beat_pick_page * _item_keys.size() + slot
 	if idx < _beat_pick_rows().size() and idx != _beat_pick_idx:
 		_beat_pick_idx = idx
 		_refresh_body()
@@ -1010,7 +1002,7 @@ func _beat_pick_select(slot: int) -> void:
 
 func _beat_pick_page_step(step: int) -> void:
 	var rows := _beat_pick_rows()
-	var page_size := ITEM_KEYS.size()
+	var page_size := _item_keys.size()
 	var max_page: int = max(0, int(float(rows.size() - 1) / float(page_size)))
 	_beat_pick_page = clampi(_beat_pick_page + step, 0, max_page)
 	_beat_pick_idx = clampi(_beat_pick_idx, _beat_pick_page * page_size,
@@ -1092,7 +1084,7 @@ func _make_key_chip(key_text: String) -> Label:
 	return OverlayChrome.key_chip(key_text)
 
 func _make_muted_label(text: String, icon_size: int) -> Label:
-	return OverlayChrome.muted_label(text, icon_size)
+	return OverlayChrome.muted_label(InputBindingRegistry.render(text), icon_size)
 
 func _make_spacer(h: int) -> Control:
 	return OverlayChrome.spacer(h)
@@ -1132,7 +1124,7 @@ func _build_balance_body() -> void:
 
 	# === SETTINGS LIST (Q − value · E reset · R + value · GHJKL; pick) ===
 	_body_box.add_child(_make_section_header("settings"))
-	var page_size: int = ITEM_KEYS.size()
+	var page_size: int = _item_keys.size()
 	var page_start: int = _balance_setting_page * page_size
 	var page_end: int = mini(page_start + page_size, _balance_settings.size())
 	for i in range(page_start, page_end):
@@ -1140,12 +1132,12 @@ func _build_balance_body() -> void:
 	var page_count: int = max(1, int(ceil(float(_balance_settings.size()) / float(page_size))))
 	if page_count > 1:
 		_body_box.add_child(_make_muted_label(
-			"Q − value  ·  R + value  ·  E reset  ·  GHJKL; pick  ·  A/D page (%d/%d)" % [
+			"{key:action_q} − value  ·  {key:action_r} + value  ·  {key:action_e} reset  ·  {key:plot_0}{key:plot_1}{key:plot_2}{key:plot_3}{key:plot_4}{key:plot_5} pick  ·  {key:page_prev}/{key:page_next} page (%d/%d)" % [
 				_balance_setting_page + 1, page_count], 11))
 		_body_box.add_child(_make_nav_pager("page %d/%d" % [_balance_setting_page + 1, page_count]))
 	else:
 		_body_box.add_child(_make_muted_label(
-			"Q − value  ·  R + value  ·  E reset  ·  GHJKL; pick", 11))
+			"{key:action_q} − value  ·  {key:action_r} + value  ·  {key:action_e} reset  ·  {key:plot_0}{key:plot_1}{key:plot_2}{key:plot_3}{key:plot_4}{key:plot_5} pick", 11))
 	_body_box.add_child(_make_spacer(6))
 
 	# === BELOW: read-only action-cost inspector (kept for context) ===
@@ -1165,7 +1157,7 @@ func _build_balance_body() -> void:
 		_body_box.add_child(_make_muted_label("no actions configured.", 12))
 	else:
 		var total := _balance_action_keys.size()
-		var act_page_size := ITEM_KEYS.size()
+		var act_page_size := _item_keys.size()
 		var act_page := int(float(_balance_action_idx) / float(act_page_size))
 		var start := act_page * act_page_size
 		var end: int = mini(start + act_page_size, total)
@@ -1215,7 +1207,7 @@ func _make_balance_setting_row(idx: int, slot_idx: int) -> Control:
 	var row := HBoxContainer.new()
 	ClickWire.attach(row, _select_item_in_tab.bind(slot_idx))
 	row.add_theme_constant_override("separation", 10)
-	var key_str: String = ITEM_KEYS[slot_idx] if slot_idx < ITEM_KEYS.size() else "?"
+	var key_str: String = _item_keys[slot_idx] if slot_idx < _item_keys.size() else "?"
 	row.add_child(_make_key_chip(key_str))
 
 	var setting: Dictionary = _balance_settings[idx]
@@ -1227,7 +1219,7 @@ func _make_balance_setting_row(idx: int, slot_idx: int) -> Control:
 	row.add_child(cat_lbl)
 
 	var name_lbl := Label.new()
-	name_lbl.text = str(setting.get("label", setting.get("id", "—")))
+	name_lbl.text = InputBindingRegistry.render(str(setting.get("label", setting.get("id", "—"))))
 	name_lbl.add_theme_font_size_override("font_size", 13)
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_lbl)
@@ -1249,7 +1241,7 @@ func _make_balance_action_row(idx: int, slot_idx: int) -> Control:
 	var row := HBoxContainer.new()
 	ClickWire.attach(row, _select_item_in_tab.bind(slot_idx))
 	row.add_theme_constant_override("separation", 10)
-	var key_str: String = ITEM_KEYS[slot_idx] if slot_idx < ITEM_KEYS.size() else "?"
+	var key_str: String = _item_keys[slot_idx] if slot_idx < _item_keys.size() else "?"
 	row.add_child(_make_key_chip(key_str))
 
 	var action_name: String = _balance_action_keys[idx]
@@ -1293,7 +1285,7 @@ const _MUSIC_ROW := {"id": "music_volume", "label": "Music volume", "category": 
 const _FEEDBACK_ROW := {"id": "feedback_intensity", "label": "Feedback", "category": "Audio", "value_path": [], "kind": "feedback_pct", "step": 25, "min": 0, "max": 100, "default": 100}
 const _MOTION_ROW := {"id": "reduced_motion", "label": "Reduced motion", "category": "Audio", "value_path": [], "kind": "toggle_motion", "step": 1, "min": 0, "max": 1, "default": 0}
 
-const _DISPLAY_ROW := {"id": "display_mode", "label": "Display (F11)", "category": "Display", "value_path": [], "kind": "display_mode", "step": 1, "min": 0, "max": 1, "default": 0}
+const _DISPLAY_ROW := {"id": "display_mode", "label": "Display ({key:fullscreen})", "category": "Display", "value_path": [], "kind": "display_mode", "step": 1, "min": 0, "max": 1, "default": 0}
 
 func _display_settings() -> Node:
 	return get_node_or_null("/root/DisplaySettings")
@@ -1307,7 +1299,7 @@ func _ensure_balance_settings_loaded() -> void:
 				continue  # dead knob in the closed system
 			_balance_settings.append(d.duplicate(true))
 	_balance_setting_idx = clampi(_balance_setting_idx, 0, max(0, _balance_settings.size() - 1))
-	var page_size: int = ITEM_KEYS.size()
+	var page_size: int = _item_keys.size()
 	var max_page: int = max(0, int(float(_balance_settings.size() - 1) / float(page_size)))
 	_balance_setting_page = clampi(_balance_setting_page, 0, max_page)
 
@@ -1474,11 +1466,11 @@ func _format_cost(cost: Dictionary) -> String:
 # TAB SWITCHING (mirrored into Surface.frame_id)
 # =============================================================================
 
-## TAB_ROW's own "name" field, lowercased, IS the id UIProgression's
+## TAB_SPECS' own "name" field, lowercased, IS the id UIProgression's
 ## ESCAPE_TAB_LOCKED_UNTIL_ACT0_DONE table keys on — one source for the
 ## enum→string mapping, not a second parallel table.
 func _tab_id(tab: int) -> String:
-	for entry in TAB_ROW:
+	for entry in TAB_SPECS:
 		if int(entry.get("tab", -1)) == tab:
 			return str(entry.get("name", "")).to_lower()
 	return ""
@@ -1538,7 +1530,7 @@ func _on_action_q() -> void:
 				_refresh_body()
 				_refresh_verb_chips()
 			else:
-				RefusalVoice.note("nothing on Q in Dev — G H J picks an action, R runs it")
+				RefusalVoice.note("nothing on {key:action_q} in Dev — {key:plot_0} {key:plot_1} {key:plot_2} picks an action, {key:action_r} runs it")
 
 func _on_action_e() -> void:
 	if _pending_action != PendingAction.NONE:
@@ -1567,7 +1559,7 @@ func _on_action_r() -> void:
 	match _current_tab:
 		Tab.RUN:     _save_and_resume()                      # R = screw in = enter game
 		Tab.KEEP:    _save_to_selected_slot()
-		Tab.NEW:     RefusalVoice.note("nothing on R here — Q starts the selected scenario")
+		Tab.NEW:     RefusalVoice.note("nothing on {key:action_r} here — {key:action_q} starts the selected scenario")
 		Tab.BALANCE: _nudge_balance_setting(1)              # R = + value
 		Tab.DEV:
 			if _beat_pick_level > 0:
@@ -1614,37 +1606,27 @@ func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
 		return false
 
 	# Tab jump — TYUI.
-	if TAB_BY_KEYCODE.has(keycode):
-		_show_tab(int(TAB_BY_KEYCODE[keycode]))
-		return true
+	for entry in TAB_SPECS:
+		if keycode == InputBindingRegistry.keycode(str(entry["binding"])):
+			_show_tab(int(entry["tab"]))
+			return true
 
 	# A/D = step INNER (pages within the active tab, e.g. Balance settings) —
 	# _on_navigate already implements this per-tab but was never wired to a
 	# keypress (same gap confirmed on ControlsOverlay's Arc tab, wave 3).
-	if keycode == KEY_A:
+	if keycode == InputBindingRegistry.keycode("page_prev"):
 		_on_navigate(Vector2i(-1, 0))
 		return true
-	if keycode == KEY_D:
+	if keycode == InputBindingRegistry.keycode("page_next"):
 		_on_navigate(Vector2i(1, 0))
 		return true
 
 	# Item selection within the active tab — GHJKL;.
-	var slot := InputBindingRegistry.plot_index_for_keycode(keycode, ITEM_KEYS.size())
+	var slot := InputBindingRegistry.plot_index_for_keycode(keycode, _item_keys.size())
 	if slot >= 0:
 		_select_item_in_tab(slot)
 		return true
 
-	# Swallow any other homerow/top-row keys so gameplay doesn't leak under the modal.
-	if _is_consumed_keyboard_row(keycode):
-		return true
-	return false
-
-func _is_consumed_keyboard_row(keycode: int) -> bool:
-	if InputBindingRegistry.plot_index_for_keycode(keycode, ITEM_KEYS.size()) >= 0:
-		return true
-	for kc in TAB_BY_KEYCODE.keys():
-		if kc == keycode:
-			return true
 	return false
 
 func _select_item_in_tab(slot: int) -> void:
@@ -1660,7 +1642,7 @@ func _select_item_in_tab(slot: int) -> void:
 				_refresh_body()
 		Tab.BALANCE:
 			_ensure_balance_settings_loaded()
-			var page_size := ITEM_KEYS.size()
+			var page_size := _item_keys.size()
 			var global_idx := _balance_setting_page * page_size + slot
 			if global_idx < _balance_settings.size() and _balance_setting_idx != global_idx:
 				_balance_setting_idx = global_idx
@@ -1685,7 +1667,7 @@ func _on_navigate(direction: Vector2i) -> void:
 		# wrapi() step would stall forever on the first locked tab (it keeps
 		# recomputing the same target). Bounded by tab count so this always
 		# terminates even if every tab were somehow locked.
-		var n := TAB_ROW.size()
+		var n := TAB_SPECS.size()
 		var step := signi(direction.y)
 		var candidate := _current_tab
 		for _i in range(n):
@@ -1709,7 +1691,7 @@ func _on_navigate(direction: Vector2i) -> void:
 			# A/D pages the settings list when there are more entries than
 			# GHJKL; can show in one row.
 			_ensure_balance_settings_loaded()
-			var page_size: int = ITEM_KEYS.size()
+			var page_size: int = _item_keys.size()
 			var max_page: int = max(0, int(float(_balance_settings.size() - 1) / float(page_size)))
 			_balance_setting_page = clampi(_balance_setting_page + step, 0, max_page)
 			_balance_setting_idx = clampi(_balance_setting_idx,
@@ -2037,7 +2019,7 @@ func _load_from_selected_slot() -> void:
 	else:
 		var peek: Dictionary = gsm.save_load.peek_save_slot(_keep_slot)
 		if not bool(peek.get("exists", false)):
-			RefusalVoice.note("slot %d is empty — R saves into it" % (_keep_slot + 1))
+			RefusalVoice.note("slot %d is empty — {key:action_r} saves into it" % (_keep_slot + 1))
 			return
 		if not bool(peek.get("compatible", true)):
 			RefusalVoice.refuse("Load", "slot %d holds a pre-beta save this version can't load" % (_keep_slot + 1))

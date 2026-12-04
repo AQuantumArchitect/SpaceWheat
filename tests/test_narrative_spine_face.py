@@ -54,10 +54,10 @@ def test_banner_names_the_arc_offer_the_story_waits_on():
     waiting = prog.split("static func waiting_arc_offer")[1].split("\nstatic func ")[0]
     assert "_unsigned_still_open" not in waiting, "satisfied offers block the story too"
     line = prog.split("static func _waiting_arc_line")[1].split("\nstatic func ")[0]
-    assert "Accept [R]" in line and "[X]" in line
+    assert "Accept [{key:accept}]" in line and "[{key:playthrough}]" in line
     target_fn = prog.split("static func objective_target()")[1].split("static func _hat_key_for_frame")[0]
     assert "Quest.STATUS_STORY" in target_fn
-    assert '{"key": "X"' in target_fn
+    assert 'key_label("playthrough")' in target_fn
 
 
 def test_offer_toast_is_title_only():

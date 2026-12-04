@@ -13,16 +13,16 @@ def src(rel: str) -> str:
     return (ROOT / rel).read_text(encoding="utf-8")
 
 
-def test_contracts_name_arc_y_not_guide_i() -> None:
+def test_contracts_name_arc_binding_and_skip_the_guide() -> None:
     board = src("UI/Overlays/QuestBoard.gd")
     gloss = src("Core/Quests/PredicateGloss.gd")
     rooms = src("UI/Core/SurfaceRooms.gd")
     assert "[X→I]" not in board
-    assert "Arc X→I" not in gloss
+    assert "Arc ({key:playthrough}→{key:arc})" in gloss
     assert "SurfaceRooms.walk_open_offers" in board
-    assert 'return "▸ [X] then Arc [%s]" % KEY_OFFERS' in rooms
-    assert 'KEY_OFFERS := "Y"' in rooms
-    assert 'KEY_INFO := "I"' in rooms
+    walk = rooms.split("static func walk_open_offers(")[1].split("\nstatic func ")[0]
+    assert "[{key:playthrough}] then Arc [{key:arc}]" in walk
+    assert "{key:guide}" not in walk
 
 
 def test_keyboard_x_lands_arc() -> None:

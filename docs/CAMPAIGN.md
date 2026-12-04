@@ -80,6 +80,10 @@ A hint is the ask. Its first sentence must stand alone on the banner, so it is
 capped at 70 characters (`validate.py` errors past it); later sentences carry
 the keys. Thresholds the bar already shows stay out of offers and hints.
 
+Write a key as a named binding, for example `Market [{key:market}]`. The
+compiler preserves the token and the game resolves it using the same binding
+as the Market tab. The Guide takes live routes from the surface graph.
+
 ### Resources: plots, trades, rescue
 
 The `resources` table lists every resource a story step spends. For each

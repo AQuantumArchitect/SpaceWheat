@@ -29,11 +29,11 @@ static var _last_ms_by_text: Dictionary = {}
 
 
 static func refuse(verb: String, why: String) -> void:
-	_speak("✗ %s — %s" % [verb, why])
+	_speak(InputBindingRegistry.render("✗ %s — %s" % [verb, why]))
 
 
 static func note(text: String) -> void:
-	_speak("• %s" % text)
+	_speak(InputBindingRegistry.render("• %s" % text))
 
 
 static func _speak(text: String) -> void:

@@ -15,8 +15,10 @@ def src(rel: str) -> str:
 
 def test_verb_grammar_is_the_qerf_table() -> None:
     g = src("UI/Core/VerbGrammar.gd")
-    assert 'MASS_EXPLORE_TOAST := "SHIFT [F] to multi explore"' in g
-    assert 'REAP_CHORD := "Ctrl+Shift+F"' in g
+    assert 'key_label("shift").to_upper(), InputBindingRegistry.key_label("explore")' in g
+    assert 'key_label("reap")' in g
+    assert 'var binding := InputBindingRegistry.keycode("reap")' in g
+    assert "binding & KEY_MODIFIER_MASK" in g
     assert 'REAP_PULSE := "REAP"' in g
     assert 'REAP_UNLOCK_KEY := "reap"' in g
     assert "func project_chip" in g
@@ -70,7 +72,7 @@ def test_qerf_swaps_instead_of_cramming() -> None:
 
 def test_reap_is_the_season_button() -> None:
     btn = src("UI/Widgets/ReapButton.gd")
-    assert "VerbGrammar.REAP_CHORD" in btn
+    assert "VerbGrammar.reap_chord()" in btn
     assert "signal reap_requested" in btn
     bars = src("UI/Managers/ActionBarManager.gd")
     assert "_ReapButton" in bars
@@ -102,7 +104,7 @@ def test_unlock_keys_match_the_grammar() -> None:
     assert superpose.index('return "▸ [F] Explore"') < superpose.index('return "▸ [0] Druid"')
     g = src("UI/Core/VerbGrammar.gd")
     assert "func mass_strike_walk" in g
-    assert 'MASS_STRIKE_WALK := "▸ SHIFT [R] to multi strike"' in g
+    assert 'key_label("shift").to_upper(), InputBindingRegistry.key_label("strike")' in g
     verb = prog.split("static func _verb_line(")[1].split("static func ")[0]
     assert "_reap_season_walk_line" in verb
     mill = prog.split("func _reap_season_walk_line")[1].split("func _superposition_walk_line")[0]

@@ -62,25 +62,25 @@ def test_surface_base_exposes_shared_chrome_helpers() -> None:
 def test_top_level_menu_registry_includes_m_and_preserves_ring_order() -> None:
     src = _read("UI/Core/MenuRegistry.gd")
     for token in [
-        'KEY_Z',
-        'KEY_X',
-        'KEY_C',
-        'KEY_V',
-        'KEY_B',
-        'KEY_N',
-        'KEY_M',
+        '"binding": "system"',
+        '"binding": "playthrough"',
+        '"binding": "board"',
+        '"binding": "atlas"',
+        '"binding": "microscope"',
+        '"binding": "inspector"',
+        '"binding": "map"',
         '"overlay_name": "map_meta"',
         '"description": "Biome x neighborhood relationships"',
     ]:
         assert token in src, f"MenuRegistry missing {token}"
     order = [src.index(token) for token in [
-        'KEY_X',
-        'KEY_Z',
-        'KEY_C',
-        'KEY_V',
-        'KEY_B',
-        'KEY_N',
-        'KEY_M',
+        '"binding": "playthrough"',
+        '"binding": "system"',
+        '"binding": "board"',
+        '"binding": "atlas"',
+        '"binding": "microscope"',
+        '"binding": "inspector"',
+        '"binding": "map"',
     ]]
     assert order == sorted(order), "MenuRegistry top-level ring must stay Z→M"
 

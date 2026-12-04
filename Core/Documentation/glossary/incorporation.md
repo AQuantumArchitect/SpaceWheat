@@ -10,7 +10,7 @@ status: canonical
 own vocabulary. It writes two ledgers at once: the *signature* (`farm.known_icons`,
 via `farm.discover_icon`) and the *incorporation ledger* (`farm.incorporated_icons`,
 via `farm.mark_icon_incorporated`) — the second one is written by **no other path**.
-It is Icon-hat `R` on a qubit you have tracked (Icon-hat `F`) to ripeness — see
+It is Icon-hat `{key:incorporate}` on a qubit you have tracked (Icon-hat `{key:track}`) to ripeness — see
 [berry](berry.md) for what "ripe" means (accumulated solid angle past `2π`).
 
 It is a **mid-game rite**, not an on-ramp lesson: early vocabulary comes from faction
@@ -19,8 +19,8 @@ act-3 chapter "What the Land Remembers" (`first_breath`) is where the game teach
 to take words yourself. The distinction is economic law: **taught words plant;
 incorporated words pay.**
 
-Incorporation is deliberately **not** the same operation as planting: Icon-hat `R` on a
-tracked, ripe register incorporates a word; Icon-hat `R` on an *empty* plot instead
+Incorporation is deliberately **not** the same operation as planting: Icon-hat `{key:incorporate}` on a
+tracked, ripe register incorporates a word; Icon-hat `{key:plant}` on an *empty* plot instead
 **plants** — injects a known icon as a new register into a biome
 (`expand_quantum_system`). Same key, two different objects, disambiguated by what's
 under the cursor. Planting requires only a *known* word (taught or incorporated);

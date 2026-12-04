@@ -239,14 +239,14 @@ func _rebuild_biome_row() -> void:
 		return
 	var active_name: String = abm.get_active_biome() if abm.has_method("get_active_biome") else ""
 	var slot_count: int = abm.get_slot_count() if abm.has_method("get_slot_count") else 0
-	const BIOME_KEYS: Array = ["T", "Y", "U", "I", "O", "P"]
+	var biome_keys := InputBindingRegistry.get_biome_keys()
 	for i in range(slot_count):
 		var bname: String = abm.get_biome_for_slot(i) if abm.has_method("get_biome_for_slot") else ""
 		if bname.is_empty():
 			continue
 		var lbl := Label.new()
 		lbl.add_theme_font_size_override("font_size", 12)
-		var key: String = BIOME_KEYS[i] if i < BIOME_KEYS.size() else "?"
+		var key: String = biome_keys[i] if i < biome_keys.size() else "?"
 		lbl.text = "[%s] %s" % [key, bname]
 		lbl.add_theme_color_override("font_color",
 			UIStyleFactory.COLOR_TAB_ACTIVE if bname == active_name else UIStyleFactory.COLOR_TAB_IDLE)
@@ -268,8 +268,8 @@ func _rebuild_icon_row() -> void:
 	# smoke harness parks a fake registry without find_icon_by_emoji here.
 	var icon_registry = (Engine.get_main_loop().root.get_node_or_null("/root/IconRegistry")
 		if Engine.get_main_loop() and Engine.get_main_loop().root else null)
-	const PLOT_KEYS: Array = ["G", "H", "J", "K", "L", ";"]
-	for i in range(min(nq, PLOT_KEYS.size())):
+	var plot_keys := InputBindingRegistry.get_plot_keys()
+	for i in range(min(nq, plot_keys.size())):
 		var axis: Dictionary = vc.get_axis(i) if vc.has_method("get_axis") else {}
 		var north_emoji := str(axis.get("north", ""))
 		var rec: Dictionary = (icon_registry.find_icon_by_emoji(north_emoji)
@@ -277,7 +277,7 @@ func _rebuild_icon_row() -> void:
 		var icon_name := str(rec.get("name", north_emoji))
 		var lbl := Label.new()
 		lbl.add_theme_font_size_override("font_size", 12)
-		lbl.text = "[%s] %s" % [PLOT_KEYS[i], icon_name]
+		lbl.text = "[%s] %s" % [plot_keys[i], icon_name]
 		lbl.add_theme_color_override("font_color",
 			UIStyleFactory.COLOR_TAB_ACTIVE if i == _selected_idx else UIStyleFactory.COLOR_TAB_IDLE)
 		_icon_row_box.add_child(lbl)
@@ -291,7 +291,7 @@ func _update_header() -> void:
 func _build_active_plot_view() -> void:
 	if not _active_biome:
 		_content_box.add_child(_muted_label(
-			"No active biome.\nSelect a biome on the farm and re-open B.", 13))
+			InputBindingRegistry.render("No active biome.\nSelect a biome on the farm and re-open {key:microscope}."), 13))
 		return
 	var nq = _get_num_qubits()
 	if nq == 0:

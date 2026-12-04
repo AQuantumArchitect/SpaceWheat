@@ -4,8 +4,7 @@ that names keys is a path on it from the surface that is open NOW.
 Pins the structure that keeps the toast, the banner and the open menu from
 disagreeing (docs/design/GUIDANCE_FROM_THE_SPEC.md, "The surface graph"):
 
-  * the keymap's X/C tabs, SurfaceRooms' constants and the overlays' own key
-    bindings are one table
+  * the keymap's X/C tabs and the overlays resolve the same named bindings
   * Guide.gd builds no menu path by hand: it asks SurfaceGraph
   * toasts carry no key paths at their source, and a toast that names keys
     collapses when the player moves to another surface
@@ -34,19 +33,19 @@ def _keymap() -> dict:
 
 def test_keymap_surfaces_rooms_and_overlay_bindings_are_one_table():
     surf = _keymap()
-    x = {t["id"]: t["key"] for t in surf["X"]["tabs"]}
-    c = {t["id"]: t["key"] for t in surf["C"]["tabs"]}
     rooms = src("UI/Core/SurfaceRooms.gd")
-    const = dict(re.findall(r'const (KEY_[A-Z]+) := "([A-Z])"', rooms))
-    assert x == {"self": const["KEY_IDENTITY"], "arc": const["KEY_OFFERS"], "charge": const["KEY_HELD"],
-                 "guide": const["KEY_INFO"], "story": const["KEY_STORY"]}
-    assert c == {"manifold": const["KEY_IDENTITY"], "market": const["KEY_OFFERS"],
-                 "commitments": const["KEY_HELD"]}
-    overlay = src("UI/Overlays/ControlsOverlay.gd")
-    bound = dict(re.findall(r"KEY_([A-Z]): Tab\.([A-Z]+),", overlay.split("const TAB_BY_KEYCODE")[1].split("}")[0]))
-    assert bound == {x["self"]: "SELF", x["arc"]: "ARC", x["charge"]: "CHARGE",
-                     x["guide"]: "GUIDE", x["story"]: "STORY"}, bound
+    for menu, binding, tabs in (
+        ("X", "playthrough", ["self", "arc", "charge", "guide", "story"]),
+        ("C", "board", ["manifold", "market", "commitments"]),
+    ):
+        assert surf[menu]["binding"] == binding
+        assert [tab["id"] for tab in surf[menu]["tabs"]] == tabs
+        assert all("key" not in tab for tab in surf[menu]["tabs"])
+        assert all(f':= "{tab}"' in rooms for tab in tabs)
     assert surf["C"]["reopens"] == "commitments"
+    edges = _func(src("Core/Campaign/SurfaceGraph.gd"), "edges")
+    assert "InputBindingRegistry.key_label(tid)" in edges
+    assert 'spec.get("binding", "")' in edges
 
 
 def test_no_source_spells_arc_on_the_old_key():

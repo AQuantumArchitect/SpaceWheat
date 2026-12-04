@@ -56,7 +56,7 @@ static func annotate_cost(action_info: Dictionary, ctx) -> Dictionary:
 		var shift_cost: Dictionary = _shift_action_cost(ctx.farm, shift_action)
 		if not shift_cost.is_empty():
 			out = action_info.duplicate(true)
-			out["shift_label"] = "%s %s %s" % [str(action_info.get("shift_mod", "⇧")),
+			out["shift_label"] = "%s %s %s" % [InputBindingRegistry.render(str(action_info.get("shift_mod", "⇧"))),
 					shift_label, _format_cost_inline(shift_cost)]
 
 	var existing = action_info.get("cost")

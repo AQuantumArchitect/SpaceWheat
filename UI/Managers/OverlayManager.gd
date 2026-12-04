@@ -422,7 +422,7 @@ func open_overlay(_name: String) -> bool:
 func _announce_contract_scope(biome_a_name: String, biome_b_name: String) -> void:
 	var shell = InstrumentLocator.resolve_player_shell(self)
 	if shell and shell.has_method("show_hint"):
-		shell.show_hint("[color=#cfe6ff]N → C scope:[/color] %s × %s" % [biome_a_name, biome_b_name])
+		shell.show_hint(InputBindingRegistry.render("[color=#cfe6ff]{key:inspector} → {key:board} scope:[/color] %s × %s") % [biome_a_name, biome_b_name])
 
 
 func warm_shell_surfaces(force_refresh: bool = false) -> void:

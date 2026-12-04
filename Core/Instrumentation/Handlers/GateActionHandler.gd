@@ -671,13 +671,14 @@ static func _refuse_no_qubit(farm, positions: Array[Vector2i], what: String) -> 
 		var biome = r.get("biome", null)
 		if biome and biome.quantum_computer and int(r.get("register_id", -1)) >= 0:
 			continue
-		var keys := "GHJKL;"
-		var key: String = keys.substr(pos.x, 1) if pos.x >= 0 and pos.x < keys.length() else "?"
+		var key := InputBindingRegistry.key_label("plot_%d" % pos.x)
+		if key.is_empty():
+			key = "?"
 		return {
 			"success": false,
 			"error": "no_quantum_state",
 			"position": pos,
-			"message": "%s needs a qubit under every mark. Plot %s has none yet: explore it first, or clear the marks with ' and mark explored plots." % [what, key],
+			"message": InputBindingRegistry.render("%s needs a qubit under every mark. Plot %s has none yet: explore it first, or clear the marks with {key:clear_marks} and mark explored plots." % [what, key]),
 		}
 	return {}
 

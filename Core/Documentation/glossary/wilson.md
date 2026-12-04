@@ -14,7 +14,7 @@ survives every [gauge](gauge.md) turn ever made. It is the first number you
 meet that belongs to the *loop* and to no fence or plot on it.
 
 Count the places such numbers can live: comb a treelike patch of the ledger
-flat (Operator 🧭 Q) and it erases *entirely* — a tree keeps no books. What
+flat (Operator 🧭 {key:action_q}) and it erases *entirely* — a tree keeps no books. What
 refuses to be combed away collects on the independent cycles, and there are
 exactly **β₁ = E − V + C** of them. Topology creates the homes gauge-invariant
 information lives in; a loopless world has no memory a re-zeroing can't erase.

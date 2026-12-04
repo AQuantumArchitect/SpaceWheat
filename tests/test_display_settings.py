@@ -55,4 +55,4 @@ def test_wiring():
     assert "DisplaySettings=" in read_source("project.godot")
     menu = read_source("UI/Overlays/EscapeMenu.gd")
     assert "display_mode" in menu and "set_fullscreen" in menu
-    assert "KEY_F11" in read_source("Core/Settings/DisplaySettings.gd")
+    assert 'InputBindingRegistry.keycode("fullscreen")' in read_source("Core/Settings/DisplaySettings.gd")

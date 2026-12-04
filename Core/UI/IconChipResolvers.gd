@@ -17,10 +17,10 @@ static func resolve_r(ctx: ChipContext) -> Dictionary:
 	if Prog != null:
 		var teach := str(Prog.teaching_wrong_hat_refusal())
 		if teach != "":
-			return {"action": "", "label": "[0] Druid", "disabled": true, "reason": teach}
+			return {"action": "", "label": InputBindingRegistry.render("[{key:hat_druid}] Druid"), "disabled": true, "reason": teach}
 		var plant_full := str(Prog.plant_full_refusal())
 		if plant_full != "":
-			return {"action": "", "label": "[Q] unseats", "disabled": true, "reason": plant_full}
+			return {"action": "", "label": InputBindingRegistry.render("[{key:action_q}] unseats"), "disabled": true, "reason": plant_full}
 	if ctx == null or not ctx.has_focused_qubit():
 		return {}
 	var register_early = ctx.get_berry_register()
@@ -44,8 +44,8 @@ static func resolve_r(ctx: ChipContext) -> Dictionary:
 		# `reason` is the refusal toast _perform_action speaks when the key is
 		# pressed anyway (anti-gating law: three relay legs farmed act 1
 		# perfectly and never found incorporation — the silent R was the wall).
-		return {"action": "", "label": "Track first (F)", "disabled": true,
-				"reason": "nothing to incorporate here — track this loop (F) until it ripens, or pick an empty plot (G H J K L ;) and press R to plant a new icon (costs 🌱)"}
+		return {"action": "", "label": InputBindingRegistry.render("Track first ({key:track})"), "disabled": true,
+				"reason": InputBindingRegistry.render("nothing to incorporate here — track this loop ({key:track}) until it ripens, or pick an empty plot ({key:plot_0} {key:plot_1} {key:plot_2} {key:plot_3} {key:plot_4} {key:plot_5}) and press {key:plant} to plant a new icon (costs 🌱)")}
 	if register.is_ripe(qid):
 		return {"action": "incorporate_icon", "label": "Incorporate", "disabled": false}
 	# Live ripeness percent: "Not ready" with no meter made every ripening
@@ -54,7 +54,7 @@ static func resolve_r(ctx: ChipContext) -> Dictionary:
 	var threshold: float = maxf(0.0001, float(register.get_ripe_threshold(qid)))
 	var pct: int = clampi(int(round(absf(float(register.get_phase(qid))) / threshold * 100.0)), 0, 99)
 	return {"action": "", "label": "Ripening %d%%" % pct, "disabled": true,
-			"reason": "the loop is still ripening (%d%%) — R incorporates when it reaches 100%%; time ripens it (= speeds the clock)" % pct}
+			"reason": InputBindingRegistry.render("the loop is still ripening (%d%%) — {key:incorporate} incorporates when it reaches 100%%; {key:clock_faster} speeds the clock" % pct)}
 
 
 ## Icon F toggles tracking. On a tracked plot it STOPS the loop ("the loop
@@ -67,4 +67,4 @@ static func resolve_f(ctx: ChipContext) -> Dictionary:
 	if register == null or not register.is_tracked(ctx.qubit_index):
 		return {}
 	return {"label": "Stop track (loop is lost)", "emoji": "✋",
-			"hint": "This plot is tracking a loop. F stops it and the loop is lost — R incorporates once ripe."}
+			"hint": InputBindingRegistry.render("This plot is tracking a loop. {key:track} stops it and the loop is lost — {key:incorporate} incorporates once ripe.")}

@@ -73,7 +73,7 @@ def test_the_clock_never_outruns_the_machine():
     assert guide.count("and _clock_room():") == 4  # every "faster clock" site
     assert "_clock_stalled(" in _fn(guide, "next_step")
     stall = _fn(guide, "_clock_stalled")
-    assert '["slower clock", "-"]' in stall and "CLOCK_STALL_MS" in stall
+    assert '["slower clock", _verb("clock_slower")]' in stall and "CLOCK_STALL_MS" in stall
 
 
 def test_closing_the_board_cancels_an_armed_abandon():

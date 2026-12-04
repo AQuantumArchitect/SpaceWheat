@@ -8,20 +8,12 @@ extends Object
 ##   I  information (Guide, on X)
 ##   O  the world's chatter (Story, on X)
 ##
-## The keys mirror guide.keymap.surfaces in Core/Campaign/campaign.json,
-## which SurfaceGraph walks to compute every menu path; a test holds the two
-## equal. Text that only NAMES a place uses these; text that tells you how
-## to get there asks SurfaceGraph.path().
+## InputBindingRegistry supplies each tab's key using its room id.
+## SurfaceGraph walks the same rooms for the live Guide.
 ##
 ## Commitments hold market contracts only. Charge holds signed teachings.
 ## The item noun is Contract on C, Teaching on X — toasts, tabs, and
 ## Accept/Claim gold compose from this file.
-
-const KEY_IDENTITY := "T"
-const KEY_OFFERS := "Y"
-const KEY_HELD := "U"
-const KEY_INFO := "I"
-const KEY_STORY := "O"
 
 const ROOM_MANIFOLD := "manifold"
 const ROOM_MARKET := "market"
@@ -30,6 +22,7 @@ const ROOM_SELF := "self"
 const ROOM_ARC := "arc"
 const ROOM_CHARGE := "charge"
 const ROOM_GUIDE := "guide"
+const ROOM_STORY := "story"
 
 const NAME_MANIFOLD := "Manifold"
 const NAME_MARKET := "Market"
@@ -46,19 +39,24 @@ const NOUN_X := "Teaching"
 
 static func c_tabs() -> Array:
 	return [
-		{"key": KEY_IDENTITY, "frame": ROOM_MANIFOLD, "name": NAME_MANIFOLD},
-		{"key": KEY_OFFERS, "frame": ROOM_MARKET, "name": NAME_MARKET},
-		{"key": KEY_HELD, "frame": ROOM_COMMITMENTS, "name": NAME_COMMITMENTS},
+		_room(ROOM_MANIFOLD, NAME_MANIFOLD),
+		_room(ROOM_MARKET, NAME_MARKET),
+		_room(ROOM_COMMITMENTS, NAME_COMMITMENTS),
 	]
 
 
 static func x_tabs() -> Array:
 	return [
-		{"key": KEY_IDENTITY, "frame": ROOM_SELF, "name": NAME_SELF},
-		{"key": KEY_OFFERS, "frame": ROOM_ARC, "name": NAME_ARC},
-		{"key": KEY_HELD, "frame": ROOM_CHARGE, "name": NAME_CHARGE},
-		{"key": KEY_INFO, "frame": ROOM_GUIDE, "name": NAME_GUIDE},
+		_room(ROOM_SELF, NAME_SELF),
+		_room(ROOM_ARC, NAME_ARC),
+		_room(ROOM_CHARGE, NAME_CHARGE),
+		_room(ROOM_GUIDE, NAME_GUIDE),
+		_room(ROOM_STORY, NAME_STORY),
 	]
+
+
+static func _room(id: String, title: String) -> Dictionary:
+	return {"frame": id, "name": title, "key": InputBindingRegistry.key_label(id)}
 
 
 static func item_noun(surface: String) -> String:
@@ -81,31 +79,31 @@ static func tab_cue(key: String, name: String) -> String:
 
 static func offers_cue(surface: String) -> String:
 	if str(surface) == "C":
-		return tab_cue(KEY_OFFERS, NAME_MARKET)
-	return tab_cue(KEY_OFFERS, NAME_ARC)
+		return tab_cue(InputBindingRegistry.key_label(ROOM_MARKET), NAME_MARKET)
+	return tab_cue(InputBindingRegistry.key_label(ROOM_ARC), NAME_ARC)
 
 
 static func held_cue(surface: String) -> String:
 	if str(surface) == "C":
-		return tab_cue(KEY_HELD, NAME_COMMITMENTS)
-	return tab_cue(KEY_HELD, NAME_CHARGE)
+		return tab_cue(InputBindingRegistry.key_label(ROOM_COMMITMENTS), NAME_COMMITMENTS)
+	return tab_cue(InputBindingRegistry.key_label(ROOM_CHARGE), NAME_CHARGE)
 
 
 static func walk_open_offers(surface: String) -> String:
 	if str(surface) == "C":
-		return "▸ [C]ontracts then %s" % offers_cue("C")
-	return "▸ [X] then Arc [%s]" % KEY_OFFERS
+		return InputBindingRegistry.render("▸ [{key:board}] Contracts then %s" % offers_cue("C"))
+	return InputBindingRegistry.render("▸ [{key:playthrough}] then Arc [{key:arc}]")
 
 
 static func walk_open_held(surface: String) -> String:
 	if str(surface) == "C":
-		return "▸ [C]ontracts then %s" % held_cue("C")
-	return "▸ [X] then Charge [%s]" % KEY_HELD
+		return InputBindingRegistry.render("▸ [{key:board}] Contracts then %s" % held_cue("C"))
+	return InputBindingRegistry.render("▸ [{key:playthrough}] then Charge [{key:charge}]")
 
 
 static func self_pointer_with_doors() -> String:
-	return "this is Self [%s]  ·  open doors live on Arc [%s]" % [KEY_IDENTITY, KEY_OFFERS]
+	return InputBindingRegistry.render("this is Self [{key:self}]  ·  open doors live on Arc [{key:arc}]")
 
 
 static func self_pointer_banner() -> String:
-	return "this is Self [%s]  ·  the live door is the banner" % KEY_IDENTITY
+	return InputBindingRegistry.render("this is Self [{key:self}]  ·  the live door is the banner")

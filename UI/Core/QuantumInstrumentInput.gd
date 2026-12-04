@@ -276,8 +276,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 
 	# Direct sub-mode select within current frame: 1, 2, 3 → modes 0..2
-	if key in ["1", "2", "3"]:
-		var slot_idx := int(key) - 1
+	var slot_idx := InputBindingRegistry.SUBMODE_KEYS.find(event.keycode)
+	if slot_idx >= 0:
 		var current_frame_name: String = ToolConfig.get_current_frame()
 		if current_frame_name == ToolConfig.FRAME_NULL:
 			# No active frame → default to Ace so sub-mode keys are never silent.
@@ -290,14 +290,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 
 	# Timescale controls: -/= = stride + sim speed, Shift+-/Shift+= = resolution (dt)
-	if key == "-":
+	if event.keycode == InputBindingRegistry.keycode("clock_slower"):
 		if event.is_shift_pressed():
 			_decrease_resolution()
 		else:
 			_decrease_time_controls()
 		get_viewport().set_input_as_handled()
 		return
-	if key == "=":
+	if event.keycode == InputBindingRegistry.keycode("clock_faster"):
 		if event.is_shift_pressed():
 			_increase_resolution()
 		else:
@@ -312,7 +312,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	# has a real cost, a gate and save state — was reachable ONLY by clicking
 	# a 3D portal satellite, so a keyboard-only player could never use it
 	# (docs/history/2026-08-04_CAMPAIGN_STATE.md §5.4).
-	if event.keycode == KEY_BRACKETRIGHT:
+	if event.keycode == InputBindingRegistry.keycode("descend"):
 		if event.is_shift_pressed():
 			_ascend_fractal_level()
 		else:
@@ -322,7 +322,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 	# Apostrophe: bulk select / clear toggle on the active biome's plots.
 	# Empty selection → check every register; non-empty → clear all checks.
-	if key == "'":
+	if event.keycode == InputBindingRegistry.keycode("clear_marks"):
 		_toggle_bulk_check_active_biome()
 		get_viewport().set_input_as_handled()
 		return
@@ -437,7 +437,7 @@ func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) 
 							or str(tgt.get("hat", "")).strip_edges() != "":
 						UIProgression.redirect_locked("F")
 					else:
-						RefusalVoice.note("nothing on F in this hat")
+						RefusalVoice.note("nothing on {key:action_f} in this hat")
 
 
 # The biome/plot/subspace selection rows used to live in a SECOND input callback
@@ -547,12 +547,12 @@ func _cycle_mode() -> void:
 	var frame_name: String = ToolConfig.get_current_frame()
 	if frame_name == ToolConfig.FRAME_NULL:
 		_verbose.debug("input", "~", "No active frame to cycle")
-		RefusalVoice.note("no hat selected — 4-0 picks one, Tab cycles its modes")
+		RefusalVoice.note("no hat selected — pick a hat, then {key:cycle_hat} cycles")
 		return
 	var new_index = ToolConfig.cycle_frame_mode(frame_name)
 	if new_index < 0:
 		_verbose.debug("input", "~", "No mode cycle for frame %s (single mode)" % frame_name)
-		RefusalVoice.note("this hat has one mode — Tab has nothing to cycle")
+		RefusalVoice.note("this hat has one mode — {key:cycle_hat} has nothing to cycle")
 		return
 	_on_mode_changed(frame_name, new_index)
 
@@ -732,7 +732,7 @@ func _handle_submenu_action(action_key: String) -> void:
 			"✓" if actions.has("E") else "✗",
 			"✓" if actions.has("R") else "✗"
 		])
-		RefusalVoice.note("no option on %s here — F pages, ESC closes" % action_key)
+		RefusalVoice.note("no option on %s here — {key:action_f} pages, {key:close} closes" % InputBindingRegistry.key_label("action_" + action_key.to_lower()))
 		return  # Stay in submenu
 
 	# Check if option is disabled
@@ -903,7 +903,7 @@ func _execute_toggle_berry_track() -> Dictionary:
 	var biome = _get_current_biome()
 	if biome == null:
 		return {"success": false, "error": "no_biome",
-				"message": "Track needs a biome underfoot — tap a biome orb on the left rail (T Y U)."}
+				"message": "Track needs a biome underfoot — tap a biome orb on the left rail."}
 	var qc = biome.quantum_computer
 	if qc == null or qc.berry_register == null:
 		return {"success": false, "error": "no_quantum_computer",
@@ -912,13 +912,13 @@ func _execute_toggle_berry_track() -> Dictionary:
 	if qid < 0 or qid >= qc.register_map.num_qubits:
 		_verbose.info("input", "⌖", "No focused qubit to track")
 		return {"success": false, "error": "no_qubit",
-				"message": "Track needs a focused plot — G H J K L ; picks one."}
+				"message": "Track needs a focused plot — pick one with %s." % " ".join(InputBindingRegistry.get_plot_keys())}
 	if qc.berry_register.is_tracked(qid):
 		qc.berry_register.stop_tracking(qid)
 		_verbose.info("input", "⌖", "Stopped tracking qubit %d" % qid)
 		# The toggle is a trap when silent: testers pressed F to "poll" ripeness
 		# and destroyed their own loop (fleet #4). Say what just happened.
-		_toast_player("⌖ tracking stopped — the loop is lost. F re-tracks.")
+		_toast_player("⌖ tracking stopped — the loop is lost. {key:track} re-tracks.")
 		var stop_result := {"success": true, "tracking": false, "qubit": qid}
 		_record_projection_action("toggle_berry_track", stop_result)
 		return stop_result
@@ -931,7 +931,7 @@ func _execute_toggle_berry_track() -> Dictionary:
 	if qc.has_method("qubit_has_transverse_term") and not qc.qubit_has_transverse_term(qid):
 		track_msg = "⌖ tracking — but this axis barely precesses alone (no transverse term). Couple it — plant a word that speaks to it — or it will not ripen."
 	else:
-		track_msg = "⌖ tracking — time ripens the loop; Icon-hat R incorporates when ripe."
+		track_msg = "⌖ tracking — time ripens the loop; Icon-hat {key:incorporate} incorporates when ripe."
 	# Teach the per-biome clock at the exact moment waiting begins, once per
 	# run — fleet data says players never learned −/= existed (some pressed
 	# fast-forward ~50× per berry instead of touching the dial).
@@ -1112,7 +1112,7 @@ func _execute_bridge_inspect() -> Dictionary:
 				str(_pending_bridge_anchor.get("north", "")),
 				str(_pending_bridge_anchor.get("south", ""))])
 			return {"success": true, "pending": true}
-		_toast_note("🌉 no bridge anchored in %s — Spark 🌉 R spans one" % bname)
+		_toast_note("🌉 no bridge anchored in %s — Spark 🌉 {key:action_r} spans one" % bname)
 		return {"success": false, "error": "no_bridge_here"}
 	var bridge: Dictionary = spans[0]
 	var odds: Dictionary = farm.bridge_register.parity_odds(int(bridge.get("id", -1)))
@@ -1186,7 +1186,7 @@ func _descend_into_focused_register() -> void:
 	var bname: String = str(_active_biome_mgr.get_active_biome())
 	var qid: int = int(_instrument.current_plot_idx)
 	if qid < 0:
-		RefusalVoice.note("pick a register first (G-;) — ] descends into the one you're holding")
+		RefusalVoice.note("pick a register first — {key:descend} descends into the one you're holding")
 		return
 	var result: Dictionary = _instrument.action_enter_icon(bname, qid)
 	if bool(result.get("success", false)):
@@ -1249,7 +1249,7 @@ func _maybe_toast_trade_whisper(result: Dictionary, verb: String) -> void:
 	var speaker := _native_speaker_for(biome)
 	var line: String = QuestVoice.trade_whisper(speaker)
 	var kind := str(result.get("channel_kind", "damp"))
-	_toast_whisper("🤝 contract opened — %s %s channel · F settles" % [verb, kind], speaker, line)
+	_toast_whisper("🤝 contract opened — %s %s channel · {key:action_f} settles" % [verb, kind], speaker, line)
 
 
 func _toast_whisper(head: String, speaker: String, line: String) -> void:
@@ -1385,7 +1385,7 @@ func _select_biome(biome_idx: int, key: String) -> void:
 	var new_biome = _active_biome_mgr.get_biome_for_slot(biome_idx)
 	if new_biome == "":
 		_verbose.info("input", "•", "Biome slot %s unassigned" % key)
-		RefusalVoice.note("no biome in slot %s yet — Captain hat (7): R discovers one" % key)
+		RefusalVoice.note("no biome in slot %s yet — Captain hat ({key:hat_captain}): {key:chart} discovers one" % key)
 		return
 
 	var old_biome = _active_biome_mgr.get_active_biome()
@@ -1467,7 +1467,7 @@ func _select_plot(plot_idx: int, key: String) -> void:
 	var plot_count = _get_active_biome_plot_count()
 	if plot_count > 0 and plot_idx >= plot_count:
 		_verbose.debug("input", "•", "Plot %d exceeds biome plots (%d)" % [plot_idx, plot_count])
-		RefusalVoice.note("this biome has %d plot%s — G H J K L ; left to right" % [plot_count, "" if plot_count == 1 else "s"])
+		RefusalVoice.note("this biome has %d plot%s — %s left to right" % [plot_count, "" if plot_count == 1 else "s", " ".join(InputBindingRegistry.get_plot_keys(plot_count))])
 		return
 
 	# Get current active biome
@@ -1575,7 +1575,7 @@ func step_active_plot(delta: int) -> void:
 	if current_idx < 0:
 		current_idx = 0
 	var new_idx := wrapi(current_idx + delta, 0, register_count)
-	var key_label := "D" if delta > 0 else "A"
+	var key_label := InputBindingRegistry.key_label("ring_next" if delta > 0 else "ring_prev")
 	_select_plot(new_idx, key_label)
 
 
@@ -1759,10 +1759,8 @@ func clear_all_checks() -> void:
 
 
 func _homerow_key_for_col(col: int) -> String:
-	var keys := "GHJKL;"
-	if col < 0 or col >= keys.length():
-		return "?"
-	return keys.substr(col, 1).to_upper() if keys.substr(col, 1) != ";" else ";"
+	var keys := InputBindingRegistry.get_plot_keys()
+	return keys[col] if col >= 0 and col < keys.size() else "?"
 
 
 func _refresh_objective_chrome() -> void:
@@ -1950,7 +1948,7 @@ func _mass_explore() -> void:
 		# Everything here is already explored: nothing to do, nothing to say.
 		_verbose.info("input", "•", "Mass Explore: every plot here is already explored")
 		return
-	_run_shift_batch("explore", positions, "⇧F", VerbGrammar.MASS_EXPLORE_LABEL)
+	_run_shift_batch("explore", positions, InputBindingRegistry.key_label("mass_explore"), VerbGrammar.MASS_EXPLORE_LABEL)
 
 
 ## The Focus biome follows the biome under the player's feet. A load restores
@@ -2207,7 +2205,7 @@ func _perform_action(action_key: String) -> void:
 
 	if action_info.is_empty():
 		_verbose.debug("input", "~", "No action for %s in frame %s" % [action_key, current_frame_name])
-		RefusalVoice.note("nothing on %s in this hat" % action_key)
+		RefusalVoice.note("nothing on %s in this hat" % InputBindingRegistry.key_label("action_" + action_key.to_lower()))
 		return
 
 	if bool(action_info.get("disabled", false)):
@@ -2243,7 +2241,7 @@ func _perform_action(action_key: String) -> void:
 
 	var action_name = action_info.get("action", "")
 	if action_name == "":
-		RefusalVoice.note("nothing on %s in this mode" % action_key)
+		RefusalVoice.note("nothing on %s in this mode" % InputBindingRegistry.key_label("action_" + action_key.to_lower()))
 		return
 
 	if not ActionValidator.can_execute_action_name(
@@ -2289,7 +2287,7 @@ func _perform_action(action_key: String) -> void:
 				gap_note = "  ·  %s leaves your slots: its probes come home, its flux pays out, and it can be charted again later" \
 						% _get_current_biome_name()
 			shell.show_hint(
-				"[color=#ff9966]⚠ %s[/color]%s  —  press [b]F[/b] to confirm; any other key or tap cancels" \
+				"[color=#ff9966]⚠ %s[/color]%s  —  press [b]{key:action_f}[/b] to confirm; any other key or tap cancels" \
 				% [action_info.get("label", action_name), gap_note], 3, "", "cancel_confirm")
 		return
 
@@ -2381,13 +2379,13 @@ func _block_reason_for_player(action_name: String) -> String:
 				return "Explore does not pay 🧺 — %s" % basket_ex
 			# lantern_door: after Strike, F Explore would wipe the measure.
 			if predict_tap_verb_for_focus() == "pop":
-				return "Already measured — Q harvests it."
+				return InputBindingRegistry.render("Already measured — {key:gather} harvests it.")
 			return "no unbound plot to explore here"
 		"measure":
 			# "F explores first" is FALSE HELP when nothing is focused — in that
 			# state F fast-forwards instead (L1e sensor wall: the advice loops).
 			if not _has_focused_plot():
-				return "no plot selected — G H J K L ; picks one, then F explores it"
+				return InputBindingRegistry.render("no plot selected — pick one with %s, then {key:explore} explores it" % " ".join(InputBindingRegistry.get_plot_keys()))
 			var track_hint := _tracked_elsewhere_hint()
 			if track_hint != "":
 				return track_hint
@@ -2395,7 +2393,7 @@ func _block_reason_for_player(action_name: String) -> String:
 			var basket_m := UIProgression.supply_refusal("🧺", UIProgression.gather_price(), true)
 			if basket_m != "":
 				return "Strike does not pay 🧺 — %s" % basket_m
-			return "nothing live to strike — F explores first"
+			return InputBindingRegistry.render("nothing live to strike — {key:explore} explores first")
 		"pop", "reap":
 			# lantern_door: Q gather toasted a dead Strike while 🧺 was 0.
 			if action_name == "pop":
@@ -2410,7 +2408,7 @@ func _block_reason_for_player(action_name: String) -> String:
 			var track_pop := _tracked_elsewhere_hint()
 			if track_pop.begins_with("this plot's loop is still tracked"):
 				return track_pop
-			return "nothing measured to gather here — R strikes first"
+			return InputBindingRegistry.render("nothing measured to gather here — {key:strike} strikes first")
 		_:
 			return "not possible on this plot right now"
 
@@ -2440,8 +2438,8 @@ func _tracked_elsewhere_hint() -> String:
 		# Strike/Gather refused — name the way out (stop tracking or incorporate).
 		var plot = farm.grid.get_plot(_get_grid_position()) if farm and farm.grid else null
 		if plot != null and plot.terminal == null:
-			return "this plot's loop is still tracked, so F fast-forwards instead of exploring — Icon hat (5): R incorporates when ripe, or F stops tracking; then Ace F explores it again"
-		return "this plot is being tracked — switch to Icon hat (5), R incorporates there"
+			return InputBindingRegistry.render("this plot's loop is still tracked, so {key:action_f} fast-forwards — Icon hat ({key:hat_icon}): {key:incorporate} incorporates when ripe, or {key:track} stops tracking; then Ace {key:explore} explores it again")
+		return InputBindingRegistry.render("this plot is being tracked — switch to Icon hat ({key:hat_icon}), {key:incorporate} incorporates there")
 	return ""
 
 
@@ -2520,16 +2518,16 @@ func _perform_shift_key_action(action_key: String) -> void:
 		return
 	var action_info = ToolConfig.get_action(current_frame_name, action_key)
 	if action_info.is_empty():
-		RefusalVoice.note("nothing on Shift+%s in this hat" % action_key)
+		RefusalVoice.note("nothing on {key:shift}+%s in this hat" % InputBindingRegistry.key_label("action_" + action_key.to_lower()))
 		return
 
 	# Use shift_action if defined, otherwise use normal action
 	var action_name = action_info.get("shift_action", action_info.get("action", ""))
 	if action_name == "":
-		RefusalVoice.note("nothing on Shift+%s in this mode" % action_key)
+		RefusalVoice.note("nothing on {key:shift}+%s in this mode" % InputBindingRegistry.key_label("action_" + action_key.to_lower()))
 		return
 
-	var symbol = "⇧%s" % action_key
+	var symbol := "⇧%s" % InputBindingRegistry.key_label("action_" + action_key.to_lower())
 	var log_label = action_info.get("shift_label", action_info.get("label", action_name))
 
 	# Use checked plots instead of entire homerow (ORDER PRESERVED from selection)
@@ -2538,7 +2536,7 @@ func _perform_shift_key_action(action_key: String) -> void:
 		positions = _selection_here()  # the tapped plot is the selection
 	if positions.is_empty():
 		# Honest refusal (anti-gating law): a silent mass-op reads as a dead key.
-		_toast_player("%s needs checked plots — Shift+click plots (or Shift+G H J K L ;) to mark them first." % log_label)
+		_toast_player("%s needs checked plots — hold {key:shift} while clicking plots or pressing %s." % [log_label, " ".join(InputBindingRegistry.get_plot_keys())])
 		return
 
 	# Destructive bulk actions confirm before firing — same QF confirm chord the
@@ -2558,7 +2556,7 @@ func _perform_shift_key_action(action_key: String) -> void:
 		var shell := _resolve_player_shell()
 		if shell and shell.has_method("show_hint"):
 			shell.show_hint(
-				"[color=#ff9966]⚠ %s ×%d[/color]  —  press [b]F[/b] to confirm; any other key or tap cancels" \
+				"[color=#ff9966]⚠ %s ×%d[/color]  —  press [b]{key:action_f}[/b] to confirm; any other key or tap cancels" \
 				% [log_label, positions.size()], 3, "", "cancel_confirm")
 		return
 
@@ -3016,7 +3014,7 @@ func _execute_inspect_qubit() -> Dictionary:
 	var biome_name := _get_current_biome_name()
 	var plot_idx: int = _instrument.current_plot_idx if _instrument else -1
 	if card_text == "":
-		card_text = "no loop ledger yet — track a qubit (F) or read fences on Operator 🧭"
+		card_text = InputBindingRegistry.render("no loop ledger yet — track a qubit ({key:track}) or read fences on Operator 🧭")
 	_toast_note("🔍 %s" % card_text)
 	return {
 		"success": true,
@@ -3176,7 +3174,7 @@ func _execute_discovery_forecast() -> Dictionary:
 	# (they only describe the random Add Biome once the door is charted).
 	var chart := str(farm.chart_target_biome()) if farm.has_method("chart_target_biome") else ""
 	if chart != "":
-		heading = "[color=#a8d5a2]🧭 Compass:[/color] [R] charts %s (no draw) · Add Biome odds after:" % chart
+		heading = "[color=#a8d5a2]🧭 Compass:[/color] [{key:chart}] charts %s (no draw) · Add Biome odds after:" % chart
 	var lines: PackedStringArray = [heading]
 	var shown := 0
 	for e in entries:

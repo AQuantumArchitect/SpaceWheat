@@ -478,7 +478,7 @@ GUIDE_STEPS = {"attend_charge", "travel", "hat", "berry", "deliver_to", "chart",
 
 def check_guide(spec: dict, R: "Report") -> None:
     """The guide block (docs/design/GUIDANCE_FROM_THE_SPEC.md): every step is a
-    kind Guide.gd implements, every hat a walk names has a key, and every
+    kind Guide.gd implements, every hat a walk names is declared, and every
     objective type the MAIN campaign uses has a walk — a main-road beat with
     no walk falls back to the legacy banner, which is how the walls came back."""
     g = spec.get("guide")
@@ -491,8 +491,8 @@ def check_guide(spec: dict, R: "Report") -> None:
             kind, _, arg = str(st).partition(":")
             if kind not in GUIDE_STEPS:
                 R.err("guide", f"walk {wtype!r} uses unknown step {st!r}")
-            if kind == "hat" and arg not in km.get("hats", {}):
-                R.err("guide", f"walk {wtype!r} names hat {arg!r} with no key")
+            if kind == "hat" and arg not in km.get("hat_names", {}):
+                R.err("guide", f"walk {wtype!r} names unknown hat {arg!r}")
     main = next(c for c in spec["campaigns"] if c.get("kind", "main") == "main")
     for c, a, ch, b in S.iter_beats(spec):
         if c["id"] != main["id"]:

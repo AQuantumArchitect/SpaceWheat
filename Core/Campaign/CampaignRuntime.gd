@@ -214,7 +214,7 @@ static func supply_route_words(emoji: String, rail_key: String = "", trade: Dict
 		return ""
 	var biome := str(t.get("biome", ""))
 	var head := biome if rail_key == "" else "%s [%s]" % [biome, rail_key]
-	return "%s → [C] board → Market → the %s trade (%s)" % [head, emoji, trade_words(t)]
+	return InputBindingRegistry.render("%s → [{key:board}] board → Market [{key:market}] → the %s trade (%s)" % [head, emoji, trade_words(t)])
 
 
 static func campaigns() -> Array:
