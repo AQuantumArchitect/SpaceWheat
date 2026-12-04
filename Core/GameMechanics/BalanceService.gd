@@ -9,6 +9,7 @@ extends RefCounted
 
 const ACTION_CATALOG: Array[String] = [
 	"explore",
+	"fast_forward",
 	"measure",
 	"pop",
 	"reap",

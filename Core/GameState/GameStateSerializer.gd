@@ -335,31 +335,24 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 	for emoji in economy.emoji_credits.keys():
 		economy._emit_resource_change(emoji)
 
-	var graph_applied = false
+	# Seed current defaults so older saved graphs inherit newly added rows.
+	var def_result = BalanceService.load_farm_variable_graph_file(
+		farm, FarmVariableGraph.DEFAULT_GRAPH_PATH, "default_graph"
+	)
+	if not bool(def_result.get("ok", false)):
+		BalanceService.reset_to_default(farm)
 	if state.farm_variable_graph_jsonl is Array and not state.farm_variable_graph_jsonl.is_empty():
-		var apply_result = BalanceService.apply_farm_variable_graph(
+		BalanceService.apply_farm_variable_graph(
 			farm,
 			state.farm_variable_graph_jsonl,
 			"save_state.farm_variable_graph"
 		)
-		graph_applied = bool(apply_result.get("ok", false))
-	elif state.farm_variable_graph_path != "":
-		var load_result = BalanceService.load_farm_variable_graph_file(
+	elif state.farm_variable_graph_path != "" and state.farm_variable_graph_path != FarmVariableGraph.DEFAULT_GRAPH_PATH:
+		BalanceService.load_farm_variable_graph_file(
 			farm,
 			state.farm_variable_graph_path,
 			"save_state.farm_variable_graph_path"
 		)
-		graph_applied = bool(load_result.get("ok", false))
-	if not graph_applied:
-		# No save-specific graph → load the canonical default.jsonl as the base economy
-		# defaults (single source of truth). BalanceConfig.DEFAULTS is the code-level
-		# fallback only if the file is missing/unreadable. Layering:
-		#   BalanceConfig.DEFAULTS  <  default.jsonl (canonical)  <  save deltas.
-		var def_result = BalanceService.load_farm_variable_graph_file(
-			farm, FarmVariableGraph.DEFAULT_GRAPH_PATH, "default_graph"
-		)
-		if not bool(def_result.get("ok", false)):
-			BalanceService.reset_to_default(farm)
 
 	if farm.has_method("set_reap_count"):
 		farm.set_reap_count(int(state.reap_count))
