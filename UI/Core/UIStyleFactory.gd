@@ -81,6 +81,14 @@ const COLOR_KEY_CHIP    = Color(0.55, 0.85, 1.0, 0.95)
 const COLOR_VALUE       = Color(0.95, 0.95, 0.8, 1.0)
 const COLOR_VERB_ACTIVE = Color(0.95, 0.75, 0.35, 1.0)
 
+## Clickable text
+const COLOR_CLICKABLE_LINK = COLOR_KEY_CHIP
+const COLOR_CLICKABLE_FOCUS = COLOR_TEXT_HIGHLIGHT
+const COLOR_ACTION_BORDER = COLOR_VERB_ACTIVE
+const COLOR_ACTION_FILL = Color(0.35, 0.25, 0.12, 0.45)
+const COLOR_ACTION_HOVER = Color(0.48, 0.34, 0.14, 0.6)
+const COLOR_ACTION_PRESSED = Color(0.64, 0.43, 0.16, 0.75)
+
 ## Card/panel chrome — identical across BiomeInspector, MapMeta, QubitAtlas
 const COLOR_CARD_BG            = Color(0.12, 0.14, 0.18, 0.9)
 const COLOR_CARD_BORDER        = Color(0.25, 0.35, 0.45, 0.6)

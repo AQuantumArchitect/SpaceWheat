@@ -101,8 +101,7 @@ def test_toast_is_tracker_plus_link():
     show = t.split("func show_text")[1].split("\nfunc ")[0]
     assert "has_detail = false" in show
     assert '_detail = ""' in show
-    gui = t.split("func _on_gui_input")[1].split("func _on_mouse_entered")[0]
-    body = gui.split("if on_close:")[1]
+    body = t.split("func _tap_body")[1].split("func _on_mouse_entered")[0]
     assert '"home"' in body and '"scoot"' in body
     ladder = src(ROOT / "UI" / "Core" / "ClickLadder.gd")
     assert "tap to open %s" in ladder
