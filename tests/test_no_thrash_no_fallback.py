@@ -78,7 +78,7 @@ def test_every_write_site_is_whitelisted():
     offenders = []
     rx = re.compile(r"FileAccess\.open\s*\(.*(WRITE|READ_WRITE)")
     for f in _game_gd_files():
-        rel = str(f.relative_to(ROOT))
+        rel = f.relative_to(ROOT).as_posix()
         if rx.search(f.read_text(encoding="utf-8")) and rel not in WRITE_WHITELIST:
             offenders.append(rel)
     assert not offenders, (

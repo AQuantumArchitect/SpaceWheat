@@ -67,7 +67,7 @@ def test_the_perf_channel_is_reachable_from_a_shipped_build():
     cannot live in either — that exclusion is what made the old harness
     unreachable from the pack a player runs."""
     assert SAMPLER.exists(), "Core/Debug/PerfSampler.gd is the perf channel; it is missing"
-    rel = str(SAMPLER.relative_to(ROOT))
+    rel = SAMPLER.relative_to(ROOT).as_posix()
     presets = _read(PRESETS)
     for exclusion in ("🍄/**", "tests/**", "Core/Tests/**"):
         assert exclusion in presets, f"expected {exclusion} in the export exclude filter"
@@ -293,7 +293,7 @@ def test_viz_cost_has_a_named_ledger_that_ships():
     in Core/Debug (not tests/, not 🍄/), and PerfSampler copies it.
     """
     assert LEDGER.exists(), "FrameCostLedger.gd is the viz channel; it is missing"
-    rel = str(LEDGER.relative_to(ROOT))
+    rel = LEDGER.relative_to(ROOT).as_posix()
     assert not rel.startswith(("🍄/", "tests/", "Core/Tests/", "tools/")), (
         f"{rel} sits inside an export-excluded tree — it would not ship"
     )

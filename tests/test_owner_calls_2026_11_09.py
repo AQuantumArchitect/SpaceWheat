@@ -197,7 +197,7 @@ def test_every_tool_config_user_preloads_it():
         if p.name == "ToolConfig.gd" or not re.search(r"\bToolConfig\.", code):
             continue
         if not re.search(r"ToolConfig\s*(:?=)\s*(pre)?load\(", t):
-            bad.append(str(p.relative_to(ROOT)))
+            bad.append(p.relative_to(ROOT).as_posix())
     assert not bad, bad
 
 
