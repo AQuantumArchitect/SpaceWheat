@@ -127,8 +127,13 @@ func _exit_tree() -> void:
 
 func set_instrument(inst) -> void:
 	# Transfer bootstrap terminal pool to instrument and store reference.
+	if instrument == inst:
+		return
+	if instrument != null:
+		instrument.action_performed.disconnect(instrument_action_performed.emit)
 	instrument = inst
 	inst.terminal_pool = _bootstrap_pool
+	inst.action_performed.connect(instrument_action_performed.emit)
 
 
 func _finalize_biome_evolution_batcher() -> void:
@@ -175,6 +180,8 @@ var lindblad_rainbow_accumulators: Dictionary = {}  # emoji -> fractional credit
 # Signals - emitted when game state changes (no UI callbacks needed)
 signal state_changed(state_data: Dictionary)
 signal grid_resized(new_config)  # Emitted when grid dimensions change
+## Stable action source for listeners that bind before the instrument is installed.
+signal instrument_action_performed(action: String, result: Dictionary)
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TERMINAL LIFECYCLE SIGNALS (EXPLORE/MEASURE/POP actions)

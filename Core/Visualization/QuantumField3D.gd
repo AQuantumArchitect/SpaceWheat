@@ -173,6 +173,8 @@ var _metro_dirty := true
 var _lindblad_frame := 0
 var _lindblad_glyphs: Array = []  # {shaft, head, register_id} — pump/drain flow cones, cleared on rebuild
 var _last_biome := ""
+var _drawn_viz_cache = null
+var _drawn_register_layout_revision = null
 var _known_sig := 0                 # incorporation-ledger signature the known-word halos were drawn for
 # current biome theme colours
 var _glow := Color(0.96, 0.80, 0.36)
@@ -1378,10 +1380,16 @@ func _tick_field(dt: float) -> void:
 	var bname := ""
 	if biome.has_method("get_biome_type"):
 		bname = str(biome.get_biome_type())
-	if bname != _last_biome or _bubbles.is_empty():
+	var vc = biome.viz_cache
+	# Standalone trace caches can keep the same register layout across frames.
+	var layout_revision = vc.get("register_layout_revision")
+	if bname != _last_biome or _bubbles.is_empty() or _drawn_viz_cache != vc \
+			or _drawn_register_layout_revision != layout_revision:
 		var switched := _last_biome != "" and bname != _last_biome
 		var tr := Time.get_ticks_usec()
 		_last_biome = bname
+		_drawn_viz_cache = vc
+		_drawn_register_layout_revision = layout_revision
 		_apply_theme(bname)
 		_rebuild(biome)
 		_rebuild_portals(bname)
@@ -1401,7 +1409,6 @@ func _tick_field(dt: float) -> void:
 		for b in _bubbles:
 			_apply_known_glow(b)
 
-	var vc = biome.viz_cache
 	var t1 := Time.get_ticks_usec()
 	_apply_force_dynamics(vc, dt)
 	var t2 := Time.get_ticks_usec()

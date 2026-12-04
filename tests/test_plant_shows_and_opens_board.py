@@ -10,6 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FIELD = ROOT / "Core" / "Visualization" / "QuantumField3D.gd"
 GRAPH = ROOT / "Core" / "Visualization" / "QuantumForceGraph.gd"
+NODES = ROOT / "Core" / "Visualization" / "QuantumNodeManager.gd"
 INST = ROOT / "Core" / "Instrumentation" / "QuantumInstrument.gd"
 QII = ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd"
 BOARD = ROOT / "UI" / "Overlays" / "QuestBoard.gd"
@@ -27,22 +28,21 @@ def body(path: Path, name: str) -> str:
     return parts[1].split("\nfunc ")[0]
 
 
-def test_field3d_rebuilds_when_qubit_count_grows() -> None:
+def test_field3d_rebuilds_when_register_layout_changes() -> None:
     tick = body(FIELD, "_tick_field")
-    assert "get_num_qubits()" in tick
-    assert "_bubbles.size()" in tick
-    assert "nq != _spawned_nq" in tick
-    rebuild = tick.split("var biome = _get_active_biome()")[1]
-    assert "_rebuild(biome)" in rebuild
+    assert "register_layout_revision" in tick
+    assert "_rebuild(biome)" in tick
 
 
-def test_force_graph_seeds_when_registers_outrun_bubbles() -> None:
+def test_force_graph_updates_bubbles_when_register_layout_changes() -> None:
     proc = body(GRAPH, "_process")
-    assert "_register_bubbles_behind()" in proc
+    assert "_register_layout_changed()" in proc
     assert "_ensure_register_bubbles()" in proc
-    behind = body(GRAPH, "_register_bubbles_behind")
-    assert "get_num_qubits()" in behind
-    assert "quantum_nodes.size()" in behind
+    assert "register_layout_revision" in body(GRAPH, "_register_layout_changed")
+    visual_update = body(NODES, "_update_node_visual_batched")
+    assert "get_axis(node.register_id)" in visual_update
+    assert "node.emoji_north = axis.get(" in visual_update
+    assert "node.emoji_south = axis.get(" in visual_update
 
 
 def test_inject_reveals_the_new_register_slot() -> None:

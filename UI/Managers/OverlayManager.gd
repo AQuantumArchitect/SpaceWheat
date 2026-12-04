@@ -565,6 +565,9 @@ func open_event_home(key: String, quest_id: int = -1) -> void:
 	if k.begins_with("supply:"):
 		open_board_on_supply(k.substr(7))
 		return
+	if k.begins_with("biome:"):
+		scoot_toward(k.substr(6))
+		return
 	if k.begins_with("commitments"):
 		var view := "history" if k == "commitments_history" else "active"
 		var qid := quest_id
@@ -724,7 +727,13 @@ func scoot_toward(biome: String = "") -> void:
 		if abm != null and abm.has_method("get_slot_for_biome"):
 			on_rail = int(abm.get_slot_for_biome(target)) >= 0
 		if on_rail and abm != null and abm.has_method("set_active_biome"):
+			var previous: String = abm.get_active_biome()
 			abm.set_active_biome(target)
+			if target != previous and abm.get_active_biome() == target:
+				var shell = InstrumentLocator.resolve_player_shell(self)
+				var input = shell.instrument_input if shell != null else null
+				if input != null:
+					input.confirm_biome_switch(previous, target, abm.get_slot_key(abm.get_slot_for_biome(target)))
 	close_all_overlays()
 
 

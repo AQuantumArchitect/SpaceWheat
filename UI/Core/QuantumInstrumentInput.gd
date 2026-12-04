@@ -954,30 +954,22 @@ func _execute_incorporate_icon() -> Dictionary:
 	if _instrument == null:
 		return {"success": false, "error": "no_instrument"}
 	var result: Dictionary = _instrument.action_incorporate(_sticky_qubit_id())
-	# Success and refusal both speak (anti-gating law, same as inject_icon):
-	# _toast_berry_whisper existed but nothing called it — the harvest was mute,
-	# and a silent success reads exactly like a dead key.
+	# PlayerEventBridge announces completed incorporations from the engine result.
 	if result.get("success", false):
-		var inc_n := str(result.get("north_emoji", ""))
-		var inc_s := str(result.get("south_emoji", ""))
-		if bool(result.get("new_icon", false)):
-			_toast_berry_whisper(_get_current_biome(), inc_n, inc_s,
-					float(result.get("phase", 0.0)))
-		elif bool(result.get("already_known", false)):
-			_toast_player("🧬 %s/%s re-harvested — phase counted, the word was already yours" % [inc_n, inc_s])
-		else:
+		if not result.get("new_icon", false) and not result.get("already_known", false):
 			# The berry was spent but the word did NOT join: the north emoji
 			# already anchors another signature word. Saying "woven into your
 			# signature" here sent hub leg L4d chasing a signature that never
 			# grew (anti-gating law: no false help).
 			# Not a failure: the loop counts for berry goals (wave 19 keeper, wave 20
 			# distractible — both read the old ✗ as a refused step on the Monolith).
+			var inc_n := str(result.get("north_emoji", ""))
+			var inc_s := str(result.get("south_emoji", ""))
 			_toast_player("🧬 loop counted — %s/%s stays out of your signature (%s already anchors one of your words)" % [inc_n, inc_s, inc_n])
 	elif str(result.get("message", "")) != "":
 		_toast_player("✗ %s" % str(result.get("message", "")))
 	# Mirror on the QII signal too, for UI listeners (the engine emits its own). Same
-	# double-emit pattern as inject_icon. Incorporate does NOT touch the biome ρ (it
-	# only consumes a berry entry + grows the signature).
+	# double-emit pattern as inject_icon.
 	action_performed.emit("incorporate_icon", result)
 	return result
 
@@ -1261,25 +1253,8 @@ func _toast_whisper(head: String, speaker: String, line: String) -> void:
 	ps.show_hint("%s\n💬 %s“%s”" % [head, ("%s — " % speaker) if speaker != "" else "", line], 2, "")
 
 
-## First native faction of the biome's canonical definition ("" if none).
 func _native_speaker_for(biome) -> String:
-	if biome == null:
-		return ""
-	var bname: String = BiomeBase.type_name(biome)
-	var reg = load("res://Core/Biomes/BiomeRegistry.gd")
-	if reg != null and reg.has_method("get_shared"):
-		var shared = reg.get_shared()
-		var canonical = shared.get_by_name(bname) if (shared != null and shared.has_method("get_by_name")) else null
-		if canonical != null and canonical.has_method("first_native_faction"):
-			return canonical.first_native_faction()
-	return ""
-
-
-## The moment a Berry loop is incorporated — the harvest is no longer mute.
-func _toast_berry_whisper(biome, north: String, south: String, phase: float) -> void:
-	var speaker := _native_speaker_for(biome)
-	_toast_whisper("🧬 %s/%s woven into your signature · Ω = %+.2f rad" % [north, south, phase],
-			speaker, QuestVoice.whisper("berry", speaker))
+	return QuestVoice.native_speaker_for(BiomeBase.type_name(biome))
 
 
 ## The soul crossed a purity band (Farm.identity_band_changed): the identity ρ

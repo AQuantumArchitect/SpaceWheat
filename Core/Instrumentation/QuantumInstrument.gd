@@ -843,7 +843,7 @@ func seat_icon_in_demos(north_emoji: String, south_emoji: String) -> Dictionary:
 		var a := str(ax.get("north", ""))
 		var b := str(ax.get("south", ""))
 		if (a == north_emoji and b == south_emoji) or (a == south_emoji and b == north_emoji):
-			return {"success": true, "already_seated": true, "qubit_index": q}
+			return {"success": true, "already_seated": true, "biome": HOME, "qubit_index": q}
 	var count := int(rm.num_qubits)
 	var result: Dictionary
 	if count < _get_max_biome_qubits():
@@ -1015,11 +1015,12 @@ func action_incorporate(qubit_idx: int = -1) -> Dictionary:
 	if added:
 		_log("info", "instrument", "🧬", "Incorporated %s/%s from qubit %d into signature" % [north, south, qid])
 		_notify_story([north, south], "incorporate")
-		seated = seat_icon_in_demos(north, south)
 	elif already_known:
 		_log("info", "instrument", "🧬", "Re-harvested %s/%s (already in signature) — phase counted" % [north, south])
 	else:
 		_log("info", "instrument", "🧬", "Berry counted; %s/%s NOT learned — north %s already anchors a signature word" % [north, south, north])
+	if added or already_known:
+		seated = seat_icon_in_demos(north, south)
 	var result := {
 		"success": true,
 		"new_icon": added,
@@ -1029,6 +1030,7 @@ func action_incorporate(qubit_idx: int = -1) -> Dictionary:
 		"qubit": qid,
 		"biome": biome.name,
 		"phase": ripe_phase,
+		"demos_biome": str(seated.get("biome", "")),
 		"seated_in_demos": bool(seated.get("success", false)) and not bool(seated.get("already_seated", false)),
 	}
 	action_performed.emit("incorporate_icon", result)

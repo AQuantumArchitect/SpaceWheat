@@ -85,6 +85,7 @@ var quantum_nodes: Array = []
 var node_by_plot_id: Dictionary = {}
 var quantum_nodes_by_grid_pos: Dictionary = {}
 var all_plot_positions: Dictionary = {}
+var _register_layouts: Dictionary = {}  # biome name -> [visualization cache, register layout revision]
 var _pgd_positions: Dictionary = {}  # Plot-box screen positions from PlotGridDisplay; survives rebuild_nodes()
 var _carousel_angle: float = 0.0  # Biome-carousel rotation (rad); eases so the active biome faces front
 var sun_qubit_node: QuantumNode = null
@@ -236,10 +237,8 @@ func _process(delta: float):
 	_flow_surge = maxf(_flow_surge - delta * 2.0, 0.0)
 	flow_time += delta * time_flow_scale * (1.0 + _flow_surge)
 
-	# Register-first lazy seed: on a fresh boot the biome's viz_cache has no metadata at
-	# setup() time, so the field would otherwise stay empty until a strike. Once viz is
-	# populated, seed the live register bubbles. Cheap no-op once the field is seeded.
-	if quantum_nodes.is_empty():
+	# The cache may first populate after setup, or gain a register in an open biome.
+	if _register_layout_changed() or quantum_nodes.is_empty():
 		_ensure_register_bubbles()
 
 	# GATE: Skip all rendering if no bubbles exist (viz_cache still not ready)
@@ -555,6 +554,19 @@ func rebuild_nodes():
 	_update_projection_payloads()
 
 
+func _register_layout_changed() -> bool:
+	var changed := false
+	for biome_name in biomes:
+		var cache = biomes[biome_name].viz_cache
+		if not cache is QuantumVizCache:
+			continue
+		var previous = _register_layouts.get(biome_name)
+		if previous == null or previous[0] != cache or previous[1] != cache.register_layout_revision:
+			_register_layouts[biome_name] = [cache, cache.register_layout_revision]
+			changed = true
+	return changed
+
+
 func _ensure_register_bubbles() -> void:
 	# Idempotent seeder: make sure every assigned plot slot whose biome has a populated
 	# viz_cache owns a live register bubble. Safe to call repeatedly — it only ADDS
@@ -777,6 +789,7 @@ func _on_biome_removed(biome_name: String) -> void:
 	# Remove from biomes dict (now guaranteed clean)
 	if biomes.has(biome_name):
 		biomes.erase(biome_name)
+	_register_layouts.erase(biome_name)
 
 	# Compact buffer memory
 	if bubble_renderer and bubble_renderer.has_method("compact_buffer"):
@@ -882,6 +895,7 @@ func remove_nodes_for_biome(biome_name: String) -> void:
 	# Remove from biomes dict
 	if biomes and biomes.has(biome_name):
 		biomes.erase(biome_name)
+	_register_layouts.erase(biome_name)
 
 	print("  [ForceGraph] Removed %d nodes for %s" % [removed_count, biome_name])
 
@@ -1073,6 +1087,7 @@ func teardown() -> void:
 	quantum_nodes_by_grid_pos.clear()
 	all_plot_positions.clear()
 	_pgd_positions.clear()
+	_register_layouts.clear()
 	projection_payloads = {}
 	entanglement_particles.clear()
 	life_cycle_effects = {"deaths": [], "strikes": []}

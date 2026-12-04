@@ -365,6 +365,14 @@ const FACTION_WHISPER_OVERRIDES := {
 }
 
 
+## First native faction of the biome's canonical definition, if any.
+static func native_speaker_for(biome_name: String) -> String:
+	if biome_name == "":
+		return ""
+	var canonical = BiomeRegistry.get_shared().get_by_name(biome_name)
+	return canonical.first_native_faction() if canonical != null else ""
+
+
 ## Unified whisper access: authored per-faction line first, then the faction's
 ## archetype line in the given register ("webway" | "berry" | "measure").
 ## Guild-voiced fallback for unmapped factions; "" for unknown registers.
