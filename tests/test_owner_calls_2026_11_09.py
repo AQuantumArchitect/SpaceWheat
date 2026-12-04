@@ -120,7 +120,7 @@ def test_focus_biome_follows_the_active_biome_after_a_load():
     qii = src("UI/Core/QuantumInstrumentInput.gd")
     keys = qii.split("func _unhandled_key_input(")[1].split("\nfunc ")[0]
     assert "_sync_focus_biome()" in keys
-    mass = qii.split("func _mass_explore(")[1].split("\nfunc ")[0]
+    mass = qii.split("func collect_shift_targets(")[1].split("\nfunc ")[0]
     assert "not farm.is_plot_revealed(pos)" in mass
 
 
@@ -263,7 +263,7 @@ def test_steer_tips_before_the_ace_hat_and_pays_before_the_trip():
     st = g.split("static func _steer(")[1].split("\nstatic func ")[0]
     assert st.index("_supply(spend, q, 1)") < st.index("_travel(biome, q)")
     assert st.index("_tip_toward(emoji, q)") < st.index('_hat("ace", q)')
-    assert '_cost_or(["strike", "👥"]' in st
+    assert '_cost_or("measure",' in st
     tip = g.split("static func _tip_toward(")[1].split("\nstatic func ")[0]
     assert "TIP_STALL_MS" in tip  # a pinned pole gives up early
 

@@ -249,12 +249,12 @@ static func preflight_cost(costs: Dictionary, economy) -> Dictionary:
 ## afford. Falls back to "insufficient resources" only if the economy exposes no
 ## balance-reading method at all (structural degrade, not the common case).
 static func _shortfall_message(costs: Dictionary, economy) -> String:
-	if economy == null or not economy.has_method("get_resource_units"):
+	if economy == null or not economy.has_method("get_resource"):
 		return "Insufficient resources"
 	var parts: Array[String] = []
 	for emoji in costs:
 		var need := int(round(float(costs[emoji])))
-		var have := int(economy.get_resource_units(str(emoji)))
+		var have := int(economy.get_resource(str(emoji)))
 		if have < need:
 			parts.append("%d%s (have %d)" % [need, str(emoji), have])
 	if parts.is_empty():

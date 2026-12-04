@@ -112,8 +112,8 @@ def test_strike_known_is_the_glow_check():
 
 
 def test_mass_explore_ignores_marks_from_another_country():
-    qii = src("UI/Core/QuantumInstrumentInput.gd").split("func _mass_explore(")[1].split("\nfunc ")[0]
-    assert "_selection_here()" in qii
+    qii = src("UI/Core/QuantumInstrumentInput.gd").split("func collect_shift_targets(")[1].split("\nfunc ")[0]
+    assert "_selection_here(" in qii
     sel = src("UI/Core/QuantumInstrumentInput.gd").split("func _selection_here(")[1].split("\nfunc ")[0]
     assert ".filter(" in sel and "== here" in sel
     guide = src("Core/Campaign/Guide.gd")

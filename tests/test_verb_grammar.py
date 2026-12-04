@@ -118,3 +118,13 @@ def test_unlock_keys_match_the_grammar() -> None:
     assert "is_register_bound" in closed
     assert "revealed_plots" not in closed
     assert "explored registers" in closed
+
+
+def test_shifted_chip_and_press_share_batch_grammar_and_selection():
+    ctx = src("UI/Managers/UIContextController.gd")
+    qii = src("UI/Core/QuantumInstrumentInput.gd")
+    assert "VerbGrammar.uses_shift_batch(" in ctx and "VerbGrammar.uses_shift_batch(" in qii
+    assert 'collect_shift_targets("explore")' in qii.split("func _mass_explore(")[1].split("\nfunc ")[0]
+    assert "collect_shift_targets(action_name)" in qii.split("func _perform_shift_key_action(")[1].split("\nfunc ")[0]
+    assert "get_shift_batch(batch_action, quantum_input.collect_shift_targets(batch_action))" in ctx
+    assert "preflight_cost(_get_farm(), batch.cost)" in ctx

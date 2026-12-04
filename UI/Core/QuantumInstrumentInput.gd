@@ -365,7 +365,7 @@ func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) 
 		"Q", "E", "R":
 			if _instrument and _instrument.is_in_submenu():
 				_handle_submenu_action(key)
-			elif shift:
+			elif VerbGrammar.uses_shift_batch(shift, multi_select_mode, ToolConfig.get_action(ToolConfig.get_current_frame(), key)):
 				_perform_shift_key_action(key)
 			else:
 				ObjectiveTargets.note_use(farm, key)
@@ -388,7 +388,7 @@ func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) 
 						str(pending.get("shift_action_name", "")),
 						pending.get("shift_positions", []),
 						str(pending.get("shift_symbol", "")),
-						str(pending.get("shift_log_label", "")))
+						str(pending.get("shift_log_label", "")), true)
 				else:
 					_run_action(pending["action"], pending.get("emoji", ""), pending.get("label", ""))
 			elif _instrument and _instrument.is_in_submenu():
@@ -406,7 +406,7 @@ func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) 
 				# checked plots, or every unexplored plot of this biome). Do not
 				# swap hats or remap F for them.
 				var f_action = ToolConfig.get_action(ToolConfig.get_current_frame(), "F")
-				if shift and not ctrl and str(ToolConfig.get_current_frame()) == "ace":
+				if (shift or multi_select_mode) and not ctrl and VerbGrammar.shift_action(ToolConfig.get_current_frame(), key, f_action) != "":
 					_mass_explore()
 				elif shift and ctrl and str(f_action.get("shift_action", "")) != "":
 					# This branch bypasses _perform_action/ActionValidator entirely
@@ -1902,17 +1902,18 @@ func invoke_action(action_key: String, shift: bool = false, ctrl: bool = false) 
 ## marked plots, else the plot a tap has picked and the cursor still holds.
 ## Marks left in another country are ignored (marks survive a crossing).
 ## Empty means nothing is selected here.
-func _selection_here() -> Array:
+func _selection_here(ignore_marks: bool = false) -> Array:
 	if _instrument == null:
 		return []
-	var here := str(_instrument.current_biome)
+	var here := _shift_biome()
 	var a: Dictionary = {}
 	if farm and farm.grid and farm.grid.has_method("get_plot_biome_assignments"):
 		a = farm.grid.get_plot_biome_assignments()
-	var marks: Array = _instrument.checked_plots.filter(
-		func(p): return a.is_empty() or str(a.get(p, "")) == here)
-	if not marks.is_empty():
-		return marks
+	if not ignore_marks:
+		var marks: Array = _instrument.checked_plots.filter(
+			func(p): return a.is_empty() or str(a.get(p, "")) == here)
+		if not marks.is_empty():
+			return marks
 	var t := _tap_armed_pos
 	if t != GridSentinel.INVALID_POSITION and int(_instrument.current_plot_idx) == t.x \
 			and (a.is_empty() or str(a.get(t, "")) == here):
@@ -1926,9 +1927,23 @@ func _mass_explore() -> void:
 	if not UIProgression.is_verb_active(ToolConfig.get_current_frame(), "F"):
 		UIProgression.redirect_locked(VerbGrammar.MASS_EXPLORE_LABEL)
 		return
-	var positions: Array = _selection_here()
-	var here := str(_instrument.current_biome) if _instrument else ""
-	if positions.is_empty() and farm and farm.grid and farm.grid.has_method("get_plot_biome_assignments"):
+	var positions := collect_shift_targets("explore")
+	if positions.is_empty():
+		# Everything here is already explored: nothing to do, nothing to say.
+		_verbose.info("input", "•", "Mass Explore: every plot here is already explored")
+		return
+	_run_shift_batch("explore", positions, "⇧F", VerbGrammar.MASS_EXPLORE_LABEL)
+
+
+## Candidate order is significant for batches, including terminal-pool allocation.
+func collect_shift_targets(action_name: String, ignore_marks: bool = false) -> Array:
+	if _instrument == null or not farm or not farm.grid:
+		return []
+	if action_name != "explore":
+		return _selection_here() if _instrument.checked_plots.is_empty() else _instrument.checked_plots.duplicate()
+	var positions := _selection_here(ignore_marks)
+	var here := _shift_biome()
+	if positions.is_empty() and farm.grid.has_method("get_plot_biome_assignments"):
 		var a: Dictionary = farm.grid.get_plot_biome_assignments()
 		var keys: Array = a.keys()
 		keys.sort_custom(func(x, y): return x.x < y.x if x.y == y.y else x.y < y.y)
@@ -1946,11 +1961,62 @@ func _mass_explore() -> void:
 		var nq := _biome_register_count(here)
 		if nq > 0:
 			positions = positions.filter(func(p): return int(p.x) < nq)
-	if positions.is_empty():
-		# Everything here is already explored: nothing to do, nothing to say.
-		_verbose.info("input", "•", "Mass Explore: every plot here is already explored")
-		return
-	_run_shift_batch("explore", positions, "⇧F", VerbGrammar.MASS_EXPLORE_LABEL)
+	return positions
+
+
+func _shift_biome() -> String:
+	var active := str(_active_biome_mgr.get_active_biome()) if _active_biome_mgr else ""
+	return active if active != "" else str(_instrument.current_biome)
+
+
+func get_shift_batch(action_name: String, candidates: Array) -> Dictionary:
+	if not farm or not _instrument:
+		return {"targets": [], "cost": {}, "prices": {}}
+	var targets: Array[Vector2i] = []
+	var contexts: Array = []
+	var prices := {}
+	var pool = farm.terminal_pool
+	var free_terminals: int = pool.get_unbound_count() if pool else 0
+	var cost_action := EconomyConstants.normalize_action_id(action_name)
+	var channel_kind := _merchant_channel_kind()
+	for pos in candidates:
+		var single: Array[Vector2i] = [pos]
+		if not ActionValidator.can_execute_action_name(action_name, farm, single, pos):
+			continue
+		var context = {}
+		match action_name:
+			"explore":
+				var axis := PlotRegisterResolver.resolve(farm, pos)
+				var register := int(axis.get("register_id", -1))
+				if register < 0 or free_terminals == 0:
+					continue
+				var biome := str(axis.get("biome_name", ""))
+				if pool.is_register_bound(register, biome):
+					var terminal = pool.get_terminal_for_register(register, biome)
+					if terminal != null and (not terminal.lit or not farm.is_plot_revealed(pos)):
+						targets.append(pos)
+					continue
+				if pool.get_measured_terminal_for_register(register, biome) != null:
+					continue
+				free_terminals -= 1
+			"drain", "pump":
+				var price := LindbladHandler.channel_price_for_target(farm, pos, action_name, channel_kind)
+				if price.is_empty():
+					continue
+				context = price.context
+				prices[pos] = price
+			"spark_north", "spark_south", "plant":
+				if action_name != "plant" and _instrument._open_positions_of(single).is_empty():
+					continue
+				context = _instrument._spark_context(pos, 1 if action_name == "spark_south" else 0)
+				if not context.has("drive_units"):
+					continue
+				prices[pos] = {"context": context}
+		targets.append(pos)
+		contexts.append(context)
+	# Persistent channels quote their contract stakes directly, like execution.
+	var cost_source = null if action_name in ["drain", "pump"] else farm
+	return {"targets": targets, "cost": ActionCostRuntime.get_multi_cost(cost_source, cost_action, contexts), "prices": prices}
 
 
 ## The Focus biome follows the biome under the player's feet. A load restores
@@ -2524,18 +2590,16 @@ func _perform_shift_key_action(action_key: String) -> void:
 		return
 
 	# Use shift_action if defined, otherwise use normal action
-	var action_name = action_info.get("shift_action", action_info.get("action", ""))
+	var action_name := VerbGrammar.shift_action(current_frame_name, action_key, action_info)
 	if action_name == "":
 		RefusalVoice.note("nothing on Shift+%s in this mode" % action_key)
 		return
 
 	var symbol = "⇧%s" % action_key
-	var log_label = action_info.get("shift_label", action_info.get("label", action_name))
+	var log_label := str(VerbGrammar.project_chip(action_info, true).get("label", action_name))
 
 	# Use checked plots instead of entire homerow (ORDER PRESERVED from selection)
-	var positions = _instrument.checked_plots.duplicate()
-	if positions.is_empty():
-		positions = _selection_here()  # the tapped plot is the selection
+	var positions := collect_shift_targets(action_name)
 	if positions.is_empty():
 		# Honest refusal (anti-gating law): a silent mass-op reads as a dead key.
 		_toast_player("%s needs checked plots — Shift+click plots (or Shift+G H J K L ;) to mark them first." % log_label)
@@ -2567,34 +2631,50 @@ func _perform_shift_key_action(action_key: String) -> void:
 
 ## The actual batch-apply body (gate path + non-gate path), shared by the
 ## immediate (non-destructive) dispatch and the QF-confirmed destructive one.
-func _run_shift_batch(action_name: String, positions: Array, symbol: String, log_label: String) -> void:
+func _run_shift_batch(action_name: String, positions: Array, symbol: String, log_label: String, confirmed: bool = false) -> void:
+	# Confirmed destructive verbs can change the set of valid plots as they run.
+	var batch := {"targets": positions, "cost": {}, "prices": {}} if confirmed else get_shift_batch(action_name, positions)
+	var targets: Array = batch.targets
+	var cost: Dictionary = batch.cost
+	var gate := ActionCostRuntime.preflight_cost(farm, cost)
+	if not gate.get("ok", false):
+		var result := {"success": false, "error": "insufficient_resources",
+			"message": "%s %s" % [log_label, gate.get("message", "costs more than you hold")],
+			"cost": cost}
+		_toast_refusal(log_label, result, _supply_route_for(action_name, "", cost))
+		action_performed.emit(action_name, result)
+		return
+
+	if _is_gate_action(action_name):
+		var result := _perform_batch_gate_action(action_name, targets, symbol, log_label, positions[0] if not positions.is_empty() else GridSentinel.INVALID_POSITION)
+		var applied := int(result.get("applied_count", 0))
+		if applied > 0:
+			var charged: Dictionary = cost
+			if applied < targets.size():
+				var contexts: Array = []
+				for n in range(applied):
+					contexts.append({})
+				charged = ActionCostRuntime.get_multi_cost(farm, action_name, contexts)
+			ActionCostRuntime.commit_cost(farm, charged, action_name)
+			if action_name == "hadamard":
+				_instrument._notify_quest_projection("gate_inject:hadamard", result)
+		action_performed.emit(action_name, result)
+		_refresh_plot_tiles(targets)
+		return
+
 	var original_selection := {
 		"plot_idx": int(_instrument.current_plot_idx),
 		"biome": str(_instrument.current_biome),
 	}
-
-	# BATCH GATE PATH: For Druid frame (unitary) gate actions, use batch injection
-	# This applies all gates in selection order
-	if _is_gate_action(action_name):
-		_perform_batch_gate_action(action_name, positions, symbol, log_label)
-		_restore_selection(original_selection)
-		return
-
-	# NON-GATE PATH: Apply the action across checked positions
-	_verbose.info("input", symbol, "Batch %s on %d checked plots" % [log_label, positions.size()])
-
 	var fired := 0
-	for pos in positions:
+	for pos in targets:
 		_set_selection_for_grid_pos(pos)
-		if not ActionValidator.can_execute_action_name(
-			action_name, farm, _get_selected_positions(), _get_grid_position()
-		):
+		if confirmed and not ActionValidator.can_execute_action_name(
+				action_name, farm, _get_selected_positions(), _get_grid_position()):
 			continue
-		if action_name == "pop":
-			_run_cleanup_action(action_name, symbol, log_label)
-		else:
-			_run_action(action_name, symbol, log_label)
-		fired += 1
+		var result := _run_action(action_name, symbol, log_label, batch.prices.get(pos, {}))
+		if result.get("success", false):
+			fired += 1
 		_refresh_plot_tiles([pos])
 	_restore_selection(original_selection)
 	# Quest-visible: wayfinding's mass asks (Shift+R strike, Shift+Q gather) are
@@ -2602,6 +2682,8 @@ func _run_shift_batch(action_name: String, positions: Array, symbol: String, log
 	var mass_gate := {"measure": "batch_strike", "pop": "batch_gather"}.get(action_name, "") as String
 	if mass_gate != "" and fired >= 2 and _instrument != null and _instrument.has_method("_notify_quest_projection"):
 		_instrument._notify_quest_projection(mass_gate, {"biome": str(_instrument.current_biome), "count": fired})
+	if fired == 0 and action_name == "explore" and targets.is_empty():
+		return
 	if fired == 0:
 		# Every checked plot refused — say so instead of pretending nothing happened.
 		_toast_player("%s: no valid targets among %d checked plots." % [log_label, positions.size()])
@@ -2616,7 +2698,7 @@ func _is_gate_action(action_name: String) -> bool:
 	return action_name in ["hadamard", "rotate_up", "rotate_down"]
 
 
-func _perform_batch_gate_action(action_name: String, positions: Array, symbol: String, log_label: String) -> void:
+func _perform_batch_gate_action(action_name: String, positions: Array, symbol: String, log_label: String, first_candidate: Vector2i) -> Dictionary:
 	# Apply gate action to multiple qubits using batch injection.
 
 	# Gates are applied in selection order (first checked = first gate applied).
@@ -2632,20 +2714,16 @@ func _perform_batch_gate_action(action_name: String, positions: Array, symbol: S
 	var gate_name = _get_gate_name_for_action(action_name)
 	if gate_name == "":
 		_verbose.warn("input", "⚠️", "Unknown gate action: %s" % action_name)
-		return
+		return {"success": false, "error": "unknown_gate"}
 
 	# Collect gate operations in selection order
 	var gate_ops: Array = []
 	var order_log: Array = []
 
 	for pos in positions:
-		var biome = _get_biome_for_position(pos)
-		if not biome or not biome.quantum_computer:
-			continue
-
-		var qubit = _get_qubit_for_position(pos, biome)
-		if qubit < 0:
-			continue
+		var resolved := PlotRegisterResolver.resolve(farm, pos)
+		var biome = resolved.biome
+		var qubit := int(resolved.register_id)
 
 		gate_ops.append({
 			"biome": biome,
@@ -2658,7 +2736,7 @@ func _perform_batch_gate_action(action_name: String, positions: Array, symbol: S
 		# A mass-op that does nothing must SAY so (anti-gating law) — this was a
 		# verbose-only bail: no toast, no action_performed, a silent Shift+verb.
 		_verbose.warn("input", "⚠️", "No valid qubits for batch gate")
-		var first_resolved: Dictionary = PlotRegisterResolver.resolve(farm, positions[0]) if positions.size() > 0 else {}
+		var first_resolved: Dictionary = PlotRegisterResolver.resolve(farm, first_candidate)
 		var nq := int(first_resolved.get("num_qubits", 0))
 		var bname := str(first_resolved.get("biome_name", ""))
 		var msg := "No qubits under the checked plots"
@@ -2667,8 +2745,7 @@ func _perform_batch_gate_action(action_name: String, positions: Array, symbol: S
 				bname, nq, "" if nq == 1 else "s"]
 		var refusal := {"success": false, "error": "no_valid_qubits", "message": msg}
 		_toast_refusal(log_label, refusal)
-		action_performed.emit(action_name, refusal)
-		return
+		return refusal
 
 	_verbose.info("input", symbol, "Batch %s on %d qubits (order: %s)" % [
 		log_label, gate_ops.size(), " → ".join(order_log)
@@ -2684,8 +2761,7 @@ func _perform_batch_gate_action(action_name: String, positions: Array, symbol: S
 	else:
 		_verbose.warn("input", "✗", "Batch gate failed: %s" % result.get("error", "unknown"))
 
-	action_performed.emit(action_name, result)
-	_refresh_plot_tiles(positions)
+	return result
 
 
 func _get_gate_name_for_action(action_name: String) -> String:
@@ -2701,16 +2777,6 @@ func _get_gate_name_for_action(action_name: String) -> String:
 			return "R" + axis.to_lower()  # Rx, Ry, or Rz
 		_:
 			return ""
-
-
-func _get_biome_for_position(pos: Vector2i):
-	# Delegates to the ONE slot→qubit authority shared with the display and
-	# GateActionHandler (this used to be a third private resolution path).
-	return PlotRegisterResolver.resolve(farm, pos).get("biome")
-
-
-func _get_qubit_for_position(pos: Vector2i, _biome) -> int:
-	return int(PlotRegisterResolver.resolve(farm, pos).get("register_id", -1))
 
 
 ## Dispatch forensics: one ledger entry per verb execution. Probes read this
@@ -2732,9 +2798,9 @@ func _append_dispatch_ledger(action_name: String, success: bool) -> void:
 		dispatch_ledger.pop_front()
 
 
-func _run_action(action_name: String, log_symbol: String, action_label: String) -> Dictionary:
+func _run_action(action_name: String, log_symbol: String, action_label: String, price: Dictionary = {}) -> Dictionary:
 	# Execute an action and emit logging + signal.
-	var result = _execute_action(action_name)
+	var result = _execute_action(action_name, price)
 
 	_append_dispatch_ledger(action_name, bool(result.get("success", false)))
 
@@ -2760,7 +2826,7 @@ const STAPLE_FOR_VERB := {"pop": "🧺", "measure": "👥", "explore": "🍞"}
 ## The verb's own staple first; a 🧺-walk refusal on Explore/Strike (those
 ## refusals name the basket trade) routes to baskets. A reap short of 🍼 routes
 ## to the Arc ("arc"). "" when no staple is short.
-func _supply_route_for(action_name: String, message: String = "") -> String:
+func _supply_route_for(action_name: String, message: String = "", cost = null) -> String:
 	if farm == null or not ("economy" in farm) or farm.economy == null \
 			or not farm.economy.has_method("get_resource"):
 		return ""
@@ -2770,7 +2836,8 @@ func _supply_route_for(action_name: String, message: String = "") -> String:
 		return StapleRescue.MILK_ROUTE if StapleRescue.milk_short(farm) else ""
 	var staple := str(STAPLE_FOR_VERB.get(action_name, ""))
 	if staple != "":
-		var need := int(ActionCostRuntime.get_action_cost(farm, action_name).get(staple, 0))
+		var quote: Dictionary = ActionCostRuntime.get_action_cost(farm, action_name) if cost == null else cost
+		var need := int(quote.get(staple, 0))
 		if need > 0 and int(farm.economy.get_resource(staple)) < need:
 			return "supply:" + staple
 	if "🧺" in message and int(farm.economy.get_resource("🧺")) < UIProgression.gather_price():
@@ -2800,22 +2867,6 @@ func _toast_refusal(action_label: String, result: Dictionary, route: String = ""
 		shell.show_hint("[color=#ff9966]✗ %s[/color]" % msg, 3, "", route)
 
 
-func _run_cleanup_action(action_name: String, log_symbol: String, action_label: String) -> void:
-	# Execute a cleanup version of an action (e.g., pop cleanup).
-	var result = _execute_cleanup_action(action_name)
-	_log_action_result(action_name, log_symbol, action_label, result)
-	if not bool(result.get("success", true)):
-		_toast_refusal(action_label, result)
-
-
-func _execute_cleanup_action(action_name: String) -> Dictionary:
-	# Execute cleanup variants for actions that require special handling.
-
-	# NOTE: Currently just calls _execute_action() for all actions.
-	# Previously had special handling for pop cleanup, now unified into standard action dispatch.
-	return _execute_action(action_name)
-
-
 func _log_action_result(action_name: String, log_symbol: String, action_label: String, result: Dictionary) -> void:
 	var symbol = log_symbol if log_symbol != "" else action_name
 	var label = action_label if action_label != "" else action_name
@@ -2831,7 +2882,7 @@ func _log_action_result(action_name: String, log_symbol: String, action_label: S
 		else:
 			_verbose.warn("input", "✗", "%s failed: %s" % [label, message])
 		# Player-facing refusal toast lives in ONE place — _toast_refusal, fired
-		# from the _run_action/_run_cleanup_action tails. This used to also toast
+		# from the _run_action tail. This used to also toast
 		# here, which double-toasted every message-carrying refusal (gray + orange).
 	action_performed.emit(action_name, result)
 
@@ -2880,7 +2931,7 @@ func _get_target_biome_for_granularity() -> Dictionary:
 
 
 
-func _execute_action(action_name: String) -> Dictionary:
+func _execute_action(action_name: String, price: Dictionary = {}) -> Dictionary:
 	# Execute a specific action by name. Delegates to QuantumInstrument.
 	if not farm or not _instrument:
 		return {"success": false, "error": "no_farm", "message": "Farm or instrument not initialized"}
@@ -2898,24 +2949,24 @@ func _execute_action(action_name: String) -> Dictionary:
 		"hadamard":
 			result = _instrument.action_hadamard(positions)
 		"spark_north":
-			result = _instrument.action_spark_north(positions)
+			result = _instrument.action_spark_north(positions, price.get("context"))
 			if result.get("success", false):
 				_refresh_plot_tiles(positions)
 		"spark_south":
-			result = _instrument.action_spark_south(positions)
+			result = _instrument.action_spark_south(positions, price.get("context"))
 			if result.get("success", false):
 				_refresh_plot_tiles(positions)
 		"plant":
-			result = _instrument.action_plant(positions)
+			result = _instrument.action_plant(positions, price.get("context"))
 			if result.get("success", false):
 				_refresh_plot_tiles(positions)
 		"drain":
-			result = _instrument.action_drain(positions, _merchant_channel_kind())
+			result = _instrument.action_drain(positions, _merchant_channel_kind(), price)
 			if result.get("success", false):
 				_refresh_plot_tiles(positions)
 				_maybe_toast_trade_whisper(result, "📤 export")
 		"pump":
-			result = _instrument.action_pump(positions, _merchant_channel_kind())
+			result = _instrument.action_pump(positions, _merchant_channel_kind(), price)
 			if result.get("success", false):
 				_refresh_plot_tiles(positions)
 				_maybe_toast_trade_whisper(result, "📥 import")

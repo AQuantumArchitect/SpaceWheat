@@ -21,38 +21,17 @@ static func get_preview_cost(action_name: String, axis_pair: Dictionary = {}) ->
 	})
 
 
-static func _get_lindblad_cost(action_name: String, north_emoji: String, south_emoji: String, drive_units: int = 0) -> Dictionary:
-	var normalized = EconomyConstants.normalize_action_id(action_name)
-	var ctx := {
-		"north_emoji": north_emoji,
-		"south_emoji": south_emoji
-	}
-	# Drive-cost symmetry (pump/drain): surprisal cost in the driven pole, if supplied.
-	if drive_units > 0:
-		ctx["drive_units"] = drive_units
-	return EconomyConstants.get_lindblad_injection_cost(normalized, ctx)
-
-
-static func _preflight_lindblad_cost(
-	farm,
-	action_name: String,
-	north_emoji: String,
-	south_emoji: String,
-	insufficient: Dictionary,
-	drive_units: int = 0
-) -> Dictionary:
+static func _preflight_lindblad_cost(farm, action_name: String, context: Dictionary, insufficient: Dictionary) -> Dictionary:
 	if not farm or not farm.economy:
 		return {}
-
-	var cost = _get_lindblad_cost(action_name, north_emoji, south_emoji, drive_units)
-	var gate = ActionCostRuntime.preflight_cost(farm.economy, cost)
+	var cost := ActionCostRuntime.get_action_cost(null, action_name, context)
+	var gate := ActionCostRuntime.preflight_cost(farm.economy, cost)
 	if not gate.get("ok", true):
-		for emoji in cost.keys():
-			var amount = float(cost[emoji])
+		for emoji in cost:
+			var amount := float(cost[emoji])
 			if farm.economy.has_method("can_afford_resource") and not farm.economy.can_afford_resource(emoji, amount):
 				insufficient[emoji] = insufficient.get(emoji, 0) + 1
 		return {}
-
 	return cost
 
 
@@ -142,6 +121,41 @@ static func _channel_stake(farm, biome, qubit_idx: int, direction: String, kind:
 			EnergyPricing.biome_temperature(biome, farm)), "faction": "", "locked": false}
 
 
+static func channel_price_for_target(farm, pos: Vector2i, action_name: String, kind: String) -> Dictionary:
+	var biome = farm.grid.get_biome_for_plot(pos)
+	var exporting := action_name == "drain"
+	if not biome or not biome.quantum_computer or not biome.quantum_computer.is_open_here():
+		return {}
+	if kind == "dephase" and not exporting:
+		return {}
+	var binding := _resolve_axis_binding(farm, pos, biome)
+	var register := int(binding.get("register_id", -1))
+	if register < 0 or str(binding.get("north", "")) == "" or not binding.get("plot"):
+		return {}
+	var infra: Dictionary = biome.quantum_computer.register_infrastructure.get(register, {})
+	if _channel_is_active(infra):
+		return {}
+	return _channel_price(farm, biome, binding, exporting, kind)
+
+
+static func _channel_is_active(infra: Dictionary) -> bool:
+	return bool(infra.get("lindblad_pump_active", false)) or bool(infra.get("lindblad_drain_active", false))
+
+
+static func _channel_price(farm, biome, binding: Dictionary, exporting: bool, kind: String) -> Dictionary:
+	if kind == "dephase":
+		return {"context": {}, "offer": {"stake": 0, "faction": ""}}
+	var register := int(binding.get("register_id", -1))
+	var pole := 1 if exporting else 0
+	var offer := _channel_stake(farm, biome, register, "export" if exporting else "import", kind,
+		float(biome.quantum_computer.get_marginal(register, pole)))
+	var context := {"north_emoji": binding.get("north", ""), "south_emoji": binding.get("south", "")}
+	var units := int(offer.get("stake", 1))
+	if units > 0:
+		context["drive_units"] = units
+	return {"context": context, "offer": offer}
+
+
 static func _get_register_infra(biome, register_id: int) -> Dictionary:
 	if not biome or not biome.quantum_computer or register_id < 0:
 		return {}
@@ -184,6 +198,15 @@ static func _resolve_qubit_index(biome, emoji: String) -> int:
 ## LINDBLAD CONTROL OPERATIONS
 ## ============================================================================
 
+static func spark_axis(farm, pos: Vector2i, biome) -> Dictionary:
+	var plot = farm.grid.get_plot(pos)
+	var register_map = biome.quantum_computer.register_map
+	var axis: Dictionary = register_map.axis(pos.x) if register_map else {}
+	var north := str(plot.north_emoji) if plot and plot.north_emoji else str(axis.get("north", ""))
+	var south := str(plot.south_emoji) if plot and plot.south_emoji else str(axis.get("south", ""))
+	return {"north": north, "south": south}
+
+
 static func lindblad_drive(farm, positions: Array[Vector2i]) -> Dictionary:
 	# Apply Lindblad drive to increase population on selected plots.
 
@@ -222,12 +245,7 @@ static func lindblad_drive(farm, positions: Array[Vector2i]) -> Dictionary:
 		# map. The legacy plot.north_emoji is only set by the old plant flow, so a
 		# jolt gated on it could NEVER fire on register-first ground (found live:
 		# every spark on open GildedRot refused with no error).
-		var emoji := ""
-		var plot = farm.grid.get_plot(pos)
-		if plot and plot.north_emoji:
-			emoji = str(plot.north_emoji)
-		elif biome.quantum_computer.register_map:
-			emoji = str(biome.quantum_computer.register_map.axis(pos.x).get("north", ""))
+		var emoji := str(spark_axis(farm, pos, biome).north)
 		if emoji == "" or _resolve_qubit_index(biome, emoji) < 0:
 			continue
 
@@ -283,13 +301,7 @@ static func lindblad_decay(farm, positions: Array[Vector2i]) -> Dictionary:
 			sealed += 1
 			continue
 
-		var plot = farm.grid.get_plot(pos)
-		# Register-first fallback — same fix as lindblad_drive above.
-		var emoji := ""
-		if plot and plot.north_emoji:
-			emoji = str(plot.north_emoji)
-		elif biome.quantum_computer.register_map:
-			emoji = str(biome.quantum_computer.register_map.axis(pos.x).get("north", ""))
+		var emoji := str(spark_axis(farm, pos, biome).north)
 		var qubit_idx = _resolve_qubit_index(biome, emoji) if emoji != "" else -1
 		if qubit_idx < 0:
 			continue
@@ -314,7 +326,7 @@ static func lindblad_decay(farm, positions: Array[Vector2i]) -> Dictionary:
 
 
 static func enable_persistent_drive(farm, positions: Array[Vector2i],
-		rate: float = PERSISTENT_RATE, kind: String = "damp") -> Dictionary:
+		rate: float = PERSISTENT_RATE, kind: String = "damp", quoted_price: Dictionary = {}) -> Dictionary:
 	# Enable a continuous import channel on selected plots (Merchant R).
 	# kind: "thermal" (detailed-balance pair, net up) or "damp" (one-way pump).
 	# Dephase-import is refused — decoherence is irreversible; no channel
@@ -383,24 +395,16 @@ static func enable_persistent_drive(farm, positions: Array[Vector2i],
 		if infra.is_empty():
 			missing_infra += 1
 			continue
-		if bool(infra.get("lindblad_pump_active", false)) or bool(infra.get("lindblad_drain_active", false)):
+		if _channel_is_active(infra):
 			already_active += 1
 			continue
 
 		# Drive-cost: pump (charge north) costs the surprisal of the target north
 		# pole — forcing an improbable pole is more work (any Lindblad drive costs).
 		# Priced like every contract: MarketLattice.channel_quote.
-		var quoted := _channel_stake(farm, biome, qubit_idx, "import", kind,
-			float(biome.quantum_computer.get_marginal(qubit_idx, 0)))
-		var pump_units := int(quoted.get("stake", 1))
-		var cost = _preflight_lindblad_cost(
-			farm,
-			EconomyConstants.normalize_action_id("lindblad_pump"),
-			north_emoji,
-			south_emoji,
-			insufficient,
-			pump_units
-		)
+		var price := _channel_price(farm, biome, binding, false, kind) if quoted_price.is_empty() else quoted_price
+		var quoted: Dictionary = price.offer
+		var cost := _preflight_lindblad_cost(farm, "lindblad_pump", price.context, insufficient)
 		if cost.is_empty():
 			continue
 
@@ -458,7 +462,7 @@ static func enable_persistent_drive(farm, positions: Array[Vector2i],
 
 
 static func enable_persistent_decay(farm, positions: Array[Vector2i],
-		rate: float = PERSISTENT_RATE, kind: String = "damp") -> Dictionary:
+		rate: float = PERSISTENT_RATE, kind: String = "damp", quoted_price: Dictionary = {}) -> Dictionary:
 	# Enable a continuous export channel on selected plots (Merchant Q).
 	# kind: "thermal" (detailed-balance pair, net down — plot stays warm),
 	#       "dephase" (pure phase damping — no credits, kT rises instead),
@@ -528,20 +532,9 @@ static func enable_persistent_decay(farm, positions: Array[Vector2i],
 		# pole — mirror of pump; forcing the field (either direction) is work.
 		# Dephasing moves no population, so it stakes no pole emoji — 🧺 fee only.
 		# Priced like every contract: MarketLattice.channel_quote.
-		var drain_units := 0
-		var quoted := {"stake": 0, "faction": ""}
-		if kind != "dephase":
-			quoted = _channel_stake(farm, biome, qubit_idx, "export", kind,
-				float(biome.quantum_computer.get_marginal(qubit_idx, 1)))
-			drain_units = int(quoted.get("stake", 1))
-		var cost = _preflight_lindblad_cost(
-			farm,
-			EconomyConstants.normalize_action_id("lindblad_drain"),
-			north_emoji if kind != "dephase" else "",
-			south_emoji if kind != "dephase" else "",
-			insufficient,
-			drain_units
-		)
+		var price := _channel_price(farm, biome, binding, true, kind) if quoted_price.is_empty() else quoted_price
+		var quoted: Dictionary = price.offer
+		var cost := _preflight_lindblad_cost(farm, "lindblad_drain", price.context, insufficient)
 		if cost.is_empty():
 			continue
 
@@ -703,19 +696,3 @@ static func pump_to_wheat(farm, positions: Array[Vector2i]) -> Dictionary:
 		"pump_count": success_count,
 		"pumped_pairs": pumped
 	}
-
-
-static func _resolve_north_emoji(farm, pos: Vector2i) -> String:
-	# Resolve north emoji from plot (delegates to terminal when attached).
-	var plot = farm.grid.get_plot(pos) if farm and farm.grid else null
-	if plot and plot.is_active():
-		return plot.north_emoji if plot.north_emoji else ""
-	return ""
-
-
-static func _resolve_south_emoji(farm, pos: Vector2i) -> String:
-	# Resolve south emoji from plot.
-	var plot = farm.grid.get_plot(pos) if farm and farm.grid else null
-	if plot and plot.is_active():
-		return plot.south_emoji if plot.south_emoji else ""
-	return ""

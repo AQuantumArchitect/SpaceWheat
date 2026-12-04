@@ -1234,10 +1234,10 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 		elif got != "" and not _counted.get(res, false):
 			_misses[res] = int(_misses.get(res, 0)) + 1
 		_counted[res] = true
-		return _cost_or(["gather", "🧺"], _chord(_close_first() + [label, ["Gather", _verb("gather")]], q, "gather"), q, depth)
+		return _cost_or("pop", _chord(_close_first() + [label, ["Gather", _verb("gather")]], q, "gather"), q, depth)
 	_counted[res] = false
 	if col >= 0 and UIP._plot_bound(col):
-		return _cost_or(["strike", "👥"], _lap(_chord(_close_first() + [label, ["Strike", _verb("strike")]], q, "strike")), q, depth)
+		return _cost_or("measure", _lap(_chord(_close_first() + [label, ["Strike", _verb("strike")]], q, "strike")), q, depth)
 	var fr := _free_terminal(q)
 	if not fr.is_empty():
 		return fr
@@ -1254,7 +1254,7 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 	if col < 0 or _plot_key(col) != key:
 		parts.append(["plot", key])
 	parts.append(["Explore", _verb("explore")])
-	return _cost_or(["explore", "🍞"], _lap(_chord(parts, q, "explore")), q, depth)
+	return _cost_or("explore", _lap(_chord(parts, q, "explore")), q, depth)
 
 
 ## A loaded biome whose register carries `glyph` (active biome first).
@@ -1278,10 +1278,14 @@ static func _biome_carrying(glyph: String) -> String:
 
 
 ## The step itself if its spend is covered; else the supply walk for it.
-static func _cost_or(spend: Array, step: Dictionary, q: Dictionary, depth: int) -> Dictionary:
-	var res := str(spend[1])
-	if depth < 2 and UIP._wallet(res) < 1.0:
-		return _supply(res, q, depth + 1)
+static func _cost_or(action: String, step: Dictionary, q: Dictionary, depth: int, batch = null) -> Dictionary:
+	var cost: Dictionary = ActionCostRuntime.get_action_cost(UIP._active_farm(), action) if batch == null else batch
+	if depth < 2:
+		for emoji in cost:
+			if UIP._wallet(str(emoji)) < float(cost[emoji]):
+				var supply := _supply(str(emoji), q, depth + 1)
+				if not supply.is_empty():
+					return supply
 	return step
 
 
@@ -2134,7 +2138,7 @@ static func _explore_each(pred: Dictionary, q: Dictionary) -> Dictionary:
 			parts.append([_hat_name("ace") + " hat", _hat_key("ace")])
 		parts.append_array(_pick_plot(c))
 		parts.append(["explore", _verb("explore")])
-		return _cost_or(["explore", "🍞"], _chord(parts, q, "explore each"), q, 0)
+		return _cost_or("explore", _chord(parts, q, "explore each"), q, 0)
 	return {}
 
 
@@ -2171,11 +2175,19 @@ static func _mass(pred: Dictionary, q: Dictionary, gate: String, label: String, 
 		for m in marks:
 			if m is Vector2i:
 				have[int(m.x)] = true
+	var input = UIP._instrument_input()
+	var targets: Array = []
 	for c in range(_live_cols(biome)):
 		if not have.has(c):
 			parts.append(["mark", "shift+" + _plot_key(c)])
-	parts.append(["Mass " + label, "shift+" + _verb(verb)])
-	return _chord(parts, q, "mass " + label)
+		if input != null:
+			targets.append(input._get_grid_position_for(c, biome))
+	var key := _verb(verb)
+	var frame := ToolConfig.FRAME_ACE
+	var action := VerbGrammar.shift_action(frame, key, ToolConfig.get_action(frame, key))
+	var cost: Dictionary = input.get_shift_batch(action, targets).cost if input != null else {}
+	parts.append(["Mass " + label, "shift+" + key])
+	return _cost_or(action, _chord(parts, q, "mass " + label), q, 0, cost)
 
 
 ## Explore every unexplored plot of the biome you stand in: Ace, Shift+F.
@@ -2193,10 +2205,15 @@ static func _survey(q: Dictionary) -> Dictionary:
 	if str(ToolConfig.get_current_frame()) != "ace":
 		parts.append([_hat_name("ace") + " hat", _hat_key("ace")])
 	var inst = UIP._instrument()
-	if inst != null and "checked_plots" in inst and _any_mark_here(inst.checked_plots):
+	var clearing: bool = inst != null and _any_mark_here(inst.checked_plots)
+	if clearing:
 		parts.append(["clear marks", str(_km().get("clear_marks", "'"))])
 	parts.append(["Mass Explore", "shift+" + _verb("explore")])
-	return _cost_or(["explore", "🍞"], _chord(parts, q, "survey"), q, 0)
+	var input = UIP._instrument_input()
+	var cost: Dictionary = {}
+	if input != null:
+		cost = input.get_shift_batch("explore", input.collect_shift_targets("explore", clearing)).cost
+	return _cost_or("explore", _chord(parts, q, "survey"), q, 0, cost)
 
 
 ## True when at least one mark sits on a plot of the active biome. Marks in
@@ -2412,14 +2429,14 @@ static func _steer(biome: String, emoji: String, q: Dictionary) -> Dictionary:
 		parts.append_array(_pick_plot(col))
 	if UIP._plot_measured(col) or held != null:
 		parts.append(["release", _verb("gather")])
-		return _cost_or(["gather", "🧺"], _chord(parts, q, "release"), q, 0)
+		return _cost_or("pop", _chord(parts, q, "release"), q, 0)
 	if UIP._plot_bound(col):
 		# sf6 (50 flags, Fill the Urn): the plot sat at 100% 💀, so every strike
 		# landed 💀 and the follower spent its 👥 to 0 on "Strike for ⚱", then
 		# repeated a refused strike. Tip toward the pole first (bounded, as in
 		# the gather), and the strike pays 👥 — route a supply when out.
 		parts.append(["Strike for " + emoji, _verb("strike")])
-		return _cost_or(["strike", "👥"], _chord(parts, q, "steer"), q, 0)
+		return _cost_or("measure", _chord(parts, q, "steer"), q, 0)
 	if _tracked(col):
 		return _evolve(biome, q)  # Ace F fast-forwards on a tracked plot; let time steer it
 	var fr := _free_terminal(q)
@@ -2900,4 +2917,4 @@ static func _reveal(col: int, q: Dictionary, protect: Array = []) -> Dictionary:
 	if _live_col() != col:
 		parts.append_array(_pick_plot(col))
 	parts.append(["Explore", _verb("explore")])
-	return _cost_or(["explore", "🍞"], _chord(parts, q, "reveal"), q, 0)
+	return _cost_or("explore", _chord(parts, q, "reveal"), q, 0)
