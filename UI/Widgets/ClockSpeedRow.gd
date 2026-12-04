@@ -29,6 +29,8 @@ signal speed_step_requested(delta: int)
 signal pause_toggle_requested()
 
 var _paused: bool = false
+var _observation_stride: Variant = null
+@onready var _speed_readout := Label.new()
 
 
 func _ready() -> void:
@@ -45,8 +47,15 @@ func _ready() -> void:
 	super._ready()
 	if not button_selected.is_connected(_on_button_selected):
 		button_selected.connect(_on_button_selected)
+	_speed_readout.name = "SpeedReadout"
+	_speed_readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speed_readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_speed_readout.custom_minimum_size.x = 60.0 * scale_factor
+	_speed_readout.add_theme_font_size_override("font_size", int(15 * scale_factor))
+	add_child(_speed_readout)
 	_resolve_shell()
 	_rebuild_buttons()
+	_update_speed_readout()
 
 
 ## The pause glyph has to tell the truth about the world's state, so the chip
@@ -56,6 +65,7 @@ func _resolve_shell() -> void:
 	var n: Node = get_parent()
 	while n != null:
 		if n.has_signal("paused_changed"):
+			_paused = n.paused
 			if not n.paused_changed.is_connected(_on_paused_changed):
 				n.paused_changed.connect(_on_paused_changed)
 			return
@@ -67,6 +77,26 @@ func _on_paused_changed(is_paused: bool) -> void:
 		return
 	_paused = is_paused
 	_rebuild_buttons()
+	_update_speed_readout()
+
+
+func set_observation_stride(stride: Variant) -> void:
+	if _observation_stride == stride:
+		return
+	_observation_stride = stride
+	if is_node_ready():
+		_update_speed_readout()
+
+
+func _update_speed_readout() -> void:
+	if _paused:
+		_speed_readout.text = "paused"
+	elif _observation_stride == null:
+		_speed_readout.text = ""
+	elif _observation_stride == 0:
+		_speed_readout.text = "frozen"
+	else:
+		_speed_readout.text = "x%d" % _observation_stride
 
 
 ## The TimeBar draws the box around this whole band (casing pass 2026-08-25) —
@@ -101,11 +131,12 @@ func _rebuild_buttons() -> void:
 			"text": "⏩",
 			"icon_path": "",
 			"enabled": true,
-			"tooltip": "Speed this biome's clock [=] up to ×32 — loops ripen "
+			"tooltip": "Speed this biome's clock [=] — loops ripen "
 					+ "faster. Berry-tracking needs real time; this is the dial.",
 		},
 	]
 	build_buttons(specs)
+	move_child(_speed_readout, 2)
 	# Distinct names, for the same reason ModeSelectionRow carries its own
 	# prefix: every SelectionButtonRow names its containers SelectBtn_N, so an
 	# unscoped lookup by name resolves to whichever row the tree walk reaches
