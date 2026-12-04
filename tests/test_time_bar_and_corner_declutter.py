@@ -127,7 +127,7 @@ def test_objective_banner_and_toasts_share_one_corner_and_one_form() -> None:
 
     shell = read_source("UI/PlayerShell.gd")
     toast_block = shell.split('_hint_toast_stack.name = "HintToastStack"', 1)[1] \
-        .split("overlay_layer.add_child(_hint_toast_stack)", 1)[0]
+        .split("overlay_layer.add_child(_notification_column)", 1)[0]
     assert "PRESET_BOTTOM_RIGHT" in toast_block
     assert "PRESET_BOTTOM_LEFT" not in toast_block
     # The toasts stack directly on top of the banner, so they must be laid out

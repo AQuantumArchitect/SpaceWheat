@@ -14,6 +14,7 @@ extends Control
 @onready var _verbose = get_node_or_null("/root/VerboseConfig")
 
 # QuantumHUDPanel REMOVED - content merged into InspectorOverlay (N key)
+const CampaignRuntime = preload("res://Core/Campaign/CampaignRuntime.gd")
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const MenuSelectionRowClass = preload("res://UI/Widgets/MenuSelectionRow.gd")
 const FpsDisplay = preload("res://UI/HUD/FpsDisplay.gd")
@@ -42,6 +43,9 @@ var menu_row: MenuSelectionRowClass = null  # Bottom-stack ZXCVBNM ring (owned b
 var fps_display: Control = null  # Top-left FPS projection display
 var chrome_frame: Control = null  # Decorative viewport frame + vignette (dressing pass)
 var time_bar: Control = null  # Inert full-width history-scrubber placeholder (2026-08-25)
+var _notification_column: VBoxContainer
+var _critical_supply_label: Label
+var _warning_economy: FarmEconomy
 var _hint_toast_stack: VBoxContainer = null  # Bottom-right stack of ephemeral hint toasts
 var _quest_biome_connected: bool = false
 var _overlay_open_frame: Dictionary = {}  # overlay_name -> Engine frame opened
@@ -299,8 +303,30 @@ func _raise_notification_column() -> void:
 	var banner := layer.get_node_or_null("ActFilament")
 	if banner != null:
 		layer.move_child(banner, layer.get_child_count() - 1)
-	if _hint_toast_stack != null and _hint_toast_stack.get_parent() == layer:
-		layer.move_child(_hint_toast_stack, layer.get_child_count() - 1)
+	if _notification_column != null and _notification_column.get_parent() == layer:
+		layer.move_child(_notification_column, layer.get_child_count() - 1)
+
+
+func _bind_critical_supply(economy: FarmEconomy) -> void:
+	if economy != _warning_economy:
+		if is_instance_valid(_warning_economy):
+			_warning_economy.resource_changed.disconnect(_refresh_critical_supply)
+		_warning_economy = economy
+		if _warning_economy != null:
+			_warning_economy.resource_changed.connect(_refresh_critical_supply)
+	_refresh_critical_supply()
+
+
+func _refresh_critical_supply(_emoji: String = "", _amount: int = 0) -> void:
+	if _critical_supply_label == null:
+		return
+	var low := PackedStringArray()
+	if _farm_attached and is_instance_valid(_warning_economy):
+		for emoji in CampaignRuntime.resources():
+			if _warning_economy.get_resource(emoji) < CampaignRuntime.low_water(emoji):
+				low.append(emoji)
+	_critical_supply_label.text = "Critically low: " + "  ".join(low)
+	_critical_supply_label.get_parent().visible = not low.is_empty()
 
 
 ## Resolve a route id (a plain string — Core's PlayerEventLog must never hold
@@ -930,9 +956,13 @@ func _ready() -> void:
 	_hint_toast_stack.alignment = BoxContainer.ALIGNMENT_END
 	_hint_toast_stack.add_theme_constant_override("separation", 6)
 	_hint_toast_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint_toast_stack.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_hint_toast_stack.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_hint_toast_stack.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_notification_column = VBoxContainer.new()
+	_notification_column.name = "NotificationColumn"
+	_notification_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notification_column.add_theme_constant_override("separation", 6)
+	_notification_column.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_notification_column.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_notification_column.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	# Mirrors RuntimeMount's ActFilament placement exactly (same formula, two
 	# call sites — RuntimeMount doesn't exist yet when PlayerShell._ready
 	# runs, so this can't just read the banner's rect) so the stack's bottom
@@ -943,15 +973,28 @@ func _ready() -> void:
 	# Right-aligned to the same 20px margin the banner uses, and the same width
 	# — the banner IS a toast now (UIStyleFactory.create_toast_style), so the
 	# column reads as one stack of cards rather than two shapes side by side.
-	_hint_toast_stack.offset_right = -20
-	_hint_toast_stack.offset_left = -20 - ActFilament.BANNER_WIDTH
-	_hint_toast_stack.offset_bottom = act_filament_top - 16.0
+	_notification_column.offset_right = -20
+	_notification_column.offset_left = -20 - ActFilament.BANNER_WIDTH
+	_notification_column.offset_bottom = act_filament_top - 16.0
 	# Absolute z: OverlayLayer is 30, QERF chips sit at global 60, menus at
 	# ~41–48. Relative z=100 used to DRAW on top and still LOSE the pick to
 	# a later full-rect overlay. Global 140 + last-child raise is both.
-	_hint_toast_stack.z_as_relative = false
-	_hint_toast_stack.z_index = 140
-	overlay_layer.add_child(_hint_toast_stack)
+	_notification_column.z_as_relative = false
+	_notification_column.z_index = 140
+	overlay_layer.add_child(_notification_column)
+	_notification_column.add_child(_hint_toast_stack)
+
+	var warning := PanelContainer.new()
+	warning.name = "CriticalSupplyWarning"
+	warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	warning.add_theme_stylebox_override("panel", UIStyleFactory.create_toast_style(Color("#ff9966")))
+	warning.hide()
+	_critical_supply_label = Label.new()
+	_critical_supply_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_critical_supply_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_critical_supply_label.add_theme_font_size_override("font_size", 13)
+	warning.add_child(_critical_supply_label)
+	_notification_column.add_child(warning)
 	_hint_toast_stack.child_entered_tree.connect(func(_n): _sync_toast_stack_mouse())
 	_hint_toast_stack.child_exiting_tree.connect(func(_n): call_deferred("_sync_toast_stack_mouse"))
 	_raise_notification_column()
@@ -998,6 +1041,7 @@ func set_farm_attached(attached: bool) -> void:
 	# Shell overlays (escape_menu, controls_overlay) stay independent — they're
 	# children of overlay_manager and toggled by their own keys.
 	_farm_attached = attached
+	_refresh_critical_supply()
 
 	if farm_ui_container:
 		farm_ui_container.visible = attached
@@ -1107,6 +1151,7 @@ func clear_farm_ui() -> void:
 	if current_farm_ui and is_instance_valid(current_farm_ui):
 		current_farm_ui.queue_free()
 	current_farm_ui = null
+	_bind_critical_supply(null)
 	instrument_input = null
 	farm = null
 	if farm_ui_container:
@@ -1201,6 +1246,8 @@ func connect_to_quantum_input() -> void:
 
 	# Initial paint for the instrument's starting layer (signal only fires on change).
 	_paint_cursor_layer(local_instrument_input.cursor_layer)
+
+	_bind_critical_supply(farm_ui.farm.economy if farm_ui.farm else null)
 
 	# Connect quest_manager to economy (CRITICAL for quest completion!)
 	if quest_manager and farm_ui.farm and farm_ui.farm.economy:
