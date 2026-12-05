@@ -75,9 +75,16 @@ func _run() -> void:
 	for e in ["🍞", "👥", "⛰"]:
 		farm.economy.add_resource(e, 5000, "probe")
 	var strike := {}   # filled in place: lambdas capture locals by value
+	var at_write := {}   # keys path: p_north in the frame of the strike
 	var on_action := func(action: String, result: Dictionary):
 		if action == "measure" and bool(result.get("success", false)):
 			strike.merge(result, true)
+			# Frame 0 is the register in the frame of the write, not whatever the
+			# game evolved to by the time the keypress's settle frames have run.
+			var abm_now = get_root().get_node_or_null("/root/ActiveBiomeManager")
+			if abm_now != null and not at_write.has("p"):
+				at_write["p"] = _p_north(
+					farm.grid.get_biome(str(abm_now.get_active_biome())), int(strike.get("register_id", 0)))
 	inst.action_performed.connect(on_action)
 	seed(42)
 	for _f in range(10): await process_frame
@@ -93,7 +100,7 @@ func _run() -> void:
 		printerr("STRIKE_PROBE keys: no successful strike")
 		quit(1)
 		return
-	await _trace("keys", lookahead, farm.grid.get_biome(str(abm.get_active_biome())), strike, -1.0)
+	await _trace("keys", lookahead, farm.grid.get_biome(str(abm.get_active_biome())), strike, -1.0, -1.0, float(at_write.get("p", -1.0)))
 
 	# druid: the player's rotation — hat 0 (Druid), mode 1 (X: a Z spin leaves the
 	# populations alone), plot G, R (Spin +). Druid R is locked in Act 0, so the
@@ -187,7 +194,7 @@ func _run() -> void:
 
 
 ## Print the written register's p_north at frames 0..60 after the write.
-func _trace(path: String, lookahead: bool, biome, strike: Dictionary, expect: float, before: float = -1.0) -> void:
+func _trace(path: String, lookahead: bool, biome, strike: Dictionary, expect: float, before: float = -1.0, p0: float = -1.0) -> void:
 	var reg: int = int(strike.get("register_id", 0))
 	if expect < 0.0:
 		var north := str(biome.quantum_computer.register_map.axes[reg]["north"])
@@ -195,7 +202,7 @@ func _trace(path: String, lookahead: bool, biome, strike: Dictionary, expect: fl
 		var p_outcome := float(strike.get("probability", 0.5))
 		expect = 1.0 if outcome_north else 0.0
 		before = p_outcome if outcome_north else 1.0 - p_outcome
-	var trace: Array = [[0, _p_north(biome, reg)]]
+	var trace: Array = [[0, p0 if p0 >= 0.0 else _p_north(biome, reg)]]
 	for f in range(1, 61):
 		await process_frame
 		if f in [1, 2, 3, 5, 10, 20, 30, 45, 60]:
