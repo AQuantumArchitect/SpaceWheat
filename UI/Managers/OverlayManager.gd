@@ -562,6 +562,11 @@ func open_event_home(key: String, quest_id: int = -1) -> void:
 	# menu so its text rides with the player (wave 8 literalist lost the
 	# Arc instruction the moment X opened).
 	_raise_toast_column()
+	if k.begins_with("market:"):
+		var parts := k.split(":")
+		if parts.size() == 3 and parts[2].is_valid_int():
+			open_board_on_market_offer(parts[1].uri_decode(), int(parts[2]))
+		return
 	if k.begins_with("supply:"):
 		open_board_on_supply(k.substr(7))
 		return
@@ -676,6 +681,22 @@ func open_board_on_commitments(quest_id: int = -1, view: String = "active") -> v
 		toggle_overlay("quests")
 	if overlay.has_method("show_commitments_focused"):
 		overlay.show_commitments_focused(quest_id, view)
+
+
+func open_board_on_market_offer(biome: String, offer_id: int) -> void:
+	var board = overlays.get("quests")
+	var abm = get_node_or_null("/root/ActiveBiomeManager")
+	if board == null or abm == null:
+		return
+	if abm.get_active_biome() != biome:
+		if int(abm.get_slot_for_biome(biome)) < 0:
+			return
+		abm.set_active_biome(biome)
+		if abm.get_active_biome() != biome:
+			return
+	_pending_pair_scope = []
+	_ensure_open("quests")
+	board.show_market_offer_focused(offer_id)
 
 
 ## The supply door (toast route "supply:<emoji>", owner ruling 2026-10-29):

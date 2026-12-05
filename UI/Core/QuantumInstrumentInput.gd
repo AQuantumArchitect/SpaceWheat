@@ -747,16 +747,16 @@ func _handle_submenu_action(action_key: String) -> void:
 		# Wave 11 earnest: plant Q/E said "not available" while the real
 		# door was cost (🌱 + south). Name the cost. Do not plant for them.
 		var why := "not available"
+		var route := ""
 		if action_data.has("can_afford") and not bool(action_data.get("can_afford", true)):
 			var cost_s := str(action_data.get("cost_display", "")).strip_edges()
 			why = cost_s if cost_s != "" else "can't afford"
-			# Name where the short resource comes from (orchestrator earn4: "✗
-			# 💨/🔨 — −🌱×5" holding 1🌱, and nothing said sprouts are gathered
-			# in the forest). The campaign resources table is the one source.
-			var src := _short_resource_sources(action_data.get("cost", {}))
-			if src != "":
-				why += " — " + src
-		_toast_player("✗ %s — %s" % [str(action_data.get("label", action_key)), why])
+			var sources := _short_resource_sources(action_data.get("cost", {}))
+			var advice := str(sources.get("text", ""))
+			if advice != "":
+				why += " — " + advice
+			route = str(sources.get("route", ""))
+		_toast_player("✗ %s — %s" % [str(action_data.get("label", action_key)), why], route)
 		return  # Stay in submenu
 
 	var action = action_data.get("action", "")
@@ -836,15 +836,16 @@ func _execute_inject_icon(icon: Dictionary) -> void:
 		# Refusals speak — the picker closing silently after a failed inject
 		# read as "selection doesn't work" (marathon #9).
 		var why := str(result.get("message", result.get("error", "unknown reason")))
-		# Short of the word's south pole (13🪓 for 🪵/🪓, 13🌊 for 💧/🌊):
-		# name the trade that pays it, and keep the banner on it.
+		# Keep the banner on the missing south pole when it has a supply trade.
 		var south := str(icon.get("south", ""))
-		if south != "" and not CampaignRuntime.supply_trades(south).is_empty():
-			var sup := UIProgression.supply_refusal(south, EconomyConstants.ICON_INJECTION_SOUTH_COST, true)
-			if sup != "":
-				UIProgression.note_plant_south(south)
-				why += " · " + sup
-		_toast_player("✗ the icon would not take — %s" % why)
+		if (cost.has(south) and not CampaignRuntime.supply_trades(south).is_empty()
+				and not BaseSubmenu.check_affordability({south: cost[south]}, farm.economy)):
+			UIProgression.note_plant_south(south)
+		var sources := _short_resource_sources(cost)
+		var advice := str(sources.get("text", ""))
+		if advice != "":
+			why += " — " + advice
+		_toast_player("✗ the icon would not take — %s" % why, str(sources.get("route", "")))
 		_append_dispatch_ledger("inject_icon", false)
 		action_performed.emit("inject_icon", result)
 
@@ -2458,35 +2459,35 @@ func _has_focused_plot() -> bool:
 	return qid >= 0 and qid < biome.quantum_computer.register_map.num_qubits
 
 
-## "needs 5📜 — you hold 2" for an unaffordable action; "" when affordable.
-## "gather 🌱 in Starter Forest or Woodlot, or buy it at the Village market"
-## for each resource in `cost` the wallet cannot cover.
-func _short_resource_sources(cost) -> String:
+## Gathering sources come from the campaign table. Market advice comes
+## from the same live offer pool and payout wording as the Market tab.
+func _short_resource_sources(cost) -> Dictionary:
 	if not (cost is Dictionary) or cost.is_empty():
-		return ""
+		return {}
 	var econ = farm.get("economy") if farm else null
 	var parts := PackedStringArray()
+	var market_first: Array[String] = []
+	var also_gatherable: Array[String] = []
 	for e in cost:
 		if econ != null and BaseSubmenu.check_affordability({e: cost[e]}, econ):
 			continue
-		var info: Dictionary = CampaignRuntime.resource(str(e))
+		var emoji := str(e)
 		var lands := PackedStringArray()
-		for b in info.get("plots", []):
+		for b in CampaignRuntime.resource(emoji).get("plots", []):
 			lands.append(Guide.biome_label(str(b)))
-		var markets := PackedStringArray()
-		for tr in info.get("trades", []):
-			var tb := str(tr.get("biome", ""))
-			if tb != "" and not markets.has(Guide.biome_label(tb)):
-				markets.append(Guide.biome_label(tb))
-		var bits := PackedStringArray()
-		if not lands.is_empty():
-			bits.append("gather %s in %s" % [str(e), " or ".join(lands)])
-		if not markets.is_empty():
-			bits.append("buy it at the %s market" % " or ".join(markets))
-		if not bits.is_empty():
-			parts.append(", or ".join(bits))
-	return "; ".join(parts)
-
+		if lands.is_empty():
+			market_first.append(emoji)
+		else:
+			also_gatherable.append(emoji)
+			parts.append("gather %s in %s" % [emoji, " or ".join(lands)])
+	market_first.append_array(also_gatherable)
+	var shell := _resolve_player_shell()
+	var manager = shell.overlay_manager if shell else null
+	var board = manager.get_overlay("quests") if manager else null
+	var stall: Dictionary = board.shortfall_stall(market_first) if board else {}
+	if not stall.is_empty():
+		parts.append(str(stall["text"]))
+	return {"text": "; ".join(parts), "route": stall.get("route", "")}
 
 func _cost_shortfall_words(action_name: String) -> String:
 	var pf: Dictionary = ActionCostRuntime.preflight_action(farm, action_name)

@@ -771,6 +771,7 @@ func action_inject_icon_pair(biome_name: String, icon: Dictionary) -> Dictionary
 		return {
 			"success": false,
 			"error": "insufficient_funds",
+			"cost": gate.get("cost", {}),
 			"message": _cost_shortfall_message("Icon injection", gate.get("cost", {}))
 		}
 

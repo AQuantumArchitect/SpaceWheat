@@ -192,6 +192,52 @@ func show_supply_focused(emoji: String) -> void:
 	_render_all()
 
 
+## Return one verifiable deal for the refusal toast's single link.
+## Prefer a shortfall with no gathering source.
+func shortfall_stall(shortfalls: Array[String]) -> Dictionary:
+	if shortfalls.is_empty():
+		return {}
+	clear_pair_scope()
+	_sync_market_pool()
+	var here := _board_biome_name()
+	if here == "":
+		return {}
+	_requote_pool()
+	var rows := _market_rows()
+	for emoji in shortfalls:
+		for row in rows:
+			var offer: Dictionary = row["data"]
+			var payout := _offer_reward_text(offer, emoji)
+			if payout == "" or not offer.has("id") or _is_held_offer(offer["id"]):
+				continue
+			var give: Dictionary = offer.get("give", {})
+			if give.is_empty():
+				give = {str(offer.get("resource", "")): int(offer.get("quantity", 0))}
+			return {
+				"text": "%s market · %s %s for %s" % [
+					Guide.biome_label(here), str(offer.get("faction", "")), payout, _cost_words(give)],
+				"route": "market:%s:%d" % [here.uri_encode(), int(offer["id"])],
+			}
+	return {}
+
+
+func show_market_offer_focused(offer_id: int) -> void:
+	clear_pair_scope()
+	_sync_market_pool()
+	if frame_id != FRAME_MARKET:
+		set_frame(FRAME_MARKET)
+	var rows := _market_rows()
+	for i in range(rows.size()):
+		if rows[i]["data"].get("id") == offer_id and not _is_held_offer(offer_id):
+			_select(i)
+			return
+	# The stall can disappear between the refusal and the tap.
+	_reset_item_cursor()
+	_pick_cleared = true
+	_render_all()
+	_toast_feedback("• that stall is no longer on this market")
+
+
 ## The HUD door: land on Commitments (U) for a held quest (or History when
 ## view == "history"). C and the contract chip open the fill tab, not Market.
 ## Navigation ONLY — the claim stays a deliberate click on the board, so
@@ -382,6 +428,11 @@ func _on_activated() -> void:
 	var lattice = _market_lattice()
 	if lattice != null and lattice.has_method("sync_channels"):
 		lattice.sync_channels()
+	_sync_market_pool()
+	_render_all()
+
+
+func _sync_market_pool() -> void:
 	_ensure_biome()
 	var here := _board_biome_name()
 	if _offer_pool.is_empty() or here != _pool_biome or _signature_stamp() != _pool_signature:
@@ -391,7 +442,6 @@ func _on_activated() -> void:
 		# Trades come and go with the live quest (🔨 🪓 🌊 🪔 stand
 		# only while asked for) — re-sync them on every open.
 		_sync_supply_offers()
-	_render_all()
 
 # =============================================================================
 # MOUSE PARITY — every keyboard verb has a click twin (EscapeMenu pattern).
@@ -1317,8 +1367,10 @@ func _build_market_body() -> void:
 
 ## What the contract PAYS, in player language. Icon contracts teach a word;
 ## resource contracts pay their pre-rolled bundle (top entries, biggest first).
-func _offer_reward_text(offer: Dictionary) -> String:
+func _offer_reward_text(offer: Dictionary, wanted: String = "") -> String:
 	if _is_channel_offer(offer):
+		if wanted != "":
+			return ""
 		var north := str(offer.get("north", ""))
 		var flow := "sells phase for heat"
 		if str(offer.get("direction", "")) == "import":
@@ -1330,8 +1382,11 @@ func _offer_reward_text(offer: Dictionary) -> String:
 	var icon_n := str(offer.get("reward_icon_north", offer.get("reward_north", "")))
 	var icon_s := str(offer.get("reward_icon_south", offer.get("reward_south", "")))
 	if icon_n != "" and icon_s != "":
-		return "teaches %s%s" % [icon_n, icon_s]
+		return "" if wanted != "" else "teaches %s%s" % [icon_n, icon_s]
 	var rewards = offer.get("reward_resources", {})
+	if wanted != "":
+		var amount := int(round(float(rewards.get(wanted, 0)))) if rewards is Dictionary else 0
+		return "pays " + _reward_amount_words(wanted, amount) if amount > 0 else ""
 	if rewards is Dictionary and not rewards.is_empty():
 		var entries: Array = []
 		for emoji in rewards:
@@ -1339,7 +1394,7 @@ func _offer_reward_text(offer: Dictionary) -> String:
 		entries.sort_custom(func(a, b): return a.amount > b.amount)
 		var parts: PackedStringArray = []
 		for e in entries.slice(0, 3):
-			parts.append("%s×%d" % [e.emoji, int(round(e.amount))])
+			parts.append(_reward_amount_words(e.emoji, int(round(e.amount))))
 		if entries.size() > 3:
 			parts.append("…")
 		var text := "pays " + " ".join(parts)
@@ -1351,6 +1406,10 @@ func _offer_reward_text(offer: Dictionary) -> String:
 			text += "  ⭐+%d%%" % int(round(rep * 100.0))
 		return text
 	return "pays ?"
+
+
+static func _reward_amount_words(emoji: String, amount: int) -> String:
+	return "%s×%d" % [emoji, amount]
 
 
 ## ▲/▼ when the live ask moved on the last heartbeat (live offers only).
@@ -2331,7 +2390,8 @@ func set_pair_scope(name_a: String, name_b: String) -> void:
 		_render_all()
 
 func clear_pair_scope() -> void:
-	if _pair_a_name == "" and _pair_b_name == "" and _nb_name == "":
+	# Ordinary neighborhood rows keep their IDs when the board opens.
+	if _pair_a_name == "" and _pair_b_name == "":
 		return
 	_pair_a_name = ""
 	_pair_b_name = ""
@@ -2893,6 +2953,10 @@ func _ensure_biome() -> void:
 # VERB DISPATCHERS
 # =============================================================================
 
+func _is_held_offer(offer_id) -> bool:
+	return quest_manager != null and "active_quests" in quest_manager and quest_manager.active_quests.has(offer_id)
+
+
 func _accept_selected() -> void:
 	var offer: Dictionary = _get_selected_offer()
 	if offer.is_empty():
@@ -2906,7 +2970,7 @@ func _accept_selected() -> void:
 		# The lattice can re-propose a contract the player already holds —
 		# name that case honestly instead of blaming the cost.
 		var offer_id = offer.get("id", -1)
-		if "active_quests" in quest_manager and quest_manager.active_quests.has(offer_id):
+		if _is_held_offer(offer_id):
 			_toast_feedback("• already accepted — it's on Commitments [U]")
 			return
 		if _held_count() >= HANDS_MAX and not _is_supply(offer):
