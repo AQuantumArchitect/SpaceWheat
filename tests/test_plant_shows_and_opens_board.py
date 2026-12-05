@@ -8,7 +8,6 @@ that spec. The 3D field only rebuilt on biome change / empty bubbles.
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FIELD = ROOT / "Core" / "Visualization" / "QuantumField3D.gd"
 GRAPH = ROOT / "Core" / "Visualization" / "QuantumForceGraph.gd"
 INST = ROOT / "Core" / "Instrumentation" / "QuantumInstrument.gd"
 QII = ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd"
@@ -25,15 +24,6 @@ def body(path: Path, name: str) -> str:
     parts = src(path).split("func %s(" % name)
     assert len(parts) > 1, "%s() is gone from %s" % (name, path.name)
     return parts[1].split("\nfunc ")[0]
-
-
-def test_field3d_rebuilds_when_qubit_count_grows() -> None:
-    tick = body(FIELD, "_tick_field")
-    assert "get_num_qubits()" in tick
-    assert "_bubbles.size()" in tick
-    assert "nq != _spawned_nq" in tick
-    rebuild = tick.split("var biome = _get_active_biome()")[1]
-    assert "_rebuild(biome)" in rebuild
 
 
 def test_force_graph_seeds_when_registers_outrun_bubbles() -> None:

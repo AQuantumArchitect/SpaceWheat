@@ -17,8 +17,7 @@ def test_single_node_moves_pivot_not_local_layout():
     s = _src()
     assert "func _set_orbit_anchor(" in s
     rebuild = s.split("func _rebuild(")[1].split("\nfunc ")[0]
-    assert "_set_orbit_anchor(anchor)" in rebuild
-    assert "centroid if n == 1" in rebuild
+    assert "_set_orbit_anchor(centroid if count == 1 else Vector3.ZERO)" in rebuild
     assert "raw[i] - centroid" in rebuild
 
 
