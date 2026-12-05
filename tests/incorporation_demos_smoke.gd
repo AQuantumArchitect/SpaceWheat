@@ -130,7 +130,10 @@ func _seed_ripe(berry: BerryPhaseRegister, register_id: int) -> void:
 
 
 func _find_toast(shell, axis: Dictionary) -> HintToast:
-	for toast in shell.get_node("OverlayLayer/HintToastStack").get_children():
+	var stack: Node = shell.find_child("HintToastStack", true, false)
+	if stack == null:
+		return null
+	for toast in stack.get_children():
 		if toast is HintToast and toast._raw_bbcode.contains(str(axis["north"])) \
 				and toast._raw_bbcode.contains(str(axis["south"])):
 			return toast
