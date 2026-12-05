@@ -44,15 +44,26 @@ def test_mass_explore_spends_the_sum_of_fresh_plot_quotes(explore_rows):
     assert row["spent"] == sum(chip["cost"]["🍞"] for chip in row["chips"])
 
 
-@pytest.mark.parametrize("phase", ["heal", "attend"])
-def test_held_fogged_plot_shows_no_cost_and_spends_no_bread(explore_rows, phase):
-    row = explore_rows[phase]
+def test_shift_f_on_held_fogged_plot_heals_for_free(explore_rows):
+    # Shift+F on Ace is mass explore, so the quote that matters is explore's.
+    row = explore_rows["heal"]
     assert row["revealed"]
+    assert row["healed"]
+    assert row["spent"] == 0
+    assert row["explore_quote"] == {}
+
+
+def test_plain_f_chip_on_held_fogged_plot_is_honest_fast_forward(explore_rows):
+    # Plain F there is Fast-Fwd, which honestly quotes 1 bread (#207).
+    chip = explore_rows["heal"]["chip"]
+    assert chip["action"] == "fast_forward"
+    assert chip["cost"] == {"🍞": 1}
+
+
+def test_attend_on_dark_held_plot_shows_no_cost_and_spends_no_bread(explore_rows):
+    row = explore_rows["attend"]
+    assert row["revealed"]
+    assert row["relit"]
     assert row["spent"] == 0
     assert row["chip"]["cost"] == {}
-    if phase == "heal":
-        assert row["healed"]
-        assert row["explore_quote"] == {}
-    else:
-        assert row["relit"]
-        assert row["chip"]["action"] == "explore"
+    assert row["chip"]["action"] == "explore"
