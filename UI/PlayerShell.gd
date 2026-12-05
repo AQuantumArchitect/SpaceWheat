@@ -24,6 +24,7 @@ const UIProgression = preload("res://UI/Core/UIProgression.gd")
 
 var current_farm_ui = null  # FarmUI instance (from scene)
 var overlay_manager = null
+var touch_back_button: Button = null  # touch-only Back/Farm (#155)
 var quest_manager: QuestManager = null
 var farm: Node = null
 var farm_ui_container: Control = null
@@ -645,17 +646,62 @@ func _top_overlay_owns_f() -> bool:
 ## Relabel the F chip: "🌾 Farm" when the next F lands on the farm, "Back"
 ## while more surfaces sit between here and the farm.
 func _refresh_flatten_label() -> void:
+	_refresh_touch_back_button()
 	var apr = action_bar_manager.get_action_row() if action_bar_manager else null
 	if apr == null or not apr.has_method("set_flatten_mode"):
 		return
 	apr.set_flatten_mode(_flatten_mode())
 
 
+## Touch only: a persistent, finger-sized Back / "🌾 Farm" button that works even
+## when the top overlay owns F (#155). Hidden on the farm and with a keyboard.
+func _build_touch_back_button() -> void:
+	if not RuntimeEnv.is_touch():
+		return
+	touch_back_button = Button.new()
+	touch_back_button.name = "TouchBackButton"
+	touch_back_button.focus_mode = Control.FOCUS_NONE
+	touch_back_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	touch_back_button.z_index = 100
+	touch_back_button.custom_minimum_size = Vector2(160, 64)
+	touch_back_button.add_theme_font_size_override("font_size", 24)
+	touch_back_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	touch_back_button.offset_left = 12
+	touch_back_button.offset_top = 12
+	touch_back_button.offset_right = 172
+	touch_back_button.offset_bottom = 76
+	touch_back_button.pressed.connect(_on_touch_back_pressed)
+	touch_back_button.visible = false
+	add_child(touch_back_button)
+
+
+## One level per tap, through the same close path as F flatten.
+func _on_touch_back_pressed() -> void:
+	if _any_menu_open() and overlay_manager != null:
+		overlay_manager.close_overlay()
+
+
+func _refresh_touch_back_button() -> void:
+	if touch_back_button == null:
+		return
+	var mode := _touch_back_mode()
+	touch_back_button.visible = mode != 0
+	touch_back_button.text = "🌾 Farm" if mode == 1 else "↩ Back"
+
+
 ## 0 = F is not flattening (farm on top, or the overlay owns F); 1 = one open
 ## surface (F returns to the farm); 2 = nested surfaces (F steps back).
 ## FarmView is overlay_stack index 0, so open surfaces = size() - 1.
 func _flatten_mode() -> int:
-	if not _any_menu_open() or _top_overlay_owns_f():
+	if _top_overlay_owns_f():
+		return 0
+	return _touch_back_mode()
+
+
+## Like _flatten_mode() but ignores overlay F verbs: the touch button always
+## closes one level. 0 = farm on top, 1 = last surface, 2 = nested.
+func _touch_back_mode() -> int:
+	if not _any_menu_open():
 		return 0
 	return 1 if overlay_stack.size() - 1 == 1 else 2
 
@@ -896,6 +942,7 @@ func _ready() -> void:
 	# emits biome_confirmed and FarmView routes it to the same confirm+repoint
 	# tail as keyboard TYUIOP — the biome tab bar died 2026-08-24.)
 	_verbose.info("ui", "✅", "Action bars created")
+	_build_touch_back_button()
 	# ═══════════════════════════════════════════════════════════════
 
 	# Create overlay manager and add to overlay layer
