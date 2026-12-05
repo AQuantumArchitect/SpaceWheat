@@ -1,4 +1,4 @@
-"""Issue #83/#84: the Starter Forest teaches single explore, then orbit, then Mass Strike and Mass Gather."""
+"""Issue #83/#84: the Starter Forest teaches single attend, then orbit, then Mass Strike and Mass Gather."""
 import json
 from pathlib import Path
 
@@ -27,9 +27,9 @@ def test_wayfinding_asks_in_order_and_keeps_its_slot():
     assert "Shift+R" in st["body"] and "Shift+Q" in st["body"] and "Shift+F" not in st["body"]
 
 
-def test_walk_runs_single_explore_then_orbit_then_mass_strike_then_gather():
+def test_walk_runs_single_attend_then_orbit_then_mass_strike_then_gather():
     w = json.loads(src("Core/Campaign/campaign.json"))["guide"]["walks"]["lesson:wayfinding"]
-    assert w.index("explore_each") < w.index("orbit") < w.index("mass_strike") < w.index("mass_gather")
+    assert w.index("attend_each") < w.index("orbit") < w.index("mass_strike") < w.index("mass_gather")
     assert "survey" not in w
 
 
@@ -38,7 +38,7 @@ def test_orbit_and_mass_verbs_are_recorded():
     qii = src("UI/Core/QuantumInstrumentInput.gd")
     batch = qii.split("func _run_shift_batch(")[1].split("\nfunc ")[0]
     assert "batch_strike" in batch and "batch_gather" in batch
-    assert "batch_explore" not in qii
+    assert "batch_attend" not in qii
 
 
 def test_mass_strike_darkens_and_music_is_not_wired_to_it():

@@ -40,6 +40,10 @@ func setup(action_bar_mgr, stack_mgr, overlay_mgr = null) -> void:
 	overlay_stack = stack_mgr
 	if overlay_stack and overlay_stack.has_signal("stack_changed"):
 		InstrumentLocator._safe_connect(overlay_stack.stack_changed, refresh)
+	var biome_manager = get_node_or_null("/root/ActiveBiomeManager")
+	if biome_manager:
+		InstrumentLocator._safe_connect(biome_manager.active_biome_changed,
+				_refresh_clock_speed.unbind(2))
 
 	_connect_toolbar_inputs()
 	if overlay_mgr:
@@ -70,7 +74,11 @@ func reset() -> void:
 			if tool_row and tool_row.has_signal("frame_selected"):
 				InstrumentLocator._safe_disconnect(tool_row.frame_selected,
 						Callable(quantum_input, "_select_frame_hat"))
+		if quantum_input.has_signal("runtime_timescale_persisted"):
+			InstrumentLocator._safe_disconnect(quantum_input.runtime_timescale_persisted,
+					_refresh_clock_speed)
 	quantum_input = null
+	_refresh_clock_speed()
 	current_farm_ui = null
 	current_frame = ToolConfig.get_current_frame()
 	current_submenu_name = ""
@@ -92,6 +100,9 @@ func bind_quantum_input(instrument_input) -> void:
 
 	quantum_input = instrument_input
 	current_frame = _resolve_current_frame()
+	if quantum_input.has_signal("runtime_timescale_persisted"):
+		InstrumentLocator._safe_connect(quantum_input.runtime_timescale_persisted,
+				_refresh_clock_speed)
 
 	for pair in [
 		["frame_changed", _on_frame_changed],
@@ -171,7 +182,19 @@ func bind_farm_ui(farm_ui: Control) -> void:
 	refresh()
 
 
+func _refresh_clock_speed() -> void:
+	if not action_bar_manager:
+		return
+	var clock_row = action_bar_manager.get_clock_row()
+	if clock_row:
+		var stride = null
+		if quantum_input and quantum_input.has_method("get_target_observation_stride"):
+			stride = quantum_input.get_target_observation_stride()
+		clock_row.set_observation_stride(stride)
+
+
 func refresh() -> void:
+	_refresh_clock_speed()
 	if not action_bar_manager:
 		return
 
@@ -324,9 +347,9 @@ func _build_action_projection() -> Dictionary:
 func _build_frame_actions(frame_name: String) -> Dictionary:
 	var actions: Dictionary = {}
 	# Chip text runs through the SAME resolver as dispatch (QII._perform_action)
-	# so a contextual chip (e.g. Ace F = Explore on an unexplored plot) never
+	# so a contextual chip (e.g. Ace F = Attend on an unattended plot) never
 	# shows a verb its key wouldn't fire.
-	var chip_ctx = quantum_input.build_chip_context() if quantum_input and quantum_input.has_method("build_chip_context") else null
+	var chip_ctx = _build_chip_context()
 	var confirm_pending: bool = quantum_input != null and quantum_input.has_method("has_pending_confirm") and quantum_input.has_pending_confirm()
 	for action_key in ACTION_KEYS:
 		if action_key == "F" and confirm_pending:
@@ -346,14 +369,11 @@ func _build_frame_actions(frame_name: String) -> Dictionary:
 				"emoji": "⚠",
 				"disabled": false,
 				"destructive": true,
-			})
+			}, chip_ctx)
 			continue
 		var action_info = ToolConfig.get_action(frame_name, action_key)
 		if chip_ctx != null:
 			action_info = ChipResolverRegistry.resolve(action_info, chip_ctx)
-			# Price on the chip: every verb advertises what it would charge
-			# (playtest 6: "all the actions need to display their costs").
-			action_info = ChipResolverRegistry.annotate_cost(action_info, chip_ctx)
 		# Honest chips for the E/F side-effect peek (PlayerShell._input): in
 		# frames with no E/F verb the keys STILL pause/resume the sim, so a
 		# dash chip is a lie ("[F] - but F resumes play" — fleet playtest).
@@ -371,18 +391,19 @@ func _build_frame_actions(frame_name: String) -> Dictionary:
 			action_info.disabled = true
 			if not str(action_info.get("label", "")).begins_with("🔒"):
 				action_info.label = "🔒 " + str(action_info.get("label", ""))
-		actions[action_key] = _project_action_info(action_info)
+		actions[action_key] = _project_action_info(action_info, chip_ctx)
 
 	if frame_name == ToolConfig.FRAME_ACE and ToolConfig.get_frame_mode_name(frame_name) == "probe":
 		_apply_probe_preview(actions)
 		_apply_tap_preview_highlight(actions)
 
-	_apply_runtime_state(actions)
+	_apply_runtime_state(actions, chip_ctx)
 	return actions
 
 
 func _build_submenu_actions() -> Dictionary:
 	var actions: Dictionary = {}
+	var chip_ctx = _build_chip_context()
 	var submenu_disabled = current_submenu_actions.get("_disabled", false)
 	var submenu_availability = current_submenu_actions.get("_availability", {})
 
@@ -399,28 +420,36 @@ func _build_submenu_actions() -> Dictionary:
 			# that same F branch decides page-vs-close purely from
 			# is_in_submenu()/max_pages, not from this action name.
 			action_info = {"action": "close_submenu", "label": "✕ Close", "emoji": ""}
-		var projected = _project_action_info(action_info)
+		var projected = _project_action_info(action_info, chip_ctx)
 		var action_name = str(projected.get("action", ""))
 		var available = submenu_availability.get(action_key, true)
 		projected.disabled = bool(projected.get("disabled", false)) or submenu_disabled or action_name == "" or not available
 		actions[action_key] = projected
 
-	_apply_runtime_state(actions)
+	_apply_runtime_state(actions, chip_ctx)
 	return actions
 
 
 func _build_overlay_actions(overlay: Control) -> Dictionary:
 	var actions: Dictionary = {}
+	var chip_ctx = _build_chip_context()
 	for action_key in ACTION_KEYS:
 		var info = overlay.get_action_info(action_key)
 		if not (info is Dictionary):
 			info = {}
-		actions[action_key] = _project_action_info(info)
+		actions[action_key] = _project_action_info(info, chip_ctx)
 		actions[action_key].available = not bool(actions[action_key].get("disabled", false))
 	return actions
 
 
-func _project_action_info(action_info: Dictionary) -> Dictionary:
+func _build_chip_context() -> ChipContext:
+	if quantum_input and quantum_input.has_method("build_chip_context"):
+		return quantum_input.build_chip_context()
+	return ChipContext.new(null, -1, false, _get_farm())
+
+
+func _project_action_info(action_info: Dictionary, chip_ctx: ChipContext) -> Dictionary:
+	action_info = ChipResolverRegistry.annotate_cost(action_info, chip_ctx)
 	return {
 		"action": str(action_info.get("action", "")),
 		"label": str(action_info.get("label", "-")),
@@ -458,17 +487,14 @@ const CLOSED_BLOCKED_ACTIONS := [
 ]
 
 
-## Openness is a place: the regime of the ground the verbs would act on — the
-## selected plot's biome, else the active biome, else the world switch.
-func _ground_is_open() -> bool:
+## Use the dispatch target's regime, falling back to the active biome and world.
+func _ground_is_open(chip_ctx: ChipContext) -> bool:
 	var farm = _get_farm()
 	var biome = null
 	if farm and farm.grid:
-		var plot_grid = _get_plot_grid()
-		if plot_grid and plot_grid.has_method("get_selected_plots"):
-			var selected = plot_grid.get_selected_plots()
-			if not selected.is_empty():
-				biome = farm.grid.get_biome_for_plot(selected[0])
+		var pos: Vector2i = chip_ctx.cost_target.get("target_position", GridSentinel.INVALID_POSITION)
+		if pos != GridSentinel.INVALID_POSITION:
+			biome = farm.grid.get_biome_for_plot(pos)
 		if biome == null:
 			var abm = get_node_or_null("/root/ActiveBiomeManager")
 			if abm and abm.has_method("get_active_biome"):
@@ -479,13 +505,9 @@ func _ground_is_open() -> bool:
 	return BalanceConfig.dissipative_enabled()
 
 
-func _apply_runtime_state(actions: Dictionary) -> void:
+func _apply_runtime_state(actions: Dictionary, chip_ctx: ChipContext) -> void:
 	var runtime_availability = _resolve_runtime_availability()
-	# Open country (QuantumComputer.is_open_here — the jolt's own gate) runs the
-	# open verbs even in a closed game: keeper sitting 14 never pressed a
-	# working Spark jolt in Gilded Rot because the chip wore the DLC 🔒.
-	# (main's _ground_is_open reads the selected plot's biome first.)
-	var closed_mode := not _ground_is_open()
+	var closed_mode := not _ground_is_open(chip_ctx)
 	for action_key in ACTION_KEYS:
 		if not actions.has(action_key):
 			continue
@@ -494,7 +516,6 @@ func _apply_runtime_state(actions: Dictionary) -> void:
 		if closed_mode and str(action_info.get("action", "")) in CLOSED_BLOCKED_ACTIONS:
 			action_info.disabled = true
 			action_info.available = false
-			action_info.cost = {}
 			action_info.dlc_locked = true
 			if not str(action_info.get("label", "")).begins_with("🔒"):
 				action_info.label = "🔒 " + str(action_info.get("label", ""))
@@ -502,7 +523,6 @@ func _apply_runtime_state(actions: Dictionary) -> void:
 			continue
 		if bool(action_info.get("disabled", false)):
 			action_info.available = false
-			action_info.cost = {}
 			continue
 
 		if action_key == "F":
@@ -513,11 +533,6 @@ func _apply_runtime_state(actions: Dictionary) -> void:
 			action_info.disabled = f_action_name == ""
 		else:
 			action_info.available = runtime_availability.get(action_key, false)
-		# Only derive a cost here when the producer didn't already supply one — don't
-		# re-derive from data the projection has reshaped (the source of the inject_icon
-		# String/Dictionary confusion). Single cost authority: producer prices, we keep.
-		if (action_info.get("cost", {}) as Dictionary).is_empty():
-			action_info.cost = _get_cost_for_action(action_info)
 		actions[action_key] = action_info
 
 
@@ -555,9 +570,9 @@ func _apply_probe_preview(actions: Dictionary) -> void:
 		return
 
 	# R = Strike: preview the live odds you're about to collapse (top QC probability).
-	var explore_preview = ProbeActions.get_explore_preview(farm.terminal_pool, biome)
-	if explore_preview.can_explore and not explore_preview.top_probabilities.is_empty() and actions.has("R"):
-		var top = explore_preview.top_probabilities[0]
+	var attend_preview = ProbeActions.get_attend_preview(farm.terminal_pool, biome)
+	if attend_preview.can_attend and not attend_preview.top_probabilities.is_empty() and actions.has("R"):
+		var top = attend_preview.top_probabilities[0]
 		actions["R"].label = "Strike (%s %.0f%%)" % [top.get("emoji", "?"), top.get("probability", 0.0) * 100.0]
 
 	# Q = Extract: preview the collapsed outcome that's ready to cash out.
@@ -578,7 +593,7 @@ func _apply_probe_preview(actions: Dictionary) -> void:
 ## plot (predict_tap_verb_for_focus, same cursor handle_bubble_tap itself acts
 ## on) is right regardless of whether anything is multi-selected.
 ## predict_tap_verb is the one place the verb logic lives — a resolver-swapped
-## key (F showing Fast-Fwd instead of Explore) correctly gets no highlight,
+## key (F showing Fast-Fwd instead of Attend) correctly gets no highlight,
 ## since its chip no longer IS that verb.
 func _apply_tap_preview_highlight(actions: Dictionary) -> void:
 	if not quantum_input or not quantum_input.has_method("predict_tap_verb_for_focus"):
@@ -588,139 +603,6 @@ func _apply_tap_preview_highlight(actions: Dictionary) -> void:
 		var info: Dictionary = actions[key]
 		if str(info.get("action", "")) == predicted_verb and not bool(info.get("disabled", false)):
 			info.would_fire = true
-
-
-func _get_cost_for_action(action_info: Dictionary) -> Dictionary:
-	var action_name = str(action_info.get("action", ""))
-	if action_name == "":
-		return {}
-
-	var shift_action = str(action_info.get("shift_action", ""))
-	if shift_action != "":
-		return _get_cost_for_action_name(shift_action, action_info)
-	return _get_cost_for_action_name(action_name, action_info)
-
-
-func _get_cost_for_action_name(action_name: String, action_info: Dictionary) -> Dictionary:
-	match action_name:
-		"inject_icon":
-			# The per-icon south-pole cost (4×south) only resolves once an icon is selected in
-			# the injection submenu (which prices each option, preserved through projection).
-			# But the FLAT base cost (sprouts) is known WITHOUT a selection — surface it at the
-			# frame level so the player can SEE that inserting vocab costs resources instead of
-			# a blank chip. Pass no context → the economy returns the base injection cost
-			# (get_icon_injection_cost("") = {🌱:N}); the full per-icon cost still shows in the
-			# submenu. Empty south avoids the old "icon"-field String/Dictionary confusion.
-			return _get_runtime_action_cost("inject_icon")
-		"drain", "pump":
-			var pair = _resolve_selected_axis_pair()
-			if pair.is_empty():
-				return {}
-			var normalized = "lindblad_drain" if action_name == "drain" else "lindblad_pump"
-			var ctx = {
-				"north_emoji": str(pair.get("north", "")),
-				"south_emoji": str(pair.get("south", ""))
-			}
-			# Live surprisal preview: the chip shows what the charge will BE,
-			# not the flat fallback (drive_units = max(1, round(−kT·log p))).
-			var units = _live_drive_units(1 if action_name == "drain" else 0)
-			if units > 0:
-				ctx["drive_units"] = units
-			return _get_runtime_action_cost(normalized, ctx)
-		"spark_north", "spark_south", "plant":
-			var spark_pair = _resolve_selected_axis_pair()
-			if spark_pair.is_empty():
-				return {}
-			var spark_ctx = {
-				"north_emoji": str(spark_pair.get("north", "")),
-				"south_emoji": str(spark_pair.get("south", ""))
-			}
-			var spark_units = _live_drive_units(1 if action_name == "spark_south" else 0)
-			if spark_units > 0:
-				spark_ctx["drive_units"] = spark_units
-			return _get_runtime_action_cost(action_name, spark_ctx)
-		_:
-			return _get_runtime_action_cost(action_name)
-
-
-func _live_drive_units(pole: int) -> int:
-	# Surprisal units for driving the selected plot's pole (0 = north, 1 = south):
-	# max(1, round(−kT·log p_pole)) at the biome's live temperature. Mirrors the
-	# charge-time computation in QuantumInstrument/LindbladHandler so the chip
-	# preview and the actual spend never disagree.
-	var farm = _get_farm()
-	if not farm or not farm.grid:
-		return 0
-	var plot_grid = _get_plot_grid()
-	var selected: Array = []
-	if plot_grid and plot_grid.has_method("get_selected_plots"):
-		selected = plot_grid.get_selected_plots()
-	if selected.is_empty():
-		return 0
-	var pos: Vector2i = selected[0]
-	var biome = farm.grid.get_biome_for_plot(pos)
-	if not biome or not biome.quantum_computer:
-		return 0
-	var plot = farm.grid.get_plot(pos)
-	if not plot or not plot.is_active():
-		return 0
-	var emoji = str(plot.north_emoji if pole == 0 else plot.south_emoji)
-	if emoji == "" or not biome.quantum_computer.has(emoji):
-		return 0
-	var kT = EnergyPricing.biome_temperature(biome, farm)
-	var p_target = clampf(float(biome.quantum_computer.get_population(emoji)), 0.0, 1.0)
-	return EnergyPricing.drive_units(p_target, kT)
-
-
-func _get_runtime_action_cost(action_name: String, context: Dictionary = {}) -> Dictionary:
-	var instrument = quantum_input._instrument if quantum_input and "_instrument" in quantum_input else null
-	if instrument and instrument.has_method("get_action_cost"):
-		return instrument.get_action_cost(action_name, context)
-	var farm = _get_farm()
-	return ActionCostRuntime.get_action_cost(farm, action_name, context)
-
-
-func _resolve_selected_axis_pair() -> Dictionary:
-	var farm = _get_farm()
-	var plot_grid = _get_plot_grid()
-	if not farm:
-		return {}
-
-	var selected: Array = []
-	if plot_grid and plot_grid.has_method("get_selected_plots"):
-		selected = plot_grid.get_selected_plots()
-
-	var pos := GridSentinel.INVALID_POSITION
-	if selected.is_empty():
-		if quantum_input and quantum_input.has_method("get_current_selection") and farm.has_method("get_biome_row"):
-			var selection = quantum_input.get_current_selection()
-			var plot_idx = int(selection.get("plot_idx", -1))
-			var biome_name = str(selection.get("biome", ""))
-			if plot_idx >= 0:
-				pos = Vector2i(plot_idx, farm.get_biome_row(biome_name))
-	else:
-		pos = selected[0]
-
-	if pos.x < 0 or not farm.grid:
-		return {}
-
-	var plot = farm.grid.get_plot(pos)
-	if plot and plot.is_active():
-		var north = str(plot.north_emoji if plot.north_emoji else "")
-		if north == "":
-			return {}
-		var south = str(plot.south_emoji if plot.south_emoji else "")
-		if south == "":
-			var biome = farm.grid.get_biome_for_plot(pos)
-			if biome and biome.viz_cache and biome.viz_cache.has_metadata():
-				var q = biome.viz_cache.get_qubit(north)
-				if q >= 0:
-					var axis = biome.viz_cache.get_axis(q)
-					if axis is Dictionary:
-						south = str(axis.get("south", ""))
-		return {"north": north, "south": south}
-
-	return {}
 
 
 func _get_farm():

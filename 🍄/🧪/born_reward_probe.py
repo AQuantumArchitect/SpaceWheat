@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """PT6 laws: the die is honest, the price is visible, extract pops home.
 
-  A. CHIP COSTS — with a plot focused, the Ace bar shows Explore/Strike with
+  A. CHIP COSTS — with a plot focused, the Ace bar shows Attend/Strike with
      numeric cost labels (playtest 6: "all the actions need to display costs").
-  B. EXTRACT → UNEXPLORED — F/R/Q on a plot ends with the bubble hidden and
-     the plot absent from farm.revealed_plots; F re-explores and re-reveals.
-  C. BORN HONESTY — repeated explore→measure→pop cycles on TheDemos register 0
+  B. EXTRACT → UNATTENDED — F/R/Q on a plot ends with the bubble hidden and
+     the plot absent from farm.revealed_plots; F re-attends and re-reveals.
+  C. BORN HONESTY — repeated attend→measure→pop cycles on TheDemos register 0
      produce BOTH poles (the frozen-seed bug collapsed the same pole forever),
      and at least one pop pays more than the +1 floor.
 """
@@ -46,12 +46,12 @@ def main():
                  for x in bar.get("lines", [])]
         print("action bar:", texts)
         joined = " | ".join(texts)
-        if "Explore" not in joined:
-            fails.append("Ace F chip does not read Explore on unexplored plot: %s" % joined)
+        if "Attend" not in joined:
+            fails.append("Ace F chip does not read Attend on unattended plot: %s" % joined)
         if not any(tx.strip().isdigit() for tx in texts):
             fails.append("no whole-number cost label on the action bar: %s" % joined)
 
-        # ---- LAW B: extract pops the bubble back to unexplored ------------
+        # ---- LAW B: extract pops the bubble back to unattended ------------
         def demos_bubble():
             bs = t("bubble_state")
             for b in bs.get("bubbles", []):
@@ -60,11 +60,11 @@ def main():
                     return b
             return {}
 
-        press("f", settle=10)   # explore (bind)
+        press("f", settle=10)   # attend (bind)
         b1 = demos_bubble()
         pos = b1.get("pos", [-1, -1])
         if not b1.get("visible", False) or pos not in b1.get("_revealed_set", []):
-            fails.append("explored plot not visible/revealed: %s" % json.dumps(b1)[:200])
+            fails.append("attended plot not visible/revealed: %s" % json.dumps(b1)[:200])
         press("r", settle=10)   # strike (measure)
         press("q", settle=12)   # extract (pop)
         b2 = demos_bubble()
@@ -72,10 +72,10 @@ def main():
             fails.append("bubble still visible after extract: %s" % json.dumps(b2)[:200])
         if pos in b2.get("_revealed_set", []):
             fails.append("plot still in revealed_plots after extract")
-        press("f", settle=10)   # re-explore re-reveals
+        press("f", settle=10)   # re-attend re-reveals
         b3 = demos_bubble()
         if not b3.get("visible", False):
-            fails.append("re-explore after extract did not re-reveal the bubble")
+            fails.append("re-attend after extract did not re-reveal the bubble")
         press("r", settle=8)
         press("q", settle=8)    # leave the register unbound for LAW C
 

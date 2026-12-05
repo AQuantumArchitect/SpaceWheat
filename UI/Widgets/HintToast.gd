@@ -13,8 +13,7 @@ const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 ## Mouse grammar (2026-09-09): ClickLadder. Notifications are a TRACKER + a
 ## LINK — body clicks climb home → scoot. DETAIL is refused: the how and the
 ## story body live in the menu the tap opens (Arc / Story / board / Atlas).
-## ✕ is always pure-dismiss (positional test only — children stay
-## MOUSE_FILTER_IGNORE so the hover grammar is untouched).
+## ✕ is a separate dismiss action inside the card.
 ## Hovering pauses decay; leaving restarts a fresh hold. Gold (importance ≥ 3)
 ## toasts PERSIST until explicitly dismissed — story beats were fading before
 ## a playtester could read them, and the keyboard dismissal (E/F) is dead
@@ -44,7 +43,6 @@ const BORDER_COLORS := {
 
 var _label: RichTextLabel = null
 var _path_label: Label = null
-var _close_label: Label = null
 var _tween: Tween = null
 var _style: StyleBoxFlat = null
 var _paused: bool = false
@@ -56,6 +54,7 @@ var _expanded: bool = false
 var _bump_count: int = 1
 var _on_tap: Callable = Callable()
 var _on_scoot: Callable = Callable()
+var _home_kind := ClickableText.Kind.LINK
 var _ladder: ClickLadder = ClickLadder.new()
 ## Route/path key this toast climbs toward. Arriving at that home flattens it.
 var home_key: String = ""
@@ -74,10 +73,6 @@ func _init() -> void:
 	# A stable name so click-driving harnesses (mouse_seat clickables) can
 	# address a toast as "HintToast" instead of an anonymous @PanelContainer@.
 	name = "HintToast"
-	# The panel takes the mouse (children stay IGNORE so it receives every
-	# event over the whole toast — the biggest possible dismiss target).
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	custom_minimum_size = Vector2(UIStyleFactory.TOAST_WIDTH, 0)
 	modulate = Color(1, 1, 1, 0)
 
@@ -108,21 +103,26 @@ func _init() -> void:
 	_path_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hbox.add_child(_path_label)
 
-	# The "little ✕" — visual invitation only; the whole panel is the hitbox.
-	_close_label = Label.new()
-	_close_label.text = "✕"
-	_close_label.add_theme_font_size_override("font_size", 11)
-	_close_label.add_theme_color_override("font_color", COLOR_PATH)
-	_close_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_close_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hbox.add_child(_close_label)
+	var close := Label.new()
+	close.name = "Dismiss"
+	close.text = "✕"
+	close.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	close.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	close.add_theme_font_size_override("font_size", 11)
+	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	close.custom_minimum_size = Vector2(22, 22)
+	hbox.add_child(close)
 
-	gui_input.connect(_on_gui_input)
+	ClickableText.attach(self, ClickableText.Kind.ACTION, _tap_body, true)
+	ClickableText.attach(close, ClickableText.Kind.ACTION,
+		func(_position: Vector2) -> void: flatten(), true)
 	mouse_entered.connect(_on_mouse_entered)
-	mouse_exited.connect(_on_mouse_exited)
+	mouse_exited.connect(_check_mouse_left.call_deferred)
+	close.mouse_entered.connect(_on_mouse_entered)
+	close.mouse_exited.connect(_check_mouse_left.call_deferred)
 
 
-func show_text(bbcode: String, importance: int = 1, path: String = "", on_tap: Callable = Callable(), detail: String = "", on_scoot: Callable = Callable(), home_name: String = "the Arc") -> void:
+func show_text(bbcode: String, importance: int = 1, path: String = "", on_tap: Callable = Callable(), detail: String = "", on_scoot: Callable = Callable(), home_name: String = "the Arc", home_kind: ClickableText.Kind = ClickableText.Kind.LINK) -> void:
 	_raw_bbcode = bbcode
 	_detail = ""  # HUD toasts never reprint the menu. Callers that pass
 	              # detail are ignored — tap opens the home instead.
@@ -131,13 +131,13 @@ func show_text(bbcode: String, importance: int = 1, path: String = "", on_tap: C
 	_on_tap = on_tap
 	_on_scoot = on_scoot
 	_ladder = ClickLadder.new()
+	_home_kind = home_kind
 	_ladder.has_detail = false
 	_ladder.has_home = _on_tap.is_valid()
 	_ladder.has_scoot = _on_scoot.is_valid()
 	_ladder.home_name = home_name if home_name != "" else "the Arc"
 	_ladder.home_key = ClickLadder.key_for_home(_ladder.home_name)
-	if _label:
-		_label.text = _face_text()
+	_refresh_body()
 	if _style:
 		_style.border_color = BORDER_COLORS.get(importance, BORDER_COLORS[1])
 		_style.set_border_width_all(2 if importance >= 3 else 1)
@@ -175,8 +175,8 @@ func _process(delta: float) -> void:
 	if _names_keys(_raw_bbcode):
 		flatten()
 		return
-	if _label and not _expanded:
-		_label.text = _face_text()
+	if not _expanded:
+		_refresh_body()
 
 
 func _follow_cue() -> String:
@@ -189,7 +189,7 @@ func _follow_cue() -> String:
 		# A menu is open: its keys are the menu's, not ours. The toast is
 		# still a tap target.
 		return "tap to open %s" % _ladder.home_name
-	# Wave 19: do not print [F] opens Arc while Ace F is Explore.
+	# Wave 19: do not print [F] opens Arc while Ace F is Attend.
 	if not owns_f():
 		return ""
 	return "[F] opens %s" % _ladder.home_name
@@ -206,15 +206,6 @@ func _overlay_is_open() -> bool:
 	if shell == null or not ("overlay_stack" in shell) or shell.overlay_stack == null:
 		return false
 	return shell.overlay_stack.has_method("is_empty") and not bool(shell.overlay_stack.is_empty())
-
-
-func _face_text() -> String:
-	var cue := _follow_cue()
-	if cue == "":
-		cue = _ladder.prompt()
-	if cue == "":
-		return _raw_bbcode
-	return "%s\n[color=#aac]%s[/color]" % [_raw_bbcode, cue]
 
 
 func is_expanded() -> bool:
@@ -236,16 +227,26 @@ func expand() -> void:
 func _refresh_body() -> void:
 	if _label == null:
 		return
+	var kind := ClickableText.Kind.ACTION
+	match _ladder.next_action():
+		"home":
+			kind = _home_kind
+		"scoot":
+			kind = ClickableText.Kind.LINK
+	ClickableText.set_kind(self, kind)
 	var cue := _follow_cue()
 	if cue == "":
 		cue = _ladder.prompt()
-	var cue_line := ("\n[color=#aac]%s[/color]" % cue) if cue != "" else ""
+	if cue != "" and kind == ClickableText.Kind.LINK:
+		cue = ClickableText.link_text(cue)
+	var body := _raw_bbcode
+	if _bump_count > 1:
+		body += "  [color=#aac]×%d[/color]" % _bump_count
 	if _expanded and _detail != "":
-		_label.text = "%s\n\n%s%s" % [_raw_bbcode, _detail, cue_line]
-	elif cue != "":
-		_label.text = "%s\n[color=#aac]%s[/color]" % [_raw_bbcode, cue]
-	else:
-		_label.text = _raw_bbcode
+		body += "\n\n" + _detail
+	if cue != "":
+		body += "\n" + cue
+	_label.text = body
 
 
 ## True when this toast never auto-fades (gold story beats). The spawner's
@@ -262,8 +263,7 @@ func matches(bbcode: String) -> bool:
 
 func bump() -> void:
 	_bump_count += 1
-	if _label:
-		_label.text = "%s  [color=#aac]×%d[/color]" % [_raw_bbcode, _bump_count]
+	_refresh_body()
 	if not _paused and not _hovering:
 		_run_lifecycle()
 
@@ -280,7 +280,7 @@ func pause_decay() -> void:
 
 
 ## True only when F would open this toast's named menu. Refusal toasts
-## ("F explores first") have no home — Ace F must still Explore
+## ("F attends first") have no home — Ace F must still Attend
 ## (wave 12 earnest: any live toast ate F and the first plot never woke).
 func owns_f() -> bool:
 	# Wave 16: Market F is "—" and OverlayBase ate F before follow
@@ -294,10 +294,10 @@ func owns_f() -> bool:
 	var frame := str(ToolConfig.get_current_frame())
 	if frame != ToolConfig.FRAME_ACE and frame != ToolConfig.FRAME_NULL and str(ToolConfig.get_action(frame, "F").get("action", "")) != "":
 		return false
-	# Wave 19: Arc toast [F] vs Ace [F] Explore on an unbound 🌱 plot.
-	# Field Explore wins; follow can wait. Do not steal the expedition.
+	# Wave 19: Arc toast [F] vs Ace [F] Attend on an unbound 🌱 plot.
+	# Field Attend wins; follow can wait. Do not steal the expedition.
 	var UIProgression = load("res://UI/Core/UIProgression.gd")
-	if UIProgression != null and UIProgression.ace_f_would_explore():
+	if UIProgression != null and UIProgression.ace_f_would_attend():
 		return false
 	# Fill the Urn: leftover Arc toasts still own F. Mill names Fast-Fwd
 	# so the gated 💀→⚱ basin can tick; follow can wait.
@@ -343,20 +343,7 @@ func flatten() -> void:
 	_tween.tween_callback(queue_free)
 
 
-func _on_gui_input(event: InputEvent) -> void:
-	var tapped: bool = ClickWire.is_press(event)
-	if not tapped:
-		return
-	accept_event()
-	if is_inside_tree():
-		get_viewport().set_input_as_handled()
-	# Routed toast: the body travels, the ✕ corner just dismisses. The
-	# rect test keeps children on MOUSE_FILTER_IGNORE (hover grammar).
-	var on_close := _close_label != null \
-			and _close_label.get_global_rect().has_point(get_global_transform_with_canvas() * event.position)
-	if on_close:
-		flatten()
-		return
+func _tap_body(_position: Vector2) -> void:
 	# ClickLadder: home → scoot. A routeless toast flattens. DETAIL is
 	# never a rung on a notification.
 	var action := _ladder.next_action()
@@ -381,6 +368,8 @@ func _on_gui_input(event: InputEvent) -> void:
 
 
 func _on_mouse_entered() -> void:
+	if _hovering:
+		return
 	# Hover = read-in-peace: kill the decay without engaging the keyboard-E
 	# pause latch (that latch has its own un-pause grammar).
 	_hovering = true
@@ -388,6 +377,15 @@ func _on_mouse_entered() -> void:
 		_tween.kill()
 	_tween = null
 	modulate.a = 1.0
+
+
+func _check_mouse_left() -> void:
+	if not is_inside_tree():
+		return
+	var hovered := get_viewport().gui_get_hovered_control()
+	if hovered == self or (hovered != null and is_ancestor_of(hovered)):
+		return
+	_on_mouse_exited()
 
 
 func _on_mouse_exited() -> void:

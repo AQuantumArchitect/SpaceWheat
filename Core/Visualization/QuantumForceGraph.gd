@@ -247,7 +247,7 @@ func _process(delta: float):
 		FrameCostLedger.add_us("viz_force_process", Time.get_ticks_usec() - t0)
 		return
 
-	# GATE: Check for active terminal bubbles (explored, not measured)
+	# GATE: Check for active terminal bubbles (attended, not measured)
 	var has_active = _has_active_terminal_bubbles()
 
 	# Check for viewport resize
@@ -399,7 +399,7 @@ func _draw():
 
 
 func _has_active_terminal_bubbles() -> bool:
-	# Check if any terminal bubbles are actively explored (not measured).
+	# Check if any terminal bubbles are actively attended (not measured).
 	#
 	# Used to gate animations, particles, and music.
 	# A bubble is "active" if it has a farm_tether AND is not measured.
@@ -592,7 +592,7 @@ func _ensure_register_bubbles() -> void:
 		var node = node_manager.build_register_node(biome_name, biome, register_id, grid_pos, biomes, layout_calculator)
 		if not node:
 			continue
-		# Exploration: bubbles start hidden until the player's focus first lands on
+		# Attendance: bubbles start hidden until the player's focus first lands on
 		# the plot (cursor selection or any action). COSMETIC only — the node still
 		# exists, evolves, and can be acted on; only rendering is gated.
 		node.visible = _is_plot_revealed(grid_pos)
@@ -698,7 +698,7 @@ func _on_plot_revealed(grid_pos: Vector2i) -> void:
 
 
 func _on_terminal_bound(grid_pos: Vector2i, terminal_id: String, _emoji_pair: Dictionary) -> void:
-	# Register-first: EXPLORE (binding) does NOT spawn a bubble — the live register
+	# Register-first: ATTEND (binding) does NOT spawn a bubble — the live register
 	# bubble already exists at this slot. We only ensure it's there (covers a biome
 	# realized by interaction before the lazy seed caught it). MEASURE does the flip.
 	if _verbose:
@@ -738,11 +738,11 @@ func _on_terminal_measured(grid_pos: Vector2i, terminal_id: String, outcome: Str
 
 func _on_terminal_released(grid_pos: Vector2i, terminal_id: String, credits_earned: int) -> void:
 	# HARVEST: the bubble POPS. The register node persists (register-first law)
-	# but the plot returns to the UNEXPLORED presentation — fog until the player
+	# but the plot returns to the UNATTENDED presentation — fog until the player
 	# touches it again (playtest 6). The FloatingRewardLayer burst plays at the
 	# station independently, so hiding here doesn't eat the celebration.
 	if _verbose:
-		_verbose.debug("viz", "💰", "Terminal %s harvested at %s (+%d) — bubble popped, plot back to unexplored" % [terminal_id, grid_pos, credits_earned])
+		_verbose.debug("viz", "💰", "Terminal %s harvested at %s (+%d) — bubble popped, plot back to unattended" % [terminal_id, grid_pos, credits_earned])
 
 	if farm_ref and farm_ref.has_method("unreveal_plot"):
 		farm_ref.unreveal_plot(grid_pos)

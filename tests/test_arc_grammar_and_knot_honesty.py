@@ -34,8 +34,8 @@ def test_keyboard_x_lands_arc() -> None:
 
 def test_ace_f_fast_fwd_when_berry_tracked() -> None:
     prog = src("UI/Core/UIProgression.gd")
-    explore = prog.split("static func ace_f_would_explore()")[1].split("\nstatic func ")[0]
-    assert "_berry_tracking()" in explore
+    attend = prog.split("static func ace_f_would_attend()")[1].split("\nstatic func ")[0]
+    assert "_berry_tracking()" in attend
     berry = prog.split("static func _berry_walk_line(")[1].split("\nstatic func ")[0]
     assert "[F] Fast-Fwd" in berry
     assert "wait — loop ripens" not in berry
@@ -112,7 +112,7 @@ def test_knot_save_reoffers_when_lifts_still_open() -> None:
 def test_hint_toast_stays_on_screen() -> None:
     shell = src("UI/PlayerShell.gd")
     toast = shell.split('_hint_toast_stack.name = "HintToastStack"')[1].split(
-        "overlay_layer.add_child(_hint_toast_stack)", 1)[0]
+        "overlay_layer.add_child(_notification_column)", 1)[0]
     assert "-180.0" not in toast
     assert "_place_objective_column" in toast or "toast_column_bottom_offset" in shell
     filament = src("UI/Widgets/ActFilament.gd")

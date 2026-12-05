@@ -60,7 +60,7 @@ def test_singular_druid_path_charges_action_costs() -> None:
 def test_chip_annotation_reads_the_same_board() -> None:
     registry = src(REGISTRY)
     ann = registry.split("static func annotate_cost(")[1].split("\nstatic func ")[0]
-    assert "ActionCostRuntime.get_action_cost(ctx.farm, action_name" in ann
+    assert "ActionCostRuntime.get_target_action_cost(ctx.farm, action_name" in ann
     assert "if cost.is_empty():" in ann
 
 
@@ -70,8 +70,7 @@ def test_disabled_chips_keep_their_price_badge() -> None:
     apply = uic.split("func _apply_runtime_state(")[1].split("\nfunc ")[0]
     disabled = apply.split("if bool(action_info.get(\"disabled\"")[1].split("if action_key")[0]
     assert "action_info.cost = {}" not in disabled
-    get_cost = uic.split("func _get_cost_for_action(")[1].split("\nfunc ")[0]
-    assert 'action_info.get("shift_action"' not in get_cost
+    assert "ChipResolverRegistry.annotate_cost(action_info, chip_ctx)" in uic
 
 
 def test_multi_druid_batch_charges_the_board() -> None:

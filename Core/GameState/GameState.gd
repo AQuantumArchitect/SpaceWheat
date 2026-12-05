@@ -63,7 +63,8 @@ extends Resource
 # v9 (2026-11-14): + highlight_uses (onboarding Q/E/R highlight retirement
 # counts). Additive. Migration from v4–v8 is the empty dict → every action
 # glows again until used three times; no data is lost.
-const CURRENT_SAVE_VERSION := 9
+# v10: plot action ids and FarmVariableGraph keys use attend.
+const CURRENT_SAVE_VERSION := 10
 
 # Declared default 0 ("unstamped") ON PURPOSE: ResourceSaver omits properties
 # equal to the declaration default, so if this declared 4 a fresh save would
@@ -482,7 +483,7 @@ func _default_balance_workbench_config() -> Dictionary:
 		"tuning": BalanceConfig.DEFAULTS.get("tuning", {}).duplicate(true),
 		"economy_variables": BalanceConfig.DEFAULTS.get("economy_variables", {}).duplicate(true),
 		"action_roi_notes": {
-			"explore": "Unlocks one terminal cycle; prerequisite for measure/pop.",
+			"attend": "Unlocks one terminal cycle; prerequisite for measure/pop.",
 			"measure": "Collapses state and unlocks deterministic harvest paths.",
 			"pop": "Single terminal payoff from measured outcome, driven by icon-map mass and purity.",
 			"reap": "Season change: fast-forward, collect sink flux, and broad harvest across active biomes.",

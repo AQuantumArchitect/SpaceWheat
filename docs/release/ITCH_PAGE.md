@@ -27,7 +27,7 @@ singleplayer, relaxing, story-rich, mouse-only
 
 **Inputs:** Mouse, Keyboard. **Made with:** Godot.
 
-The whole game plays with the mouse alone: unexplored ground draws as a grey
+The whole game plays with the mouse alone: unattended ground draws as a grey
 bubble you can click, and the hats, actions and menus are all on-screen
 buttons. Leave out "touch" until touch drag-select exists (`KNOWN_ISSUES.md`).
 
@@ -85,7 +85,7 @@ SpaceWheat
 > - *The Demos*: the main campaign, seven acts from the first plot to the
 >   ending
 > - 164 biomes and 102 factions, each with its own words and laws
-> - A hat for each kind of work: the Ace explores and strikes, the Icon
+> - A hat for each kind of work: the Ace attends and strikes, the Icon
 >   plants and learns words, the Captain charts new land, the Operator
 >   builds entangling gates, the Druid puts plots into superposition
 > - Three manual save slots and a rotating autosave
@@ -94,7 +94,7 @@ SpaceWheat
 >   open after the ending, the game tells you so, and they are unfinished
 >
 > **Controls.** Mouse or keyboard, your choice. Click a bubble to pick a
-> plot (grey ones are ground you haven't explored yet), click a hat, click
+> plot (grey ones are ground you haven't attended yet), click a hat, click
 > an action. Or keep your hands on the keys: `G H J K L ;` pick plots, the
 > number row picks your hat, `F R Q E` act, `ESC` opens the menu. The line at
 > the top names keys; the hats, actions and menus it points to are on-screen

@@ -634,7 +634,7 @@ func inject_farm(farm_ref: Node) -> void:
 			if _verbose:
 				_verbose.debug("ui", "📡", "Connected to farm.grid.visualization_changed")
 
-	# Connect to terminal_bound for EXPLORE action tile updates
+	# Connect to terminal_bound for ATTEND action tile updates
 	if farm.has_signal("terminal_bound"):
 		if not farm.terminal_bound.is_connected(_on_terminal_bound):
 			farm.terminal_bound.connect(_on_terminal_bound)
@@ -848,7 +848,7 @@ func _transform_plot_to_ui_data(pos: Vector2i, plot, terminal = null) -> Diction
 	#
 	# Handles both:
 	# - Traditional planted plots (plot.is_active())
-	# - Terminal-bound plots from EXPLORE action (terminal.is_bound)
+	# - Terminal-bound plots from ATTEND action (terminal.is_bound)
 	# Get entangled plots from the plot data
 	var entangled_list = []
 	if plot and plot.entangled_plots:
@@ -918,7 +918,7 @@ func _transform_plot_to_ui_data(pos: Vector2i, plot, terminal = null) -> Diction
 			ui_data["berry_rate"] = rate_info.get("rate", 0.0)
 			ui_data["berry_eta_s"] = rate_info.get("eta_s", -1.0)
 
-	# CASE 1: Terminal-bound or measured (from EXPLORE/MEASURE) - takes priority for emoji display
+	# CASE 1: Terminal-bound or measured (from ATTEND/MEASURE) - takes priority for emoji display
 	if terminal_active:
 		ui_data["north_emoji"] = terminal.north_emoji
 		ui_data["south_emoji"] = terminal.south_emoji
@@ -1057,7 +1057,7 @@ func _on_entanglement_created(pos_a: Vector2i, pos_b: Vector2i) -> void:
 
 
 func _on_terminal_bound(pos: Vector2i, _terminal_id: String, _emoji_pair: Dictionary) -> void:
-	# Handle terminal bound event from EXPLORE action - update tile to show bound terminal
+	# Handle terminal bound event from ATTEND action - update tile to show bound terminal
 	_verbose.debug("ui", "🔍", "Farm.terminal_bound received at PlotGridDisplay: %s" % pos)
 	update_tile_from_farm(pos)
 

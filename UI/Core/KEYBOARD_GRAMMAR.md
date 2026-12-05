@@ -157,11 +157,11 @@ Right-hand rule. Curl the fingers of your right hand around a screw.
 
 **Ace is the player-character vantage** (see *Hats and frames*). It is the
 one hat that works in every mode, because it uses the only operation all
-modes share: **measurement**. **F = Explore** on an unexplored plot mounts
+modes share: **measurement**. **F = Attend** on an unattended plot mounts
 the expedition (costs 🍞 — breaking bread opens doors; the bind is what
-makes the register strikeable); on an explored plot F keeps its other
+makes the register strikeable); on an attended plot F keeps its other
 meaning, play/fast-forward (double down and let H spin the odds; **E**
-pauses to read them). **R = Strike** collapses the explored register to
+pauses to read them). **R = Strike** collapses the attended register to
 one classical outcome (the irreversible act, a social encounter that
 costs 👥), and **Q = Gather** cashes out the realized reward for 🧺
 (surprisal `−kT·log p` — a rare collapse pays more; a certain one pays
@@ -176,7 +176,7 @@ the live bubble straight from the QC — looking costs nothing, acting does.
 > refuse per-plot wherever the target biome's regime runs closed, and run
 > live wherever it leaks (the wet landmarks boot open before the endgame
 > door). **Plant** (the population drive) is gone from Ace entirely — it
-> lives only on Spark; Ace is the measurement vantage (Explore-Fast-Fwd / Gather /
+> lives only on Spark; Ace is the measurement vantage (Attend-Fast-Fwd / Gather /
 > Pause / Strike). See `docs/CLOSED_SYSTEM.md`.
 
 #### The session is the axis, not the target
@@ -299,7 +299,7 @@ still exists and the row still has four slots. Source of truth:
 | 5  | Icon      | inject 📖 / mirror 🪞    | Trim Icon · Release | (open picker; pause) · Compare 🪞 | Add Icon · Stay Home ⌂ | Track ⌖ · (disabled) |
 | 6  | Merchant  | thermal / dephase / damp | Export 📤     | Order book !          | Import 📥 (dephase: refused) | Settle ✔  |
 | 7  | Captain   | biomes (single)          | Cull          | Compass               | Discover      | (global F)       |
-| 8  | Ace       | probe (single)           | Gather        | Pause ⏸               | Strike !      | Explore 🧭 / Fast-Fwd ⏩ |
+| 8  | Ace       | probe (single)           | Gather        | Pause ⏸               | Strike !      | Attend 🧭 / Fast-Fwd ⏩ |
 | 9  | Operator  | gate )( / compass 🧭     | Break gate · Comb 🪮 | Inspect · Loops 🔍 | Build gate · Turn 🧭 | (global F) · Shake 🎲 |
 | 0  | Druid     | X / Y / Z                | rot−          | Hadamard              | rot+          | (global F)       |
 
@@ -313,7 +313,7 @@ are FREE: bookkeeping isn't physics, and pricing it would teach the opposite.
 
 🔒 = open-quantum DLC only; renders disabled (greyed + 🔒) in the closed (default) build.
 Ace's **E = Pause** and **F = Fast-Fwd** are the time-scrub pair (E freezes to read the
-odds, F advances so H spins them); on an UNEXPLORED plot **F = Explore** (🍞) binds the
+odds, F advances so H spins them); on an UNATTENDED plot **F = Attend** (🍞) binds the
 register first; **R = Strike** (👥) is the collapse, **Q = Gather** the 🧺 cash-out.
 
 F is handled globally by PlayerShell — frames don't define a per-mode F

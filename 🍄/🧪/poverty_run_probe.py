@@ -14,7 +14,7 @@ assertions, not single shots:
   C. NO HAUNTS — every wallet delta is attributed: final - initial per emoji
                  equals the sum of the resource_mutations ledger rows. The
                  🐺-from-nowhere class fails here, ambient drain included.
-  D. HONEST DOOR— if explore (F) is ever refused, the wallet really was short
+  D. HONEST DOOR— if attend (F) is ever refused, the wallet really was short
                  at that moment (no phantom refusals). Going broke is a legit
                  loss (owner law: economy stays raw) — the probe only demands
                  the refusal tells the truth.
@@ -67,7 +67,7 @@ def main():
 
         for i in range(CYCLES):
             w_before = wallet()
-            press("f")           # explore (1🍞) or fast-forward if already live
+            press("f")           # attend (1🍞) or fast-forward if already live
             press("r")           # strike
             press("q", settle=12)  # extract
             t("time_skip", phrames=60)
@@ -78,7 +78,7 @@ def main():
                     float_sightings.append("cycle %d: %s=%r" % (i, k, v))
 
             # honest-door check: if bread never moved and we hold none, the
-            # explore was refused — assert we really were short.
+            # attend was refused — assert we really were short.
             bread_b = int(round(float(w_before.get("🍞", 0))))
             bread_a = int(round(float(w_after.get("🍞", 0))))
             if bread_a == bread_b and bread_b == 0:
@@ -126,7 +126,7 @@ def main():
 
         # ---- LAW D: honest door ---------------------------------------------
         if refusals:
-            print("broke-explore refusals at cycles:", refusals,
+            print("broke-attend refusals at cycles:", refusals,
                   "(legit loss — the economy is raw; refusal honesty verified by wallet)")
         print("final wallet:", json.dumps(w1, ensure_ascii=False))
     finally:

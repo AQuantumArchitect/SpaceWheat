@@ -212,7 +212,7 @@ def pred_keys(pred: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
     if t in ("gate_sequence_contains", "lesson_receipt"):
         g = str(pred.get("gate") or "").lower()
         rec = str(pred.get("receipt") or "")
-        if g in ("explore", "batch_explore"):
+        if g in ("attend", "batch_attend"):
             keys.append("F")
         if g in ("measure", "bell_collapse") or rec == "superpose_warmth":
             keys.extend(("R", "Q"))
@@ -220,7 +220,7 @@ def pred_keys(pred: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
             keys.append("Q")
         if g == "hadamard":
             keys.append("E")
-        if g in ("explore", "measure", "pop", "reap", "batch_explore", "bell_collapse"):
+        if g in ("attend", "measure", "pop", "reap", "batch_attend", "bell_collapse"):
             keys.extend(ACE_KEYS)
     if t in ("atom_in_biome", "atom_count_gte"):
         keys.extend(("5", "R"))
@@ -444,7 +444,7 @@ def hint_off_recipe(quest: dict, hint: str, **ctx) -> list[str]:
 def to_mermaid(limit: int | None = None) -> str:
     flags = load_flags()
     lines = ["flowchart TD", "  T0[T0 core_loop] --> T1[T1 contracts]",
-             "  T1 --> T2[T2 wayfinding]", "  T2 --> T3[T3 mass_explore]",
+             "  T1 --> T2[T2 wayfinding]", "  T2 --> T3[T3 mass_attend]",
              "  T3 --> T4[T4 superposition / loom_opens]",
              "  T4 --> T5[T5 entanglement]", "  T5 --> T6[T6 reap / first_harvest]",
              "  T6 --> arc_handover"]

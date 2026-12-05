@@ -317,8 +317,8 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
         lies.append("empty_charge_named_accept")
     if "ADD BIOME" in farm_blob.upper() and "CULL FIRST" in chip_blob.upper():
         lies.append("banner_add_biome_chip_cull_first")
-    if "EXPLORE" in farm_blob.upper() and "FAST-FWD" in chip_blob.upper():
-        lies.append("banner_explore_chip_fastfwd")
+    if "ATTEND" in farm_blob.upper() and "FAST-FWD" in chip_blob.upper():
+        lies.append("banner_attend_chip_fastfwd")
     if "TRACK" in farm_blob.upper() and "FAST-FWD" in chip_blob.upper():
         lies.append("banner_track_chip_fastfwd")
     if "[Y]" in farm_blob and "MARKET" in farm_blob.upper():
@@ -326,9 +326,9 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
             if str(tab.get("key")) == "Y" and str(tab.get("biome")) == "Village":
                 lies.append("banner_market_y_is_village_tab")
                 break
-    if "STRIKE" in farm_blob.upper() and "EXPLORE" in chip_blob.upper() \
+    if "STRIKE" in farm_blob.upper() and "ATTEND" in chip_blob.upper() \
             and "STRIKE" not in chip_blob.upper():
-        lies.append("banner_strike_chip_explore")
+        lies.append("banner_strike_chip_attend")
     if "NEEDS " in farm_blob.upper() and not farm_keys:
         lies.append("cost_message_no_key")
     if "INCORPORATE" in farm_blob.upper() and "TRACK FIRST" in chip_blob.upper():
@@ -533,9 +533,9 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
     if "TRACK" in farm_blob.upper() and "ARC" in chip_blob.upper() \
             and "TRACK" not in chip_blob.upper():
         lies.append("banner_track_chip_arc")
-    if "FAST-FWD" in farm_blob.upper() and "EXPLORE" in chip_blob.upper() \
+    if "FAST-FWD" in farm_blob.upper() and "ATTEND" in chip_blob.upper() \
             and "FAST" not in chip_blob.upper():
-        lies.append("banner_fastfwd_chip_explore")
+        lies.append("banner_fastfwd_chip_attend")
     if "ESC" in farm_blob.upper() and "MORE" in chip_blob.upper():
         lies.append("banner_esc_picker_more")
     if "PICK A WORD" in farm_blob.upper() and "🏰" in chip_blob:

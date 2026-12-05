@@ -53,7 +53,7 @@ func start_session(load_slot: int = -1, scenario_id: String = SaveStore.DEFAULT_
 	if load_slot >= 0:
 		state = _gsm.save_load.load_game_state(load_slot)
 		if not state:
-			# The slot is empty, unreadable, or pre-beta (refused by the
+			# The slot is empty, unreadable, or incompatible (refused by the
 			# compatibility floor). The shutdown already ran by the time we
 			# get here on the restart path — stranding the player in a dead
 			# scene is worse than any fallback, so boot a fresh default run

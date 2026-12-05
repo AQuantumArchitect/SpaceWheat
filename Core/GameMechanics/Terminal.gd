@@ -9,7 +9,7 @@ extends RefCounted
 ##
 ## Lifecycle:
 ##   1. UNBOUND: Terminal exists but is not probing anything
-##   2. BOUND: Terminal bound to a register via EXPLORE action
+##   2. BOUND: Terminal bound to a register via ATTEND action
 ##   3. MEASURED: Terminal has been measured but not harvested (frozen bubble)
 ##   4. POP → returns to UNBOUND
 ##
@@ -43,7 +43,7 @@ var is_bound: bool = false
 var is_measured: bool = false
 
 ## Grid position where this terminal's bubble is displayed
-## Set when EXPLORE places the bubble, cleared when POP removes it
+## Set when ATTEND places the bubble, cleared when POP removes it
 var grid_position: Vector2i = GridSentinel.INVALID_POSITION
 
 ## Result of measurement (emoji outcome)
@@ -161,7 +161,7 @@ func mark_measured(outcome: String, probability: float = 0.0, purity: float = 1.
 
 
 ## Release the quantum register while keeping the measurement snapshot
-## This allows the register to be explored and measured again by another terminal
+## This allows the register to be attended and measured again by another terminal
 func release_register() -> void:
 	# Free the quantum register but keep measurement data on terminal.
 
@@ -255,8 +255,8 @@ func get_binding_info() -> Dictionary:
 	}
 
 
-## Check if this terminal can be used for EXPLORE action
-func can_explore() -> bool:
+## Check if this terminal can be used for ATTEND action
+func can_attend() -> bool:
 	# Strike releases is_bound but keeps is_measured until Q. Recycle is wipe.
 	return not is_bound and not is_measured
 

@@ -1,7 +1,7 @@
 [
   {
     "name": "probe_quantum_computer",
-    "description": "Run the QII QC probe (explore/measure/hadamard/vocab).",
+    "description": "Run the QII QC probe (attend/measure/hadamard/vocab).",
     "script": "🍄/🎛️/probe_quantum_computer.sh"
   },
   {

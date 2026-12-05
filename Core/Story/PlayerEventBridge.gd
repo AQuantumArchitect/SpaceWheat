@@ -359,7 +359,9 @@ func _announce_incorporation(result: Dictionary) -> void:
 	var new_icon := bool(result.get("new_icon", false))
 	var message: String
 	if new_icon:
-		message = "🧬 %s woven into your signature · Ω = %+.2f rad" % [word, float(result.get("phase", 0.0))]
+		var tier := ProbeActions.vocabulary_tier(_farm, str(result.get("north_emoji", "")), str(result.get("south_emoji", "")))
+		message = "🧬 %s in your vocabulary · Ω = %+.2f rad · ×%d gather payout" % [
+			word, float(result.get("phase", 0.0)), int(tier["multiplier"])]
 	elif result.get("already_known", false):
 		message = "🧬 %s re-harvested — phase counted, the word was already yours" % word
 	else:

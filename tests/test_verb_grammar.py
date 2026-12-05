@@ -4,6 +4,7 @@ MULTI (or Shift) swaps the dock to batch verbs. Reap is the season
 button (Ctrl+Shift+Space), not a QERF shift. Toasts, chips, unlock
 keys, and tests read this file.
 """
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,14 +16,14 @@ def src(rel: str) -> str:
 
 def test_verb_grammar_is_the_qerf_table() -> None:
     g = src("UI/Core/VerbGrammar.gd")
-    assert 'MASS_EXPLORE_TOAST := "SHIFT [F] to multi explore"' in g
+    assert 'MASS_ATTEND_TOAST := "SHIFT [F] to multi attend"' in g
     assert 'REAP_CHORD := "Ctrl+Shift+F"' in g
     assert 'REAP_PULSE := "REAP"' in g
     assert 'REAP_UNLOCK_KEY := "reap"' in g
     assert "func project_chip" in g
     assert "func is_reap_chord" in g
     assert "func is_multi_live" in g
-    assert "func mass_explore_toast" in g
+    assert "func mass_attend_toast" in g
 
 
 def test_ace_q_shift_is_mass_gather_not_reap() -> None:
@@ -36,14 +37,14 @@ def test_ace_q_shift_is_mass_gather_not_reap() -> None:
     assert '"shift_action": "reap"' not in q_chip
     assert '"shift_action": "measure"' in r_chip
     assert '"shift_label": "Mass Strike"' in r_chip
-    assert '"shift_action": "explore"' in f_chip
-    assert '"shift_label": "Mass Explore"' in f_chip
+    assert '"shift_action": "attend"' in f_chip
+    assert '"shift_label": "Mass Attend"' in f_chip
 
 
 def test_multi_click_arms_batch_and_toasts_shift_f() -> None:
     qii = src("UI/Core/QuantumInstrumentInput.gd")
     toast = qii.split("func set_multi_select_mode")[1].split("func _toggle_bulk_check_active_biome")[0]
-    assert "VerbGrammar.mass_explore_toast()" in toast
+    assert "VerbGrammar.mass_attend_toast()" in toast
     invoke = qii.split("func invoke_action")[1].split("func _tap_blocked_by_overlay")[0]
     assert "_dispatch_action_key(action_key, shift)" in invoke
     assert "shift or multi_select_mode" not in invoke
@@ -92,14 +93,14 @@ def test_unlock_keys_match_the_grammar() -> None:
     assert '"ace:shift+F": 3' in prog
     assert '"ace:shift+Q": 3' in prog
     assert '"ace:reap": 6' in prog
-    walk = prog.split("func _mass_explore_walk_line")[1].split("func _core_loop_walk_line")[0]
-    assert "VerbGrammar.mass_explore_walk()" in walk
+    walk = prog.split("func _mass_attend_walk_line")[1].split("func _core_loop_walk_line")[0]
+    assert "VerbGrammar.mass_attend_walk()" in walk
     superpose = prog.split("func _superposition_walk_line")[1].split("func _core_loop_walk_line")[0]
     assert "VerbGrammar.mass_strike_walk()" in superpose
-    assert 'return "▸ [F] Explore"' in superpose
+    assert 'return "▸ [F] Attend"' in superpose
     assert 'return "▸ [0] Druid"' in superpose
     assert superpose.index("mass_strike_walk()") < superpose.index('return "▸ [0] Druid"')
-    assert superpose.index('return "▸ [F] Explore"') < superpose.index('return "▸ [0] Druid"')
+    assert superpose.index('return "▸ [F] Attend"') < superpose.index('return "▸ [0] Druid"')
     g = src("UI/Core/VerbGrammar.gd")
     assert "func mass_strike_walk" in g
     assert 'MASS_STRIKE_WALK := "▸ SHIFT [R] to multi strike"' in g
@@ -107,14 +108,39 @@ def test_unlock_keys_match_the_grammar() -> None:
     assert "_reap_season_walk_line" in verb
     mill = prog.split("func _reap_season_walk_line")[1].split("func _superposition_walk_line")[0]
     assert "VerbGrammar.mass_mark_walk()" in mill
-    assert "VerbGrammar.mass_explore_walk()" in mill
+    assert "VerbGrammar.mass_attend_walk()" in mill
     assert "VerbGrammar.reap_walk()" in mill
     assert "_unbound_plot_count" in mill
     target = prog.split("static func objective_target()")[1].split("static func _hat_key_for_frame")[0]
     assert '"REAP"' in target
     assert "_unbound_plot_count" in target
     probe = src("Core/Actions/ProbeActions.gd")
-    closed = probe.split("func _closed_reap_rewards")[1].split("func _count_explored_registers")[0]
+    closed = probe.split("func _closed_reap_rewards")[1].split("func _count_attended_registers")[0]
     assert "is_register_bound" in closed
     assert "revealed_plots" not in closed
-    assert "explored registers" in closed
+    assert "attended registers" in closed
+
+
+def test_player_copy_uses_attend_for_the_plot_verb() -> None:
+    quoted = re.compile(r'"(?:[^"\\]|\\.)*"')
+    old_verb = r"(?:un)?explor(?:e[ds]?|ing|ation)"
+    old_plot_copy = re.compile(
+        rf"^explore$|^explore\s+(?:blocked|failed)\b|\b(?:mass|multi)[- ]{old_verb}\b"
+        rf"|\b{old_verb}\s+(?:(?:a|the|each|every|any|all|one|this|selected|sleeping|whole)\s+)*"
+        r"(?:plots?|qubits?|bubbles?|registers?|field|it|first)\b"
+        rf"|(?:\b(?:ace|f|shift\+f)|\[f\])\W+(?:to\s+)?{old_verb}\b"
+        rf"|\bto {old_verb}(?=$|\s*[—.!?,])",
+        re.IGNORECASE,
+    )
+    hits = []
+    for directory in ("Core", "UI"):
+        for path in sorted((ROOT / directory).rglob("*")):
+            if path.suffix not in {".gd", ".json", ".tscn", ".tres"}:
+                continue
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if line.lstrip().startswith("#"):
+                    continue
+                for string in quoted.findall(line):
+                    if old_plot_copy.search(string[1:-1]):
+                        hits.append(f"{path.relative_to(ROOT)}:{number}: {string}")
+    assert not hits, "\n".join(hits)

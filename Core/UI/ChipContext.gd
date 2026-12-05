@@ -7,9 +7,11 @@ extends RefCounted
 
 var quantum_computer = null   # QuantumComputer for the active biome (may be null)
 var qubit_index: int = -1     # plot_idx ≡ register_id (per Plot-Register Invariant)
-var register_bound: bool = false  # focused plot has a bound terminal (explored)
+var register_bound: bool = false  # focused plot has a bound terminal (attended)
 var farm = null               # economy/affinity source for cost annotation (may be null)
 var register_lit: bool = true     # focused plot is attended; a struck plot is bound but dark
+
+var cost_target: Dictionary = {}
 
 
 func _init(qc = null, qid: int = -1, bound: bool = false, farm_ref = null, lit: bool = true) -> void:

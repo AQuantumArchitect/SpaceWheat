@@ -280,7 +280,7 @@ static func get_action_cost(action: String, context: Dictionary = {}) -> Diction
 	# Get cost dictionary for an action.
 
 	# Args:
-	# action: Action name (explore, measure, reap, discover_biome, inject_icon, lindblad_pump, lindblad_drain)
+	# action: Action name (attend, measure, reap, discover_biome, inject_icon, lindblad_pump, lindblad_drain)
 	# context: Optional context for dynamic costs (e.g., {south_emoji: "🌾"})
 
 	# Returns:

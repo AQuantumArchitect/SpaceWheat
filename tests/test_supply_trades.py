@@ -178,3 +178,17 @@ def test_refused_plant_names_its_south_pole_trade():
 def test_rescue_probe_covers_every_village_trade_and_the_axe(rescue):
     assert rescue["village_trades"] == rescue["village_trades_on_ring"] >= 1
     assert "🪓 trade" in rescue["axe_refusal"]
+
+
+@pytest.mark.parametrize("emoji", ["🧺", "🔥"])
+def test_critical_supply_warning_follows_wallet_across_surfaces(rescue, emoji):
+    assert rescue["starting_biome"] != rescue["village_biome"] == "Village"
+    assert emoji not in rescue["warning_before"]
+    for stage in ("warning_drained", "warning_village", "warning_market"):
+        assert emoji in rescue[stage], (stage, rescue[stage])
+    assert emoji not in rescue["warning_recovered"]
+
+
+def test_restocking_one_resource_keeps_other_critical_warnings_visible(rescue):
+    assert "🧺" not in rescue["warning_after_trade"]
+    assert "🔥" in rescue["warning_after_trade"]

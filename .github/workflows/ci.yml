@@ -82,7 +82,9 @@ jobs:
           SW_SKIP_LONG: "1"
         run: |
           set -o pipefail
-          python3 -m pytest tests/ -q -p no:cacheprovider --timeout=600 -rs 2>&1 | tee pytest.log
+          # nice: the runner listener stays responsive while Godot probes saturate the
+          # shared box (runs were canceled with "runner lost communication").
+          nice -n 10 python3 -m pytest tests/ -q -p no:cacheprovider --timeout=600 -rs 2>&1 | tee pytest.log
           echo "::notice title=pytest::$(tail -1 pytest.log)"
 
   # The shipping exports, built by the same script a release uses (tools/build.ps1).

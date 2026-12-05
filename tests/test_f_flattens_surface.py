@@ -34,8 +34,9 @@ def test_flatten_yields_to_overlays_that_claim_f():
 
 def test_flatten_mode_depth_math():
     # FarmView is stack index 0: one open surface is size() == 2.
-    body = _body(SHELL, "func _flatten_mode")
-    assert "_any_menu_open()" in body and "_top_overlay_owns_f()" in body
+    body = _body(SHELL, "func _touch_back_mode")
+    assert "_any_menu_open()" in body
+    assert "_top_overlay_owns_f()" in _body(SHELL, "func _flatten_mode")
     assert "overlay_stack.size() - 1 == 1" in body
 
 
@@ -59,3 +60,21 @@ def test_escape_menu_confirm_and_market_lock_keep_f():
     assert '"F": "quit without saving"' in esc and '"F": "confirm reset"' in esc
     qb = (ROOT / "UI" / "Overlays" / "QuestBoard.gd").read_text(encoding="utf-8")
     assert '"F": f_label' in qb  # Market price lock rides the F label
+
+
+def test_touch_back_button_ignores_f_ownership():
+    # #155: the extra touch control stays up when an overlay owns F.
+    mode = _body(SHELL, "func _touch_back_mode")
+    assert "_top_overlay_owns_f()" not in mode
+    assert "overlay_stack.size() - 1 == 1" in mode
+    flat = _body(SHELL, "func _flatten_mode")
+    assert "_top_overlay_owns_f()" in flat and "_touch_back_mode()" in flat
+
+
+def test_touch_back_button_touch_only_and_one_level():
+    assert "RuntimeEnv.is_touch()" in _body(SHELL, "func _build_touch_back_button")
+    assert "close_overlay()" in _body(SHELL, "func _on_touch_back_pressed")
+    assert "close_all" not in _body(SHELL, "func _on_touch_back_pressed")
+    refresh = _body(SHELL, "func _refresh_touch_back_button")
+    assert "mode != 0" in refresh and "🌾 Farm" in refresh and "↩ Back" in refresh
+    assert "_refresh_touch_back_button()" in _body(SHELL, "func _refresh_flatten_label")

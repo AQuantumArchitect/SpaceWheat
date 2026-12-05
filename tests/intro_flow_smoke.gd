@@ -82,7 +82,7 @@ func _check_intro_voice() -> void:
 	var step0 := {
 		"category": "TUTORIAL",
 		"tutorial_teaches": "core_loop",
-		"body": "The Demos sleeps — wheat and people, waiting. Explore a plot, strike its qubit to collapse it, then gather what the collapse leaves behind.",
+		"body": "The Demos sleeps — wheat and people, waiting. Attend a plot, strike its qubit to collapse it, then gather what the collapse leaves behind.",
 		"tutorial_hint": "Strike a plot (R), then gather the yield (Q). Tap a plot.",
 		"state_predicates": [{"type": "gate_sequence_contains", "gate": "measure", "count": 1}],
 	}
@@ -179,17 +179,18 @@ func _check_toast_expand() -> void:
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
-	click.global_position = toast.get_global_rect().position + Vector2(8, 8)
+	click.position = Vector2(8, 8)
 	var scooted: Array = []
 	toast._on_scoot = func() -> void: scooted.append(true)
 	toast._ladder.has_scoot = true
-	toast._on_gui_input(click)
+	toast.gui_input.emit(click)
 	_check(fired.size() == 1, "first tap travels to Arc")
 	_check(scooted.is_empty(), "first tap does not scoot")
 	_check(not toast.is_expanded(), "first tap does not expand")
 	_check(is_instance_valid(toast) and not toast.is_queued_for_deletion(),
 			"home tap keeps the toast for the scoot")
-	toast._on_gui_input(click)
+	await process_frame
+	toast.gui_input.emit(click)
 	_check(scooted.size() == 1, "second tap scoots")
 	var frames := 0
 	while is_instance_valid(toast) and not toast.is_queued_for_deletion() and frames < 240:
@@ -208,8 +209,8 @@ func _check_toast_expand() -> void:
 	var unique_click := InputEventMouseButton.new()
 	unique_click.button_index = MOUSE_BUTTON_LEFT
 	unique_click.pressed = true
-	unique_click.global_position = unique.get_global_rect().position + Vector2(8, 8)
-	unique._on_gui_input(unique_click)
+	unique_click.position = Vector2(8, 8)
+	unique.gui_input.emit(unique_click)
 	_check(not unique.is_expanded(), "notification does not expand on tap")
 	unique.queue_free()
 	await process_frame
@@ -297,7 +298,7 @@ func _check_offer_toast() -> void:
 		"category": "TUTORIAL",
 		"tutorial_teaches": "core_loop",
 		"faction": "Hearth Keepers",
-		"body": "The Demos sleeps — wheat and people, waiting. Explore a plot, strike, then gather.",
+		"body": "The Demos sleeps — wheat and people, waiting. Attend a plot, strike, then gather.",
 		"tutorial_hint": "Strike a plot — tap a live bubble (or R).",
 		"state_predicates": [{"type": "gate_sequence_contains", "gate": "measure", "count": 1}],
 	}

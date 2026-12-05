@@ -20,6 +20,7 @@ def test_action_cost_surface_parity(rig_boot) -> None:
     )
 
     checks = [
+        ("fast_forward", {}, True),
         ("quest_reroll", {}, True),
         ("inject_icon", {"south_emoji": "👥"}, False),  # dynamic cost depends on context
     ]

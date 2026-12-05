@@ -86,7 +86,7 @@ func _spin_up_terminal(farm: Node) -> void:
 		return
 	if "economy" in farm and farm.economy:
 		farm.economy.add_resource("🍞", 500, "live_icon_map")
-	var res = ProbeActions.action_explore(terminal_pool, biome, farm.economy if "economy" in farm else null)
+	var res = ProbeActions.action_attend(terminal_pool, biome, farm.economy if "economy" in farm else null)
 	print("terminal spin-up:", res)
 
 func _write_payload(payload: Dictionary) -> void:

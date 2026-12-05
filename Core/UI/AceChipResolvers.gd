@@ -3,8 +3,8 @@ extends Object
 
 ## Contextual patches for the Ace frame's chips.
 ##
-## F is the expedition verb (owner ruling 2026-07-11): on an UNEXPLORED plot
-## it explores (binds the terminal, costs 🍞); on an explored plot it keeps
+## F is the expedition verb (owner ruling 2026-07-11): on an UNATTENDED plot
+## it attends (binds the terminal, costs 🍞); on an attended plot it keeps
 ## its fast-forward/play meaning ("doubling down on a particular space").
 ## Both the chip text and the dispatcher consult this, so what the chip
 ## shows is exactly what F fires. No quest remaps: Ace F never becomes
@@ -12,7 +12,7 @@ extends Object
 
 
 static func resolve_f(ctx) -> Dictionary:
-	# While a toast owns F, the chip must name that job — not Explore /
+	# While a toast owns F, the chip must name that job — not Attend /
 	# Fast-Fwd (wave 13 literalist: Wheel toast [F] opens the Arc vs [F]
 	# Fast-Fwd). Action stays put; PlayerShell intercepts the key.
 	var toast_lbl := _toast_f_chip_label()
@@ -23,7 +23,7 @@ static func resolve_f(ctx) -> Dictionary:
 	if ctx.register_bound and not bool(ctx.register_lit):
 		# Struck: the probe is still here but the plot went dark. F attends.
 		return {
-			"action": "explore",
+			"action": "attend",
 			"label": "Attend",
 			"emoji": "❔",
 			"hint": "Attend — light this dark plot again (free: the probe is still here). Then R strikes; Q gathers what is banked.",
@@ -31,26 +31,26 @@ static func resolve_f(ctx) -> Dictionary:
 	if ctx.register_bound:
 		return {}
 	# Fill the Urn / berry ripen: mill names Fast-Fwd. Unbound leftover
-	# 💀 would remap F to Explore and the gated basin never ticks.
+	# 💀 would remap F to Attend and the gated basin never ticks.
 	var UIProgression = load("res://UI/Core/UIProgression.gd")
 	if UIProgression != null and UIProgression.ace_f_keeps_fast_fwd():
 		return {}
 	# Struck but unbound: the strikes are banked and Q gathers them first
-	# (owner call 2026-11-11, gather-first). ace_f_would_explore already says
-	# so; offering Explore here showed "Explore [F]" on the chip while the
+	# (owner call 2026-11-11, gather-first). ace_f_would_attend already says
+	# so; offering Attend here showed "Attend [F]" on the chip while the
 	# route toast owned F (earnest, wave 36).
 	if UIProgression != null and UIProgression._plot_measured(int(UIProgression._focused_col())):
 		return {}
 	return {
-		"action": "explore",
-		"label": "Explore",
+		"action": "attend",
+		"label": "Attend",
 		"emoji": "🧭",
-		"hint": "Explore — mount an expedition to this plot (costs 🍞). Binding the register is what makes it strikeable.",
+		"hint": "Attend — light this plot for 🍞 and bind its register so it can be struck.",
 		# The Q chip names "⇧ Mass Gather"; this one only named the reap, and
-		# its −1🍼 read as Explore's price (literalist, wave 32). Shift+F
-		# mass-explores, Ctrl+Shift+F reaps — name both, cost beside the reap.
+		# its −1🍼 read as Attend's price (literalist, wave 32). Shift+F
+		# mass-attends, Ctrl+Shift+F reaps — name both, cost beside the reap.
 		"shift_mod": "⇧",
-		"shift_label": "Mass Explore · Ctrl+⇧ Reap Season",
+		"shift_label": "Mass Attend · Ctrl+⇧ Reap Season",
 	}
 
 

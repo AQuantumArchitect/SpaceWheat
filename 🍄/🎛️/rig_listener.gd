@@ -915,7 +915,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 
 		"bubble_state":
 			# Read-only: per-plot bubble visibility (reveal-on-first-touch) + the farm's
-			# persisted revealed set. Drives automated asserts for the exploration reveal.
+			# persisted revealed set. Drives automated asserts for the attendance reveal.
 			# Renderer-agnostic: the 2D force graph exposes quantum_nodes_by_grid_pos; the 3D
 			# field exposes rig_bubble_state(). Exactly one renderer is live. Prefer the 2D
 			# node if present (default), else fall through to the 3D field's rig surface.
@@ -1166,7 +1166,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			# for text seats (headless has no bubbles — L1e walled blind on
 			# focus). Per assigned plot: its ring key, revealed?, measured?,
 			# focused?. NO registers, NO scores, NO fog-piercing — an
-			# unrevealed plot shows only that it is unexplored, exactly like
+			# unrevealed plot shows only that it is unattended, exactly like
 			# the empty space a headed player sees.
 			var pg_gsm = get_root().get_node_or_null("GameStateManager")
 			var pg_farm = pg_gsm.get_active_farm() if (pg_gsm and pg_gsm.has_method("get_active_farm")) else _farm
@@ -2999,16 +2999,16 @@ func _slim_probe_result(probe: Dictionary) -> Dictionary:
 			"error": str(probe.get("error", "")),
 			"active_biome": str(probe.get("active_biome", ""))
 		}
-	var explore = probe.get("explore", {})
+	var attend = probe.get("attend", {})
 	var measure = probe.get("measure", {})
 	var pop = probe.get("pop", {})
 	return {
 		"success": true,
 		"active_biome": str(probe.get("active_biome", "")),
-		"explore": {
-			"success": bool(explore.get("success", false)),
-			"register_id": int(explore.get("register_id", -1)),
-			"biome_name": str(explore.get("biome_name", ""))
+		"attend": {
+			"success": bool(attend.get("success", false)),
+			"register_id": int(attend.get("register_id", -1)),
+			"biome_name": str(attend.get("biome_name", ""))
 		},
 		"measure": {
 			"success": bool(measure.get("success", false)),
@@ -3040,13 +3040,13 @@ func _probe_cycle(biome_name: String) -> Dictionary:
 	if obs and obs.has_method("set_neutral_biome"):
 		obs.set_neutral_biome(biome_name)
 
-	var explore = ProbeActions.action_explore(_farm.terminal_pool, biome, _farm.economy)
-	if not explore.get("success", false):
-		var explore_fail = {"success": false, "stage": "explore", "details": explore}
+	var attend = ProbeActions.action_attend(_farm.terminal_pool, biome, _farm.economy)
+	if not attend.get("success", false):
+		var attend_fail = {"success": false, "stage": "attend", "details": attend}
 		if _snapshot_service and _snapshot_service.has_method("show_probe_cycle_status"):
-			_snapshot_service.show_probe_cycle_status(biome_name, explore_fail)
-		return explore_fail
-	var terminal = explore.get("terminal", null)
+			_snapshot_service.show_probe_cycle_status(biome_name, attend_fail)
+		return attend_fail
+	var terminal = attend.get("terminal", null)
 	var measure = ProbeActions.action_measure(terminal, biome, _farm.economy)
 	if not measure.get("success", false):
 		var measure_fail = {"success": false, "stage": "measure", "details": measure}
@@ -3054,7 +3054,7 @@ func _probe_cycle(biome_name: String) -> Dictionary:
 			_snapshot_service.show_probe_cycle_status(biome_name, measure_fail)
 		return measure_fail
 	var pop = ProbeActions.action_pop(terminal, _farm.terminal_pool, _farm.economy, _farm)
-	var out = {"success": true, "explore": explore, "measure": measure, "pop": pop, "active_biome": biome_name}
+	var out = {"success": true, "attend": attend, "measure": measure, "pop": pop, "active_biome": biome_name}
 	if _snapshot_service and _snapshot_service.has_method("show_probe_cycle_status"):
 		_snapshot_service.show_probe_cycle_status(biome_name, out)
 	return out

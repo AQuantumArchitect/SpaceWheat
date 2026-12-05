@@ -16,6 +16,7 @@ a dark membrane is not a test failure.
 import os
 import shutil
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -41,6 +42,14 @@ def _rig_client_class():
     return RigClient
 
 
+def _log_tail(log_path, lines: int = 60) -> str:
+    try:
+        text = Path(log_path).read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        return f"(listener log {log_path} unreadable: {exc})"
+    return f"--- last {lines} lines of {log_path} ---\n" + "\n".join(text.splitlines()[-lines:])
+
+
 @pytest.fixture
 def rig_boot():
     """Boot a real Godot rig listener and guarantee teardown.
@@ -63,7 +72,7 @@ def rig_boot():
     """
     booted = []  # (RigClient class, proc, xdg_root)
 
-    def boot(prefix="sw_pytest_rig_", *, sentinel_timeout_s=60.0, **listener_kwargs):
+    def boot(prefix="sw_pytest_rig_", *, sentinel_timeout_s=None, **listener_kwargs):
         if shutil.which("godot") is None:
             pytest.skip("godot not available on PATH")
         RigClient = _rig_client_class()
@@ -72,9 +81,28 @@ def rig_boot():
         rig.clear_rig_files()
         proc = rig.start_listener(**listener_kwargs)
         booted.append((RigClient, proc, xdg_root))
-        assert RigClient.wait_for_bridge_sentinel(
-            timeout_s=sentinel_timeout_s, xdg=rig.xdg_root
-        ), "rig listener not ready"
+        if sentinel_timeout_s is None:
+            sentinel_timeout_s = float(os.environ.get("SW_RIG_SENTINEL_TIMEOUT_S", "180"))
+        log_path = listener_kwargs.get("listener_log_path") or (
+            rig.runner_root / "logs" / "rig_listener.log"
+        )
+        # Poll the sentinel AND the process: a crashed listener fails at once
+        # with its log, a slow boot under load gets the full timeout.
+        deadline = time.monotonic() + sentinel_timeout_s
+        while True:
+            if RigClient.wait_for_bridge_sentinel(timeout_s=1.0, xdg=rig.xdg_root):
+                break
+            code = proc.poll()
+            if code is not None:
+                pytest.fail(
+                    f"rig listener exited with code {code} before the bridge "
+                    f"sentinel appeared\n{_log_tail(log_path)}"
+                )
+            if time.monotonic() >= deadline:
+                pytest.fail(
+                    f"rig listener not ready after {sentinel_timeout_s:.0f}s "
+                    f"(process still running)\n{_log_tail(log_path)}"
+                )
         return rig, proc
 
     yield boot

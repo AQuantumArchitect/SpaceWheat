@@ -1,6 +1,8 @@
 class_name QuestManager
 extends Node
 
+const QuestPlanting = preload("res://Core/Campaign/QuestPlanting.gd")
+
 ## Quest lifecycle management
 ## Handles offer → accept → complete/fail flow
 ## Integrates with FarmEconomy for resource checking
@@ -419,11 +421,11 @@ func maybe_start_tutorial(farm) -> void:
 const FLAG_FIRE_THRESHOLD: float = 0.85
 
 
-## Wayfinding (issue #83): explore every bubble by hand, look around, then Mass
+## Wayfinding (issue #83): attend every bubble by hand, look around, then Mass
 ## Strike (Shift+R) and Mass Gather (Shift+Q). The step's `redarken_biome` names
 ## the field that goes dark once the mass strike lands. The look-around
 ## is optional: a player who never drags (keyboard, no pointer) is credited after
-## ORBIT_GRACE_SEC with the field explored. COSMETIC fog only (anti-gating law).
+## ORBIT_GRACE_SEC with the field attended. COSMETIC fog only (anti-gating law).
 const ORBIT_GRACE_SEC: float = 25.0
 var _orbit_wait: float = 0.0
 var _redarkened_quest_ids: Dictionary = {}
@@ -567,7 +569,7 @@ const PREDICATE_SOFT_WIDTH := {
 ## + recorded action history). Soft continuous geometry throughout.
 func _quest_predicate_score(pred: Dictionary, farm) -> float:
 	var t := str(pred.get("type", ""))
-	if t in FLAG_PREDICATE_TYPES:
+	if t in FLAG_PREDICATE_TYPES or (farm != null and QuestPlanting.is_gate(pred)):
 		return _check_flag_predicate(pred, farm) if farm != null else 0.0
 	if _state_projection:
 		return _state_projection.evaluate_predicate(pred)
@@ -785,6 +787,14 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 				if ProbeActions.same_word(ic, ina, inb):
 					return 1.0
 			return 0.0
+		"gate_sequence_contains":
+			if QuestPlanting.is_gate(pred):
+				if QuestPlanting.resolve(farm, pred).get("complete", false):
+					return 1.0
+				# A named objective is satisfied by its word in the signature.
+				if pred.has("north"):
+					return 0.0
+			return _state_projection.evaluate_predicate(pred) if _state_projection else 0.0
 		"home_biome_has_emoji":
 			# A planted icon carrying this emoji stands in one of the player
 			# faction's home biomes (governing_biome_slots). The milk win
@@ -798,8 +808,8 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			var want := str(pred.get("biome", ""))
 			var seen := 0
 			var a: Dictionary = farm.grid.get_plot_biome_assignments()
-			# Only plots with a live register can be explored (the same set
-			# Mass Explore and the guide walk see).
+			# Only plots with a live register can be attended (the same set
+			# Mass Attend and the guide walk see).
 			var live := 0
 			var wb = farm.grid.get_biome(want)
 			if wb != null and wb.get("quantum_computer") != null and wb.quantum_computer.register_map != null:

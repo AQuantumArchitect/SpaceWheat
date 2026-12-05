@@ -87,7 +87,7 @@ def load_ladder() -> list[dict]:
     ladder = [{
         "id": "act0_fresh",
         "act": 0,
-        "door": "Act 0 tutorial — explore, strike, gather, reap, Superpose, Bell, Wheel",
+        "door": "Act 0 tutorial — attend, strike, gather, reap, Superpose, Bell, Wheel",
         "band": "spine",
         "aliases": ["act0"],
     }]

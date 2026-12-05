@@ -26,6 +26,22 @@ body {
 	outline: none;
 }
 
+.support-footer {
+	position: fixed;
+	right: 0.75rem;
+	bottom: 0.75rem;
+	z-index: 2;
+}
+
+.support-footer a {
+	display: block;
+	padding: 0.5rem 0.75rem;
+	border-radius: 0.25rem;
+	background: black;
+	color: white;
+	font: 0.875rem system-ui, sans-serif;
+}
+
 #status, #status-splash, #status-progress {
 	position: absolute;
 	left: 0;
@@ -128,6 +144,32 @@ body {
 			<div id="status-notice"></div>
 		</div>
 
+		<script id="support-link">
+(function () {
+	const setting = document.querySelector('meta[name="SW_TIP_JAR_URL"]');
+	const value = setting?.content.trim();
+	if (!value?.startsWith('https://')) {
+		return;
+	}
+
+	let url;
+	try {
+		url = new URL(value);
+	} catch {
+		return;
+	}
+
+	const footer = document.createElement('footer');
+	footer.className = 'support-footer';
+	const link = document.createElement('a');
+	link.textContent = 'Support the developer';
+	link.href = url.href;
+	link.target = '_blank';
+	link.rel = 'noopener noreferrer';
+	footer.appendChild(link);
+	document.body.appendChild(footer);
+}());
+		</script>
 		<script src="$GODOT_URL"></script>
 		<script>
 const GODOT_CONFIG = $GODOT_CONFIG;

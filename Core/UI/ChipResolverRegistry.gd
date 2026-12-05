@@ -19,7 +19,7 @@ static func resolve(action_info: Dictionary, ctx) -> Dictionary:
 			patch = IconChipResolvers.resolve_r(ctx)
 		"icon.f_track":
 			patch = IconChipResolvers.resolve_f(ctx)
-		"ace.f_explore":
+		"ace.f_attend":
 			patch = AceChipResolvers.resolve_f(ctx)
 		"captain.r_chart":
 			patch = CaptainChipResolvers.resolve_r(ctx)
@@ -39,9 +39,8 @@ static func resolve(action_info: Dictionary, ctx) -> Dictionary:
 
 ## Display-only cost annotation: attach the price a chip's action would charge,
 ## read from the SAME ActionCostRuntime authority the dispatchers preflight
-## against (measure additionally physics-scaled by pair unfamiliarity, exactly
-## as action_measure charges it). Producer-supplied costs (e.g. the injection
-## submenu) win; free actions stay badge-less.
+## against. Payload-specific quotes (e.g. icon injection options) are supplied
+## by their producer. An empty runtime quote leaves the badge blank.
 static func annotate_cost(action_info: Dictionary, ctx) -> Dictionary:
 	if action_info.is_empty() or ctx == null or ctx.farm == null:
 		return action_info
@@ -60,21 +59,21 @@ static func annotate_cost(action_info: Dictionary, ctx) -> Dictionary:
 					shift_label, _format_cost_inline(shift_cost)]
 
 	var existing = action_info.get("cost")
-	if existing is Dictionary and not existing.is_empty():
+	if existing is Dictionary:
 		return out
 	var action_name := str(action_info.get("action", ""))
 	if action_name == "":
 		return out
-	var cost: Dictionary = ActionCostRuntime.get_action_cost(ctx.farm, action_name, {})
-	# (No measure branch: strike is flat 1👥 since 2026-08-25 — the badge and
-	# the wallet read the same number with nothing in between to scale it.)
+	var cost: Dictionary = ActionCostRuntime.get_target_action_cost(ctx.farm, action_name, ctx.cost_target)
 	if cost.is_empty():
 		return out
 	# Whole-unit resources: the JSONL board stores values as floats (1.0);
 	# the badge must read "1", matching what the wallet loses.
 	var display_cost: Dictionary = {}
 	for emoji in cost:
-		display_cost[emoji] = int(round(float(cost[emoji])))
+		var units := int(round(float(cost[emoji])))
+		if units > 0:
+			display_cost[emoji] = units
 	if out == action_info:
 		out = action_info.duplicate(true)
 	out["cost"] = display_cost

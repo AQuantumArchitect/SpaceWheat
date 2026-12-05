@@ -101,8 +101,7 @@ def test_toast_is_tracker_plus_link():
     show = t.split("func show_text")[1].split("\nfunc ")[0]
     assert "has_detail = false" in show
     assert '_detail = ""' in show
-    gui = t.split("func _on_gui_input")[1].split("func _on_mouse_entered")[0]
-    body = gui.split("if on_close:")[1]
+    body = t.split("func _tap_body")[1].split("func _on_mouse_entered")[0]
     assert '"home"' in body and '"scoot"' in body
     ladder = src(ROOT / "UI" / "Core" / "ClickLadder.gd")
     assert "tap to open %s" in ladder
@@ -174,7 +173,7 @@ def test_tutorial_step0_and_first_harvest_are_different_doors():
     harvest = next(f for f in flags if f.get("id") == "first_harvest")
     assert harvest["predicates"][0]["gate"] == "reap"
     assert "The Demos sleeps" in steps[0]["body"]
-    assert "explore, strike, gather, reap" in harvest["arc_beat"]
+    assert "attend, strike, gather, reap" in harvest["arc_beat"]
 
 
 def test_live_ask_token_step0_is_strike():

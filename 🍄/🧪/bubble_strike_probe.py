@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Headed: does the live explore→bind→bubble path actually produce a bubble?
+"""Headed: does the live attend→bind→bubble path actually produce a bubble?
 
 Boots demos_normal headed (viz mounts, is_headless=false), dismisses welcome,
 selects plot 0 (G), Strikes (R = measure → strike-time bind → terminal_bound →

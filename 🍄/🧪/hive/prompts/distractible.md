@@ -8,7 +8,7 @@ Owner (2026-11-09): the soft-locks real players hit come from doing something re
 
 Play toward the current objective, but run a **detour** every 2–4 presses. Cycle through these kinds (log which one each time):
 
-1. **Off-target:** do the asked action on a *different* target than named. Marks / Bell / strike / explore on another plot (J, K, L instead of G, H); deliver or accept a different contract than the banner names; plant a different word.
+1. **Off-target:** do the asked action on a *different* target than named. Marks / Bell / strike / attend on another plot (J, K, L instead of G, H); deliver or accept a different contract than the banner names; plant a different word.
 2. **Out of order:** do a later step before an earlier one — weave before accepting the quest, gather before striking, claim before delivering, travel away mid-step and come back.
 3. **Menu wander:** open a surface or tab the banner did not name (`X`, `C`, `V`, `B`, `T Y U I O` tabs inside them, `E` to inspect rows), read it, page around, then `ESC` back.
 4. **Hat wander:** put on a hat the banner did not name, press one of its verbs once, take it off.

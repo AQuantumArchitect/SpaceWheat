@@ -1,7 +1,7 @@
 """Issue #87 — out of the gather fee, guidance is a function of state.
 
 Luke's playtest (2026-11-14): during the Act-0 lessons he ran out of 🧺, the
-banner kept naming Explore / Strike / Gather, and the way to the Market only
+banner kept naming Attend / Strike / Gather, and the way to the Market only
 showed on the toast of a refused press. After a Market visit that bought
 nothing, it was gone again.
 
@@ -9,7 +9,7 @@ The pins:
   * Guide.next_step runs every step through `_afford`: a step whose fee the
     wallet can't pay becomes the walk to that fee, every frame the shortage
     holds, and stops once the wallet can pay;
-  * a lap (explore, strike, gather) counts the basket from its first key;
+  * a lap (attend, strike, gather) counts the basket from its first key;
   * a guaranteed staple rescue is never hidden by the "not on the ring" mark;
   * a wallet no Village trade chain can rescue (0🧺 · 3👥 · 0🌾) has the fee
     waived (StapleRescue), so there is always a free move in the loop;
@@ -49,7 +49,7 @@ def test_every_guide_step_is_checked_against_the_wallet():
 
 def test_a_lap_counts_the_basket_from_its_first_key():
     strike = _fn(GUIDE, "_strike_once")
-    assert strike.count("_lap(") >= 4  # travel, hat, strike, explore
+    assert strike.count("_lap(") >= 4  # travel, hat, strike, attend
 
 
 def test_a_guaranteed_staple_rescue_is_never_ruled_out():
@@ -61,7 +61,7 @@ def test_a_guaranteed_staple_rescue_is_never_ruled_out():
 def test_the_waiver_sits_on_the_one_cost_lookup():
     assert "StapleRescue.effective_cost(" in _fn(ECON, "get_action_cost")
     src = RESCUE.read_text(encoding="utf-8")
-    assert 'const VERB_STAPLE := {"pop": "🧺", "measure": "👥", "explore": "🍞"}' in src
+    assert 'const VERB_STAPLE := {"pop": "🧺", "measure": "👥", "attend": "🍞"}' in src
 
 
 def test_a_shortage_banner_does_not_wait_to_fade_in():
