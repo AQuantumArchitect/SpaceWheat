@@ -124,13 +124,13 @@ func _run() -> void:
 	if not outer_pos.is_empty():
 		# A fresh demos_normal Demos has one axis (register 0, column 0); light it.
 		# It is darkened again before the inner world is entered from it.
-		outer_ex = inst.action_explore(outer_name, outer_pos[0])
+		outer_ex = inst.action_attend(outer_name, outer_pos[0])
 	var o0 := _diag(outer_qc)
 	for _f in range(FRAMES):
 		await process_frame
 	_emit("OUTER_EVO", {"biome": outer_name, "drift": _drift(o0, _diag(outer_qc)),
 		"purity": outer_qc.get_purity(), "lit": farm.terminal_pool.get_lit_count(),
-		"explored": bool(outer_ex.get("success", false))})
+		"attended": bool(outer_ex.get("success", false))})
 	# Back to all-dark before descending, so the inner world starts unattended.
 	for t in farm.terminal_pool.terminals:
 		if t.is_bound and bool(t.lit):
@@ -174,7 +174,7 @@ func _run() -> void:
 
 	# Attend to the inner world: light a plot in it, then measure.
 	var inner_pos: Array = farm.grid.get_plot_positions_for_biome(inner_name)
-	var inner_ex: Dictionary = inst.action_explore(inner_name,
+	var inner_ex: Dictionary = inst.action_attend(inner_name,
 		inner_pos[0] if not inner_pos.is_empty() else GridSentinel.INVALID_POSITION)
 	var r0 := _diag(qc)
 	var min_purity := 1.0
@@ -188,7 +188,7 @@ func _run() -> void:
 		"min_purity": min_purity,
 		"steps": int(batcher.get_biome_evolution_count(inner_name)) - dsteps0,
 		"lit": farm.terminal_pool.get_lit_count(),
-		"explored": bool(inner_ex.get("success", false)),
+		"attended": bool(inner_ex.get("success", false)),
 	})
 
 	# --- A pair with no physics in its library record: H from its atoms. ---

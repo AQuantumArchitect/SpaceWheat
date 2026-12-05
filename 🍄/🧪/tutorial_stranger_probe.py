@@ -118,7 +118,7 @@ def main():
         dk = biome_key("TheDemos")
         fk = biome_key("StarterForest")
 
-        # STEP 0 core_loop — hint: G (or tap), F explores, R strikes, Q extracts.
+        # STEP 0 core_loop — hint: G (or tap), F attends, R strikes, Q extracts.
         def drive0(_rnd):
             press(dk, settle=6)
             press("8", settle=4)
@@ -175,7 +175,7 @@ def main():
         run_step("entanglement", drive5, rounds=8)
 
         # STEP 5 reap_season — the CAPSTONE: come home, put the field in play
-        # (reap only has material when explored plots are still in the season),
+        # (reap only has material when attended plots are still in the season),
         # then Ace hat (8), Shift+F. Locked by the funnel until this step is
         # live; the entanglement claim's 🍼 pays its cost, so a refusal here
         # is a real finding.
@@ -183,7 +183,7 @@ def main():
             press(dk, settle=8)
             press("8", settle=4)
             press("ghjkl;"[rnd % 6], settle=4)
-            press("f", settle=8)           # explore — puts the plot in play
+            press("f", settle=8)           # attend — puts the plot in play
             press("f", settle=12, shift=True)
         run_step("reap_season", drive_reap)
 

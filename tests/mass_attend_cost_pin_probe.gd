@@ -1,19 +1,19 @@
 extends SceneTree
 
-## mass_explore_cost_probe.gd - what does Explore (F) cost one plot, and what
-## does Shift+F (mass explore) cost the same plots? Boots the real game headless
+## mass_attend_cost_probe.gd - what does Attend (F) cost one plot, and what
+## does Shift+F (mass attend) cost the same plots? Boots the real game headless
 ## (AppRoot path), then prints one line per case:
 ##
 ##   MASS_COST {"case", "single_delta", "mass_targets", "mass_delta"}
 ##
-## Deltas are bread SPENT (positive). The stated price is one Explore per plot,
+## Deltas are bread SPENT (positive). The stated price is one Attend per plot,
 ## so mass_delta must equal single_delta * mass_targets. Cases:
-##   fresh  never-explored plots (StarterForest columns 0..3)
+##   fresh  never-attended plots (StarterForest columns 0..3)
 ##   held   plots whose terminal is bound but whose bubble is back in fog
-##          (Farm.unreveal_plot): action_explore re-seats them with no second
+##          (Farm.unreveal_plot): action_attend re-seats them with no second
 ##          cost, for the single tap and the mass walk alike.
 ##
-##   godot --headless --script tests/mass_explore_cost_probe.gd
+##   godot --headless --script tests/mass_attend_cost_probe.gd
 ##
 ## Set SW_PROBE_USER_DIR_PREFIX to refuse to boot unless user:// resolves under it.
 
@@ -62,14 +62,14 @@ func _run() -> void:
 	var row: int = farm.get_biome_row(here)
 	inst.current_biome = here
 
-	# fresh: one single Explore on column 0, then Mass Explore on columns 1..3.
+	# fresh: one single Attend on column 0, then Mass Attend on columns 1..3.
 	inst.current_plot_idx = 0
 	var b0 := int(farm.economy.get_resource("🍞"))
-	qii._run_action("explore", "x", "Explore")
+	qii._run_action("attend", "x", "Attend")
 	var b1 := int(farm.economy.get_resource("🍞"))
 	inst.current_plot_idx = 1
 	inst.set_checked_plots([Vector2i(1, row), Vector2i(2, row), Vector2i(3, row)])
-	qii._mass_explore()
+	qii._mass_attend()
 	for _f in range(3): await process_frame
 	var b2 := int(farm.economy.get_resource("🍞"))
 	var bound := 0
@@ -84,11 +84,11 @@ func _run() -> void:
 		farm.unreveal_plot(Vector2i(c, row))
 	inst.current_plot_idx = 0
 	b0 = int(farm.economy.get_resource("🍞"))
-	qii._run_action("explore", "x", "Explore")
+	qii._run_action("attend", "x", "Attend")
 	b1 = int(farm.economy.get_resource("🍞"))
 	inst.current_plot_idx = 1
 	inst.set_checked_plots([Vector2i(1, row), Vector2i(2, row), Vector2i(3, row)])
-	qii._mass_explore()
+	qii._mass_attend()
 	for _f in range(3): await process_frame
 	b2 = int(farm.economy.get_resource("🍞"))
 	print("MASS_COST " + JSON.stringify({"case": "held", "single_delta": b0 - b1, "mass_targets": 3, "mass_delta": b1 - b2}))

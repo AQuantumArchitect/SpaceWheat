@@ -274,7 +274,7 @@ for round_i in round_ids {
         prompt += "- Buttons only do what they advertise. Player walks doors. Do not mill printed keys that contradict the HUD.\n";
         if scout {
             prompt += "You are the runner on grok-4.5. Play the printed keys. Short plans are allowed. Read screen_text, field, wallet, witness together.\n";
-            prompt += "HUNT (file, do not patch): toast vs chip vs banner vs wallet; Arc feeding the next unsigned door; Superpose not H-Gate; Gather not Extract; Contracts/Market not Board; Druid E is hadamard after forest is visible; Ace never Superposes; Operator Bell then Strike; SHIFT [F] mass-explore before Druid; Reap is Ctrl+Shift+Space; Mill plant is 🔨 not Subsistence; grey chips keep their price. A mismatch is a finding even if you can still walk.\n";
+            prompt += "HUNT (file, do not patch): toast vs chip vs banner vs wallet; Arc feeding the next unsigned door; Superpose not H-Gate; Gather not Extract; Contracts/Market not Board; Druid E is hadamard after forest is visible; Ace never Superposes; Operator Bell then Strike; SHIFT [F] mass-attend before Druid; Reap is Ctrl+Shift+Space; Mill plant is 🔨 not Subsistence; grey chips keep their price. A mismatch is a finding even if you can still walk.\n";
             prompt += "Walk as far forward as you honestly can in this sitting. You may clear multiple chapters. Late-game topology (winding, knot, lantern chain, holonomy) is in scope once you walk there.\n";
             prompt += "Do not plant, auto-accept mill, auto-Bell, or wear hats for a skip. Ace never does Druid things. Player walks doors. No gifts.\n";
             prompt += "Market [Y] picks up contracts. Commitments [U] delivers them. C opens the room that has work.\n";

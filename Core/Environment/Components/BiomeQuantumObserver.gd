@@ -185,7 +185,7 @@ func get_purity() -> float:
 func get_register_probability(register_id: int) -> float:
 	# Get probability of |0> (north) state for a qubit (register).
 
-	# Used by EXPLORE for weighted random selection.
+	# Used by ATTEND for weighted random selection.
 	# Returns P(|0>) for the specified qubit by tracing out other qubits.
 	if not quantum_computer:
 		return -1.0

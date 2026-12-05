@@ -21,7 +21,7 @@ def _body(src, name):
 def test_gather_only_fires_pop_and_never_selects_first():
     b = _body(QII, "handle_bubble_gather")
     assert '_run_action("pop"' in b
-    assert "explore" not in b and "measure" not in b
+    assert "attend" not in b and "measure" not in b
     assert "_tap_armed_pos" not in b, "gather has no two-step select"
 
 

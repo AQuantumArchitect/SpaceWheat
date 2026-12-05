@@ -6,7 +6,7 @@ extends "res://UI/Widgets/SelectionButtonRow.gd"
 ## 3D orbs had no mouse path into the checkbox set except Shift-tap, which a
 ## pointer player never discovers. This chip is the door: it SAYS whether
 ## multi-select is on, and tapping it flips the mode. While on, a tap on an
-## orb adds/drops it instead of firing Explore/Strike/Gather.
+## orb adds/drops it instead of firing Attend/Strike/Gather.
 ##
 ## Authority: the bit lives on QuantumInstrumentInput. This row only displays
 ## it and asks for a toggle, so keyboard Shift-tap and the chip cannot drift.

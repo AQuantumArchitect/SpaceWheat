@@ -173,7 +173,7 @@ def test_tutorial_step0_and_first_harvest_are_different_doors():
     harvest = next(f for f in flags if f.get("id") == "first_harvest")
     assert harvest["predicates"][0]["gate"] == "reap"
     assert "The Demos sleeps" in steps[0]["body"]
-    assert "explore, strike, gather, reap" in harvest["arc_beat"]
+    assert "attend, strike, gather, reap" in harvest["arc_beat"]
 
 
 def test_live_ask_token_step0_is_strike():

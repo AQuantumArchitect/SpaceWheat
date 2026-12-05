@@ -1,23 +1,11 @@
 """Save-format freeze ratchet (beta launch, 2026-07-09; floor added 2026-07-10).
 
-External players' saves must survive every update from the soft launch on.
-Two rules enforced here:
+Schema changes require a save version bump and migration for every version
+at or above the compatibility floor. The owner approved retiring v9 and
+earlier for the plot action key rename in v10. Both save loaders must check
+the floor before loading a resource, and the serializer guards direct calls.
 
-1. You may not change the GameState schema without bumping save_version AND
-   teaching GameStateSerializer how to migrate.
-2. The compatibility floor is v4 (the beta format). "v3" was stamped in
-   April 2026 and never bumped through several incompatible migrations, so
-   pre-v4 saves are refused at load (SaveStore.MIN_COMPATIBLE_SAVE_VERSION)
-   rather than half-loaded into garbage. The floor may never rise past a
-   version external players actually hold without an explicit owner decision.
-
-If the schema test fails you, do all three:
-  1. Bump the `save_version` default in Core/GameState/GameState.gd.
-  2. Add a migration branch for the old version in
-     GameStateSerializer.apply_state_to_farm (v4+ loads stay accepted).
-  3. Update FROZEN_SCHEMAS below with the new version's field list.
-
-Removing or renaming a field is a migration too — old saves still carry it.
+When changing the schema, register the new version's field list below.
 """
 
 import re
@@ -28,8 +16,8 @@ GAME_STATE = PROJECT_ROOT / "Core" / "GameState" / "GameState.gd"
 SAVE_STORE = PROJECT_ROOT / "Core" / "GameState" / "SaveStore.gd"
 SERIALIZER = PROJECT_ROOT / "Core" / "GameState" / "GameStateSerializer.gd"
 
-# The beta floor: the version external players' saves start at.
-BETA_FLOOR = 4
+# The oldest format this release accepts.
+COMPATIBILITY_FLOOR = 10
 
 # version → exact set of @export fields that shipped under that version.
 # Only the CURRENT version needs to be exhaustively right; older entries are
@@ -210,6 +198,8 @@ FROZEN_SCHEMAS = {
         "highlight_uses",
     },
 }
+# v10 renamed nested action keys while keeping the v9 exported fields.
+FROZEN_SCHEMAS[10] = FROZEN_SCHEMAS[9]
 
 
 def _declared_version() -> int:
@@ -265,14 +255,12 @@ def test_schema_unchanged_without_version_bump() -> None:
     )
 
 
-def test_floor_is_the_beta_floor() -> None:
-    # The floor exists to refuse PRE-beta eras. Raising it past the beta
-    # floor would orphan real players' saves — that needs an owner decision
-    # and a migration, not a constant edit.
-    assert _declared_floor() == BETA_FLOOR, (
-        f"MIN_COMPATIBLE_SAVE_VERSION moved off the beta floor ({BETA_FLOOR}). "
+def test_floor_is_the_approved_compatibility_floor() -> None:
+    # The plot action rename explicitly retires v9 and earlier.
+    assert _declared_floor() == COMPATIBILITY_FLOOR, (
+        f"MIN_COMPATIBLE_SAVE_VERSION moved off the approved floor ({COMPATIBILITY_FLOOR}). "
         "If this is intentional, players below the new floor lose their "
-        "saves: get an explicit owner sign-off and update BETA_FLOOR here."
+        "saves: get an explicit owner sign-off and update COMPATIBILITY_FLOOR here."
     )
 
 

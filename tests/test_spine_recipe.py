@@ -26,7 +26,7 @@ def test_targets_parse_matches_gloss_kinds():
         assert spec.get("kind") in ("hat", "menu", "gate", "biome")
     assert sr.TARGETS["gate_sequence_contains"]["kind"] == "gate"
     assert sr.TARGETS["biome_evolving"]["kind"] == "biome"
-    assert sr.GATE_FRAMES["explore"] == "ace"
+    assert sr.GATE_FRAMES["attend"] == "ace"
     assert sr.GATE_FRAMES["bell"] == "operator"
 
 

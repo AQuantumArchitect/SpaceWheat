@@ -347,7 +347,7 @@ func _build_action_projection() -> Dictionary:
 func _build_frame_actions(frame_name: String) -> Dictionary:
 	var actions: Dictionary = {}
 	# Chip text runs through the SAME resolver as dispatch (QII._perform_action)
-	# so a contextual chip (e.g. Ace F = Explore on an unexplored plot) never
+	# so a contextual chip (e.g. Ace F = Attend on an unattended plot) never
 	# shows a verb its key wouldn't fire.
 	var chip_ctx = _build_chip_context()
 	var confirm_pending: bool = quantum_input != null and quantum_input.has_method("has_pending_confirm") and quantum_input.has_pending_confirm()
@@ -570,9 +570,9 @@ func _apply_probe_preview(actions: Dictionary) -> void:
 		return
 
 	# R = Strike: preview the live odds you're about to collapse (top QC probability).
-	var explore_preview = ProbeActions.get_explore_preview(farm.terminal_pool, biome)
-	if explore_preview.can_explore and not explore_preview.top_probabilities.is_empty() and actions.has("R"):
-		var top = explore_preview.top_probabilities[0]
+	var attend_preview = ProbeActions.get_attend_preview(farm.terminal_pool, biome)
+	if attend_preview.can_attend and not attend_preview.top_probabilities.is_empty() and actions.has("R"):
+		var top = attend_preview.top_probabilities[0]
 		actions["R"].label = "Strike (%s %.0f%%)" % [top.get("emoji", "?"), top.get("probability", 0.0) * 100.0]
 
 	# Q = Extract: preview the collapsed outcome that's ready to cash out.
@@ -593,7 +593,7 @@ func _apply_probe_preview(actions: Dictionary) -> void:
 ## plot (predict_tap_verb_for_focus, same cursor handle_bubble_tap itself acts
 ## on) is right regardless of whether anything is multi-selected.
 ## predict_tap_verb is the one place the verb logic lives — a resolver-swapped
-## key (F showing Fast-Fwd instead of Explore) correctly gets no highlight,
+## key (F showing Fast-Fwd instead of Attend) correctly gets no highlight,
 ## since its chip no longer IS that verb.
 func _apply_tap_preview_highlight(actions: Dictionary) -> void:
 	if not quantum_input or not quantum_input.has_method("predict_tap_verb_for_focus"):

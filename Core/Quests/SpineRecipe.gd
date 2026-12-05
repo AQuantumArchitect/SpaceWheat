@@ -148,7 +148,7 @@ static func _append_pred_keys(keys: PackedStringArray, pred: Dictionary, unlocke
 		"gate_sequence_contains", "lesson_receipt":
 			var g := str(pred.get("gate", "")).to_lower()
 			var rec := str(pred.get("receipt", ""))
-			if g == "explore" or g == "batch_explore":
+			if g == "attend" or g == "batch_attend":
 				_append(keys, "F")
 			elif g == "measure" or g == "bell_collapse" or rec == "superpose_warmth":
 				_append(keys, "R")
@@ -159,7 +159,7 @@ static func _append_pred_keys(keys: PackedStringArray, pred: Dictionary, unlocke
 				_append(keys, "E")
 			elif g == "reap":
 				_append(keys, "8")
-			_append_all(keys, ACE_KEYS if g in ["explore", "measure", "pop", "reap", "batch_explore", "bell_collapse"] else PackedStringArray())
+			_append_all(keys, ACE_KEYS if g in ["attend", "measure", "pop", "reap", "batch_attend", "bell_collapse"] else PackedStringArray())
 		"atom_in_biome", "atom_count_gte":
 			_append(keys, "5")
 			_append(keys, "R")

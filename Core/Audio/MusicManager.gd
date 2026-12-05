@@ -591,7 +591,7 @@ func _get_biome_evolution_count(biome_name: String) -> int:
 func _biome_has_active_terminals(farm, biome_name: String) -> bool:
 	# Check if biome has terminals that are BOUND but NOT MEASURED.
 	#
-	# Active terminals = exploring bubbles (not frozen/measured)
+	# Active terminals = attending bubbles (not frozen/measured)
 	if not farm.terminal_pool or not farm.terminal_pool.has_method("get_terminals_in_biome"):
 		return false
 

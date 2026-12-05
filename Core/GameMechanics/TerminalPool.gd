@@ -53,7 +53,7 @@ func _initialize_pool() -> void:
 ## Get the first unbound terminal, or null if all are bound
 func get_unbound_terminal() -> RefCounted:
 	for terminal in terminals:
-		# Measured snapshots still occupy until pop. Do not recycle as Explore.
+		# Measured snapshots still occupy until pop. Do not recycle as Attend.
 		if not terminal.is_bound and not terminal.is_measured:
 			return terminal
 	return null

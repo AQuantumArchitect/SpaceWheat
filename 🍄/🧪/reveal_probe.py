@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Headed: verify the exploration reveal + the first_breath boot race + toast layering.
+"""Headed: verify the attendance reveal + the first_breath boot race + toast layering.
 
 Drives the PLAYER path (title -> F -> welcome -> dismiss) on a fresh demos_normal
 game — the exact route the owner playtests — then asserts, in order:

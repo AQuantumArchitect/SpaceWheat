@@ -855,7 +855,7 @@ func get_total_register_count() -> int:
 
 ## Get registers not currently bound to any terminal (V2 Architecture)
 func get_available_registers(terminal_pool) -> Array[int]:
-	# Get unbound registers for EXPLORE action.
+	# Get unbound registers for ATTEND action.
 	return get_unbound_registers(terminal_pool)
 
 

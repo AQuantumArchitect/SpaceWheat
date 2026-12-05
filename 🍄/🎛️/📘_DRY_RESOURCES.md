@@ -148,7 +148,7 @@ tail -1 .godot/godot/app_userdata/SpaceWheat\ -\ Quantum\ Farm/rig/results.jsonl
 | 👥 | 220 | 2.2 vocab injections with 👥-south (100 each) |
 | 🌱 | 50 | 5 vocab injections (10 sprouts each) |
 | ❄️ | 60 | 60 measure operations (CRITICAL FIX!) |
-| 🍞 | 60 | 60 explore operations (economy pressure) |
+| 🍞 | 60 | 60 attend operations (economy pressure) |
 | 🔥 | 30 | 30 Hadamard gates |
 | 📜 | 5 | 1 biome unlock (5 📜 per, Village board; was 🦅 before #103) |
 | 🍼 | 2 | 2 reap operations |
@@ -156,7 +156,7 @@ tail -1 .godot/godot/app_userdata/SpaceWheat\ -\ Quantum\ Farm/rig/results.jsonl
 ### **Action Costs (from EconomyConstants.gd)**
 
 ```gdscript
-explore: 1 🍞
+attend: 1 🍞
 measure: 1 ❄️
 reap: 1 🍼
 discover_biome: 5 📜
@@ -271,7 +271,7 @@ MAX_LOOPS=5 🧪/🥛🖥️⚡.sh
   "probe_heavy": {
     "base_template": "starter_resources.json",
     "adjustments": {
-      "🍞": "+50",  // More explores
+      "🍞": "+50",  // More attends
       "❄️": "+50"   // More measures
     }
   }

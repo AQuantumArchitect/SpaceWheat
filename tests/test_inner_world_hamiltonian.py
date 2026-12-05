@@ -79,7 +79,7 @@ def test_inner_world_is_dormant_when_all_dark(probe):
 
 def test_inner_world_evolves_and_stays_pure(probe):
     evo = probe["INNER_EVO"]
-    assert evo["explored"] and evo["lit"] > 0, evo
+    assert evo["attended"] and evo["lit"] > 0, evo
     assert evo["steps"] > 0, evo
     assert evo["drift"] > 1e-3, evo
     assert evo["min_purity"] > 0.999, evo
@@ -88,7 +88,7 @@ def test_inner_world_evolves_and_stays_pure(probe):
 
 def test_outer_biome_still_evolves(probe):
     evo = probe["OUTER_EVO"]
-    assert evo["explored"] and evo["lit"] > 0, evo
+    assert evo["attended"] and evo["lit"] > 0, evo
     assert evo["drift"] > 1e-3, evo
 
 

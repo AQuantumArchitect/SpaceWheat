@@ -16,21 +16,21 @@ const REAP_LABEL := "Reap"
 const REAP_PULSE := "REAP"
 const REAP_UNLOCK_KEY := "reap"
 
-const MASS_EXPLORE_TOAST := "SHIFT [F] to multi explore"
-const MASS_EXPLORE_WALK := "▸ SHIFT [F] to multi explore"
+const MASS_ATTEND_TOAST := "SHIFT [F] to multi attend"
+const MASS_ATTEND_WALK := "▸ SHIFT [F] to multi attend"
 const MASS_STRIKE_WALK := "▸ SHIFT [R] to multi strike"
 const MASS_MARK_WALK := "▸ MULTI or Shift+G H marks plots"
 const MASS_GATHER_LABEL := "Mass Gather"
-const MASS_EXPLORE_LABEL := "Mass Explore"
+const MASS_ATTEND_LABEL := "Mass Attend"
 const MASS_STRIKE_LABEL := "Mass Strike"
 
 
-static func mass_explore_toast() -> String:
-	return MASS_EXPLORE_TOAST
+static func mass_attend_toast() -> String:
+	return MASS_ATTEND_TOAST
 
 
-static func mass_explore_walk() -> String:
-	return MASS_EXPLORE_WALK
+static func mass_attend_walk() -> String:
+	return MASS_ATTEND_WALK
 
 
 static func mass_strike_walk() -> String:

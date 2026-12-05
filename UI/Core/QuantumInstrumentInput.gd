@@ -403,12 +403,12 @@ func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) 
 				else:
 					_close_submenu()
 			else:
-				# Reap is Ace Ctrl+Shift+F; Shift+F alone is mass explore (the
-				# checked plots, or every unexplored plot of this biome). Do not
+				# Reap is Ace Ctrl+Shift+F; Shift+F alone is mass attend (the
+				# checked plots, or every unattended plot of this biome). Do not
 				# swap hats or remap F for them.
 				var f_action = ToolConfig.get_action(ToolConfig.get_current_frame(), "F")
 				if shift and not ctrl and str(ToolConfig.get_current_frame()) == "ace":
-					_mass_explore()
+					_mass_attend()
 				elif shift and ctrl and str(f_action.get("shift_action", "")) != "":
 					# This branch bypasses _perform_action/ActionValidator entirely
 					# (today only Ace's Shift+F reap), so the verb-level funnel has
@@ -868,7 +868,7 @@ func build_chip_context() -> ChipContext:
 				and farm.terminal_pool.has_method("get_terminal_at_grid_pos"):
 			term = farm.terminal_pool.get_terminal_at_grid_pos(ctx_pos)
 		# Strike releases is_bound; the frozen measure still occupies the plot.
-		# Ace F must stay Fast-Fwd, not Explore-over-harvest.
+		# Ace F must stay Fast-Fwd, not Attend-over-harvest.
 		bound = term != null and (bool(term.is_bound) or bool(term.is_measured))
 		# Struck plots keep their probe but go dark: F attends to them again.
 		lit = not (term != null and bool(term.is_bound) and not bool(term.lit))
@@ -1500,8 +1500,8 @@ func _select_plot(plot_idx: int, key: String) -> void:
 
 	# Second tap on the highlighted plot toggles only the checkbox state.
 	if was_highlighted:
-		# Focus/toggle is not exploration — reveal only fires from the real
-		# Explore action (action_explore), not from touching the plot.
+		# Focus/toggle is not attendance — reveal only fires from the real
+		# Attend action (action_attend), not from touching the plot.
 		if target_grid_pos.x >= 0:
 			toggle_check(target_grid_pos)
 		_verbose.debug("input", "~", "Plot %d in %s remains highlighted" % [plot_idx, biome_name])
@@ -1538,7 +1538,7 @@ func _focus_plot(plot_idx: int, biome_name: String) -> Vector2i:
 	# Empty ground is INVISIBLE under the 3D renderer: no orb exists for a
 	# register-less plot, and the 2D rack that used to draw one is hidden in 3D
 	# mode (PlotGridDisplay.visible == false), so set_selected_plot() above
-	# paints nothing anyone can see. The focus really moved — F would explore
+	# paints nothing anyone can see. The focus really moved — F would attend
 	# HERE now — but the screen is byte-identical, which is a silent state
 	# change, the exact thing the anti-gating law forbids.
 	#
@@ -1552,8 +1552,8 @@ func _focus_plot(plot_idx: int, biome_name: String) -> Vector2i:
 		var plot_key := str(plot_keys[plot_idx]).to_upper() if plot_idx < plot_keys.size() else "?"
 		RefusalVoice.note("%s is empty ground — nothing grows here yet" % plot_key)
 
-	# Focus is a free cursor move, not exploration — the bubble wakes only when
-	# the player actually takes the Explore action (QuantumInstrument.action_explore),
+	# Focus is a free cursor move, not attendance — the bubble wakes only when
+	# the player actually takes the Attend action (QuantumInstrument.action_attend),
 	# not on mere focus/select/tap.
 
 	selection_changed.emit(plot_idx, biome_name)
@@ -1811,7 +1811,7 @@ func set_multi_select_mode(on: bool) -> void:
 	if on:
 		_toast_note("MULTI — tap plots to add them. Tap MULTI again to go back.")
 	else:
-		_toast_note("one plot — taps explore / strike / gather again")
+		_toast_note("one plot — taps attend / strike / gather again")
 
 
 func _toggle_bulk_check_active_biome() -> void:
@@ -1922,11 +1922,11 @@ func _selection_here() -> Array:
 	return []
 
 
-## Shift+F (Ace): explore every checked plot, or — none checked — every
-## unexplored plot of the biome you stand in. One press opens a whole field.
-func _mass_explore() -> void:
+## Shift+F (Ace): attend every checked plot, or — none checked — every
+## unattended plot of the biome you stand in. One press opens a whole field.
+func _mass_attend() -> void:
 	if not UIProgression.is_verb_active(ToolConfig.get_current_frame(), "F"):
-		UIProgression.redirect_locked(VerbGrammar.MASS_EXPLORE_LABEL)
+		UIProgression.redirect_locked(VerbGrammar.MASS_ATTEND_LABEL)
 		return
 	var positions: Array = _selection_here()
 	var here := str(_instrument.current_biome) if _instrument else ""
@@ -1938,27 +1938,27 @@ func _mass_explore() -> void:
 			if str(a[pos]) != here:
 				continue
 			var plot = farm.grid.get_plot(pos)
-			# A held plot still in fog counts too: action_explore re-seats and
+			# A held plot still in fog counts too: action_attend re-seats and
 			# reveals it (ds3: G held, fogged, skipped → Past the Hedge 50%).
 			if plot != null and (plot.terminal == null or not farm.is_plot_revealed(pos)):
 				positions.append(pos)
 		# Only columns this biome has registers for. A 1-axis TheDemos has six
-		# plot slots; exploring all six sprayed five "Column N has no register"
+		# plot slots; attending all six sprayed five "Column N has no register"
 		# refusals over the capstone banner (three wave-1 sensors, 2026-11-09).
 		var nq := _biome_register_count(here)
 		if nq > 0:
 			positions = positions.filter(func(p): return int(p.x) < nq)
 	if positions.is_empty():
-		# Everything here is already explored: nothing to do, nothing to say.
-		_verbose.info("input", "•", "Mass Explore: every plot here is already explored")
+		# Everything here is already attended: nothing to do, nothing to say.
+		_verbose.info("input", "•", "Mass Attend: every plot here is already attended")
 		return
-	_run_shift_batch("explore", positions, "⇧F", VerbGrammar.MASS_EXPLORE_LABEL)
+	_run_shift_batch("attend", positions, "⇧F", VerbGrammar.MASS_ATTEND_LABEL)
 
 
 ## The Focus biome follows the biome under the player's feet. A load restores
 ## the active biome without walking _apply_biome_switch, so the instrument kept
-## the boot biome (TheDemos): Mass Explore in the Starter Forest explored the
-## Demos ("every plot here is already explored") and Past the Hedge sat at 50%
+## the boot biome (TheDemos): Mass Attend in the Starter Forest attended the
+## Demos ("every plot here is already attended") and Past the Hedge sat at 50%
 ## (distractible ds3, 2026-11-09). Cheap, so it runs before every key.
 func _sync_focus_biome() -> void:
 	if _instrument == null or _active_biome_mgr == null or not _active_biome_mgr.has_method("get_active_biome"):
@@ -2068,7 +2068,7 @@ func handle_bubble_tap(grid_pos: Vector2i, shift: bool = false) -> Dictionary:
 	# "Selected" is _tap_armed_pos AND the live cursor agreeing, never the cursor
 	# alone: the cursor starts on plot 0, so cursor-alone would let the very
 	# first tap of a run act. Taps on a plot that is already armed keep acting
-	# (explore → strike → gather → explore …) until focus moves elsewhere.
+	# (attend → strike → gather → attend …) until focus moves elsewhere.
 	var already_selected: bool = (
 		_tap_armed_pos == grid_pos
 		and _instrument.current_plot_idx == grid_pos.x
@@ -2078,7 +2078,7 @@ func handle_bubble_tap(grid_pos: Vector2i, shift: bool = false) -> Dictionary:
 		# Selection FIRST, so the verb the second tap fires targets exactly
 		# what was tapped and every downstream reader (action bar, B overlay)
 		# agrees with the tap. Focus alone does not reveal — the bubble wakes
-		# only on the actual Explore dispatch below (mirrors _focus_plot's own
+		# only on the actual Attend dispatch below (mirrors _focus_plot's own
 		# doc comment).
 		_focus_plot(grid_pos.x, biome_name)
 		_tap_armed_pos = grid_pos
@@ -2095,8 +2095,8 @@ func handle_bubble_tap(grid_pos: Vector2i, shift: bool = false) -> Dictionary:
 		return {"success": false, "blocked": true, "action": verb}
 
 	match verb:
-		"explore":
-			return _run_action("explore", "🧭", "Explore")
+		"attend":
+			return _run_action("attend", "🧭", "Attend")
 		"measure":
 			return _run_action("measure", "📊", "Strike")
 		_:
@@ -2142,36 +2142,36 @@ func _note_tap_selected(next_verb: String) -> void:
 	if _tap_select_hints_left <= 0:
 		return
 	_tap_select_hints_left -= 1
-	var label := "Gather" if next_verb == "pop" else ("Strike" if next_verb == "measure" else "Explore")
+	var label := "Gather" if next_verb == "pop" else ("Strike" if next_verb == "measure" else "Attend")
 	_toast_note("selected — tap again to %s" % label)
 
 
 ## What a tap on grid_pos would fire RIGHT NOW: measure on a live bubble, pop on
-## a measured one, explore otherwise. All from farm ground truth (plot.terminal),
-## via the terminal's OWN state-query methods (can_explore/can_measure/can_pop) —
+## a measured one, attend otherwise. All from farm ground truth (plot.terminal),
+## via the terminal's OWN state-query methods (can_attend/can_measure/can_pop) —
 ## NOT a hand-rolled is_bound/is_measured check. MEASURE calls release_register()
 ## as part of its execution (Terminal.gd), which intentionally sets is_bound=false
 ## while KEEPING is_measured=true (the register frees for reuse; the terminal
 ## keeps its frozen snapshot so it can still be popped) — a struck-but-unbound
 ## terminal is exactly can_pop()'s documented case. Gating on "is_bound" first, as
-## this used to, excludes that case entirely and falls through to "explore": every
-## mouse Strike immediately re-Explored instead of advancing to Extract, so the
+## this used to, excludes that case entirely and falls through to "attend": every
+## mouse Strike immediately re-Attended instead of advancing to Extract, so the
 ## loop could never complete by tap alone. Mouse-only campaign, 2026-08-05.
 ## Pure read, no dispatch — handle_bubble_tap's own verb comes from here, and
 ## UIContextController calls it too to preview which Ace chip a tap would fire,
 ## so a click and its own preview can never name two different verbs.
 func predict_tap_verb(grid_pos: Vector2i) -> String:
 	if not farm or not farm.grid:
-		return "explore"
+		return "attend"
 	var plot = farm.grid.get_plot(grid_pos)
 	var terminal = plot.terminal if plot else null
 	if terminal == null:
-		return "explore"
+		return "attend"
 	if terminal.can_pop():
 		return "pop"
 	if terminal.can_measure():
 		return "measure"
-	return "explore"
+	return "attend"
 
 
 ## predict_tap_verb for whatever plot handle_bubble_tap would actually land on —
@@ -2181,10 +2181,10 @@ func predict_tap_verb(grid_pos: Vector2i) -> String:
 ## _apply_probe_preview keys off that, separately, for its odds/outcome text).
 func predict_tap_verb_for_focus() -> String:
 	if not _instrument:
-		return "explore"
+		return "attend"
 	var positions := _get_selected_positions()
 	if positions.is_empty():
-		return "explore"
+		return "attend"
 	return predict_tap_verb(positions[0])
 
 
@@ -2309,12 +2309,12 @@ func _block_reason_for_player(action_name: String) -> String:
 	# not the lamp. Banner and toast share UIProgression.teaching_wrong_hat_refusal.
 	var teach := UIProgression.teaching_wrong_hat_refusal()
 	if teach != "" and action_name in [
-			"measure", "explore", "inject_icon", "remove_icon", "incorporate_icon",
+			"measure", "attend", "inject_icon", "remove_icon", "incorporate_icon",
 			"toggle_berry_track", "mark_reference", "interfere"]:
 		return teach
 	var plant_full := UIProgression.plant_full_refusal()
 	if plant_full != "" and action_name in [
-			"measure", "explore", "inject_icon", "incorporate_icon",
+			"measure", "attend", "inject_icon", "incorporate_icon",
 			"toggle_berry_track", "mark_reference", "interfere"]:
 		return plant_full
 	match action_name:
@@ -2376,20 +2376,20 @@ func _block_reason_for_player(action_name: String) -> String:
 			if short2 != "":
 				return short2
 			return "nothing valid to act on here"
-		"explore":
-			# lantern_door: Explore does not pay a basket. Speak the 🧺 trade walk.
+		"attend":
+			# lantern_door: Attend does not pay a basket. Speak the 🧺 trade walk.
 			var basket_ex := UIProgression.supply_refusal("🧺", UIProgression.gather_price(), true)
 			if basket_ex != "":
-				return "Explore does not pay 🧺 — %s" % basket_ex
-			# lantern_door: after Strike, F Explore would wipe the measure.
+				return "Attend does not pay 🧺 — %s" % basket_ex
+			# lantern_door: after Strike, F Attend would wipe the measure.
 			if predict_tap_verb_for_focus() == "pop":
 				return "Already measured — Q harvests it."
-			return "no unbound plot to explore here"
+			return "no unbound plot to attend here"
 		"measure":
-			# "F explores first" is FALSE HELP when nothing is focused — in that
+			# "F attends first" is FALSE HELP when nothing is focused — in that
 			# state F fast-forwards instead (L1e sensor wall: the advice loops).
 			if not _has_focused_plot():
-				return "no plot selected — G H J K L ; picks one, then F explores it"
+				return "no plot selected — G H J K L ; picks one, then F attends it"
 			var track_hint := _tracked_elsewhere_hint()
 			if track_hint != "":
 				return track_hint
@@ -2397,7 +2397,7 @@ func _block_reason_for_player(action_name: String) -> String:
 			var basket_m := UIProgression.supply_refusal("🧺", UIProgression.gather_price(), true)
 			if basket_m != "":
 				return "Strike does not pay 🧺 — %s" % basket_m
-			return "nothing live to strike — F explores first"
+			return "nothing live to strike — F attends first"
 		"pop", "reap":
 			# lantern_door: Q gather toasted a dead Strike while 🧺 was 0.
 			if action_name == "pop":
@@ -2421,7 +2421,7 @@ func _block_reason_for_player(action_name: String) -> String:
 ## sharing one key. A player following the tutorial copy ("Icon hat (5) ...
 ## R incorporates") who never actually switched hats hits "nothing live to
 ## strike" on every press with no signal that the fix is a hat swap, not an
-## explore (wave-2 sensor wall: 32 presses, no cost ever charged). Name the
+## attend (wave-2 sensor wall: 32 presses, no cost ever charged). Name the
 ## other hat's verb when the focused qubit is mid-track.
 func _tracked_elsewhere_hint() -> String:
 	# lantern_teaching: Ace R on a tracked plot toasted Icon 5. The lamp
@@ -2438,11 +2438,11 @@ func _tracked_elsewhere_hint() -> String:
 	var qid: int = int(_instrument.current_plot_idx) if _instrument else -1
 	if qid >= 0 and biome.quantum_computer.berry_register.is_tracked(qid):
 		# Wave 19 keeper: a gathered (unbound) plot whose loop was still tracked
-		# kept Ace F on Fast-Fwd, so it could never be explored again and every
+		# kept Ace F on Fast-Fwd, so it could never be attended again and every
 		# Strike/Gather refused — name the way out (stop tracking or incorporate).
 		var plot = farm.grid.get_plot(_get_grid_position()) if farm and farm.grid else null
 		if plot != null and plot.terminal == null:
-			return "this plot's loop is still tracked, so F fast-forwards instead of exploring — Icon hat (5): R incorporates when ripe, or F stops tracking; then Ace F explores it again"
+			return "this plot's loop is still tracked, so F fast-forwards instead of attending — Icon hat (5): R incorporates when ripe, or F stops tracking; then Ace F attends it again"
 		return "this plot is being tracked — switch to Icon hat (5), R incorporates there"
 	return ""
 
@@ -2752,14 +2752,14 @@ func _run_action(action_name: String, log_symbol: String, action_label: String) 
 	return result
 
 
-## Staple each farm verb spends: Gather 🧺, Strike 👥, Explore and Fast-Fwd 🍞.
-const STAPLE_FOR_VERB := {"pop": "🧺", "measure": "👥", "explore": "🍞", "fast_forward": "🍞"}
+## Staple each farm verb spends: Gather 🧺, Strike 👥, Attend and Fast-Fwd 🍞.
+const STAPLE_FOR_VERB := {"pop": "🧺", "measure": "👥", "attend": "🍞", "fast_forward": "🍞"}
 
 
 ## Tap route for a refusal caused by a short staple (owner ruling 2026-10-29):
 ## "supply:<emoji>" — tapping the toast takes the player to the Village Market
 ## board with that rescue trade selected. It NEVER accepts the trade for them.
-## The verb's own staple first; a 🧺-walk refusal on Explore/Strike (those
+## The verb's own staple first; a 🧺-walk refusal on Attend/Strike (those
 ## refusals name the basket trade) routes to baskets. A reap short of 🍼 routes
 ## to the Arc ("arc"). "" when no staple is short.
 func _supply_route_for(action_name: String, message: String = "") -> String:
@@ -2925,11 +2925,11 @@ func _execute_action(action_name: String) -> Dictionary:
 			result = _instrument.action_settle(positions)
 			if result.get("success", false):
 				_refresh_plot_tiles(positions)
-		"explore":
+		"attend":
 			if positions.is_empty():
 				result = {"success": false, "error": "no_positions", "message": "No plot selected"}
 			else:
-				result = _instrument.action_explore(biome_name, positions[0])
+				result = _instrument.action_attend(biome_name, positions[0])
 		"measure":
 			result = _instrument.action_measure(grid_pos)
 			_maybe_toast_measure_whisper(result)
@@ -3446,8 +3446,8 @@ func set_active_selection(plot_idx: int, biome_name: String) -> void:
 	if _instrument:
 		_instrument.current_plot_idx = plot_idx
 		_instrument.current_biome = biome_name
-	# Glass-overlay navigation is a cursor move, not exploration — reveal only
-	# fires from the real Explore action (action_explore).
+	# Glass-overlay navigation is a cursor move, not attendance — reveal only
+	# fires from the real Attend action (action_attend).
 	selection_changed.emit(plot_idx, biome_name)
 
 

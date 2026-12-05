@@ -137,8 +137,8 @@ func _input(event: InputEvent) -> void:
 		_set_global_paused(false)
 
 	# Live toast owns F only when it advertises a home ([F] opens …).
-	# Refusal / mark toasts have no home — Ace F is still Explore.
-	# Shift+F is mass explore, Ctrl+Shift+F is Reap — never intercept. Confirm/submenu still own E/F.
+	# Refusal / mark toasts have no home — Ace F is still Attend.
+	# Shift+F is mass attend, Ctrl+Shift+F is Reap — never intercept. Confirm/submenu still own E/F.
 	if event.keycode == KEY_F and not event.is_shift_pressed():
 		var top_toast := _topmost_toast()
 		var modal_owns_ef: bool = instrument_input != null \
@@ -438,7 +438,7 @@ static func pick_toast_eviction_victim(stack: Node) -> Node:
 	return stack.get_child(0)
 
 
-## Ace F chip text while a toast owns F. Empty = leave Explore / Fast-Fwd.
+## Ace F chip text while a toast owns F. Empty = leave Attend / Fast-Fwd.
 func toast_f_chip_label() -> String:
 	var t := _topmost_toast()
 	if t != null and t.has_method("owns_f") and bool(t.owns_f()) \

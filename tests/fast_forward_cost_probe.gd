@@ -36,7 +36,7 @@ func _run() -> void:
 	root.get_node("ActiveBiomeManager").set_active_biome("StarterForest")
 	await process_frame
 	input._select_plot(0, "G")
-	input.invoke_action("F") # Explore first so the next F resolves to Fast-Fwd.
+	input.invoke_action("F") # Attend first so the next F resolves to Fast-Fwd.
 
 	var chip: Dictionary = shell.ui_context_controller._build_frame_actions("ace")["F"]
 	var skips: Array = []
@@ -84,7 +84,7 @@ func _restore_older_graph(farm) -> Dictionary:
 		if row is Dictionary and str(row.get("path", "")).begins_with("action_costs.fast_forward."):
 			continue
 		older_graph.append(line)
-	older_graph.append('{"op":"set","path":"action_costs.explore.🍞","value":2}')
+	older_graph.append('{"op":"set","path":"action_costs.attend.🍞","value":2}')
 	state.farm_variable_graph_jsonl = older_graph
 	var older_config: Dictionary = farm.economy.get_economy_overrides().duplicate(true)
 	older_config["action_costs"].erase("fast_forward")
@@ -92,7 +92,7 @@ func _restore_older_graph(farm) -> Dictionary:
 	await serializer.apply_state_to_farm(state, farm)
 	return {
 		"fast_forward": ActionCostRuntime.get_action_cost(farm, "fast_forward"),
-		"explore": ActionCostRuntime.get_action_cost(farm, "explore"),
+		"attend": ActionCostRuntime.get_action_cost(farm, "attend"),
 	}
 
 

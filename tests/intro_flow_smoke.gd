@@ -82,7 +82,7 @@ func _check_intro_voice() -> void:
 	var step0 := {
 		"category": "TUTORIAL",
 		"tutorial_teaches": "core_loop",
-		"body": "The Demos sleeps — wheat and people, waiting. Explore a plot, strike its qubit to collapse it, then gather what the collapse leaves behind.",
+		"body": "The Demos sleeps — wheat and people, waiting. Attend a plot, strike its qubit to collapse it, then gather what the collapse leaves behind.",
 		"tutorial_hint": "Strike a plot (R), then gather the yield (Q). Tap a plot.",
 		"state_predicates": [{"type": "gate_sequence_contains", "gate": "measure", "count": 1}],
 	}
@@ -298,7 +298,7 @@ func _check_offer_toast() -> void:
 		"category": "TUTORIAL",
 		"tutorial_teaches": "core_loop",
 		"faction": "Hearth Keepers",
-		"body": "The Demos sleeps — wheat and people, waiting. Explore a plot, strike, then gather.",
+		"body": "The Demos sleeps — wheat and people, waiting. Attend a plot, strike, then gather.",
 		"tutorial_hint": "Strike a plot — tap a live bubble (or R).",
 		"state_predicates": [{"type": "gate_sequence_contains", "gate": "measure", "count": 1}],
 	}
