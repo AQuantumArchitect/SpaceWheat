@@ -1,11 +1,11 @@
 """A refused gather must not orphan the plot.
 
-Playtest 2026-10-29: a bubble got stuck looking explored (F fast-forwards),
-Strike said "Unexplored", Gather said there was nothing to gather — though
+Playtest 2026-10-29: a bubble got stuck looking attended (F fast-forwards),
+Strike said "Unattended", Gather said there was nothing to gather — though
 strikes were banked on it. Cause: every pop site detached the terminal from
 its plot BEFORE ProbeActions.action_pop, which returns early on a refusal
 (e.g. 0🧺 for the gather fee) without releasing the terminal. The pool kept
-the register bound (Explore: "already explored") while plot.terminal was
+the register bound (Attend: "already attended") while plot.terminal was
 null (Strike/Gather read that). Source-contract pins.
 """
 import re

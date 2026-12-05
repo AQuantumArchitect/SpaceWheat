@@ -1,7 +1,7 @@
 #!/usr/bin/env -S godot --headless -s
 extends SceneTree
 
-## Test: Quit after EXPLORE → MEASURE → POP cycle
+## Test: Quit after ATTEND → MEASURE → POP cycle
 ## Validates that shutdown_session completes in reasonable time
 ## after probe actions have been performed (threads running, buffers active).
 
@@ -69,7 +69,7 @@ func _run() -> void:
 		frames += 1
 
 	print("\n======================================================================")
-	print("TEST: Quit after EXPLORE → MEASURE → POP")
+	print("TEST: Quit after ATTEND → MEASURE → POP")
 	print("======================================================================\n")
 
 	var biome = farm.grid.get_biome("StarterForest") if farm.grid else null
@@ -83,15 +83,15 @@ func _run() -> void:
 	for i in range(10):
 		await process_frame
 
-	# EXPLORE
-	var explore_result = ProbeActions.action_explore(farm.terminal_pool, biome, farm.economy)
-	if not explore_result.get("success", false):
-		printerr("  ❌ EXPLORE failed: %s" % explore_result.get("message", "unknown"))
+	# ATTEND
+	var attend_result = ProbeActions.action_attend(farm.terminal_pool, biome, farm.economy)
+	if not attend_result.get("success", false):
+		printerr("  ❌ ATTEND failed: %s" % attend_result.get("message", "unknown"))
 		quit(5)
 		return
-	print("  ✅ EXPLORE succeeded: register=%d" % explore_result.register_id)
+	print("  ✅ ATTEND succeeded: register=%d" % attend_result.register_id)
 
-	var terminal = explore_result.terminal
+	var terminal = attend_result.terminal
 
 	# Let a few more frames pass (threads may be running C++ packets)
 	for i in range(5):

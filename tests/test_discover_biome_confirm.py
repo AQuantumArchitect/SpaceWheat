@@ -2,7 +2,7 @@
 
 Player finished Captain "get a new biome". R fired immediately, seated a
 decomposing land (FungalNetworks on the easy four-pack / GildedRot in the
-demos pool when pressure missed), and exploring plots never completed
+demos pool when pressure missed), and attending plots never completed
 Find the Woodlot. That door completes when Woodlot's QC is live — Ace F
 on the wrong land does not count. Hive bots start on demos_normal, whose
 curated pool already contains Woodlot; they were not gifted a skip.
@@ -137,8 +137,9 @@ def test_woodlot_door_names_timber_country_and_completes_on_load() -> None:
     assert "Add Biome" in aq["hint"]
     preds = aq["state_predicates"]
     assert any(p.get("type") == "biome_evolving" and p.get("biome") == "Woodlot" for p in preds)
-    # Plot-explore is not the door. Completing is Woodlot loaded with a live QC.
-    assert "explore" not in json.dumps(preds)
+    # Plot-attend is not the door. Completing is Woodlot loaded with a live QC.
+    assert "attend" not in json.dumps(preds)
+    assert not any(p.get("type") == "biome_explored" for p in preds)
     biomes = json.loads(src(BIOMES))
     fungal = next(b for b in biomes if b.get("name") == "FungalNetworks")
     assert "health and death" in fungal.get("description", "")

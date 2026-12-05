@@ -421,7 +421,7 @@ func action_settle(positions: Array[Vector2i]) -> Dictionary:
 # GROUP 3: PROBE ACTIONS
 # ============================================================================
 
-func action_explore(biome_name: String, grid_pos: Vector2i = GridSentinel.INVALID_POSITION) -> Dictionary:
+func action_attend(biome_name: String, grid_pos: Vector2i = GridSentinel.INVALID_POSITION) -> Dictionary:
 	if not farm or not terminal_pool:
 		return {"success": false, "error": "no_farm", "message": "Farm not ready"}
 	var economy = _get_economy()
@@ -433,14 +433,14 @@ func action_explore(biome_name: String, grid_pos: Vector2i = GridSentinel.INVALI
 		return {"success": false, "error": "no_biome", "message": "Biome '%s' not found" % biome_name}
 
 	# Invariant: plot_idx ≡ register_id. The column the player highlighted IS
-	# the register they're exploring — no random mapping. Fall back to -1 only
+	# the register they're attending — no random mapping. Fall back to -1 only
 	# when called without a grid position (headless/diagnostic paths).
 	var target_register_id = grid_pos.x if grid_pos != GridSentinel.INVALID_POSITION else -1
 
-	var result = ProbeActions.action_explore(terminal_pool, biome, economy, target_register_id)
+	var result = ProbeActions.action_attend(terminal_pool, biome, economy, target_register_id)
 	# Heal a held-but-fogged plot: the register is bound, yet this plot was
-	# never revealed (the bind landed on another plot's position), so Explore
-	# refused "already explored" forever while biome_explored waited on the
+	# never revealed (the bind landed on another plot's position), so Attend
+	# refused "already attended" forever while biome_explored waited on the
 	# fog — Past the Hedge stuck at 50% (distractible ds3, 2026-11-09).
 	# Re-seat the held terminal on this plot and reveal it; no second cost.
 	if bool(result.get("noop", false)) and str(result.get("already", "")) == "already_bound" 			and grid_pos != GridSentinel.INVALID_POSITION and farm.has_method("is_plot_revealed") 			and not farm.is_plot_revealed(grid_pos):
@@ -453,11 +453,11 @@ func action_explore(biome_name: String, grid_pos: Vector2i = GridSentinel.INVALI
 			farm.reveal_plot(grid_pos)
 			result = {"success": true, "healed": true, "terminal": held,
 					"register_id": target_register_id,
-					"message": "explored — this plot was already held"}
-			_emit_farm_action("explore", result, grid_pos)
-			action_performed.emit("explore", result)
+					"message": "attended — this plot was already held"}
+			_emit_farm_action("attend", result, grid_pos)
+			action_performed.emit("attend", result)
 			return result
-	# Already explored (and revealed): nothing changed, nothing to announce.
+	# Already attended (and revealed): nothing changed, nothing to announce.
 	if bool(result.get("noop", false)):
 		return result
 	# Attach terminal to its grid plot. Under the plot_idx ≡ register_id
@@ -473,14 +473,14 @@ func action_explore(biome_name: String, grid_pos: Vector2i = GridSentinel.INVALI
 			elif bound_register >= 0:
 				terminal.grid_position = _derive_grid_position_for_register(biome_name, bound_register)
 		_attach_terminal_to_plot(terminal)
-		# The real Explore action is the sole reveal trigger — focus/select/tap
+		# The real Attend action is the sole reveal trigger — focus/select/tap
 		# alone no longer wake a bubble (owner ruling 2026-08-02).
 		if farm and farm.has_method("reveal_plot"):
 			var reveal_pos: Vector2i = terminal.grid_position if terminal else grid_pos
 			if reveal_pos.x >= 0:
 				farm.reveal_plot(reveal_pos)
-	_emit_farm_action("explore", result, grid_pos)
-	action_performed.emit("explore", result)
+	_emit_farm_action("attend", result, grid_pos)
+	action_performed.emit("attend", result)
 	return result
 
 
@@ -492,15 +492,15 @@ func action_measure(grid_pos: Vector2i) -> Dictionary:
 	var _plot = farm.grid.get_plot(grid_pos) if farm.grid else null
 	var terminal = _plot.terminal if _plot else null
 	if not terminal:
-		# Explore is its own verb now (owner ruling 2026-07-11: F mounts the
+		# Attend is its own verb now (owner ruling 2026-07-11: F mounts the
 		# expedition for 🍞; the strike is a separate 👥-priced act). A strike
-		# on an unexplored plot refuses honestly instead of silently buying
+		# on an unattended plot refuses honestly instead of silently buying
 		# the expedition too. Quantity is READ from the same cost authority
 		# the chip badge uses — never hardcoded (d1-03 literalist finding).
-		var explore_cost: Dictionary = ActionCostRuntime.get_action_cost(economy, "explore", {})
-		var bread_amount := int(round(float(explore_cost.get("🍞", 1))))
-		return {"success": false, "error": "not_explored",
-			"message": "Unexplored — tap this plot (or F) to explore it first (%d🍞)." % bread_amount, "blocked": true}
+		var attend_cost: Dictionary = ActionCostRuntime.get_action_cost(economy, "attend", {})
+		var bread_amount := int(round(float(attend_cost.get("🍞", 1))))
+		return {"success": false, "error": "not_attended",
+			"message": "Unattended — tap this plot (or F) to attend it first (%d🍞)." % bread_amount, "blocked": true}
 
 	# Resolve the biome from whichever binding the terminal carries (bound OR already
 	# measured) so the call reaches the single measure authority. ProbeActions.action_measure
@@ -512,7 +512,7 @@ func action_measure(grid_pos: Vector2i) -> Dictionary:
 		# Zombie terminal: present on the plot but binding-less (historically
 		# produced by the double-dispatch bug firing pop twice on one click;
 		# also reachable via old saves). The plot would be permanently dead —
-		# release the zombie loudly and rebind fresh via the explore path.
+		# release the zombie loudly and rebind fresh via the attend path.
 		push_warning("QuantumInstrument: zombie terminal at %s (no biome binding) — releasing and rebinding" % str(grid_pos))
 		if terminal_pool and terminal_pool.has_method("release_terminal"):
 			terminal_pool.release_terminal(terminal)
@@ -521,7 +521,7 @@ func action_measure(grid_pos: Vector2i) -> Dictionary:
 		var heal_biome := str(farm.grid.get_plot_biome_assignment(grid_pos)) if farm.grid else ""
 		if heal_biome == "":
 			return {"success": false, "error": "no_biome", "message": "Terminal not bound to biome", "blocked": true}
-		var heal_bind := action_explore(heal_biome, grid_pos)
+		var heal_bind := action_attend(heal_biome, grid_pos)
 		if not heal_bind.get("success", false):
 			return heal_bind
 		_plot = farm.grid.get_plot(grid_pos) if farm.grid else null
@@ -556,7 +556,7 @@ func action_pop(grid_pos: Vector2i) -> Dictionary:
 	var terminal = _resolve_terminal_for_harvest(grid_pos)
 	if not terminal:
 		# A revealed plot with no probe has already been gathered: silent no-op.
-		# An unexplored plot has nothing to gather at all — that stays honest.
+		# An unattended plot has nothing to gather at all — that stays honest.
 		if farm.has_method("is_plot_revealed") and farm.is_plot_revealed(grid_pos):
 			return {"success": true, "noop": true, "already": "already_gathered",
 					"detail": "Nothing banked at %s — already gathered." % str(grid_pos)}
@@ -569,15 +569,15 @@ func action_pop(grid_pos: Vector2i) -> Dictionary:
 		# The probe was not released: a refused gather (short 🧺, cost commit
 		# failure, …), a no-op (nothing banked), or a gather on a lit plot
 		# (Q takes the bank, the attention stays). Left detached, the plot is
-		# dead — Explore says "already explored" (pool still binds the
-		# register), Strike says "Unexplored", Gather says "No terminal"
+		# dead — Attend says "already attended" (pool still binds the
+		# register), Strike says "Unattended", Gather says "No terminal"
 		# (playtest 2026-10-29). Put the probe back.
 		_reattach_terminal_to_plot(terminal)
 	if bool(result.get("noop", false)):
 		return result
 	_emit_farm_action("pop", result, grid_pos)
 	action_performed.emit("pop", result)
-	# Quest-visible: the first lesson is the whole loop (explore, strike, gather).
+	# Quest-visible: the first lesson is the whole loop (attend, strike, gather).
 	_notify_quest_projection("pop", {"biome": str(result.get("biome_name", "")), "success": result.get("success", false)})
 	return result
 
@@ -1671,18 +1671,18 @@ func probe_cycle(biome_name: String, register_id: int = -1) -> Dictionary:
 	_notify_autoload("ActiveBiomeManager", "set_active_biome", [biome_name])
 	_notify_autoload("ObservationFrame", "set_neutral_biome", [biome_name])
 
-	var explore = ProbeActions.action_explore(terminal_pool, biome, economy, register_id)
-	if not explore.get("success", false):
-		var explore_fail = {"success": false, "stage": "explore", "details": explore}
-		return explore_fail
-	var terminal = explore.get("terminal", null)
+	var attend = ProbeActions.action_attend(terminal_pool, biome, economy, register_id)
+	if not attend.get("success", false):
+		var attend_fail = {"success": false, "stage": "attend", "details": attend}
+		return attend_fail
+	var terminal = attend.get("terminal", null)
 	if terminal:
-		var reg = int(explore.get("register_id", -1))
+		var reg = int(attend.get("register_id", -1))
 		if reg >= 0:
 			terminal.grid_position = _derive_grid_position_for_register(biome_name, reg)
 	_attach_terminal_to_plot(terminal)
-	# Emit explore signal so bubbles appear during bot runs
-	_emit_farm_action("explore", explore)
+	# Emit attend signal so bubbles appear during bot runs
+	_emit_farm_action("attend", attend)
 
 	var measure = ProbeActions.action_measure(terminal, biome, economy, farm)
 	if not measure.get("success", false):
@@ -1696,7 +1696,7 @@ func probe_cycle(biome_name: String, register_id: int = -1) -> Dictionary:
 		_reattach_terminal_to_plot(terminal)
 	_emit_farm_action("pop", pop)
 
-	var probe_result = {"success": true, "explore": explore, "measure": measure, "pop": pop, "active_biome": biome_name}
+	var probe_result = {"success": true, "attend": attend, "measure": measure, "pop": pop, "active_biome": biome_name}
 	_notify_quest_projection("probe_cycle", probe_result)
 	return probe_result
 
@@ -1714,29 +1714,29 @@ func victory_lap() -> Dictionary:
 			biomes.append(str(biome_name))
 	biomes.sort()
 
-	var explore_total = 0
-	var explore_failures: Array = []
+	var attend_total = 0
+	var attend_failures: Array = []
 
 	for biome_name in biomes:
 		var biome = farm.grid.get_biome(biome_name)
 		if not biome:
 			continue
 		while true:
-			var explore = ProbeActions.action_explore(terminal_pool, biome, economy)
-			if explore.get("success", false):
-				explore_total += 1
-				var t = explore.get("terminal", null)
+			var attend = ProbeActions.action_attend(terminal_pool, biome, economy)
+			if attend.get("success", false):
+				attend_total += 1
+				var t = attend.get("terminal", null)
 				if t:
-					var reg = int(explore.get("register_id", -1))
+					var reg = int(attend.get("register_id", -1))
 					if reg >= 0:
 						t.grid_position = _derive_grid_position_for_register(biome_name, reg)
 				_attach_terminal_to_plot(t)
-				_emit_farm_action("explore", explore)
+				_emit_farm_action("attend", attend)
 				continue
-			var reason = str(explore.get("error", "unknown"))
+			var reason = str(attend.get("error", "unknown"))
 			if reason == "no_registers":
 				break
-			explore_failures.append({"biome": biome_name, "error": reason, "details": explore})
+			attend_failures.append({"biome": biome_name, "error": reason, "details": attend})
 			if reason == "no_terminals":
 				break
 			break
@@ -1792,8 +1792,8 @@ func victory_lap() -> Dictionary:
 	var result = {
 		"success": true,
 		"biomes": biomes,
-		"explore_total": explore_total,
-		"explore_failures": explore_failures,
+		"attend_total": attend_total,
+		"attend_failures": attend_failures,
 		"measure_total": measure_total,
 		"measure_failures": measure_failures,
 		"harvest_total": harvest_total,
@@ -1820,22 +1820,22 @@ func victory_lap_partial(selected_biomes: Array[String] = [], max_registers: int
 	else:
 		biomes = selected_biomes.duplicate()
 
-	# Explore one terminal per biome if there's capacity
+	# Attend one terminal per biome if there's capacity
 	for biome_name in biomes:
 		if terminal_pool.get_unbound_count() <= 0:
 			break
 		var biome = farm.grid.get_biome(biome_name)
 		if not biome:
 			continue
-		var explore = ProbeActions.action_explore(terminal_pool, biome, economy)
-		if explore.get("success", false):
-			var t = explore.get("terminal", null)
+		var attend = ProbeActions.action_attend(terminal_pool, biome, economy)
+		if attend.get("success", false):
+			var t = attend.get("terminal", null)
 			if t:
-				var reg = int(explore.get("register_id", -1))
+				var reg = int(attend.get("register_id", -1))
 				if reg >= 0:
 					t.grid_position = _derive_grid_position_for_register(biome_name, reg)
 				_attach_terminal_to_plot(t)
-				_emit_farm_action("explore", explore)
+				_emit_farm_action("attend", attend)
 
 	var popped_total = 0
 	var pop_failures: Array = []

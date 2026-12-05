@@ -115,7 +115,7 @@ def test_app_boot_chain_zeroes_offsets_not_just_anchors() -> None:
     # is exactly this shape (each .new()'d and add_child()'d into an already-
     # sized live parent), so this silently zeroed out EVERY Control in the
     # game: the field's own _gui_input never fires (has_point() against a
-    # (0,0) rect is never true), so no mouse click on ANY unexplored plot
+    # (0,0) rect is never true), so no mouse click on ANY unattended plot
     # bubble ever reaches handle_bubble_tap -- the game's own "or just tap
     # it" hint was false for a mouse-only player from the very first screen.
     # Only set_anchors_and_offsets_preset() actually zeroes the offsets so
@@ -141,7 +141,7 @@ def test_game_root_sits_below_player_shell_in_sibling_order() -> None:
     # HUD stays on top for both rendering and input, matching the codebase's own
     # stated intent. Verified live: control_rect on MenuSelectionRow/ActionBtn_F
     # buttons now dispatch (ui_stack opens EscapeMenu; dispatch_ledger records
-    # explore success=true) instead of silently hitting QuantumField3D.
+    # attend success=true) instead of silently hitting QuantumField3D.
     src = _read("scenes/AppRoot.gd")
     assert "add_child(game_root)" in src
     assert "move_child(game_root, 0)" in src
@@ -182,16 +182,16 @@ def test_player_shell_passes_through_clicks_it_does_not_claim() -> None:
 
 
 def test_bubble_tap_verb_resolution_uses_terminal_state_methods() -> None:
-    # handle_bubble_tap used to gate the explore/measure/pop verb choice on a
+    # handle_bubble_tap used to gate the attend/measure/pop verb choice on a
     # hand-rolled "terminal.is_bound" check BEFORE looking at is_measured.
     # Terminal.gd's MEASURE handler calls release_register(), which intentionally
     # sets is_bound=false while KEEPING is_measured=true (the register frees for
     # reuse; the terminal keeps its frozen snapshot so it can still be popped --
     # exactly Terminal.can_pop()'s documented case). Gating on is_bound first
     # excluded that state entirely, so every mouse Strike immediately fell through
-    # to "explore" again instead of advancing to Extract -- the Explore->Strike->
+    # to "attend" again instead of advancing to Extract -- the Attend->Strike->
     # Extract loop could never complete by mouse. Fixed by using the terminal's
-    # own can_pop()/can_measure() methods. Verified live: tap 1 (explore) -> tap 2
+    # own can_pop()/can_measure() methods. Verified live: tap 1 (attend) -> tap 2
     # (measure) -> tap 3 (pop), all success=true, mouse-only.
     src = _read("UI/Core/QuantumInstrumentInput.gd")
     assert "terminal.can_pop()" in src
@@ -328,14 +328,14 @@ def test_shift_tap_toggles_multiselect_check_for_entanglement() -> None:
     # "Operator hat (9): hold Shift and tap two plot keys (G H J K L ;) to
     # check the pair, then press R and weave a Bell (Q)." The keyboard path
     # (Shift+GHJKL;) calls _toggle_check_at_plot_idx -> toggle_check, but a
-    # mouse tap always ran the single-plot Explore/Strike/Extract cycle
+    # mouse tap always ran the single-plot Attend/Strike/Extract cycle
     # regardless of shift state -- no hat that builds a multi-select
     # (Operator's Bell weave) had ANY mouse path, the true Act-1 mouse-only
     # ceiling. Fixed by threading the real click's shift_pressed state all
     # the way from QuantumField3D's _gui_input through node_clicked ->
     # FarmView -> handle_bubble_tap, which now toggles the checkbox instead
     # of running the verb cycle when shift is held (mirrors keyboard exactly:
-    # no focus move, no Explore/Strike/Extract dispatch).
+    # no focus move, no Attend/Strike/Extract dispatch).
     field_src = _read("Core/Visualization/QuantumField3D.gd")
     assert "signal node_clicked(grid_pos: Vector2i, button_index: int, shift: bool)" in field_src
     assert "func _try_pick(screen_pos: Vector2, button: int, shift: bool = false) -> void:" in field_src
@@ -427,7 +427,7 @@ def test_selection_button_row_defers_to_a_live_3d_pick_target() -> None:
     # it) to check QuantumField3D.has_pickable_target() before claiming a click, and
     # forward to receive_deferred_tap() instead of doing chip selection when a real 3D
     # target is there. Live-verified via the rig: a tap that landed on an orb sitting
-    # inside the biome tab row's own rect dispatched "explore" (a plot action) with
+    # inside the biome tab row's own rect dispatched "attend" (a plot action) with
     # active_biome unchanged, instead of switching biomes.
     row_src = _read("UI/Widgets/SelectionButtonRow.gd")
     assert "func _live_field3d() -> Node:" in row_src

@@ -8,7 +8,7 @@ extends SceneTree
 ##
 ##   STRIKE_TRACE {"path", "lookahead", "biome", "register", "expect", "before", "trace": [[frame, p_north], …]}
 ##
-##   keys    the player's path: Ace (8), plot G, explore F, strike R, pushed
+##   keys    the player's path: Ace (8), plot G, attend F, strike R, pushed
 ##           through the viewport exactly like a hardware key (TheDemos)
 ##   druid   the player's rotation: Druid hat (0), Spin + (R), real keys again
 ##   direct  QuantumInstrument.action_measure called directly (rig drivers,
@@ -129,7 +129,7 @@ func _run() -> void:
 	strike.clear()
 	var forest = farm.grid.get_all_biomes()["StarterForest"]
 	var pos: Vector2i = farm.grid.get_plot_positions_for_biome("StarterForest")[1]
-	inst.action_explore("StarterForest", pos)
+	inst.action_attend("StarterForest", pos)
 	for _f in range(5): await process_frame
 	inst.action_measure(pos)
 	if strike.is_empty():

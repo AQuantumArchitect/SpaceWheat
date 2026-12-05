@@ -1970,7 +1970,7 @@ func _continue_or_play() -> void:
 		gsm.session_lifecycle.request_fresh_restart(false, DEFAULT_RUN_SCENARIO_ID)
 
 ## A save with zero story flags fired (nothing has happened yet — Act 0's
-## first_harvest fires within a minute of real play) or a pre-beta format
+## first_harvest fires within a minute of real play) or an incompatible format
 ## this version can't really read reads as a stray quit, not a run worth
 ## protecting. NOT playtime: GameState.game_time is exported but never
 ## incremented anywhere in the codebase, so every save reads 0.0 there.
@@ -2023,7 +2023,7 @@ func _do_save_to_selected_slot() -> void:
 	_toast_shell("💾 saved to slot %d" % (_keep_slot + 1))
 	_refresh_body()
 
-## Q on KEEP — arm path. Validity refusals speak FIRST (empty row, pre-beta
+## Q on KEEP — arm path. Validity refusals speak FIRST (empty row, incompatible
 ## save); a loadable slot arms LOAD_DISCARD — loading always discards the live
 ## run, which deserves one deliberate F.
 func _load_from_selected_slot() -> void:
@@ -2040,7 +2040,7 @@ func _load_from_selected_slot() -> void:
 			RefusalVoice.note("slot %d is empty — R saves into it" % (_keep_slot + 1))
 			return
 		if not bool(peek.get("compatible", true)):
-			RefusalVoice.refuse("Load", "slot %d holds a pre-beta save this version can't load" % (_keep_slot + 1))
+			RefusalVoice.refuse("Load", "slot %d holds a save from an incompatible version" % (_keep_slot + 1))
 			return
 	_request_confirm(PendingAction.LOAD_DISCARD)
 

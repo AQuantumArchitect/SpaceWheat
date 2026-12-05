@@ -5,7 +5,7 @@ extends SceneTree
 ## Boots a new game headless and walks it, one ATTN line per check:
 ##   boot     every plot dark: dormant, no evolution, no music, ρ unchanged
 ##            across 60 s of play time (600 physics ticks at 10 Hz)
-##   explore  F lights a plot: evolution steps, music plays
+##   attend  F lights a plot: evolution steps, music plays
 ##   pause    the pause button stops evolution, and with it the music; music
 ##            follows the evolution signal, not the button (a step reported
 ##            while paused would start it)
@@ -66,14 +66,14 @@ func _run() -> void:
 		"running": batcher.is_evolution_running(), "music": music.is_music_playing(),
 		"steps": batcher.evolution_step_total - steps0, "rho_same": _rho() == rho0})
 
-	# explore: F lights a StarterForest plot.
+	# attend: F lights a StarterForest plot.
 	var positions: Array = farm.grid.get_plot_positions_for_biome("StarterForest")
 	var pos_a: Vector2i = positions[0]
 	var pos_b: Vector2i = positions[1]
-	var ex: Dictionary = inst.action_explore("StarterForest", pos_a)
+	var ex: Dictionary = inst.action_attend("StarterForest", pos_a)
 	var steps1: int = batcher.evolution_step_total
 	await _physics(40)
-	_emit("explore", {"ok": bool(ex.get("success", false)), "lit": farm.terminal_pool.get_lit_count(),
+	_emit("attend", {"ok": bool(ex.get("success", false)), "lit": farm.terminal_pool.get_lit_count(),
 		"steps": batcher.evolution_step_total - steps1, "running": batcher.is_evolution_running(),
 		"music": music.is_music_playing()})
 
@@ -120,7 +120,7 @@ func _run() -> void:
 		"rho_same": rho_after == rho4, "terminal": farm.grid.get_plot(pos_a).terminal != null})
 
 	# unstruck: F lights plot B, Q at once — nothing banked, nothing changes.
-	inst.action_explore("StarterForest", pos_b)
+	inst.action_attend("StarterForest", pos_b)
 	var wallet_b: Dictionary = _wallet()
 	var rho5: Dictionary = _rho()
 	var q2: Dictionary = inst.action_pop(pos_b)

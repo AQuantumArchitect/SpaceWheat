@@ -11,7 +11,7 @@ extends SceneTree
 ##   JUICE_TRACE {"phase": "scale"}     a routine vs a rare harvest: sparks, badge,
 ##                                      hitstop; then the same rare one under
 ##                                      reduced motion and at intensity 0
-##   JUICE_TRACE {"phase": "loop"}      a real Explore → Strike → Gather: the layer
+##   JUICE_TRACE {"phase": "loop"}      a real Attend → Strike → Gather: the layer
 ##                                      celebrates and SFXRegistry plays the thump
 ##   JUICE_TRACE {"phase": "ripe"}      a tracked plot ripens: one chime, and an
 ##                                      already-ripe plot primes silently
@@ -160,7 +160,7 @@ func _run() -> void:
 		"restored_time_scale": restored, "reduced": reduced, "reduced_time_scale": reduced_scale,
 		"off": off})
 
-	# loop: Explore → Strike → Gather on a StarterForest plot.
+	# loop: Attend → Strike → Gather on a StarterForest plot.
 	for e in ["🍞", "👥", "⛰", "🌾", "🧺"]:
 		farm.economy.add_resource(e, 5000, "probe")
 	var abm = get_root().get_node_or_null("ActiveBiomeManager")
@@ -176,7 +176,7 @@ func _run() -> void:
 	var pos: Vector2i = positions[0]
 	for p in sfx._players:
 		p.stream = null
-	inst.action_explore("StarterForest", pos)
+	inst.action_attend("StarterForest", pos)
 	await _frames(5)
 	inst.action_measure(pos)
 	await _frames(5)

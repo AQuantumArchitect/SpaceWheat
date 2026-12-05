@@ -2,7 +2,7 @@
 """Headed: verify REGISTER-FIRST bubbles + in-place measure/harvest.
 
 Register bubbles exist from boot but start HIDDEN (reveal-on-first-touch
-exploration): a fresh field is DARK, and the cursor landing on a plot wakes its
+attendance): a fresh field is DARK, and the cursor landing on a plot wakes its
 bubble permanently. R (measure) flips the SELECTED bubble to a frozen cyan-ringed
 readout WITHOUT spawning a new bubble or disturbing the others. Q (harvest)
 returns that bubble to live. This probe captures four shots so we can eyeball
@@ -80,8 +80,8 @@ def main():
         press("g", settle=6)
         shot("rf_select")
 
-        # EXPLORE: F/R/Q grammar — the expedition binds the register (1 bread).
-        print("explore F:", press("f", settle=10).get("ok"))
+        # ATTEND: F/R/Q grammar — the expedition binds the register (1 bread).
+        print("attend F:", press("f", settle=10).get("ok"))
 
         # MEASURE: R flips the selected bubble in place.
         print("strike R:", press("r", settle=12).get("ok"))

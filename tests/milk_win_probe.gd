@@ -65,9 +65,9 @@ func _run() -> void:
 	await _physics(20)
 	for e in ["🍞", "👥", "🧺", "🌾", "✨"]:
 		farm.economy.add_resource(e, 5000, "probe")
-	# Past the first season, so the reap does not ask for every plot explored.
+	# Past the first season, so the reap does not ask for every plot attended.
 	farm.set_reap_count(1)
-	var ex: Dictionary = inst.action_explore(HOME, farm.grid.get_plot_positions_for_biome(HOME)[0])
+	var ex: Dictionary = inst.action_attend(HOME, farm.grid.get_plot_positions_for_biome(HOME)[0])
 	await _physics(5)
 
 	# before: no 🍼 at home, an empty 🍼 wallet refuses the reap.
@@ -75,7 +75,7 @@ func _run() -> void:
 	var refused: Dictionary = inst.action_reap()
 	_emit("before", {"fixture_ok": bool(report.get("ok", false)),
 		"requires_resolved": bool(report.get("requires_resolved", false)),
-		"unreproduced": report.get("unreproduced", []), "explore_ok": bool(ex.get("success", false)),
+		"unreproduced": report.get("unreproduced", []), "attend_ok": bool(ex.get("success", false)),
 		"homes": StapleRescue.home_biomes(farm), "at_home": StapleRescue.milk_at_home(farm),
 		"win_fired": farm.story_flags_fired.has("milk_at_home"),
 		"reap_ok": bool(refused.get("success", false)), "reap_error": str(refused.get("error", ""))})
@@ -108,12 +108,12 @@ func _run() -> void:
 
 	# reap: 0 🍼 in the wallet, the home biome covers it.
 	farm.economy.set_resource(StapleRescue.MILK, 0, "probe")
-	var ex2: Dictionary = inst.action_explore(HOME, farm.grid.get_plot_positions_for_biome(HOME)[0])
+	var ex2: Dictionary = inst.action_attend(HOME, farm.grid.get_plot_positions_for_biome(HOME)[0])
 	await _physics(5)
 	var short_before: bool = StapleRescue.milk_short(farm)
 	var reaped: Dictionary = inst.action_reap()
 	_emit("reap", {"ok": bool(reaped.get("success", false)), "error": str(reaped.get("error", "")),
-		"message": str(reaped.get("message", "")), "explore_ok": bool(ex2.get("success", false)),
+		"message": str(reaped.get("message", "")), "attend_ok": bool(ex2.get("success", false)),
 		"short_before": short_before, "cost": reaped.get("reap_cost", {}),
 		"milk_after": int(farm.economy.get_resource(StapleRescue.MILK)),
 		"short_after": StapleRescue.milk_short(farm)})

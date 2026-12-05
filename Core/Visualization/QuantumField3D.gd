@@ -79,9 +79,9 @@ const DRIFT_MAX := R * 1.6          # cap on how far an orb may wander from its 
                                      # legibility over chaos: the layout must always stay readable
 const DRIFT_SMOOTH := 2.2           # exponential-smoothing rate toward the target (frame-rate independent)
 const REPEL_MARGIN := R * 2.3       # minimum comfortable separation between two live orb positions
-# Unexplored ground (owner ruling 2026-08-11): a register the player has not explored still
+# Unattended ground (owner ruling 2026-08-11): a register the player has not attended still
 # draws its BALL — dimmed, desaturated and unlabelled — instead of vanishing. A biome then
-# always holds the same shape and only its LABELLING changes with exploration, which is what
+# always holds the same shape and only its LABELLING changes with attendance, which is what
 # gives a pointer a visible target for every plot (#513: the orbs were always pickable, but
 # an invisible orb is not a click affordance). Saturation/value are pulled right down so the
 # fog ball reads as inert matter rather than a live instrument; alpha rises a little because
@@ -181,7 +181,7 @@ var _known_sig := 0                 # incorporation-ledger signature the known-w
 var _glow := Color(0.96, 0.80, 0.36)
 var _orb_base := Color(0.14, 0.11, 0.05)
 var _accent := Color(0.96, 0.80, 0.36)
-var _fog := Color(0.42, 0.42, 0.46)   # unexplored ball tint; re-derived per biome in _apply_theme
+var _fog := Color(0.42, 0.42, 0.46)   # unattended ball tint; re-derived per biome in _apply_theme
 
 
 func _ready() -> void:
@@ -345,7 +345,7 @@ func _on_plot_unrevealed(grid_pos: Vector2i) -> void:
 	_update_selection_visuals()
 
 
-## HARVEST pops the bubble back to unexplored fog (mirrors
+## HARVEST pops the bubble back to unattended fog (mirrors
 ## QuantumForceGraph._on_terminal_released) — the register persists, only the
 ## cosmetic reveal state resets.
 func _on_terminal_released(grid_pos: Vector2i, _terminal_id: String, _credits_earned: int) -> void:
@@ -364,18 +364,18 @@ func _on_terminal_released(grid_pos: Vector2i, _terminal_id: String, _credits_ea
 
 ## THE reveal authority for an orb's presentation. `b.revealed` is the single flag every
 ## reveal-gated channel reads (via _bubble_shown) — it used to be inferred from
-## `b.mesh.visible`, which stopped being a truthful proxy the moment unexplored ground
+## `b.mesh.visible`, which stopped being a truthful proxy the moment unattended ground
 ## started drawing a ball (owner ruling 2026-08-11). An inferred flag that quietly means
 ## two things is exactly the split authority this codebase keeps paying for, so it is
 ## stored once, here, and read everywhere else.
 ##
-## Explored: the full instrument — translucent Bloch ball, equator, measurement axis, both
+## Attended: the full instrument — translucent Bloch ball, equator, measurement axis, both
 ## pole emoji, the live state dot, the gold ripeness ring.
-## Unexplored: the BALL ONLY, dimmed and unlabelled. The shape of the biome is constant;
-## exploration adds the labels and the readouts, it does not conjure the ground.
+## Unattended: the BALL ONLY, dimmed and unlabelled. The shape of the biome is constant;
+## attendance adds the labels and the readouts, it does not conjure the ground.
 func _set_bubble_revealed(b: Dictionary, revealed: bool) -> void:
 	b["revealed"] = revealed
-	# Everything that READS state stays gated on exploration — an unexplored register must
+	# Everything that READS state stays gated on attendance — an unattended register must
 	# not display physics the player has not looked at yet.
 	for k in ["eq", "axisline", "np", "spr", "dot", "ring"]:
 		var node = b.get(k)
@@ -392,13 +392,13 @@ func _set_bubble_revealed(b: Dictionary, revealed: bool) -> void:
 			Color(_glow.r, _glow.g, _glow.b, 0.12) if revealed
 			else Color(_fog.r, _fog.g, _fog.b, FOG_ALPHA)
 		)
-	# A trail accumulated while explored would otherwise hang in the air over fog after a
-	# harvest pops the bubble back to unexplored.
+	# A trail accumulated while attended would otherwise hang in the air over fog after a
+	# harvest pops the bubble back to unattended.
 	if not revealed:
 		b["trail"] = []
 	var slot_lbl = b.get("slot_lbl")
 	if slot_lbl != null and is_instance_valid(slot_lbl):
-		# Fog balls wear the select letter in the middle; explored orbs already
+		# Fog balls wear the select letter in the middle; attended orbs already
 		# have pole emojis, so the letter steps aside.
 		slot_lbl.visible = not revealed
 
@@ -448,7 +448,7 @@ func _selected_bubble() -> Dictionary:
 
 func _update_selection_visuals() -> void:
 	# Deliberately NOT reveal-gated: the circle is the CURSOR, and a cursor you cannot
-	# see while it sits on unexplored ground is the silent-focus defect all over again.
+	# see while it sits on unattended ground is the silent-focus defect all over again.
 	# Fog balls still have a mesh, so the reticle has something real to ring.
 	_update_descend_visibility()
 	if _sel_reticle != null and is_instance_valid(_sel_reticle):
@@ -651,7 +651,7 @@ func _apply_theme(biome_name: String) -> void:
 	_glow = Color.from_hsv(hue, 0.85, 0.95)
 	_orb_base = Color.from_hsv(hue, 0.82, 0.74)
 	_accent = theme.get("accent", Color(0.98, 0.82, 0.30))
-	# Unexplored ground keeps the biome's hue so the fog still reads as THIS country, but
+	# Unattended ground keeps the biome's hue so the fog still reads as THIS country, but
 	# drained of saturation and light so it never competes with a live register.
 	_fog = Color.from_hsv(hue, FOG_SAT, FOG_VAL)
 
@@ -830,11 +830,11 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 		"trail": [], "north_e": north_emoji, "south_e": south_emoji, "revealed": false,
 		"slot_lbl": slot_lbl}
 	_bubbles.append(b)
-	# Explore-on-action (owner ruling 2026-08-02): a register stays UNLABELLED until the
-	# player actually explores its plot — mirrors QuantumForceGraph's own reveal gate so
-	# 2D and 3D agree on what "explored" means. Since 2026-08-11 the ball itself always
+	# Attend-on-action (owner ruling 2026-08-02): a register stays UNLABELLED until the
+	# player actually attends its plot — mirrors QuantumForceGraph's own reveal gate so
+	# 2D and 3D agree on what "attended" means. Since 2026-08-11 the ball itself always
 	# draws (dimmed), so the biome's shape is constant and every plot has a click target.
-	# The SLOT LETTER stays on unexplored fog so G H J K L ; are findable.
+	# The SLOT LETTER stays on unattended fog so G H J K L ; are findable.
 	_set_bubble_revealed(b, _is_plot_revealed(grid_pos))
 	_apply_known_glow(b)
 	_apply_check_visual(b)
@@ -1238,7 +1238,7 @@ func _spawn_portal(biome, pos: Vector3, key: String = "") -> void:
 
 ## An assigned slot whose biome isn't renderable yet still needs a rail orb — the
 ## keyboard switches there regardless, so the mouse must too (mouse parity). Fog
-## styling (FOG_SAT/FOG_VAL, same ruling as unexplored registers): inert matter,
+## styling (FOG_SAT/FOG_VAL, same ruling as unattended registers): inert matter,
 ## not a live instrument. Clicking it runs the same dive; the field then says
 ## honestly why it can't draw the far side (_field_blocked / _biome_gap).
 func _spawn_placeholder_portal(nm: String, pos: Vector3, key: String) -> void:
@@ -1366,7 +1366,7 @@ func _tick_field(dt: float) -> void:
 
 	# _rebuild() below reads _is_plot_revealed(), which fails OPEN (visible) when
 	# farm_ref is null — correct for the standalone cognifold instrument (no farm,
-	# nothing to explore) but wrong here: FarmView's connect_to_farm() lands a few
+	# nothing to attend) but wrong here: FarmView's connect_to_farm() lands a few
 	# frames after this node starts ticking, so the first rebuild used to fire with
 	# farm_ref still unset and every plot came up pre-revealed, permanently (a
 	# biome only rebuilds again on biome change). Wait for the real connection.
@@ -1537,7 +1537,7 @@ func _update_bloch_lights(b: Dictionary, i: int, th: float, ph: float, rb: float
 	b["bloch_vis"] = Vector3(s_th * cos(phs), cos(float(b.th_s)), s_th * sin(phs)) * r_s
 	var mesh = b.get("mesh")
 	if mesh != null and is_instance_valid(mesh):
-		# Unexplored fog keeps the full constant ground; |r| is physics the player must explore.
+		# Fog keeps the full constant ground; |r| is physics the player must explore.
 		mesh.scale = Vector3.ONE * (maxf(r_s, MIN_BALL_SCALE) if _bubble_shown(b) else 1.0)
 	if not _bubble_shown(b):
 		_hide_phi_light(i)
@@ -1569,7 +1569,7 @@ func _update_vectors() -> void:
 	for b in _bubbles:
 		if not is_instance_valid(b.dot):
 			continue
-		# reveal gate: an unexplored register draws no web
+		# reveal gate: an unattended register draws no web
 		if not _bubble_shown(b):
 			continue
 		# state vector: faint at the centre, bright cyan at the tip
@@ -1780,7 +1780,7 @@ func _recompute_mi_segs(vc) -> Array:
 		return segs
 	for i in range(_bubbles.size()):
 		for j in range(i + 1, _bubbles.size()):
-			# reveal gate: edges only between orbs the player has actually explored
+			# reveal gate: edges only between orbs the player has actually attended
 			if not _bubble_shown(_bubbles[i]) or not _bubble_shown(_bubbles[j]):
 				continue
 			var mi := float(vc.get_mutual_information(_bubbles[i].reg, _bubbles[j].reg))
@@ -1795,10 +1795,10 @@ func _recompute_mi_segs(vc) -> Array:
 	return segs
 
 
-## Has the player actually explored this register? The one question every reveal-gated
+## Has the player actually attended this register? The one question every reveal-gated
 ## channel asks (MI edges, metro lines, Lindblad arrows, state vectors, trails, descend
 ## satellites, the rig surface). Reads the stored flag, NOT `mesh.visible` — since the
-## owner ruling of 2026-08-11 an unexplored orb still draws its ball, so mesh visibility
+## owner ruling of 2026-08-11 an unattended orb still draws its ball, so mesh visibility
 ## no longer answers this question and asking it there silently opened every gate.
 func _bubble_shown(b: Dictionary) -> bool:
 	return is_instance_valid(b.get("mesh")) and bool(b.get("revealed", false))
@@ -1820,7 +1820,7 @@ func _recompute_metro_segs(vc) -> Array:
 		return segs
 	var pos_by_reg: Dictionary = {}
 	for b in _bubbles:
-		if _bubble_shown(b):   # reveal gate: no transit lines into unexplored fog
+		if _bubble_shown(b):   # reveal gate: no transit lines into unattended fog
 			pos_by_reg[int(b.reg)] = b.pos
 
 	var strength_by_pair: Dictionary = {}  # "qA|qB" (sorted) -> max |J|
@@ -1918,7 +1918,7 @@ func _rebuild_lindblad_glyphs() -> void:
 		return
 	var grid = farm_ref.grid
 	for b in _bubbles:
-		if not _bubble_shown(b):   # reveal gate: no flow arrows on unexplored registers
+		if not _bubble_shown(b):   # reveal gate: no flow arrows on unattended registers
 			continue
 		var plot = grid.get_plot(b.grid_pos)
 		if plot == null:
@@ -2511,9 +2511,9 @@ func dev_tap_register_edge(idx: int) -> Vector2i:
 ## the RENDER but not of the rig surface's honesty; fixed per task #405.
 ##
 ## Since the fog-ball ruling (2026-08-11) `visible` deliberately does NOT mean "on screen":
-## an unexplored register draws a dimmed, unlabelled ball and is fully tappable, so it reports
+## an unattended register draws a dimmed, unlabelled ball and is fully tappable, so it reports
 ## visible=false (nothing about its STATE is on show) with a real `screen_pos` to aim at.
-## `screen_pos` is the on-screen truth; `visible` is the explored truth. A mouse leg that
+## `screen_pos` is the on-screen truth; `visible` is the attended truth. A mouse leg that
 ## filters its targets on `visible` will believe it cannot click the ground it can see —
 ## which is precisely how #513 read as "unrevealed plots have no mouse target".
 ##

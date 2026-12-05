@@ -10,7 +10,7 @@ disagreeing (docs/design/GUIDANCE_FROM_THE_SPEC.md, "The surface graph"):
   * toasts carry no key paths at their source, and a toast that names keys
     collapses when the player moves to another surface
   * signed story beats live on X → Charge, market contracts on C → Commitments
-  * the Druid, Operator and Icon steps explore their qubit first
+  * the Druid, Operator and Icon steps attend their qubit first
 """
 import json
 import re
@@ -103,7 +103,7 @@ def test_commitments_hold_contracts_and_charge_holds_signed_beats():
     assert "_is_signed_story(" in intro.split("static func doors_ahead(")[1].split("\nstatic func ")[0]
 
 
-def test_druid_operator_and_icon_steps_explore_their_qubit_first():
+def test_druid_operator_and_icon_steps_attend_their_qubit_first():
     guide = src("Core/Campaign/Guide.gd")
     for fn in ("_superpose", "_plot_verb", "_pair_gate", "_berry"):
         body = guide.split("static func %s(" % fn)[1].split("\nstatic func ")[0]

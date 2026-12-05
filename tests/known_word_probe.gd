@@ -202,7 +202,7 @@ func _run() -> void:
 			strikes.append(result)
 	inst.action_performed.connect(on_action)
 	var layer = _reward_layer(get_root())
-	inst.action_explore("StarterForest", known_pos)
+	inst.action_attend("StarterForest", known_pos)
 	await _frames(5)
 	inst.action_measure(known_pos)
 	await _frames(2)
@@ -216,7 +216,7 @@ func _run() -> void:
 			stranger_pos = p
 			break
 	if stranger_pos.x >= 0:
-		inst.action_explore("StarterForest", stranger_pos)
+		inst.action_attend("StarterForest", stranger_pos)
 		await _frames(5)
 		inst.action_measure(stranger_pos)
 		await _frames(2)

@@ -86,7 +86,7 @@ writes *Fitting* as `⚙️`/`🔧`, and every other gear as `⚙`.
 |---|---|---|
 | `x` | measured | anything read off the simulated state (Luke's ruling) |
 | `x~` | forecast | an attractor target, a ripening ETA, a what-if gap |
-| `?` | dark | an unexplored plot; a register no biome holds |
+| `?` | dark | an unattended plot; a register no biome holds |
 
 One `~` input makes a result `~`, and one `?` makes it `?`. Resolution is ε = 0.01:
 `[.8]`, `[.05]`, `[1]`, `[0]`.

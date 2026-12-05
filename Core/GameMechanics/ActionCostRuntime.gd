@@ -47,7 +47,7 @@ static func get_target_action_cost(farm, action_name: String, target: Dictionary
 	action_name = EconomyConstants.normalize_action_id(action_name)
 	var pos: Vector2i = target["target_position"]
 	match action_name:
-		"explore":
+		"attend":
 			var name := str(target.get("target_biome", ""))
 			var biome = farm.grid.get_biome(name) if farm.grid else null
 			var pool = farm.terminal_pool

@@ -4,11 +4,11 @@ Playtest 2026-10-23:
   * the Millwright lesson is the whole board loop: Accept on the Arc, take a
     contract on the Market (one is guaranteed), deliver it, claim on Charge
   * story beats with an objective are never claimed on Accept
-  * the forest lesson explores the whole field first (Shift+F), then the
+  * the forest lesson attends the whole field first (Shift+F), then the
     Druid and the Operator act on what the player can see
-  * F explores, R strikes as often as you like (each strike banks its
+  * F attends, R strikes as often as you like (each strike banks its
     harvest on the plot), Q gathers the bank and returns the plot to fog
-  * Reap is Ctrl+Shift+F; Shift+F is mass explore
+  * Reap is Ctrl+Shift+F; Shift+F is mass attend
 """
 import json
 from pathlib import Path
@@ -47,7 +47,7 @@ def test_beats_with_an_objective_are_not_claimed_on_accept():
 def test_forest_lessons_survey_the_field_first():
     walks = json.loads(src("Core/Campaign/campaign.json"))["guide"]["walks"]
     # Wayfinding teaches mass strike/gather (not Shift+F); superposing one
-    # explored qubit does not survey, and the pair gate still opens the field first.
+    # attended qubit does not survey, and the pair gate still opens the field first.
     assert "mass_strike" in walks["lesson:wayfinding"]
     assert "mass_gather" in walks["lesson:wayfinding"]
     assert "survey" not in walks["lesson:wayfinding"]
@@ -57,7 +57,7 @@ def test_forest_lessons_survey_the_field_first():
     w = walks["lesson:entanglement"]
     assert w.index("survey") < next(i for i, s in enumerate(w) if s.startswith("hat:"))
     guide = src("Core/Campaign/Guide.gd")
-    assert '"shift+" + _verb("explore")' in guide.split("static func _survey(")[1].split("\nstatic func ")[0]
+    assert '"shift+" + _verb("attend")' in guide.split("static func _survey(")[1].split("\nstatic func ")[0]
 
 
 def test_strike_banks_and_gather_pays_the_bank():
@@ -72,10 +72,10 @@ def test_strike_banks_and_gather_pays_the_bank():
     assert "_pay_bank(" in pop
 
 
-def test_reap_is_ctrl_shift_f_and_shift_f_is_mass_explore():
+def test_reap_is_ctrl_shift_f_and_shift_f_is_mass_attend():
     assert 'REAP_CHORD := "Ctrl+Shift+F"' in src("UI/Core/VerbGrammar.gd")
     qii = src("UI/Core/QuantumInstrumentInput.gd")
-    assert "_mass_explore()" in qii and "elif shift and ctrl" in qii
+    assert "_mass_attend()" in qii and "elif shift and ctrl" in qii
     assert '"ctrl+shift+F"' in src("Core/Campaign/Guide.gd")
 
 

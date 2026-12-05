@@ -1,6 +1,6 @@
 """'Already done' is a silent no-op, not an error (issue #85, owner call 2026-11-14).
 
-Explore on an explored plot, Strike on a struck plot, Gather with nothing
+Attend on an attended plot, Strike on a struck plot, Gather with nothing
 banked, and an already-planted state return success + noop, carry no
 player-facing `message`, and never reach the refusal toast. Real refusals keep
 their honest sentences.
@@ -43,13 +43,13 @@ def test_instrument_short_circuits_noops():
     assert 'bool(result.get("noop", false)) and str(result.get("already", "")) == "already_bound"' in q
     assert q.count('if bool(result.get("noop", false)):') >= 2
     assert '"already": "already_gathered"' in q
-    # an unexplored plot still gets the honest refusal
+    # an unattended plot still gets the honest refusal
     assert '"error": "no_terminal"' in _fn(q, "func action_pop(")
 
 
-def test_mass_explore_with_nothing_fresh_is_silent():
+def test_mass_attend_with_nothing_fresh_is_silent():
     u = src("UI/Core/QuantumInstrumentInput.gd")
-    mass = _fn(u, "func _mass_explore(")
+    mass = _fn(u, "func _mass_attend(")
     assert "_toast_player" not in mass.split("positions.is_empty():")[-1].split("_run_shift_batch")[0]
 
 
@@ -61,12 +61,12 @@ def test_noop_logs_detail_not_toast():
 
 def test_shift_verbs_act_on_the_selection_not_the_field():
     """#108: Shift+F/R/Q act on the marked (or tapped) plot; only with nothing
-    selected does Mass Explore fall back to the current biome's fog."""
+    selected does Mass Attend fall back to the current biome's fog."""
     u = src("UI/Core/QuantumInstrumentInput.gd")
     sel = _fn(u, "func _selection_here(")
     assert "_tap_armed_pos" in sel and "checked_plots" in sel
-    assert "_selection_here()" in _fn(u, "func _mass_explore(")
+    assert "_selection_here()" in _fn(u, "func _mass_attend(")
     assert "_selection_here()" in _fn(u, "func _perform_shift_key_action(")
     # the whole-biome fallback sits behind the empty-selection check
-    mass = _fn(u, "func _mass_explore(")
+    mass = _fn(u, "func _mass_attend(")
     assert mass.index("_selection_here()") < mass.index("if positions.is_empty() and farm")

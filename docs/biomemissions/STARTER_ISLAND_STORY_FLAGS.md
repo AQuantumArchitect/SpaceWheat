@@ -37,7 +37,7 @@ Story flags fire once when their predicates are satisfied. The Arc tab shows a s
 - `consume_berry` in `StarterForest` is the action that advances the early forest arc.
 - One berry in `StarterForest` fires `forest_evolving`.
 - Three berries in `StarterForest` fire both `forest_evolving` and `forest_listener`.
-- `probe_cycle` does not advance the forest story by itself. It explores/measures/pops resources, but the story beat comes from berry consumption.
+- `probe_cycle` does not advance the forest story by itself. It attends/measures/pops resources, but the story beat comes from berry consumption.
 
 ## Mechanics Notes
 

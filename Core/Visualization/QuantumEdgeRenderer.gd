@@ -23,7 +23,7 @@ extends RefCounted
 ## web, and the food-web knot orbits.
 ##
 ## Reveal-on-touch: a line draws only when BOTH endpoint stations are visible —
-## edges must not leak the shape of an unexplored field.
+## edges must not leak the shape of an unattended field.
 
 ## MI web cache: [{node_a, node_b, color, width}] — MI moves at phrame rate,
 ## positions read live each frame.
@@ -100,7 +100,7 @@ func _draw_metro_lines(graph: Node2D, ctx: Dictionary) -> void:
 			var node_b = stations.get(pair.q_b)
 			if node_a == null or node_b == null:
 				continue
-			# Never leak unexplored structure: both stations must be revealed.
+			# Never leak unattended structure: both stations must be revealed.
 			if not node_a.visible or not node_b.visible:
 				continue
 			# Parallel tracks: plot-strip stations are nearly collinear, so each

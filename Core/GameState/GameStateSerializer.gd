@@ -300,16 +300,11 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 		push_error("Farm not found - cannot apply state")
 		return
 
-	# Save format handling:
-	#   v4 → the beta floor (2026-07-10). Everything below is a pre-beta era
-	#        that SaveStore refuses at load (MIN_COMPATIBLE_SAVE_VERSION), so
-	#        by the time a state reaches here it must be v4+. Future versions
-	#        add an explicit migration branch here (ratcheted by
-	#        tests/test_save_format_freeze.py).
+	# Direct callers must respect the same save floor as the slot loaders.
 	if state.save_version < SaveStore.MIN_COMPATIBLE_SAVE_VERSION or state.save_version > GameState.CURRENT_SAVE_VERSION:
 		push_error("Save file version unsupported: %d (supported: %d..%d)" % [
 			state.save_version, SaveStore.MIN_COMPATIBLE_SAVE_VERSION, GameState.CURRENT_SAVE_VERSION])
-		push_error("This save may be incompatible with current game version")
+		return
 
 	if farm.grid:
 		if state.grid_width != farm.grid.grid_width or state.grid_height != farm.grid.grid_height:

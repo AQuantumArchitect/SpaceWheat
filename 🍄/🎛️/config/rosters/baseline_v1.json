@@ -58,7 +58,7 @@
     {
       "slot": 5,
       "name": "biotic_bubble_runner",
-      "description": "Chaotic popper. FungalNetworks opener. Explore-heavy, strict economy.",
+      "description": "Chaotic popper. FungalNetworks opener. Attend-heavy, strict economy.",
       "world_state": "biotic_bubble_runner",
       "policy_overrides": [
         {"op":"set","path":"action_priors.quest_cycle.base","value":0.7},

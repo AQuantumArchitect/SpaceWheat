@@ -1,11 +1,11 @@
 class_name ProbeActions
 extends RefCounted
 
-## ProbeActions - Core EXPLORE → MEASURE → POP gameplay loop (v2 Architecture)
+## ProbeActions - Core ATTEND → MEASURE → POP gameplay loop (v2 Architecture)
 ##
 ## Implements the "Ensemble + Drain" model:
 ##   - ρ represents an ensemble of identically-prepared quantum systems
-##   - EXPLORE: Bind terminal to register (no quantum effect)
+##   - ATTEND: Bind terminal to register (no quantum effect)
 ##   - MEASURE: Born sample + partial drain (η × purity fraction of population)
 ##   - POP (gather, Q): pay the plot's bank (no quantum effect, ever: no
 ##     measurement, no projection; Q on a plot with nothing banked is a no-op)
@@ -23,7 +23,7 @@ extends RefCounted
 
 
 ## ============================================================================
-## EXPLORE ACTION — Bind terminal to a specific register
+## ATTEND ACTION — Bind terminal to a specific register
 ## ============================================================================
 ##
 ## Invariant: plot_idx ≡ register_id. A biome's column layout IS its qubit
@@ -31,14 +31,14 @@ extends RefCounted
 ## probability-weighted random picking anymore; the caller names the register
 ## (via `register_id` or implicitly via `grid_pos.x` in the instrument wrapper).
 ##
-## Semantics: EXPLORE is a deterministic commitment — "place a probe on this
+## Semantics: ATTEND is a deterministic commitment — "place a probe on this
 ## specific qubit of the biome." Biomes are crafted artifacts; each register
 ## has a fixed visual position chosen by the biome designer.
 ##
 ## Headless/diagnostic default: if `register_id == -1`, pick the first unbound
 ## register (deterministic and reproducible, no randomness).
 
-static func action_explore(terminal_pool, biome, economy = null, register_id: int = -1) -> Dictionary:
+static func action_attend(terminal_pool, biome, economy = null, register_id: int = -1) -> Dictionary:
 	# 0. Null checks for required parameters
 	if not terminal_pool:
 		return {
@@ -77,7 +77,7 @@ static func action_explore(terminal_pool, biome, economy = null, register_id: in
 			return {
 				"success": false,
 				"error": "no_registers",
-				"message": "Explore blocked: no unbound registers in this biome.",
+				"message": "Attend blocked: no unbound registers in this biome.",
 				"blocked": true
 			}
 	else:
@@ -108,8 +108,8 @@ static func action_explore(terminal_pool, biome, economy = null, register_id: in
 					"biome_name": biome_name
 				}
 			return _noop("already_bound",
-				"Register %d in %s is already explored." % [resolved_register, biome_name])
-		# lantern_door: Strike frees is_bound. Explore rebound the same axis
+				"Register %d in %s is already attended." % [resolved_register, biome_name])
+		# lantern_door: Strike frees is_bound. Attend rebound the same axis
 		# and wiped the 🦅 snapshot. Q harvests; F does not.
 		if terminal_pool.has_method("get_measured_terminal_for_register"):
 			var frozen = terminal_pool.get_measured_terminal_for_register(
@@ -118,14 +118,14 @@ static func action_explore(terminal_pool, biome, economy = null, register_id: in
 				return _noop("already_measured", "Already measured — Q harvests it.")
 
 	# 3. Preflight cost (after availability gates)
-	var explore_cost_gate = _preflight_action(economy, "explore")
-	if not explore_cost_gate.get("ok", true):
-		var cost = explore_cost_gate.get("cost", {})
+	var attend_cost_gate = _preflight_action(economy, "attend")
+	if not attend_cost_gate.get("ok", true):
+		var cost = attend_cost_gate.get("cost", {})
 		var missing = cost.keys()[0] if cost.size() > 0 else "resources"
 		return {
 			"success": false,
 			"error": "insufficient_resources",
-			"message": "Need %s to explore — contracts pay it (C board), and Q-gathering earns on plots you already hold." % missing
+			"message": "Need %s to attend — contracts pay it (C board), and Q-gathering earns on plots you already hold." % missing
 		}
 
 	# 4. Emoji pair for the chosen register (for terminal display)
@@ -142,13 +142,13 @@ static func action_explore(terminal_pool, biome, economy = null, register_id: in
 		}
 
 	# 6. Commit cost
-	var explore_cost = explore_cost_gate.get("cost", {})
-	if not _commit_cost(economy, explore_cost, "explore"):
+	var attend_cost = attend_cost_gate.get("cost", {})
+	if not _commit_cost(economy, attend_cost, "attend"):
 		terminal_pool.unbind_terminal(terminal)
 		return {
 			"success": false,
 			"error": "cost_commit_failed",
-			"message": "Explore failed: unable to spend cost."
+			"message": "Attend failed: unable to spend cost."
 		}
 
 	# 7. Probability-at-binding — no longer drives selection, but reported for
@@ -204,7 +204,7 @@ static func action_measure(terminal, biome, economy = null, farm = null) -> Dict
 		return {
 			"success": false,
 			"error": "no_terminal",
-			"message": "No terminal to measure. Use EXPLORE first.",
+			"message": "No terminal to measure. Use ATTEND first.",
 			"blocked": true
 		}
 	if not biome:
@@ -946,20 +946,20 @@ static func action_reap(farm, economy = null) -> Dictionary:
 		return {
 			"success": false,
 			"error": "no_active_biomes",
-			"message": "Nothing to reap — explore plots first (tap one, or F); then Ctrl+Shift+F (or the season button) reaps every explored plot still in play."
+			"message": "Nothing to reap — attend plots first (tap one, or F); then Ctrl+Shift+F (or the season button) reaps every attended plot still in play."
 		}
 
 	var reap_count_before = _get_reap_count(farm)
-	# First season only: the whole field must be explored. After that the player
-	# chooses what to have explored; no requirement.
+	# First season only: the whole field must be attended. After that the player
+	# chooses what to have attended; no requirement.
 	if reap_count_before == 0:
-		var dark: Array = _unexplored_plots(farm, active_biomes)
+		var dark: Array = _unattended_plots(farm, active_biomes)
 		if not dark.is_empty():
 			return {
 				"success": false,
-				"error": "not_all_explored",
-				"unexplored": dark,
-				"message": "Explore every bubble before you reap — %d still dark." % dark.size()
+				"error": "not_all_attended",
+				"unattended": dark,
+				"message": "Attend every bubble before you reap — %d still dark." % dark.size()
 			}
 	var reap_cost = BalanceService.get_reap_cost(farm, reap_count_before)
 	# 🍼 planted in the player's home biome (#123) covers the reap from then on.
@@ -1022,10 +1022,10 @@ static func action_reap(farm, economy = null) -> Dictionary:
 	}
 
 
-## A plot is explored once its register has been bound, and stays explored when a
+## A plot is attended once its register has been bound, and stays attended when a
 ## strike has since darkened it (measured, or holding a bank). Mills (⚙/🏭) and
 ## blank axes are not bubbles. Returns "Biome:col" for every plot still dark.
-static func _unexplored_plots(farm, biomes: Array) -> Array:
+static func _unattended_plots(farm, biomes: Array) -> Array:
 	var dark: Array = []
 	if not farm or not ("grid" in farm) or not farm.grid or not ("terminal_pool" in farm) or not farm.terminal_pool:
 		return dark
@@ -1101,7 +1101,7 @@ static func _prepare_pop_result(terminal, terminal_pool, economy = null, farm = 
 		return _pay_bank(terminal, economy, farm)
 
 	# Gather never disturbs the quantum state: no measurement, no projection.
-	# Q on a plot that was only explored (nothing banked) changes nothing and
+	# Q on a plot that was only attended (nothing banked) changes nothing and
 	# pays nothing — a silent no-op, the probe stays lit. Strike banks; Q pays.
 	if not terminal.is_measured:
 		return _noop("nothing_banked", "Nothing banked here — R strikes, then Q gathers.")
@@ -1366,7 +1366,7 @@ static func _format_cost(cost: Dictionary) -> String:
 		cost, {"sorted": true, "pair": "emoji_times", "empty": "resources"})
 
 
-static func get_explore_preview(terminal_pool, biome) -> Dictionary:
+static func get_attend_preview(terminal_pool, biome) -> Dictionary:
 	var available_terminals = terminal_pool.get_unbound_count()
 	var probabilities = biome.get_register_probabilities() if biome else {}
 
@@ -1384,7 +1384,7 @@ static func get_explore_preview(terminal_pool, biome) -> Dictionary:
 		})
 
 	return {
-		"can_explore": available_terminals > 0 and not probabilities.is_empty(),
+		"can_attend": available_terminals > 0 and not probabilities.is_empty(),
 		"available_terminals": available_terminals,
 		"available_registers": probabilities.size(),
 		"top_probabilities": top_probs

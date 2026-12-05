@@ -532,7 +532,7 @@ def test_basket_short_walks_the_village_trade_not_a_plot():
     ("Village 🧺 [Q] pays a basket") steered a broke player into a dead end.
     The 🧺 walk is now the data-driven supply walk: the standing 🧺 trade on
     the Village board, from the campaign resources table. Strike costs 👥
-    and does not mint 🧺; refusals speak when Strike/Explore/Q cannot. Do
+    and does not mint 🧺; refusals speak when Strike/Attend/Q cannot. Do
     not gather or trade for them."""
     prog = src(PROG)
     for fn in ("_basket_short", "_basket_pay_line", "_basket_pay_target",
@@ -577,7 +577,7 @@ def test_basket_short_walks_the_village_trade_not_a_plot():
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     block = qii.split("func _block_reason_for_player")[1].split("func _tracked_elsewhere_hint")[0]
     assert block.count('supply_refusal("🧺", UIProgression.gather_price(), true)') == 3
-    assert "Explore does not pay" in block
+    assert "Attend does not pay" in block
     assert "Strike does not pay" in block
     probe = src(ROOT / "Core" / "Actions" / "ProbeActions.gd")
     assert 'CampaignRuntime.supply_route_words("🧺"' in probe
@@ -635,14 +635,14 @@ def test_unreadable_wallet_fails_toward_village_basket():
     assert "chart_short_refusal" in disc_arm
 
 
-def test_after_strike_names_q_not_explore():
-    """lantern_door: after 🧺, [R] Strike then [F] Explore; the harvest stuck,
-    [Q] not the next key. Strike releases is_bound; Ace F named Explore and
-    wiped the measure. Name [Q] until the harvest lands. Do not Explore.
+def test_after_strike_names_q_not_attend():
+    """lantern_door: after 🧺, [R] Strike then [F] Attend; the harvest stuck,
+    [Q] not the next key. Strike releases is_bound; Ace F named Attend and
+    wiped the measure. Name [Q] until the harvest lands. Do not Attend.
     (The chart price is 📜 since #103 — bought, not struck — so the walk
     itself no longer strikes; the measured-plot rules below still hold.)"""
     prog = src(PROG)
-    ace = prog.split("static func ace_f_would_explore()")[1].split("\nstatic func ")[0]
+    ace = prog.split("static func ace_f_would_attend()")[1].split("\nstatic func ")[0]
     assert "_plot_measured(col)" in ace
     term = prog.split("static func _plot_terminal(")[1].split("\nstatic func ")[0]
     assert "get_terminal_at_grid_pos" in term
@@ -651,11 +651,11 @@ def test_after_strike_names_q_not_explore():
     assert "is_measured" in free
     assert "func get_measured_terminal_for_register" in pool
     probe = src(ROOT / "Core" / "Actions" / "ProbeActions.gd")
-    explore = probe.split("static func action_explore")[1].split("static func _first_unbound_register")[0]
-    assert "get_measured_terminal_for_register" in explore
-    assert "Already measured — Q harvests it." in explore
+    attend = probe.split("static func action_attend")[1].split("static func _first_unbound_register")[0]
+    assert "get_measured_terminal_for_register" in attend
+    assert "Already measured — Q harvests it." in attend
     can = src(ROOT / "Core" / "GameMechanics" / "Terminal.gd")
-    expl = can.split("func can_explore()")[1].split("\nfunc ")[0]
+    expl = can.split("func can_attend()")[1].split("\nfunc ")[0]
     assert "is_measured" in expl
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     ctx = qii.split("func build_chip_context()")[1].split("\nfunc ")[0]
@@ -1044,11 +1044,11 @@ def test_plant_walk_names_the_icon_hat_key():
     assert "[8] Ace" in prog
     assert "[Q] gather" in prog
     assert "_sprout_short" in prog
-    assert "ace_f_would_explore" in prog
+    assert "ace_f_would_attend" in prog
     assert "_plot_bound" in prog
     toast = src(ROOT / "UI" / "Widgets" / "HintToast.gd")
     owns = toast.split("func owns_f")[1].split("\nfunc ")[0]
-    assert "ace_f_would_explore" in owns
+    assert "ace_f_would_attend" in owns
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     disabled = qii.split("if not action_data.get(\"enabled\"")[1].split("\nfunc ")[0]
     assert "can_afford" in disabled
@@ -1095,7 +1095,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert '_notify_quest_projection("inject_icon"' in inject
     assert "Ace Rabi is also named" in inject
     gather = prog.split("static func _sprout_gather_line()")[1].split("\nstatic func ")[0]
-    assert "ace_f_would_explore()" in gather
+    assert "ace_f_would_attend()" in gather
     assert "[0] Druid" in gather
     assert "_already_superposed" in gather
     assert "FRAME_DRUID" in gather

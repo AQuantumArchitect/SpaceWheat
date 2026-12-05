@@ -5,9 +5,9 @@ extends SceneTree
 ##   1. drains 🧺: the banner turns to the 🧺 trade at once, before any press;
 ##   2. opens the Village Market and leaves without buying: the cue stands,
 ##      and a stale "trade not on the ring" mark does not hide it;
-##   3. restores 🧺: the cue clears and the lap (Explore) is back;
+##   3. restores 🧺: the cue clears and the lap (Attend) is back;
 ##   4. strands the wallet (0🧺 · 3👥 · 0🌾, no trade payable): the gather fee
-##      is waived, and a real Explore → Strike → Gather pays out for free;
+##      is waived, and a real Attend → Strike → Gather pays out for free;
 ##   5. sweeps small wallets: every staple verb is payable, rescuable through
 ##      Village trades, or free. No wallet is a dead end.
 ##
@@ -93,7 +93,7 @@ func _run() -> void:
 	var t1 := str(g1.get("text", ""))
 	if "🧺" not in t1 or "[" not in t1:
 		_fail("0🧺 cue names no basket or key: %s" % t1)
-	for verb in ["Gather [", "Strike [", "Explore ["]:
+	for verb in ["Gather [", "Strike [", "Attend ["]:
 		if verb in t1:
 			_fail("0🧺 cue still names a lap verb (%s): %s" % [verb, t1])
 	if UIProgression.objective_text() != t1:
@@ -166,7 +166,7 @@ func _run() -> void:
 		await _frames(3)
 		var gathered := false
 		for gp in positions:
-			var ex: Dictionary = inst.action_explore(biome_name, gp)
+			var ex: Dictionary = inst.action_attend(biome_name, gp)
 			if not bool(ex.get("success", false)):
 				continue
 			var st: Dictionary = inst.action_measure(gp)
@@ -184,7 +184,7 @@ func _run() -> void:
 			gathered = true
 			break
 		if not gathered:
-			_fail("could not explore any %s plot to drive the stranded lap" % biome_name)
+			_fail("could not attend any %s plot to drive the stranded lap" % biome_name)
 	# A payable chain brings the fee back: 4🌾 buys 👥, 👥 buys 🧺.
 	_put(econ, "🧺", 0)
 	_put(econ, "👥", 3)
@@ -205,7 +205,7 @@ func _run() -> void:
 					_put(econ, "👥", p)
 					_put(econ, "🌾", w)
 					_put(econ, "🍞", br)
-					for verb in ["pop", "measure", "explore"]:
+					for verb in ["pop", "measure", "attend"]:
 						checked += 1
 						var cost: Dictionary = econ.get_action_cost(verb)
 						if econ.can_afford_cost(cost):

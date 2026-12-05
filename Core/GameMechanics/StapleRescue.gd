@@ -3,7 +3,7 @@ extends RefCounted
 
 ## No soft lock in the economy loop (#87).
 ##
-## Explore spends 🍞, Strike spends 👥 and Gather spends 🧺. Each staple is
+## Attend spends 🍞, Strike spends 👥 and Gather spends 🧺. Each staple is
 ## bought back on the Village board (campaign `resources` table): 🧺 with 👥,
 ## 👥 and 🍞 with 🌾. 🌾 has no trade, only plots, and every plot pays out
 ## through a Gather. So a wallet like 0🧺 · 3👥 · 0🌾 is a dead end: the
@@ -18,7 +18,7 @@ extends RefCounted
 ## applies the waiver, so the chip badge, the preflight and the spend agree.
 
 ## The fee-paying verb for each staple.
-const VERB_STAPLE := {"pop": "🧺", "measure": "👥", "explore": "🍞"}
+const VERB_STAPLE := {"pop": "🧺", "measure": "👥", "attend": "🍞"}
 ## Plain words beside the glyph in refusals: 👥 alone read as "handshake"
 ## to a playtester (issue #87).
 const STAPLE_NAMES := {"🧺": "baskets", "👥": "people", "🍞": "bread", "🍼": "milk"}

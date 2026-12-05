@@ -36,7 +36,7 @@ signal snapshot_changed(snapshot: Dictionary)
 const SURFACE_ID := "farm"
 
 var plane_id: String = PlaneRegistryRef.PLANE_PROBE
-var frame_id: String = PlaneRegistryRef.FRAME_EXPLORE
+var frame_id: String = PlaneRegistryRef.FRAME_ATTEND
 var context_id: String = ""  ## active biome name
 var object_focus: Dictionary = {"id": null, "type": null}
 

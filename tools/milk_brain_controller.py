@@ -21,7 +21,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from tools.emoji_graph import FACTION_PATH, graph_stats, project_qubits, build_graph
 
-ACTIONS = ["explore", "inject", "drain", "quest"]
+ACTIONS = ["attend", "inject", "drain", "quest"]
 MILK = "🍼"
 
 
@@ -51,7 +51,7 @@ def action_scores(graph, projections, resource_state):
             milk_distance[node] = dist or 1
     for action in ACTIONS:
         base = 1.0
-        if action == "explore":
+        if action == "attend":
             base += sum(1.0 / milk_distance.get(node, 5) for node in resource_state)
         elif action == "inject":
             base += sum(proj.amplitude_novel for proj in projections)
