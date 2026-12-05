@@ -155,9 +155,6 @@ tests/test_mill_plant_honesty.py::test_unsigned_new_voices_beats_cull_walk
 # The walk cue checks the Icon submenu before the planting resource shortfall.
 tests/test_mill_plant_honesty.py::test_walk_names_hammer_cost_before_q_plant
 
-# Field3D does not check for qubit count growth in its refresh path.
-tests/test_plant_shows_and_opens_board.py::test_field3d_rebuilds_when_qubit_count_grows
-
 # The force graph only lazy-seeds when empty and does not detect lagging bubbles.
 tests/test_plant_shows_and_opens_board.py::test_force_graph_seeds_when_registers_outrun_bubbles
 
