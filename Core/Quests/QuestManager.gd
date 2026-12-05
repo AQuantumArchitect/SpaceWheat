@@ -1,6 +1,8 @@
 class_name QuestManager
 extends Node
 
+const QuestPlanting = preload("res://Core/Campaign/QuestPlanting.gd")
+
 ## Quest lifecycle management
 ## Handles offer → accept → complete/fail flow
 ## Integrates with FarmEconomy for resource checking
@@ -567,7 +569,7 @@ const PREDICATE_SOFT_WIDTH := {
 ## + recorded action history). Soft continuous geometry throughout.
 func _quest_predicate_score(pred: Dictionary, farm) -> float:
 	var t := str(pred.get("type", ""))
-	if t in FLAG_PREDICATE_TYPES:
+	if t in FLAG_PREDICATE_TYPES or (farm != null and QuestPlanting.is_gate(pred)):
 		return _check_flag_predicate(pred, farm) if farm != null else 0.0
 	if _state_projection:
 		return _state_projection.evaluate_predicate(pred)
@@ -785,6 +787,14 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 				if ProbeActions.same_word(ic, ina, inb):
 					return 1.0
 			return 0.0
+		"gate_sequence_contains":
+			if QuestPlanting.is_gate(pred):
+				if QuestPlanting.resolve(farm, pred).get("complete", false):
+					return 1.0
+				# A named objective is satisfied by its word in the signature.
+				if pred.has("north"):
+					return 0.0
+			return _state_projection.evaluate_predicate(pred) if _state_projection else 0.0
 		"home_biome_has_emoji":
 			# A planted icon carrying this emoji stands in one of the player
 			# faction's home biomes (governing_biome_slots). The milk win

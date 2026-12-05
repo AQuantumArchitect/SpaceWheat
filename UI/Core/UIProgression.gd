@@ -1,5 +1,7 @@
 extends RefCounted
 
+const QuestPlanting = preload("res://Core/Campaign/QuestPlanting.gd")
+
 ## UIProgression — single authority for progressive UI disclosure.
 ##
 ## The day-one interface drowned new players (7 hats × modes + 9 menu surfaces
@@ -800,6 +802,8 @@ static func objective_target() -> Dictionary:
 	if _is_plant_ask(best):
 		var icon_hat := _hat_key_for_frame("icon")
 		var plant_biome := _plant_ask_biome(best)
+		if plant_biome == "":
+			return {}
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ICON:
 			return {"key": icon_hat, "hat": icon_hat, "biome": plant_biome}
 		if not _empty_plot_exists(plant_biome):
@@ -1129,17 +1133,7 @@ static func _in_icon_submenu() -> bool:
 
 
 static func _is_plant_ask(q: Dictionary) -> bool:
-	# Icon injection is the planted word. Ace Rabi is also ledgered as
-	# "plant" — that is a different verb. Count inject_icon as the door.
-	for pred in q.get("state_predicates", []):
-		if not (pred is Dictionary):
-			continue
-		if str(pred.get("type", "")) != "gate_sequence_contains":
-			continue
-		var g := str(pred.get("gate", "")).to_lower()
-		if g == "inject_icon" or g == "plant":
-			return true
-	return false
+	return not _plant_ask_predicate(q).is_empty()
 
 
 static func _is_discover_ask(q: Dictionary) -> bool:
@@ -1892,22 +1886,19 @@ static func _empty_plot_exists(biome_name: String = "") -> bool:
 	return false
 
 
-static func _plant_ask_biome(q: Dictionary) -> String:
+static func _plant_ask_predicate(q: Dictionary) -> Dictionary:
 	for pred in q.get("state_predicates", []):
-		if not (pred is Dictionary):
-			continue
-		var t := str(pred.get("type", ""))
-		if t == "gate_sequence_contains":
-			var g := str(pred.get("gate", "")).to_lower()
-			if g == "inject_icon" or g == "plant":
-				var b := str(pred.get("biome", "")).strip_edges()
-				if b != "":
-					return b
-		if t == "atom_in_biome":
-			var b2 := str(pred.get("biome", "")).strip_edges()
-			if b2 != "":
-				return b2
-	return ""
+		if pred is Dictionary and QuestPlanting.is_gate(pred):
+			return pred
+	return {}
+
+
+static func _plant_ask_biome(q: Dictionary) -> String:
+	var pred := _plant_ask_predicate(q)
+	if pred.is_empty():
+		return ""
+	var choice: Dictionary = _guide().planting_choice(_active_farm(), pred)
+	return str(choice.get("biome", ""))
 
 
 static func _empty_plot_key() -> String:
@@ -2399,38 +2390,15 @@ static func _plant_affordable(farm, biome_name: String, atom: String) -> bool:
 	return true
 
 
-static func _icon_pick_line(atom: String) -> String:
-	var inst = _instrument()
-	if inst == null or not ("current_submenu_data" in inst):
-		return "▸ [R] plant %s" % atom
-	var data = inst.current_submenu_data
-	if not (data is Dictionary):
-		return "▸ [R] plant %s" % atom
-	var actions = data.get("actions", {})
-	if actions is Dictionary:
-		for k in ["Q", "E", "R"]:
-			if not actions.has(k):
-				continue
-			var act = actions[k]
-			if not (act is Dictionary):
-				continue
-			var blob := str(act.get("label", ""))
-			var icon = act.get("icon", {})
-			if icon is Dictionary:
-				blob += str(icon.get("north", "")) + str(icon.get("south", ""))
-			if atom in blob:
-				return "▸ [%s] plant %s" % [k, atom]
-	if int(data.get("max_pages", 1)) > 1:
-		return "▸ [F] page for %s" % atom
-	return "▸ [R] plant %s" % atom
-
-
 static func _named_atom_plant_line(biome: String, atom: String) -> String:
 	var cross := _cross_to(biome)
 	if cross != "":
 		return cross
+	if _active_biome_name() != biome or _atom_in_biome(biome, atom):
+		return ""
 	if _in_icon_submenu():
-		return _icon_pick_line(atom)
+		var pred := {"type": "atom_in_biome", "biome": biome, "atom": atom}
+		return str(_guide().planting_step(pred, {}).get("text", ""))
 	if _menu_open():
 		return "▸ ESC closes"
 	var slot := _empty_plot_key() if _empty_plot_exists(biome) else _blank_plant_key(biome)
@@ -2590,23 +2558,11 @@ static func _plant_walk_line() -> String:
 		var south_walk := _supply_walk_line(_plant_south_current())
 		if south_walk != "":
 			return south_walk
-	if _in_icon_submenu() or _menu_open():
-		if _in_icon_submenu():
-			return "▸ [Q]/[E] pick a word (need 🌱×5 + south×13)"
-		return "▸ ESC closes"
-	var plant_biome := _plant_ask_biome(_banner_quest())
-	if plant_biome != "":
-		var cross := _cross_to(plant_biome)
-		if cross != "":
-			return cross
-	var wearing := str(ToolConfig.get_current_frame())
-	if wearing != ToolConfig.FRAME_ICON:
-		if not _empty_plot_exists(plant_biome):
-			return "▸ [5] Icon — [Q] unseats"
-		return "▸ [5] Icon, [%s] empty plot, [R] opens picker" % _empty_plot_key()
-	if not _empty_plot_exists(plant_biome):
-		return "▸ [Q] unseats"
-	return "▸ [%s] empty plot, [R] opens picker" % _empty_plot_key()
+	var q := _banner_quest()
+	var pred := _plant_ask_predicate(q)
+	if pred.is_empty():
+		return ""
+	return str(_guide().planting_step(pred, q).get("text", ""))
 
 
 static func _berry_register():
@@ -3411,7 +3367,8 @@ static func plant_full_refusal() -> String:
 		return ""
 	if _sprout_short():
 		return ""
-	if _empty_plot_exists(_plant_ask_biome(q)):
+	var biome := _plant_ask_biome(q)
+	if biome == "" or _empty_plot_exists(biome):
 		return ""
 	var rest := _plant_walk_line().replace("▸ ", "").strip_edges()
 	if rest == "" or rest == "ESC closes":

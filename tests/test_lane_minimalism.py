@@ -736,15 +736,18 @@ def test_lantern_teaching_names_one_next_key():
 def test_lantern_wakes_names_unseat_then_plant():
     """lantern_wakes: Lanternfall ring full; banner named empty J; Icon R
     Track-first; next beat Middle Cannot Hold. Authored 🌉 in the biome
-    must not skip the plant. Name [Q] unseat, then plant. Do not mill leftover."""
+    completes the plant only when the bridge word is seated. Name [Q] unseat
+    when the word is missing and the ring is full."""
     prog = src(PROG)
     assert "func _empty_plot_exists" in prog
     assert "func _plant_ask_biome" in prog
     assert "func plant_full_refusal" in prog
     walk = prog.split("static func _plant_walk_line()")[1].split("\nstatic func ")[0]
-    assert "_empty_plot_exists" in walk
-    assert "[Q] unseats" in walk
-    assert "_cross_to" in walk
+    assert "planting_step(pred, q)" in walk
+    guide = src(ROOT / "Core" / "Campaign" / "Guide.gd")
+    plant = guide.split("static func _plant(")[1].split("\nstatic func ")[0]
+    assert "_empty_plot_exists(biome)" in plant
+    assert "_make_room(biome" in plant
     target = prog.split("static func objective_target()")[1].split("static func ")[0]
     assert "_empty_plot_exists" in target
     assert '"Q"' in target
@@ -1033,8 +1036,7 @@ def test_plant_walk_names_the_icon_hat_key():
     assert "func _is_plant_ask" in prog
     assert "func _plant_walk_line" in prog
     plant = prog.split("func _plant_walk_line")[1].split("\nstatic func ")[0]
-    assert "[5]" in plant
-    assert "[R]" in plant
+    assert "planting_step(pred, q)" in plant
     assert "_empty_plot_key" in prog
     assert "_sprout_gather_line" in prog
     assert "StarterForest" in prog
@@ -1097,8 +1099,8 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "[0] Druid" in gather
     assert "_already_superposed" in gather
     assert "FRAME_DRUID" in gather
-    plant_ask = prog.split("static func _is_plant_ask")[1].split("\nstatic func ")[0]
-    assert "inject_icon" in plant_ask
+    plant_ask = prog.split("static func _plant_ask_predicate")[1].split("\nstatic func ")[0]
+    assert "QuestPlanting.is_gate(pred)" in plant_ask
     assert "func _is_discover_ask" in prog
     assert "func _discover_walk_line" in prog
     assert "func _chart_supply_line" in prog

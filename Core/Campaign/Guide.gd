@@ -20,6 +20,7 @@ extends RefCounted
 
 const SATISFIED := 0.85
 const BERRY_ROWS := 6
+const QuestPlanting = preload("res://Core/Campaign/QuestPlanting.gd")
 const UIP = preload("res://UI/Core/UIProgression.gd")
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const GranularityController = preload("res://Core/Utilities/GranularityController.gd")
@@ -611,13 +612,13 @@ static func _step(step: String, pred: Dictionary, q: Dictionary) -> Dictionary:
 		"gate":
 			return _gate(pred, q)
 		"plant_atom":
-			var plant_biome := str(pred.get("biome", ""))
-			if plant_biome == "" and str(pred.get("type", "")) == "home_biome_has_emoji":
-				# Any home biome holds the win (#123); walk to the plant home.
-				plant_biome = str(_km().get("plant_home", "Village"))
-			return _plant(plant_biome, str(pred.get("atom", pred.get("emoji", ""))), false, q)
+			var atom := str(pred.get("atom", pred.get("emoji", "")))
+			var biome := str(pred.get("biome", ""))
+			if biome != "" and UIP._atom_in_biome(biome, atom):
+				return {}  # A later step (steer) must act on the seated atom.
+			return _plant(pred, false, q)
 		"plant_new":
-			return _plant(str(pred.get("biome", _km().get("plant_home", "Village"))), "", true, q)
+			return _plant(pred, true, q)
 		"learn_word":
 			return _learn_word(q)
 		"take_door":
@@ -1422,33 +1423,52 @@ static func _gate(pred: Dictionary, q: Dictionary) -> Dictionary:
 		return _strike_known(q)
 	if gate == "gauge_flip":
 		return _compass(q, false)
-	if gate != "inject_icon" and gate != "plant":
+	if not QuestPlanting.is_gate(pred):
 		return {}
-	# The predicate's own biome wins: lantern_wakes asks for a plant IN
-	# Lanternfall (the gate key is biome-stamped), but this always planted in
-	# the Village — the Trim ⇄ Plant churn that held every strict follower at
-	# 43-48 flags (night 2: trim ☀/🌙, plant ☀/🌙, never counted).
-	return _plant(str(pred.get("biome", _km().get("plant_home", "Village"))), "", false, q)
+	return _plant(pred, false, q)
 
 
-## Plant a word into `biome`: the one whose poles include `atom` when named,
-## else one that brings new atoms when `fresh`, else the picker's first.
-## Pays first (the word's own cost, from the picker's options), then Icon
-## hat, an empty plot, R opens the picker, and the picker key for the word.
-static func _plant(biome: String, atom: String, fresh: bool, q: Dictionary) -> Dictionary:
+static func planting_choice(farm, pred: Dictionary, fresh: bool = false) -> Dictionary:
+	return QuestPlanting.resolve(farm, pred, str(_km().get("plant_home", "")), fresh)
+
+
+static func planting_step(pred: Dictionary, q: Dictionary) -> Dictionary:
+	var step := _plant(pred, false, q)
+	if not step.is_empty():
+		return step
+	return _wait("No new word to plant here", q, "no planting target")
+
+
+## Guide to a word missing from an eligible biome's live signature.
+static func _plant(pred: Dictionary, fresh: bool, q: Dictionary) -> Dictionary:
 	var farm = UIP._active_farm()
 	if farm == null or farm.grid == null:
 		return {}
+	var pinned := str(pred.get("biome", ""))
+	if pinned != "" and farm.grid.get_biome(pinned) == null:
+		return _travel(pinned, q)
+	var choice := planting_choice(farm, pred, fresh)
+	var biome := str(choice.get("biome", ""))
+	if biome == "":
+		return {}
+	var words: Array = choice["words"]
 	var inst = UIP._instrument()
 	if UIP._in_icon_submenu() and inst != null:
+		var here := UIP._active_biome_name()
+		if here != biome:
+			return _travel(biome, q)
+		# Injection uses the instrument binding when it differs from the rail.
+		if str(inst.current_biome) not in ["", biome]:
+			return _chord(_close_first(), q, "close picker in another biome")
 		var data: Dictionary = inst.current_submenu_data
 		var actions: Dictionary = data.get("actions", {})
 		for key in ["Q", "E", "R"]:
 			var a = actions.get(key, {})
-			if a is Dictionary and _word_fits(a.get("icon", {}), atom) and bool(a.get("can_afford", true)):
-				# "▸ 🌾/👥 [E]" named a key with no verb; an earnest sensor kept
-				# pressing R (another word) at the picker (wave 9, fresh e2e).
-				return _chord([["plant " + str(a.get("label", "word")), key]], q, "pick word")
+			if not a is Dictionary or not bool(a.get("can_afford", true)):
+				continue
+			for word in words:
+				if ProbeActions.same_word(a.get("icon", {}), str(word["north"]), str(word["south"])):
+					return _chord([["plant %s in %s" % [str(a.get("label", "word")), biome_label(biome)], key]], q, "pick word")
 		# One lap of the pages, then close: the picker wraps, so with no fitting
 		# word on any page "more words [F]" repeated for ever (fresh strict from
 		# zero, 45 flags, night 2).
@@ -1466,53 +1486,39 @@ static func _plant(biome: String, atom: String, fresh: bool, q: Dictionary) -> D
 				return _chord([["more words", "F"]], q, "picker page")
 		_picker_seen = {}
 		return _chord(_close_first(), q, "no fitting word here")
-	var target = farm.grid.get_biome(biome) if biome != "" else null
-	if target != null and atom != "" and target.quantum_computer != null \
-			and target.quantum_computer.register_map != null and target.quantum_computer.register_map.has(atom):
-		return {}  # already planted; what the predicate still wants is a later step (steer)
-	if target != null:
-		var opts: Array = load("res://UI/Core/Submenus/IconInjectionSubmenu.gd")._collect_options(target, farm)
-		var want: Dictionary = {}
-		for o in opts:
-			if not (o is Dictionary):
-				continue
-			if atom != "" and not _word_fits(o, atom):
-				continue
-			if fresh and atom == "":
-				var coords: Dictionary = target.quantum_computer.register_map.coordinates
-				if coords.has(str(o.get("north", ""))) and coords.has(str(o.get("south", ""))):
-					continue
-			want = o
-			break
-		if want.is_empty():
-			return {}
-		var cost: Dictionary = load("res://UI/Core/Submenus/IconInjectionSubmenu.gd")._get_injection_cost(
-				farm, str(want.get("south", "")))
+	var picker = load("res://UI/Core/Submenus/IconInjectionSubmenu.gd")
+	var shortfalls := {}
+	for word in words:
+		var cost: Dictionary = picker._get_injection_cost(farm, str(word["south"]))
+		var missing := {}
 		for res in cost:
 			if UIP._wallet(str(res)) < float(cost[res]):
-				return _gather(str(res), int(cost[res]), q)
+				missing[res] = cost[res]
+		if missing.is_empty():
+			shortfalls.clear()
+			break
+		if shortfalls.is_empty():
+			shortfalls = missing
+	for res in shortfalls:
+		return _gather(str(res), int(shortfalls[res]), q)
 	# A full ring is decided before the trip: the trim's own cost may need a
 	# gather elsewhere, and travelling first would undo it.
 	if not UIP._empty_plot_exists(biome):
-		return _make_room(biome, atom, q)
+		return _make_room(biome, str(pred.get("atom", pred.get("emoji", ""))), q)
 	var t := _travel(biome, q)
 	if not t.is_empty():
 		return t
+	if UIP._active_biome_name() != biome:
+		return {}
 	var h := _hat("icon", q)
 	if not h.is_empty():
 		return h
 	var key := UIP._empty_plot_key()
 	var parts: Array = _close_first()
-	if _plot_key(UIP._focused_col()) != key:
+	if _plot_key(_live_col()) != key:
 		parts.append(["empty plot", key])
-	parts.append(["Plant", _verb("plant")])
+	parts.append(["Plant in " + biome_label(biome), _verb("plant")])
 	return _chord(parts, q, "plant")
-
-
-static func _word_fits(icon: Dictionary, atom: String) -> bool:
-	if atom == "":
-		return true
-	return str(icon.get("north", "")) == atom or str(icon.get("south", "")) == atom
 
 
 ## Learn a word you do not know yet: the berry ritual on a register whose
@@ -2537,6 +2543,8 @@ static func _make_room(biome: String, atom: String, q: Dictionary) -> Dictionary
 	var t := _travel(biome, q)
 	if not t.is_empty():
 		return t
+	if UIP._active_biome_name() != biome:
+		return {}
 	var h := _hat("icon", q)
 	if not h.is_empty():
 		return h
