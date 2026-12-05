@@ -100,7 +100,7 @@ func _bread(farm) -> int:
 
 func _f_chip(controller) -> Dictionary:
 	var chip: Dictionary = controller._build_frame_actions(ToolConfig.FRAME_ACE)["F"]
-	return {"action": chip.action, "cost": chip.cost, "shift_action": chip.shift_action}
+	return {"action": chip.action, "cost": chip.cost}
 
 
 func _trace(phase: String, row: Dictionary) -> void:

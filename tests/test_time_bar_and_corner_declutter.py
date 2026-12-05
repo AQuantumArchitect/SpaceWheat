@@ -110,6 +110,22 @@ def test_multi_select_toggle_rides_the_time_bar_right() -> None:
     assert "toggle_multi_select_mode" in ctx
 
 
+def test_multi_select_display_uses_the_same_live_state_as_the_action_bar() -> None:
+    ctx = read_source("UI/Managers/UIContextController.gd")
+    process = ctx.split("func _process(", 1)[1].split("\nfunc ", 1)[0]
+    assert "multi_row.sync_from(_multi_live, count)" in process
+    assert "if multi_changed or " in process and "refresh()" in process
+    assert "NOTIFICATION_APPLICATION_FOCUS_OUT" in ctx
+    assert "NOTIFICATION_APPLICATION_FOCUS_IN" in ctx
+    assert "_window_focused and not _awaiting_shift_event" in process
+    grammar = read_source("UI/Core/VerbGrammar.gd")
+    assert "window_focused and Input.is_key_pressed(KEY_SHIFT)" in grammar
+    row = read_source("UI/Widgets/MultiSelectToggle.gd")
+    assert "multi_select_mode_changed" not in row
+    assert "set_multi_select_mode" not in row
+    assert "mode_toggle_requested.emit()" in row
+
+
 def test_the_transport_carries_pause_and_never_owns_the_bit() -> None:
     row = read_source("UI/Widgets/ClockSpeedRow.gd")
     assert "pause_toggle_requested" in row

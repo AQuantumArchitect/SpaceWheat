@@ -383,8 +383,8 @@ func best_neighborhood_name(biome) -> String:
 	# A neighborhood is the faction-cluster a biome belongs to — a STABLE membership fact,
 	# not a property of the oscillating quantum state. We rank neighborhood specs by how many
 	# factions they share with the biome's own factions: identity (native_factions) anchors
-	# the cluster, and signature-admitted factions (what the player has incorporated) get
-	# extra weight, so your incorporations shape which cluster you fall into. The market's
+	# the cluster, and factions admitted by the biome's registered icons get extra
+	# weight, so the biome's composition shapes which cluster it belongs to. The market's
 	# *prices* stay raw downstream (tension vs the live state); only membership is stabilized.
 	#
 	# Ranking by live-state tension (the old behavior) made the neighborhood oscillate with

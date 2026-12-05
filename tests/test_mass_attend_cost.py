@@ -32,9 +32,8 @@ def test_fresh_attend_badge_matches_single_press(attend_rows):
     row = attend_rows["single"]
     assert row["revealed"]
     assert row["spent"] == 1
-    assert row["chip"] == {
-        "action": "attend", "cost": {"🍞": row["spent"]}, "shift_action": "reap",
-    }
+    # The chip shows one verb at a time (#189): no shift_action rides along.
+    assert row["chip"] == {"action": "attend", "cost": {"🍞": row["spent"]}}
 
 
 def test_mass_attend_spends_the_sum_of_fresh_plot_quotes(attend_rows):
