@@ -962,11 +962,8 @@ func _execute_incorporate_icon() -> Dictionary:
 	if result.get("success", false):
 		var inc_n := str(result.get("north_emoji", ""))
 		var inc_s := str(result.get("south_emoji", ""))
-		if bool(result.get("new_icon", false)):
-			_toast_berry_whisper(_get_current_biome(), inc_n, inc_s,
-					float(result.get("phase", 0.0)))
-		elif bool(result.get("already_known", false)):
-			_toast_player("🧬 %s/%s re-harvested — phase counted, the word was already yours" % [inc_n, inc_s])
+		if bool(result.get("new_icon", false)) or bool(result.get("already_known", false)):
+			_toast_berry_whisper(_get_current_biome(), inc_n, inc_s, result)
 		else:
 			# The berry was spent but the word did NOT join: the north emoji
 			# already anchors another signature word. Saying "woven into your
@@ -977,9 +974,7 @@ func _execute_incorporate_icon() -> Dictionary:
 			_toast_player("🧬 loop counted — %s/%s stays out of your signature (%s already anchors one of your words)" % [inc_n, inc_s, inc_n])
 	elif str(result.get("message", "")) != "":
 		_toast_player("✗ %s" % str(result.get("message", "")))
-	# Mirror on the QII signal too, for UI listeners (the engine emits its own). Same
-	# double-emit pattern as inject_icon. Incorporate does NOT touch the biome ρ (it
-	# only consumes a berry entry + grows the signature).
+	# Mirror on the QII signal too, for UI listeners (the engine emits its own).
 	action_performed.emit("incorporate_icon", result)
 	return result
 
@@ -1278,10 +1273,19 @@ func _native_speaker_for(biome) -> String:
 
 
 ## The moment a Berry loop is incorporated — the harvest is no longer mute.
-func _toast_berry_whisper(biome, north: String, south: String, phase: float) -> void:
+func _toast_berry_whisper(biome, north: String, south: String, result: Dictionary) -> void:
+	var tier := ProbeActions.vocabulary_tier(farm, north, south)
+	var head := "🧬 %s/%s in your vocabulary · Ω = %+.2f rad · ×%d gather payout" % [
+		north, south, float(result.get("phase", 0.0)), int(tier["multiplier"])]
+	if bool(result.get("seated_in_demos", false)):
+		head += " · planted in The Demos"
+	head += "\nLocal stalls follow the icons planted in their biome."
 	var speaker := _native_speaker_for(biome)
-	_toast_whisper("🧬 %s/%s woven into your signature · Ω = %+.2f rad" % [north, south, phase],
-			speaker, QuestVoice.whisper("berry", speaker))
+	var line := QuestVoice.whisper("berry", speaker)
+	if line == "":
+		_toast_player(head)
+	else:
+		_toast_whisper(head, speaker, line)
 
 
 ## The soul crossed a purity band (Farm.identity_band_changed): the identity ρ

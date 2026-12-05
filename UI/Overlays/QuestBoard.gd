@@ -97,12 +97,8 @@ var _nb_name: String = ""
 var _nb_auto_scoped: bool = false
 
 var _offer_pool: Array = []
-var _pool_biome: String = ""   # the biome the ring was dealt for
-## The player's icon count when the ring was dealt (known + incorporated). A new
-## icon changes which factions deal with you and what the neighborhood wants, so
-## the next board open re-deals for free (playtest 2026-10-29: the Demos market
-## kept showing the old offers after incorporating new icons).
-var _pool_signature: int = -1
+# A deal depends on the register layouts that can supply its offers.
+var _pool_layout: Array = []
 var _selected_index: int = 0
 # Which block of MAX_VISIBLE_ITEMS rows the GHJKL; ring is currently pointed at.
 # The ring is exactly six keys wide, so a list longer than six needs a page
@@ -166,8 +162,10 @@ func set_biome(biome: Node) -> void:
 	if biome != current_biome:
 		current_biome = biome
 		_offer_pool.clear()
+		_pool_layout.clear()
 		_reset_item_cursor()
 		if visible:
+			_sync_market_pool()
 			_render_all()
 
 ## The supply door (OverlayManager.open_board_on_supply): land on Market with
@@ -176,13 +174,8 @@ func set_biome(biome: Node) -> void:
 func show_supply_focused(emoji: String) -> void:
 	if frame_id != FRAME_MARKET:
 		set_frame(FRAME_MARKET)
-	_ensure_biome()
-	var here := _board_biome_name()
-	if _offer_pool.is_empty() or here != _pool_biome:
-		_refresh_pool()
-		_pool_biome = here
-	else:
-		_inject_supply_offers()
+	_sync_market_pool(true)
+	_inject_supply_offers()
 	var rows: Array = _market_rows()
 	for i in range(rows.size()):
 		var data = rows[i].get("data", {})
@@ -382,15 +375,9 @@ func _on_activated() -> void:
 	var lattice = _market_lattice()
 	if lattice != null and lattice.has_method("sync_channels"):
 		lattice.sync_channels()
-	_ensure_biome()
-	var here := _board_biome_name()
-	if _offer_pool.is_empty() or here != _pool_biome or _signature_stamp() != _pool_signature:
-		_refresh_pool()
-		_pool_biome = here
-	else:
-		# Trades come and go with the live quest (🔨 🪓 🌊 🪔 stand
-		# only while asked for) — re-sync them on every open.
-		_sync_supply_offers()
+	_sync_market_pool(true)
+	# Trades come and go with the live quest, so re-sync them on every open.
+	_sync_supply_offers()
 	_render_all()
 
 # =============================================================================
@@ -622,6 +609,8 @@ var heartbeat_count: int = 0
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	if _sync_market_pool():
+		_render_all()
 	_board_heartbeat_accum += delta
 	if _board_heartbeat_accum >= BOARD_HEARTBEAT_S:
 		_board_heartbeat_accum = 0.0
@@ -2048,29 +2037,42 @@ func _commitments_rows() -> Array:
 # MARKET POOL + VIEW (preserved logic, sort uses _market_sort_mode)
 # =============================================================================
 
+func _sync_market_pool(refresh_empty: bool = false) -> bool:
+	_ensure_biome()
+	if _market_layout() == _pool_layout and not (refresh_empty and _offer_pool.is_empty()):
+		return false
+	_refresh_pool()
+	return true
+
+
 func _refresh_pool() -> void:
-	# Every branch of the market build (pair scope, neighborhood, live-pair
-	# fallback, and the early-outs) ends with the trades: they sit on
-	# the current biome's board ALWAYS, regardless of the lattice's RNG.
+	# Every scope also carries the current biome's trades, locks and channels.
+	_ensure_biome()
 	_refresh_market_pool()
 	_inject_supply_offers()
 	_inject_locked_offers()
 	_inject_channel_offers()
-	_pool_signature = _signature_stamp()
+	_pool_layout = _market_layout()
 
 
-## Size of the player's icon vocabulary (known + incorporated). Any growth means
-## the market must be recomputed against the new signature.
-func _signature_stamp() -> int:
-	var farm = InstrumentLocator.resolve_active_farm(self)
-	if farm == null:
-		return _pool_signature
-	var n := 0
-	if "known_icons" in farm and farm.known_icons is Array:
-		n += farm.known_icons.size()
-	if "incorporated_icons" in farm and farm.incorporated_icons is Array:
-		n += 1000 * farm.incorporated_icons.size()
-	return n
+func _market_layout() -> Array:
+	var sources: Dictionary = {}
+	var here := _board_biome_name()
+	if _is_pair_scope_active():
+		sources[_pair_a_name] = _resolve_live_biome(_pair_a_name)
+		sources[_pair_b_name] = _resolve_live_biome(_pair_b_name)
+	elif not _nb_auto_scoped:
+		# Any live biome can become the fallback pair partner.
+		var farm = InstrumentLocator.resolve_active_farm(self)
+		if farm != null and farm.grid != null:
+			sources = farm.grid.get_all_biomes().duplicate()
+	sources[here] = current_biome
+	var layouts: Dictionary = {}
+	for name in sources:
+		var biome = sources[name]
+		var qc = biome.quantum_computer if is_instance_valid(biome) and "quantum_computer" in biome else null
+		layouts[name] = qc.register_map.signature() if qc != null and qc.register_map != null else null
+	return [here, layouts]
 
 
 ## Supply trades (campaign `resources` table) for the biome this
@@ -2325,6 +2327,7 @@ func set_pair_scope(name_a: String, name_b: String) -> void:
 	_nb_name = ""
 	_nb_auto_scoped = false
 	_offer_pool.clear()
+	_pool_layout.clear()
 	_reset_item_cursor()
 	if _body_box != null:
 		_refresh_pool()
@@ -2338,6 +2341,7 @@ func clear_pair_scope() -> void:
 	_nb_name = ""
 	_nb_auto_scoped = false
 	_offer_pool.clear()
+	_pool_layout.clear()
 	_reset_item_cursor()
 
 func _drop_from_pool(offer_id) -> void:

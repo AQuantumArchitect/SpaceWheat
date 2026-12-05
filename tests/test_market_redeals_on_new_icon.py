@@ -1,31 +1,93 @@
-"""A new icon re-deals the contract market for free.
+"""Exercise the live Village Contracts pool against the HearthKeepers prior."""
 
-Playtest 2026-10-29: the Demos market kept the old offers after incorporating
-new icons. QuestBoard cached its pool until the biome changed or the pool
-emptied; the lattice's neighborhood/issuer choice depends on the player's
-signature, so a stale pool hid exactly the offers the new icon unlocked.
-"""
-from pathlib import Path
-
-QB = Path(__file__).resolve().parent.parent / "UI" / "Overlays" / "QuestBoard.gd"
+import pytest
 
 
-def _src() -> str:
-    return QB.read_text(encoding="utf-8")
+@pytest.fixture
+def village_market(rig_boot):
+    rig, _ = rig_boot(scenario_id="demos_normal", allow_resource_injection=True)
+    turn = 0
+
+    def step(action, **kwargs):
+        nonlocal turn
+        turn += 1
+        result = rig.run_turn(turn, action, timeout_s=90, **kwargs)
+        assert result.get("ok"), result
+        return result
+
+    def press(key):
+        step("press_key", key=key, settle_frames=3)
+
+    def market():
+        board = step("board_state")
+        assert board["visible"] and board["current_biome"] == "Village", board
+        assert board["nb_name"] == "HearthKeepers", board
+        return {row["resource"] for row in board["offers"] if not row["supply_trade"]}
+
+    step("start_at_beat", id="first_breath", wait_frames=0)
+    village = next(row for row in step("biome_slots")["slots"] if row["biome"] == "Village")
+    press(village["key"])
+    return step, press, market
 
 
-def test_board_open_redeals_when_signature_changed():
-    src = _src()
-    act = src.split("func _on_activated(")[1].split("\nfunc ")[0]
-    assert "_signature_stamp() != _pool_signature" in act
-    assert "_refresh_pool()" in act
+@pytest.mark.parametrize("board_open", [True, False], ids=["open", "closed"])
+def test_planting_refreshes_village_offers(village_market, board_open):
+    step, press, market = village_market
+    press("C")
+    press("Y")
+    apiary = {"🍯", "🐝"}  # Both poles occur in the HearthKeepers prior.
+    before = market()
+    assert before and before.isdisjoint(apiary), before
+    assert step("add_resource", emoji="🐝", amount=20)["added"]
+    if not board_open:
+        press("ESCAPE")
+        assert not step("board_state")["visible"]
+
+    planted = step("inject_icon", biome="Village", north="🍯", south="🐝")["inject_result"]
+    assert planted["success"], planted
+    if board_open:
+        # The next UI frame updates the visible pool. A modifier leaves the board in place.
+        press("SHIFT")
+    else:
+        press("C")
+        press("Y")
+
+    after = market()
+    assert apiary <= after, (before, after)
 
 
-def test_every_deal_records_the_signature():
-    body = _src().split("func _refresh_pool(")[1].split("\nfunc ")[0]
-    assert "_pool_signature = _signature_stamp()" in body
+def test_berry_incorporation_preserves_village_ask_vocabulary(village_market):
+    step, press, market = village_market
+    plots = "GHJ"
+    press("0")
+    for key in plots:
+        press(key)
+        press("E")
+    press("5")
+    for key in plots:
+        press(key)
+        press("F")
 
+    step("time_skip", phrames=1200)
+    berry = step("berry_state", biome="Village")
+    ripe = [q["qubit"] for q in berry["qubits"] if q["ripe"]]
+    assert ripe, berry
+    known_count = len(step("known_icons")["icons"])
+    before_layout = step("nb_probe")["num_qubits"]
+    before_balance = step("balance_snapshot")["balance"]
+    press("C")
+    press("Y")
+    before = market()
+    assert before
 
-def test_stamp_counts_known_and_incorporated_icons():
-    body = _src().split("func _signature_stamp(")[1].split("\nfunc ")[0]
-    assert "known_icons" in body and "incorporated_icons" in body
+    press("ESCAPE")
+    press(plots[ripe[0]])
+    press("R")
+    assert step("berry_state", biome="Village")["consumed_count"] == berry["consumed_count"] + 1
+    assert len(step("known_icons")["icons"]) == known_count + 1
+    assert step("nb_probe")["num_qubits"] == before_layout
+    assert step("balance_snapshot")["balance"] == before_balance
+    press("C")
+    press("Y")
+    # Live prices and rerolled rewards can move independently of eligibility.
+    assert market() == before
