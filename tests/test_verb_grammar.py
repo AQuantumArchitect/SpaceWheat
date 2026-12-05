@@ -71,14 +71,14 @@ def test_qerf_swaps_instead_of_cramming() -> None:
     assert "VerbGrammar.is_multi_live(" in process
     assert ctx.count("VerbGrammar.is_multi_live(") == 1
     assert "VerbGrammar.project_chip(action_info, batch_chip)" in frame
-    assert frame.index("VerbGrammar.project_chip(") < frame.index("annotate_cost(")
+    assert frame.index("VerbGrammar.project_chip(") < frame.index("_project_action_info(action_info, chip_ctx)")  # cost is annotated inside the projection
 
 
 def test_shift_and_ctrl_shift_f_have_separate_actions() -> None:
     qii = src("UI/Core/QuantumInstrumentInput.gd")
     dispatch = qii.split("func _dispatch_action_key(", 1)[1].split("\nfunc ", 1)[0]
     assert 'if shift and not ctrl' in dispatch
-    assert '_mass_explore()' in dispatch
+    assert '_mass_attend()' in dispatch
     assert 'elif shift and ctrl' in dispatch
     assert 'f_action["ctrl_shift_action"]' in dispatch
     assert 'event.echo or event.keycode == KEY_SHIFT' in qii
