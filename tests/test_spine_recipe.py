@@ -24,10 +24,10 @@ def test_targets_parse_matches_gloss_kinds():
     for t, spec in sr.TARGETS.items():
         assert '"%s"' % t in gloss
         assert spec.get("kind") in ("hat", "menu", "gate", "biome")
-    assert "lesson_receipt" in sr.TARGETS
-    assert "biome_state_gte" in sr.TARGETS
-    assert sr.GATE_FRAMES.get("batch_explore") == "ace"
-    assert sr.GATE_FRAMES.get("bell_collapse") == "ace"
+    assert sr.TARGETS["gate_sequence_contains"]["kind"] == "gate"
+    assert sr.TARGETS["biome_evolving"]["kind"] == "biome"
+    assert sr.GATE_FRAMES["explore"] == "ace"
+    assert sr.GATE_FRAMES["bell"] == "operator"
 
 
 def test_tutorial_clocks_are_authored():
@@ -130,7 +130,8 @@ def test_gold_off_spine_catches_icon_on_granary():
 
 def test_mermaid_names_the_village_band():
     text = sr.to_mermaid()
-    assert "village_stirs --> new_voices" in text
+    assert "village_stirs --> first_breath" in text
+    assert "first_breath --> new_voices" in text
     assert "new_voices --> woodlot_door" in text
     assert "T6 --> arc_handover" in text
 

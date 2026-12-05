@@ -250,6 +250,7 @@ func _build_tab_row(container: Control) -> void:
 		ClickWire.attach(lbl, _show_tab.bind(int(entry.get("tab", 0))))
 		_tab_row_box.add_child(lbl)
 		_tab_labels[str(entry.get("key", ""))] = lbl
+		ObjectiveTargets.register(str(entry.get("key", "")), lbl)
 
 # =============================================================================
 # RENDER
@@ -1419,8 +1420,8 @@ func _guide_core_loop() -> void:
 	_body_box.add_child(_make_section_header("the core loop: F · R · Q (tap · tap · tap)"))
 	_body_box.add_child(_make_body("Ace is your starting frame — tap its hat chip (or press 8) to return any time. Then:"))
 	_body_box.add_child(_make_action_row("F", "Explore", "Mount an expedition to an unexplored plot — costs %d🍞 (breaking bread opens doors). Binds the register so it can be struck. A tap on an unexplored plot does the same." % explore_bread))
-	_body_box.add_child(_make_action_row("R", "Strike", "Collapse the qubit (Born rule) — the game's one irreversible act; a social encounter, flat %d👥. The answer is banked on the plot and the probe stays, so you can strike again once the state has spread back out. Reward = surprisal −kT·log p: rare pays more, a certain outcome pays the floor. A tap on a live bubble does the same." % strike_people))
-	_body_box.add_child(_make_action_row("Q", "Gather", "Gather everything banked on the plot — one flat %d🧺 for the whole bank, however many strikes. The plot goes back to fog (explore it again before the next strike). A tap on a banked bubble does the same." % gather_baskets))
+	_body_box.add_child(_make_action_row("R", "Strike", "Collapse the qubit (Born rule) — the game's one irreversible act; a social encounter, flat %d👥. The answer is banked on the plot and the plot goes dark: measured, then let go. F attends to it again (free, the probe stays) to strike again once the state has spread back out. When every plot is dark the world sleeps: no music, no evolution. Reward = surprisal −kT·log p: rare pays more, a certain outcome pays the floor. A tap on a live bubble does the same." % strike_people))
+	_body_box.add_child(_make_action_row("Q", "Gather", "Gather everything banked on the plot — one flat %d🧺 for the whole bank, however many strikes. Gather never disturbs the state: no measurement, and a plot with nothing banked pays nothing. A dark plot goes back to fog; a lit one stays lit. A tap on a banked bubble does the same." % gather_baskets))
 	_body_box.add_child(_make_action_row("E", "Pause", "Stop time and look — E is the universal \"tell me more\" on every surface."))
 	_body_box.add_child(_make_body(
 		"F explores, R strikes, Q gathers — that's the farming heartbeat, and tapping a plot walks the same three beats. "
@@ -1439,6 +1440,7 @@ func _guide_four_tools() -> void:
 	_body_box.add_child(_make_spacer(4))
 	_body_box.add_child(_make_body(
 		"Re-press (or re-tap) the active hat to toggle back to Ace (default toolkit). "
+		+ "Mouse: left click on a plot picks Explore or Strike for you; right click = Q, gather the bank (touch: the on-screen Q button). "
 		+ "Hold Shift+Q/E/R — or Shift+click the chip — to apply the verb to every valid plot at once; Shift+F explores every plot in the country."))
 
 func _guide_biomes_economy() -> void:
@@ -1451,9 +1453,9 @@ func _guide_biomes_economy() -> void:
 	_body_box.add_child(_make_spacer(4))
 	_body_box.add_child(_make_section_header("economy"))
 	_body_box.add_child(_make_body(
-		"Harvest pays the surprisal energy of the outcome: reward = −kT·log p (rare outcomes "
-		+ "pay more; kT is the biome's market temperature). Learning icon via quests grants "
-		+ "up to 4× purity bonus on seasonal reaps."))
+		"Harvest pays more for rare outcomes (−kT·log p). A strike on a glowing known word "
+		+ "pays ×6. A plot that only shares a vocabulary emoji has a faint highlight and pays ×2. "
+		+ "Your payout vocabulary includes your home biome's words and the words you've incorporated."))
 
 func _guide_things_to_try() -> void:
 	_body_box.add_child(_make_section_header("a few experiments"))
@@ -2037,7 +2039,7 @@ func _make_arc_footer() -> Control:
 		dismiss_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
 		ClickWire.attach(dismiss_lbl, func() -> void: handle_action("Q"))
 		box.add_child(dismiss_lbl)
-		box.add_child(_make_muted_label("tap a row to inspect, again to accept  ·  R accepts  ·  GHJKL; pick", 11))
+		box.add_child(_make_muted_label("GHJKL; row for details  ·  [R] Accept", 11))
 	else:
 		var n := IntroVoice.remembered_count()
 		var remembered := ("%d beats remembered — %s [%s]" % [n, SurfaceRooms.NAME_STORY, SurfaceRooms.KEY_STORY]) if n > 0 else "tap a row  ·  tap again for the work"
@@ -2104,10 +2106,9 @@ func _tunnel_from_arc() -> void:
 	if home == "charge":
 		_show_tab(Tab.CHARGE)
 		return
-	# Unsigned offer: the confirm tap signs on, exactly like Accept [R]
-	# (same _accept_selected_arc path, same refusals).
+	# Unsigned offer: only Accept [R] signs on. A tap here is info.
 	if str(entry.get("kind", "")) == "arc_quest":
-		_accept_selected_arc()
+		_flash_arc_row(_arc_selected_idx)
 		return
 	_flash_arc_row(_arc_selected_idx)
 
@@ -2219,6 +2220,7 @@ func _make_arc_row(entry: Dictionary, key_str: String, selected: bool, idx: int)
 	var kind := str(entry.get("kind", ""))
 	var row := PanelContainer.new()
 	row.name = "ArcRow_%d" % idx
+	ObjectiveTargets.register(ObjectiveTargets.row_id(key_str), row)
 	var sb := StyleBoxFlat.new()
 	sb.set_corner_radius_all(3)
 	sb.content_margin_left = 8
@@ -2296,7 +2298,7 @@ func _make_arc_row(entry: Dictionary, key_str: String, selected: bool, idx: int)
 			if _arc_inspect_open:
 				_append_arc_inspect(vbox, entry)
 			elif kind == "arc_quest":
-				vbox.add_child(_make_muted_label("tap to inspect  ·  tap again to accept (or R)", 10))
+				vbox.add_child(_make_muted_label("row key for details  ·  [R] Accept", 10))
 			else:
 				vbox.add_child(_make_muted_label("tap to inspect  ·  tap again for the work", 10))
 		return row
@@ -2441,7 +2443,7 @@ func _append_arc_inspect(vbox: VBoxContainer, entry: Dictionary) -> void:
 	vbox.add_child(panel)
 	var kind := str(entry.get("kind", ""))
 	if kind == "arc_quest":
-		vbox.add_child(_make_muted_label("R accepts  ·  E/F flatten", 10))
+		vbox.add_child(_make_muted_label("[R] Accept  ·  E/F flatten", 10))
 	else:
 		vbox.add_child(_make_muted_label("tap again for the work  ·  E/F flatten", 10))
 
@@ -2548,6 +2550,9 @@ func _selected_charge_ready() -> bool:
 
 
 func _build_charge_body() -> void:
+	var qm = _arc_quest_manager()
+	if qm != null and qm.has_method("note_charge_attended"):
+		qm.note_charge_attended(InstrumentLocator.resolve_active_farm(self))
 	var rows: Array = _charge_rows()
 	if rows.is_empty():
 		_body_box.add_child(_make_muted_label("nothing on Charge right now — open doors wait on %s [%s]" % [
@@ -2583,6 +2588,7 @@ func _make_charge_row(q: Dictionary, key_str: String, selected: bool, idx: int) 
 	var ready := str(q.get("status", "")) == "ready"
 	var row := PanelContainer.new()
 	row.name = "ChargeRow_%d" % idx
+	ObjectiveTargets.register(ObjectiveTargets.row_id(key_str), row)
 	var sb := StyleBoxFlat.new()
 	sb.set_corner_radius_all(3)
 	sb.content_margin_left = 8

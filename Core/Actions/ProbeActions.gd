@@ -7,7 +7,11 @@ extends RefCounted
 ##   - ρ represents an ensemble of identically-prepared quantum systems
 ##   - EXPLORE: Bind terminal to register (no quantum effect)
 ##   - MEASURE: Born sample + partial drain (η × purity fraction of population)
-##   - POP: Convert recorded probability to credits (no quantum effect)
+##   - POP (gather, Q): pay the plot's bank (no quantum effect, ever: no
+##     measurement, no projection; Q on a plot with nothing banked is a no-op)
+##
+## Attention (Terminal.lit): F lights a plot, R strikes and darkens it, Q never
+## changes it. All dark = dormant: the batcher stops stepping ρ.
 ##   - HARVEST: Broad multi-terminal cleanup / harvest loop
 ##
 ## Measurement Physics:
@@ -87,24 +91,31 @@ static func action_explore(terminal_pool, biome, economy = null, register_id: in
 				"blocked": true
 			}
 		if terminal_pool.is_register_bound(resolved_register, biome_name):
-			return {
-				"success": false,
-				"error": "already_bound",
-				"message": "Register %d in %s is already explored." % [resolved_register, biome_name],
-				"blocked": true
-			}
+			# A struck plot is dark but keeps its probe: F attends to it again,
+			# free (the probe is already there). Lit already: nothing to do.
+			var held = terminal_pool.get_terminal_for_register(resolved_register, biome_name) \
+					if terminal_pool.has_method("get_terminal_for_register") else null
+			if held != null and not bool(held.lit):
+				held.light()
+				return {
+					"success": true,
+					"relit": true,
+					"terminal": held,
+					"register_id": resolved_register,
+					"emoji_pair": held.get_emoji_pair(),
+					"probability": float(biome.get_register_probability(resolved_register)) \
+							if biome.has_method("get_register_probability") else 0.0,
+					"biome_name": biome_name
+				}
+			return _noop("already_bound",
+				"Register %d in %s is already explored." % [resolved_register, biome_name])
 		# lantern_door: Strike frees is_bound. Explore rebound the same axis
 		# and wiped the 🦅 snapshot. Q harvests; F does not.
 		if terminal_pool.has_method("get_measured_terminal_for_register"):
 			var frozen = terminal_pool.get_measured_terminal_for_register(
 				resolved_register, biome_name)
 			if frozen != null:
-				return {
-					"success": false,
-					"error": "already_measured",
-					"message": "Already measured — Q harvests it.",
-					"blocked": true
-				}
+				return _noop("already_measured", "Already measured — Q harvests it.")
 
 	# 3. Preflight cost (after availability gates)
 	var explore_cost_gate = _preflight_action(economy, "explore")
@@ -178,6 +189,15 @@ static func _first_unbound_register(biome, terminal_pool) -> int:
 ## MEASURE ACTION - Sample + projective collapse (no drain)
 ## ============================================================================
 
+## A verb whose target is already in the state it would produce is a silent
+## no-op, not a refusal: success, nothing changed, no toast (owner ruling
+## 2026-11-14 — the player is catching up: mass actions, double taps). `already`
+## names the state and `detail` keeps the old sentence for the verbose log;
+## deliberately no `message`, so nothing reaches the player.
+static func _noop(already: String, detail: String) -> Dictionary:
+	return {"success": true, "noop": true, "already": already, "detail": detail}
+
+
 static func action_measure(terminal, biome, economy = null, farm = null) -> Dictionary:
 	# 0. Null checks - terminal and biome must exist
 	if not terminal:
@@ -210,17 +230,20 @@ static func action_measure(terminal, biome, economy = null, farm = null) -> Dict
 		# Check measured BEFORE bound: a measured terminal releases its register
 		# (is_bound→false), so the bound check would otherwise mislabel it "not bound".
 		if terminal.is_measured:
-			return {
-				"success": false,
-				"error": "already_measured",
-				"message": "Already measured — Q harvests it.",
-				"blocked": true
-			}
+			return _noop("already_measured", "Already measured — Q harvests it.")
 		if not terminal.is_bound:
 			return {
 				"success": false,
 				"error": "not_bound",
 				"message": "Nothing to measure — select a plot first (G H J K L ;).",
+				"blocked": true
+			}
+		# Strike needs attention: a dark plot (struck already) is lit by F first.
+		if not bool(terminal.lit):
+			return {
+				"success": false,
+				"error": "not_lit",
+				"message": "That plot is dark — F attends to it, then R strikes.",
 				"blocked": true
 			}
 		return {
@@ -296,21 +319,35 @@ static func action_measure(terminal, biome, economy = null, farm = null) -> Dict
 			"error": "collapse_failed",
 			"message": "Measurement collapse failed: biome quantum state unavailable."
 		}
+	# The collapse wrote ρ outside the evolution tick. Re-project it now: while
+	# the sim is paused (E, the banner's "more", Ace Pause) no tick follows, and
+	# the bubbles kept showing the pre-strike state — after a Bell weave, a
+	# strike that "did nothing" (#90). Gates already do this.
+	_refresh_viz(biome)
 
-	# 5. Bank the strike. The probe stays on the plot (bound, unmeasured), so
-	#    R can strike again; Q pays the bank and returns the plot to fog. The
-	#    reward is priced NOW, from the strike-time probability (−kT·log p) —
-	#    a re-strike right after a collapse finds p≈1 and pays the floor, so
-	#    letting the Hamiltonian re-spread the qubit is what pays.
+	# 5. Bank the strike and go dark. The probe stays on the plot (bound,
+	#    unmeasured) holding the bank; F lights it again and R can strike
+	#    again; Q pays the bank without touching ρ. The reward is priced NOW,
+	#    from the strike-time probability (−kT·log p) — a re-strike right
+	#    after a collapse finds p≈1 and pays the floor, so letting the
+	#    Hamiltonian re-spread the qubit is what pays.
 	var bloch_r := clampf(float(snapshot.get("r", 0.5)), 0.0, 1.0)
 	var amount := _strike_reward_amount(biome, farm, outcome, recorded_probability, bloch_r, register_id)
 	terminal.bank_strike(outcome, amount, recorded_probability)
+	terminal.darken()
 	# spiral_breaks: a strike on a word you have incorporated is the lesson
 	# ("harvest what you know"); the quest ledger counts it as strike_known.
+	# `known` and `known_multiplier` are the glow's own check (word_known) and
+	# the payout's own factor, so the receipt can show the bonus it paid.
 	var known := false
+	var known_multiplier := 1.0
+	var known_tier := TIER_NONE
 	if biome and biome.quantum_computer and biome.quantum_computer.register_map and register_id >= 0:
 		var ax: Dictionary = biome.quantum_computer.register_map.axis(register_id)
-		known = _icon_incorporated(farm, str(ax.get("north", "")), str(ax.get("south", "")))
+		var vt := vocabulary_tier(farm, str(ax.get("north", "")), str(ax.get("south", "")))
+		known_tier = str(vt.get("tier", TIER_NONE))
+		known_multiplier = float(vt.get("multiplier", 1.0))
+		known = known_tier == TIER_ICON
 
 	# 6. Commit cost after successful measurement
 	if not _commit_cost(economy, measure_cost, "measure"):
@@ -325,6 +362,8 @@ static func action_measure(terminal, biome, economy = null, farm = null) -> Dict
 		"outcome": outcome,
 		"amount": amount,
 		"known": known,
+		"known_multiplier": known_multiplier,
+		"known_tier": known_tier,
 		"banked": terminal.banked_totals(),
 		"strikes": terminal.strikes.size(),
 		"probability": recorded_probability,
@@ -402,57 +441,18 @@ static func _resolve_drain_fraction(_biome, purity: float, farm = null) -> float
 	return clampf(base_drain * clampf(purity, 0.0, 1.0), 0.0, 1.0)
 
 
-static func _auto_measure_for_pop(terminal, farm) -> Dictionary:
-	# Auto-measure a bound terminal so it can be popped directly.
-
-	# Born-samples from the live density matrix, collapses the axis (projective in
-	# the closed system, ensemble drain in the open-system DLC), and marks the
-	# terminal as measured — collapsing explore→measure→pop into explore→pop.
-	var biome = _resolve_biome_from_terminal(farm, terminal)
-	if not biome or not biome.quantum_computer:
-		return {"success": false, "error": "no_biome", "message": "Cannot auto-measure: biome unavailable.", "blocked": true}
-
-	var register_id = terminal.bound_register_id
-	var qc = biome.quantum_computer
-
-	# Born sample from live density matrix
-	var north_prob = qc.get_marginal(register_id, 0) if qc.has_method("get_marginal") else 0.5
-	var is_north = randf() < north_prob
-	var outcome = terminal.north_emoji if is_north else terminal.south_emoji
-	var outcome_prob = north_prob if is_north else (1.0 - north_prob)
-
-	if outcome.is_empty():
-		outcome = "?"
-
-	# Capture per-qubit bloch_r before drain (drain modifies state)
-	var bloch_r_pre = 0.5
-	if biome.viz_cache:
-		bloch_r_pre = clampf(float(biome.viz_cache.get_bloch(register_id).get("r", 0.5)), 0.0, 1.0)
-
-	# Collapse the measured axis — closed: full projective collapse (von Neumann);
-	# open (wet country): partial ensemble drain. Mirrors action_measure.
-	var collapse_ok: bool
-	if not _biome_open_here(biome):
-		collapse_ok = _project_register(biome, register_id, is_north)
-	else:
-		var purity = biome.get_purity() if biome.has_method("get_purity") else 0.5
-		var drain_eta = _resolve_drain_fraction(biome, purity, farm)
-		collapse_ok = _drain_register(biome, register_id, is_north, drain_eta)
-	if not collapse_ok:
-		# Honest failure: state not collapsed — don't fake a measured terminal.
-		return {"success": false, "error": "collapse_failed", "auto_measured": false}
-
-	# Mark terminal as measured — player sees pure collapsed state.
-	# Store r so _prepare_pop_result can read per-qubit Bloch radius.
-	var snapshot = {"purity": 1.0, "r": bloch_r_pre}
-	terminal.mark_measured(outcome, outcome_prob, 1.0, snapshot)
-	terminal.release_register()
-
-	return {"success": true, "auto_measured": true}
+## ρ → viz cache, through the biome's one projection (BiomeBase.refresh_viz_projection).
+static func _refresh_viz(biome) -> void:
+	if biome and biome.has_method("refresh_viz_projection"):
+		biome.refresh_viz_projection()
 
 
 static func _resolve_measurement_context(terminal, biome) -> Dictionary:
 	var register_id = terminal.bound_register_id if terminal else -1
+	# Sample from the live ρ, not from whatever the cache last saw: a write that
+	# skipped the projection (or a paused clock) would otherwise Born-sample the
+	# old state, then project onto an outcome the live state may barely hold.
+	_refresh_viz(biome)
 	var north_prob = biome.get_register_probability(register_id) if biome and biome.has_method("get_register_probability") else -1.0
 	var south_prob = 1.0 - north_prob if north_prob >= 0.0 else -1.0
 	var snapshot: Dictionary = {}
@@ -488,7 +488,7 @@ static func _resolve_measurement_context(terminal, biome) -> Dictionary:
 
 
 static func _sample_born_outcome(terminal, _biome, _register_id: int, north_prob: float, south_prob: float) -> Dictionary:
-	# Genuine Born randomness (global RNG), matching _auto_measure_for_pop. The
+	# Genuine Born randomness (global RNG). The
 	# old "reproducible" seed hashed biome.biome_name + biome.elapsed_time —
 	# neither property exists on BiomeBase, so the seed was CONSTANT and every
 	# measure of a register collapsed to the same pole forever, no matter how
@@ -514,53 +514,100 @@ static func _finalize_measurement_terminal(terminal, outcome: String, recorded_p
 	terminal.release_register()
 
 
-## Incorporation-reward multiplier — harvesting a register whose ICON you have
-## INCORPORATED (the Icon-hat ripening ritual, farm.incorporated_icons) boosts
-## the yield. This is the escape from the resource spiral, and it is the RITUAL's
-## reward, not knowledge's: taught words plant (they author the Hamiltonian),
-## incorporated words pay. The early game runs on contract profit; the ×4 arrives
-## with the act-3 berry chapter, exactly when the ritual is taught (owner ruling
-## 2026-08-17 — the code briefly keyed this on known_icons, which would have paid
-## the bonus for merely-taught words and flattened the mid-game power spike).
+## THE vocabulary rule (#105). One function reads the player's vocabulary and
+## answers for any plot axis; the glow (QuantumField3D, PlotTile), the strike
+## receipt and every payout (strike, gather, pop) read this and nothing else.
+## No biome is a special case.
 ##
-## Quantum-derived "purity" curve on the INCORPORATED branch only:
-##   incorporated     → mult = (bloch_r + signature_r_bonus) ^ signature_reward_exponent
-##                      (pure r=1 → (1+1)^2 = 4×; entangled r<1 → smoothly less —
-##                      purity vs entanglement is a real trade-off, not a trap)
-##   not incorporated → mult = 1× (flat baseline)
-## The old code also RAN the curve on un-incorporated harvests (r^2 < 1), which
-## silently punished the game's own core mechanic: any entangled register has
-## r ≪ 1, so almost every harvest was crushed to the floor of 1 — "what happened
-## to the vocab bonus? i seem to only ever get 1" (playtest 3). The bonus is a
-## bonus; there is no hidden penalty. Both params stay tunable via the
-## FarmVariableGraph board (tuning.signature_r_bonus / signature_reward_exponent).
-static func _incorporation_reward_multiplier(north: String, south: String, bloch_r: float, farm = null) -> float:
+## Vocabulary = the home biome's own axes (the Demos: its words are yours) +
+## farm.incorporated_icons (the ripening ritual). Taught faction words stay out
+## unless incorporated: injection/teaching writes known_icons, and paying for a
+## word a faction handed you would make the ritual pointless.
+##
+## Tiers, stacking, exactly (no r-dependence; signature_r_bonus and
+## signature_reward_exponent are no longer read here):
+##   none   ×1  nothing on the plot is in your vocabulary
+##   emoji  ×2  a pole is a vocabulary emoji, but the axis (the word) is not
+##              known: a subtle highlight
+##   icon   ×6  the full axis is known: ×2 (it shares its emojis) × ×3, the glow
+const TIER_NONE := "none"
+const TIER_EMOJI := "emoji"
+const TIER_ICON := "icon"
+const MULT_EMOJI := 2.0
+const MULT_ICON_ON_TOP := 3.0
+const HOME_BIOME := "TheDemos"
+const _IconRegistryScript = preload("res://Core/Factions/IconRegistry.gd")
+
+
+## {tier, multiplier} for the axis north/south against farm's vocabulary.
+static func vocabulary_tier(farm, north: String, south: String) -> Dictionary:
+	var none := {"tier": TIER_NONE, "multiplier": 1.0}
+	if farm == null or (north == "" and south == ""):
+		return none
+	var words: Array = vocabulary_words(farm)
+	var emojis := {}
+	for w in words:
+		if same_word(w, north, south):
+			return {"tier": TIER_ICON, "multiplier": MULT_EMOJI * MULT_ICON_ON_TOP}
+		emojis[str(w.get("north", ""))] = true
+		emojis[str(w.get("south", ""))] = true
+	if (north != "" and emojis.has(north)) or (south != "" and emojis.has(south)):
+		return {"tier": TIER_EMOJI, "multiplier": MULT_EMOJI}
+	return none
+
+
+## The player's words: [{north, south}], the home biome's axes then the ledger.
+static func vocabulary_words(farm) -> Array:
+	var out: Array = []
 	if farm == null:
-		return 1.0
-	if not _icon_incorporated(farm, north, south):
-		return 1.0
-	var bonus: float = float(BalanceService.get_tuning_value(farm, "signature_r_bonus"))
-	var exponent: float = float(BalanceService.get_tuning_value(farm, "signature_reward_exponent"))
-	return pow(clampf(bloch_r, 0.0, 1.0) + bonus, exponent)
+		return out
+	var home = farm.grid.get_biome(HOME_BIOME) if ("grid" in farm and farm.grid != null) else null
+	if home != null and home.quantum_computer != null and home.quantum_computer.register_map != null:
+		var rm = home.quantum_computer.register_map
+		for q in range(int(rm.num_qubits)):
+			var ax: Dictionary = rm.axis(q)
+			out.append({"north": str(ax.get("north", "")), "south": str(ax.get("south", ""))})
+	if "incorporated_icons" in farm:
+		for ic in farm.incorporated_icons:
+			if ic is Dictionary:
+				out.append(ic)
+	return out
 
 
-## True iff the icon (pole-pair AXIS) is in the player's incorporation ledger
-## (farm.incorporated_icons — written ONLY by action_incorporate's success path).
-## known_icons deliberately does NOT count: injection/teaching auto-discovers
-## into known_icons, and paying the ×4 for a word a faction handed you would
-## make the ripening ritual economically pointless.
-## Orientation-blind: an icon IS its axis, so 🌾/👥 and 👥/🌾 are the same icon —
-## the starter signature stores north=🌾 while TheDemos register mounts north=👥,
-## and an exact-order compare would never match them (the ×4 escape never fired).
-static func _icon_incorporated(farm, north: String, south: String) -> bool:
-	if north == "" or south == "" or farm == null or not ("incorporated_icons" in farm):
+## The payout factor for an axis: 1, 2 or 6. `bloch_r` is kept for the call
+## sites' signature; purity no longer enters.
+static func _incorporation_reward_multiplier(north: String, south: String, _bloch_r: float, farm = null) -> float:
+	return float(vocabulary_tier(farm, north, south).get("multiplier", 1.0))
+
+
+## The full-word test: the glow, and the strike_known ledger.
+static func word_known(farm, north: String, south: String) -> bool:
+	return vocabulary_tier(farm, north, south).get("tier", TIER_NONE) == TIER_ICON
+
+
+## A pole of this axis is in your vocabulary but the word is not: the subtle highlight.
+static func emoji_shared(farm, north: String, south: String) -> bool:
+	return vocabulary_tier(farm, north, south).get("tier", TIER_NONE) == TIER_EMOJI
+
+
+## The receipt label for a tier.
+static func tier_label(tier: String) -> String:
+	match tier:
+		TIER_ICON:
+			return "×%d known word" % int(MULT_EMOJI * MULT_ICON_ON_TOP)
+		TIER_EMOJI:
+			return "×%d shared emoji" % int(MULT_EMOJI)
+	return ""
+
+
+## One ledger entry against one axis. Ordered pair identity (IconRegistry):
+## the exact orientation is the word; the reversed one is the same word only
+## when it is not a word of its own (Labor 👥/🍞 is not Bread 🍞/👥).
+static func same_word(ic, north: String, south: String) -> bool:
+	if not (ic is Dictionary) or north == "" or south == "":
 		return false
-	for ic in farm.incorporated_icons:
-		var a := str(ic.get("north", ""))
-		var b := str(ic.get("south", ""))
-		if (a == north and b == south) or (a == south and b == north):
-			return true
-	return false
+	return _IconRegistryScript.same_word(
+			str(ic.get("north", "")), str(ic.get("south", "")), north, south)
 
 
 ## What one strike of `resource` at strike-time probability `p` pays: the
@@ -863,7 +910,7 @@ static func _closed_reap_rewards(active_biomes: Array, economy, farm) -> Diction
 
 static func action_pop(terminal, terminal_pool, economy = null, farm = null) -> Dictionary:
 	var harvest_result = _prepare_pop_result(terminal, terminal_pool, economy, farm)
-	if not harvest_result.get("success", false):
+	if not harvest_result.get("success", false) or bool(harvest_result.get("noop", false)):
 		return harvest_result
 
 	# Capture biome name before unbinding
@@ -872,9 +919,16 @@ static func action_pop(terminal, terminal_pool, economy = null, farm = null) -> 
 		biome_name = terminal.measured_biome_name if terminal.measured_biome_name != "" else terminal.bound_biome_name
 	var register_id = harvest_result.get("register_id", -1)
 
-	# Measured terminals typically released their register during MEASURE, so POP
-	# must clear the full terminal snapshot, not only the still-bound case.
+	# A dark plot returns to fog once its bank is gathered (the probe comes
+	# home; ρ is untouched). A lit plot is still being attended: Q only takes
+	# the bank, the probe stays and so does the attention.
+	if terminal.is_bound and bool(terminal.lit):
+		terminal.strikes.clear()
+		terminal.state_changed.emit(terminal)
+		harvest_result["released"] = false
+		return harvest_result
 	terminal_pool.release_terminal(terminal)
+	harvest_result["released"] = true
 	_log("info", "farm", "📤", "Register %d released in %s" % [register_id, biome_name if biome_name else "biome"])
 	return harvest_result
 
@@ -896,7 +950,20 @@ static func action_reap(farm, economy = null) -> Dictionary:
 		}
 
 	var reap_count_before = _get_reap_count(farm)
+	# First season only: the whole field must be explored. After that the player
+	# chooses what to have explored; no requirement.
+	if reap_count_before == 0:
+		var dark: Array = _unexplored_plots(farm, active_biomes)
+		if not dark.is_empty():
+			return {
+				"success": false,
+				"error": "not_all_explored",
+				"unexplored": dark,
+				"message": "Explore every bubble before you reap — %d still dark." % dark.size()
+			}
 	var reap_cost = BalanceService.get_reap_cost(farm, reap_count_before)
+	# 🍼 planted in the player's home biome (#123) covers the reap from then on.
+	StapleRescue.draw_home_milk(farm, reap_cost)
 	var reap_cost_gate = _preflight_cost(economy, reap_cost)
 	if not reap_cost_gate.get("ok", true):
 		return {
@@ -910,6 +977,10 @@ static func action_reap(farm, economy = null) -> Dictionary:
 			"error": "cost_commit_failed",
 			"message": "Reap failed: unable to spend cost."
 		}
+
+	# End of season gathers every banked strike on every plot, in every biome,
+	# before the payout: Shift+Q on everything, no pop cost, no state disturbance.
+	var gathered: Dictionary = _gather_all_banks(farm, economy)
 
 	var reap_cycles = int(BalanceService.get_tuning_value(farm, "reap_evolution_cycles"))
 	reap_cycles = maxi(reap_cycles, 0)
@@ -943,10 +1014,62 @@ static func action_reap(farm, economy = null) -> Dictionary:
 		"icon_totals": icon_totals,
 		"total_flux_credits": total_flux_credits,
 		"total_icon_credits": total_icon_credits,
-		"total_credits": total_flux_credits + total_icon_credits,
+		"gathered_totals": gathered.get("totals", {}),
+		"total_gathered": int(gathered.get("total", 0)),
+		"total_credits": total_flux_credits + total_icon_credits + int(gathered.get("total", 0)),
 		"rite_credits": int(reap_result.get("rite_credits", 0)),
 		"harvest_results": []
 	}
+
+
+## A plot is explored once its register has been bound, and stays explored when a
+## strike has since darkened it (measured, or holding a bank). Mills (⚙/🏭) and
+## blank axes are not bubbles. Returns "Biome:col" for every plot still dark.
+static func _unexplored_plots(farm, biomes: Array) -> Array:
+	var dark: Array = []
+	if not farm or not ("grid" in farm) or not farm.grid or not ("terminal_pool" in farm) or not farm.terminal_pool:
+		return dark
+	var pool = farm.terminal_pool
+	var assignments: Dictionary = farm.grid.get_plot_biome_assignments()
+	for biome in biomes:
+		if not biome or not biome.quantum_computer or not biome.quantum_computer.register_map:
+			continue
+		var name: String = str(biome.get_biome_type())
+		var rm = biome.quantum_computer.register_map
+		for pos in assignments.keys():
+			if str(assignments[pos]) != name:
+				continue
+			var col := int(pos.x)
+			var ax: Dictionary = rm.axis(col)
+			var north := str(ax.get("north", ""))
+			var south := str(ax.get("south", ""))
+			if north == "" or south == "" or "⚙" in (north + south) or "🏭" in (north + south):
+				continue
+			if pool.is_register_bound(col, name) or pool.get_measured_terminal_for_register(col, name) != null:
+				continue
+			dark.append("%s:%d" % [name, col])
+	return dark
+
+
+## Pay and clear every banked strike across the whole terminal pool.
+static func _gather_all_banks(farm, economy) -> Dictionary:
+	var totals: Dictionary = {}
+	var total := 0
+	var pool = farm.terminal_pool if farm and ("terminal_pool" in farm) else null
+	if pool == null or economy == null:
+		return {"totals": totals, "total": 0}
+	for terminal in pool.get_all_terminals():
+		if terminal == null or not terminal.has_banked():
+			continue
+		var bank: Dictionary = terminal.banked_totals()
+		for e in bank:
+			var amt := int(bank[e])
+			economy.add_resource(str(e), amt, "pop")
+			totals[e] = int(totals.get(e, 0)) + amt
+			total += amt
+		terminal.strikes.clear()
+		terminal.state_changed.emit(terminal)
+	return {"totals": totals, "total": total}
 
 
 static func _prepare_pop_result(terminal, terminal_pool, economy = null, farm = null) -> Dictionary:
@@ -977,26 +1100,11 @@ static func _prepare_pop_result(terminal, terminal_pool, economy = null, farm = 
 	if terminal.has_banked():
 		return _pay_bank(terminal, economy, farm)
 
-	if not terminal.can_pop():
-		if terminal.is_bound and not terminal.is_measured:
-			# Auto-measure: Born sample from live state and project
-			var auto_result = _auto_measure_for_pop(terminal, farm)
-			if not auto_result.get("success", false):
-				return auto_result
-		elif not terminal.is_measured:
-			return {
-				"success": false,
-				"error": "not_measured",
-				"message": "Terminal not measured. Use MEASURE first.",
-				"blocked": true
-			}
-		else:
-			return {
-				"success": false,
-				"error": "cannot_pop",
-				"message": "Terminal cannot be popped.",
-				"blocked": true
-			}
+	# Gather never disturbs the quantum state: no measurement, no projection.
+	# Q on a plot that was only explored (nothing banked) changes nothing and
+	# pays nothing — a silent no-op, the probe stays lit. Strike banks; Q pays.
+	if not terminal.is_measured:
+		return _noop("nothing_banked", "Nothing banked here — R strikes, then Q gathers.")
 
 	var reward_ctx = _resolve_pop_reward_context(terminal, farm)
 	var resource = str(reward_ctx.get("resource", terminal.measured_outcome))
@@ -1115,7 +1223,7 @@ static func action_clear_all(terminal_pool, farm = null, economy = null) -> Dict
 	# Pop each terminal and collect whatever harvest it yields.
 	for terminal in terminals_to_clear:
 		var result = action_pop(terminal, terminal_pool, economy, farm)
-		if result.get("success", false):
+		if result.get("success", false) and not bool(result.get("noop", false)):
 			harvest_results.append(result)
 			total_credits += int(result.get("credits", 0))
 			popped_count += 1

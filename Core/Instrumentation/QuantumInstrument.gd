@@ -237,7 +237,8 @@ func _action_guard(positions: Array[Vector2i]) -> Dictionary:
 	if not farm:
 		return {"success": false, "error": "no_farm", "message": "Farm not initialized"}
 	if positions.is_empty():
-		return {"success": false, "error": "no_selection", "message": "No plot selected"}
+		# Say what is missing and the keys that fix it (#87).
+		return {"success": false, "error": "no_selection", "message": "no plot picked — G H J K L ; picks one"}
 	return {}
 
 
@@ -311,30 +312,13 @@ func _open_positions_of(positions: Array[Vector2i]) -> Array[Vector2i]:
 	return open
 
 
-func _spark_context(pos: Vector2i, charge_pole: int) -> Dictionary:
-	# Drive-cost context: charge the surprisal of the pole being driven —
-	# forcing an improbable pole is more work (cost-side mirror of harvest).
-	var context: Dictionary = {}
-	var north_emoji = LindbladHandler._resolve_north_emoji(farm, pos)
-	context["north_emoji"] = north_emoji
-	var south_emoji = LindbladHandler._resolve_south_emoji(farm, pos)
-	context["south_emoji"] = south_emoji
-	var charged = north_emoji if charge_pole == 0 else south_emoji
-	var biome = farm.grid.get_biome_for_plot(pos) if farm and farm.grid else null
-	if biome and biome.quantum_computer and charged != "":
-		var kT = EnergyPricing.biome_temperature(biome, farm)
-		var p_target = clampf(float(biome.quantum_computer.get_population(charged)), 0.0, 1.0)
-		context["drive_units"] = EnergyPricing.drive_units(p_target, kT)
-	return context
-
-
 func action_spark_north(positions: Array[Vector2i]) -> Dictionary:
 	var guard = _action_guard(positions)
 	if not guard.is_empty(): return guard
 	var open_positions = _open_positions_of(positions)
 	if open_positions.is_empty():
 		return _enclave_holds("The Spark's jolt")
-	var context = _spark_context(open_positions[0], 0)
+	var context = LindbladHandler.spark_context(farm, open_positions[0], 0)
 	var gate = preflight_action_cost("spark_north", context)
 	if not gate.get("ok", true):
 		return {"success": false, "error": "insufficient_resources",
@@ -354,7 +338,7 @@ func action_spark_south(positions: Array[Vector2i]) -> Dictionary:
 	var open_positions = _open_positions_of(positions)
 	if open_positions.is_empty():
 		return _enclave_holds("The Spark's jolt")
-	var context = _spark_context(open_positions[0], 1)
+	var context = LindbladHandler.spark_context(farm, open_positions[0], 1)
 	var gate = preflight_action_cost("spark_south", context)
 	if not gate.get("ok", true):
 		return {"success": false, "error": "insufficient_resources",
@@ -375,7 +359,7 @@ func action_plant(positions: Array[Vector2i]) -> Dictionary:
 	# lengthen it. A fog must be measured, or jolted with the Spark.
 	var guard = _action_guard(positions)
 	if not guard.is_empty(): return guard
-	var context = _spark_context(positions[0], 0)
+	var context = LindbladHandler.spark_context(farm, positions[0], 0)
 	var gate = preflight_action_cost("plant", context)
 	if not gate.get("ok", true):
 		return {"success": false, "error": "insufficient_resources",
@@ -459,7 +443,7 @@ func action_explore(biome_name: String, grid_pos: Vector2i = GridSentinel.INVALI
 	# refused "already explored" forever while biome_explored waited on the
 	# fog — Past the Hedge stuck at 50% (distractible ds3, 2026-11-09).
 	# Re-seat the held terminal on this plot and reveal it; no second cost.
-	if not result.get("success", false) and str(result.get("error", "")) == "already_bound" 			and grid_pos != GridSentinel.INVALID_POSITION and farm.has_method("is_plot_revealed") 			and not farm.is_plot_revealed(grid_pos):
+	if bool(result.get("noop", false)) and str(result.get("already", "")) == "already_bound" 			and grid_pos != GridSentinel.INVALID_POSITION and farm.has_method("is_plot_revealed") 			and not farm.is_plot_revealed(grid_pos):
 		var held = terminal_pool.get_terminal_for_register(target_register_id, biome_name)
 		if held != null:
 			if held.grid_position != grid_pos:
@@ -473,6 +457,9 @@ func action_explore(biome_name: String, grid_pos: Vector2i = GridSentinel.INVALI
 			_emit_farm_action("explore", result, grid_pos)
 			action_performed.emit("explore", result)
 			return result
+	# Already explored (and revealed): nothing changed, nothing to announce.
+	if bool(result.get("noop", false)):
+		return result
 	# Attach terminal to its grid plot. Under the plot_idx ≡ register_id
 	# invariant, the canonical grid position for any register is always
 	# (register_id, biome_row). If the caller supplied a grid_pos, use it
@@ -549,6 +536,8 @@ func action_measure(grid_pos: Vector2i) -> Dictionary:
 		return {"success": false, "error": "no_biome", "message": "Biome '%s' not found" % biome_name, "blocked": true}
 
 	var result = ProbeActions.action_measure(terminal, biome, economy, farm)
+	if bool(result.get("noop", false)):
+		return result
 	_emit_farm_action("measure", result, grid_pos)
 	action_performed.emit("measure", result)
 	# Quest-visible: the Zeno arc counts watching (gate_sequence_contains "measure").
@@ -566,17 +555,26 @@ func action_pop(grid_pos: Vector2i) -> Dictionary:
 
 	var terminal = _resolve_terminal_for_harvest(grid_pos)
 	if not terminal:
+		# A revealed plot with no probe has already been gathered: silent no-op.
+		# An unexplored plot has nothing to gather at all — that stays honest.
+		if farm.has_method("is_plot_revealed") and farm.is_plot_revealed(grid_pos):
+			return {"success": true, "noop": true, "already": "already_gathered",
+					"detail": "Nothing banked at %s — already gathered." % str(grid_pos)}
 		return {"success": false, "error": "no_terminal", "message": "No terminal at selection"}
 
 	_detach_terminal_from_plot(terminal)
 	var result = ProbeActions.action_pop(terminal, terminal_pool, economy, farm)
-	if not result.get("success", false):
-		# A refused gather (short 🧺, cost commit failure, …) released nothing:
-		# the terminal is still bound in the pool and still holds its bank.
-		# Left detached, the plot is dead — Explore says "already explored"
-		# (pool still binds the register), Strike says "Unexplored", Gather
-		# says "No terminal" (playtest 2026-10-29). Put the probe back.
+	if not result.get("success", false) or bool(result.get("noop", false)) \
+			or not bool(result.get("released", true)):
+		# The probe was not released: a refused gather (short 🧺, cost commit
+		# failure, …), a no-op (nothing banked), or a gather on a lit plot
+		# (Q takes the bank, the attention stays). Left detached, the plot is
+		# dead — Explore says "already explored" (pool still binds the
+		# register), Strike says "Unexplored", Gather says "No terminal"
+		# (playtest 2026-10-29). Put the probe back.
 		_reattach_terminal_to_plot(terminal)
+	if bool(result.get("noop", false)):
+		return result
 	_emit_farm_action("pop", result, grid_pos)
 	action_performed.emit("pop", result)
 	# Quest-visible: the first lesson is the whole loop (explore, strike, gather).
@@ -584,10 +582,38 @@ func action_pop(grid_pos: Vector2i) -> Dictionary:
 	return result
 
 
+## Market contracts still held, in any market, named for the refusal. Open
+## Charge lessons (story beats) are not market holds and never appear here.
+func _open_market_commitments() -> Array:
+	var qm = _resolve_quest_manager()
+	var out: Array = []
+	if qm == null or not qm.has_method("commitment_quests"):
+		return out
+	for q in qm.commitment_quests():
+		var qty := int(q.get("quantity", 1))
+		var what := "%s%s" % [("×%d " % qty) if qty > 1 else "", str(q.get("resource", ""))]
+		var faction := str(q.get("faction", ""))
+		if faction != "":
+			what = "%s for %s" % [what, faction]
+		what = what.strip_edges()
+		out.append(what if what != "" else str(q.get("display_name", "a commitment")))
+	return out
+
+
 func action_reap() -> Dictionary:
 	var economy = _get_economy()
 	if not farm or not economy:
 		return {"success": false, "error": "no_farm", "message": "Farm not ready"}
+
+	var open_holds := _open_market_commitments()
+	if not open_holds.is_empty():
+		var result_blocked := {
+			"success": false,
+			"error": "commitments_outstanding",
+			"message": "Reap is blocked — %s still open. Fill or drop them on Commitments (C)." % ", ".join(open_holds),
+		}
+		_emit_farm_action("reap", result_blocked)
+		return result_blocked
 
 	var result = ProbeActions.action_reap(farm, economy)
 	# The season ending is the one thing that lets a selection go.
@@ -597,6 +623,11 @@ func action_reap() -> Dictionary:
 	action_performed.emit("reap", result)
 	# Quest-visible: the Rite arc counts seasons reaped (gate_sequence_contains "reap").
 	_notify_quest_projection("reap", {"rite_credits": result.get("rite_credits", 0), "success": result.get("success", false)})
+	# A reap refused for want of 🍼 is a fact the story can open on (#93):
+	# "milk_short" is a durable gate count that opens "Find the milk". The
+	# name must not contain "reap" (gate patterns match by substring).
+	if str(result.get("error", "")) == "insufficient_resources" and StapleRescue.milk_short(farm):
+		_notify_quest_projection("milk_short", {"success": true})
 	return result
 
 

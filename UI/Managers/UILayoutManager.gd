@@ -52,6 +52,13 @@ const ACTION_ROW_HEIGHT_PERCENT = 0.10  # 10% of viewport height
 const ACTION_ROW_MIN_HEIGHT = 55        # Minimum height in pixels
 const ACTION_ROW_MAX_PERCENT = 0.40     # Max 40% of viewport for both rows combined
 
+# Touch targets: when touch mode is on, tappable chrome is at least this many
+# logical px on its short side (the 44-48 px finger-size guideline).
+const TOUCH_MIN_HIT_PX = 44.0
+# Breathing room kept between an overlay and the viewport edge when it has to
+# shrink to fit a small window.
+const OVERLAY_EDGE_MARGIN = 12.0
+
 # Component constants
 const TOP_STRIP_GAP_BASE = 4.0
 const TOP_STRIP_SIDE_INSET_BASE = 200.0
@@ -69,6 +76,7 @@ const TIME_BAR_HEIGHT_BASE = 48.0
 var viewport_size: Vector2
 var scale_factor: float = 1.0
 var is_touch_device: bool = false
+var _input_mode_announced: bool = false
 var grid_config: GridConfig = null  # Grid configuration (Phase 5)
 
 # Calculated layout dimensions (updated when viewport resizes)
@@ -94,6 +102,7 @@ signal input_mode_changed(is_touch: bool)
 func _ready():
 	# Detect input mode
 	_detect_input_mode()
+	_setup_text_scaling()
 
 	# Connect to viewport resize signal
 	get_viewport().size_changed.connect(_on_viewport_resize)
@@ -103,26 +112,24 @@ func _ready():
 
 
 func _detect_input_mode():
-	# Detect if device supports touch input
-	is_touch_device = RuntimeEnv.is_touch()
+	# One predicate for desktop, Web and mobile: RuntimeEnv asks the DisplayServer.
+	_set_touch_device(RuntimeEnv.is_touch())
 
-	# Additional detection for HTML5 export
-	if OS.get_name() == "HTML5":
-		# For web, check user agent
-		is_touch_device = is_touch_device or _detect_mobile_browser()
 
+func _set_touch_device(value: bool) -> void:
+	var changed := value != is_touch_device
+	is_touch_device = value
 	_log_debug("UILayoutManager: Input mode detected - %s" % ("TOUCH" if is_touch_device else "MOUSE"))
-	input_mode_changed.emit(is_touch_device)
+	if changed or not _input_mode_announced:
+		_input_mode_announced = true
+		input_mode_changed.emit(is_touch_device)
 
 
-func _detect_mobile_browser() -> bool:
-	# Check if running in mobile browser (HTML5 export)
-	if OS.get_name() != "HTML5":
-		return false
-
-	# Note: JavaScript.eval requires careful handling
-	# For now, rely on OS.has_touchscreen_ui_hint()
-	return false
+func _input(event: InputEvent) -> void:
+	# A real touch confirms touch mode even if the capability query said no (or the device
+	# was plugged in after boot). Mouse input never turns it back off.
+	if not is_touch_device and event is InputEventScreenTouch:
+		_set_touch_device(true)
 
 
 func inject_grid_config(config: GridConfig) -> void:
@@ -283,6 +290,98 @@ func get_scaled_font_size(base_size: int) -> int:
 	return int(base_size * font_scale)
 
 
+## Phone typography (#176). Touch mode or a phone-sized logical viewport reads HUD
+## type 2.2x larger; desktop at 1280x720+ is untouched (multiplier 1.0 = no-op).
+const TOUCH_TEXT_SCALE = 2.2
+const SMALL_VIEWPORT_MAX_WIDTH = 800.0
+const _TEXT_SCALE_META = "sw_base_font"
+const _TEXT_SCALE_SWEEP_SEC = 0.5
+const _FONT_SIZE_KEYS = {
+	"Label": ["font_size"], "Button": ["font_size"], "LineEdit": ["font_size"],
+	"RichTextLabel": ["normal_font_size", "bold_font_size", "italics_font_size",
+		"bold_italics_font_size", "mono_font_size"],
+}
+var _text_sweep_timer: Timer = null
+
+
+func get_text_scale() -> float:
+	# The single typography multiplier: 2.2 on touch / phone-sized viewports, else 1.0.
+	var small = viewport_size.x > 0.0 and viewport_size.x < SMALL_VIEWPORT_MAX_WIDTH
+	return TOUCH_TEXT_SCALE if (is_touch_device or small) else 1.0
+
+
+func scale_text_size(base_size: int) -> int:
+	# Apply the phone multiplier to an already-scaled font size.
+	return int(round(base_size * get_text_scale()))
+
+
+func apply_text_scale(root: Node) -> void:
+	# Scale every font size under root by get_text_scale(). Idempotent: the base size is
+	# remembered per node, and a widget that re-sets its own size is re-based, not compounded.
+	var mult = get_text_scale()
+	_apply_text_scale_node(root, mult)
+
+
+func _apply_text_scale_node(node: Node, mult: float) -> void:
+	if node is Control:
+		for cls in _FONT_SIZE_KEYS:
+			if node.is_class(cls):
+				for key in _FONT_SIZE_KEYS[cls]:
+					_scale_font_key(node, key, mult)
+				break
+	for child in node.get_children():
+		_apply_text_scale_node(child, mult)
+
+
+func _scale_font_key(c: Control, key: String, mult: float) -> void:
+	var meta: Dictionary = c.get_meta(_TEXT_SCALE_META, {})
+	var has_override = c.has_theme_font_size_override(key)
+	var cur = c.get_theme_font_size(key)
+	if meta.has(key) and has_override and cur == meta[key].y:
+		# Our own previous result: re-derive from the remembered base (handles mult changes).
+		var base_s: int = meta[key].x
+		var target = int(round(base_s * mult))
+		if target != cur:
+			c.add_theme_font_size_override(key, target)
+			meta[key] = Vector2i(base_s, target)
+			c.set_meta(_TEXT_SCALE_META, meta)
+		return
+	if mult == 1.0 and not meta.has(key):
+		return
+	var base = cur
+	var target2 = int(round(base * mult))
+	if mult == 1.0:
+		return
+	c.add_theme_font_size_override(key, target2)
+	meta[key] = Vector2i(base, target2)
+	c.set_meta(_TEXT_SCALE_META, meta)
+
+
+func _setup_text_scaling() -> void:
+	var tree = get_tree()
+	if tree == null:
+		return
+	tree.node_added.connect(_on_node_added_for_text)
+	_text_sweep_timer = Timer.new()
+	_text_sweep_timer.wait_time = _TEXT_SCALE_SWEEP_SEC
+	_text_sweep_timer.timeout.connect(_sweep_text_scale)
+	add_child(_text_sweep_timer)
+	_text_sweep_timer.start()
+	input_mode_changed.connect(func(_t): _sweep_text_scale())
+	layout_changed.connect(func(_l): _sweep_text_scale())
+
+
+func _on_node_added_for_text(node: Node) -> void:
+	if get_text_scale() != 1.0 and node is Control:
+		_apply_text_scale_node.call_deferred(node, get_text_scale())
+
+
+func _sweep_text_scale() -> void:
+	# Catches widgets that set their font sizes after being added (or re-set them later).
+	if get_text_scale() != 1.0 and get_tree():
+		apply_text_scale(get_tree().root)
+
+
 func get_perimeter_position(index: int, total: int) -> Vector2:
 	# Calculate position for plot tiles around play area perimeter
 
@@ -395,7 +494,30 @@ func get_overlay_size() -> Vector2:
 	return get_modal_size("medium")
 
 
+func get_touch_min_size() -> float:
+	# Minimum short-side hit size for tappable chrome: 44 in touch mode, 0 otherwise.
+	return TOUCH_MIN_HIT_PX if is_touch_device else 0.0
+
+
+func ensure_min_hit(size_px: float) -> float:
+	# Raise a tappable control's short side to the touch floor (no-op for mouse).
+	return maxf(size_px, get_touch_min_size())
+
+
+func _fit_to_viewport(size: Vector2) -> Vector2:
+	# The *_MIN_* constants are comfort floors, not promises: they must never
+	# push a panel past the window, or its close/action chrome clips off-screen.
+	var limit = viewport_size - Vector2.ONE * OVERLAY_EDGE_MARGIN * 2.0
+	if limit.x <= 0.0 or limit.y <= 0.0:
+		return size
+	return Vector2(minf(size.x, limit.x), minf(size.y, limit.y))
+
+
 func get_modal_size(mode: String = "medium") -> Vector2:
+	return _fit_to_viewport(_raw_modal_size(mode))
+
+
+func _raw_modal_size(mode: String) -> Vector2:
 	# Get modal size by semantic mode.
 
 	# Modes:
@@ -457,7 +579,8 @@ func get_action_row_height() -> float:
 	if row_h * 2 > viewport_size.y * ACTION_ROW_MAX_PERCENT:
 		row_h = viewport_size.y * ACTION_ROW_MAX_PERCENT / 2
 
-	return row_h
+	# Touch floor wins last: a finger-sized row beats the 40% budget.
+	return ensure_min_hit(row_h)
 
 
 func get_resource_bar_height() -> float:

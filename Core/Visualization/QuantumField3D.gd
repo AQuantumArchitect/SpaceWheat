@@ -64,6 +64,9 @@ const PRR = preload("res://Core/GameMechanics/PlotRegisterResolver.gd")
 
 const CYAN := Color(0.42, 0.95, 0.88)
 const R := 0.34                     # orb radius
+const LIGHT_SMOOTH := 14.0          # 1/s: visual lerp rate for |r|, theta, phi (faithful, de-jittered)
+const MIN_BALL_SCALE := 0.04        # the inner ball never collapses to a degenerate zero-size mesh
+const LIGHT_RADIUS := 0.034         # phi light: small bright bead riding the equator ring
 const SHELL := 2.35                 # layout shell radius
 const MI_STRIDE := 6                # recompute mutual-information correlations every N frames
 const METRO_STRIDE := 90            # H-coupling is static per biome ("H only moves on incorporation")
@@ -109,6 +112,8 @@ var _field_blocked := ""
 var _sv: SubViewport
 var _world: Node3D
 var _pivot: Node3D
+const PIVOT_BASE := Vector3(0, -0.45, 0)
+var _lights: MultiMeshInstance3D = null   # ONE batched draw for every register's phi light
 var _cam: Camera3D
 var _bubbles: Array = []            # {reg, mesh, ring, sprite, dot, mat, rmat, pos, grid_pos}
 var _portals: Array = []            # {mesh, hue_ring, sprite, label, name, key, pos, placeholder}
@@ -135,6 +140,23 @@ var _time_scale: float = 1.0
 var _edges: MeshInstance3D = null   # live MI correlation lines between orbs
 var _vectors: MeshInstance3D = null # live Bloch state-vector lines (centre → state point)
 var _dragging := false
+
+# --- Pinch / wheel zoom (#177): a dolly of the camera along its own pivot ray. ---
+# _cam_dist_scale multiplies CAM_BASE_POS: 1.0 = the original framing, <1 closer.
+# Clamps: 0.5 (half the distance, ~2x zoom; nearest orb stays well past the near
+# plane) .. 1.5 (1.5x farther). _update_camera_framing reads _cam.position, so
+# the pan offsets and unproject_position-based picking stay exact after a zoom.
+const CAM_BASE_POS := Vector3(0, 1.5, 7.1)
+const CAM_BASE := CAM_BASE_POS   # orbit-centroid code/tests: the unzoomed framing
+var _orbit_anchor := Vector3.ZERO  # pivot/camera offset (lone register's north pole)
+const CAM_LOOK_AT := Vector3(0, -0.45, 0)
+const CAM_DIST_MIN := 0.5
+const CAM_DIST_MAX := 1.5
+const WHEEL_ZOOM_STEP := 0.92
+var _cam_dist_scale := 1.0
+var _touch_pos: Dictionary = {}       # finger index -> screen position (field-local)
+var _pinch_prev_span := 0.0
+var _pinch_blocking := false          # true from 2nd finger down until ALL fingers lift
 var _press_pos := Vector2.ZERO
 var _press_moved := false
 var _chain_mode := false          # a left-drag that began on an orb builds a gate chain
@@ -154,6 +176,7 @@ var _metro_dirty := true
 var _lindblad_frame := 0
 var _lindblad_glyphs: Array = []  # {shaft, head, register_id} — pump/drain flow cones, cleared on rebuild
 var _last_biome := ""
+var _known_sig := 0                 # incorporation-ledger signature the known-word halos were drawn for
 # current biome theme colours
 var _glow := Color(0.96, 0.80, 0.36)
 var _orb_base := Color(0.14, 0.11, 0.05)
@@ -189,7 +212,7 @@ func _ready() -> void:
 	_world = Node3D.new()
 	_sv.add_child(_world)
 	_cam = Camera3D.new()
-	_cam.position = Vector3(0, 1.5, 7.1)
+	_cam.position = CAM_BASE_POS
 	_cam.fov = 54.0
 	_world.add_child(_cam)
 	_cam.look_at(Vector3(0, -0.45, 0), Vector3.UP)   # slight top-down so Bloch spheres read as spheres
@@ -211,8 +234,9 @@ func _ready() -> void:
 	# the light rig that used to sit here was dead weight)
 
 	_pivot = Node3D.new()
-	_pivot.position = Vector3(0, -0.45, 0)   # sit the field below the top HUD chrome
+	_pivot.position = PIVOT_BASE   # sit the field below the top HUD chrome
 	_world.add_child(_pivot)
+	_build_phi_lights()
 
 	# manifold edges: live mutual-information correlation lines, rebuilt each frame
 	_edges = MeshInstance3D.new()
@@ -283,6 +307,8 @@ func _connect_reveal_signals(farm: Node) -> void:
 		return
 	if farm.has_signal("plot_revealed") and not farm.plot_revealed.is_connected(_on_plot_revealed):
 		farm.plot_revealed.connect(_on_plot_revealed)
+	if farm.has_signal("plot_unrevealed") and not farm.plot_unrevealed.is_connected(_on_plot_unrevealed):
+		farm.plot_unrevealed.connect(_on_plot_unrevealed)
 	if farm.has_signal("terminal_released") and not farm.terminal_released.is_connected(_on_terminal_released):
 		farm.terminal_released.connect(_on_terminal_released)
 
@@ -309,6 +335,13 @@ func _on_plot_revealed(grid_pos: Vector2i) -> void:
 	for b in _bubbles:
 		if b.get("grid_pos") == grid_pos:
 			_set_bubble_revealed(b, true)
+	_update_selection_visuals()
+
+
+func _on_plot_unrevealed(grid_pos: Vector2i) -> void:
+	for b in _bubbles:
+		if b.get("grid_pos") == grid_pos:
+			_set_bubble_revealed(b, false)
 	_update_selection_visuals()
 
 
@@ -505,7 +538,7 @@ func _update_camera_framing() -> void:
 			# balance, not a bug fix. Zero it out if it overshoots on review.
 			pc.y = (band.x + band.y) * 0.5 + CENTER_BIAS_DOWN_PX
 	var vc: Vector2 = size * 0.5
-	var dist := _cam.position.length()   # camera → pivot origin
+	var dist := (_cam.position - _pivot.position).length()   # camera → pivot origin
 	var world_per_px := 2.0 * dist * tan(deg_to_rad(_cam.fov * 0.5)) / size.y
 	# camera pans opposite to where the subject should appear: play-centre right of the
 	# window centre → camera left; play-centre BELOW (screen y grows down) → camera up.
@@ -661,23 +694,30 @@ func _rebuild(biome) -> void:
 		var p := _layout_pos(i, n)
 		raw.append(p)
 		centroid += p
-	# A single point's centroid IS that point, so subtracting it below always
-	# collapsed n=1 back to Vector3.ZERO regardless of what _layout_pos gave
-	# it -- the centering step only makes sense once there's more than one
-	# point to center. This is what actually erased the n==1 fix above: the
-	# real, first-explorable register (TheDemos's fresh-boot starter) landed
-	# at the pivot origin, projected to a degenerate near-corner screen
-	# point, and no tap could ever hit it. Mouse-only campaign, 2026-08-05.
-	if n > 1:
-		centroid /= float(n)
-	else:
-		centroid = Vector3.ZERO
+	# Orbit pivot = centroid of what is rendered. For n>1 the cloud is shifted onto the
+	# base pivot (local = raw - centroid). A lone register keeps its camera-facing
+	# "north pole" WORLD position (the 2026-08-05 tappability fix) but is now carried by
+	# moving the pivot (and the camera with it, so framing is unchanged) up to it, so its
+	# local position is ZERO and an orbit drag spins it in place.
+	centroid /= float(maxi(n, 1))
+	var anchor := centroid if n == 1 else Vector3.ZERO
+	_set_orbit_anchor(anchor)
 	for i in range(n):
 		var pos: Vector3 = raw[i] - centroid
 		var axis = vc.get_axis(i)
 		var north_e := str(axis.get("north", "")) if typeof(axis) == TYPE_DICTIONARY else ""
 		var south_e := str(axis.get("south", "")) if typeof(axis) == TYPE_DICTIONARY else ""
 		_spawn(i, pos, north_e, south_e, reg_gpos.get(i, Vector2i(i, 0)))
+
+
+## Move the orbit pivot (and the camera, rigidly) to `anchor`, an offset from the base
+## framing. The camera keeps its orientation and distance, so framing/picking math holds.
+func _set_orbit_anchor(anchor: Vector3) -> void:
+	if _pivot == null or _cam == null:
+		return
+	_pivot.position = PIVOT_BASE + anchor
+	_orbit_anchor = anchor
+	_cam.position = CAM_BASE_POS * _cam_dist_scale + anchor
 
 
 ## register index -> grid position, via the SAME slot->qubit authority the 2D renderer
@@ -716,6 +756,24 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 	mi.material_override = mat
 	mi.position = pos
 	_pivot.add_child(mi)
+
+	# known-word halo (#105, QuantumVisualGrammar.CHANNEL_BUBBLE_KNOWN_WORD): a steady
+	# pale shell behind the ball when this register's word is in your vocabulary —
+	# ProbeActions.word_known, the same check that pays the strike multiplier.
+	var halo := MeshInstance3D.new()
+	var hm := SphereMesh.new(); hm.radius = R * 1.24; hm.height = R * 2.48
+	hm.radial_segments = 24; hm.rings = 12
+	halo.mesh = hm
+	var hmat := StandardMaterial3D.new()
+	hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hmat.cull_mode = BaseMaterial3D.CULL_FRONT   # back faces only: a soft disc behind the ball
+	var kc: Color = QuantumVisualGrammar.COLOR_KNOWN_WORD
+	hmat.albedo_color = Color(kc.r, kc.g, kc.b, 0.24)
+	halo.material_override = hmat
+	halo.position = pos
+	halo.visible = false
+	_pivot.add_child(halo)
 
 	# equator = the equal-superposition circle (the x–y phase plane), biome hue
 	var eq := MeshInstance3D.new()
@@ -767,7 +825,7 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 	_pivot.add_child(ring)
 
 	var slot_lbl := _spawn_slot_label(reg, pos)
-	var b := {"reg": reg, "mesh": mi, "eq": eq, "axisline": axisline, "np": np,
+	var b := {"reg": reg, "mesh": mi, "halo": halo, "known": false, "shared": false, "eq": eq, "axisline": axisline, "np": np,
 		"spr": spr, "dot": dot, "ring": ring, "pos": pos, "anchor": pos, "grid_pos": grid_pos,
 		"trail": [], "north_e": north_emoji, "south_e": south_emoji, "revealed": false,
 		"slot_lbl": slot_lbl}
@@ -778,7 +836,54 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 	# draws (dimmed), so the biome's shape is constant and every plot has a click target.
 	# The SLOT LETTER stays on unexplored fog so G H J K L ; are findable.
 	_set_bubble_revealed(b, _is_plot_revealed(grid_pos))
+	_apply_known_glow(b)
 	_apply_check_visual(b)
+
+
+## Known-word glow (#105): on iff this register's axis is in the incorporation
+## ledger. Derived from the vocabulary alone, so the same rule lights the Demos,
+## the Village and the Forest — and fog too: you recognise your own word in the
+## ground before you have explored what it is doing.
+func _apply_known_glow(b: Dictionary) -> void:
+	var tier := str(ProbeActions.vocabulary_tier(farm_ref, str(b.get("north_e", "")), str(b.get("south_e", ""))).get("tier", "none"))
+	var known := tier == ProbeActions.TIER_ICON
+	var shared := tier == ProbeActions.TIER_EMOJI
+	b["known"] = known
+	b["shared"] = shared
+	var halo = b.get("halo")
+	if halo != null and is_instance_valid(halo):
+		halo.visible = known or shared
+		# Full lime shell for a known word; a faint one for a shared emoji.
+		var hmat = halo.material_override
+		if hmat != null:
+			var kc: Color = QuantumVisualGrammar.COLOR_KNOWN_WORD if known else QuantumVisualGrammar.COLOR_SHARED_EMOJI
+			hmat.albedo_color = Color(kc.r, kc.g, kc.b, 0.24 if known else 0.07)
+
+
+## The ledger only changes on an incorporate (or a load), so the halos are
+## redrawn when its contents change, not every frame.
+func _ledger_sig() -> int:
+	if farm_ref == null or not is_instance_valid(farm_ref) or not ("incorporated_icons" in farm_ref):
+		return 0
+	return farm_ref.incorporated_icons.hash()
+
+
+## Registers (of the biome on screen) whose shared-emoji highlight is lit.
+func shared_emoji_regs() -> Array:
+	var out: Array = []
+	for b in _bubbles:
+		if bool(b.get("shared", false)):
+			out.append(int(b.reg))
+	return out
+
+
+## Registers (of the biome on screen) whose known-word halo is lit.
+func known_glow_regs() -> Array:
+	var out: Array = []
+	for b in _bubbles:
+		if bool(b.get("known", false)):
+			out.append(int(b.reg))
+	return out
 
 
 func _spawn_slot_label(reg: int, pos: Vector3) -> Label3D:
@@ -836,6 +941,34 @@ func _update_bank_badge(b: Dictionary, bname: String) -> void:
 	b["bank_nodes"] = nodes
 
 
+## Attention: a lit plot glows; a struck plot keeps its probe and its bank but
+## goes dark (Terminal.lit), so its ball dims and its pole sprites fade back.
+## Fog is still fog (_set_bubble_revealed). Written only on a change.
+func _update_attention_visual(b: Dictionary, bname: String) -> void:
+	var dark := false
+	if bool(b.get("revealed", false)) and farm_ref != null and is_instance_valid(farm_ref) \
+			and farm_ref.get("terminal_pool") != null:
+		var term = farm_ref.terminal_pool.get_terminal_for_register(int(b.reg), bname)
+		dark = term != null and bool(term.is_bound) and not bool(term.lit)
+	var revealed := bool(b.get("revealed", false))
+	var sig := "%s:%s" % [revealed, dark]
+	if sig == str(b.get("attn_sig", "")):
+		return
+	b["attn_sig"] = sig
+	if not revealed:
+		return
+	var mesh = b.get("mesh")
+	if mesh != null and is_instance_valid(mesh) and mesh.material_override is StandardMaterial3D:
+		(mesh.material_override as StandardMaterial3D).albedo_color = (
+			Color(_glow.r * 0.4, _glow.g * 0.4, _glow.b * 0.4, 0.05) if dark
+			else Color(_glow.r, _glow.g, _glow.b, 0.12)
+		)
+	for k in ["spr", "np", "eq"]:
+		var node = b.get(k)
+		if node != null and is_instance_valid(node) and "modulate" in node:
+			node.modulate.a = 0.35 if dark else 1.0
+
+
 func _apply_check_visual(_b: Dictionary) -> void:
 	# The cyan camera-circle is the checkbox now. No glyph on the orb.
 	if _sel_reticle != null and is_instance_valid(_sel_reticle):
@@ -859,7 +992,7 @@ func _pole_sprite(e: String, at: Vector3, sz: float) -> Sprite3D:
 
 func _clear_bubbles() -> void:
 	for b in _bubbles:
-		for k in ["mesh", "eq", "axisline", "np", "spr", "dot", "ring",
+		for k in ["mesh", "halo", "eq", "axisline", "np", "spr", "dot", "ring",
 				"slot_lbl"]:
 			if b.get(k) != null and is_instance_valid(b[k]):
 				b[k].queue_free()
@@ -1272,14 +1405,25 @@ func _tick_field(dt: float) -> void:
 		if OS.has_environment("SW_FIELD_3D_DEBUG"):
 			print("[QF3D] rebuilt biome=", bname, " registers=", _bubbles.size(), " portals=", _portals.size())
 
+	var ksig := _ledger_sig()
+	if ksig != _known_sig:
+		_known_sig = ksig
+		for b in _bubbles:
+			_apply_known_glow(b)
+
 	var vc = biome.viz_cache
 	var t1 := Time.get_ticks_usec()
 	_apply_force_dynamics(vc, dt)
 	var t2 := Time.get_ticks_usec()
+	var i_light := 0
+	_prepare_phi_lights(_bubbles.size())
 	for b in _bubbles:
 		_update_bank_badge(b, bname)
+		_update_attention_visual(b, bname)
 		var snap = vc.get_snapshot(b.reg)
 		if typeof(snap) != TYPE_DICTIONARY:
+			_hide_phi_light(i_light)
+			i_light += 1
 			continue
 		var p0 := float(snap.get("p0", 0.5))
 		var p1 := float(snap.get("p1", 0.5))
@@ -1293,6 +1437,8 @@ func _tick_field(dt: float) -> void:
 		var st := sin(th)
 		var bloch := Vector3(st * cos(ph), cos(th), st * sin(ph)) * (rb * R)
 		b.dot.position = b.pos + bloch
+		_update_bloch_lights(b, i_light, th, ph, rb, dt)
+		i_light += 1
 		if b.dot.scale.x > 1.01:   # decay the pick-flash
 			b.dot.scale = b.dot.scale.lerp(Vector3.ONE, min(1.0, dt * 6.0))
 		# record the trajectory so the state's precession leaves a visible fading arc
@@ -1328,6 +1474,82 @@ func _tick_field(dt: float) -> void:
 	FrameCostLedger.add_us("viz_field3d_vectors", t5 - t4)
 	FrameCostLedger.add_us("viz_field3d_chain", t6 - t5)
 	FrameCostLedger.add_us("viz_field3d_lindblad", t7 - t6)
+
+
+# --- Bloch radius ball + phase lights -----------------------------------------
+# The translucent ball is the state's |r| (open systems shrink it as dissipation acts);
+# the equator + gold rings stay at full size (|r| = 1) as the reference. A small light
+# rides the equator ring at the azimuth phi, and a second one rides the camera
+# selection ring at the Bloch vector's projection onto that ring's plane (a cross
+# section: same light as phi when the camera looks down the pole axis). Radius, theta
+# and phi are lightly lerped for display only; both lights come from the SAME smoothed
+# state, and all phi lights are one MultiMesh draw (no per-bubble light nodes).
+
+func _build_phi_lights() -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var sm := SphereMesh.new()
+	sm.radius = LIGHT_RADIUS
+	sm.height = LIGHT_RADIUS * 2.0
+	sm.radial_segments = 10
+	sm.rings = 6
+	mm.mesh = sm
+	_lights = MultiMeshInstance3D.new()
+	_lights.multimesh = mm
+	var lm := StandardMaterial3D.new()
+	lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lm.vertex_color_use_as_albedo = true
+	lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_lights.material_override = lm
+	_pivot.add_child(_lights)
+
+
+func _prepare_phi_lights(n: int) -> void:
+	if _lights == null:
+		return
+	var mm := _lights.multimesh
+	if mm.instance_count != n:
+		mm.instance_count = n
+		for i in n:
+			_hide_phi_light(i)
+
+
+func _hide_phi_light(i: int) -> void:
+	if _lights != null and i < _lights.multimesh.instance_count:
+		_lights.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+
+
+## Smooth (r, theta, phi), scale the inner ball to r, and place the phi light.
+## Stores b["bloch_vis"] (smoothed local Bloch vector, unit-ball units) for the
+## selection-ring light.
+func _update_bloch_lights(b: Dictionary, i: int, th: float, ph: float, rb: float, dt: float) -> void:
+	var k := 1.0 - exp(-LIGHT_SMOOTH * dt)
+	if not b.has("r_s") or not _bubble_shown(b):
+		b["r_s"] = rb; b["th_s"] = th; b["ph_s"] = ph   # snap on first sight / while hidden
+	else:
+		b["r_s"] = lerpf(float(b.r_s), rb, k)
+		b["th_s"] = lerp_angle(float(b.th_s), th, k)
+		b["ph_s"] = lerp_angle(float(b.ph_s), ph, k)
+	var r_s: float = clampf(float(b.r_s), 0.0, 1.0)
+	var s_th := sin(float(b.th_s))
+	var phs: float = float(b.ph_s)
+	b["bloch_vis"] = Vector3(s_th * cos(phs), cos(float(b.th_s)), s_th * sin(phs)) * r_s
+	var mesh = b.get("mesh")
+	if mesh != null and is_instance_valid(mesh):
+		# Unexplored fog keeps the full constant ground; |r| is physics the player must explore.
+		mesh.scale = Vector3.ONE * (maxf(r_s, MIN_BALL_SCALE) if _bubble_shown(b) else 1.0)
+	if not _bubble_shown(b):
+		_hide_phi_light(i)
+		return
+	var rxy: float = r_s * absf(s_th)
+	if rxy < 0.02:
+		_hide_phi_light(i)
+		return
+	var pos: Vector3 = b.pos + Vector3(cos(phs), 0.0, sin(phs)) * R
+	var mm := _lights.multimesh
+	mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, pos))
+	mm.set_instance_color(i, Color(1.0, 0.95, 0.6, clampf(rxy, 0.0, 1.0)))
 
 
 ## Draw each register's live state vector (centre → the real Bloch point) plus a fading
@@ -1427,7 +1649,7 @@ func _apply_force_dynamics(vc, dt: float) -> void:
 ## b.pos in the main _process loop, same as before.
 func _reposition_bubble_visuals(b: Dictionary) -> void:
 	var pos: Vector3 = b.pos
-	for k in ["mesh", "eq", "axisline", "ring"]:
+	for k in ["mesh", "halo", "eq", "axisline", "ring"]:
 		var node = b.get(k)
 		if node != null and is_instance_valid(node):
 			node.position = pos
@@ -1757,7 +1979,91 @@ func _clear_lindblad_glyphs() -> void:
 	_lindblad_glyphs.clear()
 
 
+## Multiply the zoom by `factor` (>1 = zoom in), clamped to [CAM_DIST_MIN, CAM_DIST_MAX]
+## of the base camera distance. Returns the resulting distance scale.
+func zoom_by(factor: float) -> float:
+	if factor <= 0.0 or _cam == null:
+		return _cam_dist_scale
+	_cam_dist_scale = clampf(_cam_dist_scale / factor, CAM_DIST_MIN, CAM_DIST_MAX)
+	_cam.position = CAM_BASE_POS * _cam_dist_scale + _orbit_anchor
+	_cam.look_at(CAM_LOOK_AT + _orbit_anchor, Vector3.UP)
+	_update_camera_framing()
+	return _cam_dist_scale
+
+
+## Two-finger pinch. Raw touch is tracked in _input (it runs before GUI routing and
+## sees every finger); the emulated mouse from finger 0 is suppressed in _gui_input
+## while a pinch is live, and a gesture that began on an orb is cancelled so it can
+## neither chain nor tap on release. Single-finger paths are untouched.
+func _input(ev: InputEvent) -> void:
+	if ev is InputEventMagnifyGesture:
+		if is_visible_in_tree() and get_global_rect().has_point(get_global_mouse_position()):
+			zoom_by(ev.factor)
+		return
+	if ev is InputEventScreenTouch:
+		var local: Vector2 = ev.position - global_position
+		if ev.pressed:
+			if not is_visible_in_tree() or not get_global_rect().has_point(ev.position):
+				return
+			_touch_pos[ev.index] = local
+			if _touch_pos.size() == 2:
+				_pinch_blocking = true
+				_chain_mode = false
+				_chain = []
+				_end_chain()
+				_press_moved = true
+				_dragging = false
+				_pinch_prev_span = _pinch_span()
+		else:
+			_touch_pos.erase(ev.index)
+			_pinch_prev_span = _pinch_span() if _touch_pos.size() == 2 else 0.0
+			if _touch_pos.is_empty():
+				_pinch_blocking = false
+	elif ev is InputEventScreenDrag and _touch_pos.has(ev.index):
+		_touch_pos[ev.index] = ev.position - global_position
+		if _touch_pos.size() == 2 and _pinch_prev_span > 1.0:
+			var span := _pinch_span()
+			if span > 1.0:
+				zoom_by(span / _pinch_prev_span)
+				_pinch_prev_span = span
+			get_viewport().set_input_as_handled()
+
+
+func is_pinching() -> bool:
+	return _pinch_blocking
+
+
+func _pinch_span() -> float:
+	var pts: Array = _touch_pos.values()
+	return (pts[0] as Vector2).distance_to(pts[1] as Vector2) if pts.size() == 2 else 0.0
+
+
+## The first meaningful orbit drag is a campaign fact (wayfinding: "look around").
+## Recorded once per field as the "orbit" gate; touch drags arrive as emulated mouse.
+const ORBIT_LESSON_PX: float = 60.0
+var _orbit_travel: float = 0.0
+var _orbit_noted: bool = false
+
+
+func _note_orbit() -> void:
+	var qm = InstrumentLocator.resolve_quest_manager(self, farm_ref)
+	if qm != null and qm.has_method("record_quantum_action"):
+		qm.record_quantum_action("orbit", {})
+
+
 func _gui_input(ev: InputEvent) -> void:
+	if _pinch_blocking and (ev is InputEventMouseButton or ev is InputEventMouseMotion):
+		# Touch emulates a mouse from finger 0; during/after a pinch that must not
+		# orbit, chain, or tap-pick.
+		accept_event()
+		return
+	if ev is InputEventMouseButton and ev.pressed and not ev.is_echo():
+		if ev.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom_by(1.0 / WHEEL_ZOOM_STEP)
+			return
+		if ev.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom_by(WHEEL_ZOOM_STEP)
+			return
 	if ev is InputEventMouse:
 		_pointer_pos = ev.position
 	# ONE pointer, three gestures, disambiguated by where the press lands and whether it moves:
@@ -1803,6 +2109,10 @@ func _gui_input(ev: InputEvent) -> void:
 				_flash_orb(hit)
 		elif _press_moved:
 			_dragging = true
+			_orbit_travel += ev.relative.length()
+			if _orbit_travel >= ORBIT_LESSON_PX and not _orbit_noted:
+				_orbit_noted = true
+				_note_orbit()
 			_pivot.rotate_object_local(Vector3.UP, ev.relative.x * 0.008)
 			_pivot.rotate_object_local(Vector3.RIGHT, ev.relative.y * 0.008)
 
@@ -1881,6 +2191,19 @@ func _orb_at(screen_pos: Vector2) -> Dictionary:
 			best_d = d
 			best = b
 	return best
+
+
+## Harvest-loop juice (#60): squash-and-stretch the register's state dot — wide and
+## flat at the punch, springing back through the same decay as the pick-flash. Purely
+## cosmetic; FloatingRewardLayer drives it with FeedbackTuning's sizes.
+func punch_register(_biome_name: String, register_id: int, strength: float,
+		squash: float = 0.0) -> void:
+	if strength <= 0.0:
+		return
+	for b in _bubbles:
+		if int(b.reg) == register_id and b.get("dot") != null and is_instance_valid(b.dot):
+			b.dot.scale = Vector3(1.0 + strength, maxf(0.3, 1.0 - squash * strength), 1.0 + strength)
+			return
 
 
 ## Brief scale pop on an orb's state dot so it reads as "picked up" by the chain; the pop
@@ -2372,6 +2695,32 @@ func _paint_camera_reticle() -> void:
 		return
 	var pulse := 1.0 + 0.05 * (0.5 + 0.5 * sin(_sel_pulse))
 	_stroke_camera_circle(focused, Color(1.0, 0.90, 0.32, 0.98), 3.4, 1.32 * pulse)
+	_paint_selection_light(focused, 1.32 * pulse)
+
+
+## The Bloch vector projected onto the selection ring's plane (the camera plane): a light
+## at the projected angle, dimmed by the projected length. A cross-section of the state.
+func _paint_selection_light(b: Dictionary, radius_scale: float) -> void:
+	if not bool(b.get("revealed", false)) or not b.has("bloch_vis"):
+		return
+	var mesh = b.get("mesh")
+	var wp: Vector3 = mesh.global_position
+	if _cam.is_position_behind(wp):
+		return
+	var v: Vector3 = _pivot.global_transform.basis * (b.bloch_vis as Vector3)
+	var cb := _cam.global_transform.basis
+	var px := v.dot(cb.x.normalized())
+	var py := v.dot(cb.y.normalized())
+	var plen := Vector2(px, py).length()
+	if plen < 0.02:
+		return
+	var center := _cam.unproject_position(wp)
+	var edge := _cam.unproject_position(wp + cb.x.normalized() * R)
+	var radius := center.distance_to(edge) * radius_scale + 6.0
+	var at := center + Vector2(px, -py) / plen * radius   # screen y points down
+	var a := clampf(plen, 0.0, 1.0)
+	_sel_reticle.draw_circle(at, 5.5, Color(0.04, 0.04, 0.07, 0.88 * a))
+	_sel_reticle.draw_circle(at, 3.8, Color(1.0, 0.95, 0.6, a))
 
 
 func _stroke_camera_circle(b: Dictionary, color: Color, width: float, radius_scale: float) -> void:

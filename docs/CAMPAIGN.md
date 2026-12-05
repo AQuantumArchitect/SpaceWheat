@@ -25,7 +25,11 @@ CI runs `build.py --check` and `validate.py` on every push.
 
 **Campaign › Act › Chapter › Beat.** Three campaigns:
 
-- **The Demos** — the main story, Acts 0–6, ends at `island_free`.
+- **The Demos** — the main story, Acts 0–6, ends at `island_free`. The demo
+  build's own win is earlier: `milk_at_home` (Act 1, `"win": true`) fires when
+  an icon carrying 🍼 is planted in a Demos home biome (StarterForest or the
+  Village). It opens the ending ceremony in its "you've won the demo" form,
+  play goes on, and every later reap's 🍼 is covered from home.
 - **What Fades** (Lanternfall) and **The Loom** — post-game campaigns. Both open
   after `island_free`, and neither feeds the main story. Both are **in
   development** (`"status": "in_development"` in the spec): their headers say so
@@ -51,7 +55,14 @@ A **beat** is one story step:
   tab logs it as `<id>:done` and a 📜 toast carries its first sentence). Write
   the payoff there.
 - `chart: <Biome>` marks a **door**. While it is open, the Captain can chart that
-  biome deliberately (not a random pull) for `chart_cost`.
+  biome deliberately (not a random pull) for `chart_cost` (📜×5, the Carrion
+  Throne's paperwork; the random Add Biome charges the same). A chart beat's
+  hint that names a price ("Need 📜×5") must match `chart_cost`; the
+  validator checks it.
+
+An objective may carry `"lead": true`. While it is open the Guide walks it
+before the beat's other objectives (`Guide._across`); `spiral_breaks` uses it to
+send the player to the word they just incorporated before the second berry.
 
 Each beat asks for **one thing**. A beat opens on its requires alone. The old
 pattern, where a flag's predicates, its arc quest and the next flag's predicates
@@ -80,8 +91,10 @@ resource it gives:
   - A trade is on the board only while the player is short (owner ruling
     2026-10-29, `QuestBoard._rescue_open`):
     - 👥 🍞 🧺 while you hold 2 or fewer;
-    - 🌱 🔥 🔨 🪓 🌊 🦅 while a live quest asks for them;
-    - anything else while below its `low_water`.
+    - 🌱 🔥 🔨 🪓 🌊 🪔 while a live quest asks for them;
+    - anything else while below its `low_water`. That includes 📜, the chart
+      price, so the Village board sells it from day one, before Captain is
+      taught ([design note](design/CAPTAIN_LEDGER_BAILIFFS.md)).
   - The market is how south poles are earned: 🪓 at the Woodlot, 🌊 at the
     Spring, 🔨 and 🧺 in the Village.
   - Every resource also has a Village trade that a broke player can afford.
@@ -128,7 +141,7 @@ walls.
 | 0 The Loop | First Fruits | first_harvest, loom_opens |
 | 1 The Village | The Wheel Is Yours | arc_handover |
 | 1 The Village | Apprentice to the Mill | village_stirs |
-| 1 The Village | First Breath | first_breath (Incorporate), spiral_breaks |
+| 1 The Village | First Breath | first_breath (Incorporate), spiral_breaks, milk_runs_out, find_the_milk, milk_at_home (the demo's win) |
 | 1 The Village | New Voices | new_voices |
 | 2 Two Countries | Timber Country | woodlot_door, woodlot_contact, lumber_flows, woodlot_wakes, timber_rhythm |
 | 2 Two Countries | Spring Country | spring_door, spring_contact, spring_connects, spring_wakes, pond_depths, pond_breathes |

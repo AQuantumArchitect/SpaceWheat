@@ -92,7 +92,7 @@ These terms are **locked** — use them exactly. The authority is `Core/Document
 |------|--------------------|
 | **atom** | A single emoji. The smallest named unit of matter. |
 | **cloud** | A set of atoms — "everything that touches a thing." (A faction's emoji set.) |
-| **icon** | A named two-atom physics record; **provides H** to a neighborhood. (= one qubit axis, `pole_0`/`pole_1`.) |
+| **icon** | A named two-atom physics record; **provides H** to a neighborhood. (= one qubit axis, `pole_0`/`pole_1`.) The pair is **ordered**: the south pole is what the word provides, and `B/A` can be a different word from `A/B` (Commerce `⚖/💰`, Levy `💰/⚖`). See `Core/Documentation/glossary/icon.md`. |
 | **sibling** | The two atoms that share one icon's axis (north & south pole of one qubit). |
 | **signature** | **A set of icons.** The icon side of a faction or neighborhood. This is the player's growing "vocabulary of physics." |
 | **family** | All atoms reachable by (open-system) Lindblad transfers — the weak-coupling graph. |
@@ -221,8 +221,8 @@ Re-pressing the active hat returns to Ace. No hat = **Ace** (default).
 | 4 | **Spark** ⚡ | pole shift (Lindblad jolt) | unlocks in Act 5 (`edge_of_the_enclave`); fires only on open ground |
 | 5 | **Icon** 📖 | Trim / Inspect / **Add-or-Incorporate** / **Track** (Berry) | the progression tool |
 | 6 | **Merchant** 🤝 | Export / Price (order book) / Import / Settle — channels, wet ground only | unlocks in Act 1 (`village_stirs`) |
-| 7 | **Captain** ✳ | Cull / Compass / Add Biome (**Chart** a story door's biome, 🦅×21) / — | biome lifecycle |
-| 8 | **Ace** ○ | Gather (🧺) / Pause / **Strike (measure, 👥)** / Explore (🍞) · Fast-Fwd | player vantage; works in every mode |
+| 7 | **Captain** ✳ | Cull / Compass / Add Biome (**Chart** a story door's biome, 📜×5 bought on the Village board) / — | biome lifecycle |
+| 8 | **Ace** ○ | Gather (🧺, never measures) / Pause / **Strike (measure, 👥; plot goes dark)** / Explore · Attend (🍞) · Fast-Fwd | player vantage; works in every mode |
 | 9 | **Operator** ⚙ | Break / Inspect / Build gate / — | entangling gates |
 | 0 | **Druid** V | rot− / **Hadamard** / rot+ / — | single-qubit unitary; `1/2/3` = X/Y/Z axis |
 
@@ -300,18 +300,52 @@ override, e.g. Icon-R "Add" vs "Incorporate") → `_run_action` →
 
 ## 6. The core loop (minute to minute)
 
-**The immediate verb triad (Ace, on a plot):**
-1. **F = Explore / bind** — point a terminal at a qubit; a bubble appears showing
-   its icon-pair.
+**The immediate verb triad (Ace, on a plot) is an attention loop.** A plot is
+either *lit* (attended) or *dark*; dark is the resting state.
+1. **F = Explore / attend** — point a terminal at a qubit and light it; a bubble
+   appears showing its icon-pair. F on a struck (dark) plot lights it again, free.
 2. **R = Measure (Strike)** — Born-sample the qubit; it collapses to one emoji;
    the probability bar shows how rare that outcome was. Closed mode projects
-   (purity stays 1).
-3. **Q = Gather (`pop`)** — cash the outcome for resources; reward is the
-   surprisal `−kT·log p`, times an **incorporation bonus** if that icon is already
-   in your signature (closed mode: ~4× flat).
+   (purity stays 1). The yield is **banked on the plot** and the plot **goes
+   dark**: measured, then let go.
+3. **Q = Gather (`pop`)** — pay the bank out; reward is the surprisal
+   `−kT·log p`, scaled by the vocabulary tier described below.
+   Gather **never touches ρ**: no
+   measurement, no projection. A plot with nothing banked pays nothing (silent
+   no-op). A dark plot returns to fog once gathered; a lit one stays lit.
+
+**All dark = dormant.** When no plot anywhere is lit, the batcher stops stepping
+ρ (`BiomeEvolutionBatcher.is_attention_dormant`), so the world parks exactly
+where you left it (and stays parked across save/load). Music follows one
+signal only, `BiomeEvolutionBatcher.evolution_running(bool)`: it plays while ρ
+is actually evolving and stops whenever anything halts it (pause, E peek,
+dormant, menus).
+
+**Your vocabulary pays in tiers.** `ProbeActions.vocabulary_tier` is the one
+rule: the glow, the faint highlight and every payout read it, in every biome.
+Your vocabulary is the home biome's (the Demos) own axes plus
+`farm.incorporated_icons`; taught faction words (`known_icons`) stay out until
+incorporated. A plot whose full axis is known glows (`bubble.known_word`) and
+pays **×6** (×2 for sharing its emojis, ×3 on top for the icon). A plot with one
+vocabulary emoji on a pole but an unknown axis gets a faint highlight
+(`bubble.shared_emoji`) and pays **×2**. Anything else pays ×1. The strike's
+floating receipt names the tier ("+N  ×6 known word" / "+N  ×2 shared emoji").
+No r-dependence: `signature_r_bonus` and `signature_reward_exponent` are unused.
 
 Verbs live in `Core/Actions/ProbeActions.gd`; rewards route through
 `Core/Markets/EnergyPricing.gd`.
+
+**Feedback is cosmetic and one file tunes it.** Gather is the payoff: the orb
+squashes and stretches, the Pop-Harvest badge pops, sparks burst, "+N" flies
+to the resource bar, and the sound stacks (thump, a sparkle faded in by
+surprisal, a bell on rare payouts). The whole stack climbs a pentatonic step
+per Gather inside the combo window. Planting and a fresh ripening only get a
+quiet ring and a soft cue. Ripe plots breathe until incorporated. Size is the
+payout itself (`FeedbackTuning.harvest_size`), so rarer harvests land bigger.
+Every knob, and the player's persisted *Feedback* intensity and *Reduced
+motion* (Esc → Balance), live in `Core/Audio/FeedbackTuning.gd`.
+`SFXRegistry` and `UI/Widgets/FloatingRewardLayer.gd` read it. Neither one
+touches ρ or the economy.
 
 **The progression verb (Icon hat):** the only way your *signature* grows.
 - **F = Track** a qubit: under the live `H` it accumulates Berry phase (solid
@@ -348,6 +382,14 @@ incorporation** — do not confuse the two economies.
   offers them, live and lockable; Merchant E shows the same quote.
 - **Trades** (the campaign's supply `trades`) are table-priced, never requote,
   can't be locked, and stand on the board only while you're short.
+- **No dead-end wallet.** Explore (🍞), Strike (👥) and Gather (🧺) each spend a
+  staple that a Village trade buys back (🧺 with 👥, 👥 and 🍞 with 🌾). When
+  no chain of those trades can pay a verb's fee (0🧺 · 3👥 · 0🌾), the wallet
+  is *stranded* and the fee is waived until a trade could pay it again
+  (`Core/GameMechanics/StapleRescue.gd`, applied in `FarmEconomy.get_action_cost`).
+  The Guide checks every step against the wallet (`Guide._afford`): while a fee
+  is short, the banner walks to its trade from the lap's first key, and stays
+  until the wallet can pay. Visiting the Market without buying changes nothing.
 - "Standing" means reputation only: channel, trade and offer are the three
   kinds of contract.
 
@@ -374,44 +416,25 @@ the Arc tab *is* that score, rising continuously — there is no boolean "ding."
 Predicate families (`QuestManager.gd`):
 - **Actions:** `berry_consumed_count_gte`, `berry_total_phase_gte`,
   `signature_size_gte`, `signature_growth_gte`.
-- **Composition/ecology:** `atom_in_biome`, `atom_count_gte`, `atom_diversity_gte`.
+- **Composition/ecology:** `atom_in_biome`, `atom_count_gte`, `atom_diversity_gte`,
+  `home_biome_has_emoji` (a planted icon with that pole in one of the player
+  faction's `governing_biome_slots` biomes; the demo's 🍼 win rides it).
 - **Quantum observables (composition-intrinsic):** `biome_spectral_gap_gte/_lte`
   (the `H`'s own gap `E₁−E₀` — wide = one rigid attractor, small = many competing
   modes), `biome_energy_variance_gte/_lte` (Var(H), state restlessness).
 - **Reputation:** `standing_gte` (6 channels: trust/debt/attention/access/
   legitimacy/entanglement).
 
-### 7.2 The arc (The Demos playthrough, `story_flags.json`)
+### 7.2 The arc (The Demos playthrough)
 
-> **Superseded 2026-10-17:** the authoritative structure (three campaigns, act
-> and chapter titles, beat order) is `Core/Campaign/campaign.json`, summarized
-> in `docs/CAMPAIGN.md`. The text below describes the 2026-08 order.
-Reordered 2026-08-17 (`docs/history/2026-08-17_CAMPAIGN_REORDER.md`): the early game
-teaches only enough physics to play — farm verbs and contracts — and raises
-the bar per act; every beat also carries a `campaign` tag (the split's
-phase-0 partition, `tests/test_campaign_partition.py`).
-- **Act 0 — tutorial** (`tutorial_arc.json`): the instant verbs only — the
-  explore/strike/gather loop, reap, the contract ceremony, wayfinding (the
-  first crossing), superposition, entanglement. No berry ritual here.
-- **Acts 1–2 — teachings-first:** kept contracts raise standing; factions teach
-  their words at trust (the claim IS the teaching); planting taught words
-  couples the countries (Woodlot 🪵, Spring 💧) and the Mill's `⚙` attractor
-  forms. Reputation raises market pay (⭐, `quest_rewards.standing_reward_*`).
-- **Act 3 — What the Land Remembers:** the berry chapter (`first_breath` + the
-  forest staircase): Berry-tracking, incorporation, the first invariant — and
-  the **×4 harvest bonus**, which rides `farm.incorporated_icons` (the ritual's
-  ledger), never mere teaching.
-- **Act 4 — the hub:** all biomes coupled (`island_lives`); `village_identity`
-  ("A Character") gates on Village at its 12-atom cap + island diversity + the
-  full 15-word island vocabulary; `five_doors` names the five path keys and the
-  dark teachers (`eagle_overhead` 🩸/🦅, `serfs_ledger` 💸/💀) open their claims.
-- **Act 5 — divergent identity:** which **single atom** you built into the Village
-  forks the story — 💧 Commons / 🏭 Manufactory / 🔨 Artisan / 🦅 Watched / 💀 Cemetery.
-  Every key has a story teacher; the paths themselves pay standing only.
-- **Act 6 — the ending:** the empire (`BloodLedger`) locks a **wide** spectral gap
-  (`empire_imposes`); you win **`island_free`** iff `Village` spectral gap stays
-  **≤ 0.55** (many coexisting modes), with atom diversity ≥ 18 and signature ≥ 14.
-  *You win by composing a biome that physically cannot collapse into one shape.*
+[CAMPAIGN.md](CAMPAIGN.md) lists the current acts, chapters and beats from
+`Core/Campaign/campaign.json`. Act 0 (*The Loop*) teaches the farm verbs and
+contracts. Act 1 (*The Village*) teaches Berry tracking and incorporation in
+*First Breath* (`first_breath`). The next beat, `spiral_breaks`, asks for a
+strike on a glowing word and a second incorporation. The vocabulary payout is
+**×6** for a known word and **×2** for a shared emoji, as described in §6.
+Act 3 (*What the Land Remembers*) builds on the berry practice in *The Forest
+Listens*.
 
 ### 7.3 What the design claims is elegant
 - One keyboard algebra spans ~40 verbs; muscle memory transfers across tools.

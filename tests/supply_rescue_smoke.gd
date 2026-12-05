@@ -37,6 +37,12 @@ func _finish() -> void:
 	quit(0 if _out["ok"] else 1)
 
 
+func _record_warning(shell: Node, stage: String) -> void:
+	var warning := shell.find_child("CriticalSupplyWarning", true, false) as Control
+	var label := warning.get_child(0) as Label if warning != null else null
+	_out[stage] = label.text if label != null and label.is_visible_in_tree() else ""
+
+
 func _run() -> void:
 	var main = load("res://scenes/Main.tscn").instantiate()
 	root.add_child(main)
@@ -76,6 +82,10 @@ func _run() -> void:
 	var give := CampaignRuntime.trade_give(trade)
 	var get_n := int(trade.get("get", 0))
 
+	econ.set_resource("🔥", CampaignRuntime.low_water("🔥"), "supply_rescue_smoke")
+	_record_warning(shell, "warning_before")
+	econ.remove_resource("🔥", 1, "supply_rescue_smoke")
+
 	# --- drain 🧺 to zero --------------------------------------------------
 	var b0 := int(econ.get_resource("🧺"))
 	_out["baskets_start"] = b0
@@ -90,6 +100,8 @@ func _run() -> void:
 	var give_before := {}
 	for g in give:
 		give_before[g] = int(econ.get_resource(g))
+
+	_record_warning(shell, "warning_drained")
 
 	# --- refusal + banner name the trade walk -------------------------------
 	var refusal: String = UIProgression.supply_refusal("🧺", UIProgression.gather_price(), true)
@@ -107,10 +119,13 @@ func _run() -> void:
 			_fail("away from the Village the walk does not name it: %s" % walk_far)
 
 	# --- cross to the Village and open the board on Market ------------------
+	_out["starting_biome"] = str(abm.get_active_biome())
 	if abm != null and abm.has_method("set_active_biome"):
 		abm.set_active_biome("Village")
 	for _i in range(10):
 		await process_frame
+	_out["village_biome"] = str(abm.get_active_biome())
+	_record_warning(shell, "warning_village")
 	_out["walk_village"] = UIProgression._basket_pay_line()
 	if "[C]" not in str(_out["walk_village"]):
 		_fail("in the Village the walk does not name [C]: %s" % str(_out["walk_village"]))
@@ -125,6 +140,9 @@ func _run() -> void:
 	board._render_all()
 	for _i in range(3):
 		await process_frame
+	for i in range(shell.MAX_LIVE_TOASTS + 1):
+		shell.show_hint("Supply probe %d" % i, 3)
+	_record_warning(shell, "warning_market")
 	_out["walk_market"] = UIProgression._basket_pay_line()
 
 	var row_i := -1
@@ -159,8 +177,8 @@ func _run() -> void:
 		_fail("re-rolled board carries the 🧺 trade %d times" % n_same)
 	# Every Village standing trade that should stand is on the ring (paged past
 	# six if need be). Owner ruling 2026-10-29: the vitals 👥 🍞 🧺 stand
-	# while critical (≤ 2 held); 🌱 🔥 🔨 🪓 🌊 🦅 only while a live quest asks
-	# for them; anything else while under the table's low-water mark.
+	# while critical (≤ 2 held); 🌱 🔥 🔨 🪓 🌊 🪔 only while a live quest asks
+	# for them; anything else (📜, the chart price) while under the table's low-water mark.
 	var want_trades: Array = []
 	for t0 in CampaignRuntime.trades_for_biome("Village"):
 		var e0 := str(t0.get("emoji", ""))
@@ -170,7 +188,7 @@ func _run() -> void:
 			if int(econ.get_resource(e0)) <= 2 or fee_short:
 				want_trades.append(t0)
 			continue
-		if e0 in ["🌱", "🔥", "🔨", "🪓", "🌊", "🦅", "🪔"]:
+		if e0 in ["🌱", "🔥", "🔨", "🪓", "🌊", "🪔"]:
 			if UIProgression.quest_requests_resource(e0):
 				want_trades.append(t0)
 			continue
@@ -253,6 +271,9 @@ func _run() -> void:
 	board._on_action_r()
 	var b_end := int(econ.get_resource("🧺"))
 	_out["baskets_end"] = b_end
+	_record_warning(shell, "warning_after_trade")
+	econ.set_resource("🔥", CampaignRuntime.low_water("🔥"), "supply_rescue_smoke")
+	_record_warning(shell, "warning_recovered")
 	if qm.active_quests.has(qid):
 		_fail("deliver did not settle the trade: %s" % str(qm.get("last_complete_error")))
 	if b_end != get_n:

@@ -136,6 +136,8 @@ func capture_state_from_farm(farm: Node, current_state: GameState, scenario_id: 
 		state.story_flags_fired = farm.story_flags_fired.duplicate()
 	if "story_log" in farm:
 		state.story_log = farm.story_log.duplicate(true)
+	if "highlight_uses" in farm:
+		state.highlight_uses = farm.highlight_uses.duplicate()
 
 	# Revealed plots (cosmetic bubble reveal set)
 	if "revealed_plots" in farm:
@@ -208,6 +210,10 @@ func capture_state_from_farm(farm: Node, current_state: GameState, scenario_id: 
 				# this a save/load silently threw the whole bank away.
 				if plot.terminal and "strikes" in plot.terminal and not plot.terminal.strikes.is_empty():
 					plot_data["strikes"] = plot.terminal.strikes.duplicate(true)
+				# Attention (Terminal.lit): a struck plot is dark. All dark is
+				# dormant, and a dormant world has to load dormant.
+				if plot.terminal and "lit" in plot.terminal:
+					plot_data["lit"] = bool(plot.terminal.lit)
 			elif has_memory and plot.has_method("get_measurement_memory"):
 				var memory = plot.get_measurement_memory()
 				plot_data["north_emoji"] = str(memory.get("north_emoji", ""))
@@ -329,31 +335,24 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 	for emoji in economy.emoji_credits.keys():
 		economy._emit_resource_change(emoji)
 
-	var graph_applied = false
+	# Seed current defaults so older saved graphs inherit newly added rows.
+	var def_result = BalanceService.load_farm_variable_graph_file(
+		farm, FarmVariableGraph.DEFAULT_GRAPH_PATH, "default_graph"
+	)
+	if not bool(def_result.get("ok", false)):
+		BalanceService.reset_to_default(farm)
 	if state.farm_variable_graph_jsonl is Array and not state.farm_variable_graph_jsonl.is_empty():
-		var apply_result = BalanceService.apply_farm_variable_graph(
+		BalanceService.apply_farm_variable_graph(
 			farm,
 			state.farm_variable_graph_jsonl,
 			"save_state.farm_variable_graph"
 		)
-		graph_applied = bool(apply_result.get("ok", false))
-	elif state.farm_variable_graph_path != "":
-		var load_result = BalanceService.load_farm_variable_graph_file(
+	elif state.farm_variable_graph_path != "" and state.farm_variable_graph_path != FarmVariableGraph.DEFAULT_GRAPH_PATH:
+		BalanceService.load_farm_variable_graph_file(
 			farm,
 			state.farm_variable_graph_path,
 			"save_state.farm_variable_graph_path"
 		)
-		graph_applied = bool(load_result.get("ok", false))
-	if not graph_applied:
-		# No save-specific graph → load the canonical default.jsonl as the base economy
-		# defaults (single source of truth). BalanceConfig.DEFAULTS is the code-level
-		# fallback only if the file is missing/unreadable. Layering:
-		#   BalanceConfig.DEFAULTS  <  default.jsonl (canonical)  <  save deltas.
-		var def_result = BalanceService.load_farm_variable_graph_file(
-			farm, FarmVariableGraph.DEFAULT_GRAPH_PATH, "default_graph"
-		)
-		if not bool(def_result.get("ok", false)):
-			BalanceService.reset_to_default(farm)
 
 	if farm.has_method("set_reap_count"):
 		farm.set_reap_count(int(state.reap_count))
@@ -387,6 +386,12 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 		farm.story_flags_fired = (state.story_flags_fired if "story_flags_fired" in state else {}).duplicate()
 	if "story_log" in farm:
 		farm.story_log = (state.story_log if "story_log" in state else []).duplicate(true)
+	if "highlight_uses" in farm:
+		# v9+. v4–v8 carry none: explicit empty dict (every action glows again).
+		if state.save_version == 4 or state.save_version == 5 or state.save_version == 6 or state.save_version == 7 or state.save_version == 8:
+			farm.highlight_uses = {}
+		else:
+			farm.highlight_uses = (state.highlight_uses if "highlight_uses" in state else {}).duplicate()
 
 	# Revealed plots (cosmetic bubble reveal). Migration: a pre-reveal-era save that
 	# was actually played (any fired flag) saw the full field — restore it rather
@@ -467,6 +472,10 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 
 	# Restore biome unlock/exploration progression before grid refresh so layout sync is correct.
 	_restore_biome_progression_state(state)
+	# Inner worlds the save carries come back before the grid refresh, so their
+	# plots have positions to restore into and their ρ has a biome to land in.
+	if state.biome_states:
+		_rematerialize_fractal_worlds(farm, state.biome_states)
 
 	var grid = farm.grid
 	if farm.has_method("refresh_grid_for_biomes"):
@@ -530,6 +539,8 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 								var saved_strikes = plot_data.get("strikes", [])
 								if saved_strikes is Array and not saved_strikes.is_empty():
 									t.strikes = saved_strikes.duplicate(true)
+								# Pre-attention saves carry no flag: a bound probe was lit.
+								t.lit = bool(plot_data.get("lit", true))
 							else:
 								_log("warn", "save", "⚠️", "Terminal restore bind rejected at %s for register %d in %s" % [
 									str(pos), saved_register, saved_biome
@@ -984,6 +995,12 @@ func _capture_single_biome_state(biome: Node, _biome_name: String) -> Dictionary
 		# drift check uses) — not a second, separately-computed signature.
 		state_dict["physics_signature"] = str(biome.quantum_computer.physics_signature) if biome.quantum_computer else ""
 
+	# Inner (fractal) worlds are not authored biomes: boot cannot rebuild them.
+	# The seed is all ProceduralIconBiome.materialize needs to rebuild the same
+	# closed world (same icons, same H) on load.
+	if biome.has_meta("fractal_seed"):
+		state_dict["fractal_seed"] = (biome.get_meta("fractal_seed") as Dictionary).duplicate(true)
+
 	# Snapshot register axes so Python lab can reconstruct RegisterMap.
 	if biome.quantum_computer and biome.quantum_computer.register_map:
 		var rm = biome.quantum_computer.register_map
@@ -994,6 +1011,48 @@ func _capture_single_biome_state(biome: Node, _biome_name: String) -> Dictionary
 		state_dict["register_axes"] = axes
 
 	return state_dict
+
+
+## Rebuild every saved inner (FX_*) world that boot did not create. The world is
+## rematerialized from its seed (saves from before the seed was written fall
+## back to register 0's axis, where the opening icon always sits), which
+## rebuilds H from the Icon library exactly as entering the world did; the
+## saved ρ is restored onto it afterwards by _restore_all_biome_states.
+func _rematerialize_fractal_worlds(farm: Node, biome_states: Dictionary) -> void:
+	if farm == null or farm.grid == null:
+		return
+	var Proc = load("res://Core/Environment/ProceduralIconBiome.gd")
+	if Proc == null:
+		return
+	for biome_name in biome_states.keys():
+		var bname := str(biome_name)
+		var bstate = biome_states[biome_name]
+		if not bname.begins_with("FX_") or not (bstate is Dictionary) or farm.grid.has_biome(bname):
+			continue
+		var seed: Dictionary = {}
+		if bstate.get("fractal_seed", null) is Dictionary:
+			seed = (bstate["fractal_seed"] as Dictionary).duplicate(true)
+		else:
+			var axes = bstate.get("register_axes", [])
+			for axis in (axes if axes is Array else []):
+				if axis is Dictionary and int(axis.get("qubit", -1)) == 0:
+					var north := str(axis.get("north", ""))
+					seed = Proc.build_seed(north, north, str(axis.get("south", "")))
+					break
+		if seed.is_empty():
+			push_warning("Inner world %s has no seed or register 0 axis - cannot rebuild it" % bname)
+			continue
+		var mat: Dictionary = Proc.materialize(seed, bname, farm)
+		if not bool(mat.get("success", false)):
+			push_warning("Inner world %s failed to rematerialize: %s" % [bname, str(mat.get("error", ""))])
+			continue
+		var biome = mat.get("biome")
+		farm.grid.register_biome(bname, biome)
+		biome.grid = farm.grid
+		if "biome_evolution_batcher" in farm and farm.biome_evolution_batcher != null \
+				and farm.biome_evolution_batcher.has_method("register_biome"):
+			farm.biome_evolution_batcher.register_biome(biome)
+		_log("info", "save", "🌀", "Rebuilt inner world %s from its seed (%d icons)" % [bname, int(mat.get("icon_n", 0))])
 
 
 func _restore_all_biome_states(farm: Node, biome_states: Dictionary) -> void:

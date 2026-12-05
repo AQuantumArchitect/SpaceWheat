@@ -14,6 +14,7 @@ extends Control
 @onready var _verbose = get_node_or_null("/root/VerboseConfig")
 
 # QuantumHUDPanel REMOVED - content merged into InspectorOverlay (N key)
+const CampaignRuntime = preload("res://Core/Campaign/CampaignRuntime.gd")
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const MenuSelectionRowClass = preload("res://UI/Widgets/MenuSelectionRow.gd")
 const FpsDisplay = preload("res://UI/HUD/FpsDisplay.gd")
@@ -23,6 +24,7 @@ const UIProgression = preload("res://UI/Core/UIProgression.gd")
 
 var current_farm_ui = null  # FarmUI instance (from scene)
 var overlay_manager = null
+var touch_back_button: Button = null  # touch-only Back/Farm (#155)
 var quest_manager: QuestManager = null
 var farm: Node = null
 var farm_ui_container: Control = null
@@ -42,6 +44,9 @@ var menu_row: MenuSelectionRowClass = null  # Bottom-stack ZXCVBNM ring (owned b
 var fps_display: Control = null  # Top-left FPS projection display
 var chrome_frame: Control = null  # Decorative viewport frame + vignette (dressing pass)
 var time_bar: Control = null  # Inert full-width history-scrubber placeholder (2026-08-25)
+var _notification_column: VBoxContainer
+var _critical_supply_label: Label
+var _warning_economy: FarmEconomy
 var _hint_toast_stack: VBoxContainer = null  # Bottom-right stack of ephemeral hint toasts
 var _quest_biome_connected: bool = false
 var _overlay_open_frame: Dictionary = {}  # overlay_name -> Engine frame opened
@@ -87,6 +92,13 @@ func _input(event: InputEvent) -> void:
 	# Side-effect peek: E pauses, F resumes. No set_input_as_handled,
 	# no return — fall through to normal dispatch so tools/menus still
 	# receive their primary E/F verb.
+	if event.keycode == KEY_ESCAPE and (overlay_stack == null or overlay_stack.is_empty()):
+		var open_banner = _objective_banner()
+		if open_banner != null and open_banner.is_expanded():
+			toggle_objective_more()
+			_mark_input_handled()
+			return
+
 	if event.keycode == KEY_E:
 		# Re-pressing E while already paused on the bare field is silent —
 		# blind round-1 testers read it as "stuck in pause". Re-show the way
@@ -101,6 +113,16 @@ func _input(event: InputEvent) -> void:
 		var e_spec: Dictionary = ToolConfig.get_action(ToolConfig.get_current_frame(), "E")
 		var hat_e_is_verb: bool = not e_spec.is_empty() \
 				and str(e_spec.get("action", "")).strip_edges() != ""
+		# The gold banner's "[E] more about this": on the bare field E opens
+		# the detail (pausing); E again closes it and plays on.
+		var banner = _objective_banner()
+		if banner != null and (overlay_stack == null or overlay_stack.is_empty()) \
+				and not qii_owns_ef and not hat_e_is_verb:
+			if banner.is_expanded():
+				toggle_objective_more()
+				return
+			if banner.has_more():
+				toggle_objective_more()
 		if paused and (overlay_stack == null or overlay_stack.is_empty()) \
 				and not qii_owns_ef and not hat_e_is_verb:
 			show_hint("⏸ time paused — F plays on", 2)
@@ -139,6 +161,12 @@ func _input(event: InputEvent) -> void:
 		var consumed = overlay_stack.route_input(event)
 		_verbose.debug("input", "→", "Overlay consumed: %s" % consumed)
 		if consumed:
+			_mark_input_handled()
+			return
+
+		# F flattens out of an open surface that did not claim F itself.
+		if event.keycode == KEY_F and not event.is_shift_pressed() and not event.ctrl_pressed \
+				and _flatten_surface():
 			_mark_input_handled()
 			return
 
@@ -236,13 +264,15 @@ func show_hint(bbcode_text: String, importance: int = 1, path: String = "", rout
 	toast.home_key = home_key
 	var home := _route_to_callable(home_key)
 	var scoot := Callable()
-	if home_key != "" and home_key != "cancel_confirm" \
+	var cancels_confirm := home_key == "cancel_confirm"
+	if home_key != "" and not cancels_confirm \
 			and overlay_manager != null and overlay_manager.has_method("scoot_toward"):
 		scoot = Callable(overlay_manager, "scoot_toward")
 	var home_name := _home_name_for(home_key)
 	# Notifications never carry menu copy. The tap opens the home; detail is
 	# ignored even if a caller still passes one.
-	toast.show_text(bbcode_text, importance, path, home, "", scoot, home_name)
+	var home_kind := ClickableText.Kind.ACTION if cancels_confirm else ClickableText.Kind.LINK
+	toast.show_text(bbcode_text, importance, path, home, "", scoot, home_name, home_kind)
 	_sync_toast_stack_mouse()
 	_raise_notification_column()
 
@@ -276,8 +306,30 @@ func _raise_notification_column() -> void:
 	var banner := layer.get_node_or_null("ActFilament")
 	if banner != null:
 		layer.move_child(banner, layer.get_child_count() - 1)
-	if _hint_toast_stack != null and _hint_toast_stack.get_parent() == layer:
-		layer.move_child(_hint_toast_stack, layer.get_child_count() - 1)
+	if _notification_column != null and _notification_column.get_parent() == layer:
+		layer.move_child(_notification_column, layer.get_child_count() - 1)
+
+
+func _bind_critical_supply(economy: FarmEconomy) -> void:
+	if economy != _warning_economy:
+		if is_instance_valid(_warning_economy):
+			_warning_economy.resource_changed.disconnect(_refresh_critical_supply)
+		_warning_economy = economy
+		if _warning_economy != null:
+			_warning_economy.resource_changed.connect(_refresh_critical_supply)
+	_refresh_critical_supply()
+
+
+func _refresh_critical_supply(_emoji: String = "", _amount: int = 0) -> void:
+	if _critical_supply_label == null:
+		return
+	var low := PackedStringArray()
+	if _farm_attached and is_instance_valid(_warning_economy):
+		for emoji in CampaignRuntime.resources():
+			if _warning_economy.get_resource(emoji) < CampaignRuntime.low_water(emoji):
+				low.append(emoji)
+	_critical_supply_label.text = "Critically low: " + "  ".join(low)
+	_critical_supply_label.get_parent().visible = not low.is_empty()
 
 
 ## Resolve a route id (a plain string — Core's PlayerEventLog must never hold
@@ -418,8 +470,31 @@ func _topmost_toast() -> HintToast:
 	return node if node is HintToast else null
 
 
+func _objective_banner():
+	var layer := get_node_or_null("OverlayLayer")
+	return layer.get_node_or_null("ActFilament") if layer != null else null
+
+
+## The gold banner's "[E] more about this": E (or a tap on the small line)
+## pauses and opens the detail; again closes it and plays on. Info only — it
+## never accepts or completes anything (only R accepts).
+func toggle_objective_more() -> void:
+	var banner = _objective_banner()
+	if banner == null:
+		return
+	if banner.is_expanded():
+		_set_global_paused(false)  # resuming collapses the card
+		banner.collapse_more()
+	elif banner.expand_more():
+		_set_global_paused(true)
+
+
 func _set_global_paused(value: bool) -> void:
 	# Set the global sim-pause flag. Idempotent. Read by Farm._physics_process.
+	if not value:
+		var banner = _objective_banner()
+		if banner != null:
+			banner.collapse_more()
 	if paused == value:
 		return
 	paused = value
@@ -518,6 +593,8 @@ func _pin_cursor_surface() -> void:
 ## Route a tapped/clicked action key (Q/E/R/F) to the same handler as the keyboard path.
 ## Connected to ActionPreviewRow.action_pressed for touch/mouse parity.
 func _route_action_key(action_key: String, shift: bool = false) -> void:
+	if action_key == "F" and not shift and _flatten_surface():
+		return
 	# Overlay first — mirrors the keyboard fallthrough order.
 	if overlay_stack and not overlay_stack.is_empty():
 		var top = overlay_stack.get_top()
@@ -546,6 +623,88 @@ func _cycle_frame_hat(delta: int) -> void:
 # =============================================================================
 # MENU MANAGEMENT (unified for all menus)
 # =============================================================================
+
+## F while a surface is open: close the topmost one (one level per press).
+## Returns false on the farm, where F keeps its normal verb.
+func _flatten_surface() -> bool:
+	if not _any_menu_open() or overlay_manager == null or _top_overlay_owns_f():
+		return false
+	overlay_manager.close_overlay()
+	return true
+
+
+## True when the top overlay binds F to a verb of its own (a non-empty,
+## non-"—" F label): price lock, confirm, play, back... Its verb wins.
+func _top_overlay_owns_f() -> bool:
+	var top = overlay_stack.get_top() if overlay_stack else null
+	if top == null or not top.has_method("get_action_labels"):
+		return false
+	var f := str(top.get_action_labels().get("F", "")).strip_edges()
+	return f != "" and f != "—"
+
+
+## Relabel the F chip: "🌾 Farm" when the next F lands on the farm, "Back"
+## while more surfaces sit between here and the farm.
+func _refresh_flatten_label() -> void:
+	_refresh_touch_back_button()
+	var apr = action_bar_manager.get_action_row() if action_bar_manager else null
+	if apr == null or not apr.has_method("set_flatten_mode"):
+		return
+	apr.set_flatten_mode(_flatten_mode())
+
+
+## Touch only: a persistent, finger-sized Back / "🌾 Farm" button that works even
+## when the top overlay owns F (#155). Hidden on the farm and with a keyboard.
+func _build_touch_back_button() -> void:
+	if not RuntimeEnv.is_touch():
+		return
+	touch_back_button = Button.new()
+	touch_back_button.name = "TouchBackButton"
+	touch_back_button.focus_mode = Control.FOCUS_NONE
+	touch_back_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	touch_back_button.z_index = 100
+	touch_back_button.custom_minimum_size = Vector2(160, 64)
+	touch_back_button.add_theme_font_size_override("font_size", 24)
+	touch_back_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	touch_back_button.offset_left = 12
+	touch_back_button.offset_top = 12
+	touch_back_button.offset_right = 172
+	touch_back_button.offset_bottom = 76
+	touch_back_button.pressed.connect(_on_touch_back_pressed)
+	touch_back_button.visible = false
+	add_child(touch_back_button)
+
+
+## One level per tap, through the same close path as F flatten.
+func _on_touch_back_pressed() -> void:
+	if _any_menu_open() and overlay_manager != null:
+		overlay_manager.close_overlay()
+
+
+func _refresh_touch_back_button() -> void:
+	if touch_back_button == null:
+		return
+	var mode := _touch_back_mode()
+	touch_back_button.visible = mode != 0
+	touch_back_button.text = "🌾 Farm" if mode == 1 else "↩ Back"
+
+
+## 0 = F is not flattening (farm on top, or the overlay owns F); 1 = one open
+## surface (F returns to the farm); 2 = nested surfaces (F steps back).
+## FarmView is overlay_stack index 0, so open surfaces = size() - 1.
+func _flatten_mode() -> int:
+	if _top_overlay_owns_f():
+		return 0
+	return _touch_back_mode()
+
+
+## Like _flatten_mode() but ignores overlay F verbs: the touch button always
+## closes one level. 0 = farm on top, 1 = last surface, 2 = nested.
+func _touch_back_mode() -> int:
+	if not _any_menu_open():
+		return 0
+	return 1 if overlay_stack.size() - 1 == 1 else 2
+
 
 func _any_menu_open() -> bool:
 	# Check if any menu (shell or farm) is currently open.
@@ -719,6 +878,10 @@ func _ready() -> void:
 	# gone — the sweep runner burned ~25 presses on physics gates that
 	# couldn't tick. When the last overlay closes onto a paused field, say
 	# so once (the pause-time hint expired minutes ago).
+	overlay_stack.stack_changed.connect(_refresh_flatten_label)
+	overlay_stack.overlay_pushed.connect(func(ov):
+		if ov and ov.has_signal("action_labels_changed"):
+			ov.action_labels_changed.connect(_refresh_flatten_label))
 	overlay_stack.overlay_popped.connect(func(_ov):
 		if paused and overlay_stack.is_empty():
 			show_hint("⏸ time paused — F plays on", 2))
@@ -779,6 +942,7 @@ func _ready() -> void:
 	# emits biome_confirmed and FarmView routes it to the same confirm+repoint
 	# tail as keyboard TYUIOP — the biome tab bar died 2026-08-24.)
 	_verbose.info("ui", "✅", "Action bars created")
+	_build_touch_back_button()
 	# ═══════════════════════════════════════════════════════════════
 
 	# Create overlay manager and add to overlay layer
@@ -841,28 +1005,45 @@ func _ready() -> void:
 	_hint_toast_stack.alignment = BoxContainer.ALIGNMENT_END
 	_hint_toast_stack.add_theme_constant_override("separation", 6)
 	_hint_toast_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint_toast_stack.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_hint_toast_stack.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_hint_toast_stack.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_notification_column = VBoxContainer.new()
+	_notification_column.name = "NotificationColumn"
+	_notification_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notification_column.add_theme_constant_override("separation", 6)
+	_notification_column.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_notification_column.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_notification_column.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	# Mirrors RuntimeMount's ActFilament placement exactly (same formula, two
 	# call sites — RuntimeMount doesn't exist yet when PlayerShell._ready
 	# runs, so this can't just read the banner's rect) so the stack's bottom
 	# edge lands just above the banner's top edge, not overlapping it.
 	var toast_bottom_reserved: float = 2.0 * layout_manager.get_action_row_height() + 16.0 \
 		if layout_manager and layout_manager.has_method("get_action_row_height") else 158.0
-	var act_filament_top: float = -toast_bottom_reserved - ActFilament.BANNER_HEIGHT
+	var act_filament_top: float = -toast_bottom_reserved - ActFilament.BANNER_HEIGHT - ActFilament.HINT_EXTRA
 	# Right-aligned to the same 20px margin the banner uses, and the same width
 	# — the banner IS a toast now (UIStyleFactory.create_toast_style), so the
 	# column reads as one stack of cards rather than two shapes side by side.
-	_hint_toast_stack.offset_right = -20
-	_hint_toast_stack.offset_left = -20 - ActFilament.BANNER_WIDTH
-	_hint_toast_stack.offset_bottom = act_filament_top - 16.0
+	_notification_column.offset_right = -20
+	_notification_column.offset_left = -20 - ActFilament.BANNER_WIDTH
+	_notification_column.offset_bottom = act_filament_top - 16.0
 	# Absolute z: OverlayLayer is 30, QERF chips sit at global 60, menus at
 	# ~41–48. Relative z=100 used to DRAW on top and still LOSE the pick to
 	# a later full-rect overlay. Global 140 + last-child raise is both.
-	_hint_toast_stack.z_as_relative = false
-	_hint_toast_stack.z_index = 140
-	overlay_layer.add_child(_hint_toast_stack)
+	_notification_column.z_as_relative = false
+	_notification_column.z_index = 140
+	overlay_layer.add_child(_notification_column)
+	_notification_column.add_child(_hint_toast_stack)
+
+	var warning := PanelContainer.new()
+	warning.name = "CriticalSupplyWarning"
+	warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	warning.add_theme_stylebox_override("panel", UIStyleFactory.create_toast_style(Color("#ff9966")))
+	warning.hide()
+	_critical_supply_label = Label.new()
+	_critical_supply_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_critical_supply_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_critical_supply_label.add_theme_font_size_override("font_size", 13)
+	warning.add_child(_critical_supply_label)
+	_notification_column.add_child(warning)
 	_hint_toast_stack.child_entered_tree.connect(func(_n): _sync_toast_stack_mouse())
 	_hint_toast_stack.child_exiting_tree.connect(func(_n): call_deferred("_sync_toast_stack_mouse"))
 	_raise_notification_column()
@@ -909,6 +1090,7 @@ func set_farm_attached(attached: bool) -> void:
 	# Shell overlays (escape_menu, controls_overlay) stay independent — they're
 	# children of overlay_manager and toggled by their own keys.
 	_farm_attached = attached
+	_refresh_critical_supply()
 
 	if farm_ui_container:
 		farm_ui_container.visible = attached
@@ -1018,6 +1200,7 @@ func clear_farm_ui() -> void:
 	if current_farm_ui and is_instance_valid(current_farm_ui):
 		current_farm_ui.queue_free()
 	current_farm_ui = null
+	_bind_critical_supply(null)
 	instrument_input = null
 	farm = null
 	if farm_ui_container:
@@ -1112,6 +1295,8 @@ func connect_to_quantum_input() -> void:
 
 	# Initial paint for the instrument's starting layer (signal only fires on change).
 	_paint_cursor_layer(local_instrument_input.cursor_layer)
+
+	_bind_critical_supply(farm_ui.farm.economy if farm_ui.farm else null)
 
 	# Connect quest_manager to economy (CRITICAL for quest completion!)
 	if quest_manager and farm_ui.farm and farm_ui.farm.economy:

@@ -46,7 +46,7 @@
   }
  },
  "resources": {
-  "_doc": "Every resource a story step spends, and where it comes from. `plots`: biomes whose registers carry it (gather). `trades`: table-priced contracts on that biome's board (they never requote and can't be locked; the board shows one only while the player is short, see Visibility below) — the market is how south poles are earned. A trade in the Village whose `give` a broke player can always raise is the RESCUE: an empty wallet is never a dead end. `low_water`: the objective banner switches to this resource's supply walk before a spend would take the wallet below it. Two more routes exist and stay legitimate strategy: ordinary market contracts (issuer rewards), and descending the fractal atlas (] key) into an INCORPORATED word's child world, whose registers carry that word's resources. The validator does not count those two, so a campaign that passes is playable without them. The three staples of the economy loop — 👥 (strike), 🍞 (explore), 🧺 (gather) — each have a rescue trade priced in 🐇, the forest's commonest harvest, so a player with only forest produce can buy back into the loop; the board sorts staples first. Paying (owner ruling 2026-10-29): 👥 and 🍞 are bought with 🌾, 🧺 with 👥; every other resource with 🍞 only. Visibility (QuestBoard._rescue_open): a staple's rescue stands only while it is critical (2 or fewer held); 🌱 🔥 🔨 🪓 🌊 🦅 🪔 stand only while a live quest asks for them.",
+  "_doc": "Every resource a story step spends, and where it comes from. `plots`: biomes whose registers carry it (gather). `trades`: table-priced contracts on that biome's board (they never requote and can't be locked; the board shows one only while the player is short, see Visibility below) — the market is how south poles are earned. A trade in the Village whose `give` a broke player can always raise is the RESCUE: an empty wallet is never a dead end. `low_water`: the objective banner switches to this resource's supply walk before a spend would take the wallet below it. Two more routes exist and stay legitimate strategy: ordinary market contracts (issuer rewards), and descending the fractal atlas (] key) into an INCORPORATED word's child world, whose registers carry that word's resources. The validator does not count those two, so a campaign that passes is playable without them. The three staples of the economy loop — 👥 (strike), 🍞 (explore), 🧺 (gather) — each have a rescue trade priced in 🐇, the forest's commonest harvest, so a player with only forest produce can buy back into the loop; the board sorts staples first. Paying (owner ruling 2026-10-29): 👥 and 🍞 are bought with 🌾, 🧺 with 👥; every other resource with 🍞 only. Visibility (QuestBoard._rescue_open): a staple's rescue stands only while it is critical (2 or fewer held); 🌱 🔥 🔨 🪓 🌊 🪔 stand only while a live quest asks for them. 📜 (the Captain's chart commission, Carrion Throne paperwork) stands while fewer than its low-water mark are held, from the first day: it has no home register, so the Market must sell it before Captain is taught (docs/design/CAPTAIN_LEDGER_BAILIFFS.md).",
   "👥": {
    "low_water": 3,
    "spent_by": "strike",
@@ -115,20 +115,20 @@
     }
    ]
   },
-  "🦅": {
-   "low_water": 21,
+  "📜": {
+   "low_water": 5,
    "spent_by": "chart",
    "plots": [
-    "StarterForest"
+    "BloodLedger"
    ],
    "trades": [
     {
      "biome": "Village",
-     "faction": "Millwright's Union",
+     "faction": "Carrion Throne",
      "give": {
-      "🍞": 10
+      "🍞": 13
      },
-     "get": 7
+     "get": 5
     }
    ]
   },
@@ -212,14 +212,22 @@
   }
  },
  "chart_cost": {
-  "🦅": 21,
-  "_doc": "Captain [7] Chart: the deliberate, non-random way to reach a story biome while its door beat is open. Same price as a random Add Biome pull."
+  "📜": 5,
+  "_doc": "Captain [7] Chart: the deliberate, non-random way to reach a story biome while its door beat is open. Same price as a random Add Biome pull (action_costs.discover_biome). Paid in 📜: the Carrion Throne's paperwork commissions the Captain; 🦅 stays the Throne's emblem. One Village 📜 trade (🍞×13 → 📜×5) is one commission."
  },
  "menu_steps": {
   "quests": 1
  },
  "legacy_unlocks": {
   "_doc": "Old saves fired these before the reorders; a hat or menu never disappears on load.",
+  "hats": {
+   "druid": [
+    "loom_opens"
+   ],
+   "icon": [
+    "first_breath"
+   ]
+  },
   "menus": {
    "atlas": [
     "first_breath"
@@ -274,7 +282,7 @@
          "faction": "Millwright's Union",
          "biome": "TheDemos",
          "body": "The Millwright's Union is buying wheat. Accept here, take one of their contracts from the Market, deliver it on Commitments, then claim the lesson on Charge. Kept contracts are how a small country eats — and how factions learn your name.",
-         "tutorial_hint": "Take a Millwright contract on the Market, deliver it, claim on Charge.",
+         "tutorial_hint": "Attend to your Charge [U]. Then Market: keep a Millwright contract.",
          "math_note": "Signed lesson (not auto-accepted, not auto-claimed): Accept on the Arc puts it on Charge. contracts_kept_gte counts market contracts kept for the faction; one Millwright 🌾 contract is guaranteed on the board while the lesson is open (lesson_offer: a standing deal on the lesson's own board, 🌾×2 for 🍞×3, held from Accept until the lesson closes). Claim on Charge.",
          "signed": true,
          "lesson_offer": {
@@ -300,9 +308,10 @@
          "tutorial_teaches": "wayfinding",
          "faction": "Hearth Keepers",
          "biome": "StarterForest",
-         "body": "The Demos is one country on a wider island. Past the hedge, the Starter Forest keeps older words in fog. Go and stand under its canopy, then open the whole field: mass-explore every bubble.",
-         "tutorial_hint": "Go to the Starter Forest and explore every bubble.",
-         "math_note": "Two structural predicates (smooth_and): active_biome_is scores 1.0 the instant StarterForest is the biome under your feet, and biome_explored scores 1.0 once every plot of the forest is out of the fog. This is the mass-explore lesson; the next step superposes ONE explored qubit. The objective banner's travel line names the orb and its key while you are elsewhere and drops the moment you arrive.",
+         "body": "The Demos is one country on a wider island. Past the hedge, the Starter Forest keeps older words in fog. Go and stand under its canopy. Explore every bubble by hand: tap one to select it, tap again to open it (F does the same; R strikes, Q gathers). Then drag the empty dark to turn the graph and see it from every side. Last, hold Shift and tap bubbles to select many, then Shift+R strikes them all (the whole forest goes dark again) and Shift+Q gathers what they banked. Then to the Charge, claim it, and take the Arc (Y).",
+         "tutorial_hint": "Explore every bubble in the Starter Forest, one by one.",
+         "redarken_biome": "StarterForest",
+         "math_note": "Five structural predicates (smooth_and), met in order of play. active_biome_is scores 1.0 the instant StarterForest is under your feet; biome_explored scores 1.0 once every plot of the forest is out of the fog (single explores: tap to select, tap again, or F). The 'orbit' gate is recorded by the first meaningful click-drag on the 3D graph (QuantumField3D) — or, after QuestManager.ORBIT_GRACE_SEC with the field explored, by the lesson itself, so a keyboard-only player is never stuck. The .batch_strike. gate is recorded by one Mass Strike (Shift+R over two or more marked plots) and fogs the forest (redarken_biome; cosmetic reveal state only); the .batch_gather. gate is recorded by one Mass Gather (Shift+Q) after it. Mass Explore (Shift+F) is not taught here. biome_explored may therefore end false at completion. Step ids and indices are unchanged: this stays the one wayfinding step.",
          "state_predicates": [
           {
            "type": "active_biome_is",
@@ -311,8 +320,27 @@
           {
            "type": "biome_explored",
            "biome": "StarterForest"
+          },
+          {
+           "type": "gate_sequence_contains",
+           "gate": "orbit",
+           "count": 1
+          },
+          {
+           "type": "gate_sequence_contains",
+           "gate": "batch_strike",
+           "count": 1
+          },
+          {
+           "type": "gate_sequence_contains",
+           "gate": "batch_gather",
+           "count": 1
           }
          ],
+         "unlock_flags": [
+          "druid_opens"
+         ],
+         "_unlock_note": "Completing this step fires druid_opens, which shows the Druid hat: the superposition lesson (next) is the first thing that needs it.",
          "display_name": "Past the Hedge"
         },
         {
@@ -321,8 +349,8 @@
          "tutorial_teaches": "superposition",
          "faction": "Hearth Keepers",
          "biome": "StarterForest",
-         "body": "A qubit need not pick a side. Pick one of the bubbles you opened and superpose it with the Druid: spread it across both poles, and it shimmers between states.",
-         "tutorial_hint": "Pick one explored plot and superpose it with the Druid.",
+         "body": "A qubit need not pick a side. Attend a qubit with the Ace's Explore verb so you can see its poles. Then wear the Druid hat and superpose that qubit to spread it across both poles.",
+         "tutorial_hint": "Explore a qubit first, then wear the Druid hat and superpose it.",
          "math_note": "Fires the instant the gate ledger records 1 hadamard (a single Druid E) — a structural count, not a soft gate. The forest's resting coherence used to auto-claim this step on arrival, skipping the lesson and handing the Operator hat before the player had superposed.",
          "state_predicates": [
           {
@@ -364,7 +392,7 @@
          "tutorial_teaches": "reap_season",
          "faction": "Hearth Keepers",
          "biome": "TheDemos",
-         "body": "Explore, strike, gather — three verbs. The fourth turns time itself: reap the season. Every plot the country holds collapses and pays at once, the quantum state is spent, and the round ends. It costs the 🍼 the loom left you. Every country ahead runs on these four verbs.",
+         "body": "Explore, strike, gather — three verbs. The fourth turns time itself: reap the season. This is the end of the season. Everything that's explored pays out on its whole state, so the more you explore, the more you reap — one of the best ways to earn 🦅 eagles, which you will need later. This first time, explore every bubble before you reap. Anything you have struck but not gathered is gathered for you. It costs the 🍼 the loom left you. Every country ahead runs on these four verbs.",
          "tutorial_hint": "Reap the season — the whole country pays at once.",
          "math_note": "Fires on 1 recorded reap gate — a structural count over the durable gate ledger (survives save/load; a refused reap does not count). Reap only has material when explored plots are still in play (a gathered plot left the season). Reap costs follow the sequence 1,1,2,3,5,8,…🍼; the entanglement step's claim paid your first.",
          "state_predicates": [
@@ -431,6 +459,28 @@
          },
          "fired_by": "tutorial",
          "_note": "Empty on purpose: flags with no predicates never auto-fire (QuestManager._evaluate_story_flags). This beat is fired exclusively by the Act-0 superposition step's unlock_flags handoff — the tutorial hands the spine forward so the Operator hat exists before the entanglement step needs it (Break #2)."
+        },
+        {
+         "id": "druid_opens",
+         "display_name": "The Druid Answers",
+         "beat": "You crossed the hedge and opened the whole forest. A qubit there need not pick a side: the Druid spreads it across both poles.",
+         "requires": [],
+         "objective": [],
+         "on_open": {
+          "standing": {
+           "Hearth Keepers": {
+            "trust": 0.02
+           }
+          },
+          "unlock": {
+           "hats": [
+            "druid"
+           ],
+           "menus": []
+          }
+         },
+         "fired_by": "tutorial",
+         "_note": "Empty on purpose: fired exclusively by the wayfinding step's unlock_flags handoff, so the Druid hat exists before the superposition step needs it."
         }
        ]
       }
@@ -501,7 +551,8 @@
           },
           "unlock": {
            "hats": [
-            "merchant"
+            "merchant",
+            "icon"
            ],
            "menus": [
             "inspector",
@@ -520,7 +571,7 @@
         {
          "id": "first_breath",
          "display_name": "First Breath",
-         "beat": "The forest keeps more than fog. Take the eagle and the rabbit for a walk: track their qubit, let the Hamiltonian carry it around its sphere, and when it comes back to where it began, keep the shape of the walk. Every word you hold so far was taught to you. This one you will take from the land itself, and no faction owns it. 🦅 and 🐇 are the hunter and the hunted, the two ends of everything you will strike and gather.",
+         "beat": "The forest keeps more than fog. Take the eagle and the rabbit for a walk: track their qubit, let the Hamiltonian carry it around its sphere, and when it comes back to where it began, keep the shape of the walk. Every word you hold so far was taught to you. This one you will take from the land itself, and no faction owns it. 🦅 and 🐇 are the hunter and the hunted, the two ends of everything you will strike and gather. A word you take is yours in every land: each plot that carries it will glow, and a strike on a glowing plot pays ×6. A plot that only shares one of your emojis wears a faint highlight and pays ×2.",
          "requires": [
           "village_stirs"
          ],
@@ -538,37 +589,93 @@
           }
          ],
          "offer": {
-          "body": "First Breath — track one loop, and keep what it traced.",
+          "body": "First Breath — track one loop, and keep what it traced. A word you keep glows on every plot that carries it, in every land, and strikes there pay ×6. A shared emoji, faintly lit, pays ×2.",
           "hint": "Icon [5]: [F] tracks the 🦅/🐇 plot; wait ~90s; [R] Incorporate.",
           "math_note": "Count gate on StarterForest berry_consumed_count ≥ 1 — fires exactly at the first incorporation (the ritual consumes the berry). The old signature_growth gate moved off this beat when teachings began growing the signature in act 1; berries are the only witness that the word came from the land."
          },
-         "done": "You did something. A qubit you tracked came back to where it started, and you incorporated the shape of its walk — the signed solid angle the loop enclosed. And notice what did NOT happen: nothing leaked, nothing faded, nothing was forgotten. The enclave holds. Here, only measurement leaves a scar — and the scar is yours."
+         "done": "You did something. A qubit you tracked came back to where it started, and you incorporated the shape of its walk — the signed solid angle the loop enclosed. And notice what did NOT happen: nothing leaked, nothing faded, nothing was forgotten. The enclave holds. Here, only measurement leaves a scar — and the scar is yours. Look at the field: every plot carrying the word you kept now glows, here and in every land you reach. That glow is your own vocabulary, seen in the ground."
         },
         {
          "id": "spiral_breaks",
          "display_name": "The Spiral Breaks",
-         "beat": "Contracts fed you; teachings armed you. There is a third economy, and it is nobody's to grant. Take a second word from the land, then strike a plot whose word you have incorporated and read the receipt twice.",
+         "beat": "Contracts fed you; teachings armed you. There is a third economy, and it is nobody's to grant. The word you just took glows wherever it stands: strike one of those plots and read the receipt twice. Then take a second word from the land.",
          "requires": [
           "first_breath"
          ],
          "objective": [
           {
+           "type": "gate_sequence_contains",
+           "gate": "strike_known",
+           "count": 1,
+           "lead": true
+          },
+          {
            "type": "berry_consumed_count_gte",
            "biome": "StarterForest",
            "value": "$berry.spiral"
-          },
-          {
-           "type": "gate_sequence_contains",
-           "gate": "strike_known",
-           "count": 1
           }
          ],
          "offer": {
-          "body": "The Spiral Breaks — take a second word from the land, then strike a plot whose word you know.",
-          "hint": "Icon [5]: track a fresh plot, ripen, [R]. Then Ace [8]: strike a plot whose word you know — it pays up to ×4.",
-          "math_note": "Count gate on StarterForest berry_consumed_count ≥ 2 AND one strike_known gate: a measure on a register whose axis is in farm.incorporated_icons (ProbeActions.action_measure → QuantumInstrument records strike_known). The ×4 is (bloch_r + 1)² on an incorporated axis."
+          "body": "The Spiral Breaks — strike a glowing plot, the word you just learned, then take a second word from the land.",
+          "hint": "Esc, [T] to the Demos, Ace [8], [R]: strike a glowing word. It pays ×6. Then Icon [5]: track a fresh plot, ripen, [R].",
+          "math_note": "One strike_known gate AND StarterForest berry_consumed_count ≥ 2. strike_known is a measure on a register whose axis is in the player's vocabulary (ProbeActions.word_known — the same check that lights the known-word glow; ProbeActions.action_measure → QuantumInstrument records strike_known). The strike objective is the lead: the Guide walks it first, to the newest incorporated word on the biome (Guide.known_word_col). The payout is the vocabulary tier (ProbeActions.vocabulary_tier): ×6 for a known word (×2 shared emoji × ×3 icon), ×2 for a shared emoji, ×1 otherwise; the vocabulary is the Demos' own axes plus the incorporated ledger."
          },
-         "done": "Because you KNOW it — because you walked its loop and kept the shape — every harvest of that word pays more than the strike cost. Up to four times more. The spiral of spending to look breaks here. Incorporated words pay; taught words plant."
+         "done": "Because you KNOW it — because you walked its loop and kept the shape — every harvest of that word pays more than the strike cost. Six times more. The spiral of spending to look breaks here. Incorporated words pay; taught words plant."
+        },
+        {
+         "id": "milk_runs_out",
+         "display_name": "The Milk Runs Out",
+         "beat": "The season would not turn. Reaping costs 🍼, and the loom's gift is spent. The Demos has no milk of its own, and no Village stall sells it.",
+         "requires": [
+          "first_harvest"
+         ],
+         "objective": [
+          {
+           "type": "gate_sequence_contains",
+           "gate": "milk_short",
+           "count": 1
+          }
+         ],
+         "_note": "#93 part 1. A milestone: completes on the first reap refused for 🍼 after the first-season reap. The schema has no resource-shortage predicate, so QuantumInstrument.action_reap records the durable 'milk_short' gate count on that refusal (the name must not contain 'reap': gate patterns match by substring)."
+        },
+        {
+         "id": "find_the_milk",
+         "display_name": "Find the Milk",
+         "beat": "🍼 is a word of the deep web, held by the Reality Midwives and grazed in the Pastoral Commons, far past the lands you can chart from here. Nothing in the Demos makes it. Someone has to go and find it.",
+         "requires": [
+          "milk_runs_out",
+          "first_breath"
+         ],
+         "objective": [
+          {
+           "type": "icon_incorporated",
+           "north": "🍼",
+           "south": "✨"
+          }
+         ],
+         "offer": {
+          "body": "Find the Milk — 🍼 lives with the Reality Midwives and in the Pastoral Commons. Go find it, then trade for it or incorporate the word, Birth (🍼/✨).",
+          "hint": "Go find 🍼: Reality Midwives, Pastoral Commons. Trade or learn it. Neither land can be charted from the Demos yet, so this charge stays open until it can.",
+          "faction": "Hearth Keepers",
+          "math_note": "Opens once The Milk Runs Out (a reap refused for 🍼) and Incorporate is taught. Completes when Birth (🍼/✨) is on the incorporation ledger. A trade buys a season's 🍼 but does not close it."
+         },
+         "_note": "#93 part 1. TODO(#94-#97): PastoralCommons and Reality Midwives are not loaded in the Demos, so the objective cannot be met yet and the charge stays open on purpose (no dead end, no crash). Load those worlds, and add the 🍼 trade, in the follow-up issues. Requires first_breath as well: the validator refuses an icon_incorporated objective before Incorporate is taught."
+        },
+        {
+         "id": "milk_at_home",
+         "display_name": "Milk at Home",
+         "beat": "Birth is your word now. A word you know is a word you can plant. Plant it at home, in the Forest or the Village, and the season will never wait on 🍼 again.",
+         "requires": [
+          "find_the_milk"
+         ],
+         "objective": [
+          {
+           "type": "home_biome_has_emoji",
+           "emoji": "🍼"
+          }
+         ],
+         "win": true,
+         "_note": "#123 milk endgame part 2, the demo's official end. A milestone: fires when an icon carrying 🍼 is planted in one of the player faction's home biomes (factions.json governing_biome_slots: StarterForest, Village), read live from the registers by StapleRescue.home_biome_with. `win` spawns the EndingOverlay in its demo-won form (RuntimeMount). From then on StapleRescue.draw_home_milk covers each reap's 🍼 from the home biome. Waits on find_the_milk's charge (Birth 🍼/✨ incorporated), so it stays dark until #94-#97 load the milk worlds."
         }
        ]
       },
@@ -579,7 +686,7 @@
         {
          "id": "new_voices",
          "display_name": "New Voices",
-         "beat": "Every word taught to you wants ground. The village listens for new voices: put a word you know into an empty plot — if one already stands there, the village heard it land. A planted word is a new qubit, and a new qubit is new law: the Hamiltonian you farm is the one you author. Every act ahead asks for more words than the enclave seeded you — your signature is your reach.",
+         "beat": "Every word taught to you wants ground. Give a word you know a seat in a biome whose signature lacks it. A planted word is a new qubit, and a new qubit is new law: the Hamiltonian you farm is the one you author. Every act ahead asks for more words than the enclave seeded you — your signature is your reach.",
          "requires": [
           "first_breath"
          ],
@@ -591,10 +698,10 @@
           }
          ],
          "offer": {
-          "body": "Plant a New Voice — put a word you know into the ground and hear the biome change key.",
+          "body": "Plant a New Voice — seat a known word where it has yet to grow and hear the biome change key.",
           "hint": "Need 🌱×5 from the Forest. Then Icon [5], empty plot, [R] plants.",
           "faction": "Millwright's Union",
-          "math_note": "Structural count over the durable gate ledger: 1.0 the instant one plant lands (clamped hits/count, same law as the tutorial's strike and reap gates). The ledger is saved with the run — a load does not forget it, and a refused plant never counts."
+          "math_note": "Complete after a successful plant recorded in the durable ledger, or when every loaded biome already holds every word you know. A refused plant never counts."
          }
         }
        ]
@@ -628,7 +735,7 @@
          ],
          "offer": {
           "body": "Find the Woodlot — follow the discovery compass upstream until timber country turns under your feet.",
-          "hint": "Need 🦅×21 from the Forest. Then Captain [7], [R] Chart Woodlot.",
+          "hint": "Need 📜×5 (Village board). Then Captain [7], [R] Chart Woodlot.",
           "faction": "Millwright's Union",
           "math_note": "Structural predicate: fires the instant the Woodlot biome is loaded and has a live QuantumComputer (1.0), no soft gate."
          },
@@ -806,7 +913,7 @@
          ],
          "offer": {
           "body": "Find the Spring — follow the discovery compass upstream to the cold water.",
-          "hint": "Need 🦅×21 from the Forest. Then Captain [7], [R] Chart the Spring.",
+          "hint": "Need 📜×5 (Village board). Then Captain [7], [R] Chart the Spring.",
           "faction": "Hearth Keepers",
           "math_note": "Structural predicate: fires the instant the FreshwaterSpring biome is loaded and has a live QuantumComputer (1.0), no soft gate."
          },
@@ -1649,7 +1756,7 @@
          ],
          "offer": {
           "body": "Read the Ledger's Monolith — find the Blood Ledger and take two of its words.",
-          "hint": "Need 🦅×21. Captain [7], [R] Chart the Ledger. Then Icon [5]: track and incorporate two Ledger loops (any Ledger plot counts).",
+          "hint": "Need 📜×5 (Village board). Captain [7], [R] Chart the Ledger. Then Icon [5]: track and incorporate two Ledger loops (any Ledger plot counts).",
           "faction": "Carrion Throne",
           "type": "DELIVER",
           "teaches": [
@@ -1799,7 +1906,7 @@
          ],
          "offer": {
           "body": "Find Lanternfall — follow the discovery compass to the coast where five lights stand in a row.",
-          "hint": "Need 🦅×21 from Forest. Then Captain [7], [R] Chart Lanternfall.",
+          "hint": "Need 📜×5 (Village board). Then Captain [7], [R] Chart Lanternfall.",
           "faction": "Lamplighters"
          },
          "chart": "Lanternfall",
@@ -1886,7 +1993,9 @@
            "type": "gate_sequence_contains",
            "gate": "inject_icon",
            "count": 1,
-           "biome": "Lanternfall"
+           "biome": "Lanternfall",
+           "north": "🌉",
+           "south": "🪔"
           }
          ],
          "offer": {
@@ -1966,7 +2075,7 @@
          ],
          "offer": {
           "body": "Bring Light In — carry something coherent into the gilded rot: superpose a qubit there and hold its coherence.",
-          "hint": "Need 🦅×21. Captain [7], [R] Chart the Gilded Rot. Then Druid [0]: rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson."
+          "hint": "Need 📜×5 (Village board). Captain [7], [R] Chart the Gilded Rot. Then Druid [0]: rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson."
          },
          "chart": "GildedRot",
          "on_open": {
@@ -2038,7 +2147,7 @@
          ],
          "offer": {
           "body": "Keep the Horn — the Lamplighters' horn is dying into the open air. Watch it alive: measure it over and over, and keep 📯 burning.",
-          "hint": "Need 🦅×21. Captain [7], [R] Chart the Zeno Latch. Then Ace [8]: strike 📯 again and again — stop watching and the drain wins. Six glances is a start; a vigil is better."
+          "hint": "Need 📜×5 (Village board). Captain [7], [R] Chart the Zeno Latch. Then Ace [8]: strike 📯 again and again — stop watching and the drain wins. Six glances is a start; a vigil is better."
          },
          "chart": "ZenoLatch",
          "on_open": {
@@ -2699,7 +2808,17 @@
  ],
  "guide": {
   "_doc": "How each kind of objective is DONE, as data. Core/Campaign/Guide.gd turns the live beat plus the game and UI state into the next press; the banner, spotlight and guide toasts all read it. Keys are spelled only in `keymap`. Each `walks` entry is the ordered steps for one objective predicate type; a step is done when its check holds, and the first step not done is the one shown. Docs: docs/design/GUIDANCE_FROM_THE_SPEC.md.",
-  "fade_after_s": [15, 30, 45, 60, 90, 120, 180, 240, 300],
+  "fade_after_s": [
+   15,
+   30,
+   45,
+   60,
+   90,
+   120,
+   180,
+   240,
+   300
+  ],
   "_fade_note": "GuideFade: seconds without progress before the banner speaks, indexed by the share of story flags fired (first entry at the start, last at the end). The tutorial always speaks; headless seats default to always (SW_GUIDE_MODE=fade|always|off overrides).",
   "keymap": {
    "hats": {
@@ -2850,6 +2969,9 @@
    "atom_in_biome": [
     "plant_atom"
    ],
+   "home_biome_has_emoji": [
+    "plant_atom"
+   ],
    "biome_state_gte": [
     "plant_atom",
     "steer"
@@ -2873,14 +2995,19 @@
     "strike:TheDemos"
    ],
    "lesson:contracts": [
+    "attend_charge",
     "deliver_to"
    ],
    "lesson:wayfinding": [
     "go:StarterForest",
-    "survey"
+    "explore_each",
+    "orbit",
+    "mass_strike",
+    "mass_gather"
    ],
    "lesson:superposition": [
     "go:StarterForest",
+    "reveal",
     "hat:druid",
     "plot_verb:E"
    ],

@@ -46,10 +46,14 @@ def test_beats_with_an_objective_are_not_claimed_on_accept():
 
 def test_forest_lessons_survey_the_field_first():
     walks = json.loads(src("Core/Campaign/campaign.json"))["guide"]["walks"]
-    # Mass-explore is its own lesson (wayfinding); superposing one explored
-    # qubit does not survey, and the pair gate still opens the field first.
-    assert "survey" in walks["lesson:wayfinding"]
-    assert "survey" not in walks["lesson:superposition"]
+    # Wayfinding teaches mass strike/gather (not Shift+F); superposing one
+    # explored qubit does not survey, and the pair gate still opens the field first.
+    assert "mass_strike" in walks["lesson:wayfinding"]
+    assert "mass_gather" in walks["lesson:wayfinding"]
+    assert "survey" not in walks["lesson:wayfinding"]
+    w = walks["lesson:superposition"]
+    assert "survey" not in w
+    assert w.index("go:StarterForest") < w.index("reveal") < w.index("hat:druid") < w.index("plot_verb:E")
     w = walks["lesson:entanglement"]
     assert w.index("survey") < next(i for i, s in enumerate(w) if s.startswith("hat:"))
     guide = src("Core/Campaign/Guide.gd")
@@ -75,7 +79,36 @@ def test_reap_is_ctrl_shift_f_and_shift_f_is_mass_explore():
     assert '"ctrl+shift+F"' in src("Core/Campaign/Guide.gd")
 
 
+def test_reap_is_blocked_while_a_market_commitment_is_open():
+    qi = src("Core/Instrumentation/QuantumInstrument.gd")
+    body = qi.split("func action_reap()")[1].split("\nfunc ")[0]
+    # The gate sits before the reap is dispatched, so key and season button share it.
+    assert body.index("_open_market_commitments()") < body.index("ProbeActions.action_reap")
+    assert '"commitments_outstanding"' in body and "Commitments" in body
+    # It reads market holds only: Charge lessons never block.
+    helper = qi.split("func _open_market_commitments()")[1].split("\nfunc ")[0]
+    assert "commitment_quests()" in helper and "charge_quests" not in helper
+    qm = src("Core/Quests/QuestManager.gd")
+    assert "func is_market_hold(q: Dictionary) -> bool:\n\treturn not is_charge_hold(q)" in qm
+
+
 def test_free_probe_never_gathers_the_plots_the_step_needs():
     guide = src("Core/Campaign/Guide.gd")
     ft = guide.split("static func _free_terminal(")[1].split("\nstatic func ")[0]
     assert "protect.has(tcol)" in ft
+
+
+def test_campaign_planting_uses_live_biome_signatures():
+    import shutil
+    import subprocess
+
+    import pytest
+
+    if shutil.which("godot") is None:
+        pytest.skip("godot not available on PATH")
+    result = subprocess.run(
+        ["godot", "--headless", "--script", "tests/quest_planting_smoke.gd"],
+        cwd=ROOT, capture_output=True, text=True, timeout=90,
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 0 and "0 failed" in output and "SCRIPT ERROR" not in output, output

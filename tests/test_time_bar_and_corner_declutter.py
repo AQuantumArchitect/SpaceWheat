@@ -24,7 +24,14 @@ left half-done, pinned here so they cannot come back:
      timebar" — which is also what removed a band from the top strip.
 """
 
-from conftest import read_source
+import json
+import os
+import shutil
+import subprocess
+
+import pytest
+
+from conftest import ROOT, read_source
 
 
 def test_time_bar_cannot_eat_a_click() -> None:
@@ -115,6 +122,37 @@ def test_the_transport_carries_pause_and_never_owns_the_bit() -> None:
     assert "pause_toggle_requested" in ctx and "toggle_paused" in ctx
 
 
+def test_clock_readout_follows_stride_pause_and_biome(tmp_path) -> None:
+    if shutil.which("godot") is None:
+        pytest.skip("godot not available on PATH")
+    env = dict(os.environ, APPDATA=str(tmp_path), XDG_DATA_HOME=str(tmp_path))
+    probe = subprocess.run(
+        ["godot", "--headless", "--script", "tests/time_bar_speed_probe.gd"],
+        cwd=ROOT, env=env, capture_output=True, text=True, timeout=90,
+    )
+    output = probe.stdout + probe.stderr
+    assert probe.returncode == 0, output
+    assert "SCRIPT ERROR" not in output and "Parse Error" not in output, output
+    samples = [
+        json.loads(line.removeprefix("TIME_BAR_SPEED "))
+        for line in probe.stdout.splitlines()
+        if line.startswith("TIME_BAR_SPEED ")
+    ]
+    assert samples == [{
+        "initial": "x1",
+        "two_steps": "x4",
+        "at_32": "x32",
+        "above_32": "x64",
+        "frozen": "frozen",
+        "paused": "paused",
+        "switched_while_paused": "paused",
+        "village": "x1",
+        "back_to_initial": "frozen",
+        "readout_index": 2,
+        "ignores_pointer": True,
+    }]
+
+
 def test_objective_banner_and_toasts_share_one_corner_and_one_form() -> None:
     rm = read_source("Core/Boot/RuntimeMount.gd")
     act_filament_block = rm.split('act_filament.name = "ActFilament"', 1)[1] \
@@ -127,7 +165,7 @@ def test_objective_banner_and_toasts_share_one_corner_and_one_form() -> None:
 
     shell = read_source("UI/PlayerShell.gd")
     toast_block = shell.split('_hint_toast_stack.name = "HintToastStack"', 1)[1] \
-        .split("overlay_layer.add_child(_hint_toast_stack)", 1)[0]
+        .split("overlay_layer.add_child(_notification_column)", 1)[0]
     assert "PRESET_BOTTOM_RIGHT" in toast_block
     assert "PRESET_BOTTOM_LEFT" not in toast_block
     # The toasts stack directly on top of the banner, so they must be laid out
@@ -142,8 +180,10 @@ def test_objective_banner_and_toasts_share_one_corner_and_one_form() -> None:
     assert "_raise_notification_column" in shell
     assert "_sync_toast_stack_mouse" in shell
     toast = read_source("UI/Widgets/HintToast.gd")
-    assert "InputEventScreenTouch" in toast
-    assert "set_input_as_handled" in toast
+    assert "ClickableText.attach(" in toast
+    clickable = read_source("UI/Core/ClickableText.gd")
+    assert "ClickWire.is_press(event)" in clickable
+    assert "set_input_as_handled" in clickable
     banner = read_source("UI/Widgets/ActFilament.gd")
     apply_home = banner.split("func _apply_banner_home", 1)[1].split("\nfunc ", 1)[0]
     assert "mouse_filter = Control.MOUSE_FILTER_STOP" in apply_home

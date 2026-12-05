@@ -29,10 +29,6 @@ doc for full context.
 - **Hat-key toggles (number row) have no visual affordance** for which hat
   is currently worn — a deliberate, still-open design question, not a bug —
   `docs/history/2026-08-10_PLAYTEST_SWEEP.md`.
-- **Touch drag selection is unimplemented** (`UI/PlotGridDisplay.gd`) and the
-  neighborhood-graph overlay is reachable only via the literal `[` key with
-  no button-row slot. Mobile-port-only; not a desktop-blocking gap —
-  `docs/history/2026-07-29_SLOP_PATROL.md` knot #41.
 
 ## Performance
 
@@ -137,11 +133,10 @@ doc for full context.
   `docs/history/2026-07-29_SLOP_PATROL.md`, which already flagged this as a known
   portability gap.
 
-## Test suite baseline (2026-10-24)
+## Test suite baseline (2026-11-29)
 
-`tests/known_failures.txt` lists 77 tests that already failed before the guidance
-work landed. They test code that was never written (harvest balloons, discover
-confirm submenu), old wording, or Windows-only paths. CI runs them as non-strict
-xfail, so the suite is green only while nothing outside the list breaks. A listed
-test that starts passing shows as XPASS: delete its line. Do not add a line for a
-test that passed before.
+The Linux audit on Godot 4.6.2 with `SW_SKIP_LONG=1` left 73 entries in
+`tests/known_failures.txt`. Each entry records why the test still fails.
+CI runs these tests as non-strict xfails. Remove an entry when the test
+reports XPASS or pytest no longer collects it. Failures outside the list
+fail the suite. Never add an entry for a new failure.

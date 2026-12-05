@@ -33,6 +33,7 @@ var faction_density: FactionDensityMatrix = FactionDensityMatrix.new()  # ρ ove
 var bridge_register: BridgeRegister = BridgeRegister.new()  # Majorana bridges: nonlocal 2×2 registers spanning biome pairs (What Connects)
 var icon_atlas: IconRegistry = null  # Pair-Icon atlas (lazy-init on first use)
 var faction_standings: Dictionary = {}  # faction_name -> FactionStanding (6-channel rep; written by QuestManager, read by FactionAffinity)
+var highlight_uses: Dictionary = {}   # action key -> uses; Q/E/R highlight retires at 3 (ObjectiveTargets)
 var story_log: Array = []              # Array[Dictionary] — fired story flag entries {id, act, display_name, arc_beat, fired_at}
 var story_flags_fired: Dictionary = {} # flag_id -> phrame_index (int); prevents re-firing
 var revealed_plots: Dictionary = {}    # Vector2i -> true; plots the player has focused at least once. COSMETIC ONLY (bubble reveal) — never gate mechanics on it. Persisted.
@@ -84,7 +85,8 @@ func is_plot_revealed(grid_pos: Vector2i) -> bool:
 ## slot goes back to fog until the player touches it again). COSMETIC — the
 ## inverse of reveal_plot, same anti-gating law: never gate mechanics on it.
 func unreveal_plot(grid_pos: Vector2i) -> void:
-	revealed_plots.erase(grid_pos)
+	if revealed_plots.erase(grid_pos):
+		plot_unrevealed.emit(grid_pos)
 
 # Icon system now managed by the shared IconRegistry.
 
@@ -208,6 +210,7 @@ signal identity_band_changed(prev_band: String, new_band: String, purity: float,
 ## First time the player's focus lands on a plot (cursor selection or any action on it).
 ## Cosmetic reveal signal — the force graph wakes that plot's bubble. Fires once per plot.
 signal plot_revealed(grid_pos: Vector2i)
+signal plot_unrevealed(grid_pos: Vector2i)   # fog came back on a plot (a re-darkened lesson field)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1012,11 +1015,24 @@ func _physics_process(delta: float) -> void:
 
 	# Short-circuits when PlayerShell.paused is true (E key sets pause,
 	# F key clears it). See UI/Core/KEYBOARD_GRAMMAR.md.
+	# Any halt tells the evolution layer it is not stepping; the batcher's
+	# evolution_running signal is the one thing music follows.
 	if _is_globally_paused():
+		if biome_evolution_batcher:
+			biome_evolution_batcher.hold_evolution()
 		return
 
 	var gsm = _get_gsm()
 	if gsm and "phase" in gsm and int(gsm.phase) != int(SessionLifecycle.SessionPhase.RUNNING):
+		if biome_evolution_batcher:
+			biome_evolution_batcher.hold_evolution()
+		return
+
+	# All dark = dormant (no plot lit): the world is parked exactly where the
+	# player left it. Nothing below touches ρ either (Lindblad pumps, gated
+	# channels, bridges, faction decay, market locks) — the same as a pause.
+	if biome_evolution_batcher and biome_evolution_batcher.is_attention_dormant():
+		biome_evolution_batcher.hold_evolution()
 		return
 
 	# BATCHED QUANTUM EVOLUTION (moved here for visual/physics separation)
@@ -1861,7 +1877,7 @@ func chart_target_biome() -> String:
 	return str(chart_target().get("biome", ""))
 
 
-## "Chart Lanternfall needs 🦅×21 — you hold 🦅×5" (every short resource).
+## "Chart Lanternfall needs 📜×5 — you hold 📜×2" (every short resource).
 func chart_shortfall_message(biome_name: String, cost: Dictionary) -> String:
 	var need_parts: Array[String] = []
 	var have_parts: Array[String] = []

@@ -49,12 +49,22 @@ def load_world():
     biomes = json.loads((ROOT / "Core/Biomes/data/biomes.json").read_text(encoding="utf-8"))
     fs = {f["name"]: f for f in factions if isinstance(f, dict) and "name" in f}
     bs = {b["name"]: b for b in biomes if isinstance(b, dict) and "name" in b}
+    # Ordered pair identity (IconRegistry): A/B and B/A can be two words with
+    # two owners (Commerce ⚖/💰 is the Throne's, Levy 💰/⚖ the Bailiffs').
     pair_owners: dict = {}
     for f in fs.values():
         for ic in f.get("icons", []) or []:
-            key = frozenset((n(ic["pole_0"]), n(ic["pole_1"])))
+            key = (n(ic["pole_0"]), n(ic["pole_1"]))
             pair_owners.setdefault(key, []).append(f["name"])
     return fs, bs, pair_owners
+
+
+def owners_of(pair_owners: dict, p: tuple) -> list:
+    """Port of IconRegistry.get_factions_for_pair(): the exact orientation's
+    owners; the reversed word's only when this orientation is not a word."""
+    if p in pair_owners:
+        return pair_owners[p]
+    return pair_owners.get((p[1], p[0]), [])
 
 
 def boot_pairs(bs: dict, fs: dict, name: str) -> list:
@@ -73,7 +83,7 @@ def boot_pairs(bs: dict, fs: dict, name: str) -> list:
                 continue
             if p0 in claimed or p1 in claimed:
                 continue
-            key = frozenset((p0, p1))
+            key = (p0, p1)
             if key in seen:
                 continue
             seen.add(key)
@@ -86,7 +96,7 @@ def market_cloud(bs, fs, pair_owners, name: str) -> set:
     """Emojis the factions admitted in a biome can pay out (contract rewards)."""
     out = set()
     for p in boot_pairs(bs, fs, name):
-        for fac in pair_owners.get(frozenset(p), []):
+        for fac in owners_of(pair_owners, p):
             out |= {n(c) for c in (fs.get(fac, {}).get("cloud") or [])}
     return out
 
@@ -94,7 +104,7 @@ def market_cloud(bs, fs, pair_owners, name: str) -> set:
 def admitted(bs, fs, pair_owners, name: str) -> set:
     out = set()
     for p in boot_pairs(bs, fs, name):
-        out |= set(pair_owners.get(frozenset(p), []))
+        out |= set(owners_of(pair_owners, p))
     return out
 
 
@@ -418,6 +428,12 @@ def validate(spec: dict, report_table: bool = False) -> Report:
                     continue
                 if res not in gather | market:
                     R.err(bid, f"charting costs {res}, which no loaded plot or board supplies")
+            # the hint names the price the chart actually charges
+            hint = str((b.get("offer") or {}).get("hint", ""))
+            for res, amt in re.findall(r"Need (\S+?)×(\d+)", hint):
+                if int(spec.get("chart_cost", {}).get(res, -1)) != int(amt):
+                    price = {k: v for k, v in spec.get("chart_cost", {}).items() if not k.startswith("_")}
+                    R.err(bid, f"hint asks {res}×{amt}, but the chart costs {price}")
         # one ask
         if b.get("offer") and b.get("trigger") and b.get("objective") == b.get("trigger"):
             R.err(bid, "objective is a copy of its own trigger")
@@ -456,8 +472,8 @@ def validate(spec: dict, report_table: bool = False) -> Report:
 
 
 # Step kinds Core/Campaign/Guide.gd implements (`kind` or `kind:arg`).
-GUIDE_STEPS = {"travel", "hat", "berry", "deliver_to", "chart", "gate", "plant_atom", "plant_new",
-               "learn_word", "berry_axis", "take_door", "go", "strike", "deliver_lesson", "plot_verb", "pair_gate", "gate_word", "spinor", "entangle", "fence", "braid", "fuse", "gray", "reap", "measure", "superpose", "still", "evolve", "steer", "survey"}
+GUIDE_STEPS = {"attend_charge", "travel", "hat", "berry", "deliver_to", "chart", "gate", "plant_atom", "plant_new",
+               "learn_word", "berry_axis", "take_door", "go", "strike", "deliver_lesson", "plot_verb", "pair_gate", "gate_word", "spinor", "entangle", "fence", "braid", "fuse", "gray", "reap", "measure", "superpose", "still", "evolve", "steer", "survey", "reveal", "explore_each", "orbit", "mass_strike", "mass_gather"}
 
 
 def check_guide(spec: dict, R: "Report") -> None:

@@ -63,6 +63,9 @@ func _run() -> void:
 		_fail("boot did not yield a farm")
 		return
 	var farm = app_root.game_root.farm
+	# This probe is about the lookahead/market plumbing, not attention (#75):
+	# keep the world awake with every plot dark.
+	farm.biome_evolution_batcher.attention_gate_enabled = false
 	var shell = app_root.get_player_shell()
 	seed(7)
 	for _f in range(10):
@@ -111,7 +114,7 @@ func _run() -> void:
 	var asks: Array = []
 	var ps: Array = []
 	for _h in range(HEARTBEATS_LIVE):
-		await _heartbeat()
+		await _heartbeat(board)
 		var row := _row(board, oid)
 		if row.is_empty():
 			_fail("the watched offer left the board during live pricing")
@@ -131,9 +134,12 @@ func _run() -> void:
 	var l_asks: Array = []
 	var live_asks: Array = []
 	var seconds: Array = []
+	var last_left := INF
 	for _h in range(HEARTBEATS_LOCKED):
-		await _heartbeat()
+		# Each sample is a fresh board refresh in which the lock clock has run.
+		await _heartbeat(board, oid, last_left)
 		var row := _row(board, oid)
+		last_left = float(row.get("lock_seconds_left", INF))
 		l_asks.append(int(row.get("quantity", -1)))
 		live_asks.append(int(row.get("live_ask", -1)))
 		seconds.append(snappedf(float(row.get("lock_seconds_left", -1.0)), 0.01))
@@ -205,13 +211,21 @@ func _run() -> void:
 		lattice.tick_locks(MarketLattice.LOCK_SECONDS + 1.0)
 		var o_asks: Array = []
 		for _h in range(HEARTBEATS_LIVE):
-			await _heartbeat()
+			await _heartbeat(board)
 			o_asks.append(int(_row(board, other.get("id")).get("quantity", -1)))
 		print("MARKET_TRACE " + JSON.stringify({"phase": "expire", "skipped": false,
 			"unlocked": not lattice.is_locked(ocid), "asks_after": o_asks,
 			"emoji": oc.resource, "biome": oc.biome_name, "p": snappedf(oc.quote_p, 0.0001),
 			"p_prior": oc.p_prior, "prior_biome": oc.prior_biome, "kT": snappedf(oc.quote_kT, 0.01),
 			"standing": PriceModel.standing_factor(oc.faction, farm), "faction": oc.faction}))
+	# Drop every Resource handle so the engine exits with none still in use.
+	loaded = null
+	state = null
+	saved = {}
+	fresh = null
+	rc = null
+	app_root.queue_free()
+	await process_frame
 	quit(0)
 
 
@@ -231,11 +245,26 @@ func _select_row(board, offer_id) -> void:
 			return
 
 
-## One board heartbeat of wall time (the board's _process requotes on it).
-func _heartbeat() -> void:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 1100:
+## Wait for the board's NEXT heartbeat (its own requote counter), not a fixed
+## slice of wall time: a starved frame loop can land two samples inside one
+## refresh. With `below` given, keep waiting for refreshes until the row's
+## lock_seconds_left has run under it (game time advanced). Capped in frames
+## and wall time so a stuck board fails the probe instead of hanging it.
+func _heartbeat(board, offer_id = null, below: float = INF) -> void:
+	var start_ms := Time.get_ticks_msec()
+	var seen: int = board.heartbeat_count
+	var frames := 0
+	while frames < 20000 and Time.get_ticks_msec() - start_ms < 90000:
 		await process_frame
+		frames += 1
+		if board.heartbeat_count == seen:
+			continue
+		seen = board.heartbeat_count
+		if offer_id == null:
+			return
+		if float(_row(board, offer_id).get("lock_seconds_left", -1.0)) < below:
+			return
+	_fail("board did not requote with the clock advancing (heartbeats=%d)" % board.heartbeat_count)
 
 
 func _press(keycode: int, settle: int = 3) -> void:

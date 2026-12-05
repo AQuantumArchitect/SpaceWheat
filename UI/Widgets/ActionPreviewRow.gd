@@ -87,6 +87,19 @@ func _ready():
 	print("🛠️  ActionPreviewRow initialized with BtnBtmMidl textures (matches 1234 buttons)")
 
 
+## 0 = on the farm (F is its normal verb), 1 = top surface (next F returns to
+## the farm), 2 = nested surfaces (F steps back one layer).
+var flatten_mode: int = 0
+
+
+func set_flatten_mode(mode: int) -> void:
+	if mode == flatten_mode:
+		return
+	flatten_mode = mode
+	if action_buttons.has("F"):
+		_apply_button_projection("F", current_projection.get("actions", {}).get("F", {}))
+
+
 func render_projection(projection: Dictionary) -> void:
 	# Render a fully projected Q/E/R/F action state.
 	current_projection = projection.duplicate(true)
@@ -188,7 +201,10 @@ func _create_action_button(action_key: String) -> Dictionary:
 	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	container.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	container.size_flags_stretch_ratio = 1.0
-	container.custom_minimum_size = Vector2(0, 42 * scale_factor)
+	var chip_h = 42 * scale_factor
+	if layout_manager and layout_manager.has_method("ensure_min_hit"):
+		chip_h = layout_manager.ensure_min_hit(chip_h)
+	container.custom_minimum_size = Vector2(0, chip_h)
 	container.mouse_filter = Control.MOUSE_FILTER_STOP
 	# Hand cursor = "this chip fires" (feel pass); _apply_button_projection
 	# hands the arrow back while the chip is disabled.
@@ -302,6 +318,15 @@ func _apply_button_projection(action_key: String, action_info: Dictionary) -> vo
 	var is_disabled = bool(action_info.get("disabled", false))
 	var is_available = bool(action_info.get("available", false))
 	var has_icon = false
+	if action_key == "F" and flatten_mode > 0:
+		# F flattens out of the open surface; it is never the farm verb here.
+		label_text = "Farm" if flatten_mode == 1 else "Back"
+		emoji = "🌾" if flatten_mode == 1 else "↩"
+		icon_path = ""
+		shift_hint = ""
+		is_disabled = false
+		is_available = true
+		action_info = {}
 
 	if icon_path != "":
 		if ResourceLoader.exists(icon_path):
@@ -420,13 +445,14 @@ func _on_action_button_input(event: InputEvent, action_key: String) -> void:
 		# unlocked" toast would misdescribe them. Read-only, no dispatch, so
 		# it's safe regardless of context.
 		var label_node: Label = btn_data.get("label")
-		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed \
+		if ClickWire.is_release(event) \
 				and label_node != null and label_node.text.contains("🔒"):
 			UIProgression.redirect_locked()
 		return
 
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
+	var is_press := ClickWire.is_press(event)
+	if is_press or ClickWire.is_release(event):
+		if is_press:
 			btn_data.texture.modulate = pressed_color
 		else:
 			_update_single_button_color(action_key)
@@ -436,7 +462,7 @@ func _on_action_button_input(event: InputEvent, action_key: String) -> void:
 			# Season" (the chip's own tooltip names it) had no mouse path at all, a real
 			# ceiling since tutorial step 2 requires exactly one reap gate. Mouse-only
 			# campaign wave 5, earnest.
-			action_pressed.emit(action_key, event.shift_pressed)
+			action_pressed.emit(action_key, event is InputEventMouseButton and event.shift_pressed)
 		get_viewport().set_input_as_handled()
 
 

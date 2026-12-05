@@ -293,7 +293,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 		"emoji": "O",
 		"icon": "res://Assets/UI/Science/Measure.svg",
 		"time_scale": "discrete",
-		"description": "Player vantage — F explores/plays (expeditions cost 🍞), R strikes (👥, collapse), Q gathers the yield (🧺), E pauses",
+		"description": "Player vantage — F explores and attends (lights a plot; expeditions cost 🍞), R strikes (👥, collapse; the plot goes dark), Q gathers the bank (🧺, never measures), E pauses. All dark = dormant.",
 		"modes": ["probe"],
 		"mode_labels": ["?"],
 		"mode_emojis": ["?"],
@@ -302,7 +302,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 			"probe": {
 				"Q": {"action": "pop", "label": "Gather", "emoji": "^",
 					  "icon": "res://Assets/UI/Science/Pop-Harvest.svg",
-					  "hint": "Gather — pull every strike banked on the plot into inventory and return it to fog (explore again to strike it); the gathering costs 🧺, flat. Reward = surprisal −kT·log p (rare collapse pays more; certain ones pay the floor).",
+					  "hint": "Gather — pull every strike banked on the plot into inventory. Gather never disturbs the state: no measurement, and a plot with nothing banked pays nothing. A dark plot returns to fog; the gathering costs 🧺, flat. Reward = surprisal −kT·log p (rare collapse pays more; certain ones pay the floor).",
 					  "shift_action": "pop", "shift_label": "Mass Gather"},
 				"E": {"action": "", "label": "Pause", "emoji": "⏸",
 					  "icon": "",
@@ -310,7 +310,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "disabled": true},
 				"R": {"action": "measure", "label": "Strike", "emoji": "!",
 					  "icon": "res://Assets/UI/Science/Measure.svg",
-					  "hint": "Strike — collapse the selected register to one classical outcome and bank what it pays on the plot (a social encounter costs 👥). Strike as often as you like; Q gathers the bank. Needs an explored plot — F explores first."},
+					  "hint": "Strike — collapse the selected register to one classical outcome, bank what it pays on the plot, and let the plot go dark (a social encounter costs 👥). F attends to it again to strike again; Q gathers the bank. Needs a lit plot — F explores first. When every plot is dark the world sleeps: no music, no evolution."},
 				"F": {"action": "fast_forward", "label": "Fast-Fwd", "emoji": "⏩",
 					  "icon": "",
 					  "chip_resolver": "ace.f_explore",
@@ -427,13 +427,15 @@ const ARCHETYPE_FRAMES: Dictionary = {
 # FRAME MANAGEMENT
 # =============================================================================
 
-## Openness is a place, not a setting: every hat is always selectable. The
-## Lindblad verbs (Spark jolt, Merchant contracts) refuse per-plot wherever the
-## target biome's regime runs closed — QuantumInstrument checks is_open_here()
-## on the actual ground, and the chips grey honestly via ActionValidator. The
-## keyboard is never sealed; the world decides.
-static func is_frame_available(_frame_name: String) -> bool:
-	return true
+## One answer to "which hats does the player have right now": the campaign
+## unlock tables, read through UIProgression (the same call the hat tabs and
+## the hat keys use). No farm (visual tests, early boot) fails open. Openness
+## stays a place, not a setting: the Lindblad verbs refuse per-plot via
+## is_open_here(), never through the hat.
+static func is_frame_available(frame_name: String) -> bool:
+	# Loaded lazily: UIProgression preloads this file.
+	var prog = load("res://UI/Core/UIProgression.gd")
+	return prog.is_hat_active(frame_name)
 
 
 ## Frames selectable in the current system mode, in FRAME_IDS order.
@@ -447,7 +449,7 @@ static func available_frame_ids() -> Array:
 
 static func select_frame(frame_name: String) -> bool:
 	# Select an archetype frame by name. Empty string (FRAME_NULL) = no hat.
-	# Every frame is always selectable — regime gating lives on the verbs, not the hats.
+	# A hat the player has not unlocked is not selectable (is_frame_available).
 	if frame_name == FRAME_NULL:
 		current_frame = frame_name
 		return true

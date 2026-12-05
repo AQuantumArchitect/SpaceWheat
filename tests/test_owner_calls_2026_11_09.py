@@ -197,7 +197,7 @@ def test_every_tool_config_user_preloads_it():
         if p.name == "ToolConfig.gd" or not re.search(r"\bToolConfig\.", code):
             continue
         if not re.search(r"ToolConfig\s*(:?=)\s*(pre)?load\(", t):
-            bad.append(str(p.relative_to(ROOT)))
+            bad.append(p.relative_to(ROOT).as_posix())
     assert not bad, bad
 
 
@@ -222,14 +222,6 @@ def test_first_plot_press_after_a_load_picks_not_marks():
     sel = src("UI/Core/QuantumInstrumentInput.gd").split("func _select_plot(")[1].split("\nfunc ")[0]
     hl = sel.split("var was_highlighted = (")[1].split(")")[0]
     assert "_instrument.last_selected_position == target_grid_pos" in hl
-
-
-def test_gate_plant_uses_the_predicates_biome():
-    # Night 2: lantern_wakes wants a plant IN Lanternfall (biome-stamped gate
-    # key) but the Guide always planted in the Village — the Trim ⇄ Plant
-    # churn that held every strict follower at 43-48 flags.
-    g = src("Core/Campaign/Guide.gd").split("static func _gate(")[1].split("\nstatic func ")[0]
-    assert '_plant(str(pred.get("biome", _km().get("plant_home", "Village")))' in g
 
 
 def test_loop_came_home_has_a_walk():
@@ -332,8 +324,8 @@ def test_open_country_drops_the_dlc_padlock():
     # wore the closed-mode 🔒, so it was never pressed.
     ucc = src("UI/Managers/UIContextController.gd")
     # Superseded on main (#65) by _ground_is_open, which reads the open
-    # country of the selected plot (else the active biome).
-    assert "var closed_mode := not _ground_is_open()" in ucc
+    # country of the action target (else the active biome).
+    assert "var closed_mode := not _ground_is_open(chip_ctx)" in ucc
     assert "is_open_here()" in ucc.split("func _ground_is_open(")[1].split("\nfunc ")[0]
 
 

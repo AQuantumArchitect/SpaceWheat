@@ -19,7 +19,7 @@ env:
 
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, box]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -38,26 +38,36 @@ jobs:
       - name: Download Godot
         if: steps.godot-cache.outputs.cache-hit != 'true'
         run: |
+          # Self-hosted box runners already have Godot at ~/godot/godot; keep it.
+          if [ -x ~/godot/godot ] && ~/godot/godot --version | grep -q "^${GODOT_VERSION%-stable}.stable"; then exit 0; fi
           mkdir -p ~/godot
           curl -fsSL -o /tmp/godot.zip \
             "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
           unzip -q /tmp/godot.zip -d ~/godot
           mv ~/godot/Godot_v${GODOT_VERSION}_linux.x86_64 ~/godot/godot
 
-      - name: Put Godot on PATH
+      # Godot lives at $HOME/godot/godot on the box runner and is not on the
+      # default PATH. Call it by full path here. pytest's rig_boot still looks
+      # up `godot` by name (tests/conftest.py), so keep the directory on PATH
+      # and also export SW_GODOT_BIN / GODOT4 / GODOT_BIN for the helpers.
+      - name: Locate Godot
         run: |
-          chmod +x ~/godot/godot
+          chmod +x "$HOME/godot/godot"
+          echo "SW_GODOT_BIN=$HOME/godot/godot" >> "$GITHUB_ENV"
+          echo "GODOT_BIN=$HOME/godot/godot" >> "$GITHUB_ENV"
+          echo "GODOT4=$HOME/godot/godot" >> "$GITHUB_ENV"
           echo "$HOME/godot" >> "$GITHUB_PATH"
 
       - name: Install test dependencies
         run: python3 -m pip install pytest pytest-timeout
 
       - name: Import the project
-        run: godot --headless --audio-driver Dummy --path . --import 2>&1 | tail -5
+        run: |
+          "$HOME/godot/godot" --headless --audio-driver Dummy --path . --import 2>&1 | tail -5
 
       - name: Boot without script errors
         run: |
-          n=$(timeout 120 godot --headless --audio-driver Dummy --path . --quit 2>&1 \
+          n=$(timeout 120 "$HOME/godot/godot" --headless --audio-driver Dummy --path . --quit 2>&1 \
                 | grep -cE "SCRIPT ERROR|Parse Error|ERROR: Failed to" || true)
           echo "boot errors: $n"
           test "$n" = "0"
@@ -72,11 +82,15 @@ jobs:
           SW_SKIP_LONG: "1"
         run: |
           set -o pipefail
-          python3 -m pytest tests/ -q -p no:cacheprovider --timeout=600 -rs 2>&1 | tee pytest.log
+          # nice: the runner listener stays responsive while Godot probes saturate the
+          # shared box (runs were canceled with "runner lost communication").
+          nice -n 10 python3 -m pytest tests/ -q -p no:cacheprovider --timeout=600 -rs 2>&1 | tee pytest.log
           echo "::notice title=pytest::$(tail -1 pytest.log)"
 
   # The shipping exports, built by the same script a release uses (tools/build.ps1).
+  # Manual only: GitHub-hosted minutes stay near zero (needs pwsh, which box runners lack).
   build:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

@@ -104,12 +104,6 @@ var _pool_biome: String = ""   # the biome the ring was dealt for
 ## kept showing the old offers after incorporating new icons).
 var _pool_signature: int = -1
 var _selected_index: int = 0
-# _selected_index defaults to 0, so row 0 reads as "already selected" the instant the
-# board opens. Without this flag, a tap-to-look at row 0 (idx == _selected_index on the
-# very first tap) reads identically to a deliberate confirm and fires the verb immediately
-# -- a silent accept before the player ever chose to commit. True only once a real tap (or
-# keyboard nav via _select()) has actually landed on the current row.
-var _row_confirm_armed: bool = false
 # Which block of MAX_VISIBLE_ITEMS rows the GHJKL; ring is currently pointed at.
 # The ring is exactly six keys wide, so a list longer than six needs a page
 # offset or its tail is unreachable — items past the sixth were never added to
@@ -178,7 +172,7 @@ func set_biome(biome: Node) -> void:
 
 ## The supply door (OverlayManager.open_board_on_supply): land on Market with
 ## the trade that pays `emoji` selected. Navigation ONLY — the row is
-## left disarmed, so the player still taps it twice (or presses R) to accept.
+## left unaccepted: only R accepts.
 func show_supply_focused(emoji: String) -> void:
 	if frame_id != FRAME_MARKET:
 		set_frame(FRAME_MARKET)
@@ -195,16 +189,13 @@ func show_supply_focused(emoji: String) -> void:
 		if data is Dictionary and _is_supply(data) and str(data.get("supply_emoji", "")) == emoji:
 			_select(i)
 			break
-	_row_confirm_armed = false
 	_render_all()
 
 
 ## The HUD door: land on Commitments (U) for a held quest (or History when
 ## view == "history"). C and the contract chip open the fill tab, not Market.
 ## Navigation ONLY — the claim stays a deliberate click on the board, so
-## _row_confirm_armed is forced false afterwards: _select() arms the
-## second-click confirm, and a programmatic focus must not turn the player's
-## very first click into a claim.
+## A programmatic focus never claims: only R does.
 func show_commitments_focused(quest_id: int = -1, view: String = "active") -> void:
 	var want_history: bool = str(view) == "history"
 	_commitments_view = "history" if want_history else "active"
@@ -217,7 +208,6 @@ func show_commitments_focused(quest_id: int = -1, view: String = "active") -> vo
 			if data is Dictionary and int(data.get("id", -1)) == quest_id:
 				_select(i)
 				break
-	_row_confirm_armed = false
 	_render_all()
 
 # =============================================================================
@@ -266,6 +256,8 @@ func _build_tab_row(container: Control) -> void:
 		{"name_prefix": "BoardTab_", "font_size": 15})
 	_tab_row_box = row["box"]
 	_tab_labels = row["labels"]
+	for tab_key in _tab_labels:
+		ObjectiveTargets.register(str(tab_key), _tab_labels[tab_key])
 
 func _build_verb_chips(container: Control) -> void:
 	_verb_palette = PanelContainer.new()
@@ -290,6 +282,9 @@ func _build_verb_chips(container: Control) -> void:
 	for key in ["Q", "E", "R", "F"]:
 		var cell := VBoxContainer.new()
 		cell.name = "BoardVerb_%s" % key
+		# Accept / Claim / Deliver is [R], Flatten [F]: a chip is the target
+		# when the objective names its key and no action-bar button took it.
+		ObjectiveTargets.register(key, cell)
 		cell.alignment = BoxContainer.ALIGNMENT_CENTER
 		cell.add_theme_constant_override("separation", 2)
 		cell.custom_minimum_size = Vector2(90, 0)
@@ -361,7 +356,6 @@ func _on_unhandled_key(keycode: int, event: InputEvent) -> bool:
 func _reset_item_cursor() -> void:
 	_selected_index = 0
 	_item_page = 0
-	_row_confirm_armed = false
 	_pinned_market_id = null
 	_pick_cleared = false
 
@@ -394,7 +388,7 @@ func _on_activated() -> void:
 		_refresh_pool()
 		_pool_biome = here
 	else:
-		# Trades come and go with the live quest (🔨 🪓 🌊 🦅 stand
+		# Trades come and go with the live quest (🔨 🪓 🌊 🪔 stand
 		# only while asked for) — re-sync them on every open.
 		_sync_supply_offers()
 	_render_all()
@@ -404,7 +398,7 @@ func _on_activated() -> void:
 # =============================================================================
 
 func _on_verb_chip_gui_input(event: InputEvent, key: String) -> void:
-	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed):
+	if not ClickWire.is_release(event):
 		return
 	accept_event()
 	match key:
@@ -414,24 +408,15 @@ func _on_verb_chip_gui_input(event: InputEvent, key: String) -> void:
 		"F": _on_action_f()
 
 func _on_row_gui_input(event: InputEvent, idx: int) -> void:
-	# First click selects the row; a second click on the selected row fires
-	# the primary verb (R: accept an offer, claim/deliver a held stall).
-	# _row_confirm_armed guards this: idx == _selected_index is trivially true
-	# for row 0 the instant the board opens (default selection), so without the
-	# arm flag a first look at row 0 would fire the verb immediately instead
-	# of just selecting it.
-	# Acts on PRESS, not release: the 1 s board heartbeat (_process →
+	# A click (or any number of clicks) only SELECTS the row: more info, never
+	# a verb. R (or the Accept label) is the one way to accept/deliver.
+	# Acts on PRESS, not release: the 1 s board heartbeat (_process ->
 	# _render_all) rebuilds every row node, and a click whose press and
-	# release straddled a rebuild lost its release with the freed node — so a
-	# double-tap on a market contract sometimes never accepted (playtest
-	# 2026-10-29). The node a press lands on always exists.
-	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed):
+	# release straddled a rebuild lost its release with the freed node.
+	if not ClickWire.is_press(event):
 		return
 	accept_event()
-	if idx == _selected_index and _row_confirm_armed:
-		_on_action_r()
-	else:
-		_select(idx)
+	_select(idx)
 
 ## Corner-toast feedback through the shell — board verbs must visibly land.
 func _toast_feedback(text: String) -> void:
@@ -460,12 +445,9 @@ func _on_action_e() -> void:
 			_refresh_pool()
 			_render_all()
 		FRAME_MARKET:
-			_refresh_pool()
-			_render_all()
-			# Refresh must visibly land even when the list stays empty —
-			# a silent E reads as a dead key (playtest 2).
-			var n: int = _offer_pool.size()
-			if n <= 0:
+			# E is info only: the toast OverlayBase raises from get_inspect_text.
+			# It never accepts, locks or re-rolls the list under the cursor.
+			if _selected_market_row().is_empty():
 				_toast_feedback("🛒 %s" % (_market_status_note if _market_status_note != "" else "no offers yet"))
 		_:
 			pass
@@ -632,6 +614,9 @@ func _manifold_inspect_text() -> String:
 # offer's ask moves while you look (owner, 2026-11-13), which is why Lock exists.
 const BOARD_HEARTBEAT_S := 1.0
 var _board_heartbeat_accum: float = 0.0
+## Heartbeats the board has completed (requote + render). Probes sync on it
+## rather than on wall time, which a starved frame loop does not honour.
+var heartbeat_count: int = 0
 
 
 func _process(delta: float) -> void:
@@ -642,6 +627,7 @@ func _process(delta: float) -> void:
 		_board_heartbeat_accum = 0.0
 		_requote_pool()
 		_render_all()
+		heartbeat_count += 1
 
 
 func _market_lattice():
@@ -901,7 +887,7 @@ func _current_verb_labels() -> Dictionary:
 			var f_label := "—"
 			if mdata is Dictionary and not mdata.is_empty() and not _is_supply(mdata):
 				f_label = "Unlock" if bool(mdata.get("locked", false)) else "Lock"
-			return {"Q": "—", "E": "Refresh", "R": "Accept", "F": f_label}
+			return {"Q": "—", "E": "Info", "R": "Accept", "F": f_label}
 		FRAME_COMMITMENTS:
 			if _commitments_view == "history":
 				return {"Q": "—", "E": "Inspect", "R": "—", "F": "—"}
@@ -1303,7 +1289,7 @@ func _build_market_body() -> void:
 		var empty_msg: String = _market_status_note
 		if empty_msg == "":
 			empty_msg = "no offers here yet"
-		empty_msg += "\nthe market follows your active biome — walk somewhere with factions, or tap Refresh [E]"
+		empty_msg += "\nthe market follows your active biome — walk somewhere with factions, or press a row key [G H J K L ;] for details"
 		_body_box.add_child(_make_muted_label(empty_msg, 12))
 		return
 	var start: int = _item_page_start(rows.size())
@@ -1320,6 +1306,7 @@ func _build_market_body() -> void:
 			else:
 				made = _make_offer_row(data, ITEM_KEYS[i], lit)
 			made.name = "BoardRow_%d" % i
+			ObjectiveTargets.register(ObjectiveTargets.row_id(ITEM_KEYS[i]), made)
 			made.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			made.gui_input.connect(_on_row_gui_input.bind(abs_i))
 			_body_box.add_child(made)
@@ -1524,6 +1511,7 @@ func _build_commitments_body() -> void:
 		if abs_i < rows.size():
 			var c_row := _make_commitment_row(rows[abs_i], ITEM_KEYS[i], abs_i == _selected_index)
 			c_row.name = "BoardRow_%d" % i
+			ObjectiveTargets.register(ObjectiveTargets.row_id(ITEM_KEYS[i]), c_row)
 			c_row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			c_row.gui_input.connect(_on_row_gui_input.bind(abs_i))
 			_body_box.add_child(c_row)
@@ -1946,7 +1934,7 @@ func _commitment_ask_text(quest: Dictionary, show_held: bool = false) -> String:
 			var held_farm = InstrumentLocator.resolve_active_farm(self)
 			if held_farm and held_farm.economy:
 				held = int(held_farm.economy.get_resource_units(emoji))
-			return "%s %d/%d held%s" % [emoji, held, qty, pays]
+			return "%s %d of %d held%s" % [emoji, qty, held, pays]
 		return "%s × %d%s" % [emoji, qty, pays]
 	if quest.has("observable"):
 		var obs_label := str(quest.get("observable", "?"))
@@ -2120,9 +2108,11 @@ func _vital_stock(emoji: String) -> int:
 
 
 ## When a standing (rescue) trade is on its board. The three vitals (👥 people,
-## 🍞 bread, 🧺 baskets) while critical (2 or fewer); 🌱 🔥 🔨 🪓 🌊 🦅 only
+## 🍞 bread, 🧺 baskets) while critical (2 or fewer); 🌱 🔥 🔨 🪓 🌊 🪔 only
 ## while a live quest asks for them; anything else while it is below the
-## campaign table's low-water mark. Everything else on a board is procedural or arc-spawned.
+## campaign table's low-water mark — 📜, the Captain's chart commission, is
+## one of those: it stands from the first day, so the Market sells it before
+## Captain is taught (no home register carries it). Everything else on a board is procedural or arc-spawned.
 func _rescue_open(emoji: String) -> bool:
 	if emoji == "":
 		return false
@@ -2136,7 +2126,7 @@ func _rescue_open(emoji: String) -> bool:
 		if emoji != "🧺" and _vital_stock("🧺") < UIProgression.gather_price():
 			return true
 		return _vital_stock(emoji) <= STAPLE_CRITICAL
-	# 🌱 🔥 🔨 🪓 🌊 🦅 🪔 stand only while a live quest asks for them: not
+	# 🌱 🔥 🔨 🪓 🌊 🪔 stand only while a live quest asks for them: not
 	# before (no stockpiling ahead of the story), not after (the door closes).
 	if emoji in QUEST_GATED_RESCUES:
 		return UIProgression.quest_requests_resource(emoji)
@@ -2437,8 +2427,8 @@ func fill_shortfall_cue(q: Dictionary) -> String:
 		var have := int(s.get("have", 0))
 		var need := int(s.get("need", 0))
 		if have * 2 < need:
-			return "▸ [C] then [Q] Abandon — you hold %s %d/%d" % [res, have, need]
-		return "▸ gather %s %d/%d — [F] Explore then [R] Strike" % [res, have, need]
+			return "▸ [C] then [Q] Abandon — the ask is %s %d of %d" % [res, need, have]
+		return "▸ gather %s %d of %d — [F] Explore then [R] Strike" % [res, need, have]
 	return ""
 
 
@@ -2603,9 +2593,9 @@ func board_walk_cue(q: Dictionary) -> String:
 				return "▸ [R] Accept"
 			if key == "":
 				return "▸ [R] Accept"
-			return "▸ [%s] then [R] Accept" % key
+			return "▸ [%s] for details, [R] Accept" % key
 	if want != "":
-		return "▸ [E] Refresh for a %s offer" % want
+		return "▸ no %s offer yet — walk the market, or [Y] to look again" % want
 	return "▸ [E] Refresh"
 
 
@@ -2627,8 +2617,8 @@ func _held_walk_cue(want: String) -> String:
 			var need := int(short.get("need", 0))
 			# Wave 14 lost-lamb: 104/221 and ▸ still named Deliver.
 			if have * 2 < need:
-				return "▸ ESC closes — stall %s %d/%d" % [res, have, need]
-			return "▸ ESC closes — gather %s %d/%d" % [res, have, need]
+				return "▸ ESC closes — stall %s %d of %d" % [res, need, have]
+			return "▸ ESC closes — gather %s %d of %d" % [res, need, have]
 		var verb := "Claim" if str(data.get("status", "")).to_lower() == "ready" else "Deliver"
 		if frame_id != FRAME_COMMITMENTS:
 			return "▸ [U] then [R] %s" % verb
@@ -2708,7 +2698,7 @@ func _supply_row_cue(q: Dictionary, kind: String, i: int, start: int) -> String:
 		for k in give:
 			var have := int(econ.get_resource(str(k))) if econ else 0
 			if have < int(give[k]):
-				return "▸ ESC closes — the trade needs %s %d/%d" % [str(k), have, int(give[k])]
+				return "▸ ESC closes — the trade needs %s %d of %d" % [str(k), int(give[k]), have]
 	if i == _selected_index:
 		return "▸ [R] %s — %s" % [verb, deal]
 	var vis: int = i - start
@@ -2767,7 +2757,7 @@ func _market_rows() -> Array:
 
 
 const STAPLES: Array = ["👥", "🍞", "🧺"]
-const QUEST_GATED_RESCUES: Array = ["🌱", "🔥", "🔨", "🪓", "🌊", "🦅", "🪔"]
+const QUEST_GATED_RESCUES: Array = ["🌱", "🔥", "🔨", "🪓", "🌊", "🪔"]
 const STAPLE_CRITICAL: int = 2
 
 ## Stable: staples in STAPLES order, then the rest in table order.
@@ -2943,8 +2933,8 @@ func _accept_selected() -> void:
 			if _is_supply(offer):
 				_toast_feedback("✓ trade accepted — [R] on its stall delivers %s" % _supply_deal_words(offer))
 			elif ask_qty > 0 and held < ask_qty:
-				_toast_feedback("✓ accepted — you hold %s %d/%d. It waits on Commitments [U] while you gather" \
-						% [ask_res, held, ask_qty])
+				_toast_feedback("✓ accepted — the ask is %s %d of %d. It waits on Commitments [U] while you gather" \
+						% [ask_res, ask_qty, held])
 			else:
 				_toast_feedback("✓ contract accepted — pinned on Commitments [U]")
 		else:
@@ -3160,7 +3150,6 @@ func _step_item_page(step: int) -> void:
 	_disarm_abandon(true)
 	_item_page = next
 	_selected_index = clampi(_item_page * MAX_VISIBLE_ITEMS, 0, maxi(0, total - 1))
-	_row_confirm_armed = false
 	_render_all()
 
 
@@ -3184,7 +3173,6 @@ func _select(idx: int) -> void:
 		# …and nothing stays picked: the old row still took the next R (wave 33
 		# distractible: L on "—", R accepted the earlier Hearth Keepers row).
 		_pick_cleared = true
-		_row_confirm_armed = false
 		_refresh_body()
 		_refresh_verb_chips()
 		return
@@ -3193,7 +3181,6 @@ func _select(idx: int) -> void:
 	_pin_market_selection()
 	# Keep the cursor and the visible page in agreement.
 	_item_page = clampi(_selected_index / MAX_VISIBLE_ITEMS, 0, _item_page_count(total) - 1)
-	_row_confirm_armed = true
 	_refresh_body()
 	_refresh_verb_chips()
 

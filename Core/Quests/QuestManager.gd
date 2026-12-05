@@ -1,6 +1,8 @@
 class_name QuestManager
 extends Node
 
+const QuestPlanting = preload("res://Core/Campaign/QuestPlanting.gd")
+
 ## Quest lifecycle management
 ## Handles offer → accept → complete/fail flow
 ## Integrates with FarmEconomy for resource checking
@@ -60,6 +62,7 @@ func _physics_process(delta: float) -> void:
 	var t0 = Time.get_ticks_usec()
 	# Story flags don't require a biome — evaluate unconditionally.
 	_evaluate_story_flags()
+	_tick_wayfinding_lesson(delta)
 	# Neither does retirement: an act boundary is a campaign fact, not a physics
 	# reading. This MUST stay above the current_biome guard below — otherwise a
 	# fresh load (whose current_biome is briefly null) never sweeps, which is
@@ -418,6 +421,68 @@ func maybe_start_tutorial(farm) -> void:
 const FLAG_FIRE_THRESHOLD: float = 0.85
 
 
+## Wayfinding (issue #83): explore every bubble by hand, look around, then Mass
+## Strike (Shift+R) and Mass Gather (Shift+Q). The step's `redarken_biome` names
+## the field that goes dark once the mass strike lands. The look-around
+## is optional: a player who never drags (keyboard, no pointer) is credited after
+## ORBIT_GRACE_SEC with the field explored. COSMETIC fog only (anti-gating law).
+const ORBIT_GRACE_SEC: float = 25.0
+var _orbit_wait: float = 0.0
+var _redarkened_quest_ids: Dictionary = {}
+
+
+## Lifetime count of a recorded gate (the durable ledger gate_sequence_contains reads).
+func gate_count(gate: String) -> int:
+	return int(_state_projection.gate_counters.get(gate, 0)) if _state_projection != null else 0
+
+
+func _wayfinding_def(quest: Dictionary) -> Dictionary:
+	if str(quest.get("category", "")) != "TUTORIAL":
+		return {}
+	for step in _tutorial_steps:
+		if step is Dictionary and str(step.get("tutorial_teaches", "")) == str(quest.get("tutorial_teaches", "-")) \
+				and str(step.get("redarken_biome", "")) != "":
+			return step
+	return {}
+
+
+func _tick_wayfinding_lesson(delta: float) -> void:
+	if _state_projection == null or _tutorial_steps.is_empty():
+		return
+	var farm = _get_active_farm()
+	if farm == null or farm.grid == null or not farm.has_method("is_boot_finalized") or not farm.is_boot_finalized():
+		return
+	for q in active_quests.values():
+		if not (q is Dictionary):
+			continue
+		var def := _wayfinding_def(q)
+		if def.is_empty():
+			continue
+		var biome := str(def.get("redarken_biome", ""))
+		var explored := evaluate_predicate_score({"type": "biome_explored", "biome": biome}) >= 1.0
+		var qid := int(q.get("id", -1))
+		if _redarkened_quest_ids.has(qid):
+			return
+		if int(_state_projection.gate_counters.get("orbit", 0)) == 0:
+			if not explored:
+				_orbit_wait = 0.0
+				return
+			_orbit_wait += delta
+			if _orbit_wait < ORBIT_GRACE_SEC:
+				return
+			_state_projection.record_action("orbit", {"auto": true})
+		# The mass strike collapses the whole forest: everything is unknown again.
+		# (Cosmetic fog only; idempotent with whatever the strike itself darkens.)
+		if int(_state_projection.gate_counters.get("batch_strike", 0)) == 0:
+			return
+		_redarkened_quest_ids[qid] = true
+		var assigned: Dictionary = farm.grid.get_plot_biome_assignments()
+		for pos in assigned:
+			if str(assigned[pos]) == biome:
+				farm.unreveal_plot(pos)
+		return
+
+
 func _evaluate_story_flags() -> void:
 	if _unfired_flags.is_empty():
 		return
@@ -454,7 +519,7 @@ func _evaluate_flag_predicates(predicates: Array, farm) -> float:
 ## tutorial + arc + market quests all draw from one unified predicate language.
 const FLAG_PREDICATE_TYPES := [
 	"act_at_least",
-	"story_flag_set", "story_flag_any", "biome_evolving", "biome_explored", "icon_incorporated", "berry_consumed_count_gte", "berry_total_phase_gte",
+	"story_flag_set", "story_flag_any", "biome_evolving", "biome_explored", "icon_incorporated", "home_biome_has_emoji", "berry_consumed_count_gte", "berry_total_phase_gte",
 	"standing_gte", "contracts_kept_gte", "biome_state_gte", "biome_state_lte", "signature_size_gte", "signature_growth_gte", "atom_count_gte", "atom_in_biome",
 	"atom_diversity_gte", "biome_attractor_emoji_gte",
 	"soul_purity_gte",
@@ -504,7 +569,7 @@ const PREDICATE_SOFT_WIDTH := {
 ## + recorded action history). Soft continuous geometry throughout.
 func _quest_predicate_score(pred: Dictionary, farm) -> float:
 	var t := str(pred.get("type", ""))
-	if t in FLAG_PREDICATE_TYPES:
+	if t in FLAG_PREDICATE_TYPES or (farm != null and QuestPlanting.is_gate(pred)):
 		return _check_flag_predicate(pred, farm) if farm != null else 0.0
 	if _state_projection:
 		return _state_projection.evaluate_predicate(pred)
@@ -713,16 +778,28 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			var biome = farm.grid.get_biome(str(pred.get("biome", "")))
 			return 1.0 if (biome != null and biome.get("quantum_computer") != null) else 0.0
 		"icon_incorporated":
-			# This exact word (either pole order) is on the deliberate
-			# incorporation ledger. Structural 1/0.
+			# This word is on the deliberate incorporation ledger. Structural
+			# 1/0. Ordered pair identity: the reversed pole order counts only
+			# when it is not a word of its own (ProbeActions.same_word).
 			var ina := str(pred.get("north", ""))
 			var inb := str(pred.get("south", ""))
 			for ic in farm.incorporated_icons:
-				var ia := str(ic.get("north", ""))
-				var ib := str(ic.get("south", ""))
-				if (ia == ina and ib == inb) or (ia == inb and ib == ina):
+				if ProbeActions.same_word(ic, ina, inb):
 					return 1.0
 			return 0.0
+		"gate_sequence_contains":
+			if QuestPlanting.is_gate(pred):
+				if QuestPlanting.resolve(farm, pred).get("complete", false):
+					return 1.0
+				# A named objective is satisfied by its word in the signature.
+				if pred.has("north"):
+					return 0.0
+			return _state_projection.evaluate_predicate(pred) if _state_projection else 0.0
+		"home_biome_has_emoji":
+			# A planted icon carrying this emoji stands in one of the player
+			# faction's home biomes (governing_biome_slots). The milk win
+			# (#123) rides it. Structural 1/0, read from the live registers.
+			return 1.0 if StapleRescue.home_biome_with(farm, str(pred.get("emoji", ""))) != "" else 0.0
 		"biome_explored":
 			# Every plot of the biome is out of the fog (structural 1/0). Plots
 			# already revealed stay revealed, so this only ever turns true.
@@ -1246,6 +1323,20 @@ func is_charge_hold(q: Dictionary) -> bool:
 		return bool(q.get("signed", false))
 	return str(q.get("category", "")) == "ARC" or str(q.get("source", "")) == "story" \
 			or str(q.get("source_flag", "")) != ""
+
+
+## The player has opened Charge at least once (X → U). Act 0 asks them to
+## attend to it right after the first Accept; the Guide reads this flag.
+const CHARGE_ATTENDED_FLAG := "charge_attended"
+
+
+func note_charge_attended(farm) -> void:
+	if farm != null and "story_flags_fired" in farm and not farm.story_flags_fired.has(CHARGE_ATTENDED_FLAG):
+		farm.story_flags_fired[CHARGE_ATTENDED_FLAG] = Engine.get_physics_frames()
+
+
+func charge_attended(farm) -> bool:
+	return farm != null and "story_flags_fired" in farm and farm.story_flags_fired.has(CHARGE_ATTENDED_FLAG)
 
 
 func is_market_hold(q: Dictionary) -> bool:

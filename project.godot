@@ -33,6 +33,8 @@ GameStateManager="*res://Core/GameState/GameStateManager.gd"
 TouchInputManager="*res://UI/Input/TouchInputManager.gd"
 ActiveBiomeManager="*res://Core/GameState/ActiveBiomeManager.gd"
 MusicManager="*res://Core/Audio/MusicManager.gd"
+DisplaySettings="*res://Core/Settings/DisplaySettings.gd"
+RotateOverlay="*res://Core/Settings/RotateOverlay.gd"
 ObservationFrame="*res://Core/GameState/ObservationFrame.gd"
 ActionChainTracker="*res://Core/GameState/ActionChainTracker.gd"
 SFXRegistry="*res://Core/Audio/SFXRegistry.gd"
@@ -53,11 +55,17 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/size/initial_position_type=2
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 window/vsync/vsync_mode=0
 
 [gdextension]
 
 extension_list=PackedStringArray("res://quantum_matrix.gdextension")
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=true
+pointing/emulate_touch_from_mouse=false
 
 [input]
 

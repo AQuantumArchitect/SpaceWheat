@@ -84,6 +84,7 @@ var cursor_layer: int = 2
 signal action_performed(action: String, result: Dictionary)
 signal selection_changed(plot_idx: int, biome: String)
 signal biome_switched(old_biome: String, new_biome: String)
+signal runtime_timescale_persisted()
 ## New canonical signals — frame-keyed.
 signal frame_changed(frame: String)
 signal frame_mode_changed(frame: String, mode_index: int, mode_label: String)
@@ -263,11 +264,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if ToolConfig.HAT_KEY_TO_FRAME.has(key):
 		var hat_frame: String = ToolConfig.HAT_KEY_TO_FRAME[key]
 		var target_frame: String = ToolConfig.FRAME_ACE if ToolConfig.get_current_frame() == hat_frame else hat_frame
-		# Progressive disclosure (phase-2 funnel): a locked hat's key redirects
-		# instead of acting. Ace/Icon/Druid never lock (starter kit); the
-		# fall-back-to-Ace re-press path always passes.
+		# Progressive disclosure: a locked hat is not a thing the player can
+		# press, so its key does nothing (no toast). Only Ace never locks
+		# (starter kit); the fall-back-to-Ace re-press path always passes.
 		if not UIProgression.is_hat_active(target_frame):
-			UIProgression.redirect_locked("the %s hat" % target_frame)
+			if _verbose:
+				_verbose.debug("input", "~", "hat key %s ignored: %s hat locked" % [key, target_frame])
 			_mark_key_handled()
 			return
 		_select_frame_hat(target_frame)
@@ -367,6 +369,7 @@ func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) 
 			elif shift:
 				_perform_shift_key_action(key)
 			else:
+				ObjectiveTargets.note_use(farm, key)
 				# No hat back doors. Ace E pauses. Druid E Superposes. The
 				# player wears the hat (banner names [0] Druid) then presses
 				# the verb. Never silently swap frames and fire the other
@@ -852,17 +855,12 @@ func build_chip_context() -> ChipContext:
 	# what its key fires.
 	var biome = _get_current_biome()
 	var qc = biome.quantum_computer if biome else null
-	# Sticky focus, same law as _get_selected_positions(): off the plot ring
-	# (hat switch / B lens clear current_plot_idx) the last-focused register is
-	# still the action target — the chip must describe THAT plot.
-	var qid: int = int(_instrument.current_plot_idx) if _instrument else -1
-	var ctx_pos := GridSentinel.INVALID_POSITION
-	if qid >= 0:
-		ctx_pos = _get_grid_position()
-	elif _instrument and _instrument.last_selected_position != GridSentinel.INVALID_POSITION:
-		ctx_pos = _instrument.last_selected_position
-		qid = ctx_pos.x
+	# Use the single-press dispatch target, including sticky focus off the ring.
+	var positions = _get_selected_positions()
+	var ctx_pos: Vector2i = positions[0] if not positions.is_empty() else GridSentinel.INVALID_POSITION
+	var qid := ctx_pos.x
 	var bound := false
+	var lit := true
 	if farm and farm.grid and ctx_pos != GridSentinel.INVALID_POSITION:
 		var ctx_plot = farm.grid.get_plot(ctx_pos)
 		var term = ctx_plot.terminal if ctx_plot else null
@@ -872,7 +870,16 @@ func build_chip_context() -> ChipContext:
 		# Strike releases is_bound; the frozen measure still occupies the plot.
 		# Ace F must stay Fast-Fwd, not Explore-over-harvest.
 		bound = term != null and (bool(term.is_bound) or bool(term.is_measured))
-	return ChipContext.new(qc, qid, bound, farm)
+		# Struck plots keep their probe but go dark: F attends to them again.
+		lit = not (term != null and bool(term.is_bound) and not bool(term.lit))
+	var ctx := ChipContext.new(qc, qid, bound, farm, lit)
+	ctx.cost_target = {
+		"target_position": ctx_pos,
+		"cursor_position": _get_grid_position() if _instrument else GridSentinel.INVALID_POSITION,
+		"target_biome": _get_current_biome_name(),
+		"channel_kind": _merchant_channel_kind(),
+	}
+	return ctx
 
 
 func _build_chip_context() -> ChipContext:
@@ -1893,19 +1900,36 @@ func invoke_action(action_key: String, shift: bool = false, ctrl: bool = false) 
 	_dispatch_action_key(action_key, shift, ctrl)
 
 
+## The selection every Shift+verb acts on, in the biome you stand in: the
+## marked plots, else the plot a tap has picked and the cursor still holds.
+## Marks left in another country are ignored (marks survive a crossing).
+## Empty means nothing is selected here.
+func _selection_here() -> Array:
+	if _instrument == null:
+		return []
+	var here := str(_instrument.current_biome)
+	var a: Dictionary = {}
+	if farm and farm.grid and farm.grid.has_method("get_plot_biome_assignments"):
+		a = farm.grid.get_plot_biome_assignments()
+	var marks: Array = _instrument.checked_plots.filter(
+		func(p): return a.is_empty() or str(a.get(p, "")) == here)
+	if not marks.is_empty():
+		return marks
+	var t := _tap_armed_pos
+	if t != GridSentinel.INVALID_POSITION and int(_instrument.current_plot_idx) == t.x \
+			and (a.is_empty() or str(a.get(t, "")) == here):
+		return [t]
+	return []
+
+
 ## Shift+F (Ace): explore every checked plot, or — none checked — every
 ## unexplored plot of the biome you stand in. One press opens a whole field.
 func _mass_explore() -> void:
 	if not UIProgression.is_verb_active(ToolConfig.get_current_frame(), "F"):
 		UIProgression.redirect_locked(VerbGrammar.MASS_EXPLORE_LABEL)
 		return
-	var positions: Array = _instrument.checked_plots.duplicate() if _instrument else []
+	var positions: Array = _selection_here()
 	var here := str(_instrument.current_biome) if _instrument else ""
-	if farm and farm.grid and farm.grid.has_method("get_plot_biome_assignments"):
-		# Marks are grid positions and survive a crossing; a mark left in the
-		# last country must not turn this one's Mass Explore into a no-op.
-		var a0: Dictionary = farm.grid.get_plot_biome_assignments()
-		positions = positions.filter(func(p): return str(a0.get(p, "")) == here)
 	if positions.is_empty() and farm and farm.grid and farm.grid.has_method("get_plot_biome_assignments"):
 		var a: Dictionary = farm.grid.get_plot_biome_assignments()
 		var keys: Array = a.keys()
@@ -1925,7 +1949,8 @@ func _mass_explore() -> void:
 		if nq > 0:
 			positions = positions.filter(func(p): return int(p.x) < nq)
 	if positions.is_empty():
-		_toast_player("Mass Explore: every plot here is already explored.")
+		# Everything here is already explored: nothing to do, nothing to say.
+		_verbose.info("input", "•", "Mass Explore: every plot here is already explored")
 		return
 	_run_shift_batch("explore", positions, "⇧F", VerbGrammar.MASS_EXPLORE_LABEL)
 
@@ -2078,6 +2103,38 @@ func handle_bubble_tap(grid_pos: Vector2i, shift: bool = false) -> Dictionary:
 			return _run_action("pop", "🎉", "Gather")
 
 
+## Right click on a plot = Q (gather): pulls the banked resources off a struck
+## plot. Mouse only — touch keeps the on-screen Q button. Unlike the left-click
+## tap there is no select step: gather never disturbs state, so it is safe to
+## fire at once. Empty, unstruck or already-gathered plots are a SILENT no-op
+## (no toast, no focus move). Same overlay modality and validator as the tap.
+func handle_bubble_gather(grid_pos: Vector2i) -> Dictionary:
+	if not farm or not _instrument or not _active_biome_mgr or not farm.grid:
+		return {"success": false, "error": "not_ready", "message": ""}
+	if _tap_blocked_by_overlay():
+		return {"success": false, "error": "overlay_open", "message": ""}
+	var biome_name: String = ""
+	if farm.grid.has_method("get_plot_biome_assignment"):
+		biome_name = str(farm.grid.get_plot_biome_assignment(grid_pos))
+	# Only the biome in view gathers; a miniature never fires a verb unseen.
+	if biome_name == "" or biome_name != _active_biome_mgr.get_active_biome():
+		return {"success": false, "noop": true}
+	if farm.grid_config and grid_pos.x >= farm.grid_config.grid_width:
+		return {"success": false, "noop": true}
+	var plot_count = _get_active_biome_plot_count()
+	if plot_count > 0 and grid_pos.x >= plot_count:
+		return {"success": false, "noop": true}
+	if predict_tap_verb(grid_pos) != "pop":
+		return {"success": false, "noop": true}
+	_cancel_pending_confirm()
+	_focus_plot(grid_pos.x, biome_name)
+	if not ActionValidator.can_execute_action_name(
+		"pop", farm, _get_selected_positions(), _get_grid_position()
+	):
+		return {"success": false, "blocked": true, "action": "pop"}
+	return _run_action("pop", "🎉", "Gather")
+
+
 ## The select-only tap's one-liner: names what the NEXT tap on this plot will do.
 ## Says it only a few times per run (_tap_select_hints_left) — it exists to teach
 ## the rule, not to narrate every tap. Words only; no mechanics.
@@ -2200,7 +2257,7 @@ func _perform_action(action_key: String) -> void:
 		])
 		# Refusals speak (anti-gating law). This branch was verbose-only —
 		# marathon #5 lost three legs to Captain-R 'Add Biome' silently
-		# refusing on an unaffordable discovery (21🦅 vs 4 held).
+		# refusing on an unaffordable discovery (then 21🦅 vs 4 held).
 		var refusal := _block_reason_for_player(action_name)
 		_toast_player("%s refused — %s" % [
 			str(action_info.get("label", action_name)), refusal], _supply_route_for(action_name, refusal))
@@ -2266,22 +2323,23 @@ func _block_reason_for_player(action_name: String) -> String:
 			if farm and farm.has_method("can_discover_biome"):
 				gate = farm.can_discover_biome()
 			# Captain Chart short of the price: name holdings vs need, then
-			# the 🦅 gather walk (Forest) so the refusal is not a dead [R].
+			# the 📜 walk (Village board) so the refusal is not a dead [R].
 			if bool(gate.get("chart_short", false)):
 				# The toast already leads with the chip label ("Chart X refused —").
 				var chart_msg := str(gate.get("message", "")).trim_prefix(
 						"Chart %s " % str(gate.get("chart", "")))
-				var walk := UIProgression.eagle_short_refusal()
-				if walk.begins_with("needs 21🦅 — "):
-					walk = walk.substr("needs 21🦅 — ".length())
-				elif walk.begins_with("needs 21🦅"):
+				var walk := UIProgression.chart_short_refusal()
+				var need_head := UIProgression.chart_need_words()
+				if walk.begins_with(need_head + " — "):
+					walk = walk.substr((need_head + " — ").length())
+				elif walk.begins_with(need_head):
 					walk = ""
 				return chart_msg if walk == "" else "%s · %s" % [chart_msg, walk]
-			# lantern_door: 21 eagles named Forest, no gather key. Banner and
-			# toast share UIProgression.eagle_short_refusal.
-			var eagle := UIProgression.eagle_short_refusal()
-			if eagle != "":
-				return eagle
+			# lantern_door: the chart price named no walk. Banner and toast
+			# share UIProgression.chart_short_refusal.
+			var chart_walk := UIProgression.chart_short_refusal()
+			if chart_walk != "":
+				return chart_walk
 			if not gate.is_empty():
 				var gmsg := str(gate.get("message", ""))
 				# lantern_door: "Biome slots full" named no cull target and no
@@ -2323,11 +2381,8 @@ func _block_reason_for_player(action_name: String) -> String:
 			var basket_ex := UIProgression.supply_refusal("🧺", UIProgression.gather_price(), true)
 			if basket_ex != "":
 				return "Explore does not pay 🧺 — %s" % basket_ex
-			# lantern_door: after Strike, F Explore wiped the 🦅 measure.
+			# lantern_door: after Strike, F Explore would wipe the measure.
 			if predict_tap_verb_for_focus() == "pop":
-				var eagle_ex := UIProgression.eagle_short_refusal()
-				if eagle_ex != "":
-					return "Explore does not harvest 🦅 — %s" % eagle_ex
 				return "Already measured — Q harvests it."
 			return "no unbound plot to explore here"
 		"measure":
@@ -2403,7 +2458,7 @@ func _has_focused_plot() -> bool:
 	return qid >= 0 and qid < biome.quantum_computer.register_map.num_qubits
 
 
-## "needs 21🦅 — you hold 4" for an unaffordable action; "" when affordable.
+## "needs 5📜 — you hold 2" for an unaffordable action; "" when affordable.
 ## "gather 🌱 in Starter Forest or Woodlot, or buy it at the Village market"
 ## for each resource in `cost` the wallet cannot cover.
 func _short_resource_sources(cost) -> String:
@@ -2482,6 +2537,8 @@ func _perform_shift_key_action(action_key: String) -> void:
 	# Use checked plots instead of entire homerow (ORDER PRESERVED from selection)
 	var positions = _instrument.checked_plots.duplicate()
 	if positions.is_empty():
+		positions = _selection_here()  # the tapped plot is the selection
+	if positions.is_empty():
 		# Honest refusal (anti-gating law): a silent mass-op reads as a dead key.
 		_toast_player("%s needs checked plots — Shift+click plots (or Shift+G H J K L ;) to mark them first." % log_label)
 		return
@@ -2542,6 +2599,11 @@ func _run_shift_batch(action_name: String, positions: Array, symbol: String, log
 		fired += 1
 		_refresh_plot_tiles([pos])
 	_restore_selection(original_selection)
+	# Quest-visible: wayfinding's mass asks (Shift+R strike, Shift+Q gather) are
+	# one batch over two or more plots. Facts only; the lesson reads the gates.
+	var mass_gate := {"measure": "batch_strike", "pop": "batch_gather"}.get(action_name, "") as String
+	if mass_gate != "" and fired >= 2 and _instrument != null and _instrument.has_method("_notify_quest_projection"):
+		_instrument._notify_quest_projection(mass_gate, {"biome": str(_instrument.current_biome), "count": fired})
 	if fired == 0:
 		# Every checked plot refused — say so instead of pretending nothing happened.
 		_toast_player("%s: no valid targets among %d checked plots." % [log_label, positions.size()])
@@ -2690,19 +2752,24 @@ func _run_action(action_name: String, log_symbol: String, action_label: String) 
 	return result
 
 
-## Staple each farm verb spends: Gather 🧺, Strike 👥, Explore 🍞.
-const STAPLE_FOR_VERB := {"pop": "🧺", "measure": "👥", "explore": "🍞"}
+## Staple each farm verb spends: Gather 🧺, Strike 👥, Explore and Fast-Fwd 🍞.
+const STAPLE_FOR_VERB := {"pop": "🧺", "measure": "👥", "explore": "🍞", "fast_forward": "🍞"}
 
 
 ## Tap route for a refusal caused by a short staple (owner ruling 2026-10-29):
 ## "supply:<emoji>" — tapping the toast takes the player to the Village Market
 ## board with that rescue trade selected. It NEVER accepts the trade for them.
 ## The verb's own staple first; a 🧺-walk refusal on Explore/Strike (those
-## refusals name the basket trade) routes to baskets. "" when no staple is short.
+## refusals name the basket trade) routes to baskets. A reap short of 🍼 routes
+## to the Arc ("arc"). "" when no staple is short.
 func _supply_route_for(action_name: String, message: String = "") -> String:
 	if farm == null or not ("economy" in farm) or farm.economy == null \
 			or not farm.economy.has_method("get_resource"):
 		return ""
+	# Reap short of 🍼 (#93): no Village trade sells milk, so the tap opens the
+	# Arc, where "Find the milk" is offered. Read from the wallet, not a flag.
+	if action_name == "reap":
+		return StapleRescue.MILK_ROUTE if StapleRescue.milk_short(farm) else ""
 	var staple := str(STAPLE_FOR_VERB.get(action_name, ""))
 	if staple != "":
 		var need := int(ActionCostRuntime.get_action_cost(farm, action_name).get(staple, 0))
@@ -2754,7 +2821,10 @@ func _execute_cleanup_action(action_name: String) -> Dictionary:
 func _log_action_result(action_name: String, log_symbol: String, action_label: String, result: Dictionary) -> void:
 	var symbol = log_symbol if log_symbol != "" else action_name
 	var label = action_label if action_label != "" else action_name
-	if result.get("success", false):
+	if bool(result.get("noop", false)):
+		# Already in the state the verb would produce: the old sentence is for the log only.
+		_verbose.info("input", "•", "%s no-op (%s): %s" % [label, result.get("already", ""), result.get("detail", "")])
+	elif result.get("success", false):
 		_verbose.info("input", symbol, "%s succeeded: %s" % [label, result])
 	else:
 		var message = result.get("message", "unknown")
@@ -2864,6 +2934,14 @@ func _execute_action(action_name: String) -> Dictionary:
 			result = _instrument.action_measure(grid_pos)
 			_maybe_toast_measure_whisper(result)
 		"fast_forward":
+			var gate := ActionCostRuntime.preflight_action(farm, action_name)
+			if not gate.get("ok", false) or not ActionCostRuntime.commit_cost(farm, gate.get("cost", {}), action_name):
+				return {
+					"success": false,
+					"error": "insufficient_resources",
+					"message": gate.get("message", "Cannot afford Fast-Fwd"),
+					"cost": gate.get("cost", {}),
+				}
 			# Ace F is one player action. Berry Track then mash F until ripe
 			# was 8+ Fast-Fwds (~90s sim). Skip until ripe in this press.
 			# Cap 900 phrames (90s at PHRAME_HZ=10) so a stuck loop cannot hang.
@@ -3584,14 +3662,21 @@ func _increase_resolution() -> void:
 	])
 
 
+func get_target_observation_stride() -> Variant:
+	var biome = _get_target_biome_for_granularity().biome
+	if biome == null:
+		return null
+	return GranularityController.get_current_stride([biome])
+
+
 func _persist_runtime_timescale(stride: Variant, quantum_time_scale: Variant) -> void:
 	var gsm = get_node_or_null("/root/GameStateManager")
-	if not gsm or not gsm.current_state:
-		return
-	if stride != null:
-		gsm.current_state.observation_stride = int(stride)
-	if quantum_time_scale != null:
-		gsm.current_state.quantum_time_scale = float(quantum_time_scale)
+	if gsm and gsm.current_state:
+		if stride != null:
+			gsm.current_state.observation_stride = int(stride)
+		if quantum_time_scale != null:
+			gsm.current_state.quantum_time_scale = float(quantum_time_scale)
+	runtime_timescale_persisted.emit()
 
 
 func _persist_runtime_resolution(max_evolution_dt: float) -> void:

@@ -52,6 +52,10 @@ var current_selection: Vector2i = Vector2i.ZERO
 var is_dragging: bool = false
 var drag_plots: Dictionary = {}  # Plots touched during this drag
 var drag_start_pos: Vector2i = GridSentinel.INVALID_POSITION
+var _touch_index: int = -1  # finger driving a touch drag (-1 = none)
+var _touch_origin: Vector2 = Vector2.ZERO
+var _touch_dragging: bool = false  # finger has moved past the tap threshold
+const TOUCH_DRAG_MIN_MOVEMENT: float = 30.0  # == TouchInputManager.TAP_MAX_MOVEMENT
 var _skip_next_click: bool = false  # Skip click handler after multi-plot drag
 
 # Signals for selection state changes
@@ -995,6 +999,11 @@ func _transform_plot_to_ui_data(pos: Vector2i, plot, terminal = null) -> Diction
 		ui_data["north_probability"] = north_prob
 		ui_data["south_probability"] = south_prob
 
+	# Known-word glow (#105): the strike multiplier's own check, on whatever
+	# axis this tile shows.
+	var vtier: String = str(ProbeActions.vocabulary_tier(farm, str(ui_data["north_emoji"]), str(ui_data["south_emoji"])).get("tier", "none"))
+	ui_data["word_known"] = vtier == ProbeActions.TIER_ICON
+	ui_data["emoji_shared"] = vtier == ProbeActions.TIER_EMOJI
 	return ui_data
 
 
@@ -1285,8 +1294,21 @@ func _input(event: InputEvent) -> void:
 	# GUI phase — hiding a Control does NOT stop _input delivery).
 	if not visible:
 		return
+	# Godot re-sends a touch as an emulated mouse event; the touch path above
+	# already handled the real one, so don't count it twice.
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			# Right click = Q (gather). Mouse only; touch gathers via the Q button.
+			# Consume press AND release so nothing else (menus, other handlers)
+			# sees the right button over a plot.
+			var rpos = _get_plot_at_screen_position(event.global_position)
+			if rpos != GridSentinel.INVALID_POSITION:
+				if event.pressed and instrument_input != null and instrument_input.has_method("handle_bubble_gather"):
+					instrument_input.handle_bubble_gather(rpos)
+				get_viewport().set_input_as_handled()
+		elif event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				# Start drag tracking if pressing on a plot
 				var plot_pos = _get_plot_at_screen_position(event.global_position)
@@ -1315,12 +1337,50 @@ func _input(event: InputEvent) -> void:
 				if not drag_plots.has(plot_pos):
 					_drag_over_plot(plot_pos)
 
-	# TODO: Implement Godot 4 touch drag selection
-	# Previous implementation used InputEventScreenDrag (Godot 3 API, doesn't exist in Godot 4)
-	# New implementation needs:
-	# - Track InputEventScreenTouch with .index for multi-finger support
-	# - Monitor position changes in _process() for drag motion
-	# - Detect tap vs drag based on movement distance and time
+	elif event is InputEventScreenTouch:
+		_touch_drag_button(event)
+	elif event is InputEventScreenDrag:
+		_touch_drag_motion(event)
+
+
+## Touch drag-select. One finger, same helpers as the mouse path. The finger
+## must travel TouchInputManager.TAP_MAX_MOVEMENT before it counts as a drag,
+## so a tap (which tap_detected routes) never starts a multi-select. Nothing
+## here consumes a press or a motion; only a finished multi-plot drag eats
+## its release, exactly like the mouse.
+func _touch_drag_button(event: InputEventScreenTouch) -> void:
+	if event.pressed:
+		if _touch_index != -1:
+			return  # one finger only; a second finger is ignored
+		for f in get_tree().get_nodes_in_group("quantum_field_3d"):
+			if f.has_method("is_pinching") and f.is_pinching():
+				return  # a pinch on the 3D field is not a rack selection (#177)
+		var plot_pos = _get_plot_at_screen_position(event.position)
+		if plot_pos == GridSentinel.INVALID_POSITION:
+			return
+		_touch_index = event.index
+		_touch_origin = event.position
+		_touch_dragging = false
+		_start_drag(plot_pos)
+	elif event.index == _touch_index:
+		var was_multi: bool = _touch_dragging and drag_plots.size() > 1
+		_touch_index = -1
+		_touch_dragging = false
+		_end_drag()
+		if was_multi:
+			get_viewport().set_input_as_handled()
+
+
+func _touch_drag_motion(event: InputEventScreenDrag) -> void:
+	if event.index != _touch_index or not is_dragging:
+		return
+	if not _touch_dragging:
+		if _touch_origin.distance_to(event.position) < TOUCH_DRAG_MIN_MOVEMENT:
+			return
+		_touch_dragging = true
+	var plot_pos = _get_plot_at_screen_position(event.position)
+	if plot_pos != GridSentinel.INVALID_POSITION and not drag_plots.has(plot_pos):
+		_drag_over_plot(plot_pos)
 
 
 func _on_touch_tap(grid_pos: Vector2) -> void:
