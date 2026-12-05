@@ -17,8 +17,10 @@ def _src() -> str:
 def test_board_open_redeals_when_signature_changed():
     src = _src()
     act = src.split("func _on_activated(")[1].split("\nfunc ")[0]
-    assert "_signature_stamp() != _pool_signature" in act
-    assert "_refresh_pool()" in act
+    assert "_sync_market_pool()" in act
+    sync = src.split("func _sync_market_pool(")[1].split("\nfunc ")[0]
+    assert "_signature_stamp() != _pool_signature" in sync
+    assert "_refresh_pool()" in sync
 
 
 def test_every_deal_records_the_signature():

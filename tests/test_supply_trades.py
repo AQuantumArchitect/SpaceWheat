@@ -166,7 +166,7 @@ def test_refused_plant_names_its_south_pole_trade():
     inject = qii.split("func _execute_inject_icon(")[1].split("\nfunc ")[0]
     assert "UIProgression.note_plant_south(south)" in inject
     assert 'UIProgression.note_plant_south("")' in inject
-    assert "supply_refusal(south, EconomyConstants.ICON_INJECTION_SOUTH_COST, true)" in inject
+    assert "_short_resource_sources(cost)" in inject
     prog = (ROOT / "UI/Core/UIProgression.gd").read_text(encoding="utf-8")
     plant = prog.split("static func _plant_walk_line()")[1].split("\nstatic func ")[0]
     assert plant.index("_sprout_short()") < plant.index("_plant_south_short()")
