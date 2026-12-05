@@ -28,6 +28,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # Box runners keep Godot at ~/godot/godot, off the default PATH. Put it on
+      # PATH so the builder can run the Godot-backed tests before opening a PR.
+      - name: Put Godot on PATH
+        run: |
+          if [ -x "$HOME/godot/godot" ]; then
+            echo "$HOME/godot" >> "$GITHUB_PATH"
+            echo "SW_GODOT_BIN=$HOME/godot/godot" >> "$GITHUB_ENV"
+          fi
       - name: Build with Claude
         id: claude
         uses: anthropics/claude-code-action@v1
