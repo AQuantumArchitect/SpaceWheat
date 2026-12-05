@@ -614,6 +614,9 @@ func _manifold_inspect_text() -> String:
 # offer's ask moves while you look (owner, 2026-11-13), which is why Lock exists.
 const BOARD_HEARTBEAT_S := 1.0
 var _board_heartbeat_accum: float = 0.0
+## Heartbeats the board has completed (requote + render). Probes sync on it
+## rather than on wall time, which a starved frame loop does not honour.
+var heartbeat_count: int = 0
 
 
 func _process(delta: float) -> void:
@@ -624,6 +627,7 @@ func _process(delta: float) -> void:
 		_board_heartbeat_accum = 0.0
 		_requote_pool()
 		_render_all()
+		heartbeat_count += 1
 
 
 func _market_lattice():
