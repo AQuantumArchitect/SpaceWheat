@@ -112,7 +112,7 @@ def test_knot_save_reoffers_when_lifts_still_open() -> None:
 def test_hint_toast_stays_on_screen() -> None:
     shell = src("UI/PlayerShell.gd")
     toast = shell.split('_hint_toast_stack.name = "HintToastStack"')[1].split(
-        "overlay_layer.add_child(_hint_toast_stack)", 1)[0]
+        "overlay_layer.add_child(_notification_column)", 1)[0]
     assert "-180.0" not in toast
     assert "_place_objective_column" in toast or "toast_column_bottom_offset" in shell
     filament = src("UI/Widgets/ActFilament.gd")
