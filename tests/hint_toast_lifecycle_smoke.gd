@@ -59,7 +59,7 @@ func _run() -> void:
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
-	gold._on_gui_input(click)
+	gold.gui_input.emit(click)
 	frames = 0
 	while is_instance_valid(gold) and not gold.is_queued_for_deletion() and frames < 240:
 		await process_frame
@@ -93,8 +93,8 @@ func _run() -> void:
 	var body_click := InputEventMouseButton.new()
 	body_click.button_index = MOUSE_BUTTON_LEFT
 	body_click.pressed = true
-	body_click.global_position = routed.get_global_rect().position + Vector2(4.0, 4.0)
-	routed._on_gui_input(body_click)
+	body_click.position = Vector2(4.0, 4.0)
+	routed.gui_input.emit(body_click)
 	_check(fired.size() == 1, "routed toast body-click fires the door",
 		"fired %d times" % fired.size())
 	frames = 0
@@ -113,8 +113,15 @@ func _run() -> void:
 	var close_click := InputEventMouseButton.new()
 	close_click.button_index = MOUSE_BUTTON_LEFT
 	close_click.pressed = true
-	close_click.global_position = routed2._close_label.get_global_rect().get_center()
-	routed2._on_gui_input(close_click)
+	var close := routed2.find_child("Dismiss", true, false) as Control
+	var motion := InputEventMouseMotion.new()
+	motion.position = close.get_global_rect().get_center()
+	motion.global_position = motion.position
+	root.push_input(motion, true)
+	_check(routed2._hovering, "hovering the dismiss action pauses the card's decay")
+	close_click.position = motion.position
+	close_click.global_position = close_click.position
+	root.push_input(close_click, true)
 	_check(fired2.is_empty(), "✕ click dismisses WITHOUT firing the door",
 		"fired %d times" % fired2.size())
 	frames = 0
@@ -135,14 +142,15 @@ func _run() -> void:
 	var more_click := InputEventMouseButton.new()
 	more_click.button_index = MOUSE_BUTTON_LEFT
 	more_click.pressed = true
-	more_click.global_position = more.get_global_rect().position + Vector2(6.0, 6.0)
-	more._on_gui_input(more_click)
+	more_click.position = Vector2(6.0, 6.0)
+	more.gui_input.emit(more_click)
 	_check(not more.is_expanded(), "notification does not expand even when detail is passed")
 	_check(fired3.size() == 1, "first tap travels home")
 	_check(scooted.is_empty(), "first tap does not scoot")
 	_check(is_instance_valid(more) and not more.is_queued_for_deletion(),
 		"home tap keeps the toast for the scoot")
-	more._on_gui_input(more_click)
+	await process_frame
+	more.gui_input.emit(more_click)
 	_check(scooted.size() == 1, "second tap scoots")
 
 	_finish("HintToast lifecycle smoke")

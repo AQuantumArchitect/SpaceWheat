@@ -1410,8 +1410,8 @@ func _guide_core_loop() -> void:
 	# numbers that can drift from the real price (d1-03 literalist finding).
 	var farm = InstrumentLocator.resolve_active_farm(self)
 	var economy = ActionCostRuntime.resolve_economy(farm)
-	var explore_cost: Dictionary = ActionCostRuntime.get_action_cost(economy, "explore", {})
-	var explore_bread := int(round(float(explore_cost.get("🍞", 1))))
+	var attend_cost: Dictionary = ActionCostRuntime.get_action_cost(economy, "attend", {})
+	var attend_bread := int(round(float(attend_cost.get("🍞", 1))))
 	var strike_cost: Dictionary = ActionCostRuntime.get_action_cost(economy, "measure", {})
 	var strike_people := int(round(float(strike_cost.get("👥", 1))))
 	var gather_cost: Dictionary = ActionCostRuntime.get_action_cost(economy, "pop", {})
@@ -1419,13 +1419,13 @@ func _guide_core_loop() -> void:
 
 	_body_box.add_child(_make_section_header("the core loop: F · R · Q (tap · tap · tap)"))
 	_body_box.add_child(_make_body("Ace is your starting frame — tap its hat chip (or press 8) to return any time. Then:"))
-	_body_box.add_child(_make_action_row("F", "Explore", "Mount an expedition to an unexplored plot — costs %d🍞 (breaking bread opens doors). Binds the register so it can be struck. A tap on an unexplored plot does the same." % explore_bread))
+	_body_box.add_child(_make_action_row("F", "Attend", "Mount an expedition to an unattended plot — costs %d🍞 (breaking bread opens doors). Binds the register so it can be struck. A tap on an unattended plot does the same." % attend_bread))
 	_body_box.add_child(_make_action_row("R", "Strike", "Collapse the qubit (Born rule) — the game's one irreversible act; a social encounter, flat %d👥. The answer is banked on the plot and the plot goes dark: measured, then let go. F attends to it again (free, the probe stays) to strike again once the state has spread back out. When every plot is dark the world sleeps: no music, no evolution. Reward = surprisal −kT·log p: rare pays more, a certain outcome pays the floor. A tap on a live bubble does the same." % strike_people))
 	_body_box.add_child(_make_action_row("Q", "Gather", "Gather everything banked on the plot — one flat %d🧺 for the whole bank, however many strikes. Gather never disturbs the state: no measurement, and a plot with nothing banked pays nothing. A dark plot goes back to fog; a lit one stays lit. A tap on a banked bubble does the same." % gather_baskets))
 	_body_box.add_child(_make_action_row("E", "Pause", "Stop time and look — E is the universal \"tell me more\" on every surface."))
 	_body_box.add_child(_make_body(
-		"F explores, R strikes, Q gathers — that's the farming heartbeat, and tapping a plot walks the same three beats. "
-		+ "On an explored plot F returns to its other meaning: play on / fast-forward (double down and let the odds spin). "
+		"F attends, R strikes, Q gathers — that's the farming heartbeat, and tapping a plot walks the same three beats. "
+		+ "On an attended plot F returns to its other meaning: play on / fast-forward (double down and let the odds spin). "
 		+ "Ctrl+Shift+F — or the season button — reaps the whole season: every plot settles and pays at once, the quantum state is spent, and the round ends. It costs 🍼, which only the loom (a Bell weave) leaves you."))
 
 func _guide_four_tools() -> void:
@@ -1434,14 +1434,14 @@ func _guide_four_tools() -> void:
 	_body_box.add_child(_make_action_row("5", "Icon",      "Inject a dual-emoji qubit from the neighborhood's installed signature."))
 	_body_box.add_child(_make_action_row("6", "Merchant", "Channels with the country you stand in (wet ground only), issued by its native faction; held ones show on the C board. 1/2/3 picks the channel: thermal ~ (keeps the field warm) · dephase . (sells phase for heat; no buying it back) · damp | (pins and pays). Q=Export, E=order book, R=Import, F=Settle. Price = −kT·log p."))
 	_body_box.add_child(_make_action_row("7", "Captain",   "Biome lifecycle: Q=cull, E=compass, R=discover."))
-	_body_box.add_child(_make_action_row("8", "Ace", "Measurement vantage: Q=gather the bank (🧺), E=pause+inspect, R=strike (collapse, banks), F=explore / fast-forward, Shift+F=explore all, Ctrl+Shift+F=reap the season."))
+	_body_box.add_child(_make_action_row("8", "Ace", "Measurement vantage: Q=gather the bank (🧺), E=pause+inspect, R=strike (collapse, banks), F=attend / fast-forward, Shift+F=attend all, Ctrl+Shift+F=reap the season."))
 	_body_box.add_child(_make_action_row("9", "Operator",  "Gate building: Q=break, E=inspect, R=gate."))
 	_body_box.add_child(_make_action_row("0", "Druid",     "Unitary rotations + Hadamard. 1/2/3 = X / Y / Z."))
 	_body_box.add_child(_make_spacer(4))
 	_body_box.add_child(_make_body(
 		"Re-press (or re-tap) the active hat to toggle back to Ace (default toolkit). "
-		+ "Mouse: left click on a plot picks Explore or Strike for you; right click = Q, gather the bank (touch: the on-screen Q button). "
-		+ "Hold Shift+Q/E/R — or Shift+click the chip — to apply the verb to every valid plot at once; Shift+F explores every plot in the country."))
+		+ "Mouse: left click on a plot picks Attend or Strike for you; right click = Q, gather the bank (touch: the on-screen Q button). "
+		+ "Hold Shift+Q/E/R — or Shift+click the chip — to apply the verb to every valid plot at once; Shift+F attends every plot in the country."))
 
 func _guide_biomes_economy() -> void:
 	_body_box.add_child(_make_section_header("biomes"))
@@ -1453,9 +1453,9 @@ func _guide_biomes_economy() -> void:
 	_body_box.add_child(_make_spacer(4))
 	_body_box.add_child(_make_section_header("economy"))
 	_body_box.add_child(_make_body(
-		"Harvest pays the surprisal energy of the outcome: reward = −kT·log p (rare outcomes "
-		+ "pay more; kT is the biome's market temperature). Learning icon via quests grants "
-		+ "up to 4× purity bonus on seasonal reaps."))
+		"Harvest pays more for rare outcomes (−kT·log p). A strike on a glowing known word "
+		+ "pays ×6. A plot that only shares a vocabulary emoji has a faint highlight and pays ×2. "
+		+ "Your payout vocabulary includes your home biome's words and the words you've incorporated."))
 
 func _guide_things_to_try() -> void:
 	_body_box.add_child(_make_section_header("a few experiments"))

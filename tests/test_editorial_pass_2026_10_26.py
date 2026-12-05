@@ -5,7 +5,7 @@
   * the travel line and Demos prose use spaced biome names
   * offers describe the gate they are checked by (no stale numbers)
   * spiral_breaks requires the strike it preaches (strike_known gate)
-  * Mass Explore ignores marks left in another country
+  * Mass Attend ignores marks left in another country
   * the Guide's focus test is false before any plot was picked
 """
 import json
@@ -111,8 +111,8 @@ def test_strike_known_is_the_glow_check():
     assert "static func _strike_known(" in src("Core/Campaign/Guide.gd")
 
 
-def test_mass_explore_ignores_marks_from_another_country():
-    qii = src("UI/Core/QuantumInstrumentInput.gd").split("func _mass_explore(")[1].split("\nfunc ")[0]
+def test_mass_attend_ignores_marks_from_another_country():
+    qii = src("UI/Core/QuantumInstrumentInput.gd").split("func _mass_attend(")[1].split("\nfunc ")[0]
     assert "_selection_here()" in qii
     sel = src("UI/Core/QuantumInstrumentInput.gd").split("func _selection_here(")[1].split("\nfunc ")[0]
     assert ".filter(" in sel and "== here" in sel
@@ -165,8 +165,8 @@ def test_gather_decides_fees_before_the_trip():
 
 def test_coast_fast_fwd_rules_apply_only_on_the_coast():
     """Fourth pass: with lantern_door on the banner (biome_evolving Lanternfall),
-    Ace F in the Starter Forest kept Fast-Fwd, so "gather 🦅, Explore [F]" never
-    explored. The coast's keep-Fast-Fwd rules are scoped to the active biome."""
+    Ace F in the Starter Forest kept Fast-Fwd, so "gather 🦅, Attend [F]" never
+    attended. The coast's keep-Fast-Fwd rules are scoped to the active biome."""
     prog = (ROOT / "UI" / "Core" / "UIProgression.gd").read_text(encoding="utf-8")
     keep = prog.split("static func ace_f_keeps_fast_fwd")[1].split("static func ")[0]
     assert 'here == "Lanternfall"' in keep

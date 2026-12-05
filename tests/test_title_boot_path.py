@@ -96,10 +96,10 @@ def test_title_menu_restart_path_reaches_arc_handover(rig_boot) -> None:
     #    Because a refused action no longer records (durable-ledger law), the
     #    first_harvest assertion below doubles as proof the capstone reap was
     #    SOLVENT — an unfunded reap would refuse, record nothing, fire nothing.
-    # 0 core_loop — explore/strike/extract on TheDemos (Ace hat).
+    # 0 core_loop — attend/strike/extract on TheDemos (Ace hat).
     press("8", frames=4)
     press("G", frames=4)
-    press("F", frames=8)   # explore
+    press("F", frames=8)   # attend
     press("R", frames=10)  # strike
     press("Q", frames=8)   # extract
     # 1 contracts — auto-accepted with the lane. Deliver 2×🌾 on Commitments.
@@ -163,8 +163,8 @@ def test_title_menu_restart_path_reaches_arc_handover(rig_boot) -> None:
             time.sleep(0.25)
     assert capstone_live, "reap_season capstone never went live after the Bell weave"
     # Come home and put the field in play, exactly as the capstone hint says:
-    # reap only has material when explored plots are still in the season (the
-    # core_loop plot was extracted — its terminal released), so explore fresh
+    # reap only has material when attended plots are still in the season (the
+    # core_loop plot was extracted — its terminal released), so attend fresh
     # ground before turning the wheel.
     demos_key = next(
         str(s["key"]).lower() for s in step("biome_slots").get("slots", [])
@@ -174,7 +174,7 @@ def test_title_menu_restart_path_reaches_arc_handover(rig_boot) -> None:
     press("8", frames=4)
     for pk in "GH":
         press(pk, frames=4)
-        press("F", frames=8)   # explore — puts the plot in play
+        press("F", frames=8)   # attend — puts the plot in play
     step("press_key", key="F", shift=True, settle_frames=12)
 
     deadline = time.time() + 20.0

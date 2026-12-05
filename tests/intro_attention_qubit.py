@@ -248,7 +248,7 @@ def spine_tokens() -> Dict[str, str]:
     the capstone, not the first door. Optional offers wait on Arc.
     """
     return {
-        "welcome_first_verb": "strike",  # the middle card; explore wakes, strike locks
+        "welcome_first_verb": "strike",  # the middle card; attend wakes, strike locks
         "toast_live_ask": "strike",
         "banner_live_ask": "strike",
         "arc_featured": "strike",

@@ -17,7 +17,7 @@ func create_quantum_nodes(ctx: Dictionary, _skip_quantum_register_bubbles: bool 
 	# Architecture:
 	# 1. Terminal bubbles for any pre-bound terminals (from save/load)
 	# 2. New terminals create bubbles dynamically via _on_terminal_bound signal
-	# 3. Boot explore is triggered by BootManager after viz setup (real action, not fake)
+	# 3. Boot attend is triggered by BootManager after viz setup (real action, not fake)
 
 	# Args:
 	# ctx: Context dictionary with {biomes, farm_grid, terminal_pool, layout_calculator}

@@ -677,7 +677,7 @@ static func _refuse_no_qubit(farm, positions: Array[Vector2i], what: String) -> 
 			"success": false,
 			"error": "no_quantum_state",
 			"position": pos,
-			"message": "%s needs a qubit under every mark. Plot %s has none yet: explore it first, or clear the marks with ' and mark explored plots." % [what, key],
+			"message": "%s needs a qubit under every mark. Plot %s has none yet: attend it first, or clear the marks with ' and mark attended plots." % [what, key],
 		}
 	return {}
 

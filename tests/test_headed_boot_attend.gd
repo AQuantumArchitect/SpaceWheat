@@ -70,9 +70,9 @@ func _run() -> void:
 		DisplayServer.get_name()
 	])
 
-	var explore_result = instrument.action_explore(biome_name, plot_pos)
-	if not explore_result.get("success", false):
-		printerr("explore failed: %s" % explore_result.get("message", "unknown"))
+	var attend_result = instrument.action_attend(biome_name, plot_pos)
+	if not attend_result.get("success", false):
+		printerr("attend failed: %s" % attend_result.get("message", "unknown"))
 		quit(9)
 		return
 

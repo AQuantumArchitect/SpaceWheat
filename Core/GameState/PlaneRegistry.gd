@@ -10,7 +10,7 @@ extends RefCounted
 ##   dissipative — resource flow / channels
 ##     frames: sources_sinks | channels | routes | catalysts
 ##   probe       — reveal / measure / extract
-##     frames: explore | measure | harvest
+##     frames: attend | measure | harvest
 ##
 ## The Captain, Icon, and Operator frames handle what was formerly called "Meta"
 ## (biome lifecycle, icon injection, gate building) — not physics planes. Their
@@ -43,7 +43,7 @@ const FRAME_ROUTES := "routes"
 const FRAME_CATALYSTS := "catalysts"
 
 # probe plane
-const FRAME_EXPLORE := "explore"
+const FRAME_ATTEND := "attend"
 const FRAME_MEASURE := "measure"
 const FRAME_HARVEST := "harvest"
 
@@ -68,7 +68,7 @@ const PLANES := {
 		"plane_id": PLANE_PROBE,
 		"label": "Probe",
 		"description": "Reveal, measure, extract",
-		"frames": [FRAME_EXPLORE, FRAME_MEASURE, FRAME_HARVEST],
+		"frames": [FRAME_ATTEND, FRAME_MEASURE, FRAME_HARVEST],
 	},
 }
 
@@ -138,8 +138,8 @@ const PLANE_ACTIONS := {
 			"target_type": "plot",
 			"enabled": true,
 			"cost": {},
-			"label": "Explore",
-			"action": "explore",
+			"label": "Attend",
+			"action": "attend",
 		},
 		{
 			"action_id": "e",
@@ -175,7 +175,7 @@ const FRAME_LABELS := {
 	FRAME_CHANNELS: "Channels",
 	FRAME_ROUTES: "Routes",
 	FRAME_CATALYSTS: "Catalysts",
-	FRAME_EXPLORE: "Explore",
+	FRAME_ATTEND: "Attend",
 	FRAME_MEASURE: "Measure",
 	FRAME_HARVEST: "Harvest",
 }
@@ -221,7 +221,7 @@ static func cycle_frame(plane_id: String, current_frame_id: String, step: int = 
 ## Map active archetype frame to surface plane (post 2026-04-28 redistribution).
 ## - Druid / Operator → coherent (unitary gates + entangling-gate craft)
 ## - Spark → dissipative (Lindblad drain / transfer / pump)
-## - Ace → probe (explore / measure / harvest)
+## - Ace → probe (attend / measure / harvest)
 ## - Icon / Captain / Merchant → "" (meta / quest layer, owned by M / C)
 ## - Null hat ("") → ""
 static func plane_id_from_frame(frame_name: String) -> String:

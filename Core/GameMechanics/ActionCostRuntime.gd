@@ -7,6 +7,8 @@ extends RefCounted
 ## UI, instrument, and headless action call sites use one path.
 
 
+const LindbladHandler = preload("res://Core/Instrumentation/Handlers/LindbladHandler.gd")
+
 
 static func resolve_economy(source):
 	if not source:
@@ -35,6 +37,48 @@ static func get_action_cost(source, action_name: String, context: Dictionary = {
 		if economy.has_method("get_overridden_action_cost"):
 			return economy.get_overridden_action_cost(action_name, context)
 	return EconomyConstants.get_action_cost(action_name, context)
+
+
+# Targeted quotes use the same register binding and live price inputs as dispatch.
+# Calls without a target still expose the economy's action schedule.
+static func get_target_action_cost(farm, action_name: String, target: Dictionary) -> Dictionary:
+	if target.is_empty():
+		return get_action_cost(farm, action_name)
+	action_name = EconomyConstants.normalize_action_id(action_name)
+	var pos: Vector2i = target["target_position"]
+	match action_name:
+		"attend":
+			var name := str(target.get("target_biome", ""))
+			var biome = farm.grid.get_biome(name) if farm.grid else null
+			var pool = farm.terminal_pool
+			if not biome or not pool or pos == GridSentinel.INVALID_POSITION:
+				return {}
+			if not pool.get_unbound_terminal() or pool.is_register_bound(pos.x, name) \
+					or pool.get_measured_terminal_for_register(pos.x, name) != null:
+				return {}
+			if biome.quantum_computer and biome.quantum_computer.register_map \
+					and pos.x >= biome.quantum_computer.register_map.num_qubits:
+				return {}
+		"pop", "measure":
+			var plot = farm.grid.get_plot(target.get("cursor_position", pos)) if farm.grid else null
+			var terminal = plot.terminal if plot else null
+			if not terminal:
+				return {}
+			if action_name == "pop" and not (terminal.has_banked() or terminal.is_measured):
+				return {}
+			if action_name == "measure" and not terminal.can_measure():
+				return {}
+		"plant", ActionIds.SPARK_NORTH, ActionIds.SPARK_SOUTH, ActionIds.LINDBLAD_PUMP, ActionIds.LINDBLAD_DRAIN:
+			var biome = farm.grid.get_biome_for_plot(pos) if farm.grid else null
+			if not biome or not biome.quantum_computer:
+				return {}
+			if action_name != "plant" and not biome.quantum_computer.is_open_here():
+				return {}
+			if action_name == ActionIds.LINDBLAD_PUMP or action_name == ActionIds.LINDBLAD_DRAIN:
+				return LindbladHandler.channel_cost(farm, biome, pos, action_name, str(target.get("channel_kind", "damp")))
+			return get_action_cost(farm, action_name,
+				LindbladHandler.spark_context(farm, pos, 1 if action_name == ActionIds.SPARK_SOUTH else 0))
+	return get_action_cost(farm, action_name)
 
 
 static func preflight_action(source, action_name: String, context: Dictionary = {}, allow_missing_economy: bool = false) -> Dictionary:

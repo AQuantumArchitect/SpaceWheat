@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## Law: plot column ≡ register_id (plot_idx ≡ register_id invariant). A bound
 ## plot's terminal/projection binding is the primary source (it was bound BY
-## this law at explore/measure time). An unbound plot projects its grid
+## this law at attend/measure time). An unbound plot projects its grid
 ## column, BOUNDED by the biome's qubit count — a column beyond it has NO
 ## bubble on screen and therefore NO target: resolution REFUSES (-1).
 ##

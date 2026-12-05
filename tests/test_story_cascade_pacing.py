@@ -300,7 +300,7 @@ def test_superposition_is_a_hadamard_not_forest_weather():
 
 
 def test_ace_f_on_a_bound_plot_is_not_silently_reap():
-    """Ace F stays Explore/Fast-Fwd. Reap is Shift+F, named on the banner."""
+    """Ace F stays Attend/Fast-Fwd. Reap is Shift+F, named on the banner."""
     ace = src(ACE)
     resolve = ace.split("static func resolve_f")[1]
     assert "reap_season" not in resolve

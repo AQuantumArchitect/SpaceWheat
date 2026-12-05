@@ -1,5 +1,7 @@
 extends RefCounted
 
+const QuestPlanting = preload("res://Core/Campaign/QuestPlanting.gd")
+
 ## UIProgression — single authority for progressive UI disclosure.
 ##
 ## The day-one interface drowned new players (7 hats × modes + 9 menu surfaces
@@ -189,7 +191,7 @@ static func current_tutorial_step() -> int:
 ## Destructive verbs are listed EXPLICITLY even when locked for all of Act 0
 ## (VERB_LOCKED_FOR_ACT0), on purpose — silence here would default them open.
 const VERB_UNLOCK_STEP: Dictionary = {
-	# Step 0 (core_loop): Ace F (explore/fast-forward), R (strike), Q (extract).
+	# Step 0 (core_loop): Ace F (attend/fast-forward), R (strike), Q (extract).
 	# ace:E (Pause) is deliberately absent — harmless utility taught in the
 	# same hint, never locked. Step 1 (contracts) rides these same Ace verbs;
 	# step 2 (wayfinding) is travel-only — no verb to unlock.
@@ -800,6 +802,8 @@ static func objective_target() -> Dictionary:
 	if _is_plant_ask(best):
 		var icon_hat := _hat_key_for_frame("icon")
 		var plant_biome := _plant_ask_biome(best)
+		if plant_biome == "":
+			return {}
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ICON:
 			return {"key": icon_hat, "hat": icon_hat, "biome": plant_biome}
 		if not _empty_plot_exists(plant_biome):
@@ -1129,17 +1133,7 @@ static func _in_icon_submenu() -> bool:
 
 
 static func _is_plant_ask(q: Dictionary) -> bool:
-	# Icon injection is the planted word. Ace Rabi is also ledgered as
-	# "plant" — that is a different verb. Count inject_icon as the door.
-	for pred in q.get("state_predicates", []):
-		if not (pred is Dictionary):
-			continue
-		if str(pred.get("type", "")) != "gate_sequence_contains":
-			continue
-		var g := str(pred.get("gate", "")).to_lower()
-		if g == "inject_icon" or g == "plant":
-			return true
-	return false
+	return not _plant_ask_predicate(q).is_empty()
 
 
 static func _is_discover_ask(q: Dictionary) -> bool:
@@ -1892,22 +1886,19 @@ static func _empty_plot_exists(biome_name: String = "") -> bool:
 	return false
 
 
-static func _plant_ask_biome(q: Dictionary) -> String:
+static func _plant_ask_predicate(q: Dictionary) -> Dictionary:
 	for pred in q.get("state_predicates", []):
-		if not (pred is Dictionary):
-			continue
-		var t := str(pred.get("type", ""))
-		if t == "gate_sequence_contains":
-			var g := str(pred.get("gate", "")).to_lower()
-			if g == "inject_icon" or g == "plant":
-				var b := str(pred.get("biome", "")).strip_edges()
-				if b != "":
-					return b
-		if t == "atom_in_biome":
-			var b2 := str(pred.get("biome", "")).strip_edges()
-			if b2 != "":
-				return b2
-	return ""
+		if pred is Dictionary and QuestPlanting.is_gate(pred):
+			return pred
+	return {}
+
+
+static func _plant_ask_biome(q: Dictionary) -> String:
+	var pred := _plant_ask_predicate(q)
+	if pred.is_empty():
+		return ""
+	var choice: Dictionary = _guide().planting_choice(_active_farm(), pred)
+	return str(choice.get("biome", ""))
 
 
 static func _empty_plot_key() -> String:
@@ -2035,7 +2026,7 @@ static func _active_biome_name() -> String:
 static func _plot_at(col: int):
 	# ChipContext.bind reads farm.grid.get_plot(pos).terminal — match that.
 	# Wave 20: terminal_pool.get_terminal_for_register missed a measured 🌱
-	# plot, so the banner said [F] Explore after Strike had already landed.
+	# plot, so the banner said [F] Attend after Strike had already landed.
 	var farm = _active_farm()
 	var bname := _active_biome_name()
 	if farm == null or farm.grid == null or col < 0 or bname == "":
@@ -2169,9 +2160,9 @@ static func _sim_paused() -> bool:
 
 
 static func ace_f_keeps_fast_fwd() -> bool:
-	# Ace F on an unbound leftover plot remaps to Explore (chip resolver).
+	# Ace F on an unbound leftover plot remaps to Attend (chip resolver).
 	# Fill the Urn needs time-skip so the gated 💀→⚱ basin can tick.
-	# Berry Track already Fast-Fwds the ripen; Explore would drop the loop.
+	# Berry Track already Fast-Fwds the ripen; Attend would drop the loop.
 	if _berry_tracking():
 		return true
 	var q := _banner_quest()
@@ -2179,16 +2170,16 @@ static func ace_f_keeps_fast_fwd() -> bool:
 		q = _unsigned_coast_field_offer()
 	# The coast rules below are about the coast's OWN plots. Away from it —
 	# in the Starter Forest gathering 🦅 to chart Lanternfall — F must still
-	# Explore, or "gather 🦅, Explore [F]" fast-forwards forever (walk 2026-10-26).
+	# Attend, or "gather 🦅, Attend [F]" fast-forwards forever (walk 2026-10-26).
 	var here := _active_biome_name()
 	if str(q.get("source_flag", "")).strip_edges() == "the_basin" and here == "ShrineOfAshes":
 		return true
 	if _coast_field_biome(q) == "ShrineOfAshes" and here == "ShrineOfAshes":
 		return true
-	# The Bridge Holds: planted 🌉 is unbound fog. Explore steals F;
+	# The Bridge Holds: planted 🌉 is unbound fog. Attend steals F;
 	# Fast-Fwd never dephases so Claim never READY. A plot that was never
-	# revealed is not that fog: the banner says "explore it first" and F
-	# must Explore (orchestrator wave 3, to_pg2_end: six dark Lanternfall
+	# revealed is not that fog: the banner says "attend it first" and F
+	# must Attend (orchestrator wave 3, to_pg2_end: six dark Lanternfall
 	# plots, F fast-forwarded silently for 300 presses).
 	var dark := not Guide._is_revealed(here, _focused_col())
 	if str(q.get("source_flag", "")).strip_edges() == "the_chain_tested" and here == "Lanternfall" and not dark:
@@ -2198,23 +2189,23 @@ static func ace_f_keeps_fast_fwd() -> bool:
 	return false
 
 
-static func ace_f_would_explore() -> bool:
-	# Toast must not own F when Ace F is Explore (wave 19 dual-F).
+static func ace_f_would_attend() -> bool:
+	# Toast must not own F when Ace F is Attend (wave 19 dual-F).
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ACE:
 		return false
 	if _menu_open() or _in_icon_submenu():
 		return false
-	# Live berry Track: Ace F Fast-Fwds the ripen. Explore would drop the loop.
+	# Live berry Track: Ace F Fast-Fwds the ripen. Attend would drop the loop.
 	if _berry_tracking():
 		return false
-	# Fill the Urn: leftover 💀 is unbound fog. Explore steals F; the
+	# Fill the Urn: leftover 💀 is unbound fog. Attend steals F; the
 	# gated basin never ticks. Keep Fast-Fwd.
 	if ace_f_keeps_fast_fwd():
 		return false
 	var col := _focused_col()
 	if col < 0:
 		return false
-	# lantern_door: after Strike, is_bound drops. Q harvests. Do not Explore.
+	# lantern_door: after Strike, is_bound drops. Q harvests. Do not Attend.
 	if _plot_measured(col):
 		return false
 	return not _plot_bound(col)
@@ -2223,7 +2214,7 @@ static func ace_f_would_explore() -> bool:
 static func _sprout_gather_line() -> String:
 	# Wave 18 earnest: Ace Q on Village 👥🌾 paid people, not seeds.
 	# 🌱 lives in StarterForest. One next key. Do not gather for them.
-	# Wave 19: name Explore only when Ace F actually Explores (unbound).
+	# Wave 19: name Attend only when Ace F actually Attends (unbound).
 	if _in_icon_submenu() or _menu_open():
 		return "▸ ESC closes"
 	if _sim_paused():
@@ -2251,13 +2242,13 @@ static func _sprout_gather_line() -> String:
 	var focused := _focused_col()
 	var token := ";" if want == ";" else want.to_upper()
 	var want_col := PLOT_HOMEROW.find(token) if want != "" else -1
-	# Wave 23 literalist: banner [F] Explore vs Ace [F] Fast-Fwd on a
-	# marked plot. Only name Explore when Ace F actually Explores.
+	# Wave 23 literalist: banner [F] Attend vs Ace [F] Fast-Fwd on a
+	# marked plot. Only name Attend when Ace F actually Attends.
 	if want != "" and focused != want_col:
 		return "▸ [%s] for %s" % [want, need]
 	if not _plot_bound(focused):
-		if ace_f_would_explore():
-			return "▸ [F] Explore for " + need
+		if ace_f_would_attend():
+			return "▸ [F] Attend for " + need
 		if want != "":
 			return "▸ [%s] for %s" % [want, need]
 		return "▸ pick a sleeping 🌱 plot"
@@ -2399,38 +2390,15 @@ static func _plant_affordable(farm, biome_name: String, atom: String) -> bool:
 	return true
 
 
-static func _icon_pick_line(atom: String) -> String:
-	var inst = _instrument()
-	if inst == null or not ("current_submenu_data" in inst):
-		return "▸ [R] plant %s" % atom
-	var data = inst.current_submenu_data
-	if not (data is Dictionary):
-		return "▸ [R] plant %s" % atom
-	var actions = data.get("actions", {})
-	if actions is Dictionary:
-		for k in ["Q", "E", "R"]:
-			if not actions.has(k):
-				continue
-			var act = actions[k]
-			if not (act is Dictionary):
-				continue
-			var blob := str(act.get("label", ""))
-			var icon = act.get("icon", {})
-			if icon is Dictionary:
-				blob += str(icon.get("north", "")) + str(icon.get("south", ""))
-			if atom in blob:
-				return "▸ [%s] plant %s" % [k, atom]
-	if int(data.get("max_pages", 1)) > 1:
-		return "▸ [F] page for %s" % atom
-	return "▸ [R] plant %s" % atom
-
-
 static func _named_atom_plant_line(biome: String, atom: String) -> String:
 	var cross := _cross_to(biome)
 	if cross != "":
 		return cross
+	if _active_biome_name() != biome or _atom_in_biome(biome, atom):
+		return ""
 	if _in_icon_submenu():
-		return _icon_pick_line(atom)
+		var pred := {"type": "atom_in_biome", "biome": biome, "atom": atom}
+		return str(_guide().planting_step(pred, {}).get("text", ""))
 	if _menu_open():
 		return "▸ ESC closes"
 	var slot := _empty_plot_key() if _empty_plot_exists(biome) else _blank_plant_key(biome)
@@ -2590,23 +2558,11 @@ static func _plant_walk_line() -> String:
 		var south_walk := _supply_walk_line(_plant_south_current())
 		if south_walk != "":
 			return south_walk
-	if _in_icon_submenu() or _menu_open():
-		if _in_icon_submenu():
-			return "▸ [Q]/[E] pick a word (need 🌱×5 + south×13)"
-		return "▸ ESC closes"
-	var plant_biome := _plant_ask_biome(_banner_quest())
-	if plant_biome != "":
-		var cross := _cross_to(plant_biome)
-		if cross != "":
-			return cross
-	var wearing := str(ToolConfig.get_current_frame())
-	if wearing != ToolConfig.FRAME_ICON:
-		if not _empty_plot_exists(plant_biome):
-			return "▸ [5] Icon — [Q] unseats"
-		return "▸ [5] Icon, [%s] empty plot, [R] opens picker" % _empty_plot_key()
-	if not _empty_plot_exists(plant_biome):
-		return "▸ [Q] unseats"
-	return "▸ [%s] empty plot, [R] opens picker" % _empty_plot_key()
+	var q := _banner_quest()
+	var pred := _plant_ask_predicate(q)
+	if pred.is_empty():
+		return ""
+	return str(_guide().planting_step(pred, q).get("text", ""))
 
 
 static func _berry_register():
@@ -3411,7 +3367,8 @@ static func plant_full_refusal() -> String:
 		return ""
 	if _sprout_short():
 		return ""
-	if _empty_plot_exists(_plant_ask_biome(q)):
+	var biome := _plant_ask_biome(q)
+	if biome == "" or _empty_plot_exists(biome):
 		return ""
 	var rest := _plant_walk_line().replace("▸ ", "").strip_edges()
 	if rest == "" or rest == "ESC closes":

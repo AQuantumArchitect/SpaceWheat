@@ -208,7 +208,7 @@ def main():
             note("auto step '%s' never advanced after %d rounds (silent stall)" % (teach, rounds))
             return False
 
-        # STEP 0 core_loop — Ace hat (8): explore F, strike R, extract Q.
+        # STEP 0 core_loop — Ace hat (8): attend F, strike R, extract Q.
         def drive0(_rnd):
             press(dk, settle=6)
             press("8", settle=4)
@@ -282,7 +282,7 @@ def main():
         run_auto("entanglement", drive5, rounds=8)
 
         # STEP 5 reap_season — the CAPSTONE: come home, put the field in play
-        # (reap only has material when explored plots are still in the season),
+        # (reap only has material when attended plots are still in the season),
         # then Ace hat (8), Shift+F. Locked by the funnel until this step is
         # live; the entanglement claim's 🍼 pays its cost, so a refusal here
         # is a real finding.
@@ -290,7 +290,7 @@ def main():
             press(dk, settle=8)
             press("8", settle=4)
             press("ghjkl;"[rnd % 6], settle=4)
-            press("f", settle=8)           # explore — puts the plot in play
+            press("f", settle=8)           # attend — puts the plot in play
             press("f", settle=12, shift=True)
         run_auto("reap_season", drive_reap)
 

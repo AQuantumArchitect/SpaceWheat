@@ -51,10 +51,10 @@ def test_a_fade_waits_for_the_bath_instead_of_spinning():
     assert "hands off, wait" in fade
 
 
-def test_ace_f_explores_a_dark_lanternfall_plot():
-    # The Bridge Holds pins F to Fast-Fwd so a planted 🌉 isn't explored away,
+def test_ace_f_attends_a_dark_lanternfall_plot():
+    # The Bridge Holds pins F to Fast-Fwd so a planted 🌉 isn't attended away,
     # but six never-revealed Lanternfall plots then had no way to be seen: the
-    # banner said "explore it first → Explore [F]" for 300 presses (to_pg2_end).
+    # banner said "attend it first → Attend [F]" for 300 presses (to_pg2_end).
     uip = _read("UI/Core/UIProgression.gd")
     keep = uip.split("static func ace_f_keeps_fast_fwd(", 1)[1].split("\nstatic func ", 1)[0]
     assert "var dark := not Guide._is_revealed(here, _focused_col())" in keep

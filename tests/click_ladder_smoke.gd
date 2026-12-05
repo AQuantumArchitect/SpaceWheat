@@ -26,6 +26,15 @@ class HeldStub:
 		return rows
 
 
+class FieldInputStub:
+	extends Node
+	var presses := 0
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed:
+			presses += 1
+
+
 func _init() -> void:
 	call_deferred("_run")
 
@@ -40,6 +49,7 @@ func _tap() -> InputEventMouseButton:
 func _run() -> void:
 	print("\n=== ClickLadder smoke ===")
 	_check_ladder_unit()
+	await _check_clickable_text()
 	await _check_banner()
 	_check_market_stalls()
 	await _check_session_chrome_reset()
@@ -111,16 +121,13 @@ func _check_market_stalls() -> void:
 	board.set_frame(QuestBoard.FRAME_MARKET)
 	board._render_all()
 	var rows: Array = board._market_rows()
-	_check(rows.size() == 6, "2 held + 4 free stalls (not 10 offers)",
-		"got %d" % rows.size())
-	_check(str(rows[0].get("kind", "")) == "held", "held pin the first stalls")
-	_check(str(rows[2].get("kind", "")) == "offer", "offers fill remaining stalls")
+	_check(rows.size() == 10, "market lists the full offer pool")
+	for row in rows:
+		_check(row.get("kind") == "offer", "held contracts stay on Commitments")
 	_check(board._held_count() == 2, "hands 2/6")
-	stub.rows = stub.rows + stub.rows + stub.rows  # 6 held
-	rows = board._market_rows()
-	_check(rows.size() == 6, "full hands show no offers", "got %d" % rows.size())
-	for r in rows:
-		_check(str(r.get("kind", "")) == "held", "every stall is held when hands are full")
+	stub.rows = stub.rows + stub.rows + stub.rows
+	_check(board._held_count() == 6, "hands 6/6")
+	_check(board._market_rows() == rows, "full hands leave offers available to inspect")
 	board.queue_free()
 	stub.queue_free()
 
@@ -154,3 +161,78 @@ func _check_session_chrome_reset() -> void:
 	_check(layer.get_node_or_null("ActFilament") == null,
 		"clear_farm_ui frees the gold banner")
 	shell.queue_free()
+
+
+func _check_clickable_text() -> void:
+	var visits: Array = []
+	var toast := HintToast.new()
+	root.add_child(toast)
+	toast.show_text("Supply", 3, "", func() -> void: visits.append("home"),
+		"", func() -> void: visits.append("scoot"))
+	var action := Label.new()
+	action.text = "Apply"
+	root.add_child(action)
+	ClickableText.attach(action, ClickableText.Kind.ACTION,
+		func(_position: Vector2) -> void: visits.append("action"))
+	var inline := RichTextLabel.new()
+	inline.position = Vector2(320, 30)
+	inline.size = Vector2(160, 30)
+	root.add_child(inline)
+	ClickableText.attach_inline(inline, func(destination: Variant) -> void: visits.append(destination))
+	inline.text = ClickableText.inline_link("board", "Open board")
+	await process_frame
+
+	var targets := get_nodes_in_group(ClickableText.GROUP)
+	_check(targets.has(toast) and targets.has(action), "attachment registers whole-control targets")
+	for target: Control in targets:
+		_check(target.mouse_filter == Control.MOUSE_FILTER_STOP, "target stops GUI propagation")
+		_check(target.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND, "target has a hand cursor")
+		_check(target.get_meta(ClickableText.STYLE_TAG, -1) in ClickableText.Kind.values(),
+			"target carries a clickable style tag")
+	_check(toast.get_meta(ClickableText.STYLE_TAG) == ClickableText.Kind.LINK, "routed toast is a link")
+	var dismiss := toast.find_child("Dismiss", true, false)
+	_check(dismiss.get_meta(ClickableText.STYLE_TAG) == ClickableText.Kind.ACTION, "close is a chip")
+	_check(action.get_meta(ClickableText.STYLE_TAG) == ClickableText.Kind.ACTION, "verb is a chip")
+	_check(toast._label.mouse_filter == Control.MOUSE_FILTER_IGNORE, "toast keeps the existing hitbox")
+	_check("[u]" in toast._label.text, "toast advertises the route as an underlined link")
+
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	toast.gui_input.emit(touch)
+	toast.gui_input.emit(_tap())
+	_check(visits == ["home"], "touch and emulated mouse trigger one home rung")
+	await process_frame
+	toast.gui_input.emit(touch)
+	_check(visits == ["home", "scoot"], "next touch triggers the scoot rung")
+	await process_frame
+	var press := _tap()
+	action.gui_input.emit(press)
+	_check(visits.size() == 2, "action waits for pointer release")
+	press.pressed = false
+	action.gui_input.emit(press)
+	_check(visits == ["home", "scoot", "action"], "action dispatches on release")
+	_check(inline.get_parsed_text() == "Open board" and inline.meta_underlined,
+		"inline URL keeps the visible word and the underline")
+	var motion := InputEventMouseMotion.new()
+	motion.position = inline.position + Vector2(5, 10)
+	motion.global_position = motion.position
+	root.push_input(motion, true)
+	var click := _tap()
+	click.position = motion.position
+	click.global_position = motion.position
+	root.push_input(click, true)
+	var release := click.duplicate() as InputEventMouseButton
+	release.pressed = false
+	root.push_input(release, true)
+	_check(visits == ["home", "scoot", "action", "board"], "inline URL dispatches its destination")
+	var field := FieldInputStub.new()
+	root.add_child(field)
+	var outside := _tap()
+	outside.position = Vector2(500, 400)
+	outside.global_position = outside.position
+	root.push_input(outside, true)
+	_check(field.presses == 1, "click outside attached targets stays available to the field")
+	field.queue_free()
+	toast.queue_free()
+	action.queue_free()
+	inline.queue_free()

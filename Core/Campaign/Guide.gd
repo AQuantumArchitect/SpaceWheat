@@ -20,6 +20,7 @@ extends RefCounted
 
 const SATISFIED := 0.85
 const BERRY_ROWS := 6
+const QuestPlanting = preload("res://Core/Campaign/QuestPlanting.gd")
 const UIP = preload("res://UI/Core/UIProgression.gd")
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const GranularityController = preload("res://Core/Utilities/GranularityController.gd")
@@ -282,7 +283,7 @@ static func next_step() -> Dictionary:
 
 ## The verb a step's last key fires, by the step's `why`.
 const STEP_VERB := {"gather": "pop", "strike": "measure", "strike again": "measure",
-		"strike known": "measure", "explore": "explore", "reveal": "explore",
+		"strike known": "measure", "attend": "attend", "reveal": "attend",
 		"superpose": "hadamard", "gate word hadamard": "hadamard"}
 
 
@@ -290,7 +291,7 @@ const STEP_VERB := {"gather": "pop", "strike": "measure", "strike again": "measu
 ## pay is not the next step: the way to that fee is. This runs on every
 ## next_step, so the cue stands for as long as the shortage does (opening
 ## the Market and leaving without buying changes nothing) and goes the
-## moment the wallet can pay. A lap (explore, strike, gather) ends in a
+## moment the wallet can pay. A lap (attend, strike, gather) ends in a
 ## Gather, so its first key already turns toward the basket. A fee
 ## StapleRescue waives for a stranded wallet is no shortage: the step
 ## stands and says it is free.
@@ -355,7 +356,7 @@ static func _short_of(res: String, sup: Dictionary) -> Dictionary:
 	return out
 
 
-## A step of the explore → strike → gather lap: it pays off only through a
+## A step of the attend → strike → gather lap: it pays off only through a
 ## Gather, so _afford checks the basket for it too.
 static func _lap(step: Dictionary) -> Dictionary:
 	if not step.is_empty():
@@ -563,7 +564,7 @@ static func _step(step: String, pred: Dictionary, q: Dictionary) -> Dictionary:
 		"travel":
 			return _travel(str(pred.get("biome", "")), q)
 		"hat":
-			# The Icon walks track a plot next; if it is still fog, explore it
+			# The Icon walks track a plot next; if it is still fog, attend it
 			# first in Ace (the berry step routes that) instead of donning Icon.
 			if arg == "icon":
 				var only: Array = []
@@ -584,10 +585,18 @@ static func _step(step: String, pred: Dictionary, q: Dictionary) -> Dictionary:
 			return _berry(q, _axis_cols(UIP._active_biome_name(), str(pred.get("north", "")), str(pred.get("south", ""))))
 		"survey":
 			return _survey(q)
+		"reveal":
+			var biome := UIP._active_biome_name()
+			var live_cols := _live_cols(biome)
+			var col := _live_col()
+			if col < 0 or col >= live_cols:
+				col = 0
+			if live_cols > 0 and not _is_revealed(biome, col):
+				return _reveal(col, q)
 		"attend_charge":
 			return _attend_charge(q)
-		"explore_each":
-			return _explore_each(pred, q)
+		"attend_each":
+			return _attend_each(pred, q)
 		"mass_strike":
 			return _mass(pred, q, "batch_strike", "strike", "strike")
 		"mass_gather":
@@ -603,13 +612,13 @@ static func _step(step: String, pred: Dictionary, q: Dictionary) -> Dictionary:
 		"gate":
 			return _gate(pred, q)
 		"plant_atom":
-			var plant_biome := str(pred.get("biome", ""))
-			if plant_biome == "" and str(pred.get("type", "")) == "home_biome_has_emoji":
-				# Any home biome holds the win (#123); walk to the plant home.
-				plant_biome = str(_km().get("plant_home", "Village"))
-			return _plant(plant_biome, str(pred.get("atom", pred.get("emoji", ""))), false, q)
+			var atom := str(pred.get("atom", pred.get("emoji", "")))
+			var biome := str(pred.get("biome", ""))
+			if biome != "" and UIP._atom_in_biome(biome, atom):
+				return {}  # A later step (steer) must act on the seated atom.
+			return _plant(pred, false, q)
 		"plant_new":
-			return _plant(str(pred.get("biome", _km().get("plant_home", "Village"))), "", true, q)
+			return _plant(pred, true, q)
 		"learn_word":
 			return _learn_word(q)
 		"take_door":
@@ -768,7 +777,7 @@ static func _travel(biome: String, q: Dictionary) -> Dictionary:
 
 
 ## The plot the field cursor is on right now. Ace's F/R/Q act on this one
-## (no focus: F fast-forwards instead of exploring); Icon's track/incorporate
+## (no focus: F fast-forwards instead of attending); Icon's track/incorporate
 ## also accept the sticky last plot, which UIP._focused_col() reports.
 ## Picking a plot: with marks on the field a plain plot key edits the marks
 ## ("unmarked G (0/2)") and focuses nothing, so the verb after it hits no
@@ -824,11 +833,11 @@ static func _hat(hat: String, q: Dictionary) -> Dictionary:
 
 ## Berry ritual on the active biome: incorporate a ripe loop, else track a
 ## qubit that is not tracked yet (any qubit — tracking needs a focused
-## register column, not an explored plot), else let time ripen the loops.
+## register column, not an attended plot), else let time ripen the loops.
 ## True when _berry's next act would be a reveal (no ripe loop; the plot it
 ## would track is still fog). The walks run "hat:icon" before "berry", so in
 ## Ace the hat step won ("▸ Icon hat [5]"), then in Icon _berry sent the
-## player back to Ace to explore — a strict banner-follower ping-ponged
+## player back to Ace to attend — a strict banner-follower ping-ponged
 ## between hats forever (overnight strict-follower run, 21 flags in).
 static func _berry_needs_reveal(only: Array = []) -> bool:
 	var reg = UIP._berry_register()
@@ -1106,7 +1115,7 @@ static func _market_held_chord(c: Dictionary, _home: String, verb: Array, q: Dic
 
 
 ## Gather `res` up to `need` on a biome whose registers carry it (the spec's
-## resources table): Ace hat, a plot showing the glyph, Explore → Strike →
+## resources table): Ace hat, a plot showing the glyph, Attend → Strike →
 ## Gather. Each press is one step, read from the focused plot's state.
 ## Strikes that came up the other pole, per resource. After MISS_CAP misses
 ## in a row the land is leaning away from it, so the market trade is the route.
@@ -1158,7 +1167,7 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 			if can:
 				return _supply_via(tr, res, q, depth)
 	# Decide the route before the trip: a target plot that is tracking a loop
-	# can't be explored (Ace F fast-forwards there), so the trade is the way —
+	# can't be attended (Ace F fast-forwards there), so the trade is the way —
 	# checked here, not on arrival, or the trade's trip and this one cancel.
 	if _tracked_in(where, _qubit_in(where, res)):
 		var sup2 := _supply(res, q, depth)
@@ -1180,7 +1189,7 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 				var supf := _supply(fee, q, depth + 1)
 				if not supf.is_empty():
 					return supf
-	# A lap pays 🍞 (explore) and 👥 (strike): buy what's short BEFORE the
+	# A lap pays 🍞 (attend) and 👥 (strike): buy what's short BEFORE the
 	# trip, or the supply trip and this one pull opposite ways — strict from
 	# zero, 31 flags: "to Village" ⇄ "to Starter Forest" for 1000+ presses
 	# (🍞 0, gather 🦅). Only from the field step itself (depth 0).
@@ -1206,7 +1215,7 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 		# Strike as often as you like (F attends, R strikes); Q gathers the bank. When the
 		# bank holds none of `res` yet, another strike on this plot is the
 		# cheap try — a rare pole pays big (−kT·log p). Gathering after every
-		# miss re-explores at the same bad odds: four overnight sensors sat at
+		# miss re-attends at the same bad odds: four overnight sensors sat at
 		# "gather 🌱 3/5" for 20+ presses on a 💀-leaning plot, while 5 banked
 		# strikes then one Q paid +51 🌱 (2026-11-09).
 		var term = UIP._plot_terminal(col) if frozen == null else null
@@ -1219,12 +1228,12 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 			var lap := "strike %d of %d, then Gather" % [term.strikes.size() + 1, STRIKE_TRIES]
 			# A strike darkens the plot (#75): F attends to it before R again.
 			if "lit" in term and not bool(term.lit):
-				return _lap(_chord(_close_first() + [label, lap, ["Attend", _verb("explore")]], q, "attend again"))
+				return _lap(_chord(_close_first() + [label, lap, ["Attend", _verb("attend")]], q, "attend again"))
 			return _lap(_chord(_close_first() + [label, lap, ["Strike again", _verb("strike")]], q, "strike again"))
 		var got := UIP._measured_glyph(col) if frozen == null else str(frozen.measured_outcome)
 		# Strike-bank model: a plot holding banked strikes is not "measured",
 		# so measured_outcome is "" and no miss was ever counted — MISS_CAP's
-		# trade fallback could never fire. A strict follower looped Explore →
+		# trade fallback could never fire. A strict follower looped Attend →
 		# Strike ×6 → Gather on "gather 🦅 17/21" forever, the bank all 🐇
 		# (misses0 in the Guide trace; burst-masher wave 13). Judge the bank.
 		if term != null and term.has_method("banked_totals") and term.has_method("has_banked") and term.has_banked():
@@ -1253,8 +1262,8 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 	var parts: Array = _close_first() + [label]
 	if col < 0 or _plot_key(col) != key:
 		parts.append(["plot", key])
-	parts.append(["Explore", _verb("explore")])
-	return _cost_or(["explore", "🍞"], _lap(_chord(parts, q, "explore")), q, depth)
+	parts.append(["Attend", _verb("attend")])
+	return _cost_or(["attend", "🍞"], _lap(_chord(parts, q, "attend")), q, depth)
 
 
 ## A loaded biome whose register carries `glyph` (active biome first).
@@ -1414,33 +1423,52 @@ static func _gate(pred: Dictionary, q: Dictionary) -> Dictionary:
 		return _strike_known(q)
 	if gate == "gauge_flip":
 		return _compass(q, false)
-	if gate != "inject_icon" and gate != "plant":
+	if not QuestPlanting.is_gate(pred):
 		return {}
-	# The predicate's own biome wins: lantern_wakes asks for a plant IN
-	# Lanternfall (the gate key is biome-stamped), but this always planted in
-	# the Village — the Trim ⇄ Plant churn that held every strict follower at
-	# 43-48 flags (night 2: trim ☀/🌙, plant ☀/🌙, never counted).
-	return _plant(str(pred.get("biome", _km().get("plant_home", "Village"))), "", false, q)
+	return _plant(pred, false, q)
 
 
-## Plant a word into `biome`: the one whose poles include `atom` when named,
-## else one that brings new atoms when `fresh`, else the picker's first.
-## Pays first (the word's own cost, from the picker's options), then Icon
-## hat, an empty plot, R opens the picker, and the picker key for the word.
-static func _plant(biome: String, atom: String, fresh: bool, q: Dictionary) -> Dictionary:
+static func planting_choice(farm, pred: Dictionary, fresh: bool = false) -> Dictionary:
+	return QuestPlanting.resolve(farm, pred, str(_km().get("plant_home", "")), fresh)
+
+
+static func planting_step(pred: Dictionary, q: Dictionary) -> Dictionary:
+	var step := _plant(pred, false, q)
+	if not step.is_empty():
+		return step
+	return _wait("No new word to plant here", q, "no planting target")
+
+
+## Guide to a word missing from an eligible biome's live signature.
+static func _plant(pred: Dictionary, fresh: bool, q: Dictionary) -> Dictionary:
 	var farm = UIP._active_farm()
 	if farm == null or farm.grid == null:
 		return {}
+	var pinned := str(pred.get("biome", ""))
+	if pinned != "" and farm.grid.get_biome(pinned) == null:
+		return _travel(pinned, q)
+	var choice := planting_choice(farm, pred, fresh)
+	var biome := str(choice.get("biome", ""))
+	if biome == "":
+		return {}
+	var words: Array = choice["words"]
 	var inst = UIP._instrument()
 	if UIP._in_icon_submenu() and inst != null:
+		var here := UIP._active_biome_name()
+		if here != biome:
+			return _travel(biome, q)
+		# Injection uses the instrument binding when it differs from the rail.
+		if str(inst.current_biome) not in ["", biome]:
+			return _chord(_close_first(), q, "close picker in another biome")
 		var data: Dictionary = inst.current_submenu_data
 		var actions: Dictionary = data.get("actions", {})
 		for key in ["Q", "E", "R"]:
 			var a = actions.get(key, {})
-			if a is Dictionary and _word_fits(a.get("icon", {}), atom) and bool(a.get("can_afford", true)):
-				# "▸ 🌾/👥 [E]" named a key with no verb; an earnest sensor kept
-				# pressing R (another word) at the picker (wave 9, fresh e2e).
-				return _chord([["plant " + str(a.get("label", "word")), key]], q, "pick word")
+			if not a is Dictionary or not bool(a.get("can_afford", true)):
+				continue
+			for word in words:
+				if ProbeActions.same_word(a.get("icon", {}), str(word["north"]), str(word["south"])):
+					return _chord([["plant %s in %s" % [str(a.get("label", "word")), biome_label(biome)], key]], q, "pick word")
 		# One lap of the pages, then close: the picker wraps, so with no fitting
 		# word on any page "more words [F]" repeated for ever (fresh strict from
 		# zero, 45 flags, night 2).
@@ -1458,53 +1486,39 @@ static func _plant(biome: String, atom: String, fresh: bool, q: Dictionary) -> D
 				return _chord([["more words", "F"]], q, "picker page")
 		_picker_seen = {}
 		return _chord(_close_first(), q, "no fitting word here")
-	var target = farm.grid.get_biome(biome) if biome != "" else null
-	if target != null and atom != "" and target.quantum_computer != null \
-			and target.quantum_computer.register_map != null and target.quantum_computer.register_map.has(atom):
-		return {}  # already planted; what the predicate still wants is a later step (steer)
-	if target != null:
-		var opts: Array = load("res://UI/Core/Submenus/IconInjectionSubmenu.gd")._collect_options(target, farm)
-		var want: Dictionary = {}
-		for o in opts:
-			if not (o is Dictionary):
-				continue
-			if atom != "" and not _word_fits(o, atom):
-				continue
-			if fresh and atom == "":
-				var coords: Dictionary = target.quantum_computer.register_map.coordinates
-				if coords.has(str(o.get("north", ""))) and coords.has(str(o.get("south", ""))):
-					continue
-			want = o
-			break
-		if want.is_empty():
-			return {}
-		var cost: Dictionary = load("res://UI/Core/Submenus/IconInjectionSubmenu.gd")._get_injection_cost(
-				farm, str(want.get("south", "")))
+	var picker = load("res://UI/Core/Submenus/IconInjectionSubmenu.gd")
+	var shortfalls := {}
+	for word in words:
+		var cost: Dictionary = picker._get_injection_cost(farm, str(word["south"]))
+		var missing := {}
 		for res in cost:
 			if UIP._wallet(str(res)) < float(cost[res]):
-				return _gather(str(res), int(cost[res]), q)
+				missing[res] = cost[res]
+		if missing.is_empty():
+			shortfalls.clear()
+			break
+		if shortfalls.is_empty():
+			shortfalls = missing
+	for res in shortfalls:
+		return _gather(str(res), int(shortfalls[res]), q)
 	# A full ring is decided before the trip: the trim's own cost may need a
 	# gather elsewhere, and travelling first would undo it.
 	if not UIP._empty_plot_exists(biome):
-		return _make_room(biome, atom, q)
+		return _make_room(biome, str(pred.get("atom", pred.get("emoji", ""))), q)
 	var t := _travel(biome, q)
 	if not t.is_empty():
 		return t
+	if UIP._active_biome_name() != biome:
+		return {}
 	var h := _hat("icon", q)
 	if not h.is_empty():
 		return h
 	var key := UIP._empty_plot_key()
 	var parts: Array = _close_first()
-	if _plot_key(UIP._focused_col()) != key:
+	if _plot_key(_live_col()) != key:
 		parts.append(["empty plot", key])
-	parts.append(["Plant", _verb("plant")])
+	parts.append(["Plant in " + biome_label(biome), _verb("plant")])
 	return _chord(parts, q, "plant")
-
-
-static func _word_fits(icon: Dictionary, atom: String) -> bool:
-	if atom == "":
-		return true
-	return str(icon.get("north", "")) == atom or str(icon.get("south", "")) == atom
 
 
 ## Learn a word you do not know yet: the berry ritual on a register whose
@@ -1519,7 +1533,7 @@ static func _learn_word(q: Dictionary) -> Dictionary:
 		if int(abm.get_slot_for_biome(str(b))) < 0:
 			continue
 		if not _unknown_cols(str(b)).is_empty():
-			# A fogged word costs an Explore (🍞): buy it before the trip, or
+			# A fogged word costs an Attend (🍞): buy it before the trip, or
 			# "to Freshwater Spring" ⇄ "to Village" (strict from zero, 33 flags).
 			if str(b) != UIP._active_biome_name() and UIP._wallet("🍞") < 1.0:
 				var pre := _supply("🍞", q, 1)
@@ -1528,9 +1542,9 @@ static func _learn_word(q: Dictionary) -> Dictionary:
 			var t := _travel(str(b), q)
 			if not t.is_empty():
 				return t
-			# A fogged word needs the Ace's explore before the Icon can track
+			# A fogged word needs the Ace's attend before the Icon can track
 			# it: putting the Icon hat on first made _berry's reveal ask for the
-			# Ace hat again — "Icon hat [5]" ⇄ "explore it first → Ace hat [8]"
+			# Ace hat again — "Icon hat [5]" ⇄ "attend it first → Ace hat [8]"
 			# forever (keeper sitting 1 and a strict follower, Master of the Mill).
 			var cols := _unknown_cols(str(b))
 			_t("learn %s cols %s" % [str(b), str(cols)])
@@ -1607,7 +1621,7 @@ static func _take_any_door(ids: Array, q: Dictionary) -> Dictionary:
 
 # ---------------------------------------------------------------- Act 0 steps
 
-## One measurement in `biome`: Ace, a plot, Explore, Strike.
+## One measurement in `biome`: Ace, a plot, Attend, Strike.
 static func _strike_once(biome: String, q: Dictionary) -> Dictionary:
 	var t := _travel(biome, q)
 	if not t.is_empty():
@@ -1617,8 +1631,8 @@ static func _strike_once(biome: String, q: Dictionary) -> Dictionary:
 		return _lap(h)
 	var col := _live_col()
 	# Nothing focused: name the plot we are about to pick, and judge THAT plot.
-	# (Ace F on an explored plot fast-forwards and drops the focus, so "plot
-	# [G], Explore [F]" for a plot already explored repeated for ever.)
+	# (Ace F on an attended plot fast-forwards and drops the focus, so "plot
+	# [G], Attend [F]" for a plot already attended repeated for ever.)
 	var pick := col if col >= 0 else _strike_pick(biome)
 	var pre: Array = [] if col >= 0 else _pick_plot(pick)
 	if UIP._plot_measured(pick):
@@ -1631,11 +1645,11 @@ static func _strike_once(biome: String, q: Dictionary) -> Dictionary:
 	var parts: Array = _close_first()
 	if col < 0:
 		parts.append_array(_pick_plot(pick))
-	parts.append(["Explore", _verb("explore")])
-	return _lap(_chord(parts, q, "explore"))
+	parts.append(["Attend", _verb("attend")])
+	return _lap(_chord(parts, q, "attend"))
 
 
-## The plot a banner picks when none is focused: one already explored in
+## The plot a banner picks when none is focused: one already attended in
 ## `biome` if there is one (it can be struck now), else the first.
 static func _strike_pick(biome: String) -> int:
 	for c in range(_live_cols(biome)):
@@ -1645,7 +1659,7 @@ static func _strike_pick(biome: String) -> int:
 
 
 ## spiral_breaks: strike a plot whose word you have incorporated. Finds such a
-## register on the active biome (the forest the berries came from), explores
+## register on the active biome (the forest the berries came from), attends
 ## it if it is in fog, then Ace R. Nothing to show when no word here is known.
 ## The word just learned comes first (#105): the newest entry in the ledger
 ## that stands on this biome — 🔥/❄️ after fire and ice, 🦅/🐇 after the
@@ -2053,7 +2067,7 @@ static func _gate_word(pred: Dictionary, q: Dictionary) -> Dictionary:
 			return hold
 	if nxt == "hadamard":
 		# Reveal before the hat: _reveal puts the Ace hat on, so a Druid-hat
-		# check first took it straight back off ("Druid hat [0]" ⇄ "explore it
+		# check first took it straight back off ("Druid hat [0]" ⇄ "attend it
 		# first → Ace hat [8]", orchestrator wave 3, dgb_end in Lanternfall).
 		if not _is_revealed(biome, 0) and not _tracked(0):
 			return _reveal(0, q, [0, 1])
@@ -2119,10 +2133,10 @@ static func _entangle(q: Dictionary) -> Dictionary:
 	return _pair_gate("", q, "Bell pair")
 
 
-## Wayfinding, first ask: open the bubbles one at a time (select, then explore).
+## Wayfinding, first ask: open the bubbles one at a time (select, then attend).
 ## Hands off to "orbit" and the mass asks once the player has looked around; {} when
 ## this is not that phase or nothing here is still fog.
-static func _explore_each(pred: Dictionary, q: Dictionary) -> Dictionary:
+static func _attend_each(pred: Dictionary, q: Dictionary) -> Dictionary:
 	if str(pred.get("type", "")) != "biome_explored" or _orbit_done():
 		return {}
 	var biome := UIP._active_biome_name()
@@ -2133,8 +2147,8 @@ static func _explore_each(pred: Dictionary, q: Dictionary) -> Dictionary:
 		if str(ToolConfig.get_current_frame()) != "ace":
 			parts.append([_hat_name("ace") + " hat", _hat_key("ace")])
 		parts.append_array(_pick_plot(c))
-		parts.append(["explore", _verb("explore")])
-		return _cost_or(["explore", "🍞"], _chord(parts, q, "explore each"), q, 0)
+		parts.append(["attend", _verb("attend")])
+		return _cost_or(["attend", "🍞"], _chord(parts, q, "attend each"), q, 0)
 	return {}
 
 
@@ -2178,7 +2192,7 @@ static func _mass(pred: Dictionary, q: Dictionary, gate: String, label: String, 
 	return _chord(parts, q, "mass " + label)
 
 
-## Explore every unexplored plot of the biome you stand in: Ace, Shift+F.
+## Attend every unattended plot of the biome you stand in: Ace, Shift+F.
 ## {} when nothing here is still fog.
 static func _survey(q: Dictionary) -> Dictionary:
 	var biome := UIP._active_biome_name()
@@ -2189,18 +2203,18 @@ static func _survey(q: Dictionary) -> Dictionary:
 			break
 	if not fog:
 		return {}
-	var parts: Array = _close_first() + ["explore the whole field, so you can see what you work on"]
+	var parts: Array = _close_first() + ["attend the whole field, so you can see what you work on"]
 	if str(ToolConfig.get_current_frame()) != "ace":
 		parts.append([_hat_name("ace") + " hat", _hat_key("ace")])
 	var inst = UIP._instrument()
 	if inst != null and "checked_plots" in inst and _any_mark_here(inst.checked_plots):
 		parts.append(["clear marks", str(_km().get("clear_marks", "'"))])
-	parts.append(["Mass Explore", "shift+" + _verb("explore")])
-	return _cost_or(["explore", "🍞"], _chord(parts, q, "survey"), q, 0)
+	parts.append(["Mass Attend", "shift+" + _verb("attend")])
+	return _cost_or(["attend", "🍞"], _chord(parts, q, "survey"), q, 0)
 
 
 ## True when at least one mark sits on a plot of the active biome. Marks in
-## another country are ignored by Mass Explore, so they need no clearing.
+## another country are ignored by Mass Attend, so they need no clearing.
 static func _any_mark_here(marks: Array) -> bool:
 	var farm = UIP._active_farm()
 	if farm == null or farm.grid == null or not farm.grid.has_method("get_plot_biome_assignments"):
@@ -2231,7 +2245,7 @@ static func _reap(biome: String, q: Dictionary) -> Dictionary:
 	var h := _hat("ace", q)
 	if not h.is_empty():
 		return h
-	# The season pays only what is explored and in play. A player who gathered
+	# The season pays only what is attended and in play. A player who gathered
 	# their plots back into fog, or paused time, would be told to reap into
 	# "Nothing to reap" for ever: put the precondition back first.
 	var farm = UIP._active_farm()
@@ -2241,9 +2255,9 @@ static func _reap(biome: String, q: Dictionary) -> Dictionary:
 		var col := _first_live_col(biome)
 		if col >= 0:
 			return _reveal(col, q)
-	# First season: every bubble must be explored before the reap is allowed.
+	# First season: every bubble must be attended before the reap is allowed.
 	if farm != null and ProbeActions._get_reap_count(farm) == 0:
-		var dark: Array = ProbeActions._unexplored_plots(farm, ProbeActions._get_active_biomes_for_reap(farm))
+		var dark: Array = ProbeActions._unattended_plots(farm, ProbeActions._get_active_biomes_for_reap(farm))
 		for d in dark:
 			var bits := str(d).rsplit(":", true, 1)
 			if bits[0] == biome:
@@ -2425,11 +2439,11 @@ static func _steer(biome: String, emoji: String, q: Dictionary) -> Dictionary:
 	var fr := _free_terminal(q)
 	if not fr.is_empty():
 		return fr
-	parts.append(["Explore", _verb("explore")])
-	return _chord(parts, q, "explore")
+	parts.append(["Attend", _verb("attend")])
+	return _chord(parts, q, "attend")
 
 
-## Every probe is out (the terminal pool is spent): an Explore would be
+## Every probe is out (the terminal pool is spent): an Attend would be
 ## refused. Bring one home: gather a measured probe (strike a bound one
 ## first), measured ones away from this beat's biome before the rest.
 static func _free_terminal(q: Dictionary, protect: Array = []) -> Dictionary:
@@ -2450,7 +2464,7 @@ static func _free_terminal(q: Dictionary, protect: Array = []) -> Dictionary:
 		var tcol := int(t.measured_register_id if bool(t.is_measured) and int(t.measured_register_id) >= 0 else t.bound_register_id)
 		var here := bname == UIP._active_biome_name()
 		# Never free a plot this step stands on: gathering the plot you just
-		# explored for the gate sends the player round an F→R→Q loop forever.
+		# attended for the gate sends the player round an F→R→Q loop forever.
 		if here and protect.has(tcol):
 			continue
 		var rank := (0 if bool(t.is_measured) else 2) + (1 if keep.has(bname) else 0) \
@@ -2529,6 +2543,8 @@ static func _make_room(biome: String, atom: String, q: Dictionary) -> Dictionary
 	var t := _travel(biome, q)
 	if not t.is_empty():
 		return t
+	if UIP._active_biome_name() != biome:
+		return {}
 	var h := _hat("icon", q)
 	if not h.is_empty():
 		return h
@@ -2600,7 +2616,7 @@ static func _cull(q: Dictionary) -> Dictionary:
 	return _chord(parts, q, "cull")
 
 
-## The pool's measured probe on (col, biome), or null. Explore refuses a
+## The pool's measured probe on (col, biome), or null. Attend refuses a
 ## register that still has one ("Q harvests it"), whatever the plot shows.
 static func _frozen(col: int, biome: String):
 	var farm = UIP._active_farm()
@@ -2621,11 +2637,11 @@ static func _has_probe_in(biome: String) -> bool:
 	return false
 
 
-# ------------------------------------------------------------ explored qubits
+# ------------------------------------------------------------ attended qubits
 ## The Druid, the Operator and the Icon hat act on qubits the player can see.
-## A qubit is shown (not a grey fog ball) while a probe is out on it: Explore
+## A qubit is shown (not a grey fog ball) while a probe is out on it: Attend
 ## reveals it, Gather returns it to fog (Farm.revealed_plots). Their steps
-## explore the target first, so the player watches what the verb does.
+## attend the target first, so the player watches what the verb does.
 
 static func _plot_pos(biome: String, col: int) -> Vector2i:
 	var farm = UIP._active_farm()
@@ -2789,7 +2805,7 @@ static func _first_revealed(biome: String, start: int = 0) -> int:
 	return -1
 
 
-## The first column the Ace can explore: not tracking a loop (Ace F there
+## The first column the Ace can attend: not tracking a loop (Ace F there
 ## fast-forwards instead), else 0.
 static func _first_live_col(biome: String) -> int:
 	for c in range(_live_cols(biome)):
@@ -2862,8 +2878,8 @@ static func _live_cols(biome: String) -> int:
 	return mini(int(b.quantum_computer.register_map.num_qubits), BERRY_ROWS)
 
 
-## A tracked loop on the plot about to be explored: Ace F on a tracked plot
-## stays Fast-Fwd, so Explore cannot fire. Incorporate it if it is ripe, else
+## A tracked loop on the plot about to be attended: Ace F on a tracked plot
+## stays Fast-Fwd, so Attend cannot fire. Incorporate it if it is ripe, else
 ## stop tracking it (Icon F toggles). {} when `col` is not tracked.
 static func _release_tracking(col: int, q: Dictionary) -> Dictionary:
 	var reg = UIP._berry_register()
@@ -2876,13 +2892,13 @@ static func _release_tracking(col: int, q: Dictionary) -> Dictionary:
 		parts.append_array(_pick_plot(col))
 	if bool(reg.is_ripe(col)):
 		parts.append(["Incorporate", _verb("incorporate")])
-		return _chord(parts, q, "incorporate before exploring")
+		return _chord(parts, q, "incorporate before attending")
 	parts.append(["stop tracking", _verb("track")])
 	return _chord(parts, q, "release the loop")
 
 
-## Explore `col` on the active biome so the next verb has something to show:
-## Ace hat, the plot, Explore — fetching a probe or bread first if needed.
+## Attend `col` on the active biome so the next verb has something to show:
+## Ace hat, the plot, Attend — fetching a probe or bread first if needed.
 ## One chord, hat included: a walk that puts on another hat before this step
 ## would otherwise take the Ace hat straight back off.
 static func _reveal(col: int, q: Dictionary, protect: Array = []) -> Dictionary:
@@ -2890,14 +2906,14 @@ static func _reveal(col: int, q: Dictionary, protect: Array = []) -> Dictionary:
 	if not fr.is_empty():
 		return fr
 	# While a loop is tracked, Ace F stays Fast-Fwd (it carries the ripening),
-	# so Explore cannot fire: finish the loop, or let it go, first.
+	# so Attend cannot fire: finish the loop, or let it go, first.
 	var stop := _release_tracking(col, q)
 	if not stop.is_empty():
 		return stop
-	var parts: Array = _close_first() + ["explore it first, so you can see it"]
+	var parts: Array = _close_first() + ["attend it first, so you can see it"]
 	if str(ToolConfig.get_current_frame()) != "ace":
 		parts.append([_hat_name("ace") + " hat", _hat_key("ace")])
 	if _live_col() != col:
 		parts.append_array(_pick_plot(col))
-	parts.append(["Explore", _verb("explore")])
-	return _cost_or(["explore", "🍞"], _chord(parts, q, "reveal"), q, 0)
+	parts.append(["Attend", _verb("attend")])
+	return _cost_or(["attend", "🍞"], _chord(parts, q, "reveal"), q, 0)

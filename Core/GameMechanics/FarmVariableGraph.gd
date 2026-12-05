@@ -4,7 +4,7 @@ extends RefCounted
 ## FarmVariableGraph - JSONL graph format for economy/balance variables.
 ##
 ## Each JSONL row is a node update:
-##   {"op":"set","path":"action_costs.explore.🍞","value":8}
+##   {"op":"set","path":"action_costs.attend.🍞","value":8}
 ##
 ## This keeps tuning data externalizable and mutation-friendly while preserving
 ## the existing runtime patch path.

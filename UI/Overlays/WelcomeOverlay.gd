@@ -6,7 +6,7 @@ extends "res://UI/Core/OverlayBase.gd"
 ## the tutorial: tutorial_seen fires on dismiss, not at boot.
 ##
 ## Form (2026-09-09): identity, not a lesson. Fiction names who you are.
-## The how (Explore / Strike / Gather) lives on Guide; the first live ask
+## The how (Attend / Strike / Gather) lives on Guide; the first live ask
 ## lives on the banner after dismiss. The splash is a tracker (you are The Demos) plus a
 ## begin-link (tap anywhere / F). The dimmer is a glass, not a blackout —
 ## the field is the illustration. Copy lives in IntroVoice.

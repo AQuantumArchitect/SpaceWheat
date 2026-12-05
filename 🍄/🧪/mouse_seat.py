@@ -37,7 +37,7 @@ Usage:
 
 --shift holds the Shift key for the click — a real mouse-and-keyboard
 player's hand, not a keyboard-only escape hatch (`press` stays refused).
-Several chips carry a shift variant (e.g. Ace's F chip: click = Explore,
+Several chips carry a shift variant (e.g. Ace's F chip: click = Attend,
 shift+click = Reap Season) named in the chip's own "(⇧ ...)" label.
 
 All output is one JSON object on stdout.
@@ -176,7 +176,7 @@ def cmd_look(seat: str) -> dict:
     field = [{"pos": b.get("pos"), "axis": b.get("axis"),
               "measured": bool(b.get("measured")), "biome": b.get("biome")}
              for b in bs.get("bubbles", []) if b.get("visible")] if bs.get("ok") else []
-    # `field` lists only REVEALED bubbles, so before the first exploration it is
+    # `field` lists only REVEALED bubbles, so before the first attendance it is
     # empty — leaving a mouse leg with nothing to aim `tap` at, and no way to
     # click its very first plot. plot_glance carries every assigned tile,
     # revealed or not, with the grid pos `tap` takes.

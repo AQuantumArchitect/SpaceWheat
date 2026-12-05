@@ -142,7 +142,7 @@ def check_surface(f, line: str, rep: dict) -> None:
         ok = first in SUBMENU_KEYS
     if not ok:
         rep.setdefault("off_surface", []).append({"surface": here, "line": line[:140]})
-    # On the field, a line that labels a hat verb ("Explore [F]") must name
+    # On the field, a line that labels a hat verb ("Attend [F]") must name
     # what that key fires now (the chip resolver), not what it fires elsewhere.
     chips = g.get("chips", {}) or {}
     # Only a verb that acts on the plot and hat already in hand can be judged
@@ -153,7 +153,7 @@ def check_surface(f, line: str, rep: dict) -> None:
         chip = chips.get(key, {})
         want = label.strip().split()[-1].lower()
         have = (str(chip.get("label", "")) + " " + str(chip.get("action", ""))).lower()
-        if chip and want in ("explore", "strike", "gather", "track", "incorporate") and want not in have:
+        if chip and want in ("attend", "strike", "gather", "track", "incorporate") and want not in have:
             # The first frame after a boot or a surface change can read the
             # chip before its resolver settles; only a mismatch that survives
             # a second look is the player's.

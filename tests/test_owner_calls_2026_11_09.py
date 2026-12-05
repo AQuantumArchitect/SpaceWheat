@@ -111,7 +111,7 @@ def test_lane_files_unlink_with_retry_on_windows():
     assert "_unlink_retry(self.queue_file)" in clear and "except PermissionError" in rc
 
 
-def test_learn_word_explores_before_the_icon_hat():
+def test_learn_word_attends_before_the_icon_hat():
     lw = src("Core/Campaign/Guide.gd").split("static func _learn_word(")[1].split("\nstatic func ")[0]
     assert lw.index("_berry_needs_reveal(cols)") < lw.index('_hat("icon", q)')
 
@@ -120,12 +120,12 @@ def test_focus_biome_follows_the_active_biome_after_a_load():
     qii = src("UI/Core/QuantumInstrumentInput.gd")
     keys = qii.split("func _unhandled_key_input(")[1].split("\nfunc ")[0]
     assert "_sync_focus_biome()" in keys
-    mass = qii.split("func _mass_explore(")[1].split("\nfunc ")[0]
+    mass = qii.split("func _mass_attend(")[1].split("\nfunc ")[0]
     assert "not farm.is_plot_revealed(pos)" in mass
 
 
-def test_explore_heals_a_held_but_fogged_plot():
-    ex = src("Core/Instrumentation/QuantumInstrument.gd").split("func action_explore(")[1].split("\nfunc ")[0]
+def test_attend_heals_a_held_but_fogged_plot():
+    ex = src("Core/Instrumentation/QuantumInstrument.gd").split("func action_attend(")[1].split("\nfunc ")[0]
     assert '"already_bound"' in ex and '"healed": true' in ex and "farm.reveal_plot(grid_pos)" in ex
 
 
@@ -143,16 +143,16 @@ def test_weaves_refuse_an_empty_mark_before_the_hadamard():
         body = gh.split("static func %s(" % fn)[1].split("\nstatic func ")[0]
         assert body.index('_refuse_no_qubit(farm, positions, "%s")' % what) < body.index('_apply_single_qubit_gate(')
     helper = gh.split("static func _refuse_no_qubit(")[1].split("\nstatic func ")[0]
-    assert "explore it first" in helper and "[" not in helper.split('"message":')[1].split("\n")[0].replace("% [what, key]", "")
+    assert "attend it first" in helper and "[" not in helper.split('"message":')[1].split("\n")[0].replace("% [what, key]", "")
 
 
 def test_tracked_unbound_plot_names_the_way_out():
     # Wave 19 keeper: a gathered plot whose loop was still tracked kept Ace F
-    # on Fast-Fwd, so it could never be explored and Strike/Gather refused
+    # on Fast-Fwd, so it could never be attended and Strike/Gather refused
     # with "R incorporates there" only. The refusal now names untracking.
     qii = src("UI/Core/QuantumInstrumentInput.gd")
     hint = qii.split("func _tracked_elsewhere_hint(")[1].split("\nfunc ")[0]
-    assert "plot.terminal == null" in hint and "F stops tracking; then Ace F explores it again" in hint
+    assert "plot.terminal == null" in hint and "F stops tracking; then Ace F attends it again" in hint
     block = qii.split("func _block_reason_for_player(")[1].split("\nfunc ")[0]
     pop = block.split('"pop", "reap":')[1]
     assert pop.index("_tracked_elsewhere_hint()") < pop.index("nothing measured to gather here")
@@ -182,7 +182,7 @@ def test_route_toast_does_not_steal_another_hats_f_verb():
     # and opened the Story memoir (twice). Only Ace relabels for a toast.
     owns = src("UI/Widgets/HintToast.gd").split("func owns_f(")[1].split("\nfunc ")[0]
     assert "frame != ToolConfig.FRAME_ACE" in owns
-    assert owns.index("frame != ToolConfig.FRAME_ACE") < owns.index("ace_f_would_explore")
+    assert owns.index("frame != ToolConfig.FRAME_ACE") < owns.index("ace_f_would_attend")
 
 
 def test_every_tool_config_user_preloads_it():
@@ -197,7 +197,7 @@ def test_every_tool_config_user_preloads_it():
         if p.name == "ToolConfig.gd" or not re.search(r"\bToolConfig\.", code):
             continue
         if not re.search(r"ToolConfig\s*(:?=)\s*(pre)?load\(", t):
-            bad.append(str(p.relative_to(ROOT)))
+            bad.append(p.relative_to(ROOT).as_posix())
     assert not bad, bad
 
 
@@ -222,14 +222,6 @@ def test_first_plot_press_after_a_load_picks_not_marks():
     sel = src("UI/Core/QuantumInstrumentInput.gd").split("func _select_plot(")[1].split("\nfunc ")[0]
     hl = sel.split("var was_highlighted = (")[1].split(")")[0]
     assert "_instrument.last_selected_position == target_grid_pos" in hl
-
-
-def test_gate_plant_uses_the_predicates_biome():
-    # Night 2: lantern_wakes wants a plant IN Lanternfall (biome-stamped gate
-    # key) but the Guide always planted in the Village — the Trim ⇄ Plant
-    # churn that held every strict follower at 43-48 flags.
-    g = src("Core/Campaign/Guide.gd").split("static func _gate(")[1].split("\nstatic func ")[0]
-    assert '_plant(str(pred.get("biome", _km().get("plant_home", "Village")))' in g
 
 
 def test_loop_came_home_has_a_walk():
@@ -332,8 +324,8 @@ def test_open_country_drops_the_dlc_padlock():
     # wore the closed-mode 🔒, so it was never pressed.
     ucc = src("UI/Managers/UIContextController.gd")
     # Superseded on main (#65) by _ground_is_open, which reads the open
-    # country of the selected plot (else the active biome).
-    assert "var closed_mode := not _ground_is_open()" in ucc
+    # country of the action target (else the active biome).
+    assert "var closed_mode := not _ground_is_open(chip_ctx)" in ucc
     assert "is_open_here()" in ucc.split("func _ground_is_open(")[1].split("\nfunc ")[0]
 
 

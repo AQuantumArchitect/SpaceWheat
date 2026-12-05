@@ -1,7 +1,7 @@
 """Taps are two-step: the first tap on a plot SELECTS it, the next tap on the
 selected plot runs the recommended verb.
 
-The old behavior fired Explore/Strike/Gather the moment a pointer landed, which
+The old behavior fired Attend/Strike/Gather the moment a pointer landed, which
 a touch player cannot take back and a mouse player cannot aim around. These are
 source-contract pins (the repo's convention for QII input rules, see
 test_confirm_chord_mouse_parity.py): they fail if a refactor lets a first tap

@@ -132,14 +132,49 @@ static func _lattice(farm):
 ## price law (MarketLattice.channel_quote: quote() on the driven pole, the
 ## native faction's standing factor, a lock taken on the board honoured).
 ## Falls back to the bare surprisal when no lattice is wired.
-static func _channel_stake(farm, biome, qubit_idx: int, direction: String, kind: String, p_pole: float) -> Dictionary:
+static func _channel_stake(farm, biome, qubit_idx: int, direction: String, kind: String) -> Dictionary:
+	if kind == "dephase":
+		return {"stake": 0, "faction": ""}
 	var lattice = _lattice(farm)
 	if lattice != null and lattice.has_method("channel_quote"):
 		var q: Dictionary = lattice.channel_quote(biome, qubit_idx, direction, kind)
 		if bool(q.get("ok", false)):
 			return q
+	var p_pole := float(biome.quantum_computer.get_marginal(qubit_idx, 0 if direction == "import" else 1))
 	return {"ok": true, "stake": EnergyPricing.drive_units(clampf(p_pole, 0.0, 1.0),
 			EnergyPricing.biome_temperature(biome, farm)), "faction": "", "locked": false}
+
+
+static func spark_context(farm, pos: Vector2i, charge_pole: int) -> Dictionary:
+	# Drive-cost context: charge the surprisal of the pole being driven —
+	# forcing an improbable pole is more work (cost-side mirror of harvest).
+	var context: Dictionary = {}
+	var north_emoji = _resolve_north_emoji(farm, pos)
+	context["north_emoji"] = north_emoji
+	var south_emoji = _resolve_south_emoji(farm, pos)
+	context["south_emoji"] = south_emoji
+	var charged = north_emoji if charge_pole == 0 else south_emoji
+	var biome = farm.grid.get_biome_for_plot(pos) if farm and farm.grid else null
+	if biome and biome.quantum_computer and charged != "":
+		var kT = EnergyPricing.biome_temperature(biome, farm)
+		var p_target = clampf(float(biome.quantum_computer.get_population(charged)), 0.0, 1.0)
+		context["drive_units"] = EnergyPricing.drive_units(p_target, kT)
+	return context
+
+
+static func channel_cost(farm, biome, pos: Vector2i, action_name: String, kind: String) -> Dictionary:
+	var binding := _resolve_axis_binding(farm, pos, biome)
+	var register_id := int(binding["register_id"])
+	var importing := action_name == ActionIds.LINDBLAD_PUMP
+	if register_id < 0 or not binding["plot"] or binding["north"] == "":
+		return {}
+	var infra: Dictionary = biome.quantum_computer.register_infrastructure.get(register_id, {})
+	if infra.get("lindblad_pump_active", false) or infra.get("lindblad_drain_active", false):
+		return {}
+	if kind == "dephase":
+		return {} if importing else _get_lindblad_cost(action_name, "", "")
+	var quote := _channel_stake(farm, biome, register_id, "import" if importing else "export", kind)
+	return _get_lindblad_cost(action_name, binding["north"], binding["south"], int(quote.get("stake", 1)))
 
 
 static func _get_register_infra(biome, register_id: int) -> Dictionary:
@@ -390,8 +425,7 @@ static func enable_persistent_drive(farm, positions: Array[Vector2i],
 		# Drive-cost: pump (charge north) costs the surprisal of the target north
 		# pole — forcing an improbable pole is more work (any Lindblad drive costs).
 		# Priced like every contract: MarketLattice.channel_quote.
-		var quoted := _channel_stake(farm, biome, qubit_idx, "import", kind,
-			float(biome.quantum_computer.get_marginal(qubit_idx, 0)))
+		var quoted := _channel_stake(farm, biome, qubit_idx, "import", kind)
 		var pump_units := int(quoted.get("stake", 1))
 		var cost = _preflight_lindblad_cost(
 			farm,
@@ -528,12 +562,8 @@ static func enable_persistent_decay(farm, positions: Array[Vector2i],
 		# pole — mirror of pump; forcing the field (either direction) is work.
 		# Dephasing moves no population, so it stakes no pole emoji — 🧺 fee only.
 		# Priced like every contract: MarketLattice.channel_quote.
-		var drain_units := 0
-		var quoted := {"stake": 0, "faction": ""}
-		if kind != "dephase":
-			quoted = _channel_stake(farm, biome, qubit_idx, "export", kind,
-				float(biome.quantum_computer.get_marginal(qubit_idx, 1)))
-			drain_units = int(quoted.get("stake", 1))
+		var quoted := _channel_stake(farm, biome, qubit_idx, "export", kind)
+		var drain_units := int(quoted.get("stake", 1))
 		var cost = _preflight_lindblad_cost(
 			farm,
 			EconomyConstants.normalize_action_id("lindblad_drain"),

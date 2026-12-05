@@ -21,13 +21,13 @@ Commands:
 
 ## How you choose a key
 
-Read `screen_text` from `look`. Find the line that names the next step. If it says "press E to explore," press `e`. If it says "press Shift+F," press `f` with `--shift`. Do exactly that key.
+Read `screen_text` from `look`. Find the line that names the next step. If it says "press E to attend," press `e`. If it says "press Shift+F," press `f` with `--shift`. Do exactly that key.
 
 Do not use `field`, `wallet`, or `witness` to infer intent. `screen_text` is the only source of truth for what to do next.
 
 ## Critical rule (this is why you exist)
 
-If the current `screen_text` does not literally name a key or action you can execute verbatim — vague ("do something with the plot"), implicit (assumes knowledge from an earlier screen you no longer see), contradictory, or absent — **STOP**. File a wall immediately. Do not wait for 8–10 presses. Do not fall back on "E usually means explore."
+If the current `screen_text` does not literally name a key or action you can execute verbatim — vague ("do something with the plot"), implicit (assumes knowledge from an earlier screen you no longer see), contradictory, or absent — **STOP**. File a wall immediately. Do not wait for 8–10 presses. Do not fall back on "E usually means attend."
 
 ## Stopping
 

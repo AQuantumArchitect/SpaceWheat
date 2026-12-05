@@ -95,7 +95,7 @@ SMOKE_TESTS=(
 # pinned-faction derivation; surface_headless_smoke's hang was one bare
 # IconRegistry identifier in BiomeInspectorOverlay (fixed, plus a watchdog so
 # an uncaught error can never hang the runner again); vantage_strike rewritten
-# to the live explore-first contract from a933613d). If a test goes red, fix or
+# to the live attend-first contract from a933613d). If a test goes red, fix or
 # document it here — never drop it from the array silently.
 
 FAILED_TESTS=()

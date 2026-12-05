@@ -70,7 +70,7 @@ func stage_visualization(farm: Node, quantum_viz: Node) -> void:
 		var terminal_pool = farm.terminal_pool if "terminal_pool" in farm else null
 		quantum_viz.setup(biomes, farm_grid, terminal_pool)
 
-		# Wire farm signals → QuantumForceGraph so new explores create bubbles.
+		# Wire farm signals → QuantumForceGraph so new attends create bubbles.
 		# setup() handles current state hydration; connect_to_farm() is the live delta lane.
 		if quantum_viz.has_method("connect_to_farm"):
 			quantum_viz.connect_to_farm(farm)
@@ -142,8 +142,8 @@ func stage_visualization(farm: Node, quantum_viz: Node) -> void:
 		else:
 			_verbose.warn("boot", "⚠️", "Bubble atlas build failed - using C++ fallback")
 
-	# Initial explored terminals are sourced from save/scenario state
-	# (GameStateSerializer plot restore), not hardcoded boot-time auto-explore.
+	# Initial attended terminals are sourced from save/scenario state
+	# (GameStateSerializer plot restore), not hardcoded boot-time auto-attend.
 
 
 func resolve_bubble_quality(bubble_atlas) -> int:

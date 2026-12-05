@@ -12,7 +12,7 @@ extends RefCounted
 ## |  5  | Icon       | Icon injection (player faction signature)      |
 ## |  6  | Merchant   | Channels: thermal / dephase / damp             |
 ## |  7  | Captain    | Biomes lifecycle (discover / cull)             |
-## |  8  | Ace        | Measure / probe (explore / measure / pop)      |
+## |  8  | Ace        | Measure / probe (attend / measure / pop)      |
 ## |  9  | Operator   | Gate building (build / inspect / break)        |
 ## |  0  | Druid      | Unitary (X/Y/Z rotations, Hadamard)            |
 ##
@@ -293,7 +293,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 		"emoji": "O",
 		"icon": "res://Assets/UI/Science/Measure.svg",
 		"time_scale": "discrete",
-		"description": "Player vantage — F explores and attends (lights a plot; expeditions cost 🍞), R strikes (👥, collapse; the plot goes dark), Q gathers the bank (🧺, never measures), E pauses. All dark = dormant.",
+		"description": "Player vantage — F attends a dark plot for 🍞 or fast-forwards a lit one, R strikes (👥, collapse; the plot goes dark), Q gathers the bank (🧺, never measures), E pauses. All dark = dormant.",
 		"modes": ["probe"],
 		"mode_labels": ["?"],
 		"mode_emojis": ["?"],
@@ -310,14 +310,14 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "disabled": true},
 				"R": {"action": "measure", "label": "Strike", "emoji": "!",
 					  "icon": "res://Assets/UI/Science/Measure.svg",
-					  "hint": "Strike — collapse the selected register to one classical outcome, bank what it pays on the plot, and let the plot go dark (a social encounter costs 👥). F attends to it again to strike again; Q gathers the bank. Needs a lit plot — F explores first. When every plot is dark the world sleeps: no music, no evolution.",
+					  "hint": "Strike — collapse the selected register to one classical outcome, bank what it pays on the plot, and let the plot go dark (a social encounter costs 👥). F attends it again to strike again; Q gathers the bank. Needs a lit plot — F attends first. When every plot is dark the world sleeps: no music, no evolution.",
 					  "shift_action": "measure", "shift_label": "Mass Strike"},
 				"F": {"action": "fast_forward", "label": "Fast-Fwd", "emoji": "⏩",
 					  "icon": "",
-					  "chip_resolver": "ace.f_explore",
-					  "shift_action": "explore", "shift_label": "Mass Explore",
+					  "chip_resolver": "ace.f_attend",
+					  "shift_action": "attend", "shift_label": "Mass Attend",
 					  "ctrl_shift_action": "reap", "ctrl_shift_label": "Reap Season",
-					  "hint": "Fast-forward — let the Hamiltonian spin the odds (advance time). Also resumes play. On an unexplored plot F mounts an expedition instead: explore it for 🍞. Shift+F explores every unexplored plot here (or the checked ones); Ctrl+Shift+F reaps the whole season (biome-wide harvest, 🍼)."}
+					  "hint": "Fast-forward — let the Hamiltonian spin the odds (advance time). Also resumes play. On a dark plot F attends it for 🍞. Shift+F attends every dark plot here (or the checked ones); Ctrl+Shift+F reaps the whole season (biome-wide harvest, 🍼)."}
 			}
 		}
 	},

@@ -68,7 +68,7 @@ const GATE_FRAMES := {
 	"mark_reference": "icon", "interfere": "icon",
 	# Farm verbs — Ace's Q/R/F. Without these, summary() printed "REAP ×1"
 	# with no hat home, and the Arc face taught a gate name instead of a tap.
-	"measure": "ace", "reap": "ace", "pop": "ace", "explore": "ace",
+	"measure": "ace", "reap": "ace", "pop": "ace", "attend": "ace",
 	# Wave 22: PLANT ×1 named no hat, so literalist read Ace QERF instead.
 	"plant": "icon", "inject_icon": "icon",
 }
@@ -180,7 +180,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 				return "%s awake — %s, then Captain [7] [R] Chart %s" % [evb, price, evb]
 			return "%s awake — %s, then Captain [7] [R] Add Biome" % [evb, price]
 		"biome_explored":
-			return "explore every plot in %s — Ace hat [8]: select a bubble, tap it again (or F)" % str(pred.get("biome", "?"))
+			return "attend every plot in %s — Ace hat [8]: select a bubble, tap it again (or F)" % str(pred.get("biome", "?"))
 		"active_biome_is":
 			# The wayfinding gate: arrival is the whole ask. The objective banner's
 			# travel line already names the orb + key while you're elsewhere; this
@@ -268,8 +268,8 @@ static func summary(pred: Dictionary, qm = null) -> String:
 					return "Reap the season ×%d — %s: the season button (or Ctrl+Shift+F)" % [gcount, verb_home("ace")]
 				"pop":
 					return "Gather ×%d — %s: select a struck bubble, tap it again (or Q)" % [gcount, verb_home("ace")]
-				"explore":
-					return "Explore ×%d — %s: select a sleeping plot, tap it again (or F)" % [gcount, verb_home("ace")]
+				"attend":
+					return "Attend ×%d — %s: select a sleeping plot, tap it again (or F)" % [gcount, verb_home("ace")]
 				"orbit":
 					return "Look around — click and drag the empty dark to turn the 3D graph"
 				"batch_strike":
@@ -505,7 +505,7 @@ static func gate_glyph(gate_name: String) -> String:
 		"measure": return "Strike"
 		"reap": return "Reap"
 		"pop": return "Gather"
-		"explore": return "Explore"
+		"attend": return "Attend"
 		"pauli_x": return "X"
 		"pauli_y": return "Y"
 		"pauli_z": return "Z"

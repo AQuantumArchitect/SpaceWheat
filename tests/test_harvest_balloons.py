@@ -59,7 +59,7 @@ def test_strike_hangs_a_harvest_balloon() -> None:
     assert "_fog_plot" in fin
     measure = body(PROBE, "action_measure")
     assert "rebind_for_restrike" not in measure
-    assert "Explore first (F)" in measure
+    assert "Attend first (F)" in measure
     assert "_stamp_partner_harvests" in measure
     prep = body(PROBE, "_prepare_pop_result")
     assert "harvest_balloons" in prep
@@ -76,19 +76,19 @@ def test_strike_sleeps_plot_frfr_stacks_q_takes_pile() -> None:
     clear = body(TERM, "clear_measurement")
     assert "harvest_balloons.clear()" in clear
     assert "if not is_measured:" not in clear
-    expl = body(PROBE, "action_explore")
+    expl = body(PROBE, "action_attend")
     assert "existing_terminal" in expl
     fog = body(PROBE, "_fog_plot")
     assert "unreveal_plot" in fog
     farm = src(ROOT / "Core" / "Farm.gd")
     assert "signal plot_unrevealed" in farm
-    inst = body(INST, "action_explore")
+    inst = body(INST, "action_attend")
     assert "existing = plot.terminal" in inst
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     tap = qii.split("func predict_tap_verb(")[1].split("\nfunc ")[0]
     assert "can_measure()" in tap
     assert "can_pop()" not in tap
-    assert "return \"explore\"" in tap
+    assert "return \"attend\"" in tap
 
 
 def test_operator_bell_leaves_a_visible_mark() -> None:
@@ -164,13 +164,13 @@ def test_entanglement_walk_stays_on_ace_after_weave() -> None:
     assert 'teaches == "entanglement" and _bell_woven()' in walk
 
 
-def test_reap_mills_explore_every_qubit_then_harvests_all_bound() -> None:
+def test_reap_mills_attend_every_qubit_then_harvests_all_bound() -> None:
     walk = body(PROG, "_verb_line")
     assert "_reap_season_walk_line" in walk
     mill = body(PROG, "_reap_season_walk_line")
     assert "_unbound_plot_count" in mill
     assert "mass_mark_walk" in mill
-    assert "mass_explore_walk" in mill
+    assert "mass_attend_walk" in mill
     assert "reap_walk" in mill
     target = body(PROG, "objective_target")
     assert '"reap_season"' in target
@@ -180,8 +180,8 @@ def test_reap_mills_explore_every_qubit_then_harvests_all_bound() -> None:
     assert "is_register_bound" in closed
     assert "revealed_plots" not in closed
     refuse = body(PROBE, "action_reap")
-    assert "no_explored" in refuse
-    assert "_count_explored_registers" in refuse
+    assert "no_attended" in refuse
+    assert "_count_attended_registers" in refuse
     assert "revealed_plots" not in refuse
 
 
