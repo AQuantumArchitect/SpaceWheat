@@ -84,6 +84,7 @@ var cursor_layer: int = 2
 signal action_performed(action: String, result: Dictionary)
 signal selection_changed(plot_idx: int, biome: String)
 signal biome_switched(old_biome: String, new_biome: String)
+signal runtime_timescale_persisted()
 ## New canonical signals — frame-keyed.
 signal frame_changed(frame: String)
 signal frame_mode_changed(frame: String, mode_index: int, mode_label: String)
@@ -3661,14 +3662,21 @@ func _increase_resolution() -> void:
 	])
 
 
+func get_target_observation_stride() -> Variant:
+	var biome = _get_target_biome_for_granularity().biome
+	if biome == null:
+		return null
+	return GranularityController.get_current_stride([biome])
+
+
 func _persist_runtime_timescale(stride: Variant, quantum_time_scale: Variant) -> void:
 	var gsm = get_node_or_null("/root/GameStateManager")
-	if not gsm or not gsm.current_state:
-		return
-	if stride != null:
-		gsm.current_state.observation_stride = int(stride)
-	if quantum_time_scale != null:
-		gsm.current_state.quantum_time_scale = float(quantum_time_scale)
+	if gsm and gsm.current_state:
+		if stride != null:
+			gsm.current_state.observation_stride = int(stride)
+		if quantum_time_scale != null:
+			gsm.current_state.quantum_time_scale = float(quantum_time_scale)
+	runtime_timescale_persisted.emit()
 
 
 func _persist_runtime_resolution(max_evolution_dt: float) -> void:

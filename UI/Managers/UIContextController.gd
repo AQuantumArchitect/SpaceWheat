@@ -40,6 +40,10 @@ func setup(action_bar_mgr, stack_mgr, overlay_mgr = null) -> void:
 	overlay_stack = stack_mgr
 	if overlay_stack and overlay_stack.has_signal("stack_changed"):
 		InstrumentLocator._safe_connect(overlay_stack.stack_changed, refresh)
+	var biome_manager = get_node_or_null("/root/ActiveBiomeManager")
+	if biome_manager:
+		InstrumentLocator._safe_connect(biome_manager.active_biome_changed,
+				_refresh_clock_speed.unbind(2))
 
 	_connect_toolbar_inputs()
 	if overlay_mgr:
@@ -70,7 +74,11 @@ func reset() -> void:
 			if tool_row and tool_row.has_signal("frame_selected"):
 				InstrumentLocator._safe_disconnect(tool_row.frame_selected,
 						Callable(quantum_input, "_select_frame_hat"))
+		if quantum_input.has_signal("runtime_timescale_persisted"):
+			InstrumentLocator._safe_disconnect(quantum_input.runtime_timescale_persisted,
+					_refresh_clock_speed)
 	quantum_input = null
+	_refresh_clock_speed()
 	current_farm_ui = null
 	current_frame = ToolConfig.get_current_frame()
 	current_submenu_name = ""
@@ -92,6 +100,9 @@ func bind_quantum_input(instrument_input) -> void:
 
 	quantum_input = instrument_input
 	current_frame = _resolve_current_frame()
+	if quantum_input.has_signal("runtime_timescale_persisted"):
+		InstrumentLocator._safe_connect(quantum_input.runtime_timescale_persisted,
+				_refresh_clock_speed)
 
 	for pair in [
 		["frame_changed", _on_frame_changed],
@@ -171,7 +182,19 @@ func bind_farm_ui(farm_ui: Control) -> void:
 	refresh()
 
 
+func _refresh_clock_speed() -> void:
+	if not action_bar_manager:
+		return
+	var clock_row = action_bar_manager.get_clock_row()
+	if clock_row:
+		var stride = null
+		if quantum_input and quantum_input.has_method("get_target_observation_stride"):
+			stride = quantum_input.get_target_observation_stride()
+		clock_row.set_observation_stride(stride)
+
+
 func refresh() -> void:
+	_refresh_clock_speed()
 	if not action_bar_manager:
 		return
 
