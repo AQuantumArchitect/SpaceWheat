@@ -421,11 +421,11 @@ func maybe_start_tutorial(farm) -> void:
 const FLAG_FIRE_THRESHOLD: float = 0.85
 
 
-## Wayfinding (issue #83): explore every bubble by hand, look around, then Mass
+## Wayfinding (issue #83): attend every bubble by hand, look around, then Mass
 ## Strike (Shift+R) and Mass Gather (Shift+Q). The step's `redarken_biome` names
 ## the field that goes dark once the mass strike lands. The look-around
 ## is optional: a player who never drags (keyboard, no pointer) is credited after
-## ORBIT_GRACE_SEC with the field explored. COSMETIC fog only (anti-gating law).
+## ORBIT_GRACE_SEC with the field attended. COSMETIC fog only (anti-gating law).
 const ORBIT_GRACE_SEC: float = 25.0
 var _orbit_wait: float = 0.0
 var _redarkened_quest_ids: Dictionary = {}
@@ -808,8 +808,8 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			var want := str(pred.get("biome", ""))
 			var seen := 0
 			var a: Dictionary = farm.grid.get_plot_biome_assignments()
-			# Only plots with a live register can be explored (the same set
-			# Mass Explore and the guide walk see).
+			# Only plots with a live register can be attended (the same set
+			# Mass Attend and the guide walk see).
 			var live := 0
 			var wb = farm.grid.get_biome(want)
 			if wb != null and wb.get("quantum_computer") != null and wb.quantum_computer.register_map != null:

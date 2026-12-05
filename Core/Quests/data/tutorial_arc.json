@@ -7,8 +7,8 @@
       "tutorial_teaches": "core_loop",
       "faction": "Hearth Keepers",
       "biome": "TheDemos",
-      "body": "The Demos sleeps — wheat and people, waiting. Explore a plot, strike its qubit to collapse it, then gather what the collapse leaves behind.",
-      "tutorial_hint": "Explore a plot, strike it, then gather the harvest.",
+      "body": "The Demos sleeps — wheat and people, waiting. Attend a plot, strike its qubit to collapse it, then gather what the collapse leaves behind.",
+      "tutorial_hint": "Attend a plot, strike it, then gather the harvest.",
       "math_note": "Fires once the gate ledger records 1 measure gate (an R-strike, which banks its harvest on the plot) and 1 pop (the Q gather that pays the bank and returns the plot to fog) — structural counts, not soft gates.",
       "state_predicates": [
         {
@@ -56,10 +56,10 @@
       "tutorial_teaches": "wayfinding",
       "faction": "Hearth Keepers",
       "biome": "StarterForest",
-      "body": "The Demos is one country on a wider island. Past the hedge, the Starter Forest keeps older words in fog. Go and stand under its canopy. Explore every bubble by hand: tap one to select it, tap again to open it (F does the same; R strikes, Q gathers). Then drag the empty dark to turn the graph and see it from every side. Last, hold Shift and tap bubbles to select many, then Shift+R strikes them all (the whole forest goes dark again) and Shift+Q gathers what they banked. Then to the Charge, claim it, and take the Arc (Y).",
-      "tutorial_hint": "Explore every bubble in the Starter Forest, one by one.",
+      "body": "The Demos is one country on a wider island. Past the hedge, the Starter Forest keeps older words in fog. Go and stand under its canopy. Attend every bubble by hand: tap one to select it, tap again to open it (F does the same; R strikes, Q gathers). Then drag the empty dark to turn the graph and see it from every side. Last, hold Shift and tap bubbles to select many, then Shift+R strikes them all (the whole forest goes dark again) and Shift+Q gathers what they banked. Then to the Charge, claim it, and take the Arc (Y).",
+      "tutorial_hint": "Attend every bubble in the Starter Forest, one by one.",
       "redarken_biome": "StarterForest",
-      "math_note": "Five structural predicates (smooth_and), met in order of play. active_biome_is scores 1.0 the instant StarterForest is under your feet; biome_explored scores 1.0 once every plot of the forest is out of the fog (single explores: tap to select, tap again, or F). The 'orbit' gate is recorded by the first meaningful click-drag on the 3D graph (QuantumField3D) — or, after QuestManager.ORBIT_GRACE_SEC with the field explored, by the lesson itself, so a keyboard-only player is never stuck. The .batch_strike. gate is recorded by one Mass Strike (Shift+R over two or more marked plots) and fogs the forest (redarken_biome; cosmetic reveal state only); the .batch_gather. gate is recorded by one Mass Gather (Shift+Q) after it. Mass Explore (Shift+F) is not taught here. biome_explored may therefore end false at completion. Step ids and indices are unchanged: this stays the one wayfinding step.",
+      "math_note": "Five structural predicates (smooth_and), met in order of play. active_biome_is scores 1.0 the instant StarterForest is under your feet; biome_explored scores 1.0 once every plot of the forest is out of the fog (select each plot, then tap again or press F). The 'orbit' gate is recorded by the first meaningful click-drag on the 3D graph (QuantumField3D) — or, after QuestManager.ORBIT_GRACE_SEC with the field attended, by the lesson itself, so a keyboard-only player is never stuck. The .batch_strike. gate is recorded by one Mass Strike (Shift+R over two or more marked plots) and fogs the forest (redarken_biome; cosmetic reveal state only); the .batch_gather. gate is recorded by one Mass Gather (Shift+Q) after it. Mass Attend (Shift+F) is not taught here. biome_explored may therefore end false at completion. Step ids and indices are unchanged: this stays the one wayfinding step.",
       "state_predicates": [
         {
           "type": "active_biome_is",
@@ -97,8 +97,8 @@
       "tutorial_teaches": "superposition",
       "faction": "Hearth Keepers",
       "biome": "StarterForest",
-      "body": "A qubit need not pick a side. Attend a qubit with the Ace's Explore verb so you can see its poles. Then wear the Druid hat and superpose that qubit to spread it across both poles.",
-      "tutorial_hint": "Explore a qubit first, then wear the Druid hat and superpose it.",
+      "body": "A qubit need not pick a side. Attend a qubit with the Ace hat (F) so you can see its poles. Then wear the Druid hat and superpose that qubit to spread it across both poles.",
+      "tutorial_hint": "Attend a qubit first, then wear the Druid hat and superpose it.",
       "math_note": "Fires the instant the gate ledger records 1 hadamard (a single Druid E) — a structural count, not a soft gate. The forest's resting coherence used to auto-claim this step on arrival, skipping the lesson and handing the Operator hat before the player had superposed.",
       "state_predicates": [
         {
@@ -140,9 +140,9 @@
       "tutorial_teaches": "reap_season",
       "faction": "Hearth Keepers",
       "biome": "TheDemos",
-      "body": "Explore, strike, gather — three verbs. The fourth turns time itself: reap the season. This is the end of the season. Everything that's explored pays out on its whole state, so the more you explore, the more you reap — one of the best ways to earn 🦅 eagles, which you will need later. This first time, explore every bubble before you reap. Anything you have struck but not gathered is gathered for you. It costs the 🍼 the loom left you. Every country ahead runs on these four verbs.",
+      "body": "Attend, strike, gather — three verbs. The fourth turns time itself: reap the season. This is the end of the season. Everything that's attended pays out on its whole state, so the more you attend, the more you reap — one of the best ways to earn 🦅 eagles, which you will need later. This first time, attend every bubble before you reap. Anything you have struck but not gathered is gathered for you. It costs the 🍼 the loom left you. Every country ahead runs on these four verbs.",
       "tutorial_hint": "Reap the season — the whole country pays at once.",
-      "math_note": "Fires on 1 recorded reap gate — a structural count over the durable gate ledger (survives save/load; a refused reap does not count). Reap only has material when explored plots are still in play (a gathered plot left the season). Reap costs follow the sequence 1,1,2,3,5,8,…🍼; the entanglement step's claim paid your first.",
+      "math_note": "Fires on 1 recorded reap gate — a structural count over the durable gate ledger (survives save/load; a refused reap does not count). Reap only has material when attended plots are still in play (a gathered plot left the season). Reap costs follow the sequence 1,1,2,3,5,8,…🍼; the entanglement step's claim paid your first.",
       "state_predicates": [
         {
           "type": "gate_sequence_contains",

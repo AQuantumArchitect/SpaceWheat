@@ -15,12 +15,12 @@ you a chain of small asks on the quest board.
 
 1. Pick a plot: `G H J K L ;` (left to right) — or just tap it. **With a mouse or
    touch, the first tap on a plot only selects it; tapping the selected plot again
-   does the recommended thing** (Explore, Strike or Gather — the lit Ace chip names
+   does the recommended thing** (Attend, Strike or Gather — the lit Ace chip names
    which). Keep tapping the same plot to walk the loop; tap a different plot to
    move the selection.
-2. **F** explores — mount an expedition (costs 🍞: breaking bread opens
+2. **F** attends — mount an expedition (costs 🍞: breaking bread opens
    doors). The register binds and its bubble wakes. (Tap the selected,
-   unexplored plot again to do the same.)
+   unattended plot again to do the same.)
 3. **R** strikes — Born's rule picks an answer and the state collapses.
    The game's one irreversible act, a social encounter that costs 👥. The
    answer is *banked* on the plot and priced right then: the surprisal of
@@ -29,10 +29,10 @@ you a chain of small asks on the quest board.
    spread back out you can strike again and bank another. (Tapping the selected live
    bubble does the same.)
 4. **Q** gathers (one flat 🧺) — pays out everything banked on the plot,
-   and the plot goes back to fog. Explore it again before the next strike.
+   and the plot goes back to fog. Attend it again before the next strike.
    (Tapping the selected struck bubble does the same.)
 5. **E** pauses time (and on menu surfaces, E is "tell me more"); **F**
-   always plays time on — and on an explored plot F doubles down:
+   always plays time on — and on an attended plot F doubles down:
    fast-forward and let the odds spin.
 6. **C** opens the quest board: market offers to accept, and your active
    commitments. Early tutorial steps appear among the offers — each teaches
@@ -51,8 +51,8 @@ Four verbs, same directions on every surface:
   factions, bridges, anything.
 - **R** — screw in: more, add, advance, strike, span.
 - **F** — play + flatten: close what E opened, advance time. In the Ace
-  hat, **F explores** a fresh plot (1🍞) or fast-forwards an explored one;
-  **Shift+F explores every plot in the country**; **Ctrl+Shift+F reaps the
+  hat, **F attends** a fresh plot (1🍞) or fast-forwards an attended one;
+  **Shift+F attends every plot in the country**; **Ctrl+Shift+F reaps the
   season** — every plot settles and pays at once, the state is spent, and the
   round ends (costs 🍼).
 
@@ -64,7 +64,7 @@ Four verbs, same directions on every surface:
 | 5 | **Icon** | The vocabulary hat — **the story runs on it** (see Berries below). Mode **1** is inject: **F tracks** a plot's walk (⌖), **R incorporates** it when ripe. Mode **2** is the mirror 🪞 (see What Turns). R on an empty plot (mode 1) adds an icon, Q trims one. |
 | 6 | **Merchant** | Channels with the Bath (wet country only), issued by the biome's native faction. 1/2/3 picks the kind — thermal / dephase / damp. Q exports, E reads the order book (the C board's price), R imports, **F settles**. Held channels show on the C board's Commitments. |
 | 7 | **Captain** | Biome lifecycle: cull, compass, discover. |
-| 8 | **Ace** | The default: explore/fast-fwd (F; Shift+F explores all; Ctrl+Shift+F reaps the season) / strike (R, banks; strike again when it spreads) / gather (Q, pays the bank) / pause (E). |
+| 8 | **Ace** | The default: attend/fast-fwd (F; Shift+F attends all; Ctrl+Shift+F reaps the season) / strike (R, banks; strike again when it spreads) / gather (Q, pays the bank) / pause (E). |
 | 9 | **Operator** | Gate building: Bell, CNOT, CZ, SWAP, GHZ. Mode **2** is the compass 🧭 (see What Turns). |
 | 0 | **Druid** | Rotations + Hadamard (E); 1/2/3 pick the X/Y/Z axis. |
 

@@ -62,7 +62,7 @@ func _create_player_pool() -> void:
 func _register_default_events() -> void:
 	# Load WAV files for all known event IDs. Falls back to null (log-only) if missing.
 	var events := [
-		"explore_success",
+		"attend_success",
 		"measure_success",
 		"pop_success",
 		"gate_success",
@@ -304,8 +304,8 @@ func _on_action_performed(action: String, result: Dictionary) -> void:
 	# Map game actions to sound events.
 	if result.get("success", false):
 		match action:
-			"explore":
-				play("explore_success", FeedbackTuning.EXPLORE_VOL)
+			"attend":
+				play("attend_success", FeedbackTuning.ATTEND_VOL)
 			"inject_icon", "plant":
 				# Planting (an icon into a biome, or Ace's Rabi pulse) is
 				# anticipation, not payoff: a quiet low pluck.

@@ -86,7 +86,7 @@ static func current() -> String:
 		if oname != "biome_inspector":
 			return "menu:" + oname
 	# An armed destructive confirm (Trim/Cull/Break) owns F until it is
-	# answered: the field's own F (Explore) would confirm it instead. Leaving
+	# answered: the field's own F (Attend) would confirm it instead. Leaving
 	# it is one key (any other key cancels), so it is a surface to step out of.
 	var shell = UIP._shell()
 	var qii = shell.get("instrument_input") if shell != null else null

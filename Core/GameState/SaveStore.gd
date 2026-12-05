@@ -183,10 +183,9 @@ static func _atomic_save(state: GameState, path: String) -> int:
 	return OK
 
 
-# Saves below this floor half-load into garbage (see GameState.save_version
-# note): refuse them BEFORE ResourceLoader touches them. The player keeps the
-# file; the game just won't boot from it.
-const MIN_COMPATIBLE_SAVE_VERSION = 4
+# v10 changed persisted plot action keys. Reject older saves before loading
+# their resources, leaving the files available to their original game version.
+const MIN_COMPATIBLE_SAVE_VERSION = 10
 
 
 ## Cheap text scan for the declared save_version — no resource load (the
@@ -216,7 +215,7 @@ static func load_state(slot: int) -> GameState:
 	if not FileAccess.file_exists(path):
 		return null
 	if not is_save_compatible(path):
-		push_warning("SaveStore: refusing pre-beta save (v%d < v%d) in slot %d — %s" % [
+		push_warning("SaveStore: refusing incompatible save (v%d < v%d) in slot %d — %s" % [
 			peek_save_version(path), MIN_COMPATIBLE_SAVE_VERSION, slot, path])
 		return null
 	var state = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as GameState
@@ -233,7 +232,7 @@ static func load_state_by_path(save_path: String) -> GameState:
 	if not FileAccess.file_exists(path):
 		return null
 	if not is_save_compatible(path):
-		push_warning("SaveStore: refusing pre-beta save (v%d < v%d) — %s" % [
+		push_warning("SaveStore: refusing incompatible save (v%d < v%d) — %s" % [
 			peek_save_version(path), MIN_COMPATIBLE_SAVE_VERSION, path])
 		return null
 	var state = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as GameState
@@ -304,12 +303,12 @@ static func get_save_info(slot: int) -> Dictionary:
 	if not save_exists(slot):
 		return {"exists": false, "slot": slot}
 	if not is_save_compatible(get_save_path(slot)):
-		# The file is there but from a pre-beta era — surface that honestly
+		# The file is there but from an older game version — surface that honestly
 		# instead of pretending the slot is empty.
 		return {
 			"exists": true, "slot": slot, "compatible": false,
-			"display_name": "incompatible (pre-beta save)",
-			"summary": "incompatible (pre-beta save)",
+			"display_name": "incompatible (older save version)",
+			"summary": "incompatible (older save version)",
 			"scenario": "—",
 		}
 	var state = load_state(slot)

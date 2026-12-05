@@ -1052,7 +1052,7 @@ def _seconds_to_phrames(seconds: float, phrame_hz: float = 6.0) -> int:
 
 def _select_focus_biome(
     biomes: List[str],
-    biome_explore_counts: Dict[str, int],
+    biome_probe_counts: Dict[str, int],
     biome_resource_hits: Dict[str, Dict[str, int]],
     target_emoji: str,
 ) -> Optional[str]:
@@ -1062,7 +1062,7 @@ def _select_focus_biome(
         biomes,
         key=lambda b: (
             -(biome_resource_hits.get(b, {}).get(target_emoji, 0)),
-            biome_explore_counts.get(b, 0),
+            biome_probe_counts.get(b, 0),
             b,
         ),
     )
@@ -1327,7 +1327,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--victory-lap",
         dest="victory_lap",
         action="store_true",
-        help="After learning 🍼 vocab, run full-farm explore→measure→harvest victory lap",
+        help="After learning 🍼 vocab, run full-farm attend→measure→harvest victory lap",
     )
     parser.add_argument(
         "--no-victory-lap",
@@ -2070,7 +2070,7 @@ def main() -> int:
         newly_discovered_biomes: List[str] = []
         # Track probe/selection visitation separately (used by policy heuristics).
         discovered_biomes: List[str] = []
-        biome_explore_counts: Dict[str, int] = {}
+        biome_probe_counts: Dict[str, int] = {}
         biome_resource_hits: Dict[str, Dict[str, int]] = {}
         biome_probe_events: List[Dict[str, Any]] = []
         vocab_milestones: List[Dict[str, Any]] = []
@@ -2387,7 +2387,7 @@ def main() -> int:
                         if biome_name:
                             if biome_name not in discovered_biomes:
                                 discovered_biomes.append(biome_name)
-                            biome_explore_counts[biome_name] = biome_explore_counts.get(biome_name, 0) + 1
+                            biome_probe_counts[biome_name] = biome_probe_counts.get(biome_name, 0) + 1
                         harvested = str(execution.get("harvested_resource", "") or "")
                         if biome_name and harvested:
                             biome_resource_hits.setdefault(biome_name, {})
@@ -2518,7 +2518,7 @@ def main() -> int:
                     focus_biomes = _extract_policy_biomes(focus_grid)
                     focus_biome = _select_focus_biome(
                         focus_biomes,
-                        biome_explore_counts,
+                        biome_probe_counts,
                         biome_resource_hits,
                         eagle_emoji,
                     )
@@ -2526,7 +2526,7 @@ def main() -> int:
                         break
                     if focus_biome not in discovered_biomes:
                         discovered_biomes.append(focus_biome)
-                    biome_explore_counts[focus_biome] = biome_explore_counts.get(focus_biome, 0) + 1
+                    biome_probe_counts[focus_biome] = biome_probe_counts.get(focus_biome, 0) + 1
                     focus_probe_row = _run_turn(turn, "probe_cycle", biome=focus_biome)
                     history.append(focus_probe_row)
                     turn += 1
@@ -2845,7 +2845,7 @@ def main() -> int:
                         if not next_biome:
                             next_biome = next((b for b in biomes if b not in discovered_biomes), None)
                             if next_biome is None:
-                                next_biome = min(biomes, key=lambda b: (biome_explore_counts.get(b, 0), b))
+                                next_biome = min(biomes, key=lambda b: (biome_probe_counts.get(b, 0), b))
                             _append_policy_decision(
                                 {
                                     "kind": "vocab_probe",
@@ -2860,7 +2860,7 @@ def main() -> int:
 
                         if next_biome not in discovered_biomes:
                             discovered_biomes.append(next_biome)
-                        biome_explore_counts[next_biome] = biome_explore_counts.get(next_biome, 0) + 1
+                        biome_probe_counts[next_biome] = biome_probe_counts.get(next_biome, 0) + 1
 
                         probe_row = _run_turn(turn, "probe_cycle", biome=next_biome)
                         history.append(probe_row)
@@ -2927,7 +2927,7 @@ def main() -> int:
             "biome_discovery_order": newly_discovered_biomes,
             "biome_visit_order": discovered_biomes,
             "initial_unlocked_biomes": initial_biomes,
-            "biome_projection_counts": biome_explore_counts,
+            "biome_projection_counts": biome_probe_counts,
             "biome_resource_hits": biome_resource_hits,
             "biome_probe_events": biome_probe_events,
             "batcher_metrics_samples": batcher_metrics_samples,

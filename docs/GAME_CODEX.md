@@ -222,7 +222,7 @@ Re-pressing the active hat returns to Ace. No hat = **Ace** (default).
 | 5 | **Icon** 📖 | Trim / Inspect / **Add-or-Incorporate** / **Track** (Berry) | the progression tool |
 | 6 | **Merchant** 🤝 | Export / Price (order book) / Import / Settle — channels, wet ground only | unlocks in Act 1 (`village_stirs`) |
 | 7 | **Captain** ✳ | Cull / Compass / Add Biome (**Chart** a story door's biome, 📜×5 bought on the Village board) / — | biome lifecycle |
-| 8 | **Ace** ○ | Gather (🧺, never measures) / Pause / **Strike (measure, 👥; plot goes dark)** / Explore · Attend (🍞) · Fast-Fwd | player vantage; works in every mode |
+| 8 | **Ace** ○ | Gather (🧺, never measures) / Pause / **Strike (measure, 👥; plot goes dark)** / Attend (🍞) · Fast-Fwd | player vantage; works in every mode |
 | 9 | **Operator** ⚙ | Break / Inspect / Build gate / — | entangling gates |
 | 0 | **Druid** V | rot− / **Hadamard** / rot+ / — | single-qubit unitary; `1/2/3` = X/Y/Z axis |
 
@@ -278,7 +278,7 @@ override, e.g. Icon-R "Add" vs "Incorporate") → `_run_action` →
   tap contract — a node tap in the field dispatches through `handle_bubble_tap`
   exactly like a 2D bubble tap. **Taps are two-step:** the first tap on a plot only
   selects it (`{"action": "select"}`); a tap on the plot already selected by a tap
-  runs the recommended verb (`predict_tap_verb`: explore, strike or gather). Any
+  runs the recommended verb (`predict_tap_verb`: attend, strike or gather). Any
   other focus move (keys, biome switch) disarms it. Shift-tap and MULTI mode are
   unchanged. Authority: `UI/Core/QuantumInstrumentInput.gd`, `_tap_armed_pos`.
 - **The Witness organ** (`Core/Witness/WitnessOrgan.gd`, autoload) is an
@@ -302,7 +302,7 @@ override, e.g. Icon-R "Add" vs "Incorporate") → `_run_action` →
 
 **The immediate verb triad (Ace, on a plot) is an attention loop.** A plot is
 either *lit* (attended) or *dark*; dark is the resting state.
-1. **F = Explore / attend** — point a terminal at a qubit and light it; a bubble
+1. **F = Attend** — point a terminal at a qubit and light it; a bubble
    appears showing its icon-pair. F on a struck (dark) plot lights it again, free.
 2. **R = Measure (Strike)** — Born-sample the qubit; it collapses to one emoji;
    the probability bar shows how rare that outcome was. Closed mode projects
@@ -382,7 +382,7 @@ incorporation** — do not confuse the two economies.
   offers them, live and lockable; Merchant E shows the same quote.
 - **Trades** (the campaign's supply `trades`) are table-priced, never requote,
   can't be locked, and stand on the board only while you're short.
-- **No dead-end wallet.** Explore (🍞), Strike (👥) and Gather (🧺) each spend a
+- **No dead-end wallet.** Attend (🍞), Strike (👥) and Gather (🧺) each spend a
   staple that a Village trade buys back (🧺 with 👥, 👥 and 🍞 with 🌾). When
   no chain of those trades can pay a verb's fee (0🧺 · 3👥 · 0🌾), the wallet
   is *stranded* and the fee is waived until a trade could pay it again

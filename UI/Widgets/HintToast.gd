@@ -189,7 +189,7 @@ func _follow_cue() -> String:
 		# A menu is open: its keys are the menu's, not ours. The toast is
 		# still a tap target.
 		return "tap to open %s" % _ladder.home_name
-	# Wave 19: do not print [F] opens Arc while Ace F is Explore.
+	# Wave 19: do not print [F] opens Arc while Ace F is Attend.
 	if not owns_f():
 		return ""
 	return "[F] opens %s" % _ladder.home_name
@@ -280,7 +280,7 @@ func pause_decay() -> void:
 
 
 ## True only when F would open this toast's named menu. Refusal toasts
-## ("F explores first") have no home — Ace F must still Explore
+## ("F attends first") have no home — Ace F must still Attend
 ## (wave 12 earnest: any live toast ate F and the first plot never woke).
 func owns_f() -> bool:
 	# Wave 16: Market F is "—" and OverlayBase ate F before follow
@@ -294,10 +294,10 @@ func owns_f() -> bool:
 	var frame := str(ToolConfig.get_current_frame())
 	if frame != ToolConfig.FRAME_ACE and frame != ToolConfig.FRAME_NULL and str(ToolConfig.get_action(frame, "F").get("action", "")) != "":
 		return false
-	# Wave 19: Arc toast [F] vs Ace [F] Explore on an unbound 🌱 plot.
-	# Field Explore wins; follow can wait. Do not steal the expedition.
+	# Wave 19: Arc toast [F] vs Ace [F] Attend on an unbound 🌱 plot.
+	# Field Attend wins; follow can wait. Do not steal the expedition.
 	var UIProgression = load("res://UI/Core/UIProgression.gd")
-	if UIProgression != null and UIProgression.ace_f_would_explore():
+	if UIProgression != null and UIProgression.ace_f_would_attend():
 		return false
 	# Fill the Urn: leftover Arc toasts still own F. Mill names Fast-Fwd
 	# so the gated 💀→⚱ basin can tick; follow can wait.

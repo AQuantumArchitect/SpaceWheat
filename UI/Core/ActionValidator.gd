@@ -59,8 +59,8 @@ static func can_execute_action_name(
 ) -> bool:
 	# Check if a specific action name can succeed (bypasses ToolConfig lookup).
 	match action_name:
-		"explore":
-			return _can_execute_explore(farm, current_selection)
+		"attend":
+			return _can_execute_attend(farm, current_selection)
 		"measure":
 			return _can_execute_measure(farm, selected_plots)
 		"pop", "reap":
@@ -128,10 +128,10 @@ static func _can_execute_tool_action(
 	# Route to specific validation based on action type
 	match action:
 		# ═══════════════════════════════════════════════════════════════
-		# Ace frame — probe/explore/harvest core gameplay loop
+		# Ace frame — probe/attend/harvest core gameplay loop
 		# ═══════════════════════════════════════════════════════════════
-		"explore":
-			return _can_execute_explore(farm, current_selection)
+		"attend":
+			return _can_execute_attend(farm, current_selection)
 		"measure":
 			return _can_execute_measure(farm, selected_plots)
 		"pop":
@@ -232,16 +232,16 @@ static func _can_execute_tool_action(
 ## PROBE ACTION VALIDATION
 ## ============================================================================
 
-static func _can_execute_explore(farm, current_selection: Vector2i) -> bool:
-	# Check if EXPLORE action is available (Ace frame — probe/explore).
+static func _can_execute_attend(farm, current_selection: Vector2i) -> bool:
+	# Check if ATTEND action is available (Ace frame — probe/attend).
 
-	# EXPLORE binds an unbound terminal to a register in the current biome.
+	# ATTEND binds an unbound terminal to a register in the current biome.
 	# Available when: unbound terminals exist AND biome has unbound registers.
 	var terminal_pool = farm.get("terminal_pool") if farm else null
 	if not terminal_pool:
 		return false
 
-	# Explore is always available when unbound terminals exist — re-exploring a bound
+	# Attend is always available when unbound terminals exist — re-attending a bound
 	# terminal is valid, so we don't check register availability here.
 	return terminal_pool.get_unbound_count() > 0
 
@@ -249,11 +249,11 @@ static func _can_execute_explore(farm, current_selection: Vector2i) -> bool:
 static func _can_execute_measure(farm, selected_plots: Array[Vector2i]) -> bool:
 	# Check if STRIKE/MEASURE is available (Ace frame — the strike verb).
 	#
-	# A strike collapses an EXPLORED register. The strike-time auto-bind was
+	# A strike collapses an ATTENDED register. The strike-time auto-bind was
 	# deleted (a933613d, owner ruling 2026-07-11: F mounts the expedition for 🍞,
 	# the strike is a separate 👥-priced act), so the chip is live only where a
 	# bound terminal can measure — mirroring the mouse path's ground-truth verb
-	# pick (QuantumInstrumentInput picks "explore" when terminal == null).
+	# pick (QuantumInstrumentInput picks "attend" when terminal == null).
 	if not farm or selected_plots.is_empty():
 		return false
 	var grid = farm.get("grid") if farm else null
@@ -279,7 +279,7 @@ static func _can_execute_pop(farm, selected_plots: Array[Vector2i]) -> bool:
 		return false
 
 	# Gather pays a bank and never measures: available only where something
-	# is banked (or a legacy measured snapshot waits). Explored-only is grey.
+	# is banked (or a legacy measured snapshot waits). Attended-only is grey.
 	var grid = farm.get("grid") if farm else null
 	for pos in selected_plots:
 		var plot = grid.get_plot(pos) if grid else null

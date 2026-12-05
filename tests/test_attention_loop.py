@@ -1,4 +1,4 @@
-"""Ace's attention loop (#75): explore lights, strike banks and darkens, gather
+"""Ace's attention loop (#75): attend lights, strike banks and darkens, gather
 never disturbs ρ; all dark = dormant (no evolution, no music).
 
 tests/attention_loop_probe.gd boots a new game headless and walks the loop; the
@@ -51,8 +51,8 @@ def test_new_game_all_dark_is_dormant_and_silent(checks):
     assert c["running"] is False and c["music"] is False
 
 
-def test_explore_lights_and_wakes_evolution_and_music(checks):
-    c = checks["explore"]
+def test_attend_lights_and_wakes_evolution_and_music(checks):
+    c = checks["attend"]
     assert c["ok"] and c["lit"] == 1
     assert c["steps"] > 0 and c["running"] is True
     assert c["music"] is True

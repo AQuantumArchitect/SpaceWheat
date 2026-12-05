@@ -130,7 +130,7 @@ def main():
         check(bool(gained), "tap 2 paid out (gained: %s)" % (gained,))
         shot("tap_popped")
 
-        # Keyboard parity (anti-gating): F explores, R measures, Q pops, on the
+        # Keyboard parity (anti-gating): F attends, R measures, Q pops, on the
         # same plot. (tap 2's pop released the terminal — the plot is unbound.)
         press("f", settle=10)
         press("r", settle=12)

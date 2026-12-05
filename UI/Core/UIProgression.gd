@@ -191,7 +191,7 @@ static func current_tutorial_step() -> int:
 ## Destructive verbs are listed EXPLICITLY even when locked for all of Act 0
 ## (VERB_LOCKED_FOR_ACT0), on purpose — silence here would default them open.
 const VERB_UNLOCK_STEP: Dictionary = {
-	# Step 0 (core_loop): Ace F (explore/fast-forward), R (strike), Q (extract).
+	# Step 0 (core_loop): Ace F (attend/fast-forward), R (strike), Q (extract).
 	# ace:E (Pause) is deliberately absent — harmless utility taught in the
 	# same hint, never locked. Step 1 (contracts) rides these same Ace verbs;
 	# step 2 (wayfinding) is travel-only — no verb to unlock.
@@ -2026,7 +2026,7 @@ static func _active_biome_name() -> String:
 static func _plot_at(col: int):
 	# ChipContext.bind reads farm.grid.get_plot(pos).terminal — match that.
 	# Wave 20: terminal_pool.get_terminal_for_register missed a measured 🌱
-	# plot, so the banner said [F] Explore after Strike had already landed.
+	# plot, so the banner said [F] Attend after Strike had already landed.
 	var farm = _active_farm()
 	var bname := _active_biome_name()
 	if farm == null or farm.grid == null or col < 0 or bname == "":
@@ -2160,9 +2160,9 @@ static func _sim_paused() -> bool:
 
 
 static func ace_f_keeps_fast_fwd() -> bool:
-	# Ace F on an unbound leftover plot remaps to Explore (chip resolver).
+	# Ace F on an unbound leftover plot remaps to Attend (chip resolver).
 	# Fill the Urn needs time-skip so the gated 💀→⚱ basin can tick.
-	# Berry Track already Fast-Fwds the ripen; Explore would drop the loop.
+	# Berry Track already Fast-Fwds the ripen; Attend would drop the loop.
 	if _berry_tracking():
 		return true
 	var q := _banner_quest()
@@ -2170,16 +2170,16 @@ static func ace_f_keeps_fast_fwd() -> bool:
 		q = _unsigned_coast_field_offer()
 	# The coast rules below are about the coast's OWN plots. Away from it —
 	# in the Starter Forest gathering 🦅 to chart Lanternfall — F must still
-	# Explore, or "gather 🦅, Explore [F]" fast-forwards forever (walk 2026-10-26).
+	# Attend, or "gather 🦅, Attend [F]" fast-forwards forever (walk 2026-10-26).
 	var here := _active_biome_name()
 	if str(q.get("source_flag", "")).strip_edges() == "the_basin" and here == "ShrineOfAshes":
 		return true
 	if _coast_field_biome(q) == "ShrineOfAshes" and here == "ShrineOfAshes":
 		return true
-	# The Bridge Holds: planted 🌉 is unbound fog. Explore steals F;
+	# The Bridge Holds: planted 🌉 is unbound fog. Attend steals F;
 	# Fast-Fwd never dephases so Claim never READY. A plot that was never
-	# revealed is not that fog: the banner says "explore it first" and F
-	# must Explore (orchestrator wave 3, to_pg2_end: six dark Lanternfall
+	# revealed is not that fog: the banner says "attend it first" and F
+	# must Attend (orchestrator wave 3, to_pg2_end: six dark Lanternfall
 	# plots, F fast-forwarded silently for 300 presses).
 	var dark := not Guide._is_revealed(here, _focused_col())
 	if str(q.get("source_flag", "")).strip_edges() == "the_chain_tested" and here == "Lanternfall" and not dark:
@@ -2189,23 +2189,23 @@ static func ace_f_keeps_fast_fwd() -> bool:
 	return false
 
 
-static func ace_f_would_explore() -> bool:
-	# Toast must not own F when Ace F is Explore (wave 19 dual-F).
+static func ace_f_would_attend() -> bool:
+	# Toast must not own F when Ace F is Attend (wave 19 dual-F).
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ACE:
 		return false
 	if _menu_open() or _in_icon_submenu():
 		return false
-	# Live berry Track: Ace F Fast-Fwds the ripen. Explore would drop the loop.
+	# Live berry Track: Ace F Fast-Fwds the ripen. Attend would drop the loop.
 	if _berry_tracking():
 		return false
-	# Fill the Urn: leftover 💀 is unbound fog. Explore steals F; the
+	# Fill the Urn: leftover 💀 is unbound fog. Attend steals F; the
 	# gated basin never ticks. Keep Fast-Fwd.
 	if ace_f_keeps_fast_fwd():
 		return false
 	var col := _focused_col()
 	if col < 0:
 		return false
-	# lantern_door: after Strike, is_bound drops. Q harvests. Do not Explore.
+	# lantern_door: after Strike, is_bound drops. Q harvests. Do not Attend.
 	if _plot_measured(col):
 		return false
 	return not _plot_bound(col)
@@ -2214,7 +2214,7 @@ static func ace_f_would_explore() -> bool:
 static func _sprout_gather_line() -> String:
 	# Wave 18 earnest: Ace Q on Village 👥🌾 paid people, not seeds.
 	# 🌱 lives in StarterForest. One next key. Do not gather for them.
-	# Wave 19: name Explore only when Ace F actually Explores (unbound).
+	# Wave 19: name Attend only when Ace F actually Attends (unbound).
 	if _in_icon_submenu() or _menu_open():
 		return "▸ ESC closes"
 	if _sim_paused():
@@ -2242,13 +2242,13 @@ static func _sprout_gather_line() -> String:
 	var focused := _focused_col()
 	var token := ";" if want == ";" else want.to_upper()
 	var want_col := PLOT_HOMEROW.find(token) if want != "" else -1
-	# Wave 23 literalist: banner [F] Explore vs Ace [F] Fast-Fwd on a
-	# marked plot. Only name Explore when Ace F actually Explores.
+	# Wave 23 literalist: banner [F] Attend vs Ace [F] Fast-Fwd on a
+	# marked plot. Only name Attend when Ace F actually Attends.
 	if want != "" and focused != want_col:
 		return "▸ [%s] for %s" % [want, need]
 	if not _plot_bound(focused):
-		if ace_f_would_explore():
-			return "▸ [F] Explore for " + need
+		if ace_f_would_attend():
+			return "▸ [F] Attend for " + need
 		if want != "":
 			return "▸ [%s] for %s" % [want, need]
 		return "▸ pick a sleeping 🌱 plot"

@@ -115,7 +115,7 @@ def main() -> int:
             # 2026-08-17 capstone order — reap moved LAST; the entanglement
             # step's claim grants the 🍼 that pays it, and Shift+F is
             # funnel-locked until the capstone step is live).
-            # 0 core_loop — explore/strike/extract on TheDemos.
+            # 0 core_loop — attend/strike/extract on TheDemos.
             press("t", settle=8)
             press("8", settle=4)
             press("g", settle=6)
@@ -150,7 +150,7 @@ def main() -> int:
             t("time_skip", phrames=300)
             press("'", settle=60)  # let the bell completion offer the capstone
             # 5 reap_season — the capstone: come home, put the field in play
-            #   (reap only has material when explored plots are still in the
+            #   (reap only has material when attended plots are still in the
             #   season), then Ace Shift+F.
             #   (fires first_harvest, then arc_handover = loom_opens ∧ first_harvest)
             press("t", settle=8)

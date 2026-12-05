@@ -2,7 +2,7 @@
 """Witness integration probe — the belief field tracks real play, live.
 
 Boots a headless demos_normal game and PLAYS LIKE A PLAYER (key presses:
-select plot G → F explore → R measure → Q extract; rig shortcuts like
+select plot G → F attend → R measure → Q extract; rig shortcuts like
 probe_cycle bypass the player signal path and correctly leave the Witness
 blind — that blindness is the parity membrane working). Asserts:
 
@@ -97,7 +97,7 @@ def main():
             check(abs(z0_out) < 0.15, f"outcome starts near-blank (z={z0_out})")
         obs0 = summary_field(graph0, "observes") or 0
 
-        # 2 — beliefs track real play: G select, F explore, R measure, Q extract
+        # 2 — beliefs track real play: G select, F attend, R measure, Q extract
         for _ in range(3):
             for k in ("g", "f", "g", "r", "g", "q"):
                 press(k)

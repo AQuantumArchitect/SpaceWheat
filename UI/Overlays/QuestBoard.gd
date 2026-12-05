@@ -2428,7 +2428,7 @@ func fill_shortfall_cue(q: Dictionary) -> String:
 		var need := int(s.get("need", 0))
 		if have * 2 < need:
 			return "▸ [C] then [Q] Abandon — the ask is %s %d of %d" % [res, need, have]
-		return "▸ gather %s %d of %d — [F] Explore then [R] Strike" % [res, need, have]
+		return "▸ gather %s %d of %d — [F] Attend then [R] Strike" % [res, need, have]
 	return ""
 
 
@@ -2742,7 +2742,7 @@ func _market_rows() -> Array:
 			lead_n += 1
 	for i in range(lead_n):
 		rows.append({"kind": "offer", "data": normal[i]})
-	# The economy loop's staples (👥 strike · 🍞 explore · 🧺 gather) lead
+	# The economy loop's staples (👥 strike · 🍞 attend · 🧺 gather) lead
 	# their group: with none of them the loop cannot turn, so they are the
 	# rescue a stranded player is looking for.
 	for o in _staples_first(urgent):

@@ -25,7 +25,7 @@ def test_a_banner_line_reads_as_its_keys_in_order():
     assert BF.parse_keys("📜 The Wheel Is Yours waits — 📖 [X], Arc [I], Accept [R]") == [
         ("x", False), ("i", False), ("r", False)]
     assert BF.parse_keys("▸ [7] Captain, then [R] Chart FreshwaterSpring") == [("7", False), ("r", False)]
-    assert BF.parse_keys("▸ SHIFT [F] to multi explore") == [("f", True)]
+    assert BF.parse_keys("▸ SHIFT [F] to multi attend") == [("f", True)]
     assert BF.parse_keys("▸ ESC closes") == [("escape", False)]
     assert BF.parse_keys("Strike a sleeping plot.") == []
 

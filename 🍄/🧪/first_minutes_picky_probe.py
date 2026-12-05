@@ -233,7 +233,7 @@ def main() -> int:
         # THE PLAYER MISTAKE: stay on Operator, mash F, do not go home first.
         print("\n== masher path: Operator F after loom ==")
         print("  wearing:", hat())
-        press("f", settle=12)           # should explore or switch to Ace
+        press("f", settle=12)           # should attend or switch to Ace
         press("f", settle=12)           # should reap
         press("f", settle=12, shift=True)
         observe("after_operator_f_mash")

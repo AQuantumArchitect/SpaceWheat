@@ -84,7 +84,7 @@ def main():
         stack = t("ui_stack").get("stack", [])
         print("stack with B:", [s.get("name") for s in stack])
         ledger(clear=True)
-        press("f", settle=10)   # explore the selected plot (expedition, 🍞)
+        press("f", settle=10)   # attend the selected plot (expedition, 🍞)
         press("r", settle=10)   # strike (measure) it (👥)
         press("q", settle=10)   # extract it (free)
         lens_entries = ledger()

@@ -1,13 +1,13 @@
-"""Mass Explore (Shift+F) charges what Explore (F) charges, per target.
+"""Mass Attend (Shift+F) charges what Attend (F) charges, per target.
 
 Luke, 2026-12-03: "attend says it costs 1 bread but its not actually deducting
-when i'm doing mass attend." Both paths end in ProbeActions.action_explore, which
+when i'm doing mass attend." Both paths end in ProbeActions.action_attend, which
 preflights and commits the cost per call, so a mass walk of N plots must spend N
-times what one tap spends. tests/mass_explore_cost_pin_probe.gd boots the real game
+times what one tap spends. tests/mass_attend_cost_pin_probe.gd boots the real game
 headless and measures both.
 
-The one explore that is free by design is a HELD plot back in fog: the terminal
-was paid for when it bound, and action_explore only re-seats and reveals it.
+The one attend that is free by design is a HELD plot back in fog: the terminal
+was paid for when it bound, and action_attend only re-seats and reveals it.
 Single and mass behave the same there, so the probe pins that too.
 """
 import json
@@ -19,7 +19,7 @@ import pytest
 
 from conftest import ROOT
 
-PROBE = "tests/mass_explore_cost_pin_probe.gd"
+PROBE = "tests/mass_attend_cost_pin_probe.gd"
 
 
 @pytest.fixture(scope="module")
@@ -43,7 +43,7 @@ def rows(tmp_path_factory):
     return out
 
 
-def test_mass_explore_spends_the_single_price_per_target(rows):
+def test_mass_attend_spends_the_single_price_per_target(rows):
     r = rows["fresh"]
     assert r["single_delta"] == 1, r
     assert r["mass_targets"] == 3, r

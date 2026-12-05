@@ -3,7 +3,7 @@ S.QIIQC	QII quantum computer probe
 S.QIIGATE	QII gate/entanglement probe
 S.QIIVOCAB	QII vocab inject/remove test
 S.QIIVSEQ	QII vocab sequence probe
-G3.Q	explore (probe)
+G3.Q	attend (probe)
 G3.E	measure (probe)
 G3.R	reap (probe)
 G1.E	hadamard

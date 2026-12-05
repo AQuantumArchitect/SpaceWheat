@@ -321,7 +321,7 @@
     },
     "🍞": {
       "low_water": 3,
-      "spent_by": "explore",
+      "spent_by": "attend",
       "plots": [
         "Village"
       ],
@@ -572,7 +572,7 @@
       "page_next": "D",
       "page_prev": "A",
       "verbs": {
-        "explore": "F",
+        "attend": "F",
         "strike": "R",
         "gather": "Q",
         "track": "F",
@@ -657,7 +657,7 @@
       ],
       "lesson:wayfinding": [
         "go:StarterForest",
-        "explore_each",
+        "attend_each",
         "orbit",
         "mass_strike",
         "mass_gather"

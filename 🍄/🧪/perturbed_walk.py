@@ -4,7 +4,7 @@ tutorial never asked for.
 
 banner_follow presses exactly what the banner names, in the order the spec
 expects, so it never meets a state the guide did not plan for. A human does
-what the banner says AND pokes around: explores a plot they were not told to,
+what the banner says AND pokes around: attends a plot they were not told to,
 swaps hats, tracks a loop early, opens menus, accepts a contract, pauses time.
 This walk injects those deviations (keys only, nothing a keyboard player could
 not press) between banner steps, from a seeded RNG, and records where the
@@ -46,10 +46,10 @@ def deviations(rng: random.Random) -> list[tuple[str, list[tuple[str, bool]]]]:
     p = lambda: rng.choice(PLOTS)
     h = lambda: rng.choice(list("456789") + ["0"])
     return [
-        ("explore_a_plot", [("8", False), (p(), False), ("f", False)]),
+        ("attend_a_plot", [("8", False), (p(), False), ("f", False)]),
         ("strike_a_plot", [("8", False), (p(), False), ("r", False)]),
         ("gather_a_plot", [("8", False), (p(), False), ("q", False)]),
-        ("mass_explore", [("8", False), ("f", True)]),
+        ("mass_attend", [("8", False), ("f", True)]),
         ("pause_time", [("8", False), ("e", False)]),
         ("faster_clock", [("=", False)]),
         ("slower_clock", [("-", False)]),

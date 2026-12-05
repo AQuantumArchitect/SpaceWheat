@@ -68,5 +68,5 @@ def test_direct_rig_skip_stays_free(fast_forward):
 def test_older_save_inherits_new_price_and_keeps_overrides(fast_forward):
     assert fast_forward["restored_costs"] == {
         "fast_forward": {"🍞": 1},
-        "explore": {"🍞": 2},
+        "attend": {"🍞": 2},
     }

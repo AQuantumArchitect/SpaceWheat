@@ -24,22 +24,22 @@ func _run() -> void:
 	var shell = app.get_player_shell()
 	var input = get_first_node_in_group("quantum_instrument_input")
 	if not app.game_root or not app.game_root.farm or not shell or not input:
-		printerr("Explore probe could not start the game")
+		printerr("Attend probe could not start the game")
 		quit(1)
 		return
 
 	var farm = app.game_root.farm
 	var controller = shell.ui_context_controller
-	var explore_result := {}
+	var attend_result := {}
 	input._instrument.action_performed.connect(func(action: String, result: Dictionary):
-		if action == "explore":
-			explore_result.clear()
-			explore_result.merge(result)
+		if action == "attend":
+			attend_result.clear()
+			attend_result.merge(result)
 	)
 	root.get_node("ActiveBiomeManager").set_active_biome(BIOME)
 	ToolConfig.select_frame(ToolConfig.FRAME_ACE)
 	ToolConfig.set_frame_mode(ToolConfig.FRAME_ACE, 0)
-	farm.economy.set_resource(BREAD, 100, "explore cost probe")
+	farm.economy.set_resource(BREAD, 100, "attend cost probe")
 	var positions: Array = farm.grid.get_plot_positions_for_biome(BIOME)
 	positions.sort_custom(func(a, b): return a.x < b.x)
 
@@ -72,11 +72,11 @@ func _run() -> void:
 	farm.unreveal_plot(pos)
 	before = _bread(farm)
 	var fog_chip := _f_chip(controller)
-	var quote := ActionCostRuntime.get_target_action_cost(farm, "explore", input.build_chip_context().cost_target)
+	var quote := ActionCostRuntime.get_target_action_cost(farm, "attend", input.build_chip_context().cost_target)
 	input._dispatch_action_key("F", true)
 	_trace("heal", {
-		"chip": fog_chip, "explore_quote": quote, "spent": before - _bread(farm),
-		"healed": explore_result.get("healed", false),
+		"chip": fog_chip, "attend_quote": quote, "spent": before - _bread(farm),
+		"healed": attend_result.get("healed", false),
 		"revealed": farm.is_plot_revealed(pos),
 	})
 
@@ -88,7 +88,7 @@ func _run() -> void:
 	input._dispatch_action_key("F")
 	_trace("attend", {
 		"chip": attend_chip, "spent": before - _bread(farm),
-		"relit": explore_result.get("relit", false),
+		"relit": attend_result.get("relit", false),
 		"revealed": farm.is_plot_revealed(pos),
 	})
 	quit()
@@ -104,4 +104,4 @@ func _f_chip(controller) -> Dictionary:
 
 
 func _trace(phase: String, row: Dictionary) -> void:
-	print("EXPLORE_TRACE ", JSON.stringify({"phase": phase, "row": row}))
+	print("ATTEND_TRACE ", JSON.stringify({"phase": phase, "row": row}))

@@ -42,7 +42,7 @@ static func welcome_verbs() -> Array:
 	# teaches them; the welcome splash does not reprint the cards.
 	return [
 		{
-			"verb": "Explore",
+			"verb": "Attend",
 			"key": "F",
 			"story": "Wake a sleeping plot.",
 			"how": "tap to select, tap again  ·  costs 🍞",

@@ -99,7 +99,7 @@ def test_superpose_and_bell_name_the_verb_key() -> None:
     assert "[R] Weave" not in body
     hints = {int(s["tutorial_step"]): s.get("tutorial_hint", "") for s in steps()}
     superposition = hints[3].lower()
-    assert superposition.index("explore") < superposition.index("druid hat") < superposition.index("superpose")
+    assert superposition.index("attend") < superposition.index("druid hat") < superposition.index("superpose")
     assert "[E]" not in hints[3] and "[0]" not in hints[3]
     assert "Bell pair" in hints[4]
     assert "[R]" not in hints[4]
@@ -204,7 +204,7 @@ def test_focusing_empty_ground_is_not_silent() -> None:
     register-less ground. Under the 3D renderer that move is invisible: no orb
     exists there, and PlotGridDisplay — which would have drawn the selected tile
     — is hidden (visible == false), so set_selected_plot() paints nothing. The
-    state really changed (F would explore the new plot), and the screen did not."""
+    state really changed (F would attend the new plot), and the screen did not."""
     body = QII.read_text(encoding="utf-8").split("func _focus_plot(")[1].split("\nfunc ")[0]
     assert "_get_active_biome_register_count()" in body, (
         "_focus_plot must know whether the plot it just focused has a live "
@@ -240,7 +240,7 @@ def test_act0_teaches_no_berry_ritual() -> None:
 def test_the_incorporation_teaching_survives_the_banner_and_names_the_wait() -> None:
     """Incorporating an icon is press-5 → F → WAIT → R. The wait is the part a
     player cannot guess, and the original hint omitted it entirely, so both
-    personas fell back on the explore/strike verbs they already knew and got
+    personas fell back on the attend/strike verbs they already knew and got
     nowhere. The teaching lives on the Act-1 beat `first_breath`
     (story_flags.json) — same banner physics apply: the first sentence is what
     a player actually reads (arc hints sentence-cut at OBJECTIVE_MAX_CHARS),

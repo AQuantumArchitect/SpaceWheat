@@ -36,10 +36,10 @@ def test_gate_counters_survive_save_load(rig_boot) -> None:
         counters = row.get("gate_counters", {}) or {}
         return sum(int(v) for k, v in counters.items() if "measure" in str(k).lower())
 
-    # One real strike (Ace: explore, then measure) — the recorded gate.
+    # One real strike (Ace: attend, then measure) — the recorded gate.
     press("8")
     press("G")
-    press("F", frames=8)   # explore
+    press("F", frames=8)   # attend
     press("R", frames=10)  # strike → records "measure"
     deadline = time.time() + 10.0
     while time.time() < deadline and measure_count() < 1:

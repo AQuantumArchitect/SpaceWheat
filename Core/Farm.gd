@@ -81,7 +81,7 @@ func is_plot_revealed(grid_pos: Vector2i) -> bool:
 	return revealed_plots.has(grid_pos)
 
 
-## Return a plot to the unexplored presentation (extract pops the bubble; the
+## Return a plot to the unattended presentation (extract pops the bubble; the
 ## slot goes back to fog until the player touches it again). COSMETIC — the
 ## inverse of reveal_plot, same anti-gating law: never gate mechanics on it.
 func unreveal_plot(grid_pos: Vector2i) -> void:
@@ -177,11 +177,11 @@ signal state_changed(state_data: Dictionary)
 signal grid_resized(new_config)  # Emitted when grid dimensions change
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# TERMINAL LIFECYCLE SIGNALS (EXPLORE/MEASURE/POP actions)
+# TERMINAL LIFECYCLE SIGNALS (ATTEND/MEASURE/POP actions)
 # These trigger bubble visualization in QuantumForceGraph
 # ═══════════════════════════════════════════════════════════════════════════════
 
-## Emitted when EXPLORE binds a terminal to a quantum register
+## Emitted when ATTEND binds a terminal to a quantum register
 signal terminal_bound(grid_position: Vector2i, terminal_id: String, emoji_pair: Dictionary)
 
 ## Emitted when MEASURE collapses the terminal's quantum state
@@ -228,14 +228,14 @@ func emit_action_signal(action: String, result: Dictionary, grid_pos: Vector2i =
 	# Visualization layer observes these signals to update display.
 
 	# Args:
-	# action: Action name ("explore", "measure", "pop", "reap", "build")
+	# action: Action name ("attend", "measure", "pop", "reap", "build")
 	# result: Dictionary returned by ProbeActions (must have "success" key)
 	# grid_pos: Grid grid_pos for the action (used by most signals)
 	if not result.get("success", false):
 		return  # Only emit signals on successful actions
 
 	match action:
-		"explore":
+		"attend":
 			var terminal = result.get("terminal")
 			if terminal:
 				# Set grid_position on terminal if not already set

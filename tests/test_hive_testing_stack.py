@@ -222,7 +222,7 @@ def test_refresh_shortfall_mills_rabbit_plot():
     assert '_glyph_plot_key("👥", "Village", true)' in millw
     assert '_glyph_plot_key("👥", "Village", false)' not in millw
     assert "[Q] Gather for 👥" in millw
-    assert "[F] Explore for 👥" not in millw
+    assert "[F] Attend for 👥" not in millw
     assert "[T] Demos for 👥" not in millw
     assert "crosses to TheDemos" not in millw
     assert "never fog G" in millw
@@ -273,7 +273,7 @@ def test_refresh_shortfall_mills_rabbit_plot():
     assert "biome [U]" in millw
     assert "Lanternfall" in millw
     assert "biome [O]" in millw
-    assert "[F] Explore for 🐇" in millw
+    assert "[F] Attend for 🐇" in millw
     rhythm = src(ROOT / "UI" / "Core" / "UIProgression.gd").split(
         "static func _millwright_rhythm_live"
     )[1].split("\nstatic func ")[0]

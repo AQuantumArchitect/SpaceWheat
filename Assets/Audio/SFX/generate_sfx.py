@@ -49,10 +49,10 @@ def make_samples(dur, func):
     return [func(i / SAMPLE_RATE, dur) for i in range(n)]
 
 
-# ── explore_success ──────────────────────────────────────────────────────────
+# ── attend_success ──────────────────────────────────────────────────────────
 # Rising sci-fi arpeggio: C4→E4→G4→C5. Each note shaped by its own Gaussian
 # packet so onset and release are both smooth.
-def gen_explore_success():
+def gen_attend_success():
     notes = [261.63, 329.63, 392.00, 523.25]
     note_dur = 0.09
     gap = 0.008
@@ -261,7 +261,7 @@ def gen_ripe_ready():
 # ─────────────────────────────────────────────────────────────────────────────
 
 GENERATORS = {
-    "explore_success": gen_explore_success,
+    "attend_success": gen_attend_success,
     "measure_success": gen_measure_success,
     "pop_success": gen_pop_success,
     "gate_success": gen_gate_success,
