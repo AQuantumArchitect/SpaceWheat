@@ -327,10 +327,10 @@ rule: the glow, the faint highlight and every payout read it, in every biome.
 Your vocabulary is the home biome's (the Demos) own axes plus
 `farm.incorporated_icons`; taught faction words (`known_icons`) stay out until
 incorporated. A plot whose full axis is known glows (`bubble.known_word`) and
-pays **×6** (×2 for sharing its emojis, ×3 on top for the icon). A plot with one
+pays **×4** (×2 for sharing its emojis, ×2 on top for the icon). A plot with one
 vocabulary emoji on a pole but an unknown axis gets a faint highlight
 (`bubble.shared_emoji`) and pays **×2**. Anything else pays ×1. The strike's
-floating receipt names the tier ("+N  ×6 known word" / "+N  ×2 shared emoji").
+floating receipt names the tier ("+N  ×4 known word" / "+N  ×2 shared emoji").
 No r-dependence: `signature_r_bonus` and `signature_reward_exponent` are unused.
 
 Verbs live in `Core/Actions/ProbeActions.gd`; rewards route through
@@ -433,7 +433,7 @@ Predicate families (`QuestManager.gd`):
 contracts. Act 1 (*The Village*) teaches Berry tracking and incorporation in
 *First Breath* (`first_breath`). The next beat, `spiral_breaks`, asks for a
 strike on a glowing word and a second incorporation. The vocabulary payout is
-**×6** for a known word and **×2** for a shared emoji, as described in §6.
+**×4** for a known word and **×2** for a shared emoji, as described in §6.
 Act 3 (*What the Land Remembers*) builds on the berry practice in *The Forest
 Listens*.
 

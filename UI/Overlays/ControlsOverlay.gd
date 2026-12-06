@@ -1454,7 +1454,7 @@ func _guide_biomes_economy() -> void:
 	_body_box.add_child(_make_section_header("economy"))
 	_body_box.add_child(_make_body(
 		"Harvest pays more for rare outcomes (−kT·log p). A strike on a glowing known word "
-		+ "pays ×6. A plot that only shares a vocabulary emoji has a faint highlight and pays ×2. "
+		+ "pays ×4. A plot that only shares a vocabulary emoji has a faint highlight and pays ×2. "
 		+ "Your payout vocabulary includes your home biome's words and the words you've incorporated."))
 
 func _guide_things_to_try() -> void:

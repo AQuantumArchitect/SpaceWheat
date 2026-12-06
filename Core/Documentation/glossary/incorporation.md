@@ -27,6 +27,6 @@ the [harvest](harvest.md) payout uses the vocabulary tier.
 Incorporation is the engine of every `berry_consumed_count_gte` story predicate and
 (alongside teachings) of `signature_growth_gte`/`signature_size_gte` (see
 `Core/Quests/QuestManager.gd`), it alone gates fractal descent
-(`FractalWorldService.enter_icon`). A strike on a known word pays **×6**.
+(`FractalWorldService.enter_icon`). A strike on a known word pays **×4**.
 A plot that only shares a vocabulary emoji pays **×2**
 (`ProbeActions.vocabulary_tier`).

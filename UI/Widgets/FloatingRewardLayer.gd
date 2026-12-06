@@ -608,7 +608,7 @@ func spawn_known_strike(emoji: String, amount: int, tier: String, from_global: V
 	tw.tween_callback(flier.queue_free)
 
 
-## "+12  ×6 known word" / "+12  ×2 shared emoji": the tier the strike paid.
+## "+12  ×4 known word" / "+12  ×2 shared emoji": the tier the strike paid.
 static func known_strike_text(amount: int, tier: String) -> String:
 	return "+%d  %s" % [amount, ProbeActions.tier_label(tier)]
 
