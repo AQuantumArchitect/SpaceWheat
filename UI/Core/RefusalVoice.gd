@@ -36,6 +36,12 @@ static func note(text: String) -> void:
 	_speak("• %s" % text)
 
 
+## Test support: forget every dedupe stamp. The key/click parity check says the
+## same refusal twice in a row on purpose; without this the second is eaten.
+static func reset_rate_limit() -> void:
+	_last_ms_by_text.clear()
+
+
 static func _speak(text: String) -> void:
 	var now := Time.get_ticks_msec()
 	var last: int = int(_last_ms_by_text.get(text, -PER_MESSAGE_COOLDOWN_MS))
