@@ -189,6 +189,15 @@ def test_critical_supply_warning_follows_wallet_across_surfaces(rescue, emoji):
     assert emoji not in rescue["warning_recovered"]
 
 
+@pytest.mark.parametrize("emoji,verb", [("🧺", "Gather"), ("🔥", "Superpose")])
+def test_critical_strip_shows_amount_mark_and_what_it_blocks(rescue, emoji, verb):
+    mark = int(_resources()[emoji]["low_water"])
+    line = next(l for l in rescue["warning_drained"].splitlines() if l.startswith(emoji))
+    assert re.fullmatch(rf"{emoji} \d+/{mark} blocks .*", line), line
+    assert verb in line, line
+    assert not any(l.startswith(emoji) for l in rescue["warning_recovered"].splitlines())
+
+
 def test_restocking_one_resource_keeps_other_critical_warnings_visible(rescue):
     assert "🧺" not in rescue["warning_after_trade"]
     assert "🔥" in rescue["warning_after_trade"]

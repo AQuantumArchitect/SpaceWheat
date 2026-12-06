@@ -321,16 +321,37 @@ func _bind_critical_supply(economy: FarmEconomy) -> void:
 	_refresh_critical_supply()
 
 
+## Player-facing names of the farm verbs a staple feeds (keys: STAPLE_FOR_VERB).
+const _VERB_NAMES := {"pop": "Gather", "measure": "Strike", "attend": "Attend", "fast_forward": "Fast-Fwd"}
+
+
+## What running short of `emoji` blocks, in player words. Staples read off
+## QuantumInstrumentInput.STAPLE_FOR_VERB; every other resource reads off the
+## campaign table's `spent_by` ("plant 💨/🔨" -> "Plant 💨/🔨").
+static func _blocked_by(emoji: String) -> String:
+	var verbs := PackedStringArray()
+	for verb in QuantumInstrumentInput.STAPLE_FOR_VERB:
+		if str(QuantumInstrumentInput.STAPLE_FOR_VERB[verb]) == emoji:
+			verbs.append(str(_VERB_NAMES.get(verb, verb)))
+	if not verbs.is_empty():
+		return " and ".join(verbs)
+	var by := str(CampaignRuntime.resource(emoji).get("spent_by", "")).strip_edges()
+	return by.substr(0, 1).to_upper() + by.substr(1)
+
+
+## One line per resource: "🧺 0/3 blocks Gather" (held / low-water mark).
 func _refresh_critical_supply(_emoji: String = "", _amount: int = 0) -> void:
 	if _critical_supply_label == null:
 		return
-	var low := PackedStringArray()
+	var lines := PackedStringArray()
 	if _farm_attached and is_instance_valid(_warning_economy):
 		for emoji in CampaignRuntime.resources():
-			if _warning_economy.get_resource(emoji) < CampaignRuntime.low_water(emoji):
-				low.append(emoji)
-	_critical_supply_label.text = "Critically low: " + "  ".join(low)
-	_critical_supply_label.get_parent().visible = not low.is_empty()
+			var held := int(_warning_economy.get_resource(emoji))
+			var mark := CampaignRuntime.low_water(emoji)
+			if held < mark:
+				lines.append("%s %d/%d blocks %s" % [emoji, held, mark, _blocked_by(emoji)])
+	_critical_supply_label.text = "Critically low:\n" + "\n".join(lines)
+	_critical_supply_label.get_parent().visible = not lines.is_empty()
 
 
 ## Resolve a route id (a plain string — Core's PlayerEventLog must never hold
