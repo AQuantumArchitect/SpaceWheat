@@ -122,6 +122,8 @@ CHECKPOINTS = {
 }
 
 
+@pytest.mark.skipif(os.environ.get("SW_SKIP_LONG") == "1",
+                    reason="SW_SKIP_LONG=1 — headless parity drive skipped")
 @pytest.mark.parametrize("checkpoint", sorted(CHECKPOINTS))
 def test_key_and_click_say_the_same(rig_boot, tmp_path, checkpoint):
     rig, _ = rig_boot(
