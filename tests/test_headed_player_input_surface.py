@@ -219,15 +219,17 @@ def test_controls_overlay_arc_tab_rows_and_pager_are_clickable() -> None:
 def test_locked_action_chip_click_speaks_instead_of_going_silent() -> None:
     # A locked (progressive-disclosure) Q/E/R/F chip click used to be a total
     # no-op -- zero toast, zero press flash, indistinguishable from a click
-    # that never landed (mouse-only campaign wave 4, lost-lamb). Verified
-    # live: with a locked Icon-hat chip clicked, the toast "not yet -- now:
-    # <objective>" (UIProgression.redirect_locked(), the same one the
-    # keyboard's own locked-verb refusal already shows) now fires, and
-    # dispatch_ledger correctly stays empty (no accidental dispatch).
-    src = _read("UI/Widgets/ActionPreviewRow.gd")
-    assert 'const UIProgression = preload("res://UI/Core/UIProgression.gd")' in src
-    assert "UIProgression.redirect_locked()" in src
-    assert 'label_node.text.contains("🔒")' in src
+    # that never landed (mouse-only campaign wave 4, lost-lamb). It then got
+    # its own generic "🔒 not yet" while the key named the locked verb (#241).
+    # Now a disabled chip on the farm emits the same action_pressed the key's
+    # dispatch receives, so the one authority (QII._perform_action) speaks and
+    # still refuses. Overlay chips stay silent: no fall-through behind a menu.
+    body = _read("UI/Widgets/ActionPreviewRow.gd").split(
+        "func _on_action_button_input(")[1].split("\nfunc ")[0]
+    disabled = body.split("if btn_data.disabled:")[1].split("\n\tvar is_press")[0]
+    assert "action_pressed.emit(action_key" in disabled
+    assert 'current_projection.get("context", "")) != "overlay"' in disabled
+    assert "redirect_locked" not in disabled, "the click must not keep its own lock copy"
 
 
 def test_action_chip_click_threads_shift_state_for_reap_season() -> None:

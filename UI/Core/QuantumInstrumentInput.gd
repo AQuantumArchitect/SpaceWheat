@@ -1172,28 +1172,40 @@ func _execute_gauge_verb(action_name: String) -> Dictionary:
 ## FRACTAL DEPTH — keyboard twin of the 3D portal satellites
 ## ============================================================================
 
-## ] — descend into the focused register's icon world. Routes through the SAME
-## instrument action the 3D descend portal taps (QuantumField3D._try_pick), so
-## the cost, the incorporation gate and the depth cap stay one authority.
+## ] — descend into the focused register's icon world.
 func _descend_into_focused_register() -> void:
 	if _instrument == null or _active_biome_mgr == null:
 		RefusalVoice.note("no live instrument — nothing to descend into")
 		return
-	var bname: String = str(_active_biome_mgr.get_active_biome())
 	var qid: int = int(_instrument.current_plot_idx)
 	if qid < 0:
 		RefusalVoice.note("pick a register first (G-;) — ] descends into the one you're holding")
+		return
+	descend_into_register(str(_active_biome_mgr.get_active_biome()), qid)
+
+
+## The one descend authority: ] (above) and a tap on the 3D descend satellite
+## (QuantumField3D.descend_requested → FarmView) both land here, so the cost,
+## the incorporation gate, the depth cap AND the words stay one (#241: the
+## satellite used to descend in silence and speak refusals in its own voice).
+func descend_into_register(bname: String, qid: int) -> void:
+	if _instrument == null:
+		RefusalVoice.note("no live instrument — nothing to descend into")
 		return
 	var result: Dictionary = _instrument.action_enter_icon(bname, qid)
 	if bool(result.get("success", false)):
 		_toast_note("🌀 descended into %s" % str(result.get("biome_name", "the icon")))
 	else:
-		# Server-side refusals (depth cap, unaffordable, ungated) must speak —
-		# the 3D path already toasts them; the keyboard path must not be quieter.
+		# Server-side refusals (depth cap, unaffordable, ungated) must speak.
 		RefusalVoice.note(str(result.get("message", "the depths end here — this world descends no further")))
 
 
-## Shift+] — ascend one fractal level (free; only descent charges).
+## Shift+] — ascend one fractal level (free; only descent charges). Also the
+## 3D ascend portal's tap (QuantumField3D.ascend_requested → FarmView).
+func ascend_fractal_level() -> void:
+	_ascend_fractal_level()
+
+
 func _ascend_fractal_level() -> void:
 	if _instrument == null:
 		RefusalVoice.note("no live instrument — nothing to ascend from")
