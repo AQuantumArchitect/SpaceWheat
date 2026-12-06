@@ -32,12 +32,14 @@ func handle_input(_event: InputEvent) -> bool:
 func activate() -> void:
 	is_active = true
 	_on_activated()
+	_listen_for_biome_icons()
 	overlay_opened.emit()
 	# Omit: visible = true — farm rendering is always on
 
 
 func deactivate() -> void:
 	is_active = false
+	_stop_listening_for_biome_icons()
 	_on_deactivated()
 	overlay_closed.emit()
 	# Omit: visible = false — farm must never hide

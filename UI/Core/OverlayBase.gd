@@ -221,6 +221,7 @@ func activate() -> void:
 		selected_index = 0
 	_update_selection_visual()
 	_on_activated()
+	_listen_for_biome_icons()
 	overlay_opened.emit()
 
 
@@ -228,8 +229,35 @@ func deactivate() -> void:
 	# Called when overlay closes.
 	is_active = false
 	visible = false
+	_stop_listening_for_biome_icons()
 	_on_deactivated()
 	overlay_closed.emit()
+
+
+## Every overlay hears Farm.biome_icons_changed while it is open, so a view of a
+## biome's icons never goes stale under the player. Override
+## _on_biome_icons_changed to redraw; there is no per-page wiring beyond that.
+var _icons_farm: Node = null
+
+
+func _listen_for_biome_icons() -> void:
+	_stop_listening_for_biome_icons()
+	var farm = InstrumentLocator.resolve_active_farm(self)
+	if farm == null or not farm.has_signal("biome_icons_changed"):
+		return
+	_icons_farm = farm
+	farm.biome_icons_changed.connect(_on_biome_icons_changed)
+
+
+func _stop_listening_for_biome_icons() -> void:
+	if is_instance_valid(_icons_farm) and _icons_farm.biome_icons_changed.is_connected(_on_biome_icons_changed):
+		_icons_farm.biome_icons_changed.disconnect(_on_biome_icons_changed)
+	_icons_farm = null
+
+
+func _on_biome_icons_changed(_biome_name: String) -> void:
+	# Override to redraw. Runs only while the overlay is open.
+	pass
 
 
 func _on_activated() -> void:

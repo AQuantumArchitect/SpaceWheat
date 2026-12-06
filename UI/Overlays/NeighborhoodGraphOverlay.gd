@@ -44,6 +44,11 @@ func _on_activated() -> void:
 	_rebuild_graph()
 
 
+func _on_biome_icons_changed(_biome_name: String) -> void:
+	_resolve()
+	_rebuild_graph()
+
+
 func _resolve() -> void:
 	if not farm:
 		var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)

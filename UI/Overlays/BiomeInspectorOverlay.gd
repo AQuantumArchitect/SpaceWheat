@@ -121,6 +121,10 @@ func _on_activated() -> void:
 	_rebuild()
 	super._on_activated()
 
+func _on_biome_icons_changed(_biome_name: String) -> void:
+	_rebuild()
+
+
 func _read_instrument_plot_idx() -> int:
 	var qi_input := _get_quantum_input()
 	if not qi_input:

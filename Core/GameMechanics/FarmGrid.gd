@@ -22,6 +22,8 @@ signal entanglement_removed(from: Vector2i, to: Vector2i)
 # Generic signals for visualization and biome updates
 signal plot_changed(grid_pos: Vector2i, change_type: String, details: Dictionary)
 signal visualization_changed()
+## Relay of every registered biome's BiomeBase.icons_changed (see there).
+signal biome_icons_changed(biome_name: String)
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # COMPONENT PRELOADS
@@ -151,10 +153,24 @@ func _process(delta):
 func register_biome(biome_name: String, biome_instance) -> void:
 	# Register a biome in the grid's biome registry
 	_biome_routing.register_biome(biome_name, biome_instance)
+	if is_instance_valid(biome_instance) and biome_instance.has_signal("icons_changed"):
+		for old in biome_instance.icons_changed.get_connections():
+			if old["callable"].get_object() == self:
+				biome_instance.icons_changed.disconnect(old["callable"])
+		biome_instance.icons_changed.connect(_on_biome_icons_changed.bind(biome_name))
+
+
+func _on_biome_icons_changed(_biome_type: String, registered_name: String) -> void:
+	biome_icons_changed.emit(registered_name)
 
 
 func unregister_biome(biome_name: String) -> void:
 	# Unregister a biome and clear its routing assignments.
+	var leaving = _biome_routing.get_biome(biome_name)
+	if is_instance_valid(leaving) and leaving.has_signal("icons_changed"):
+		for old in leaving.icons_changed.get_connections():
+			if old["callable"].get_object() == self:
+				leaving.icons_changed.disconnect(old["callable"])
 	_biome_routing.unregister_biome(biome_name)
 
 
