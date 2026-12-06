@@ -554,6 +554,11 @@ func rebuild_nodes():
 	_update_projection_payloads()
 
 
+## A biome's icon set changed: forget the layouts seen so the next frame reseeds.
+func _on_biome_icons_changed(_biome_name: String) -> void:
+	_register_layouts.clear()
+
+
 func _register_layout_changed() -> bool:
 	var changed := false
 	for biome_name in biomes:
@@ -668,6 +673,8 @@ func connect_to_farm(farm: Node) -> void:
 		farm.biome_removed.connect(_on_biome_removed)
 	if farm.has_signal("biome_loaded") and not farm.biome_loaded.is_connected(_on_biome_loaded):
 		farm.biome_loaded.connect(_on_biome_loaded)
+	if farm.has_signal("biome_icons_changed") and not farm.biome_icons_changed.is_connected(_on_biome_icons_changed):
+		farm.biome_icons_changed.connect(_on_biome_icons_changed)
 	if farm.has_signal("plot_revealed") and not farm.plot_revealed.is_connected(_on_plot_revealed):
 		farm.plot_revealed.connect(_on_plot_revealed)
 
@@ -1072,6 +1079,8 @@ func teardown() -> void:
 			farm_ref.biome_removed.disconnect(_on_biome_removed)
 		if farm_ref.has_signal("biome_loaded") and farm_ref.biome_loaded.is_connected(_on_biome_loaded):
 			farm_ref.biome_loaded.disconnect(_on_biome_loaded)
+		if farm_ref.has_signal("biome_icons_changed") and farm_ref.biome_icons_changed.is_connected(_on_biome_icons_changed):
+			farm_ref.biome_icons_changed.disconnect(_on_biome_icons_changed)
 
 	if terminal_pool:
 		if terminal_pool.terminal_bound.is_connected(_on_pool_terminal_bound):

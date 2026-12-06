@@ -237,6 +237,12 @@ func _on_activated() -> void:
 	# while the menu was shut must read ready, with its Claim chip live.
 	_render_all()
 
+## The Demos (Self tab) lists the biome's icons; the other tabs do not.
+func _on_biome_icons_changed(_biome_name: String) -> void:
+	if _current_tab == Tab.SELF:
+		_refresh_body()
+
+
 func _build_tab_row(container: Control) -> void:
 	_tab_row_box = HBoxContainer.new()
 	_tab_row_box.alignment = BoxContainer.ALIGNMENT_CENTER

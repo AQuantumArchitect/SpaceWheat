@@ -171,6 +171,11 @@ func _on_activated() -> void:
 	_refresh_data()
 	_rebuild_display()
 
+
+func _on_biome_icons_changed(_biome_name: String) -> void:
+	_refresh_data()
+	_rebuild_display()
+
 func _build_tab_row(container: Control) -> void:
 	# Shared frame-tab builder (slop knot #17); clicks route through this
 	# surface's own _switch_frame, styling pinned.

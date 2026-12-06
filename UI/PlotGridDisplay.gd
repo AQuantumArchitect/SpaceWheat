@@ -655,6 +655,9 @@ func inject_farm(farm_ref: Node) -> void:
 			if _verbose:
 				_verbose.debug("ui", "📡", "Connected to farm.biome_loaded")
 
+	if farm.has_signal("biome_icons_changed") and not farm.biome_icons_changed.is_connected(_on_biome_icons_changed):
+		farm.biome_icons_changed.connect(_on_biome_icons_changed)
+
 	# Connect to grid resize events (dynamic biome expansion)
 	if farm.has_signal("grid_resized"):
 		if not farm.grid_resized.is_connected(_on_grid_resized):
@@ -679,6 +682,10 @@ func _on_biome_loaded(_biome_name: String, _biome_ref) -> void:
 			var active_biome = active_biome_router.get_active_biome()
 			_update_layout_for_active_biome(active_biome)
 			_filter_tiles_for_biome(active_biome)
+
+
+func _on_biome_icons_changed(_biome_name: String) -> void:
+	refresh_all_tiles()
 
 
 func rebuild_from_grid() -> void:

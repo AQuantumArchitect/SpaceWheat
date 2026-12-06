@@ -28,6 +28,11 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 for f in index.html index.pck index.wasm libquantummatrix.nothreads.wasm; do
     [ -f "$OUT/$f" ] || { echo "Web-Slim export is missing $f" >&2; exit 1; }
 done
+# The non-threaded engine is what lets Pages run without COOP/COEP; a preset
+# that flipped variant/thread_support back on would ship a page that cannot
+# start there. The shell's own constant is the ground truth the browser reads.
+grep -q 'GODOT_THREADS_ENABLED = false' "$OUT/index.html" \
+    || { echo "Web-Slim index.html does not say GODOT_THREADS_ENABLED = false (threads crept back on?)" >&2; exit 1; }
 touch "$OUT/.nojekyll"
 big=$(find "$OUT" -type f -size +95M)
 [ -z "$big" ] || { echo "files over 95 MB (GitHub limit 100 MB): $big" >&2; exit 1; }

@@ -80,6 +80,11 @@ signal qubit_measured(grid_pos: Vector2i, outcome: String)
 signal coupling_updated(emoji_a: String, emoji_b: String, strength: float)
 signal bell_gate_created(positions: Array)
 signal resource_registered(emoji: String, is_producible: bool, is_consumable: bool)
+## THE signal for "this biome's icon set changed": a register was added,
+## relabelled, trimmed or restored, whatever the cause (incorporation, planting,
+## a save load). Views that show a biome's icons connect through
+## Farm.biome_icons_changed and redraw; they do not poll for it.
+signal icons_changed(biome_name: String)
 
 # Initialization guards
 var _is_initialized: bool = false
@@ -933,6 +938,7 @@ func relabel_axis(qubit_index: int, north_emoji: String, south_emoji: String) ->
 		_seed_viz_metadata()
 		refresh_viz_projection()
 		_mark_lookahead_dirty()
+		notify_icons_changed()
 	return result
 
 
@@ -953,6 +959,7 @@ func expand_quantum_system(north_emoji: String, south_emoji: String) -> Dictiona
 		# The C++ twin's H/L copy and dimension are stale now; the rebuild moved
 		# operator_epoch, so the batcher re-registers it on its next tick.
 		_mark_lookahead_dirty()
+		notify_icons_changed()
 	return result
 
 
@@ -971,7 +978,14 @@ func rebuild_operators_from_register_map() -> bool:
 	if ok:
 		_refresh_effective_icons()
 		_mark_lookahead_dirty()
+		notify_icons_changed()
 	return ok
+
+
+## Announce that this biome's icon set changed. Call it after the register
+## layout and viz metadata are already consistent: listeners redraw from them.
+func notify_icons_changed() -> void:
+	icons_changed.emit(get_biome_type())
 
 
 ## Add an atom pair to this biome's canonical state, then grow the substrate.

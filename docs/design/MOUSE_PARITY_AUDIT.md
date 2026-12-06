@@ -133,7 +133,10 @@ and auto-closed the menu, a mid-arm tab switch was correctly blocked
 (matches keyboard's own pending-action guard). New-tab scenario start fires
 with zero confirmation — reproduces identically for keyboard (`_start_new_scenario()`
 has no `PendingAction` branch for `Tab.NEW` at all), a general design gap,
-not a mouse-parity bug.
+not a mouse-parity bug. *(Closed by #239: with a live run, Q on New now arms
+`NEW_DISCARD` — F confirms, Q/E/R back out, chips and keys share the handlers;
+a fresh boot with nothing to lose still starts at once.
+`tests/escape_menu_new_discard_smoke.gd`.)*
 
 **Real bug found and fixed — the destructive Q→F confirm chord (Cull Biome,
 Break, Trim) had two severe, independent mouse-only defects.**

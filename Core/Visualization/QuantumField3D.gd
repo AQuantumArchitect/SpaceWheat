@@ -319,6 +319,13 @@ func _connect_reveal_signals(farm: Node) -> void:
 		farm.plot_unrevealed.connect(_on_plot_unrevealed)
 	if farm.has_signal("terminal_released") and not farm.terminal_released.is_connected(_on_terminal_released):
 		farm.terminal_released.connect(_on_terminal_released)
+	if farm.has_signal("biome_icons_changed") and not farm.biome_icons_changed.is_connected(_on_biome_icons_changed):
+		farm.biome_icons_changed.connect(_on_biome_icons_changed)
+
+
+## A biome's icon set changed: forget what was drawn so the next tick redraws.
+func _on_biome_icons_changed(_biome_name: String) -> void:
+	_drawn_register_layout_revision = null
 
 
 func _disconnect_reveal_signals(farm: Node) -> void:
@@ -328,6 +335,8 @@ func _disconnect_reveal_signals(farm: Node) -> void:
 		farm.plot_revealed.disconnect(_on_plot_revealed)
 	if farm.has_signal("terminal_released") and farm.terminal_released.is_connected(_on_terminal_released):
 		farm.terminal_released.disconnect(_on_terminal_released)
+	if farm.has_signal("biome_icons_changed") and farm.biome_icons_changed.is_connected(_on_biome_icons_changed):
+		farm.biome_icons_changed.disconnect(_on_biome_icons_changed)
 
 
 ## Cosmetic reveal state (mirrors QuantumForceGraph._is_plot_revealed). Fail OPEN
