@@ -361,6 +361,9 @@ func _update_node_visual_batched(
 			# Measured bubbles: frozen visuals, skip quantum state queries
 			if node.is_terminal_measured():
 				return
+			var axis: Dictionary = biome.viz_cache.get_axis(node.register_id)
+			node.emoji_north = axis.get("north", node.emoji_north)
+			node.emoji_south = axis.get("south", node.emoji_south)
 			snap = _get_visual_snapshot(
 				node.biome_name,
 				biome,
