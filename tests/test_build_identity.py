@@ -53,6 +53,31 @@ def test_project_version_is_not_the_stale_beta():
     )
 
 
+def test_project_version_is_not_behind_the_latest_tag():
+    """config/version must not lag the newest v* tag reachable from this clone."""
+    import pytest
+
+    out = subprocess.run(
+        ["git", "tag", "--merged", "HEAD", "--list", "v*", "--sort=-v:refname"],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    if out.returncode != 0:
+        pytest.skip("not a git checkout; cannot read release tags")
+    tags = [t for t in out.stdout.split() if re.match(r"v\d+\.\d+\.\d+", t)]
+    if not tags:
+        pytest.skip("no v* tags reachable (shallow or tagless clone); fetch tags to run this check")
+
+    def abc(s):
+        return tuple(int(n) for n in re.match(r"v?(\d+)\.(\d+)\.(\d+)", s).groups())
+
+    latest = max(tags, key=abc)
+    version = re.search(r'^config/version="([^"]+)"', _read(PROJECT_GODOT), re.M).group(1)
+    assert abc(version) >= abc(latest), (
+        f"config/version is {version!r} but the latest tag is {latest!r}; "
+        f"bump project.godot (and the Windows version fields in export_presets.cfg)."
+    )
+
+
 def test_windows_binary_declares_a_version_and_a_copyright():
     """Right-click → Properties must not contradict the game inside.
 
