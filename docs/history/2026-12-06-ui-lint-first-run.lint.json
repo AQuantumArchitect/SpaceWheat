@@ -1,0 +1,705 @@
+{
+ "states": [
+  "title",
+  "empty_farm",
+  "hat_icon",
+  "hat_merchant",
+  "hat_captain",
+  "hat_ace",
+  "hat_operator",
+  "hat_druid",
+  "surf_z",
+  "surf_x",
+  "surf_c",
+  "surf_v",
+  "surf_b",
+  "surf_n",
+  "surf_m",
+  "pause_menu"
+ ],
+ "findings": [
+  {
+   "state": "hat_icon",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/ActionBarLayer/ActionPreviewRow/ActionBtn_F/ButtonLabel",
+   "rect": [
+    958.0,
+    663.0,
+    309.0,
+    42.0
+   ],
+   "string": "[F] ⌖ Track",
+   "severity": "error",
+   "codepoints": [
+    "U+2316"
+   ]
+  },
+  {
+   "state": "surf_z",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/ActionBarLayer/ActionPreviewRow/ActionBtn_E/ButtonLabel",
+   "rect": [
+    328.0,
+    663.0,
+    309.0,
+    42.0
+   ],
+   "string": "[E] inspect ▾",
+   "severity": "error",
+   "codepoints": [
+    "U+25BE"
+   ]
+  },
+  {
+   "state": "surf_z",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/EscapeMenu/@CenterContainer@32/@PanelContainer@33/@VBoxContainer@34/@PanelContainer@41/@HBoxContainer@42/MenuVerb_E/@Label@46",
+   "rect": [
+    538.0,
+    523.0,
+    90.0,
+    16.0
+   ],
+   "string": "inspect ▾",
+   "severity": "error",
+   "codepoints": [
+    "U+25BE"
+   ]
+  },
+  {
+   "state": "surf_x",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/ControlsOverlay/@CenterContainer@127/@PanelContainer@128/@VBoxContainer@129/@ScrollContainer@133/@VBoxContainer@134/@VBoxContainer@138/@HBoxContainer@1128/@Label@1126",
+   "rect": [
+    321.0,
+    237.0,
+    68.0,
+    16.0
+   ],
+   "string": "░░░░░░░░",
+   "severity": "error",
+   "codepoints": [
+    "U+2591"
+   ]
+  },
+  {
+   "state": "surf_x",
+   "rule": "overlap",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/NotificationColumn/CriticalSupplyWarning/@Label@465",
+   "rect": [
+    992.0,
+    442.0,
+    256.0,
+    18.0
+   ],
+   "string": "Critically low: 🌱  📜  🔨  🪓  🌊  🪔",
+   "severity": "error",
+   "other": "/root/AppRoot/PlayerShell/OverlayLayer/ControlsOverlay/@CenterContainer@127/@PanelContainer@128/@VBoxContainer@129/@ScrollContainer@133/@VBoxContainer@134/@VBoxContainer@138/@Label@1141",
+   "other_rect": [
+    195.0,
+    454.0,
+    889.0,
+    16.0
+   ],
+   "other_string": "1 named icons known",
+   "detail": "92x6px intersection"
+  },
+  {
+   "state": "surf_x",
+   "rule": "overlap",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/NotificationColumn/CriticalSupplyWarning/@Label@465",
+   "rect": [
+    992.0,
+    442.0,
+    256.0,
+    18.0
+   ],
+   "string": "Critically low: 🌱  📜  🔨  🪓  🌊  🪔",
+   "severity": "error",
+   "other": "/root/AppRoot/PlayerShell/OverlayLayer/ControlsOverlay/@CenterContainer@127/@PanelContainer@128/@VBoxContainer@129/@ScrollContainer@133/@VBoxContainer@134/@VBoxContainer@138/@Label@1140",
+   "other_rect": [
+    195.0,
+    436.0,
+    889.0,
+    14.0
+   ],
+   "other_string": "LEXICON",
+   "detail": "92x8px intersection"
+  },
+  {
+   "state": "surf_v",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/ActionBarLayer/ActionPreviewRow/ActionBtn_E/ButtonLabel",
+   "rect": [
+    328.0,
+    663.0,
+    309.0,
+    42.0
+   ],
+   "string": "[E] inspect ▾",
+   "severity": "error",
+   "codepoints": [
+    "U+25BE"
+   ]
+  },
+  {
+   "state": "surf_v",
+   "rule": "overlap",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/NotificationColumn/CriticalSupplyWarning/@Label@465",
+   "rect": [
+    992.0,
+    442.0,
+    256.0,
+    18.0
+   ],
+   "string": "Critically low: 🌱  📜  🔨  🪓  🌊  🪔",
+   "severity": "error",
+   "other": "/root/AppRoot/PlayerShell/OverlayLayer/atlas/@CenterContainer@168/@PanelContainer@169/@VBoxContainer@170/@ScrollContainer@174/@VBoxContainer@175/@VBoxContainer@180/@GridContainer@1193/@PanelContainer@1244/@VBoxContainer@1238/@Label@1239",
+   "other_rect": [
+    816.0,
+    409.0,
+    306.0,
+    39.0
+   ],
+   "other_string": "?",
+   "detail": "130x6px intersection"
+  },
+  {
+   "state": "surf_b",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/biome_detail/@CenterContainer@85/@PanelContainer@86/@VBoxContainer@87/@ScrollContainer@91/@VBoxContainer@92/@VBoxContainer@98/@PanelContainer@1291/@VBoxContainer@1292/@HBoxContainer@1297/@Label@1295",
+   "rect": [
+    364.0,
+    330.0,
+    120.0,
+    17.0
+   ],
+   "string": "H-gap  E₁−E₀",
+   "severity": "error",
+   "codepoints": [
+    "U+2081",
+    "U+2080"
+   ]
+  },
+  {
+   "state": "surf_n",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/inspector/@CenterContainer@100/@PanelContainer@101/@VBoxContainer@102/@ScrollContainer@106/@VBoxContainer@107/@VBoxContainer@112/@HBoxContainer@1500/@Label@1497",
+   "rect": [
+    342.0,
+    586.0,
+    260.0,
+    18.0
+   ],
+   "string": "Village ⊗ ★VolcanicFoundry",
+   "severity": "error",
+   "codepoints": [
+    "U+2297",
+    "U+2605"
+   ]
+  },
+  {
+   "state": "surf_n",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/inspector/@CenterContainer@100/@PanelContainer@101/@VBoxContainer@102/@ScrollContainer@106/@VBoxContainer@107/@VBoxContainer@112/@HBoxContainer@1495/@Label@1492",
+   "rect": [
+    342.0,
+    562.0,
+    260.0,
+    18.0
+   ],
+   "string": "TheDemos ⊗ ★HearthKeepers",
+   "severity": "error",
+   "codepoints": [
+    "U+2297",
+    "U+2605"
+   ]
+  },
+  {
+   "state": "surf_n",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/inspector/@CenterContainer@100/@PanelContainer@101/@VBoxContainer@102/@ScrollContainer@106/@VBoxContainer@107/@VBoxContainer@112/@HBoxContainer@1490/@Label@1487",
+   "rect": [
+    342.0,
+    538.0,
+    260.0,
+    18.0
+   ],
+   "string": "TheDemos ⊗ ★TheDemos",
+   "severity": "error",
+   "codepoints": [
+    "U+2297",
+    "U+2605"
+   ]
+  },
+  {
+   "state": "surf_n",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/inspector/@CenterContainer@100/@PanelContainer@101/@VBoxContainer@102/@ScrollContainer@106/@VBoxContainer@107/@VBoxContainer@112/@HBoxContainer@1485/@Label@1482",
+   "rect": [
+    342.0,
+    514.0,
+    260.0,
+    18.0
+   ],
+   "string": "Village ⊗ ★HearthKeepers",
+   "severity": "error",
+   "codepoints": [
+    "U+2297",
+    "U+2605"
+   ]
+  },
+  {
+   "state": "surf_n",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/inspector/@CenterContainer@100/@PanelContainer@101/@VBoxContainer@102/@ScrollContainer@106/@VBoxContainer@107/@VBoxContainer@112/@HBoxContainer@1480/@Label@1477",
+   "rect": [
+    342.0,
+    490.0,
+    260.0,
+    18.0
+   ],
+   "string": "StarterForest ⊗ ★Wildwood",
+   "severity": "error",
+   "codepoints": [
+    "U+2297",
+    "U+2605"
+   ]
+  },
+  {
+   "state": "surf_n",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/inspector/@CenterContainer@100/@PanelContainer@101/@VBoxContainer@102/@ScrollContainer@106/@VBoxContainer@107/@VBoxContainer@112/@PanelContainer@1474/@VBoxContainer@1470/@Label@1472",
+   "rect": [
+    314.0,
+    412.0,
+    644.0,
+    37.0
+   ],
+   "string": "StarterForest ⊗ ★Wildwood\nshared axes: 10   tension: 3.746",
+   "severity": "error",
+   "codepoints": [
+    "U+2297",
+    "U+2605"
+   ]
+  },
+  {
+   "state": "surf_n",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/inspector/@CenterContainer@100/@PanelContainer@101/@VBoxContainer@102/@ScrollContainer@106/@VBoxContainer@107/@VBoxContainer@112/@Label@1458",
+   "rect": [
+    304.0,
+    287.0,
+    664.0,
+    35.0
+   ],
+   "string": "GHJKL; pick edge  ·  E inline inspect  ·  R open contract board  ·  ★ color shifts toward amber as a neighborhood's installed signature spans more live biomes",
+   "severity": "error",
+   "codepoints": [
+    "U+2605"
+   ]
+  },
+  {
+   "state": "surf_n",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/inspector/@CenterContainer@100/@PanelContainer@101/@VBoxContainer@102/@ScrollContainer@106/@VBoxContainer@107/@VBoxContainer@112/@Label@1457",
+   "rect": [
+    304.0,
+    261.0,
+    664.0,
+    20.0
+   ],
+   "string": "Tensor edges: 1 live pairs · 8 neighborhood edges (★)  ·  mean bridge order ⟨k⟩ = 1.50",
+   "severity": "error",
+   "codepoints": [
+    "U+2605",
+    "U+27E8",
+    "U+27E9"
+   ]
+  },
+  {
+   "state": "surf_n",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/inspector/@CenterContainer@100/@PanelContainer@101/@VBoxContainer@102/@ScrollContainer@106/@VBoxContainer@107/@Label@111",
+   "rect": [
+    304.0,
+    237.0,
+    664.0,
+    16.0
+   ],
+   "string": "Selected: StarterForest ⊗ ★Wildwood · C opens the contract board",
+   "severity": "error",
+   "codepoints": [
+    "U+2297",
+    "U+2605"
+   ]
+  },
+  {
+   "state": "surf_n",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/inspector/@CenterContainer@100/@PanelContainer@101/@VBoxContainer@102/@ScrollContainer@106/@VBoxContainer@107/@Label@108",
+   "rect": [
+    304.0,
+    166.0,
+    664.0,
+    23.0
+   ],
+   "string": "[ Network ]  page 1/6  ·  Selected StarterForest ⊗ ★Wildwood · C opens contracts",
+   "severity": "error",
+   "codepoints": [
+    "U+2297",
+    "U+2605"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1564/@HBoxContainer@1558/@Label@1563",
+   "rect": [
+    681.0,
+    422.0,
+    395.0,
+    16.0
+   ],
+   "string": "|Δ|=1.00 ▮▮▮▮▮",
+   "severity": "error",
+   "codepoints": [
+    "U+25AE"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1564/@HBoxContainer@1558/@Label@1562",
+   "rect": [
+    521.0,
+    422.0,
+    150.0,
+    16.0
+   ],
+   "string": "B p₁=1.00 ▮▮▮▮▮",
+   "severity": "error",
+   "codepoints": [
+    "U+2081",
+    "U+25AE"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1564/@HBoxContainer@1558/@Label@1561",
+   "rect": [
+    361.0,
+    422.0,
+    150.0,
+    16.0
+   ],
+   "string": "A p₁=0.00 ▯▯▯▯▯",
+   "severity": "error",
+   "codepoints": [
+    "U+2081",
+    "U+25AF"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1557/@HBoxContainer@1551/@Label@1556",
+   "rect": [
+    681.0,
+    390.0,
+    395.0,
+    16.0
+   ],
+   "string": "|Δ|=1.00 ▮▮▮▮▮",
+   "severity": "error",
+   "codepoints": [
+    "U+25AE"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1557/@HBoxContainer@1551/@Label@1555",
+   "rect": [
+    521.0,
+    390.0,
+    150.0,
+    16.0
+   ],
+   "string": "B p₁=1.00 ▮▮▮▮▮",
+   "severity": "error",
+   "codepoints": [
+    "U+2081",
+    "U+25AE"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1557/@HBoxContainer@1551/@Label@1554",
+   "rect": [
+    361.0,
+    390.0,
+    150.0,
+    16.0
+   ],
+   "string": "A p₁=0.00 ▯▯▯▯▯",
+   "severity": "error",
+   "codepoints": [
+    "U+2081",
+    "U+25AF"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1550/@HBoxContainer@1544/@Label@1549",
+   "rect": [
+    681.0,
+    358.0,
+    395.0,
+    16.0
+   ],
+   "string": "|Δ|=1.00 ▮▮▮▮▮",
+   "severity": "error",
+   "codepoints": [
+    "U+25AE"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1550/@HBoxContainer@1544/@Label@1548",
+   "rect": [
+    521.0,
+    358.0,
+    150.0,
+    16.0
+   ],
+   "string": "B p₁=1.00 ▮▮▮▮▮",
+   "severity": "error",
+   "codepoints": [
+    "U+2081",
+    "U+25AE"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1550/@HBoxContainer@1544/@Label@1547",
+   "rect": [
+    361.0,
+    358.0,
+    150.0,
+    16.0
+   ],
+   "string": "A p₁=0.00 ▯▯▯▯▯",
+   "severity": "error",
+   "codepoints": [
+    "U+2081",
+    "U+25AF"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1543/@HBoxContainer@1537/@Label@1542",
+   "rect": [
+    681.0,
+    326.0,
+    395.0,
+    16.0
+   ],
+   "string": "|Δ|=1.00 ▮▮▮▮▮",
+   "severity": "error",
+   "codepoints": [
+    "U+25AE"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1543/@HBoxContainer@1537/@Label@1541",
+   "rect": [
+    521.0,
+    326.0,
+    150.0,
+    16.0
+   ],
+   "string": "B p₁=1.00 ▮▮▮▮▮",
+   "severity": "error",
+   "codepoints": [
+    "U+2081",
+    "U+25AE"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1543/@HBoxContainer@1537/@Label@1540",
+   "rect": [
+    361.0,
+    326.0,
+    150.0,
+    16.0
+   ],
+   "string": "A p₁=0.00 ▯▯▯▯▯",
+   "severity": "error",
+   "codepoints": [
+    "U+2081",
+    "U+25AF"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1536/@HBoxContainer@1530/@Label@1535",
+   "rect": [
+    681.0,
+    294.0,
+    395.0,
+    16.0
+   ],
+   "string": "|Δ|=1.00 ▮▮▮▮▮",
+   "severity": "error",
+   "codepoints": [
+    "U+25AE"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1536/@HBoxContainer@1530/@Label@1534",
+   "rect": [
+    521.0,
+    294.0,
+    150.0,
+    16.0
+   ],
+   "string": "B p₁=1.00 ▮▮▮▮▮",
+   "severity": "error",
+   "codepoints": [
+    "U+2081",
+    "U+25AE"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1536/@HBoxContainer@1530/@Label@1533",
+   "rect": [
+    361.0,
+    294.0,
+    150.0,
+    16.0
+   ],
+   "string": "A p₁=0.00 ▯▯▯▯▯",
+   "severity": "error",
+   "codepoints": [
+    "U+2081",
+    "U+25AF"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1529/@HBoxContainer@1523/@Label@1528",
+   "rect": [
+    681.0,
+    262.0,
+    395.0,
+    16.0
+   ],
+   "string": "|Δ|=0.00 ▯▯▯▯▯",
+   "severity": "error",
+   "codepoints": [
+    "U+25AF"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1529/@HBoxContainer@1523/@Label@1527",
+   "rect": [
+    521.0,
+    262.0,
+    150.0,
+    16.0
+   ],
+   "string": "B p₁=0.00 ▯▯▯▯▯",
+   "severity": "error",
+   "codepoints": [
+    "U+2081",
+    "U+25AF"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@PanelContainer@1529/@HBoxContainer@1523/@Label@1526",
+   "rect": [
+    361.0,
+    262.0,
+    150.0,
+    16.0
+   ],
+   "string": "A p₁=0.00 ▯▯▯▯▯",
+   "severity": "error",
+   "codepoints": [
+    "U+2081",
+    "U+25AF"
+   ]
+  },
+  {
+   "state": "surf_m",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/map_meta/@CenterContainer@184/@PanelContainer@185/@VBoxContainer@186/@ScrollContainer@190/@VBoxContainer@191/@VBoxContainer@196/@Label@1521",
+   "rect": [
+    195.0,
+    213.0,
+    889.0,
+    18.0
+   ],
+   "string": "The Demos ⊗ Black Horizon · overlap=0.000 · norm=1.000",
+   "severity": "error",
+   "codepoints": [
+    "U+2297"
+   ]
+  },
+  {
+   "state": "pause_menu",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/ActionBarLayer/ActionPreviewRow/ActionBtn_E/ButtonLabel",
+   "rect": [
+    328.0,
+    663.0,
+    309.0,
+    42.0
+   ],
+   "string": "[E] inspect ▾",
+   "severity": "error",
+   "codepoints": [
+    "U+25BE"
+   ]
+  },
+  {
+   "state": "pause_menu",
+   "rule": "tofu",
+   "path": "/root/AppRoot/PlayerShell/OverlayLayer/EscapeMenu/@CenterContainer@32/@PanelContainer@33/@VBoxContainer@34/@PanelContainer@41/@HBoxContainer@42/MenuVerb_E/@Label@46",
+   "rect": [
+    538.0,
+    523.0,
+    90.0,
+    16.0
+   ],
+   "string": "inspect ▾",
+   "severity": "error",
+   "codepoints": [
+    "U+25BE"
+   ]
+  }
+ ],
+ "baselined": 0,
+ "stale_baseline": []
+}
