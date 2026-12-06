@@ -241,7 +241,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	# Handle keyboard input for the quantum instrument.
 	if not event is InputEventKey or not event.pressed:
 		return
-	if event.echo:
+	if event.echo or event.keycode == KEY_SHIFT:
 		return
 
 	var key = InputBindingRegistry.get_label_for_keycode(event.keycode)
@@ -409,7 +409,7 @@ func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) 
 				var f_action = ToolConfig.get_action(ToolConfig.get_current_frame(), "F")
 				if shift and not ctrl and str(ToolConfig.get_current_frame()) == "ace":
 					_mass_attend()
-				elif shift and ctrl and str(f_action.get("shift_action", "")) != "":
+				elif shift and ctrl and str(f_action.get("ctrl_shift_action", "")) != "":
 					# This branch bypasses _perform_action/ActionValidator entirely
 					# (today only Ace's Shift+F reap), so the verb-level funnel has
 					# to be checked here too — gated on the BASE key (F), same as
@@ -424,12 +424,12 @@ func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) 
 					# only bottle on an undeveloped field. Redirect names the live
 					# objective, per the funnel law.
 					if not UIProgression.is_verb_active(ToolConfig.get_current_frame(), "shift+F"):
-						UIProgression.redirect_locked(str(f_action.get("shift_label", "")))
+						UIProgression.redirect_locked(str(f_action.get("ctrl_shift_label", "")))
 						return
 					# Shift+F = the season-scale time verb (Ace: Reap Season).
 					# Biome-wide — no checked-plot batch, dispatch directly.
-					_run_action(str(f_action["shift_action"]), str(f_action.get("emoji", "")),
-						str(f_action.get("shift_label", f_action.get("label", ""))))
+					_run_action(str(f_action["ctrl_shift_action"]), str(f_action.get("emoji", "")),
+						str(f_action.get("ctrl_shift_label", f_action.get("label", ""))))
 				elif not f_action.is_empty():
 					_perform_action("F")
 				else:
@@ -1494,7 +1494,7 @@ func _focus_plot(plot_idx: int, biome_name: String) -> Vector2i:
 	# cursor move: it does NOT bind a terminal or fire any action (the live
 	# bubble already renders from the QC; the terminal is created at strike-time
 	# by Measure). plot_idx ≡ register_id. NO checkbox semantics here — the
-	# second-tap check toggle belongs to _select_plot alone.
+	# check state changes only through toggle_check().
 	var target_grid_pos = _get_grid_position_for(plot_idx, biome_name)
 	# Any focus move disarms the two-step tap; handle_bubble_tap re-arms AFTER
 	# its own _focus_plot call, so only a tap-made selection stays armed.
@@ -1510,18 +1510,7 @@ func _focus_plot(plot_idx: int, biome_name: String) -> Vector2i:
 		plot_grid_display.set_selected_plot(target_grid_pos)
 		_verbose.debug("input", "~", "Visual selection: %s" % target_grid_pos)
 
-	# Empty ground is INVISIBLE under the 3D renderer: no orb exists for a
-	# register-less plot, and the 2D rack that used to draw one is hidden in 3D
-	# mode (PlotGridDisplay.visible == false), so set_selected_plot() above
-	# paints nothing anyone can see. The focus really moved — F would attend
-	# HERE now — but the screen is byte-identical, which is a silent state
-	# change, the exact thing the anti-gating law forbids.
-	#
-	# It bites on the player's very first instruction: Act 0 says "Pick a plot
-	# with G H J K L ; — or just tap it", the starting biome has ONE register,
-	# and pressing H..; moves the cursor onto empty ground in total silence.
-	# The keyboard literalist and the lost-lamb both stalled right here; the
-	# lamb, re-deriving its objective every turn, correctly called it LOOPING.
+	# Name empty ground for players using the text readout.
 	if plot_idx >= _get_active_biome_register_count():
 		var plot_keys := InputBindingRegistry.get_plot_keys()
 		var plot_key := str(plot_keys[plot_idx]).to_upper() if plot_idx < plot_keys.size() else "?"
@@ -2062,6 +2051,9 @@ func handle_bubble_tap(grid_pos: Vector2i, shift: bool = false) -> Dictionary:
 		return {"success": true, "action": "select", "next_verb": next_verb}
 
 	var verb := predict_tap_verb(grid_pos)
+	if verb == "select":
+		toggle_check(grid_pos)
+		return {"success": true, "action": "toggle_check", "checked": grid_pos in _instrument.checked_plots}
 
 	if not ActionValidator.can_execute_action_name(
 		verb, farm, _get_selected_positions(), _get_grid_position()
@@ -2117,14 +2109,17 @@ func _note_tap_selected(next_verb: String) -> void:
 	if _tap_select_hints_left <= 0:
 		return
 	_tap_select_hints_left -= 1
+	if next_verb == "select":
+		_toast_note("empty ground — tap again to mark")
+		return
 	var label := "Gather" if next_verb == "pop" else ("Strike" if next_verb == "measure" else "Attend")
 	_toast_note("selected — tap again to %s" % label)
 
 
 ## What a tap on grid_pos would fire RIGHT NOW: measure on a live bubble, pop on
-## a measured one, attend otherwise. All from farm ground truth (plot.terminal),
-## via the terminal's OWN state-query methods (can_attend/can_measure/can_pop) —
-## NOT a hand-rolled is_bound/is_measured check. MEASURE calls release_register()
+## a measured one, select on empty ground, attend otherwise. On an occupied plot
+## the terminal's can_measure and can_pop methods determine the verb.
+## MEASURE calls release_register()
 ## as part of its execution (Terminal.gd), which intentionally sets is_bound=false
 ## while KEEPING is_measured=true (the register frees for reuse; the terminal
 ## keeps its frozen snapshot so it can still be popped) — a struck-but-unbound
@@ -2138,13 +2133,13 @@ func _note_tap_selected(next_verb: String) -> void:
 func predict_tap_verb(grid_pos: Vector2i) -> String:
 	if not farm or not farm.grid:
 		return "attend"
+	if _get_qubit_for_position(grid_pos, null) < 0:
+		return "select"
 	var plot = farm.grid.get_plot(grid_pos)
 	var terminal = plot.terminal if plot else null
-	if terminal == null:
-		return "attend"
-	if terminal.can_pop():
+	if terminal != null and terminal.can_pop():
 		return "pop"
-	if terminal.can_measure():
+	if terminal != null and terminal.can_measure():
 		return "measure"
 	return "attend"
 

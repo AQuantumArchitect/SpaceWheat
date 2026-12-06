@@ -31,7 +31,7 @@ def body(path: Path, name: str) -> str:
 def test_field3d_rebuilds_when_register_layout_changes() -> None:
     tick = body(FIELD, "_tick_field")
     assert "register_layout_revision" in tick
-    assert "_rebuild(biome)" in tick
+    assert "_rebuild(biome" in tick
 
 
 def test_force_graph_updates_bubbles_when_register_layout_changes() -> None:

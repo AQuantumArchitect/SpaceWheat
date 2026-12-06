@@ -606,6 +606,7 @@ func _route_action_key(action_key: String, shift: bool = false) -> void:
 			return
 	# No overlay — route to instrument actions (gameplay Q/E/R/F).
 	if instrument_input and instrument_input.has_method("invoke_action"):
+		shift = shift or instrument_input.multi_select_mode
 		instrument_input.invoke_action(action_key, shift)
 
 

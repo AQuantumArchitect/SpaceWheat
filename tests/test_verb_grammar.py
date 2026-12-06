@@ -39,6 +39,7 @@ def test_ace_q_shift_is_mass_gather_not_reap() -> None:
     assert '"shift_label": "Mass Strike"' in r_chip
     assert '"shift_action": "attend"' in f_chip
     assert '"shift_label": "Mass Attend"' in f_chip
+    assert '"ctrl_shift_action": "reap"' in f_chip
 
 
 def test_multi_click_arms_batch_and_toasts_shift_f() -> None:
@@ -65,8 +66,22 @@ def test_qerf_swaps_instead_of_cramming() -> None:
     assert "shift_hint" not in apply
     assert "%s)" % "shift" not in apply
     ctx = src("UI/Managers/UIContextController.gd")
-    assert "VerbGrammar.project_chip" in ctx
-    assert "VerbGrammar.is_multi_live" in ctx
+    process = ctx.split("func _process(", 1)[1].split("\nfunc ", 1)[0]
+    frame = ctx.split("func _build_frame_actions(", 1)[1].split("\nfunc ", 1)[0]
+    assert "VerbGrammar.is_multi_live(" in process
+    assert ctx.count("VerbGrammar.is_multi_live(") == 1
+    assert "VerbGrammar.project_chip(action_info, batch_chip)" in frame
+    assert frame.index("VerbGrammar.project_chip(") < frame.index("_project_action_info(action_info, chip_ctx)")  # cost is annotated inside the projection
+
+
+def test_shift_and_ctrl_shift_f_have_separate_actions() -> None:
+    qii = src("UI/Core/QuantumInstrumentInput.gd")
+    dispatch = qii.split("func _dispatch_action_key(", 1)[1].split("\nfunc ", 1)[0]
+    assert 'if shift and not ctrl' in dispatch
+    assert '_mass_attend()' in dispatch
+    assert 'elif shift and ctrl' in dispatch
+    assert 'f_action["ctrl_shift_action"]' in dispatch
+    assert 'event.echo or event.keycode == KEY_SHIFT' in qii
 
 
 def test_reap_is_the_season_button() -> None:

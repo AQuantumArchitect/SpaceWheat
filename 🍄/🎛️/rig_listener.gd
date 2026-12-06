@@ -174,7 +174,16 @@ func _bootstrap() -> void:
 	_app_root = app_root
 	_pending_boot_request = boot_request
 
-	if RuntimeEnv.drive_title():
+	if is_headless and OS.get_environment("RIG_MOUNT_FIELD") == "1":
+		# Exercise the same field and input wiring with the dummy display driver.
+		boot_request["headless"] = false
+		root.size = root.content_scale_size
+		await process_frame  # Wait for AppRoot to finish building its title layer.
+		await app_root.start_game(boot_request)
+		_shell = app_root.get_player_shell()
+		_farm = app_root.game_root.farm
+		await _wait_settle_frames(3)
+	elif RuntimeEnv.drive_title():
 		# Leave the title up; the rig drives the real player path (title → F opens the X
 		# menu → start → welcome) via the `start_from_title` action. The shell already
 		# exists from AppRoot._ready; _farm is resolved by start_from_title.
@@ -914,6 +923,8 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				result["shown"] = true
 
 		"bubble_state":
+			if int(cmd.get("settle_frames", 0)) > 0:
+				await _wait_settle_frames(int(cmd["settle_frames"]))
 			# Read-only: per-plot bubble visibility (reveal-on-first-touch) + the farm's
 			# persisted revealed set. Drives automated asserts for the attendance reveal.
 			# Renderer-agnostic: the 2D force graph exposes quantum_nodes_by_grid_pos; the 3D
@@ -979,11 +990,9 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				result["revealed_plots"] = bs_revealed
 
 		"tap":
-			# Synthetic mouse tap (one-finger core loop). {pos: [x,y]} resolves the
-			# bubble's live screen position through the force graph; {screen: [x,y]}
-			# taps a raw screen point. Injects a REAL InputEventMouseButton press +
-			# release through the viewport so the tap exercises the true
-			# TouchInputManager → QuantumForceGraph → FarmView (container) → QII path.
+			# {pos: [x,y]} resolves a plot's live center. {screen: [x,y]} uses
+			# field-local coordinates. Optional touch=true exercises mouse emulation;
+			# drag_to=[x,y] sends a mouse move before release.
 			var tap_screen := Vector2(-1, -1)
 			if cmd.has("screen"):
 				var ts: Array = cmd["screen"]
@@ -1022,14 +1031,30 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				# frame-separated press/release as a hold.
 				var tap_vp: Viewport = get_root()
 				var tap_shift := bool(cmd.get("shift", false))
-				for tap_pressed in [true, false]:
-					var tap_ev := InputEventMouseButton.new()
-					tap_ev.button_index = MOUSE_BUTTON_LEFT
-					tap_ev.pressed = tap_pressed
-					tap_ev.position = tap_screen
-					tap_ev.global_position = tap_screen
-					tap_ev.shift_pressed = tap_shift
-					if tap_vp:
+				var drag_to: Array = cmd.get("drag_to", [])
+				var end := Vector2(float(drag_to[0]), float(drag_to[1])) if drag_to.size() == 2 else tap_screen
+				if bool(cmd.get("touch", false)):
+					for pressed in [true, false]:
+						var finger := InputEventScreenTouch.new()
+						finger.pressed = pressed
+						finger.position = tap_vp.get_stretch_transform() * tap_screen
+						Input.parse_input_event(finger)
+					Input.flush_buffered_events()
+				else:
+					for tap_pressed in [true, false]:
+						if not tap_pressed and end != tap_screen:
+							var motion := InputEventMouseMotion.new()
+							motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+							motion.position = end
+							motion.global_position = end
+							motion.relative = end - tap_screen
+							tap_vp.push_input(motion, true)
+						var tap_ev := InputEventMouseButton.new()
+						tap_ev.button_index = MOUSE_BUTTON_LEFT
+						tap_ev.pressed = tap_pressed
+						tap_ev.position = tap_screen if tap_pressed else end
+						tap_ev.global_position = tap_ev.position
+						tap_ev.shift_pressed = tap_shift
 						tap_vp.push_input(tap_ev, true)
 				await _wait_settle_frames(int(cmd.get("settle_frames", 8)))
 				result["tapped"] = [int(tap_screen.x), int(tap_screen.y)]

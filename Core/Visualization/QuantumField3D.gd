@@ -115,6 +115,8 @@ var _pivot: Node3D
 const PIVOT_BASE := Vector3(0, -0.45, 0)
 var _lights: MultiMeshInstance3D = null   # ONE batched draw for every register's phi light
 var _cam: Camera3D
+var _plots: Array = []             # visual and pointer targets, including empty ground
+var _register_count := -1
 var _bubbles: Array = []            # {reg, mesh, ring, sprite, dot, mat, rmat, pos, grid_pos}
 var _portals: Array = []            # {mesh, hue_ring, sprite, label, name, key, pos, placeholder}
 var _rail_hover_name := ""          # rail orb under the pointer ("" = none) — hover lift + hand cursor
@@ -123,9 +125,7 @@ var _spot_t := 0.0                  # spotlight breath clock — reset on retarg
 const DESCEND_HUE_COLOR := Color(0.55, 0.35, 0.95)  # fixed indigo — "go deeper", never a biome hue
 var _descend_portals: Array = []    # {mesh, ring, sprite, biome_name, register_id} — per register, click to enter_icon
 var _ascend_portal = null           # {mesh, ring, sprite} or null — only present inside a fractal child world
-# Focused-plot selection (QII.selection_changed → FarmView → set_focused_plot). plot_idx ≡
-# register_id (the plot-register invariant), so the reticle finds its orb by register. A slot
-# with no register keeps the circle hidden — the honest refusal toast is the cue there.
+# QII.selection_changed → FarmView → set_focused_plot; the reticle follows the plot column.
 var _sel_plot_idx := -1
 var _sel_biome := ""
 var _sel_reticle: Control = null   # screen-space circle, child overlay — not a 3D mesh
@@ -298,8 +298,10 @@ func _ready() -> void:
 
 # ------------------------------------------------- interface (FarmView contract)
 func connect_to_farm(farm: Node) -> void:
-	if farm_ref and farm_ref != farm:
-		_disconnect_reveal_signals(farm_ref)
+	if farm_ref != farm:
+		if is_instance_valid(farm_ref):
+			_disconnect_reveal_signals(farm_ref)
+		_last_biome = ""
 	farm_ref = farm
 	_connect_reveal_signals(farm_ref)
 
@@ -421,10 +423,7 @@ func _on_plot_selection_changed(grid_pos: Vector2i, is_selected: bool) -> void:
 		selected_plot_positions[grid_pos] = true
 	else:
 		selected_plot_positions.erase(grid_pos)
-	for b in _bubbles:
-		if b.get("grid_pos") == grid_pos:
-			_apply_check_visual(b)
-			return
+	_queue_reticle_redraw()
 
 
 ## Focused-plot channel (the single cursor, keyboard G-; or tap) — fed by
@@ -437,31 +436,27 @@ func set_focused_plot(plot_idx: int, biome_name: String) -> void:
 	_update_selection_visuals()
 
 
-func _selected_bubble() -> Dictionary:
+func _selected_plot() -> Dictionary:
 	if _sel_plot_idx < 0:
 		return {}
 	if _sel_biome != "" and _last_biome != "" and _sel_biome != _last_biome:
 		return {}
-	for b in _bubbles:
-		if int(b.reg) == _sel_plot_idx:
+	for b in _plots:
+		if b.grid_pos.x == _sel_plot_idx:
 			return b
 	return {}
 
 
 func _update_selection_visuals() -> void:
-	# Deliberately NOT reveal-gated: the circle is the CURSOR, and a cursor you cannot
-	# see while it sits on unattended ground is the silent-focus defect all over again.
-	# Fog balls still have a mesh, so the reticle has something real to ring.
 	_update_descend_visibility()
-	if _sel_reticle != null and is_instance_valid(_sel_reticle):
-		_sel_reticle.queue_redraw()
+	_queue_reticle_redraw()
 
 
 ## Descend satellites show ONLY on the focused, revealed orb — they exist as an affordance
 ## for "descend into THIS register", not as a permanent constellation.
 func _update_descend_visibility() -> void:
-	var sel := _selected_bubble()
-	var sel_reg: int = int(sel.reg) if not sel.is_empty() else -2147483648
+	var sel := _selected_plot()
+	var sel_reg: int = int(sel.get("reg", -1))
 	for dp in _descend_portals:
 		var b := _bubble_for_reg(int(dp.register_id))
 		var vis: bool = (not b.is_empty()) and _bubble_shown(b) \
@@ -532,6 +527,7 @@ func _update_camera_framing() -> void:
 	var abm = _action_bars_ref()
 	if abm != null and abm.has_method("get_free_band"):
 		var band: Vector2 = abm.get_free_band()
+		band = band.clamp(Vector2.ZERO, Vector2(size.y, size.y))
 		if band.y - band.x > MIN_FIELD_BAND_PX:
 			# Deliberate nudge below the pure geometric midpoint (2026-08-25,
 			# owner ask): a mathematically-centered pivot still READS a touch
@@ -662,17 +658,10 @@ func _layout_pos(i: int, n: int) -> Vector3:
 	if n <= 0:
 		return Vector3.ZERO
 	if n == 1:
-		# A single register can't divide by (n-1) below, and always sat at the
-		# literal pivot origin as a result — which for TheDemos's real
-		# fresh-boot state (exactly one register) projected to a degenerate,
-		# near-corner screen point with no valid click radius around it: a
-		# mouse/touch player could never tap their very first, tutorial-
-		# highlighted plot (mouse-only campaign, 2026-08-05). Place it at the
-		# same "north pole" point the formula below gives i=0 of a 2-orb
-		# layout — a real, camera-facing, on-shell position.
+		# Keep single-plot worlds on the shell at its north pole.
 		var scale1 := SHELL * (0.66 + 0.035)
 		return Vector3(0.0, scale1 * 0.8, 0.0)
-	# fibonacci sphere shell; scale gently with count so orbs never crowd
+	# Fibonacci sphere shell; scale gently with the plot count.
 	var scale := SHELL * (0.66 + 0.035 * float(min(n, 12)))
 	var y := 1.0 - (float(i) / float(n - 1)) * 2.0
 	var rr := sqrt(max(0.0, 1.0 - y * y))
@@ -681,35 +670,53 @@ func _layout_pos(i: int, n: int) -> Vector3:
 	return Vector3(cos(phi) * rr * scale, y * scale * 0.8, sin(phi) * rr * scale)
 
 
-func _rebuild(biome) -> void:
+func _rebuild(biome, preserve_positions: bool = false) -> void:
+	var previous := {}
+	if preserve_positions:
+		for b in _bubbles:
+			previous[b.grid_pos] = b
 	_clear_bubbles()
 	var vc = biome.viz_cache
-	var n: int = vc.get_num_qubits()
-	var reg_gpos := _build_register_gridpos_map(biome)
-	# The Fibonacci spiral is only centroid-balanced for large n — a 4-register biome's
-	# raw layout sits ~0.29 units left of origin, and the pivot spin then ORBITS that
-	# offset around the screen centre (the picture visibly wanders). Subtract the
-	# centroid so the cloud is centred on the pivot it rotates about.
-	var raw: Array = []
+	_register_count = vc.get_num_qubits()
+	var grid = _farm_grid()
+	var positions: Array[Vector2i] = []
+	if grid.has_method("get_plot_positions_for_biome"):
+		positions = grid.get_plot_positions_for_biome(_last_biome)
+	# Standalone cognifold and fractal worlds can have registers without farm plots.
+	var has_assignments := not positions.is_empty()
+	if not has_assignments:
+		for reg in range(_register_count):
+			positions.append(Vector2i(reg, 0))
+
+	var count := positions.size()
+	var raw: Array[Vector3] = []
 	var centroid := Vector3.ZERO
-	for i in range(n):
-		var p := _layout_pos(i, n)
+	for i in range(count):
+		var p := _layout_pos(i, count)
 		raw.append(p)
 		centroid += p
-	# Orbit pivot = centroid of what is rendered. For n>1 the cloud is shifted onto the
-	# base pivot (local = raw - centroid). A lone register keeps its camera-facing
-	# "north pole" WORLD position (the 2026-08-05 tappability fix) but is now carried by
-	# moving the pivot (and the camera with it, so framing is unchanged) up to it, so its
-	# local position is ZERO and an orbit drag spins it in place.
-	centroid /= float(maxi(n, 1))
-	var anchor := centroid if n == 1 else Vector3.ZERO
-	_set_orbit_anchor(anchor)
-	for i in range(n):
-		var pos: Vector3 = raw[i] - centroid
-		var axis = vc.get_axis(i)
+	centroid /= float(maxi(count, 1))
+	_set_orbit_anchor(centroid if count == 1 else Vector3.ZERO)
+
+	for i in range(count):
+		var grid_pos := positions[i]
+		var pos := raw[i] - centroid
+		var reg := int(PRR.resolve(farm_ref, grid_pos).register_id) if has_assignments else i
+		if reg < 0 or reg >= _register_count:
+			var label := _spawn_slot_label(grid_pos.x, pos)
+			label.modulate.a = 0.68
+			_plots.append({"grid_pos": grid_pos, "mesh": label})
+			continue
+		var axis = vc.get_axis(reg)
 		var north_e := str(axis.get("north", "")) if typeof(axis) == TYPE_DICTIONARY else ""
 		var south_e := str(axis.get("south", "")) if typeof(axis) == TYPE_DICTIONARY else ""
-		_spawn(i, pos, north_e, south_e, reg_gpos.get(i, Vector2i(i, 0)))
+		_spawn(reg, pos, north_e, south_e, grid_pos)
+		var bubble: Dictionary = _bubbles.back()
+		var old: Dictionary = previous.get(grid_pos, {})
+		if not old.is_empty() and old.reg == reg and old.anchor.is_equal_approx(pos):
+			bubble.pos = old.pos
+			_reposition_bubble_visuals(bubble)
+		_plots.append(bubble)
 
 
 ## Move the orbit pivot (and the camera, rigidly) to `anchor`, an offset from the base
@@ -720,27 +727,6 @@ func _set_orbit_anchor(anchor: Vector3) -> void:
 	_pivot.position = PIVOT_BASE + anchor
 	_orbit_anchor = anchor
 	_cam.position = CAM_BASE_POS * _cam_dist_scale + anchor
-
-
-## register index -> grid position, via the SAME slot->qubit authority the 2D renderer
-## uses (get_plot_biome_assignments + PlotRegisterResolver). This is what lets a tap on
-## an orb dispatch through handle_bubble_tap identically to a 2D bubble tap.
-func _build_register_gridpos_map(biome) -> Dictionary:
-	var out := {}
-	var grid = _farm_grid()
-	if grid == null or not grid.has_method("get_plot_biome_assignments"):
-		return out
-	var bname := ""
-	if biome.has_method("get_biome_type"):
-		bname = str(biome.get_biome_type())
-	var assignments: Dictionary = grid.get_plot_biome_assignments()
-	for gpos in assignments.keys():
-		if str(assignments[gpos]) != bname:
-			continue
-		var reg := int(PRR.resolve(farm_ref, gpos).get("register_id", int(gpos.x)))
-		if reg >= 0 and not out.has(reg):
-			out[reg] = gpos
-	return out
 
 
 func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, grid_pos: Vector2i) -> void:
@@ -826,7 +812,7 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 	ring.position = pos
 	_pivot.add_child(ring)
 
-	var slot_lbl := _spawn_slot_label(reg, pos)
+	var slot_lbl := _spawn_slot_label(grid_pos.x, pos)
 	var b := {"reg": reg, "mesh": mi, "halo": halo, "known": false, "shared": false, "eq": eq, "axisline": axisline, "np": np,
 		"spr": spr, "dot": dot, "ring": ring, "pos": pos, "anchor": pos, "grid_pos": grid_pos,
 		"trail": [], "north_e": north_emoji, "south_e": south_emoji, "revealed": false,
@@ -839,7 +825,6 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 	# The SLOT LETTER stays on unattended fog so G H J K L ; are findable.
 	_set_bubble_revealed(b, _is_plot_revealed(grid_pos))
 	_apply_known_glow(b)
-	_apply_check_visual(b)
 
 
 ## Known-word glow (#105): on iff this register's axis is in the incorporation
@@ -888,9 +873,9 @@ func known_glow_regs() -> Array:
 	return out
 
 
-func _spawn_slot_label(reg: int, pos: Vector3) -> Label3D:
+func _spawn_slot_label(column: int, pos: Vector3) -> Label3D:
 	var lbl := Label3D.new()
-	lbl.text = SLOT_KEYS[reg] if (reg >= 0 and reg < SLOT_KEYS.size()) else str(reg)
+	lbl.text = SLOT_KEYS[column] if column >= 0 and column < SLOT_KEYS.size() else str(column)
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.no_depth_test = true
 	lbl.font_size = 64
@@ -971,8 +956,7 @@ func _update_attention_visual(b: Dictionary, bname: String) -> void:
 			node.modulate.a = 0.35 if dark else 1.0
 
 
-func _apply_check_visual(_b: Dictionary) -> void:
-	# The cyan camera-circle is the checkbox now. No glyph on the orb.
+func _queue_reticle_redraw() -> void:
 	if _sel_reticle != null and is_instance_valid(_sel_reticle):
 		_sel_reticle.queue_redraw()
 
@@ -993,6 +977,11 @@ func _pole_sprite(e: String, at: Vector3, sz: float) -> Sprite3D:
 
 
 func _clear_bubbles() -> void:
+	_end_chain()
+	for plot in _plots:
+		if not plot.has("reg") and is_instance_valid(plot.mesh):
+			plot.mesh.queue_free()
+	_plots.clear()
 	for b in _bubbles:
 		for k in ["mesh", "halo", "eq", "axisline", "np", "spr", "dot", "ring",
 				"slot_lbl"]:
@@ -1376,7 +1365,7 @@ func _tick_field(dt: float) -> void:
 		# A farm that was here and is now gone means the world got swapped underneath
 		# us. Freezing the last render would keep a dead world on screen and let the
 		# player go on clicking it (#519) — drop it and say so instead.
-		if not _bubbles.is_empty():
+		if not _plots.is_empty():
 			_clear_bubbles()
 			_clear_portals()
 			_clear_fractal_portals()
@@ -1394,14 +1383,16 @@ func _tick_field(dt: float) -> void:
 	# Standalone trace caches can keep the same register layout across frames.
 	var layout_revision = vc.get("register_layout_revision")
 	if bname != _last_biome or _bubbles.is_empty() or _drawn_viz_cache != vc \
-			or _drawn_register_layout_revision != layout_revision:
+			or _drawn_register_layout_revision != layout_revision \
+			or _register_count != vc.get_num_qubits():
 		var switched := _last_biome != "" and bname != _last_biome
 		var tr := Time.get_ticks_usec()
+		var preserve_positions := _last_biome == bname
 		_last_biome = bname
 		_drawn_viz_cache = vc
 		_drawn_register_layout_revision = layout_revision
 		_apply_theme(bname)
-		_rebuild(biome)
+		_rebuild(biome, preserve_positions)
 		_rebuild_portals(bname)
 		FrameCostLedger.add_us("viz_field3d_rebuild", Time.get_ticks_usec() - tr)
 		if switched:
@@ -1461,8 +1452,7 @@ func _tick_field(dt: float) -> void:
 		b.ring.scale = Vector3.ONE * (0.92 + 0.35 * rip)
 	# Camera-circle breathes so the cursor is never a static stroke you can miss.
 	_sel_pulse += dt * 5.2
-	if _sel_reticle != null and is_instance_valid(_sel_reticle):
-		_sel_reticle.queue_redraw()
+	_queue_reticle_redraw()
 	var t3 := Time.get_ticks_usec()
 	_update_edges(vc)
 	var t4 := Time.get_ticks_usec()
@@ -2074,17 +2064,17 @@ func _gui_input(ev: InputEvent) -> void:
 	if ev is InputEventMouse:
 		_pointer_pos = ev.position
 	# ONE pointer, three gestures, disambiguated by where the press lands and whether it moves:
-	#   • press+release on an orb, no drag → TAP → node_clicked(grid_pos) → handle_bubble_tap
+	#   • press+release on a plot, no drag → TAP → node_clicked(grid_pos) → handle_bubble_tap
 	#   • press on an orb, drag across 2+ orbs → CHAIN → chain_swiped([grid_pos…]) → bell/cluster
-	#   • press on EMPTY space, drag → ORBIT the camera (never dispatches a game action)
-	# A right-click on an orb picks it too (same as a tap; FarmView ignores the button).
+	#   • press off the orbs, drag → ORBIT the camera (never dispatches a game action)
+	# A right-click dispatches through the gather path in FarmView.
 	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
 		if ev.pressed:
 			_press_pos = ev.position
 			_press_moved = false
 			_dragging = false
-			var hit := _orb_at(ev.position)
-			if not hit.is_empty():
+			var hit := _plot_at(ev.position, _orb_hit_radius())
+			if hit.has("reg"):
 				# press began ON an orb → this drag builds a gate chain, not an orbit
 				_chain_mode = true
 				_chain = [hit]
@@ -2110,8 +2100,8 @@ func _gui_input(ev: InputEvent) -> void:
 		if _chain_mode:
 			# extend the chain when the pointer crosses onto a NEW orb (dedup consecutive,
 			# matching the 2D drag-chain: a node re-enters only if it isn't the current tail)
-			var hit := _orb_at(ev.position)
-			if not hit.is_empty() and (_chain.is_empty() or int(hit.reg) != int((_chain.back() as Dictionary).reg)):
+			var hit := _plot_at(ev.position, _orb_hit_radius())
+			if hit.has("reg") and (_chain.is_empty() or int(hit.reg) != int((_chain.back() as Dictionary).reg)):
 				_chain.append(hit)
 				_flash_orb(hit)
 		elif _press_moved:
@@ -2180,14 +2170,13 @@ func _notification(what: int) -> void:
 		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
 
-## Nearest register orb to a screen point within the orb hit radius (bubbles only, no
-## portals — you chain registers, not biomes). Returns the bubble dict, or {} if none.
-func _orb_at(screen_pos: Vector2) -> Dictionary:
+## Nearest plot within radius, including empty ground. Portal picks are resolved separately.
+func _plot_at(screen_pos: Vector2, radius: float) -> Dictionary:
 	if _cam == null:
 		return {}
 	var best := {}
-	var best_d := _orb_hit_radius()
-	for b in _bubbles:
+	var best_d := radius
+	for b in _plots:
 		if not is_instance_valid(b.mesh):
 			continue
 		var wp: Vector3 = b.mesh.global_position
@@ -2316,23 +2305,13 @@ func _try_pick(screen_pos: Vector2, button: int, shift: bool = false) -> void:
 		_dive_to_biome(str(bestp.name))
 		_consume_tap()
 		return
-	# Orb vs descend satellite: the satellite sits only ~0.42 units off its orb, well inside
+	# Plot vs descend satellite: the satellite sits only ~0.42 units off its orb, well inside
 	# the orb's own hit radius, so strict ordering either steals the orb's outer half (the
 	# old bug: every outer-edge click dove into a fractal world) or makes the satellite
 	# unclickable. NEAREST-WINS between the two, and only VISIBLE satellites compete (they
 	# render on the focused, revealed orb only).
-	var best = null
-	var best_d := _orb_hit_radius()   # resolution-relative px hit radius
-	for b in _bubbles:
-		if not is_instance_valid(b.mesh):
-			continue
-		var wp: Vector3 = b.mesh.global_position
-		if _cam.is_position_behind(wp):
-			continue
-		var d := _cam.unproject_position(wp).distance_to(screen_pos)
-		if d < best_d:
-			best_d = d
-			best = b
+	var best := _plot_at(screen_pos, _orb_hit_radius())
+	var best_d := INF if best.is_empty() else _cam.unproject_position(best.mesh.global_position).distance_to(screen_pos)
 	var bestd = null
 	var bestd_d := _portal_hit_radius() * 0.75
 	for dp2 in _descend_portals:
@@ -2345,7 +2324,7 @@ func _try_pick(screen_pos: Vector2, button: int, shift: bool = false) -> void:
 		if dd < bestd_d:
 			bestd_d = dd
 			bestd = dp2
-	if bestd != null and (best == null or bestd_d < best_d):
+	if bestd != null and bestd_d < best_d:
 		# Descend: enter_icon for that register — real recursive depth.
 		if farm_ref != null and is_instance_valid(farm_ref) and ("instrument" in farm_ref) and farm_ref.instrument != null:
 			var desc: Dictionary = farm_ref.instrument.action_enter_icon(str(bestd.biome_name), int(bestd.register_id))
@@ -2356,7 +2335,7 @@ func _try_pick(screen_pos: Vector2, button: int, shift: bool = false) -> void:
 				_toast(str(desc.get("message", "The depths end here — this world descends no further")))
 		_consume_tap()
 		return
-	if best != null and best.has("grid_pos"):
+	if not best.is_empty():
 		# brief pick flash so the tap reads even before the game's own feedback lands
 		if best.get("dot") != null and is_instance_valid(best.dot):
 			best.dot.scale = Vector3.ONE * 2.2
@@ -2378,7 +2357,7 @@ func _try_pick(screen_pos: Vector2, button: int, shift: bool = false) -> void:
 		_toast("Nothing there — the field keeps moving, aim again")
 
 
-## True if a genuine 3D pick (ascend portal, sibling portal, orb, or descend satellite)
+## True if a genuine 3D pick (ascend portal, sibling portal, plot, or descend satellite)
 ## exists at screen_pos — the same candidate set _try_pick checks, with no side effects.
 ## "2D is being deprecated" (owner ruling, 2026-08-06): any HUD Control whose fixed band
 ## structurally overlaps the field's live orbit space calls this before claiming a tap, so
@@ -2399,7 +2378,7 @@ func has_pickable_target(screen_pos: Vector2) -> bool:
 			continue
 		if _cam.unproject_position(wpp).distance_to(screen_pos) < _portal_hit_radius():
 			return true
-	if not _orb_at(screen_pos).is_empty():
+	if not _plot_at(screen_pos, _orb_hit_radius()).is_empty():
 		return true
 	for dp2 in _descend_portals:
 		if not is_instance_valid(dp2.mesh) or not dp2.mesh.visible:
@@ -2438,7 +2417,7 @@ func has_pickable_target_near(screen_pos: Vector2, radius: float) -> bool:
 			continue
 		if _cam.unproject_position(wpp).distance_to(screen_pos) < radius:
 			return true
-	if not _orb_at(screen_pos).is_empty() and _cam.unproject_position(_orb_at(screen_pos).mesh.global_position).distance_to(screen_pos) < radius:
+	if not _plot_at(screen_pos, minf(radius, _orb_hit_radius())).is_empty():
 		return true
 	for dp2 in _descend_portals:
 		if not is_instance_valid(dp2.mesh) or not dp2.mesh.visible:
@@ -2588,12 +2567,27 @@ func rig_field_status() -> Dictionary:
 		for k in grid.get_all_biomes().keys():
 			seen.append(str(k))
 	seen.sort()
+	var plots: Array = []
+	var focused := _selected_plot()
+	for plot in _plots:
+		var center := rig_screen_pos_for_grid(plot.grid_pos)
+		plots.append({
+			"pos": [plot.grid_pos.x, plot.grid_pos.y],
+			"screen_pos": [center.x, center.y],
+			"key": plot.slot_lbl.text if plot.has("reg") else plot.mesh.text,
+			"occupied": plot.has("reg"),
+			"focused": plot == focused,
+			"checked": selected_plot_positions.has(plot.grid_pos),
+		})
 	return {
 		"rendering": _last_biome,
 		"wants": wants,
 		"agrees": _last_biome != "" and _last_biome == wants,
 		"blocked": _field_blocked,
 		"registers": _bubbles.size(),
+		"plots": plots,
+		"viewport": [size.x, size.y],
+		"hit_radius": _orb_hit_radius(),
 		# The world the field can actually see. A field wired to a dead farm still
 		# renders happily — it just renders yesterday's world (#519).
 		"grid_biomes": seen,
@@ -2632,7 +2626,7 @@ func _is_plot_measured(grid_pos: Vector2i) -> bool:
 func rig_screen_pos_for_grid(grid_pos: Vector2i) -> Vector2:
 	if _cam == null:
 		return Vector2(-1, -1)
-	for b in _bubbles:
+	for b in _plots:
 		if b.has("grid_pos") and b.grid_pos == grid_pos and is_instance_valid(b.mesh):
 			if not _cam.is_position_behind(b.mesh.global_position):
 				return _cam.unproject_position(b.mesh.global_position)
@@ -2694,10 +2688,12 @@ class CameraReticle extends Control:
 func _paint_camera_reticle() -> void:
 	if _sel_reticle == null or _cam == null:
 		return
-	for b in _bubbles:
+	for b in _plots:
+		if not b.has("reg"):
+			_stroke_camera_circle(b, Color(_fog, 0.54), 1.2, 0.8)
 		if selected_plot_positions.has(b.get("grid_pos", Vector2i(-1, -1))):
 			_stroke_camera_circle(b, CHECK_CYAN, 2.4, 1.16)
-	var focused := _selected_bubble()
+	var focused := _selected_plot()
 	if focused.is_empty() or not is_instance_valid(focused.get("mesh")):
 		return
 	var pulse := 1.0 + 0.05 * (0.5 + 0.5 * sin(_sel_pulse))
