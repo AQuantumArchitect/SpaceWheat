@@ -202,6 +202,9 @@ signal biome_loaded(biome_name: String, biome_ref)
 
 ## Emitted BEFORE a biome is removed (for cascading cleanup)
 signal biome_removed(biome_name: String)
+## A biome's icon set changed (incorporated, planted, trimmed, loaded). The one
+## signal every view of a biome's icons redraws on.
+signal biome_icons_changed(biome_name: String)
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # OTHER SIGNALS
@@ -310,6 +313,7 @@ func _ready():
 	grid_config.grid_height = 0
 	grid = FarmGrid.new(grid_config.grid_width, grid_config.grid_height)
 	add_child(grid)
+	grid.biome_icons_changed.connect(biome_icons_changed.emit)
 
 	# Create bootstrap terminal pool; transferred to the instrument once attached.
 	var total_plots = grid_config.grid_width * grid_config.grid_height

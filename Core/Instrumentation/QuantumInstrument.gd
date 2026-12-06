@@ -805,6 +805,10 @@ func action_inject_icon_pair(biome_name: String, icon: Dictionary) -> Dictionary
 		# new_voices counts. Do not plant for them.
 		_notify_quest_projection("inject_icon", result)
 		_reveal_injected_register(biome_name, _qid)
+		# The word is now in the signature too: views of what the player knows
+		# (the atlas, the Demos page) read it, and the expand's own signal
+		# fired before discover_icon ran.
+		biome.notify_icons_changed()
 
 	action_performed.emit("inject_icon", result)
 	return result
@@ -2372,6 +2376,7 @@ func _shrink_quantum_system(biome, qubit_to_remove: int, icon: Dictionary) -> Di
 	if biome.viz_cache:
 		biome.viz_cache.clear_metadata()
 	biome._seed_viz_metadata()
+	biome.notify_icons_changed()
 
 	return {
 		"success": true,

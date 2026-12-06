@@ -619,6 +619,13 @@ func _process(delta: float) -> void:
 		heartbeat_count += 1
 
 
+## The market derives its stalls from a biome's registers: re-quote the moment
+## they change rather than on the next heartbeat.
+func _on_biome_icons_changed(_biome_name: String) -> void:
+	if _sync_market_pool():
+		_render_all()
+
+
 func _market_lattice():
 	var farm = InstrumentLocator.resolve_active_farm(self)
 	if farm == null or not farm.has_method("_ensure_market_lattice"):

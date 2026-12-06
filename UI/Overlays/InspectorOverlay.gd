@@ -166,6 +166,10 @@ func _on_activated() -> void:
 	if frame_id == FRAME_NETWORK:
 		_update_pending_pair_scope()
 
+func _on_biome_icons_changed(_biome_name: String) -> void:
+	_rebuild_body()
+
+
 func _on_frame_changed(_new_frame_id: String, _prev_frame_id: String) -> void:
 	_network_detail_open = false
 	_refresh_label()
