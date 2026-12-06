@@ -266,6 +266,7 @@ func show_hint(bbcode_text: String, importance: int = 1, path: String = "", rout
 	var scoot := Callable()
 	var cancels_confirm := home_key == "cancel_confirm"
 	if home_key != "" and not cancels_confirm \
+			and not home_key.begins_with("biome:") \
 			and overlay_manager != null and overlay_manager.has_method("scoot_toward"):
 		scoot = Callable(overlay_manager, "scoot_toward")
 	var home_name := _home_name_for(home_key)
@@ -367,7 +368,10 @@ func _route_to_callable(route: String) -> Callable:
 
 
 static func _home_name_for(key: String) -> String:
-	var ku := str(key).strip_edges().to_upper()
+	var k := key.strip_edges()
+	var ku := k.to_upper()
+	if k.begins_with("biome:"):
+		return k.substr(6).capitalize()
 	if ku.begins_with("SUPPLY:"):
 		return "the Village market"
 	if ku.begins_with("COMMITMENTS") or ku == "Q" or ku == "C" or ku == "QUESTS" or ku == "BOARD":

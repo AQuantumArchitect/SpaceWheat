@@ -5,6 +5,8 @@ var _bloch_cache: Dictionary = {}  # qubit_index -> {p0,p1,x,y,z,r,theta,phi}
 var _purity_cache: float = -1.0
 var _num_qubits: int = 0
 var _axes: Dictionary = {}  # qubit_index -> {north, south}
+## Renderers cache register geometry and labels across frames.
+var register_layout_revision: int = 0
 var _emoji_to_qubit: Dictionary = {}
 var _emoji_to_pole: Dictionary = {}
 var _emoji_list: Array = []
@@ -49,6 +51,8 @@ func clear() -> void:
 
 
 func clear_metadata() -> void:
+	if _num_qubits != 0 or not _axes.is_empty():
+		register_layout_revision += 1
 	_num_qubits = 0
 	_axes.clear()
 	_emoji_to_qubit.clear()
@@ -188,11 +192,15 @@ func get_sink_fluxes() -> Dictionary:
 
 func update_metadata_from_payload(payload: Dictionary) -> void:
 	# Inject structural metadata from payload (emoji↔qubit mapping).
-	clear_metadata()
 	if payload.is_empty():
+		clear_metadata()
 		return
-	_num_qubits = payload.get("num_qubits", 0)
-	_axes = payload.get("axes", {}).duplicate(true)
+	var num_qubits: int = payload.get("num_qubits", 0)
+	var axes: Dictionary = payload.get("axes", {})
+	if num_qubits != _num_qubits or axes != _axes:
+		register_layout_revision += 1
+	_num_qubits = num_qubits
+	_axes = axes.duplicate(true)
 	_emoji_to_qubit = payload.get("emoji_to_qubit", {}).duplicate(true)
 	_emoji_to_pole = payload.get("emoji_to_pole", {}).duplicate(true)
 	var emojis = payload.get("emoji_list", [])

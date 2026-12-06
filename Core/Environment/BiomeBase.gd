@@ -931,6 +931,7 @@ func relabel_axis(qubit_index: int, north_emoji: String, south_emoji: String) ->
 		if viz_cache:
 			viz_cache.clear_metadata()
 		_seed_viz_metadata()
+		refresh_viz_projection()
 		_mark_lookahead_dirty()
 	return result
 
@@ -948,6 +949,7 @@ func expand_quantum_system(north_emoji: String, south_emoji: String) -> Dictiona
 		if viz_cache:
 			viz_cache.clear_metadata()
 		_seed_viz_metadata()
+		refresh_viz_projection()
 		# The C++ twin's H/L copy and dimension are stale now; the rebuild moved
 		# operator_epoch, so the batcher re-registers it on its next tick.
 		_mark_lookahead_dirty()
