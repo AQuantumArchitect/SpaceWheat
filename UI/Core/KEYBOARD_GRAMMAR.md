@@ -441,6 +441,10 @@ stack, shell actions, then `Farm._unhandled_input` →
 handle E (a menu's `_on_action_e`, or the live tool's
 `_perform_action("E")`) still gets it.
 
+The peek lives in `PlayerShell._time_peek`, and the E and F chip clicks
+(`PlayerShell._route_action_key`) call it too, so the "⏸ Pause" chip pauses
+and speaks exactly like the E key (#241).
+
 ```
 PlayerShell._input(event):
     # 1. Side-effect peek — observe E / F without consuming.

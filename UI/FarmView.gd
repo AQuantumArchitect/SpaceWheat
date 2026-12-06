@@ -181,6 +181,10 @@ func _connect_visualization_ui_signals() -> void:
 		renderer.chain_swiped.connect(_on_chain_swiped)
 		if renderer.has_signal("biome_confirmed"):
 			renderer.biome_confirmed.connect(_on_biome_confirmed)
+		if renderer.has_signal("descend_requested"):
+			renderer.descend_requested.connect(_on_descend_requested)
+		if renderer.has_signal("ascend_requested"):
+			renderer.ascend_requested.connect(_on_ascend_requested)
 		if _verbose:
 			_verbose.info("ui", "✅", "Quantum viz signals connected")
 
@@ -247,6 +251,19 @@ func _on_biome_confirmed(old_biome: String, new_biome: String, key: String) -> v
 			_verbose.error("ui", "❌", "Rail dive: no QuantumInstrumentInput attached")
 		return
 	instrument_input.confirm_biome_switch(old_biome, new_biome, key)
+
+
+## Fractal portal taps land on the SAME QII methods ] / Shift+] call (#241).
+func _on_descend_requested(biome_name: String, register_id: int) -> void:
+	var instrument_input = shell.current_farm_ui.instrument_input if shell and shell.current_farm_ui else null
+	if instrument_input:
+		instrument_input.descend_into_register(biome_name, register_id)
+
+
+func _on_ascend_requested() -> void:
+	var instrument_input = shell.current_farm_ui.instrument_input if shell and shell.current_farm_ui else null
+	if instrument_input:
+		instrument_input.ascend_fractal_level()
 
 
 func _on_chain_swiped(positions: Array) -> void:

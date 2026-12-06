@@ -99,42 +99,8 @@ func _input(event: InputEvent) -> void:
 			_mark_input_handled()
 			return
 
-	if event.keycode == KEY_E:
-		# Re-pressing E while already paused on the bare field is silent —
-		# blind round-1 testers read it as "stuck in pause". Re-show the way
-		# out. Only when no overlay is up AND no QII submenu/confirm owns E/F:
-		# there E is a real verb (Refresh/Inspect/picker select) and this
-		# would toast noise over it (sweep_main hit it mid plant-picker).
-		var qii_owns_ef: bool = instrument_input != null \
-				and instrument_input.has_method("owns_ef_keys") and bool(instrument_input.owns_ef_keys())
-		# Wave 24 lost-lamb: Druid E is Superpose. Peek still paused the sim,
-		# so E did two jobs. Ace E action is empty (Pause). A hat that names
-		# a verb on E must only do that verb.
-		var e_spec: Dictionary = ToolConfig.get_action(ToolConfig.get_current_frame(), "E")
-		var hat_e_is_verb: bool = not e_spec.is_empty() \
-				and str(e_spec.get("action", "")).strip_edges() != ""
-		# The gold banner's "[E] more about this": on the bare field E opens
-		# the detail (pausing); E again closes it and plays on.
-		var banner = _objective_banner()
-		if banner != null and (overlay_stack == null or overlay_stack.is_empty()) \
-				and not qii_owns_ef and not hat_e_is_verb:
-			if banner.is_expanded():
-				toggle_objective_more()
-				return
-			if banner.has_more():
-				toggle_objective_more()
-		if paused and (overlay_stack == null or overlay_stack.is_empty()) \
-				and not qii_owns_ef and not hat_e_is_verb:
-			show_hint("⏸ time paused — F plays on", 2)
-		# The hint above was already suppressed when a submenu/confirm owns E/F
-		# (E is a real picker verb there, not pause) — but the actual pause
-		# side-effect below fired unconditionally regardless, silently
-		# stepping on the submenu's own E-slot interaction (sweep_main,
-		# first-arc pass). Gate it on the same check.
-		if not qii_owns_ef and not hat_e_is_verb:
-			_set_global_paused(true)
-	elif event.keycode == KEY_F:
-		_set_global_paused(false)
+	if _time_peek(event.keycode):
+		return
 
 	# Live toast owns F only when it advertises a home ([F] opens …).
 	# Refusal / mark toasts have no home — Ace F is still Attend.
@@ -219,6 +185,63 @@ func _input(event: InputEvent) -> void:
 	# LAYER 3: Fall through to Farm._unhandled_input()
 
 
+## Side-effect peek: E pauses, F resumes (UI/Core/KEYBOARD_GRAMMAR.md,
+## "Mechanics — side-effect peek"). Never marks input handled. The ONE home of
+## that rule for both input paths: the key (_input) and the Q/E/R/F chip click
+## (_route_action_key) both call it, so the "⏸ Pause" chip pauses and says so
+## exactly like E does (#241: the chip used to say "nothing on E in this hat").
+## Returns true when the peek used the press up (E closing the open banner
+## detail): the caller stops there.
+func _time_peek(keycode: int) -> bool:
+	if keycode == KEY_E:
+		# Re-pressing E while already paused on the bare field is silent —
+		# blind round-1 testers read it as "stuck in pause". Re-show the way
+		# out. Only when no overlay is up AND no QII submenu/confirm owns E/F:
+		# there E is a real verb (Refresh/Inspect/picker select) and this
+		# would toast noise over it (sweep_main hit it mid plant-picker).
+		var qii_owns_ef: bool = instrument_input != null \
+				and instrument_input.has_method("owns_ef_keys") and bool(instrument_input.owns_ef_keys())
+		# Wave 24 lost-lamb: Druid E is Superpose. Peek still paused the sim,
+		# so E did two jobs. Ace E action is empty (Pause). A hat that names
+		# a verb on E must only do that verb.
+		var e_spec: Dictionary = ToolConfig.get_action(ToolConfig.get_current_frame(), "E")
+		var hat_e_is_verb: bool = not e_spec.is_empty() \
+				and str(e_spec.get("action", "")).strip_edges() != ""
+		# The gold banner's "[E] more about this": on the bare field E opens
+		# the detail (pausing); E again closes it and plays on.
+		var banner = _objective_banner()
+		if banner != null and (overlay_stack == null or overlay_stack.is_empty()) \
+				and not qii_owns_ef and not hat_e_is_verb:
+			if banner.is_expanded():
+				toggle_objective_more()
+				return true
+			if banner.has_more():
+				toggle_objective_more()
+		if paused and (overlay_stack == null or overlay_stack.is_empty()) \
+				and not qii_owns_ef and not hat_e_is_verb:
+			show_hint("⏸ time paused — F plays on", 2)
+		# The hint above was already suppressed when a submenu/confirm owns E/F
+		# (E is a real picker verb there, not pause) — but the actual pause
+		# side-effect below fired unconditionally regardless, silently
+		# stepping on the submenu's own E-slot interaction (sweep_main,
+		# first-arc pass). Gate it on the same check.
+		if not qii_owns_ef and not hat_e_is_verb:
+			_set_global_paused(true)
+	elif keycode == KEY_F:
+		_set_global_paused(false)
+	return false
+
+
+## E with no verb on this hat, while a toast is live, holds that toast's decay
+## instead of acting. Shared by the key (_handle_shell_action) and the E chip
+## (_route_action_key) so the chip cannot add a "nothing on E" the key never says.
+func _toast_claims_e() -> bool:
+	var top_toast := _topmost_toast()
+	var modal_owns_ef: bool = instrument_input != null and instrument_input.has_method("owns_ef_keys") and bool(instrument_input.owns_ef_keys())
+	return top_toast != null and not modal_owns_ef \
+			and ToolConfig.get_action(ToolConfig.get_current_frame(), "E").is_empty()
+
+
 func _mark_input_handled() -> void:
 	# During restart PlayerShell can receive input while not in tree.
 	if not is_inside_tree():
@@ -232,7 +255,17 @@ func _mark_input_handled() -> void:
 ## Importance < 2 is logged only; no toast is shown.
 const MAX_LIVE_TOASTS := 5
 
+## Every show_hint call, newest last, before any filter (importance, home,
+## fold). Read by the rig's `hint_ledger` verb: the key/click parity check
+## (tests/test_key_click_refusal_parity.py) compares what each input path
+## said. Bounded; costs one small dict per toast.
+const HINT_LEDGER_MAX := 64
+var hint_ledger: Array = []
+
 func show_hint(bbcode_text: String, importance: int = 1, path: String = "", route: String = "", detail: String = "") -> void:
+	hint_ledger.append({"text": bbcode_text, "importance": importance})
+	if hint_ledger.size() > HINT_LEDGER_MAX:
+		hint_ledger.pop_front()
 	if importance < 2:
 		return
 	if not _hint_toast_stack or not is_inside_tree():
@@ -520,12 +553,9 @@ func _handle_shell_action(event: InputEvent) -> bool:
 
 	# E still pauses a toast's decay when the hat has no E verb. F is
 	# intercepted earlier in _input so overlays cannot swallow it.
-	var top_toast := _topmost_toast()
-	var modal_owns_ef: bool = instrument_input != null and instrument_input.has_method("owns_ef_keys") and bool(instrument_input.owns_ef_keys())
-	if top_toast != null and not modal_owns_ef:
-		if keycode == KEY_E and ToolConfig.get_action(ToolConfig.get_current_frame(), "E").is_empty():
-			top_toast.pause_decay()
-			return true
+	if keycode == KEY_E and _toast_claims_e():
+		_topmost_toast().pause_decay()
+		return true
 
 	# ESC unwinds ONE level, innermost first:
 	#   open overlay/menu → close it
@@ -597,6 +627,9 @@ func _pin_cursor_surface() -> void:
 ## Route a tapped/clicked action key (Q/E/R/F) to the same handler as the keyboard path.
 ## Connected to ActionPreviewRow.action_pressed for touch/mouse parity.
 func _route_action_key(action_key: String, shift: bool = false) -> void:
+	# The key's E-pause / F-resume peek runs first, exactly as in _input.
+	if _time_peek(KEY_E if action_key == "E" else (KEY_F if action_key == "F" else KEY_NONE)):
+		return
 	if action_key == "F" and not shift and _flatten_surface():
 		return
 	# Overlay first — mirrors the keyboard fallthrough order.
@@ -604,6 +637,10 @@ func _route_action_key(action_key: String, shift: bool = false) -> void:
 		var top = overlay_stack.get_top()
 		if top and top.has_method("handle_action") and top.handle_action(action_key):
 			return
+	# Then the key's shell layer: an E with no verb holds the live toast.
+	if action_key == "E" and _toast_claims_e():
+		_topmost_toast().pause_decay()
+		return
 	# No overlay — route to instrument actions (gameplay Q/E/R/F).
 	if instrument_input and instrument_input.has_method("invoke_action"):
 		shift = shift or instrument_input.multi_select_mode
