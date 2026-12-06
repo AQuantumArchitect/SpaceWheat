@@ -19,9 +19,14 @@ doc for full context.
   (act 7), druid.F (act 8). Not yet confirmed real vs. a phantom (see the
   project's own precedent for that diagnosis in `docs/design/PRE_LAUNCH_GAPS.md`) —
   `docs/design/MOUSE_PARITY_AUDIT.md`, Wave 15.
-- **Mouse-vs-keyboard refusal/toast text parity** has never been fully
-  confirmed, open since Wave 2 of the mouse-parity audit —
-  `docs/design/MOUSE_PARITY_AUDIT.md`.
+- **Mouse-vs-keyboard refusal/toast text parity** is now one automated check,
+  `tests/test_key_click_refusal_parity.py`: every gameplay action key at the
+  Act 0 opening and the Act 4 hub, by key and by a real click on its chip.
+  Three click paths that spoke differently from their keys were fixed at the
+  shared authority (disabled verb chips, the ⏸ Pause / ▶ Play chips, the
+  fractal descend/ascend portals). The first live run of the check was not
+  possible on the machine that wrote it, so its verdict comes from CI —
+  `docs/design/MOUSE_PARITY_AUDIT.md`, "Key/click words".
 - **The Act-7 gate `Tr(ρ²) ≥ 0.54` has no legible player-facing lever** —
   `docs/history/2026-08-10_PLAYTEST_SWEEP.md`.
 - **Arc-offer queueing at the Act-4 fork** buries 4 quest offers behind one

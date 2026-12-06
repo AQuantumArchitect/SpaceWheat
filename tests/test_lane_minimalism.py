@@ -1129,7 +1129,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "if _is_plant_ask(best):" in obj
     assert "return _plant_walk_line()" in obj
     shell = src(ROOT / "UI" / "PlayerShell.gd")
-    peek = shell.split("if event.keycode == KEY_E:")[1].split("elif event.keycode == KEY_F:")[0]
+    peek = shell.split("func _time_peek(")[1].split("elif keycode == KEY_F:")[0]
     assert "hat_e_is_verb" in peek
     assert "not hat_e_is_verb" in peek
     gather = prog.split("static func _sprout_gather_line()")[1].split("\nstatic func ")[0]
