@@ -34,6 +34,7 @@ enum PendingAction {
 	SAVE_OVERWRITE,       # KEEP R on an occupied slot — overwriting destroys a save
 	LOAD_DISCARD,         # KEEP Q on a loadable slot — loading discards the live run
 	EMPTY_SAVE_REDIRECT,  # RUN F auto-continue found a save with nothing in it yet
+	NEW_DISCARD,          # NEW Q with a live run — a new scenario discards the live run
 }
 
 # Tab row — TYUIOP slots. We bind T/Y/U/I/O; P is honestly empty
@@ -794,11 +795,22 @@ func _toggle_new_peek() -> void:
 	_refresh_body()
 	_refresh_verb_chips()
 
+## Q on NEW — arm path. With a live run, arms NEW_DISCARD: a new scenario
+## throws the run away, which deserves one deliberate F (same chord as
+## LOAD_DISCARD). With nothing to lose (fresh boot), it starts straight away.
 func _start_new_scenario() -> void:
-	if _new_item < 0 or _new_item >= SCENARIO_LIST.size():
+	if _selected_scenario_id() == "":
 		return
-	var entry: Dictionary = SCENARIO_LIST[_new_item]
-	var scenario_id: String = str(entry.get("id", ""))
+	var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
+	if not gsm or not ("session_lifecycle" in gsm):
+		return
+	if _has_loaded_game():
+		_request_confirm(PendingAction.NEW_DISCARD)
+		return
+	_do_start_new_scenario()
+
+func _do_start_new_scenario() -> void:
+	var scenario_id := _selected_scenario_id()
 	if scenario_id == "":
 		return
 	var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
@@ -806,6 +818,16 @@ func _start_new_scenario() -> void:
 		return
 	deactivate()
 	gsm.session_lifecycle.request_fresh_restart(false, scenario_id)
+
+func _selected_scenario_id() -> String:
+	if _new_item < 0 or _new_item >= SCENARIO_LIST.size():
+		return ""
+	return str(SCENARIO_LIST[_new_item].get("id", ""))
+
+func _selected_scenario_label() -> String:
+	if _new_item < 0 or _new_item >= SCENARIO_LIST.size():
+		return "a new scenario"
+	return str(SCENARIO_LIST[_new_item].get("label", "a new scenario"))
 
 func _build_dev_body() -> void:
 	# ── Live system metrics ──────────────────────────────────────────────────
@@ -1519,7 +1541,8 @@ func _on_frame_changed(new_frame_id: String, _prev_frame_id: String) -> void:
 func _on_action_q() -> void:
 	if _pending_action != PendingAction.NONE:
 		if _pending_action in [PendingAction.DEV_RESTART, PendingAction.SAVE_OVERWRITE, \
-				PendingAction.LOAD_DISCARD, PendingAction.EMPTY_SAVE_REDIRECT]:
+				PendingAction.LOAD_DISCARD, PendingAction.EMPTY_SAVE_REDIRECT, \
+				PendingAction.NEW_DISCARD]:
 			# Q is the game's most-mashed verb — it must never confirm a save
 			# wipe, a slot overwrite, or a run discard. F is the one confirm
 			# for those; Q backs out.
@@ -1530,7 +1553,7 @@ func _on_action_q() -> void:
 	match _current_tab:
 		Tab.RUN:     _request_confirm(PendingAction.QUIT)    # Q = screw out = quit
 		Tab.KEEP:    _load_from_selected_slot()
-		Tab.NEW:     _start_new_scenario()                    # Q = leave current run for a new one
+		Tab.NEW:     _start_new_scenario()                    # Q = leave current run for a new one (arms NEW_DISCARD if live)
 		Tab.BALANCE: _nudge_balance_setting(-1)              # Q = − value
 		Tab.DEV:
 			if _beat_pick_level > 0:
@@ -1577,12 +1600,12 @@ func _on_action_r() -> void:
 
 func _on_action_f() -> void:
 	# QF chord: if we're in a quit-confirm, F = quit without saving.
-	# DEV_RESTART / SAVE_OVERWRITE / LOAD_DISCARD / EMPTY_SAVE_REDIRECT: F is
-	# the ONLY confirm (arm + deliberate F, same chord as every other
-	# destructive-or-redirecting verb).
+	# DEV_RESTART / SAVE_OVERWRITE / LOAD_DISCARD / EMPTY_SAVE_REDIRECT /
+	# NEW_DISCARD: F is the ONLY confirm (arm + deliberate F, same chord as
+	# every other destructive-or-redirecting verb).
 	if _pending_action in [PendingAction.QUIT, PendingAction.DEV_RESTART, \
 			PendingAction.SAVE_OVERWRITE, PendingAction.LOAD_DISCARD, \
-			PendingAction.EMPTY_SAVE_REDIRECT]:
+			PendingAction.EMPTY_SAVE_REDIRECT, PendingAction.NEW_DISCARD]:
 		_confirm_act_only()
 		return
 	# Flatten: collapse whatever E opened. Only one panel can be open at a time.
@@ -1747,6 +1770,7 @@ func _confirm_title(action: int) -> String:
 		PendingAction.SAVE_OVERWRITE:  return "OVERWRITE SAVE?"
 		PendingAction.LOAD_DISCARD:    return "LOAD — DISCARD THIS RUN?"
 		PendingAction.EMPTY_SAVE_REDIRECT: return "START THE DEMOS INSTEAD?"
+		PendingAction.NEW_DISCARD:     return "NEW GAME — DISCARD THIS RUN?"
 		_: return "CONFIRM?"
 
 func _confirm_body(action: int) -> String:
@@ -1770,6 +1794,10 @@ func _confirm_body(action: int) -> String:
 			return "That save has nothing in it yet — probably a stray quit, " + \
 				"not a run worth protecting.\n\nF starts The Demos fresh. Want that " + \
 				"save back instead? Cancel, then Save tab (Y) loads any slot."
+		PendingAction.NEW_DISCARD:
+			var summary3 := _session_summary_text()
+			var warn3 := "Starting %s replaces this run.\nUnsaved progress will be lost." % _selected_scenario_label()
+			return warn3 if summary3 == "" else summary3 + "\n\n" + warn3
 		_: return ""
 
 
@@ -1842,6 +1870,7 @@ func _confirm_verb_labels() -> Dictionary:
 		PendingAction.SAVE_OVERWRITE:  return {"Q": "", "E": "cancel", "R": "cancel", "F": "overwrite slot"}
 		PendingAction.LOAD_DISCARD:    return {"Q": "", "E": "cancel", "R": "cancel", "F": "load — discard run"}
 		PendingAction.EMPTY_SAVE_REDIRECT: return {"Q": "cancel", "E": "cancel", "R": "cancel", "F": "start The Demos"}
+		PendingAction.NEW_DISCARD:     return {"Q": "", "E": "cancel", "R": "cancel", "F": "new game — discard run"}
 		_: return {"Q": "confirm", "E": "", "R": "cancel", "F": ""}
 
 func _dismiss_confirm() -> void:
@@ -1866,7 +1895,7 @@ func _confirm_act_only() -> void:
 	match _pending_action:
 		PendingAction.QUIT, PendingAction.RESTART, PendingAction.DEV_RESTART, \
 		PendingAction.SAVE_OVERWRITE, PendingAction.LOAD_DISCARD, \
-		PendingAction.EMPTY_SAVE_REDIRECT:
+		PendingAction.EMPTY_SAVE_REDIRECT, PendingAction.NEW_DISCARD:
 			_execute_pending_action()
 		_:
 			_dismiss_confirm()
@@ -1901,6 +1930,9 @@ func _execute_pending_action() -> void:
 			var gsm4 = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
 			if gsm4 and "session_lifecycle" in gsm4:
 				gsm4.session_lifecycle.request_fresh_restart(false, DEFAULT_RUN_SCENARIO_ID)
+		PendingAction.NEW_DISCARD:
+			_dismiss_confirm()
+			_do_start_new_scenario()
 
 ## Returns true when it is safe to go ahead with the quit/restart: either the
 ## run was written, or there was no run to write. Returns false ONLY when a real
