@@ -14,6 +14,21 @@ class FarmStub:
 	var terminal_pool = null
 
 
+class ShellStub:
+	extends Node
+	var hints: Array = []
+	func show_hint(line: String, _secs = 2, _a = "", _route = "") -> void:
+		hints.append(line)
+
+
+func _key(code: int) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.pressed = true
+	return e
+
+
 func _init() -> void:
 	call_deferred("_run")
 
@@ -56,6 +71,34 @@ func _run() -> void:
 
 	farm.story_flags_fired["village_stirs"] = true
 	_check(ToolConfigScript.is_frame_available(ToolConfigScript.FRAME_ICON), "village_stirs reveals the Icon")
+
+	# #254: a locked hat's key refuses the switch but speaks (mouse-path voice).
+	farm.story_flags_fired = {"_x": true}
+	ToolConfigScript.current_frame = ToolConfigScript.FRAME_ACE
+	var shell := ShellStub.new()
+	shell.add_to_group("player_shell")
+	root.add_child(shell)
+	var qii = load("res://UI/Core/QuantumInstrumentInput.gd").new()
+	root.add_child(qii)
+	UIProgressionScript._last_redirect_ms = -UIProgressionScript.REDIRECT_COOLDOWN_MS
+	qii._unhandled_key_input(_key(KEY_5))
+	_check(ToolConfigScript.get_current_frame() == ToolConfigScript.FRAME_ACE, "locked 5: frame unchanged")
+	_check(shell.hints.size() == 1 and "Icon hat unlocks" in str(shell.hints[0]) and "🔒" in str(shell.hints[0]),
+		"locked 5: lock toast names the Icon hat", str(shell.hints))
+	print("  toast on fresh-start 5: %s" % str(shell.hints))
+	qii._unhandled_key_input(_key(KEY_5))
+	_check(shell.hints.size() == 1, "key repeat inside the cooldown does not respam")
+	UIProgressionScript._last_redirect_ms = -UIProgressionScript.REDIRECT_COOLDOWN_MS
+	shell.hints.clear()
+	qii._unhandled_key_input(_key(KEY_8))
+	_check(shell.hints.is_empty(), "Ace key (8) shows no lock toast")
+	farm.story_flags_fired["village_stirs"] = true
+	qii._unhandled_key_input(_key(KEY_5))
+	_check(ToolConfigScript.get_current_frame() == ToolConfigScript.FRAME_ICON, "unlocked: 5 selects the Icon frame")
+	_check(shell.hints.is_empty(), "unlocked: no lock toast")
+	qii._unhandled_key_input(_key(KEY_5))
+	_check(ToolConfigScript.get_current_frame() == ToolConfigScript.FRAME_ACE, "re-press falls back to Ace")
+	_check(shell.hints.is_empty(), "re-press: no lock toast")
 
 	ToolConfigScript.current_frame = prev_frame
 	gsm.active_farm = prev_farm
