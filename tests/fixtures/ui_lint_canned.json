@@ -1,0 +1,12 @@
+{
+  "state": "canned",
+  "profile": "desktop",
+  "viewport": [1280, 720],
+  "controls": [
+    {"path": "/root/AppRoot/PlayerShell/ActionBarLayer/Bar", "class": "Control", "rect": [0, 680, 1280, 40], "text": "", "font_size": 0, "interactive": false},
+    {"path": "/root/AppRoot/PlayerShell/ActionBarLayer/Bar/ChipA", "class": "Label", "rect": [100, 690, 120, 24], "text": "Plant", "font_size": 14, "interactive": true},
+    {"path": "/root/AppRoot/PlayerShell/ActionBarLayer/Bar/ChipB", "class": "Label", "rect": [200, 690, 120, 24], "text": "Harvest", "font_size": 14, "interactive": true},
+    {"path": "/root/AppRoot/PlayerShell/ActionBarLayer/Toast/Msg", "class": "Label", "rect": [400, 100, 300, 20], "text": "close [ESC] → plot [G]", "font_size": 14, "interactive": false},
+    {"path": "/root/AppRoot/PlayerShell/ActionBarLayer/Fine", "class": "Label", "rect": [10, 10, 80, 12], "text": "hello", "font_size": 7, "interactive": false}
+  ]
+}

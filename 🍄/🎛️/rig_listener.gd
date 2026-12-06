@@ -1682,6 +1682,61 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			result["clickables"] = ck_out
 			result["count"] = ck_out.size()
 
+		"ui_lint_dump":
+			# Read-only input for tools/ui_lint.py: every VISIBLE Control with its
+			# rect, drawn text, effective font size and whether a click can land on it.
+			# `clickables` only lists the clickable ones; the lint also needs plain
+			# labels (tiny text, tofu strings, overlaps), so this walks them all.
+			# Same Control-walk as `clickables`; text/size read the way the node draws.
+			var ul_out: Array = []
+			var ul_stack: Array = [get_root()]
+			while not ul_stack.is_empty():
+				var ul_n: Node = ul_stack.pop_back()
+				for ul_ch in ul_n.get_children():
+					ul_stack.push_back(ul_ch)
+				if not (ul_n is Control):
+					continue
+				var ul_c: Control = ul_n
+				if not ul_c.is_visible_in_tree():
+					continue
+				var ul_rect: Rect2 = ul_c.get_global_rect()
+				if ul_rect.size.x <= 0.0 or ul_rect.size.y <= 0.0:
+					continue
+				# What a player can actually see: intersect with every clipping ancestor
+				# (ScrollContainer etc.), so scrolled-away rows are not "off-screen".
+				var ul_vis: Rect2 = ul_rect
+				var ul_anc: Node = ul_c.get_parent()
+				while ul_anc != null and ul_vis.size.x > 0.0 and ul_vis.size.y > 0.0:
+					if ul_anc is Control and (ul_anc as Control).clip_contents:
+						ul_vis = ul_vis.intersection((ul_anc as Control).get_global_rect())
+					ul_anc = ul_anc.get_parent()
+				var ul_text := ""
+				if ul_c is RichTextLabel:
+					ul_text = str((ul_c as RichTextLabel).get_parsed_text())
+				elif ul_c is Label or ul_c is BaseButton or ul_c is LineEdit:
+					ul_text = str(ul_c.get("text"))
+				var ul_size := 0
+				if ul_text != "":
+					ul_size = ul_c.get_theme_font_size("font_size") if not (ul_c is RichTextLabel) \
+						else ul_c.get_theme_font_size("normal_font_size")
+				var ul_ck: bool = ul_c.mouse_filter != Control.MOUSE_FILTER_IGNORE \
+					and (ul_c is BaseButton or ul_c.gui_input.get_connections().size() > 0)
+				ul_out.append({
+					"path": str(ul_c.get_path()),
+					"class": ul_c.get_class(),
+					"rect": [ul_rect.position.x, ul_rect.position.y, ul_rect.size.x, ul_rect.size.y],
+					"clipped_out": ul_vis.size.x <= 0.0 or ul_vis.size.y <= 0.0,
+					"vis_rect": [ul_vis.position.x, ul_vis.position.y, maxf(ul_vis.size.x, 0.0), maxf(ul_vis.size.y, 0.0)],
+					"text": ul_text,
+					"font_size": ul_size,
+					"interactive": ul_ck,
+					"disabled": bool(ul_c.disabled) if ul_c is BaseButton else false,
+				})
+			var ul_vp := get_root().get_visible_rect().size
+			result["viewport"] = [ul_vp.x, ul_vp.y]
+			result["controls"] = ul_out
+			result["count"] = ul_out.size()
+
 		"biome_slots":
 			# Read-only: the TYUIOP slot → biome mapping. grid_snapshot lists biomes in a
 			# different (sorted) order, so a driver must use THIS to press the right biome key.
