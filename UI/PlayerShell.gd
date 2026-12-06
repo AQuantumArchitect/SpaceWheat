@@ -1068,6 +1068,8 @@ func _ready() -> void:
 	_apply_top_strip_layout()
 	if layout_manager and layout_manager.has_signal("layout_changed"):
 		InstrumentLocator._safe_connect(layout_manager.layout_changed, _on_layout_changed)
+	if layout_manager and layout_manager.has_signal("input_mode_changed"):
+		InstrumentLocator._safe_connect(layout_manager.input_mode_changed, _push_field_text_scale)
 
 	# Connect overlay signals
 	_connect_overlay_signals()
@@ -1136,6 +1138,20 @@ func _resolve_advanced_mode() -> bool:
 
 func _on_layout_changed(_layout: Dictionary) -> void:
 	_apply_top_strip_layout()
+	_push_field_text_scale()
+
+
+## World-space Label3Ds are not Controls, so UILayoutManager.apply_text_scale never
+## reaches them: hand the 2.2x typography multiplier to every 3D field (#256).
+func _push_field_text_scale(_touch: bool = false) -> void:
+	if layout_manager == null or not layout_manager.has_method("get_text_scale"):
+		return
+	var tree := get_tree()
+	if tree == null:
+		return
+	for f in tree.get_nodes_in_group("quantum_field_3d"):
+		if f.has_method("set_text_scale"):
+			f.set_text_scale(layout_manager.get_text_scale())
 
 
 func _apply_top_strip_layout() -> void:

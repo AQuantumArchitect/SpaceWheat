@@ -1278,16 +1278,31 @@ func _spawn_placeholder_portal(nm: String, pos: Vector3, key: String) -> void:
 ## "🌲 Starter Forest [T]"; the rail speaks RAW biome names, the same words the
 ## "→ Village" toast and the travel line already use). Label idiom:
 ## CognifoldForecastField's billboarded Label3D markers.
+##
+## Size (#256): see FieldLabelStyle — one readable base, multiplied by the HUD's
+## get_text_scale() (2.2 on touch / phone viewports), pushed in via set_text_scale()
+## by PlayerShell since Label3D is not a Control.
+var text_scale: float = 1.0
+
+
+func set_text_scale(s: float) -> void:
+	s = maxf(s, 0.1)
+	if is_equal_approx(s, text_scale):
+		return
+	text_scale = s
+	for p in _portals:
+		var lbl = p.get("label")
+		if lbl != null and is_instance_valid(lbl):
+			FieldLabelStyle.apply_portal(lbl, p.get("pos", Vector3.ZERO), text_scale)
+
+
 func _spawn_portal_label(nm: String, key: String, pos: Vector3) -> Label3D:
 	var lbl := Label3D.new()
 	lbl.text = ("%s [%s]" % [nm, key]) if key != "" else nm
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.no_depth_test = true
-	lbl.font_size = 34
-	lbl.pixel_size = 0.0022
-	lbl.outline_size = 8
+	FieldLabelStyle.apply_portal(lbl, pos, text_scale)
 	lbl.modulate = PORTAL_LABEL_COLOR
-	lbl.position = pos + Vector3(0, -0.46, 0)
 	_world.add_child(lbl)
 	return lbl
 
