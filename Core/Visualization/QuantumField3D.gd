@@ -57,6 +57,10 @@ signal biome_selected(biome_name: String)
 signal biome_confirmed(old_biome: String, new_biome: String, key: String)
 signal node_clicked(grid_pos: Vector2i, button_index: int, shift: bool)   # tap on an orb → handle_bubble_tap
 signal chain_swiped(positions: Array)                        # swipe across 2+ orbs → apply_chain_gate
+## Fractal portal taps (mouse parity, #241). FarmView routes them to the SAME QII
+## methods ] and Shift+] call, so a tap descends/ascends and speaks exactly like the key.
+signal descend_requested(biome_name: String, register_id: int)
+signal ascend_requested()
 
 const BVT = preload("res://Core/Visualization/BiomeVisualTheme.gd")
 const VC = preload("res://Core/Visualization/VisualizationConstants.gd")
@@ -2291,7 +2295,10 @@ func _try_pick(screen_pos: Vector2, button: int, shift: bool = false) -> void:
 	if _ascend_portal != null and is_instance_valid(_ascend_portal.mesh):
 		var wpa: Vector3 = _ascend_portal.mesh.global_position
 		if not _cam.is_position_behind(wpa) and _cam.unproject_position(wpa).distance_to(screen_pos) < _portal_hit_radius():
-			if farm_ref != null and is_instance_valid(farm_ref) and ("instrument" in farm_ref) and farm_ref.instrument != null:
+			if ascend_requested.get_connections().size() > 0:
+				ascend_requested.emit()
+			elif farm_ref != null and is_instance_valid(farm_ref) and ("instrument" in farm_ref) and farm_ref.instrument != null:
+				# No game shell (the standalone instrument): act directly, nothing to speak to.
 				var asc: Dictionary = farm_ref.instrument.action_ascend_fractal()
 				if bool(asc.get("success", false)):
 					biome_selected.emit(str(asc.get("biome_name", "")))
@@ -2334,14 +2341,14 @@ func _try_pick(screen_pos: Vector2, button: int, shift: bool = false) -> void:
 			bestd_d = dd
 			bestd = dp2
 	if bestd != null and bestd_d < best_d:
-		# Descend: enter_icon for that register — real recursive depth.
-		if farm_ref != null and is_instance_valid(farm_ref) and ("instrument" in farm_ref) and farm_ref.instrument != null:
+		# Descend: enter_icon for that register — real recursive depth. In the game the
+		# key's authority (QII.descend_into_register) acts and speaks.
+		if descend_requested.get_connections().size() > 0:
+			descend_requested.emit(str(bestd.biome_name), int(bestd.register_id))
+		elif farm_ref != null and is_instance_valid(farm_ref) and ("instrument" in farm_ref) and farm_ref.instrument != null:
 			var desc: Dictionary = farm_ref.instrument.action_enter_icon(str(bestd.biome_name), int(bestd.register_id))
 			if bool(desc.get("success", false)):
 				biome_selected.emit(str(desc.get("biome_name", "")))
-			else:
-				# depth cap (or any other server-side refusal) used to be a silent no-op
-				_toast(str(desc.get("message", "The depths end here — this world descends no further")))
 		_consume_tap()
 		return
 	if not best.is_empty():
@@ -2559,6 +2566,28 @@ func rig_portals() -> Array:
 			"placeholder": bool(p.get("placeholder", false)),
 		})
 	return out
+
+
+## Rig support: the fractal doors as data — the descend satellites a player can see
+## right now (only the focused, revealed orb shows one) and the ascend portal (only
+## inside a child world). Same visibility rule _try_pick uses, so a driver aiming here
+## clicks exactly what a player could.
+func rig_fractal_portals() -> Dictionary:
+	var descend: Array = []
+	for dp in _descend_portals:
+		if not is_instance_valid(dp.mesh) or not dp.mesh.visible or _cam == null:
+			continue
+		if _cam.is_position_behind(dp.mesh.global_position):
+			continue
+		var sp := _cam.unproject_position(dp.mesh.global_position)
+		descend.append({"biome": str(dp.biome_name), "register_id": int(dp.register_id),
+				"screen_pos": [int(sp.x), int(sp.y)]})
+	var ascend = null
+	if _ascend_portal != null and is_instance_valid(_ascend_portal.mesh) and _cam != null \
+			and not _cam.is_position_behind(_ascend_portal.mesh.global_position):
+		var ap := _cam.unproject_position(_ascend_portal.mesh.global_position)
+		ascend = [int(ap.x), int(ap.y)]
+	return {"descend": descend, "ascend": ascend}
 
 
 ## What the field believes it is drawing, and — when it is drawing nothing — why.

@@ -10,6 +10,56 @@
 > all under the default 3D renderer** (the 2D rack is hidden; orbs exist only
 > for live registers). Keep this file for the wave-by-wave history.
 
+## Key/click words — one automated check replaces the manual waves (#241)
+
+`tests/test_key_click_refusal_parity.py` closes the item open since Wave 2.
+For every key in `UI/PlayerShell.gd` `_GAMEPLAY_ACTION_KEYS`, at the Act 0
+opening and at the Act 4 hub (`start_at_beat village_identity`), it fires the
+action once by `press_key` and once by `tap` on the key's on-screen twin,
+then compares what `PlayerShell.show_hint` drew (importance ≥ 2, BBCode
+stripped). The verification standard above holds: real
+`InputEventMouseButton` press+release through `viewport.push_input`, the
+point resolved fresh per click by the rig's `parity_targets` verb, never
+`dev_tap_register`. Between the two triggers `parity_reset` restores the UI
+(hat, mode, biome, picked plot, pause) and silences toasts and rate limits;
+the farm is reloaded from a checkpoint save whenever a trigger acted.
+
+Click twins: QERF → `ActionBtn_*`; 4-0 → hat chips; 1/2/3 → `ModeChip_*`
+(on the first visible hat with modes); TYUIOP → rail orbs; GHJKL; → plot
+orbs and empty slots; `]` → the descend satellite. A key with nothing on
+screen to click is logged `no chip` and not compared.
+
+**Mismatches found by reading the paths, fixed at the shared authority:**
+
+1. *Disabled verb chips.* A disabled Q/E/R/F chip said a generic
+   "🔒 not yet — now: …" (lock) or nothing (any other reason), while the key
+   reached `QII._perform_action` and named the verb or the resolver's reason.
+   A disabled chip on the farm now emits the same `action_pressed` and lets
+   that authority speak (and refuse). Overlay chips stay silent so nothing
+   falls through behind a menu.
+2. *⏸ Pause / ▶ Play chips.* The E key paused (the side-effect peek in
+   `PlayerShell._input`) and the F key resumed; their chips skipped the peek,
+   so the "⏸ Pause" chip said "nothing on E in this hat" and paused nothing.
+   The peek is now `PlayerShell._time_peek`, called by both paths, and the
+   "E holds a live toast" rule is `_toast_claims_e`, also shared.
+3. *Fractal portals.* `]` said "🌀 descended into …"; the descend satellite
+   descended in silence and spoke refusals through its own toast. The
+   satellite and the ascend portal now emit `descend_requested` /
+   `ascend_requested`, and FarmView routes them to the same QII methods the
+   keys call (`descend_into_register`, `ascend_fractal_level`).
+
+**Intentional differences** (the test's `INTENTIONAL` table):
+
+| Keys | Click-only line | Why |
+|---|---|---|
+| GHJKL; | "selected — tap again to Attend/Strike/Gather", "empty ground — tap again to mark" | The two-step tap teaches its own rule a few times per run (`QII._note_tap_selected`). A key pick has no second step to teach. |
+
+**Not yet seen live.** The check was written on a host that could not
+launch Godot, so its first table (keys compared, `no chip` rows, any
+remaining mismatch) comes from CI. Run it with
+`python3 -m pytest tests/test_key_click_refusal_parity.py -s`; set
+`SW_PARITY_REPORT=<file>` for a JSON copy.
+
 ## Wave 15 (structural fixes) — closed the last 3 confirmed keyboard-only paging gaps; caught a real off-screen-click bug in the fix itself
 
 Luke's directive: patch the structural issues the "Confirmed gaps" table still

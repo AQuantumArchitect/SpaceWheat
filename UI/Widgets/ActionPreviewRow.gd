@@ -7,7 +7,6 @@ extends HBoxContainer
 ## Uses BtnBtmMidl.svg from Assets/UI/Chrome for sci-fi aesthetic
 
 const LindbladHandler = preload("res://Core/Instrumentation/Handlers/LindbladHandler.gd")
-const UIProgression = preload("res://UI/Core/UIProgression.gd")
 
 const ACTION_KEYS = ["Q", "E", "R", "F"]
 
@@ -431,19 +430,19 @@ func _on_action_button_input(event: InputEvent, action_key: String) -> void:
 	if not btn_data:
 		return
 	if btn_data.disabled:
-		# A locked-hat chip click used to be a total no-op: zero toast, zero
-		# press flash, indistinguishable from a click that never landed
-		# (mouse-only campaign wave 4, lost-lamb). The progressive-disclosure
-		# lock is the one disabled-reason a chip's own text names (a "🔒"
-		# glyph _build_frame_actions mixes into the label) -- other disabled
-		# reasons (submenu unavailability, an overlay's own non-binding) get
-		# no lock glyph and stay silent here, unchanged, since a "not yet
-		# unlocked" toast would misdescribe them. Read-only, no dispatch, so
-		# it's safe regardless of context.
-		var label_node: Label = btn_data.get("label")
+		# A disabled chip is still a key the player pressed. On the farm (hat
+		# verbs or an open picker) its click goes to the SAME dispatch as the
+		# key, and that authority says why: the 🔒 redirect naming the locked
+		# verb, the resolver's "✗ reason", the picker's own note (#241 — the
+		# click used to speak a generic "🔒 not yet" or nothing at all while
+		# the key named the reason). No press flash: nothing fires. An
+		# overlay's unbound chip stays silent; falling through there would act
+		# on the farm behind the menu.
 		if ClickWire.is_release(event) \
-				and label_node != null and label_node.text.contains("🔒"):
-			UIProgression.redirect_locked()
+				and str(current_projection.get("context", "")) != "overlay":
+			action_pressed.emit(action_key, event is InputEventMouseButton and event.shift_pressed)
+		if ClickWire.is_press(event) or ClickWire.is_release(event):
+			get_viewport().set_input_as_handled()
 		return
 
 	var is_press := ClickWire.is_press(event)

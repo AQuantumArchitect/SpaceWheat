@@ -3648,6 +3648,12 @@ const REDIRECT_COOLDOWN_MS := 3000
 static var _last_redirect_ms: int = -REDIRECT_COOLDOWN_MS
 
 
+## Test support (RefusalVoice.reset_rate_limit's twin): the parity check fires
+## the same locked key twice within the cooldown on purpose.
+static func reset_redirect_cooldown() -> void:
+	_last_redirect_ms = -REDIRECT_COOLDOWN_MS
+
+
 static func redirect_locked(what: String = "") -> void:
 	var now := Time.get_ticks_msec()
 	if now - _last_redirect_ms < REDIRECT_COOLDOWN_MS:
