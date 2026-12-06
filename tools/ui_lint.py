@@ -48,7 +48,10 @@ def bundled_codepoints(cfg: dict, root: Path = ROOT) -> set[int]:
     for rel in cfg["fonts"]["bundled_files"]:
         key = str(root / rel)
         if key not in _font_cache:
-            from fontTools.ttLib import TTFont  # lazy: only the tofu rule needs it
+            try:
+                from fontTools.ttLib import TTFont  # lazy: only the tofu rule needs it
+            except ImportError:
+                raise SystemExit("ui_lint: the glyph-tofu rule needs fontTools (pip install fonttools)")
             _font_cache[key] = set(TTFont(key, lazy=True).getBestCmap().keys())
         cps |= _font_cache[key]
     return cps

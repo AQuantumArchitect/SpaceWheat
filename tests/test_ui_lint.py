@@ -9,6 +9,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import ui_lint  # noqa: E402
 
+pytest.importorskip("fontTools")  # the tofu rule reads bundled fonts
+
 CANNED = ROOT / "tests" / "fixtures" / "ui_lint_canned.json"
 
 
