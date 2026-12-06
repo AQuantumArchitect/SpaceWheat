@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Capture the lint states: boot the real game on the rig and, per state, write
+<state>.json (rig `ui_lint_dump`) and <state>.png (viewport screenshot) plus manifest.json.
+
+Run under a virtual display with a software renderer so goldens stay comparable:
+  nice xvfb-run -a -s "-screen 0 1280x720x24" python3 tools/ui_lint_capture.py OUTDIR
+"""
+import json
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "\U0001F344" / "\U0001F39B️"))
+sys.path.insert(0, str(ROOT / "\U0001F344" / "\U0001F9EA"))
+from rig_client import RigClient  # noqa: E402
+from turn_driver import TurnDriver  # noqa: E402
+
+_driver = TurnDriver(start=0)
+
+
+def main(out: Path) -> int:
+    out.mkdir(parents=True, exist_ok=True)
+    os.environ.setdefault("RIG_RENDERING_DRIVER", "opengl3")
+    c = RigClient()
+    c.clear_rig_files(preserve_live_sentinel=False)
+    proc = c.start_listener(scenario_id="demos_normal", display_mode="headed",
+                            extra_env={"RIG_DRIVE_TITLE": "1", "RIG_SKIP_WELCOME": "1",
+                                       "RIG_DISABLE_LOOKAHEAD": "0",
+                                       "RIG_RENDERING_DRIVER": "opengl3"})
+    go = _driver.make_go(c, timeout_s=120)
+    press = _driver.make_press(c, settle_frames=5, timeout_s=30)
+    states = []
+
+    def snap(name, profile="desktop"):
+        d = go("ui_lint_dump")
+        s = go("screenshot", path=f"user://rig/lint_{name}.png").get("screenshot", {})
+        rec = {"state": name, "profile": profile, "viewport": d.get("viewport"),
+               "controls": d.get("controls", [])}
+        (out / f"{name}.json").write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+        if s.get("saved"):
+            (out / f"{name}.png").write_bytes(Path(s["abs"]).read_bytes())
+        states.append({"state": name, "snapshot": f"{name}.json", "png": f"{name}.png"})
+        print(f"captured {name}: {len(rec['controls'])} controls")
+
+    try:
+        c.wait_for_ready(proc, timeout_s=300)
+        snap("title")
+        go("start_from_title", keys=["F"], settle_frames=10)
+        press("5", 8)  # dismiss anything modal, selects Icon hat
+        press("ESCAPE", 4)
+        go("presentation", toasts=False, banner=False)
+        press("4", 5)
+        snap("empty_farm")
+        press("5", 5)
+        snap("hat_icon")
+        for key, name in [("6", "hat_merchant"), ("7", "hat_captain"), ("8", "hat_ace"),
+                          ("9", "hat_operator"), ("0", "hat_druid")]:
+            press(key, 4)
+            snap(name)
+        for key, name in [("Z", "surf_z"), ("X", "surf_x"), ("C", "surf_c"), ("V", "surf_v"),
+                          ("B", "surf_b"), ("N", "surf_n"), ("M", "surf_m")]:
+            press(key, 5)
+            snap(name)
+            press(key, 3)
+        press("ESCAPE", 5)
+        snap("pause_menu")
+        press("ESCAPE", 4)
+        # No phone state yet: set_window_size does not change the logical viewport under
+        # xvfb (stays 1280x720), so a "phone" shot would be a desktop layout wearing a label.
+        # lint_snapshot supports profile="phone"; capturing a real touch layout is a follow-up.
+    finally:
+        (out / "manifest.json").write_text(json.dumps({"states": states}, indent=1), encoding="utf-8")
+        try:
+            go("stop")
+        finally:
+            c.terminate_listener(proc)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/ui_lint_run")))
