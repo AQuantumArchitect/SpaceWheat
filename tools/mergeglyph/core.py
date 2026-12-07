@@ -7,6 +7,7 @@ makes is git merge-tree --write-tree, which stores unreachable tree/blob objects
 from __future__ import annotations
 
 import argparse
+import math
 import posixpath
 import re
 import subprocess
@@ -160,27 +161,69 @@ def load_suite(repo: Repo, tree: str, stems: set[str]) -> dict[str, Test]:
     return suite
 
 
-def find_replacement(lost: Test, held: set[str], merge: dict[str, Test], parents: list[dict]):
-    """('moved', test) same function name elsewhere; ('guess', test) shares source mentions; None."""
+def _removing_commits(repo: Repo, base, side: str, lost: Test) -> dict[str, str]:
+    """Files touched by the commits on `side` (since the merge base) that removed `lost`."""
+    path = lost.id.split("::")[0]
+    if lost.name:
+        args = ["log", "--format=%H", f"-S{lost.name}", f"{base}..{side}", "--", path]
+    else:
+        args = ["log", "--format=%H", "--diff-filter=D", f"{base}..{side}", "--", path]
+    touched: dict[str, str] = {}
+    for sha in repo.out(*args).split()[:5]:
+        for f in repo.out("show", "--name-only", "--no-renames", "--format=", sha).split("\n"):
+            touched.setdefault(f.strip(), sha)
+    return touched
+
+
+def find_replacement(repo: Repo, lost: Test, held: set[int], merge: dict[str, Test],
+                     parents: list[dict], commits: list[str], base):
+    """('moved', test, why) same function name elsewhere;
+    ('guess', test, why) specific evidence; ('weak', None, why) overlap only; None: no overlap.
+
+    Evidence is weighted by inverse frequency across the merge's tests: a source file or
+    symbol few tests mention counts for much, one every test mentions counts for nothing.
+    A candidate added by the commit that removed the lost test outranks one that was not.
+    A shared-evidence total below that of one unique mention (log N) is weak.
+    """
     if lost.name:
         for t in sorted(merge.values(), key=lambda t: t.id):
             if t.name == lost.name and t.id != lost.id:
-                return "moved", t
-    old = set().union(*[set(p) for p in parents])
-    old_held = set().union(*[set(parents[i]) for i in held]) if held else old
+                return "moved", t, "same function name"
+    old_held = set().union(*[set(parents[i]) for i in held]) if held else \
+        set().union(*[set(p) for p in parents])
     own = posixpath.basename(lost.id.split("::")[0]).rsplit(".", 1)[0]
     need = lost.mentions - {own}
-    if not need:
-        return None
+    n = len(merge)
+    df: dict[str, int] = defaultdict(int)
+    for t in merge.values():
+        for m in t.mentions:
+            df[m] += 1
+    weight = lambda m: math.log(n / df[m]) if df[m] else math.log(max(n, 1))  # noqa: E731
+    touched: dict[str, str] = {}
+    if base:
+        for i in (i for i in range(2) if i not in held):
+            touched.update(_removing_commits(repo, base, commits[i], lost))
     best = None
     for t in merge.values():
-        if t.id in old_held:
+        if t.id in old_held or t.id == lost.id:
             continue
-        hit = len(need & t.mentions)
-        score = hit / len(need)
-        if hit and score >= 0.5 and (best is None or (score, hit, t.id) > best[0]):
-            best = ((score, hit, t.id), t)
-    return ("guess", best[1]) if best else None
+        shared = need & t.mentions
+        if not shared:
+            continue
+        sha = touched.get(t.id.split("::")[0])
+        score = sum(weight(m) for m in shared)
+        key = (1 if sha else 0, score, len(shared), t.id)
+        if best is None or key > best[0]:
+            best = (key, t, shared, sha, score)
+    if best is None:
+        return None
+    _, t, shared, sha, score = best
+    top = sorted(shared, key=lambda m: (weight(m), m), reverse=True)[:4]
+    why = ("added by the commit that removed it, " + sha[:7] + "; " if sha else "") + \
+        "shares " + ", ".join(top)
+    if (sha and score > 1e-9) or score >= math.log(max(n, 2)) - 1e-9:
+        return "guess", t, why
+    return "weak", None, why
 
 
 # ---------------------------------------------------------------- knots
@@ -312,18 +355,31 @@ def run(argv: list[str], out=None, err=None) -> int:
         print(f"  bras: {name_a} {len(s_a)}, {name_b} {len(s_b)}, merge {len(s_m)}  "
               "(✅ a test asks it; read from the tree, not run)", file=out)
         lost = sorted((set(s_a) | set(s_b)) - set(s_m))
+        identical = m_tree in (t_a, t_b)
+        if identical:
+            # the merge changes no file of one parent, so it cannot lose a question or tie a
+            # knot: what the other side has and the merge lacks belongs to the branch histories
+            if lost:
+                other = name_b if m_tree == t_a else name_a
+                print(f"  {len(lost)} test(s) on {other} are absent from the merge; those differences "
+                      "belong to the two branches' histories, not to this join"
+                      + ("" if a.all else " (--all shows them in full)"), file=out)
+            if not a.all:
+                return OK
         dark, moved = 0, []
         for tid in lost:
             t = s_a.get(tid) or s_b[tid]
             held = {i for i, s in enumerate((s_a, s_b)) if tid in s}
             ra, rb = ("✅" if tid in s_a else "?"), ("✅" if tid in s_b else "?")
-            rep = find_replacement(t, held, s_m, [s_a, s_b])
+            rep = find_replacement(repo, t, held, s_m, [s_a, s_b], [ours, theirs], base)
             head = f"{scope}  ⚠ ⟨{t.label}|  {ra}₁ {rb}₂ → "
             if rep and rep[0] == "moved":
                 moved.append(f"{scope}  🟰 ⟨{t.label}|  {ra}₁ {rb}₂ → ✅  moved to {rep[1].id}")
+            elif rep and rep[0] == "weak":
+                print(f"{head}?~  {tid}; no specific replacement found ({rep[2]} is all that overlaps)",
+                      file=out)
             elif rep:
-                print(f"{head}?~  {tid}; a guess: {rep[1].id} names the same source "
-                      f"({', '.join(sorted(t.mentions & rep[1].mentions))})", file=out)
+                print(f"{head}?~  {tid}; a guess: {rep[1].id} [{rep[2]}]", file=out)
             else:
                 dark += 1
                 print(f"{head}?  {tid}; nothing in the merge asks it", file=out)
@@ -342,7 +398,7 @@ def run(argv: list[str], out=None, err=None) -> int:
             same = "  (same change on both sides)" if all(f in quiet for f in members) else ""
             print(f"{scope}  ⚠ |{'⌢'.join(label(f) for f in members)}⟩  <causes: {cause}>{same}",
                   file=out)
-        return DARK_EXIT if dark else OK
+        return DARK_EXIT if dark and not identical else OK
     except GitError as e:
         print(f"mergeglyph: {e}", file=err)
         return USAGE_EXIT

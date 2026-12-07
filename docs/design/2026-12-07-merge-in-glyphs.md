@@ -45,23 +45,43 @@ Without `--merge` it asks `git merge-tree --write-tree` for a trial merge (git 2
 otherwise it says so and exits 2). Exit codes: 0 normally, 1 if a register went dark with
 no replacement, 2 on usage or git errors.
 
-The PR 231 join, from a real run (long lines trimmed with `…`):
+When the merge tree equals a parent, the join cannot lose a question or tie a knot (it
+changes no file of that parent). The tool then prints the identity line, one plain sentence,
+the content line, the bras count, and one summary line; the per-test lines and knots are
+shown only with `--all`, and the exit code is 0.
+
+The PR 231 join, plain, from a real run:
 
 ```
 git/playtest⊗main@62ac  🟰 main  tree identical, 0 files
   the join adds history only to main: it changes no file of main, and brings no content from playtest (merge commit). playtest's tree differs from it in 249 files; commit counts say nothing about that.
   content, not commits: playtest differs from the merge in 249 files, main in 0 files
   bras: playtest 913, main 1140, merge 1140  (✅ a test asks it; read from the tree, not run)
-git/playtest⊗main@62ac  ⚠ ⟨test_gate_plant_uses_the_predicates_biome|  ✅₁ ?₂ → ?~  tests/test_owner_calls_2026_11_09.py::test_gate_plant_…; a guess: tests/test_reap_milk_route.py::test_refused_reap_records_milk_short_… names the same source (Guide, story_flags)
-git/playtest⊗main@62ac  ⚠ |Guide⌢GuideFade⌢campaign⌢QuantumInstrument⌢story_flags⌢tutorial_arc⌢…⟩  <causes: #63, #75, #76, #77, #79, #80>
+  9 test(s) on playtest are absent from the merge; those differences belong to the two branches' histories, not to this join (--all shows them in full)
 ```
 
-Read it plainly. The identity line is the finding: nothing to merge. The `?~` for
-`test_gate_plant_…` is the honest limit of the heuristic: it did **not** find
-`quest_planting_smoke.gd`, the real replacement, and offered a weak guess instead. The
-tool flags it as a guess and leaves the call to a human. The knot line is the trial
-merge's conflicts, tied by the issues that touched them; on a join that is already a
-no-op, those conflicts are moot.
+With `--all`, the line for the test that looked dropped:
+
+```
+git/playtest⊗main@62ac  ⚠ ⟨test_gate_plant_uses_the_predicates_biome|  ✅₁ ?₂ → ?~  tests/test_owner_calls_2026_11_09.py::test_gate_plant_uses_the_predicates_biome; a guess: tests/quest_planting_smoke.gd [added by the commit that removed it, 15ce4ef; shares Guide, story_flags]
+```
+
+Read it plainly. The identity line is the finding: nothing to merge. The guess is right
+here, but note why: the shared evidence (`Guide`, `story_flags`) is weak, and what carries
+it is that the `.gd` file arrived in the commit that removed the pytest. Without that,
+those two symbols alone would print `?~  ... no specific replacement found`.
+
+## How a replacement is found
+
+For a lost test the tool takes the sources it mentions (path tokens and CamelCase
+symbols that are real file names). Candidates are tests in the merge that the holding side
+did not have, `.gd` files included. Evidence is weighted by inverse frequency across the
+merge's tests: something one test mentions counts for much, something most tests mention
+for almost nothing. A candidate added by the commit that removed the lost test (found with
+`git log -S` on the side that lacks it) outranks the others. It is named when it shares
+anything in that case, or when otherwise its shared weight is at least that of one unique
+mention (`log N`). Weaker overlap prints `?~ no specific replacement found`; no overlap at
+all prints `?`.
 
 ## `git/` as a fourth scope kind (proposal)
 
@@ -75,8 +95,13 @@ Whether that is the same kind of version, or a different tag rule, is part of th
 
 ## What the tool cannot see
 
-- Whether a replacement test asks the *same question*. Source-name overlap is a guess, and
-  the guess above shows it can be wrong. `?~` means "go and look", nothing stronger.
+- Whether a replacement test asks the *same question*. Overlap of named sources, weighted
+  by rarity, is still a guess, and so is "added in the same commit". `?~` means "go and
+  look", nothing stronger. Of the 9 guesses on the PR 231 run, most are renamed siblings
+  from the same commit; nobody has checked each one.
+- A same-commit candidate is accepted on thin evidence (the `Guide`, `story_flags` case),
+  because the commit is the evidence. A commit that removes a test and adds an unrelated
+  one that happens to mention one shared source would be named wrongly.
 - Anything inside a `tests/*.gd` file. Each is one whole unit, so a deleted case inside a
   surviving file is invisible, and a `.gd` replacement is matched only by the sources it names.
 - Tests outside `tests/` direct children, tests generated at run time, parametrized cases

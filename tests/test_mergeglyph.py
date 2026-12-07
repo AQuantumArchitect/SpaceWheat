@@ -147,3 +147,53 @@ def test_pr231_join_is_a_no_op_when_the_history_is_here(capsys):
               "--names", "playtest", "main"])
     first = capsys.readouterr().out.splitlines()[0]
     assert "🟰 main  tree identical, 0 files" in first
+
+
+def test_gd_replacement_added_in_the_removing_commit_is_named(repo, capsys):
+    commit(repo, {"src/alpha.py": "a = 1\n", "tests/test_one.py": LOST}, "base")
+    git(repo, "checkout", "-q", "-b", "left")
+    commit(repo, {"src/other.py": "o = 1\n"}, "left")
+    git(repo, "checkout", "-q", "main")
+    commit(repo, {"tests/test_one.py": "def test_stay():\n    assert True\n",
+                  "tests/gone_smoke.gd": "# checks src/alpha.py\nextends Node\n"}, "replace the pytest with a smoke")
+    noise = "".join(f"def test_noise{i}():\n    assert 'src/alpha.py'\n\n\n" for i in range(3))
+    commit(repo, {"tests/test_noise.py": noise}, "unrelated tests that also name alpha")
+    rc, out = speak(repo, capsys, "left", "main")
+    line = next(l for l in out.splitlines() if "⟨test_gone|" in l)
+    assert rc == 0
+    assert "tests/gone_smoke.gd" in line and "added by the commit that removed it" in line
+    assert "test_noise" not in line
+
+
+def test_common_symbol_only_overlap_is_not_named(repo, capsys):
+    common = "".join(f"def test_c{i}():\n    assert 'src/common.py'\n\n\n" for i in range(5))
+    commit(repo, {"src/common.py": "c = 1\n", "tests/test_c.py": common,
+                  "tests/test_one.py": "def test_gone():\n    assert 'src/common.py'\n"}, "base")
+    git(repo, "checkout", "-q", "-b", "left")
+    commit(repo, {"src/other.py": "o = 1\n"}, "left")
+    git(repo, "checkout", "-q", "main")
+    commit(repo, {"tests/test_one.py": None}, "drop test_gone")
+    commit(repo, {"tests/test_d.py": "def test_new():\n    assert 'src/common.py'\n"}, "a test that also names common")
+    rc, out = speak(repo, capsys, "left", "main")
+    line = next(l for l in out.splitlines() if "⟨test_gone|" in l)
+    assert rc == 0
+    assert "?~  tests/test_one.py::test_gone; no specific replacement found" in line
+    assert "test_d.py" not in line
+
+
+def test_identity_case_is_quiet_about_the_other_side_unless_all(repo, capsys):
+    two = "def test_a():\n    assert True\n\n\ndef test_m():\n    assert True\n"
+    commit(repo, {"tests/test_a.py": two, "x.txt": "1\n"}, "base")
+    git(repo, "checkout", "-q", "-b", "left")
+    commit(repo, {"tests/test_a.py": "def test_a():\n    assert True\n"}, "left drops test_m")
+    git(repo, "checkout", "-q", "main")
+    commit(repo, {"x.txt": "2\n"}, "main moves")
+    commit(repo, {"x.txt": "1\n"}, "main moves back")
+    rc, out = speak(repo, capsys, "left", "main")
+    lines = out.splitlines()
+    assert rc == 0
+    assert "🟰 left  tree identical, 0 files" in lines[0]
+    assert sum("belong to the two branches' histories" in l for l in lines) == 1
+    assert not any("⟨test_m|" in l or "⌢" in l for l in lines)
+    rc, out = speak(repo, capsys, "left", "main", "--all")
+    assert rc == 0 and "⟨test_m|" in out
