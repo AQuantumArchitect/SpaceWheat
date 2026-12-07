@@ -73,10 +73,6 @@ doc for full context.
 
 ## Technical debt (dev-facing, low live risk)
 
-- **`run_executor.py`'s command-builder API is dead** and duplicates (stale)
-  what `milk_hunt_batch.py` hand-rolls inline — either delete it or bring it
-  to flag parity and switch callers over — `docs/history/2026-07-29_SLOP_PATROL.md`
-  knot #27.
 - **Four dead, unreferenced GDScript test harnesses** (`SimplifiedQuestBoardTest.gd`
   and siblings) reimplement the same "quest completion nukes the pool" check.
   Safe to delete once the live-coverage question is confirmed —
@@ -88,9 +84,10 @@ doc for full context.
 - **`QuantumInstrumentInput._focus_plot` writes selection state directly**
   instead of through `QuantumInstrument.select_plot()` — a parallel-authority
   smell, behavior-identical today — `docs/history/2026-07-29_SLOP_PATROL.md` knot #39.
-- **`QuantumField3D.rig_bubble_state` reports `measured:false` unconditionally**
-  (known, noted in-code) — the rig reads authoritative measured state from
-  the farm separately — `docs/history/2026-07-29_SLOP_PATROL.md` knot #40.
+
+Closed 2026-12-07. The unused executor API was removed (knot #27), and
+`rig_bubble_state` reads the plot's measured state (knot #40).
+[Slop Patrol, 2026-07-29](history/2026-07-29_SLOP_PATROL.md)
 
 ## Test-suite gap found during this pass
 
