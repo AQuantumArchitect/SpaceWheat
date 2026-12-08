@@ -634,7 +634,11 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
         if str(HERE) not in sys.path:
             sys.path.insert(0, str(HERE))
         from spine_recipe import compile_live_from_dump, gold_off_spine
+        completed = t("quest_ledger").get("completed")
         spine = compile_live_from_dump({
+            "completed_flags": [
+                q["source_flag"] for q in completed if q.get("source_flag")
+            ] if completed is not None else None,
             "flags_fired": flag_names,
             "known_icons": known,
             "village_axes": village_axes,
