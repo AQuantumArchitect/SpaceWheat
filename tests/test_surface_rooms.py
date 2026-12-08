@@ -2,8 +2,9 @@
 
 C and X share TYU: identity / offers / held. X adds I for Guide.
 Commitments hold market contracts. Charge holds signed story/arc work.
-Toasts, tabs, OverlayManager aliases, and walk cues read this file.
+The tabs and OverlayManager aliases use this grammar.
 """
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,36 +73,23 @@ def test_commitments_are_market_holds_charge_is_story() -> None:
     assert "claim_quest" in claim
 
 
-def test_walk_cues_and_dock_share_one_table() -> None:
-    prog = src("UI/Core/UIProgression.gd")
-    intro = src("Core/Story/IntroVoice.gd")
-    overlay = src("UI/Core/OverlayBase.gd")
-    board = src("UI/Overlays/QuestBoard.gd")
-    assert "SurfaceRooms.walk_open_offers" in prog
-    assert "SurfaceRooms.walk_open_offers" in intro
-    assert "_top_overlay_walk_cue" in prog
-    assert "func room_walk_cue" in overlay
-    assert "func room_walk_cue" in board
+def test_arc_and_charge_walk_cues_match_action_bar() -> None:
+    guide = src("Core/Campaign/Guide.gd")
+    accept = guide.split("static func _door_accept")[1].split("static func ")[0]
+    claim = guide.split("static func _door_claim")[1].split("static func ")[0]
+    assert '_go("X/arc")' in accept and '[["Accept", _verb("accept")]]' in accept
+    assert '"X/charge" if signed' in claim and '[["Claim", _verb("claim")]]' in claim
+
     arc = src("UI/Overlays/ControlsOverlay.gd")
-    cue = arc.split("func room_walk_cue")[1].split("\nfunc ")[0]
-    assert "live_tutorial" in cue
-    assert "the work is on the field" in cue
-    assert 'row_item_cue("X"' in cue
-    assert "_charge_selected_item_key" in cue
-    assert "the [%s] Contract" not in cue
-    assert "no charge yet" not in cue or "ESC closes" in cue
-    charge_body = arc.split("func _build_charge_body")[1].split("\nfunc ")[0]
-    assert "_arc_rows()" in charge_body
-    assert "ESC closes, the work is on the field" in charge_body
-    assert "SurfaceRooms.walk_open_offers" in board
-    assert "[X→I]" not in board
-    assert "push_action_infos" in board
-    assert "_apply_playfield_rect" in overlay
-    assert "get_dock_reserve" in overlay
-    obj = prog.split("static func objective_text()")[1].split("static func ")[0]
-    overlay_branch = obj.split("if hold_lamp_live")[0]
-    assert "_top_overlay_walk_cue" in overlay_branch
-    assert "SurfaceRooms.offers_cue" in overlay_branch
+    actions = arc.split("func _declare_tab_actions")[1].split("\nfunc ")[0]
+    assert 'if _selected_arc_kind() == "arc_quest":' in actions
+    verbs = json.loads(src("Core/Quests/data/campaign_runtime.json"))["guide"]["keymap"]["verbs"]
+    assert '"%s": {"label": "Accept"}' % verbs["accept"] in actions
+    assert "if _selected_charge_ready():" in actions
+    assert '"%s": {"label": "Claim"}' % verbs["claim"] in actions
+    assert "push_action_infos(infos)" in actions
+    context = src("UI/Managers/UIContextController.gd")
+    assert "overlay.get_action_info(action_key)" in context
 
 
 def test_overlay_manager_xy_is_arc_xu_is_charge_xi_is_guide() -> None:
