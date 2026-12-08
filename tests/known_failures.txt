@@ -63,30 +63,6 @@ tests/test_druid_chip_costs.py::test_multi_e_superpose_batches_and_applies_now
 # The multi-Druid path does not record the expected Hadamard projection event.
 tests/test_druid_chip_costs.py::test_multi_superpose_records_hadamard
 
-# The Gear bench check depends on the old Pack Lords offer branch.
-tests/test_hive_testing_stack.py::test_gear_bench_does_not_accept_pack_lords
-
-# The Market body no longer uses the old mill seating guard.
-tests/test_hive_testing_stack.py::test_market_body_does_not_name_arc_while_mill_seated
-
-# The mill wake cue no longer uses the old plant ask branch.
-tests/test_hive_testing_stack.py::test_mill_wakes_is_not_plant_ask_once_mill_seated
-
-# The walk cue lacks the asserted seated-millwright precedence path.
-tests/test_hive_testing_stack.py::test_millwright_outranks_leftover_plant_ask_when_seated
-
-# The walk cue lacks the old mill seating helper ahead of Arc routing.
-tests/test_hive_testing_stack.py::test_millwright_seated_outranks_empty_arc
-
-# The room cue no longer has the old post-delivery Refresh branch.
-tests/test_hive_testing_stack.py::test_refresh_after_deliver_beats_leftover_accept_in_room_cue
-
-# The mill shortfall cue no longer has the old Refresh rabbit plot branch.
-tests/test_hive_testing_stack.py::test_refresh_shortfall_mills_rabbit_plot
-
-# The sensor guide no longer advertises the old Q Refresh wording.
-tests/test_hive_testing_stack.py::test_sensor_laws_advertise_q_refresh_and_act0_tap_lamb
-
 # Learning a word lacks the proposed helper for seating it at home.
 tests/test_mill_plant_honesty.py::test_first_learn_seats_the_word_in_demos
 
@@ -137,12 +113,3 @@ tests/test_save_load_adversarial.py::test_z_new_wipes_title_f_does_not
 
 # Contracts is signed and requires manual acceptance after Core Loop.
 tests/test_title_boot_path.py::test_title_menu_restart_path_reaches_arc_handover
-
-# Multi-select no longer emits the old Shift+F mass-attend toast.
-tests/test_verb_grammar.py::test_multi_click_arms_batch_and_toasts_shift_f
-
-# Reap no longer uses the old dedicated _ReapButton.
-tests/test_verb_grammar.py::test_reap_is_the_season_button
-
-# Progression no longer maps Ace Shift+F to the asserted unlock step.
-tests/test_verb_grammar.py::test_unlock_keys_match_the_grammar
