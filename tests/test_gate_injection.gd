@@ -7,6 +7,7 @@ extends SceneTree
 ## 2. A GateInjector gate stamps QuantumComputer.state_epoch (the batcher drops a
 ##    stale lookahead forecast on its own when the epoch moves)
 ## 3. The untested _embed_1q_unitary and apply_gate paths work correctly
+## 4. BiomeBase does not expose the retired position-based gate API.
 ##
 ## Run with: godot --headless -s tests/test_gate_injection.gd
 
@@ -27,12 +28,24 @@ func _init():
 	test_gate_injector_invalidates_buffer()
 	test_2q_gate_cnot()
 	test_batch_gate_injection()
+	test_retired_biome_gate_api()
 
 	print("\n" + sep)
 	print("RESULTS: %d passed, %d failed" % [tests_passed, tests_failed])
 	print(sep + "\n")
 
 	quit(0 if tests_failed == 0 else 1)
+
+
+func test_retired_biome_gate_api() -> void:
+	var biome := BiomeBase.new()
+	for method in [
+		"apply_gate_1q", "apply_gate_2q", "entangle_plots", "create_cluster_state",
+		"batch_entangle", "set_measurement_trigger", "remove_entanglement", "batch_measure_plots",
+	]:
+		assert_eq(biome.has_method(method), false, "BiomeBase has no %s facade" % method)
+	assert_eq(biome.has_signal("qubit_measured"), false, "BiomeBase has no batch measurement signal")
+	biome.free()
 
 
 func assert_eq(actual, expected, msg: String):

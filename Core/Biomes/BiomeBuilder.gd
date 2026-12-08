@@ -329,7 +329,6 @@ static func _initialize_biome_components(biome, quantum_computer) -> void:
 	biome._resource_registry = BiomeResourceRegistry.new()
 	biome._bell_gate_tracker = BiomeBellGateTracker.new()
 	biome._quantum_observer = BiomeQuantumObserver.new()
-	biome._gate_operations = BiomeGateOperations.new()
 	biome._system_builder = BiomeQuantumSystemBuilder.new()
 
 	# Wire quantum_computer to components that need it
