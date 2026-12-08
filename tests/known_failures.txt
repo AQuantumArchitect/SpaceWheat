@@ -176,27 +176,6 @@ tests/test_save_load_adversarial.py::test_wipe_play_state_kills_backups_and_nest
 # The Z New path no longer requests the asserted wipe-first restart.
 tests/test_save_load_adversarial.py::test_z_new_wipes_title_f_does_not
 
-# Granary recipe selection now reaches loop_remembers first.
-tests/test_spine_recipe.py::test_gold_off_spine_catches_icon_on_granary
-
-# The mill_wakes hint advertises C outside the compiled recipe keys.
-tests/test_spine_recipe.py::test_hint_keys_subset_of_recipe
-
-# The live recipe now selects first_breath in the asserted New Voices setup.
-tests/test_spine_recipe.py::test_live_recipe_pair_missing_outranks_children
-
-# The quest schema no longer has the asserted nullable authored clock fields.
-tests/test_spine_recipe.py::test_quest_schema_and_manager_read_authored_clocks
-
-# The tutorial no longer has the expected authored auto-advance values.
-tests/test_spine_recipe.py::test_tutorial_clocks_are_authored
-
-# Village-to-Mill recipes no longer classify the asserted steps as expected.
-tests/test_spine_recipe.py::test_village_to_mill_kinds
-
-# The walk and dock cues no longer share the asserted SurfaceRooms lookup.
-tests/test_surface_rooms.py::test_walk_cues_and_dock_share_one_table
-
 # Contracts is signed and requires manual acceptance after Core Loop.
 tests/test_title_boot_path.py::test_title_menu_restart_path_reaches_arc_handover
 
