@@ -54,8 +54,6 @@ tests/test_discover_biome_confirm.py::test_woodlot_door_names_timber_country_and
 # The Woodlot cue no longer routes through the old Add Biome helper.
 tests/test_discover_biome_confirm.py::test_woodlot_off_rail_mills_captain_add_biome
 
-# Disabled chips clear the displayed cost.
-
 # The multi-Druid path bypasses the single-action cost preflight.
 tests/test_druid_chip_costs.py::test_multi_druid_batch_charges_the_board
 
@@ -64,45 +62,6 @@ tests/test_druid_chip_costs.py::test_multi_e_superpose_batches_and_applies_now
 
 # The multi-Druid path does not record the expected Hadamard projection event.
 tests/test_druid_chip_costs.py::test_multi_superpose_records_hadamard
-
-# The two-qubit gate path lacks the proposed entanglement graph bookkeeping.
-tests/test_harvest_balloons.py::test_bell_2q_writes_entanglement_graph
-
-# Bell collapse lacks the proposed weave-partner lookup for harvests.
-tests/test_harvest_balloons.py::test_bell_collapse_counts_weave_partners
-
-# The entanglement lesson records Bell without requiring bell_collapse.
-tests/test_harvest_balloons.py::test_bell_lesson_is_weave_then_strike_one
-
-# The proposed partner harvest stamping helper is absent.
-tests/test_harvest_balloons.py::test_bell_partner_stamp_uses_biome_row_not_demos
-
-# The tutorial cue lacks the proposed post-weave Ace handoff.
-tests/test_harvest_balloons.py::test_entanglement_walk_stays_on_ace_after_weave
-
-# Gather lacks the proposed focused-plot balloon cash-out path.
-tests/test_harvest_balloons.py::test_gather_cashes_focused_plot_only
-
-# Gather can still release the terminal.
-tests/test_harvest_balloons.py::test_gather_does_not_collapse_or_blank
-
-# Gather lacks the proposed per-emoji balloon credit payload.
-tests/test_harvest_balloons.py::test_gather_flier_splits_credits_by_emoji
-
-# Gather lacks the proposed unstruck-plot balloon guard.
-tests/test_harvest_balloons.py::test_gather_refuses_unstruck_plots
-
-# Operator Bell lacks the proposed persistent gate stamp.
-tests/test_harvest_balloons.py::test_operator_bell_leaves_a_visible_mark
-
-# Reap lacks the proposed harvest-season cue in this tutorial branch.
-tests/test_harvest_balloons.py::test_reap_mills_attend_every_qubit_then_harvests_all_bound
-
-# Terminals lack the proposed harvest balloon state.
-tests/test_harvest_balloons.py::test_strike_hangs_a_harvest_balloon
-
-# Terminals lack the proposed sleep and stacked harvest balloon behavior.
-tests/test_harvest_balloons.py::test_strike_sleeps_plot_frfr_stacks_q_takes_pile
 
 # The Gear bench check depends on the old Pack Lords offer branch.
 tests/test_hive_testing_stack.py::test_gear_bench_does_not_accept_pack_lords
