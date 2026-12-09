@@ -27,13 +27,14 @@ doc for full context.
   fractal descend/ascend portals). The first live run of the check was not
   possible on the machine that wrote it, so its verdict comes from CI —
   `docs/design/MOUSE_PARITY_AUDIT.md`, "Key/click words".
-- **The Act-7 gate `Tr(ρ²) ≥ 0.54` has no legible player-facing lever** —
-  `docs/history/2026-08-10_PLAYTEST_SWEEP.md`.
 - **Arc-offer queueing at the Act-4 fork** buries 4 quest offers behind one
   banner line, 12 pages deep — `docs/history/2026-08-10_PLAYTEST_SWEEP.md`.
 - **Hat-key toggles (number row) have no visual affordance** for which hat
   is currently worn — a deliberate, still-open design question, not a bug —
   `docs/history/2026-08-10_PLAYTEST_SWEEP.md`.
+
+Closed 2026-08-13. The Act-7 purity gate gained a live gloss, an objective banner, and an Icon spotlight.
+[Playtest sweep, Closed after this sweep](history/2026-08-10_PLAYTEST_SWEEP.md#closed-after-this-sweep-do-not-rebuild)
 
 ## Performance
 
@@ -61,15 +62,13 @@ doc for full context.
   twins) have zero gameplay callers — gates are currently honestly free.
   Whether they should cost anything is a balance decision, not a bug —
   `docs/history/2026-07-29_SLOP_PATROL.md` knot #38.
-- **Standing's "inert" status is repeatedly re-flagged as ambiguous** across
-  audit passes even though it already feeds `PriceModel` pricing. This is an
-  intentional, owner-accepted half-state; the ambiguity keeps resurfacing
-  purely because nothing documents it as deliberate — one-line doc fix, not
-  a code fix — `docs/history/2026-08-04_CAMPAIGN_STATE.md` §5 item 12.
 - **`docs/design/STATE_VECTOR_PLAN.md`** (replacing the closed-system density matrix
   ρ with a pure state `|ψ⟩` behind a `QuantumState` interface) is fully
   scoped, five-stage migration planned, zero code written. No player-facing
   payoff on its own — owner call on whether/when to start it.
+
+Closed 2026-08-17. The Game Codex documents how Standing affects prices through `PriceModel`.
+[Game Codex, Elegance / architecture item 6](GAME_CODEX.md#8-open-questions-for-a-fresh-reviewer-elegance--fun)
 
 ## Technical debt (dev-facing, low live risk)
 
