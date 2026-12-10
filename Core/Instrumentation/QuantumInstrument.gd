@@ -103,21 +103,34 @@ func setup(farm_ref: Node) -> void:
 # SELECTION MANAGEMENT
 # ============================================================================
 
-func select_plot(plot_idx: int, biome_name: String, position: Vector2i) -> Dictionary:
-	var old_idx = current_plot_idx
-	var old_biome = current_biome
+## Remember a deliberate Focus move.
+func select_plot(plot_idx: int, biome_name: String, position: Vector2i) -> void:
+	set_current_plot(plot_idx)
+	last_plot_idx = plot_idx
+	select_biome(biome_name)
+	set_last_selected_position(position)
+
+
+## Redirect action targeting while preserving the remembered focus.
+func set_active_plot(plot_idx: int, biome_name: String) -> void:
+	set_current_plot(plot_idx)
+	select_biome(biome_name)
+
+
+func set_current_plot(plot_idx: int) -> void:
 	current_plot_idx = plot_idx
+
+
+func clear_plot() -> void:
+	set_current_plot(-1)
+
+
+func select_biome(biome_name: String) -> void:
 	current_biome = biome_name
+
+
+func set_last_selected_position(position: Vector2i) -> void:
 	last_selected_position = position
-	var changed = old_idx != plot_idx or old_biome != biome_name
-	return {
-		"selection_changed": changed,
-		"old_idx": old_idx,
-		"new_idx": plot_idx,
-		"old_biome": old_biome,
-		"new_biome": biome_name,
-		"position": position
-	}
 
 
 func toggle_plot_check(position: Vector2i) -> Dictionary:

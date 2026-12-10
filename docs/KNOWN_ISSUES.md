@@ -80,9 +80,6 @@ Closed 2026-08-17. The Game Codex documents how Standing affects prices through 
   redefine the same math (`AxialField`/`FactionField`/`IconEdge`) two
   incompatible ways. Unbuilt, not live — flagged for whoever picks either
   seed up — `docs/history/2026-07-29_SLOP_PATROL.md` knot #36.
-- **`QuantumInstrumentInput._focus_plot` writes selection state directly**
-  instead of through `QuantumInstrument.select_plot()` — a parallel-authority
-  smell, behavior-identical today — `docs/history/2026-07-29_SLOP_PATROL.md` knot #39.
 
 Closed 2026-12-07. The unused executor API was removed (knot #27), and
 `rig_bubble_state` reads the plot's measured state (knot #40).
