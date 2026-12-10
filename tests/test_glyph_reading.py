@@ -54,7 +54,7 @@ def smoke():
 
 def test_smoke_passes_and_covers_the_cases(smoke):
     for name in ("dark_empty", "dark_flag", "north_wins", "south_wins", "tie", "ask_half",
-                 "news_same", "news_flip", "news_wobble", "forecast", "target", "ties"):
+                 "news_same", "news_flip", "news_pole_flip", "news_wobble", "forecast", "target", "ties"):
         assert name in smoke, name
 
 
@@ -88,6 +88,8 @@ def test_news_follows_relative_entropy(smoke):
     wobble = smoke["news_wobble"]["out"]["news"]
     assert flip > wobble
     assert wobble == pytest.approx(1 - math.exp(-kl_nats(0.6, 0.5)))
+    assert smoke["news_pole_flip"]["out"]["news"] > 0.8
+    assert smoke["north_wins"]["out"]["p0"] == pytest.approx(0.76)
     # .9 north shown, now .1 north: the doc's "a certainty breaking, D ~ 1.8"
     assert flip == pytest.approx(1 - math.exp(-kl_nats(0.1, 0.9)))
 

@@ -24,6 +24,7 @@ extends RefCounted
 ##   lit      true
 ##   poles    [north, south]                                       §2 glyphs are poles
 ##   pole     the pole with the larger probability; a tie goes north   §3 ket
+##   p0       the north marginal, so a surface can store what it showed
 ##   p        that pole's probability                                  §3 population `[.76]👥`
 ##   r        Bloch length, snapshot r_bloch (r as a fallback)         §3 Bloch vector
 ##   theta    Bloch polar angle                                        §3 Bloch vector
@@ -53,17 +54,15 @@ const KIND_DARK := "dark"
 const RESOLUTION := 0.01
 
 ## Every field a lit record can carry, and the three a dark one keeps.
-const FIELDS := ["lit", "poles", "pole", "p", "r", "theta", "phi", "ask", "news",
+const FIELDS := ["lit", "poles", "pole", "p", "p0", "r", "theta", "phi", "ask", "news",
 	"ties", "target", "kind", "text"]
 const DARK_FIELDS := ["lit", "poles", "kind", "text"]
 
 
 ## opts (all optional):
 ##   lit              bool, default true when the snapshot is present
-##   last_shown_p     what this surface last showed for the dominant pole's
-##                    probability; absent = never shown
-##   last_shown_pole  which pole that was; absent = the pole now, which cannot see a
-##                    flip from north to south at the same strength
+##   last_shown_p0    the north marginal this surface last showed; absent = never
+##                    shown (news = 1)
 ##   ties             {partner_id: mutual information in bits}
 ##   target           {emoji: forecast probability} from the biome attractor
 ##   forecast         bool: the snapshot is itself a lookahead forecast
@@ -88,11 +87,12 @@ static func of(snapshot: Dictionary, poles: Array, opts: Dictionary = {}) -> Dic
 		"poles": [north, south],
 		"pole": pole,
 		"p": p,
+		"p0": p_north,
 		"r": float(snapshot.get("r_bloch", snapshot.get("r", 0.0))),
 		"theta": float(snapshot.get("theta", PI / 2.0)),
 		"phi": float(snapshot.get("phi", 0.0)),
 		"ask": GlyphLanguage.ask_probability(p),
-		"news": _news(p_north, north, pole, opts),
+		"news": _news(p_north, opts),
 		"ties": _ties_above_resolution(opts.get("ties", {})),
 		"kind": KIND_FORECAST if forecast else KIND_MEASURED,
 	}
@@ -121,21 +121,26 @@ static func _dark(north: String, south: String) -> Dictionary:
 
 static func _has_probabilities(snapshot: Dictionary) -> bool:
 	for k in ["p0", "p1"]:
-		if not snapshot.has(k) or not GlyphLanguage._is_number(snapshot[k]):
+		if not snapshot.has(k) or not _is_number(snapshot[k]):
 			return false
 	return true
 
 
-## News is relative entropy on the north marginal (GlyphLanguage.relative_entropy
-## takes north marginals), so the remembered dominant-pole probability is turned
-## into a north marginal first. Never shown: D = infinity, news = 1.
-static func _news(p_north_now: float, north: String, pole_now: String, opts: Dictionary) -> float:
-	if not opts.has("last_shown_p") or not GlyphLanguage._is_number(opts["last_shown_p"]):
+## News is relative entropy on the north marginal (what GlyphLanguage.relative_entropy
+## takes), against the north marginal this surface last showed. Never shown:
+## D = infinity, news = 1.
+static func _news(p0_now: float, opts: Dictionary) -> float:
+	if not opts.has("last_shown_p0") or not _is_number(opts["last_shown_p0"]):
 		return 1.0
-	var q := clampf(float(opts["last_shown_p"]), 0.0, 1.0)
-	if str(opts.get("last_shown_pole", pole_now)) != north:
-		q = 1.0 - q
-	return GlyphLanguage.mention_probability(GlyphLanguage.relative_entropy(p_north_now, q))
+	var q := clampf(float(opts["last_shown_p0"]), 0.0, 1.0)
+	return GlyphLanguage.mention_probability(GlyphLanguage.relative_entropy(p0_now, q))
+
+
+static func _is_number(v) -> bool:
+	if not (v is float or v is int):
+		return false
+	var f := float(v)
+	return not (is_nan(f) or is_inf(f))
 
 
 static func _ties_above_resolution(ties) -> Dictionary:
@@ -144,7 +149,7 @@ static func _ties_above_resolution(ties) -> Dictionary:
 		return out
 	for partner in ties:
 		var mi = ties[partner]
-		if GlyphLanguage._is_number(mi) and float(mi) > RESOLUTION:
+		if _is_number(mi) and float(mi) > RESOLUTION:
 			out[partner] = mi
 	return out
 
@@ -157,6 +162,6 @@ static func _target_for(target: Dictionary, pole: String):
 			if GlyphLanguage.canonical(str(k)) == want:
 				v = target[k]
 				break
-	if v != null and GlyphLanguage._is_number(v):
+	if v != null and _is_number(v):
 		return float(v)
 	return null

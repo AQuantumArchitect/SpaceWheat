@@ -62,19 +62,16 @@ func _init() -> void:
 
 	# --- news ---
 	_check(a["news"] == 1.0, "never shown: everything is news")
-	var same := _case("news_same", {"p0": 0.76, "last": 0.76}, GlyphReading.of(_snap(0.76), POLES, {"last_shown_p": 0.76}))
+	var same := _case("news_same", {"p0": 0.76, "last": 0.76}, GlyphReading.of(_snap(0.76), POLES, {"last_shown_p0": 0.76}))
 	_check(same["news"] < 1e-9, "unchanged reading: news ~ 0")
-	var flip := _case("news_flip", {"p0": 0.1, "last": 0.9, "last_pole": "👥"}, GlyphReading.of(_snap(0.1), POLES, {"last_shown_p": 0.9, "last_shown_pole": "👥"}))
-	var wobble := _case("news_wobble", {"p0": 0.6, "last": 0.5}, GlyphReading.of(_snap(0.6), POLES, {"last_shown_p": 0.5}))
+	var flip := _case("news_flip", {"p0": 0.1, "last_p0": 0.9}, GlyphReading.of(_snap(0.1), POLES, {"last_shown_p0": 0.9}))
+	var wobble := _case("news_wobble", {"p0": 0.6, "last_p0": 0.5}, GlyphReading.of(_snap(0.6), POLES, {"last_shown_p0": 0.5}))
 	_check(flip["news"] > wobble["news"], "a certainty breaking (.9 to .1) is bigger news than a wobble (.5 to .6)")
-	_check(is_equal_approx(wobble["news"], GlyphLanguage.mention_probability(GlyphLanguage.relative_entropy(0.6, 0.5))), "news is mention_probability of relative_entropy(now, last)")
-	# dominant pole .9 north, now .9 south: same p, flipped pole. Only last_shown_pole sees it.
-	var pole_flip := GlyphReading.of(_snap(0.1), POLES, {"last_shown_p": 0.9, "last_shown_pole": "👥"})
-	var blind := GlyphReading.of(_snap(0.1), POLES, {"last_shown_p": 0.9})
-	_check(pole_flip["news"] > 0.8, "same strength, other pole, last_shown_pole given: big news")
-	_check(blind["news"] < 1e-9, "without last_shown_pole the pole is assumed unchanged")
-	var pole_flip_south := GlyphReading.of(_snap(0.1), POLES, {"last_shown_p": 0.9, "last_shown_pole": "🍞"})
-	_check(pole_flip_south["news"] < 1e-9, "last shown south at .9, still south at .9: no news")
+	_check(is_equal_approx(wobble["news"], GlyphLanguage.mention_probability(GlyphLanguage.relative_entropy(0.6, 0.5))), "news is mention_probability of relative_entropy(p0 now, last_shown_p0)")
+	var pole_flip := _case("news_pole_flip", {"p0": 0.1, "last_p0": 0.9}, GlyphReading.of(_snap(0.1), POLES, {"last_shown_p0": 0.9}))
+	_check(pole_flip["pole"] == "🍞" and pole_flip["news"] > 0.8, ".9 north then .9 south: news near 1")
+	_check(is_equal_approx(a["p0"], 0.76) and is_equal_approx(b["p0"], 0.24), "p0 is the north marginal")
+	_check(GlyphReading.of(_snap(0.24), POLES, {"last_shown_p0": 0.24})["news"] < 1e-9, "south dominant, unchanged: no news")
 
 	# --- forecast propagation ---
 	var f := _case("forecast", {"p0": 0.4, "forecast": true}, GlyphReading.of(_snap(0.4), POLES, {"forecast": true}))

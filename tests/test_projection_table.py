@@ -35,7 +35,7 @@ def load_surfaces():
 def record_fields():
     src = read_source(READING)
     m = re.search(r"const FIELDS := \[(.*?)\]", src, re.S)
-    return set(re.findall(r'"([a-z_]+)"', m.group(1)))
+    return set(re.findall(r'"([a-z_0-9]+)"', m.group(1)))
 
 
 def reads(mark):
@@ -50,7 +50,7 @@ def test_the_table_has_the_field3d_surface():
 
 def test_every_mark_is_named_and_reads_a_real_field_or_says_what_it_reads():
     fields = record_fields()
-    assert {"lit", "pole", "p", "r", "theta", "phi", "ask", "news", "ties", "target",
+    assert {"lit", "pole", "p", "p0", "r", "theta", "phi", "ask", "news", "ties", "target",
             "kind", "text", "poles"} <= fields
     for surface, spec in load_surfaces().items():
         assert spec["gate"] in fields, surface
