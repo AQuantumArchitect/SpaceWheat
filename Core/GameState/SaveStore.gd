@@ -23,28 +23,53 @@ static func ensure_save_dir() -> void:
 		dir.make_dir("saves")
 
 
-## Playtest / full-reset wipe: every file under user://saves/ (manual slots,
-## autosave ring, emoji sidecars, the artifact index). Settings, logs, and
-## shader cache stay. reset.bat on Windows does the same from outside the
-## process so a locked exe cannot keep a stale tutorial_seen alive.
+## Full reset clears the save tree, legacy backup trees, and loose root saves.
+## Returns the number of save files removed. Settings, logs, and shader cache stay.
 static func wipe_play_state() -> int:
-	ensure_save_dir()
-	var dir := DirAccess.open(SAVE_DIR)
+	var dir := DirAccess.open("user://")
 	if dir == null:
 		return 0
+	dir.include_hidden = true
 	var removed := 0
-	dir.list_dir_begin()
+	for entry in dir.get_directories():
+		var path := "user://".path_join(entry)
+		if path + "/" == SAVE_DIR or entry.begins_with("saves_backup"):
+			if dir.is_link(entry):
+				dir.remove(entry)
+			else:
+				removed += _wipe_tree(path)
+	for entry in dir.get_files():
+		if entry.begins_with("save_slot_") or entry.begins_with("autosave_"):
+			if dir.remove(entry) == OK:
+				removed += 1
+	ensure_save_dir()
+	return removed
+
+
+static func _wipe_tree(path: String) -> int:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return 0
+	dir.include_hidden = true
+	var subdirs: Array[String] = []
+	var files: Array[String] = []
+	if dir.list_dir_begin() != OK:
+		return 0
 	var entry := dir.get_next()
 	while entry != "":
-		if entry != "." and entry != "..":
-			if dir.current_is_dir():
-				# Nested save folders are not a thing we write; skip rather than
-				# recurse into something unexpected.
-				pass
-			elif dir.remove(entry) == OK:
-				removed += 1
+		if dir.current_is_dir() and not dir.is_link(entry):
+			subdirs.append(path.path_join(entry))
+		else:
+			files.append(entry)
 		entry = dir.get_next()
 	dir.list_dir_end()
+	var removed := 0
+	for child in subdirs:
+		removed += _wipe_tree(child)
+	for file in files:
+		if dir.remove(file) == OK:
+			removed += 1
+	DirAccess.remove_absolute(path)
 	return removed
 
 

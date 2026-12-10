@@ -93,17 +93,11 @@ tests/test_plant_shows_and_opens_board.py::test_planted_word_opens_that_faction_
 # Act 0 derives its step from quest progression.
 tests/test_save_load_adversarial.py::test_packed_new_game_is_act0_until_tutorial_seen
 
-# The Windows reset helper leaves legacy backup folders.
-tests/test_save_load_adversarial.py::test_reset_bat_wipes_backup_folders
-
 # Packed scenario loading does not bypass the resource cache as asserted.
 tests/test_save_load_adversarial.py::test_scenario_load_ignores_resource_cache
 
 # Welcome routing lacks the proposed close-generation guard.
 tests/test_save_load_adversarial.py::test_welcome_ghost_pop_does_not_onboard
-
-# Save wiping leaves backups and nested directories.
-tests/test_save_load_adversarial.py::test_wipe_play_state_kills_backups_and_nested_dirs
 
 # The Z New path no longer requests the asserted wipe-first restart.
 tests/test_save_load_adversarial.py::test_z_new_wipes_title_f_does_not
