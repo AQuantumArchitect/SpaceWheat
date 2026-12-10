@@ -63,8 +63,7 @@ All in `Core/Visualization/QuantumField3D.gd`.
 | Vectors and trails | state history | Bloch | `_vectors`, trail | kept |
 | Lindblad arrows | pump and drain | plot flags | `_spawn_lindblad_glyph` | kept |
 | Rail portals | other biomes | biome list | `_rebuild_portals` | retired in section 6 |
-
-Not verified: the exact draw function for the metro lines and the trail. The row says what each is for, not where it lives.
+Not verified: the exact draw function for the metro lines and the trail.
 
 A test pins the table: `tests/test_projection_table.py` (new). It reads this table's names and fails when a mark in the field source has no row, or a row has no mark.
 
@@ -84,6 +83,8 @@ A test pins the table: `tests/test_projection_table.py` (new). It reads this tab
 - G, H, J, K, L, `;` or a tap on a plot brings the circle back.
 - Bulk-check moves to Shift+`'`. The key arrives as `'` with `is_shift_pressed()`, so no new keycode is needed. Whether Shift+`'` works on every keyboard layout: not verified.
 - The hat stays Ace. A hat NULL is open question 2.
+
+Conflict: `InputBindingRegistry.PLOT_ROW_KEYCODES` lists `'` (`KEY_APOSTROPHE`) as a 7th plot key, while `_handle_plot_row_input` only reaches six plots and its comment calls the 7th key bulk-select, not a plot. The brief makes `'` the return-to-NULL key. Resolution: `'` is NULL and Shift+`'` is bulk-check. `KEY_APOSTROPHE` leaves the plot-row list. The 7th plot has no key until the owner names one (open question 3).
 
 ### Every reader of a focus, and what it does at -1
 
@@ -121,22 +122,48 @@ A test pins the table: `tests/test_projection_table.py` (new). It reads this tab
 
 Today a tap is hat-independent. The first tap on a plot focuses and arms it, the next runs `predict_tap_verb` (attend, measure or pop). Right click calls `handle_bubble_gather`, which is a no-op unless the verb is pop. Middle click is handled nowhere. `PlotTile.long_pressed` is emitted and nothing connects to it.
 
-Put the grammar in `ToolConfig` as two fields per hat:
+### What already exists on this
 
-- `tap_cycle`: the verbs repeated taps walk through.
+Two design docs came first. Neither is shipped code.
+
+| Doc | Proposes | Shipped? |
+|---|---|---|
+| [HAT_POINTER_GESTURES.md](HAT_POINTER_GESTURES.md) (design for #197, owner picks bindings) | A data table `{frame: {tap, drag}}` next to `ToolConfig`; missing rows inherit Ace; `node_dragged(grid_pos, delta)` for a one-orb drag; Druid drag quantised into golden-angle spin steps priced per step or per drag; one drag-vs-orbit-vs-chain rule | No. A grep of the code finds no `node_dragged` and no gesture table. `handle_bubble_tap` still uses only the Ace loop. Camera orbit, `chain_swiped` and right-click Gather do exist |
+| [MOUSE_PARITY_AUDIT.md](MOUSE_PARITY_AUDIT.md) (1452 lines, mostly a wave-by-wave history) | Nothing about gestures. It records why taps ignore the hat: the 2026-08-05 mouse-only campaign needed one verb loop. It also pins key/click twins (`test_key_click_refusal_parity.py`) | Its checks are live. It says nothing on middle click, wheel or long press |
+
+Where this note agrees with them:
+
+- Gestures are data next to `ToolConfig`, not branches. Missing rows inherit Ace. An explicit empty binding turns a gesture off.
+- Biome switch, first-tap selection and Shift/multi checking run before verb dispatch.
+- Every gesture goes through `_run_action` and `ActionValidator`.
+- The pinch guard comes first in `_gui_input`.
+
+Where this note differs or supersedes:
+
+- Ace tap. The doc keeps today's state-driven loop. The owner's 9 Dec words win: repeated taps alternate Attend and Strike, and Gather is long-press or right-click. So Ace's `tap` becomes a cycle, not the predictor.
+- A third axis, `hold` (long press, same verb as right click). The doc has no such axis. Only Ace gets an entry, from the owner. The other hats get none until the owner names one. Per-hat `hold` entries for them would have no owner words or doc behind them.
+- Middle click (pause) and the wheel (zoom now, time scrub later) are new. The docs are silent.
+- Every other hat keeps the doc's tap and drag entries, because the owner's words do not touch them. The doc's own caveat stands: the owner chooses, and a non-Ace row does not ship until adopted.
+
+Put the grammar in `ToolConfig` as three fields per hat:
+
+- `tap_cycle`: the verbs repeated taps walk through. A one-entry cycle repeats that verb.
+- `drag`: the verb of a one-orb drag (the doc's field; reported as `node_dragged`).
 - `hold`: the verb of a long press or right click.
 
-| Hat | tap_cycle | hold | Status |
-|---|---|---|---|
-| Ace | attend, measure (Strike) | pop (Gather) | owner's |
-| Spark | select only | jolt_inspect | proposal |
-| Icon | select only | inspect_qubit | proposal |
-| Merchant | select only | read_price | proposal |
-| Captain | none (acts on biomes) | forecast_biome_discovery | proposal |
-| Operator | select only (build_gate needs a checked pair) | inspect | proposal |
-| Druid | rotate_up | hadamard | proposal |
+| Hat | tap_cycle | drag | hold | Source |
+|---|---|---|---|---|
+| Ace | attend, measure (Strike) | none | pop (Gather) | owner, 9 Dec |
+| Druid | hadamard (Superpose) | left = rotate_down, right = rotate_up (priced per step first) | none | doc; owner 3 Dec |
+| Operator | inspect | orb to orb builds a gate; drag off to a visible target breaks one | none | doc |
+| Spark | north-pole push (south push on secondary click is an option) | push toward the shown pole | none | doc |
+| Icon | track (`toggle_berry_track`) or loops | plot to icon list opens Add Icon | none | doc |
+| Merchant | price (`read_price`) | drag out = Export, in = Import | none | doc |
+| Captain | none | none | none | doc |
 
-First PR: every non-Ace hat inherits the Ace cycle, so non-Ace behaviour does not change. The table above is for the owner to call later.
+Ace's `hold` and right click are one verb, with the Ace eligibility check kept.
+
+First PR: only the Ace row and the table plumbing. Other hats keep inheriting Ace until the owner adopts their rows, which matches the doc.
 
 Other mouse rules:
 
@@ -254,7 +281,7 @@ Two files have one writer at a time: `Core/Visualization/QuantumField3D.gd` and 
 
 B before C (same file). D before E before F (same file). B and D can run together.
 
-Related, not read for this note: `docs/design/HAT_POINTER_GESTURES.md` and `docs/design/MOUSE_PARITY_AUDIT.md`. Check them for overlap before step C.
+Step C builds on [HAT_POINTER_GESTURES.md](HAT_POINTER_GESTURES.md) (see section 3). The Druid drag and its pricing are part of that doc's work, not this note's first PR.
 
 Floor for every PR: `SW_SKIP_LONG=1 python3 -m pytest tests/ -q`. Godot tests need `godot` on PATH or they skip.
 
@@ -264,8 +291,10 @@ Floor for every PR: `SW_SKIP_LONG=1 python3 -m pytest tests/ -q`. Godot tests ne
 |---|---|---|
 | 1 | Which ring is the "tracker circle"? | the thin reticle stroke |
 | 2 | Should hat NULL also exist, beside plot NULL? | no; the hat stays Ace |
-| 3 | The 7th plot's key, now that `'` is NULL? | none; the plot keeps its number |
+| 3 | `'` is in `PLOT_ROW_KEYCODES` as the 7th plot key and is also NULL. Which wins, and what is the 7th plot's key? | `'` is NULL; the 7th plot has no key until named |
 | 4 | Are miniatures fogged when unattended? | yes |
 | 5 | May dark plots leave the biome shape for the shelf (touches the 2026-08-11 ruling)? | yes, as a fixed row |
-| 6 | Non-Ace tap_cycle and hold (section 3 table)? | inherit Ace until called |
-| 7 | An F3 frame budget? | none set |
+| 6 | Adopt the non-Ace rows of the section 3 table (from the #197 design doc)? | inherit Ace until adopted |
+| 7 | Druid drag to rotate ("click and drag for druid rotations", #197): per step or per drag pricing, and live or release-time spin? | per step, resolved on release (the doc's first proposal) |
+| 8 | Do other hats get a `hold` verb? | no; only Ace |
+| 9 | An F3 frame budget? | none set |
