@@ -39,7 +39,7 @@ That claim is checkable, and the last section tells you how.
 | Density matrix ρ | the biome's cloud | Every biome is a ρ; the N overlay shows the raw matrix as a heatmap with per-register probability bars | **exact** | `Core/QuantumSubstrate/` |
 | Unitary evolution U = exp(−iH·dt) | the season | Watches states evolve under each biome's authored H; purity conserved to machine precision via eigendecomposition in the native C++ engine. There is no GDScript evolution fallback — if the extension is missing, the biome is frozen | **exact** | `QuantumComputer.evolve()`, `native/src/` |
 | Quantum gates | Operator (9) / Druid (0) frames | Builds Bell, GHZ, and cluster states by hand; 14 gates with exact unitary matrices, verified against exact density-matrix elements | **exact** | `Core/QuantumSubstrate/`, `tests/test_gate_exact_states.gd` |
-| Born rule + projective collapse | measurement (E) — the economy's engine | Samples a qubit; the state collapses; sampling is deterministically seeded so a save-load replays the same universe | **exact** | `Core/Actions/` |
+| Born rule + projective collapse | Strike (R in Ace) — the economy's engine | Draws an outcome from the qubit's Born probabilities using Godot's global RNG, with no save-specific seed. In a closed biome the state projects onto the sampled outcome. | **exact** | `Core/Actions/ProbeActions.gd` |
 | Weak measurement | the drain (open country) | Partial-strength readout: trace preserved, coherence decays as √(1−η); η = 0 and η = 1 limits tested | **exact** | `tests/test_drain_qubit.gd` |
 | Purity Tr(ρ²) and von Neumann entropy | "resolved / mixed"; kT | Reads purity on every inspect surface; the economy's kT is computed from live entropy | **exact** | inspect overlays |
 | Mutual information | the loom — gold edges | Entangles qubits and watches MI edges glow in proportion to bits (native path, physics rate) | **exact** | M-Graph view |
@@ -147,10 +147,10 @@ Nothing above needs to be taken on faith:
    probes, packet budget. Cross-impl Berry agreement is
    `tests/test_berry_phase_agreement.py`. Assays below exit nonzero if a claim
    fails. Per-probe: `godot --headless --path . -s tests/<name>.gd`.
-2. **The rig** — a deterministic headless JSON control surface
-   (`🍄/🎛️/rig_listener.gd`): script a preparation, evolve, measure with a fixed
-   roll, and check the numbers yourself. Reels (`Core/Gallery/reels/`) are worked
-   examples.
+2. **The rig** — a headless JSON control surface (`🍄/🎛️/rig_listener.gd`).
+   Script a preparation, evolve, and inspect the probabilities. The
+   `bridge_fuse` command also accepts a fixed roll for testing parity outcomes.
+   Reels (`Core/Gallery/reels/`) are worked examples.
 3. **The assays** — standalone Python ports validating the authored physics
    with no engine in the loop: `tools/ssh_assay.py`, `zeno_assay.py`,
    `eit_assay.py`, `gain_assay.py`, `clock_assay.py`, `transition_assay.py`,

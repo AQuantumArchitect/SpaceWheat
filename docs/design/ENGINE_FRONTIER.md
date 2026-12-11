@@ -210,7 +210,7 @@ already exists and was built for other reasons.
 | Machinery | State | Gallery use |
 |-----------|-------|-------------|
 | **The rig** (`🍄/🎛️/rig_listener.gd`) | Headless persistent session executing a JSONL action queue — ~40 verbs incl. gates, pumps, time-skip, overlays, quest ops | An attract reel is *data, not code*: a queue file plus timing |
-| **Deterministic measurement seeds** | Shipped — save-load replays the same universe | Postcards become **physics certificates**: every image reproducible from its seed |
+| **Deterministic measurement seeds** | Planned. Measurement currently draws from Godot's global RNG, whose state saves do not restore. | A restorable seeded source would let postcard replays reproduce measurement outcomes. |
 | **Headless assay pattern** (`tools/ssh_assay.py`) | Shipped (What Survives ch. 3) | The atlas plate generator follows it exactly |
 | **Visual grammar** (`QuantumVisualGrammar.gd`, one owner per channel) | Shipped; enforced (`VISUAL_MOTION_SCOUT.md`) | Wet country just made purity→radius and coherence→saturation vary *for the first time* — audit the newly live channels |
 | **Web preset** | Exists, experimental; wired for native WASM GDExtension (`EXPORT_HEALTH.md`) | The play link — the portfolio's front door |
@@ -220,23 +220,22 @@ already exists and was built for other reasons.
 
 ### G1 — Attract reels (the piece plays itself)
 
-A **reel** is a JSONL rig script with timing: seed the universe, walk a biome,
+A **reel** is a JSONL rig script with timing: walk a biome,
 inject an icon, weave entanglement, close a Berry loop, collapse something
 improbable, let a whisper land. The rig already executes every one of those
 verbs headless; what's missing is presentation plumbing — new rig verbs
 `focus_biome`, `set_overlay_tab`, `wait_phrames`, `caption` — and a kiosk
 runner: boot headed with `--reel <path>`, loop forever, any input exits to live
-play. Reels double as living documentation, trailer source, and regression
-theater (a reel that desyncs is a determinism bug found for free).
+play. Reels double as living documentation and trailer source. Comparing runs
+for desync across random outcomes depends on deterministic replay.
 
 ### G2 — Postcards (reproducible witness)
 
 One key: capture the current view at high resolution to `user://postcards/`
 with a **physics watermark strip** — biome, act, seed, Tr(ρ²), entanglement
-bits, sim time. Because measurement is seeded, the watermark is a *claim*: this
-exact universe, replayable. No other game can put "this really happened, and
-here is how to make it happen again" on a screenshot. Engine cost: a viewport
-capture plus a watermark composer; zero gameplay surface.
+bits, sim time. A reproducible postcard also needs a record of the inputs and
+a seeded RNG source whose state can be restored, as proposed in [Stage 2 of the
+timeline design](TIMELINE.md#stage-2-branch-here-size-l).
 
 ### G3 — The atlas plates (the catalog)
 

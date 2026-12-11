@@ -2070,7 +2070,7 @@ func _trigger_hybrid_refill():
 	#
 	# EMERGENCY RESCUE (Tier 1 - Tactical):
 	# Before queuing normal packet, check if any biomes are starving based on
-	# time (buffer_time < batch_time). If so, prepend small emergency packet.
+	# time (buffer_time < batch_time). If so, try a small emergency packet first.
 	# Update pause states (check for peeked terminals)
 	_update_biome_pause_states()
 	if _active_biome_names.is_empty():
@@ -2080,6 +2080,9 @@ func _trigger_hybrid_refill():
 	var starving_biomes = _check_starving_by_time()
 	if not starving_biomes.is_empty():
 		_queue_emergency_packet(starving_biomes)
+		if not _packet_queue.is_empty():
+			# Build the next refill after this packet has extended the buffer tail.
+			return
 
 	# TIER 2: Check which biomes need regular refill
 	var needs_refill = false

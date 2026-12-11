@@ -3,33 +3,6 @@
 # Delete entries that XPASS or are no longer collected.
 # Failures outside this list fail the suite. Never add an entry for a new failure.
 
-# Arc row classification no longer uses the asserted live_tutorial expression.
-tests/test_arc_grammar_and_knot_honesty.py::test_accepted_arc_is_now_not_open
-
-# The berry fast-forward check depends on the old Ace F handler layout.
-tests/test_arc_grammar_and_knot_honesty.py::test_ace_f_fast_fwd_when_berry_tracked
-
-# PlayerShell and RuntimeMount compute their own toast offsets.
-tests/test_arc_grammar_and_knot_honesty.py::test_hint_toast_stays_on_screen
-
-# X toggles Playthrough and Y explicitly selects Arc.
-tests/test_arc_grammar_and_knot_honesty.py::test_keyboard_x_lands_arc
-
-# Accepting a knot no longer uses the old biome_loops_linked special case.
-tests/test_arc_grammar_and_knot_honesty.py::test_knot_accept_is_not_a_handshake
-
-# The save check depends on the old knot reoffer branch.
-tests/test_arc_grammar_and_knot_honesty.py::test_knot_save_reoffers_when_lifts_still_open
-
-# S³ closure is checked by separate predicates from mutual winding.
-tests/test_arc_grammar_and_knot_honesty.py::test_loops_linked_needs_closed_lifts
-
-# Reap preview reads the loaded economy configuration directly.
-tests/test_arc_grammar_and_knot_honesty.py::test_reap_cost_quiet_before_economy
-
-# Arc offer priority no longer uses the old post-tutorial helper.
-tests/test_arc_grammar_and_knot_honesty.py::test_unsigned_arc_now_prefers_later_act
-
 # Captain charts a biome directly without the proposed discovery submenu.
 tests/test_discover_biome_confirm.py::test_add_biome_opens_a_pick_submenu
 
@@ -96,17 +69,11 @@ tests/test_plant_shows_and_opens_board.py::test_planted_word_opens_that_faction_
 # Act 0 derives its step from quest progression.
 tests/test_save_load_adversarial.py::test_packed_new_game_is_act0_until_tutorial_seen
 
-# The Windows reset helper leaves legacy backup folders.
-tests/test_save_load_adversarial.py::test_reset_bat_wipes_backup_folders
-
 # Packed scenario loading does not bypass the resource cache as asserted.
 tests/test_save_load_adversarial.py::test_scenario_load_ignores_resource_cache
 
 # Welcome routing lacks the proposed close-generation guard.
 tests/test_save_load_adversarial.py::test_welcome_ghost_pop_does_not_onboard
-
-# Save wiping leaves backups and nested directories.
-tests/test_save_load_adversarial.py::test_wipe_play_state_kills_backups_and_nested_dirs
 
 # The Z New path no longer requests the asserted wipe-first restart.
 tests/test_save_load_adversarial.py::test_z_new_wipes_title_f_does_not
