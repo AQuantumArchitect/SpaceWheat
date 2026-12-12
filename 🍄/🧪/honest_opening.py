@@ -705,6 +705,23 @@ def drive(rig, log=print, through="act2") -> dict:
     return HonestDrive(rig, log=log).drive(through=through)
 
 
+def lane(fn, log=print):
+    """Boot a private player-parity lane, call fn(HonestDrive, rig), shut it down.
+    The one boot recipe for every drive that plays the campaign honestly."""
+    sys.path.insert(0, str(_RUNNER_ROOT))
+    from rig_client import RigClient  # noqa: E402
+    c = RigClient(root_from_file=_RUNNER_ROOT / "milk_hunt_runner.py")
+    c.clear_rig_files(preserve_live_sentinel=False)
+    proc = c.start_listener(scenario_id="demos_normal", display_mode="headless",
+                            allow_resource_injection=False,
+                            extra_env={"RIG_UNLOCK_ALL": "0"})
+    try:
+        c.wait_for_ready(proc, timeout_s=240)
+        return fn(HonestDrive(c, log=log), c)
+    finally:
+        c.terminate_listener(proc)
+
+
 def main() -> int:
     sys.path.insert(0, str(_RUNNER_ROOT))
     from rig_client import RigClient  # noqa: E402
