@@ -485,22 +485,60 @@ class HonestDrive:
         return None
 
     # ---- act 1 (the first taste) and act 2's doors -------------------------
-    def berry_ritual(self, biome, target, rounds=14):
-        """Icon hat: F tracks each plot, the clock runs fast, R incorporates
-        every ripe loop — until the biome has consumed `target` berries."""
+    def axis_keys(self, biome, axis):
+        """Plot keys (as SEL_KEYS indices) whose bubble wears `axis` (e.g. 🦅🐇).
+        A sighted player reads the word off the bubble; plot_glance is that
+        read, and only revealed plots wear one."""
+        return [SEL_KEYS.index(p["key"].lower()) for p in self.t("plot_glance").get("plots", [])
+                if p.get("biome") == biome and p.get("axis") == axis
+                and p.get("key", "").lower() in SEL_KEYS]
+
+    def wear(self, hat, key):
+        """Don a hat only if it is not already worn: a hat key pressed while
+        wearing that hat does not re-don it (the player reads the hat off the
+        chip row; confirm_state is that read)."""
+        if self.t("confirm_state").get("current_frame") != hat:
+            self.press(key, settle=6)
+
+    def reveal_for_track(self, biome, i):
+        """Icon hat F tracks only a plot you can see. A plot gone dark (a strike
+        or a Mass Gather restores the fog) is attended first, in the Ace hat
+        [8], exactly as the banner says: "attend it first, so you can see it"."""
+        row = next((p for p in self.field_plots(biome) if p["key"].lower() == SEL_KEYS[i]), None)
+        if row is None or row.get("revealed"):
+            return
+        self.wear("ace", "8")
+        self.press(SEL_KEYS[i], settle=4)
+        self.press("f", settle=8)
+        self.wear("icon", "5")
+
+    def berry_ritual(self, biome, target, rounds=14, axis=None):
+        """Icon hat: F tracks a plot, the clock runs fast, R incorporates
+        every ripe loop — until the biome has consumed `target` berries.
+        With `axis`, the ritual works only the plot wearing that word (the
+        beat names it: "[F] tracks the 🦅/🐇 plot"); any other berry would
+        satisfy the count and miss the word."""
         self.press(self.biome_key(biome), settle=10)
-        self.press("5", settle=6)
+        self.wear("icon", "5")
         for _ in range(5):
             self.press("=", settle=4)  # clock to max
+        only = None
         for _ in range(rounds):
             bs = self.t("berry_state", biome=biome)
             if int(bs.get("consumed_count", 0)) >= target:
                 return True
+            if axis is not None and not only:
+                only = self.axis_keys(biome, axis)
+                if not only:
+                    self.log("  no revealed plot wears %s yet" % axis)
             for i, q in enumerate((bs.get("qubits", []) or [])[:6]):
+                if axis is not None and i not in only:
+                    continue
                 if q.get("ripe"):
                     self.press(SEL_KEYS[i], settle=4)
                     self.press("r", settle=8)
                 elif not q.get("tracked"):
+                    self.reveal_for_track(biome, i)
                     self.press(SEL_KEYS[i], settle=4)
                     self.press("f", settle=4)
             self.wait(3.0)
@@ -540,7 +578,7 @@ class HonestDrive:
                 return "could not buy 🌱×5 for the plant: " + why
         vk = self.biome_key("Village")
         self.press(vk, settle=10)
-        self.press("5", settle=6)
+        self.wear("icon", "5")
         empty = [p["key"] for p in self.t("plot_glance").get("plots", [])
                  if p.get("biome") == "Village" and p.get("empty")]
         if not empty:
@@ -570,7 +608,7 @@ class HonestDrive:
         return ("still missing %s after %d draws" % (missing, tries)) if missing else None
 
     def act2_doors(self, through="act2"):
-        if self.take_beat("first_breath", lambda: None if self.berry_ritual("StarterForest", 1)
+        if self.take_beat("first_breath", lambda: None if self.berry_ritual("StarterForest", 1, axis="🦅🐇")
                           else "no berry ripened in StarterForest"):
             return self.report
         if self.take_beat("spiral_breaks", lambda: None if self.berry_ritual("StarterForest", 2)
