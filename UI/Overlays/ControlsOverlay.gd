@@ -1952,6 +1952,8 @@ func _selected_arc_kind() -> String:
 	var it := _selected_arc_charge()
 	if it.is_empty():
 		return ""
+	if bool(it.get("dark", false)):
+		return "ahead"   # a door not open yet: dark, nothing to accept
 	if not bool(it.get("held", false)):
 		return "offered"
 	return "ready" if bool(it.get("ready", false)) else "held"
@@ -2096,7 +2098,7 @@ func _fill_arc_detail() -> void:
 	head.add_theme_constant_override("separation", 10)
 	var badge := Label.new()
 	badge.name = "ArcBadge"
-	badge.text = {"offered": "OPEN", "ready": "READY", "held": "%d%%" % int(round(_charge_progress(q) * 100.0))}.get(kind, "")
+	badge.text = {"offered": "OPEN", "ahead": "AHEAD", "ready": "READY", "held": "%d%%" % int(round(_charge_progress(q) * 100.0))}.get(kind, "")
 	badge.add_theme_font_size_override("font_size", 11)
 	badge.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD if kind == "ready" else Color(0.5, 0.9, 0.55, 0.95))
 	badge.custom_minimum_size = Vector2(52, 0)
@@ -2228,6 +2230,8 @@ func _make_arc_footer() -> Control:
 		call_deferred("_start_hint_pulse", claim_lbl)
 	elif kind == "held":
 		box.add_child(_make_muted_label("the work is on the field  ·  tap the light to go there", 11))
+	elif kind == "ahead":
+		box.add_child(_make_muted_label("a door ahead  ·  dark until it opens", 11))
 	else:
 		var n := IntroVoice.remembered_count()
 		var remembered := ("%d beats remembered — %s [%s]" % [n, SurfaceRooms.NAME_STORY, SurfaceRooms.KEY_STORY]) if n > 0 else "pick a row"
@@ -2314,6 +2318,9 @@ func _accept_selected_arc() -> void:
 	if it.is_empty():
 		RefusalVoice.note("pick a door first — G H J K L ; selects a row, then Accept [R]")
 		return
+	if bool(it.get("dark", false)):
+		RefusalVoice.note("not open yet — a door ahead has nothing to accept")
+		return
 	if bool(it.get("held", false)):
 		RefusalVoice.note("already yours — nothing to accept; Claim [R] works on a ready charge")
 		return
@@ -2334,6 +2341,8 @@ func _acknowledge_selected_arc() -> void:
 		return
 	var it := _selected_arc_charge()
 	if it.is_empty():
+		return
+	if bool(it.get("dark", false)):
 		return
 	if bool(it.get("held", false)):
 		# Normally unreachable (blank verb chips gate Q off held rows) — speak anyway.

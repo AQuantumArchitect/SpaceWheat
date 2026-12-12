@@ -18,6 +18,7 @@ func _cases() -> Array:
 		[{"type": "berry_consumed_count_gte", "biome": "StarterForest", "value": 8}, {"have": 8, "met": true}, {"have": 3, "met": false}],
 		[{"type": "gate_sequence_contains", "gate": "measure", "count": 1}, {"have": 2, "met": true}, {"have": 0, "met": false}],
 		[{"type": "gate_sequence_contains", "gate": "spark", "count": 1}, {"have": 1, "met": true}, {"have": 0, "met": false}],
+		[{"type": "gate_sequence_contains", "gate": "hadamard", "count": 1}, {"have": 1, "met": true}, {"have": 0, "met": false}],
 		[{"type": "biome_evolving", "biome": "Woodlot"}, {"met": true, "pairs": PAIRS}, {"met": false}],
 		[{"type": "biome_state_gte", "biome": "Village", "atom": "💨", "value": 0.12}, {"have": 0.2, "met": true, "target": 0.15, "pairs": PAIRS}, {"have": 0.08, "met": false, "target": 0.15, "pairs": PAIRS}],
 		[{"type": "biome_state_lte", "biome": "Lanternfall", "atom": "📯", "value": 0.25}, {"have": 0.1, "met": true, "target": 0.25}, {"have": 0.6, "met": false, "target": 0.25}],
@@ -47,7 +48,7 @@ func _cases() -> Array:
 		[{"type": "biome_linking_valid", "biome": "StarterForest"}, {"have": 2, "met": true}, {"have": 1, "met": false}],
 		[{"type": "contracts_kept_gte", "faction": "Millwright's Union", "value": 1}, {"have": 1, "met": true}, {"have": 0, "met": false}],
 		[{"type": "biome_explored", "biome": "StarterForest"}, {"have": 6, "target": 6, "met": true}, {"have": 2, "target": 6, "met": false}],
-		# the five with no glyph form: the prose gloss, met or not
+		# the types with no pinned glyph form: the prose gloss, met or not
 		[{"type": "active_biome_is", "biome": "StarterForest"}, {"met": true}, {"met": false}],
 		[{"type": "story_flag_any", "ids": ["village_path_commons", "village_path_industrial"]}, {"met": true}, {"met": false}],
 		[{"type": "spinor_read", "value": -1}, {"met": true}, {"met": false}],
@@ -72,7 +73,7 @@ func _init() -> void:
 	for t in ChargeGlyph.types():
 		_check(covered.has(t), "type %s has a case" % t)
 	_check(ChargeGlyph.types().size() == 35, "the table holds all 35 types", str(ChargeGlyph.types().size()))
-	_check(ChargeGlyph.PROSE_TYPES.size() == 5, "five prose types")
+	_check(ChargeGlyph.PROSE_TYPES.size() == 17, "the prose types")
 	for t in ChargeGlyph.PROSE_TYPES:
 		_check(ChargeGlyph.FORMS[t]["form"] == "prose", "%s is marked prose in the table" % t)
 	# lead(): the first unmet glyph line, else the first glyph line

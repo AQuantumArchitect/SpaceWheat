@@ -18,7 +18,8 @@ class QMStub:
 		return story_offers.values()
 
 	func charge_quests() -> Array:
-		return active_quests.values()
+		# the real manager holds only signed quests; an unsigned live lesson is not held
+		return active_quests.values().filter(func(q): return bool(q.get("signed", true)))
 
 	func evaluate_predicate_score(_p) -> float:
 		return 0.0
@@ -111,6 +112,26 @@ func _run() -> void:
 			asks += 1
 	_check(asks == 2, "every predicate the charge asks is a line under the page", str(asks))
 	_check(overlay._arc_page_node.dim_of(0) == false, "a held row is lit")
+
+	# 3b. a door ahead (the live lesson, not signed): dark lines, after the lit arcs, no accept
+	qm.story_offers = {7: BREATH.duplicate(true)}
+	qm.active_quests = {1: {
+		"id": 1, "category": "TUTORIAL", "tutorial_teaches": "core_loop", "status": "active", "signed": false,
+		"body": "The Demos sleeps.", "display_name": "Core Loop",
+		"state_predicates": [{"type": "gate_sequence_contains", "gate": "measure", "count": 1}]}}
+	var page3 := ArcPage.build(qm, farm)
+	var dark_rows: Array = []
+	for it3 in page3["charges"]:
+		if bool(it3.get("dark", false)):
+			dark_rows.append(it3)
+	_check(dark_rows.size() == 1, "the live lesson is a door ahead on the page", str(page3["charges"].size()))
+	if dark_rows.size() == 1:
+		var dl := str(dark_rows[0]["row_line"]["sentence"])
+		print("ARC_PAGE_LINE ", dl)
+		_check(dl.contains("×?") and dl.ends_with("🚦"), "a door ahead is a dark form: ? and a bare light", dl)
+		_check(int(dark_rows[0]["row"]) == page3["charges"].size() - 1, "doors ahead come after the offered and held arcs")
+	for sec3 in page3["sections"]:
+		print("ARC_PAGE_LINE ", sec3["header"])
 
 	# 4. tabs: one Arc tab, no Charge tab
 	var names: Array = []

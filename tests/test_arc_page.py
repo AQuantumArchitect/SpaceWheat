@@ -89,3 +89,12 @@ def test_no_text_names_the_retired_charge_tab():
         for m in re.finditer(r"(on|to|your) Charge\b|Charge \[U\]|\[U\] Charge|X→U", read_source(rel)):
             hits.append((rel, m.group(0)))
     assert not hits, hits
+
+
+def test_the_pinned_ledger_forms_in_the_doc_parse():
+    doc = read_source("docs/GLYPH_LANGUAGE.md").split("### Pinned ledger forms")[1].split("## 16.")[0]
+    blocks = re.findall(r"```\n(.*?)```", doc, re.S)
+    lines = [l for b in blocks for l in b.splitlines() if l.strip()]
+    assert len(lines) == 4, lines
+    for l in lines:
+        assert check_form(l)["scope"], l

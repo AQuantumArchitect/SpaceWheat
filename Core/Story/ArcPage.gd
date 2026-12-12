@@ -75,7 +75,47 @@ static func structure(qm) -> Dictionary:
 			it["row"] = out["charges"].size()
 			it["arc"] = str(arc_id)
 			out["charges"].append(it)
+	_append_doors_ahead(out, qm)
 	return out
+
+
+## The doors ahead: what the old Arc room listed (IntroVoice.doors_ahead) that is not on the
+## page as an offered or held charge: the live lesson you have not signed. In the language's
+## own terms they are DARK: a section after the lit ones, its charges read with no
+## measurement (`?`), no light lit, nothing to accept.
+static func _append_doors_ahead(out: Dictionary, qm) -> void:
+	if qm == null or not qm.has_method("get_story_offers") or not ("active_quests" in qm):
+		return
+	var have := {}
+	for it in out["charges"]:
+		have[int(it["q"].get("id", -1))] = true
+	var by_arc := {}
+	var order: Array = []
+	for row in IntroVoice.doors_ahead(6, qm):
+		var q = row.get("data", {})
+		if not (q is Dictionary) or q.is_empty() or have.has(int(q.get("id", -1))):
+			continue
+		have[int(q.get("id", -1))] = true
+		var flag := str(q.get("source_flag", ""))
+		var at := CampaignRuntime.arc_of(flag) if flag != "" else {}
+		var arc_id := str(at.get("arc", LESSONS_ID)) if not at.is_empty() else LESSONS_ID
+		if not by_arc.has(arc_id):
+			by_arc[arc_id] = []
+			order.append(arc_id)
+		by_arc[arc_id].append({"q": q, "held": false, "dark": true,
+				"step": int(at.get("step", 0)) if not at.is_empty() else 0, "pos": _position(arc_id, q)})
+	for arc_id in order:
+		var list: Array = by_arc[arc_id]
+		var arc: Dictionary = CampaignRuntime.arc(str(arc_id))
+		out["sections"].append({
+			"arc": str(arc_id), "dark": true,
+			"title": str(arc.get("title", LESSONS_TITLE)) if str(arc_id) != LESSONS_ID else LESSONS_TITLE,
+			"step": int(list[0]["step"]), "steps": int(arc.get("steps", []).size()),
+			"indent": _indent(str(arc_id)), "charges": list})
+		for it in list:
+			it["row"] = out["charges"].size()
+			it["arc"] = str(arc_id)
+			out["charges"].append(it)
 
 
 ## The page, live: structure plus each charge's lines (ChargeGlyph), its lead line and
@@ -84,7 +124,9 @@ static func build(qm, farm) -> Dictionary:
 	var page := structure(qm)
 	for it in page["charges"]:
 		var q: Dictionary = it["q"]
-		var lines := ChargeGlyph.lines_for(q.get("state_predicates", []), qm, farm)
+		# A door ahead is read with no measurement: every number is dark.
+		var lines := ChargeGlyph.lines_for(q.get("state_predicates", []),
+				null if bool(it.get("dark", false)) else qm, null if bool(it.get("dark", false)) else farm)
 		it["lines"] = lines
 		it["ready"] = str(q.get("status", "")) == "ready"
 		it["title"] = IntroVoice.quest_title(q)

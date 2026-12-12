@@ -18,8 +18,12 @@ from test_glyph_language import check_form
 
 SMOKE = "tests/charge_glyph_smoke.gd"
 MODULE = "Core/Story/ChargeGlyph.gd"
+# the five receipts, and the twelve readings the language has no pinned form for
 PROSE = {"active_biome_is", "story_flag_any", "spinor_read", "wilson_survived_flip",
-         "winding_changed_uncut"}
+         "winding_changed_uncut", "coherence_fell", "coherence_at_least", "purity_at_most",
+         "soul_purity_gte", "mutual_information_at_least", "biome_spectral_gap_gte",
+         "biome_spectral_gap_lte", "berry_total_phase_gte", "standing_gte", "atom_count_gte",
+         "atom_diversity_gte", "gate_order"}
 # structure, not a reading: no number to go dark, but the light is bare when the reading is missing
 STRUCTURAL = {"biome_evolving", "icon_incorporated"}
 
@@ -61,7 +65,7 @@ def test_every_type_is_written_met_unmet_and_dark(rows):
 
 def test_every_glyph_line_parses_and_round_trips_with_the_reference_parser(rows):
     glyph = [r for r in rows if r["form"] == "glyph"]
-    assert len(glyph) == 32 * 3, len(glyph)   # 30 glyph types; gate_sequence_contains and gate_order have two samples
+    assert len(glyph) == 20 * 3, len(glyph)   # 18 glyph types; gate_sequence_contains has three samples (measure, spark, hadamard)
     for r in glyph:
         assert r["type"] not in PROSE
         p = check_form(r["sentence"])
@@ -103,9 +107,9 @@ def test_met_and_unmet_lines_carry_numbers_not_question_marks(rows):
             assert "×?" not in r["sentence"] and " now " not in r["sentence"] or re.search(r"now \[", r["sentence"]), r["sentence"]
 
 
-def test_the_five_prose_types_are_written_as_their_gloss_and_marked_prose(rows):
+def test_the_prose_types_are_written_as_their_gloss_and_marked_prose(rows):
     prose = [r for r in rows if r["type"] in PROSE]
-    assert {r["type"] for r in prose} == PROSE and len(prose) == 15
+    assert {r["type"] for r in prose} == PROSE and len(prose) == 18 * 3
     for r in prose:
         assert r["form"] == "prose" and r["scope"] == "" and r["sentence"].strip()
         with pytest.raises(ValueError):

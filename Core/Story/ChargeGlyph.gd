@@ -19,11 +19,12 @@ extends RefCounted
 ##             has measured, or a cache with no value yet, writes `now 💨?` or `×?`.
 ##
 ## Every glyph line this module writes parses with the reference parser in
-## tests/test_glyph_language.py (the block forms, `parse_form`). Where that grammar
-## has no clause for a quantity, the quantity is a count in hundredths (the
-## language's resolution, `GlyphLanguage.fmt_number`): `🗝×2` is 0.02. Five types
-## have no honest glyph form and are written as their prose gloss (PROSE_TYPES);
-## nothing is forced.
+## tests/test_glyph_language.py (the block forms, `parse_form`). Counts use the verbs of
+## docs/GLYPH_LANGUAGE.md §7 (❗ ❔ 📌 ✨ → ∇ ➰ ➿) and 🍓; a gate with no verb there is written
+## under its own name (`ledger/gate hadamard`). A reading the language has no pinned form for
+## (a scalar in hundredths, an angle, an order, a tally with no verb) is NOT forced into a
+## glyph: it is written as its prose gloss (PROSE_TYPES). The one pinned addition is the
+## faction standing line of the Self tab (`standing_line`, §15).
 
 const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 const PredicateGloss := preload("res://Core/Quests/PredicateGloss.gd")
@@ -31,13 +32,7 @@ const PredicateGloss := preload("res://Core/Quests/PredicateGloss.gd")
 const FORM_GLYPH := "glyph"
 const FORM_PROSE := "prose"
 const BERRY := "🍓"
-const ATOM := "🌱"
-const WORLD := "🌐"
 const SIGNATURE := "✨"
-const GAP := "📏"
-const PURITY := "⚪"
-const COHERENCE := "🟰"
-const TIE := "🪢"
 const LOOP := "➰"
 const BRIDGE := "➿"
 const FUSE := "∇"
@@ -53,6 +48,20 @@ const PROSE_TYPES := [
 	"spinor_read",           # a receipt
 	"wilson_survived_flip",  # a receipt
 	"winding_changed_uncut", # a receipt
+	# Readings the language has no pinned form for (a scalar in hundredths, an angle, an order,
+	# a tally with no verb): not forced into a glyph, written as their gloss.
+	"coherence_fell",  # no pinned form
+	"coherence_at_least",  # no pinned form
+	"purity_at_most",  # no pinned form
+	"soul_purity_gte",  # no pinned form
+	"mutual_information_at_least",  # no pinned form
+	"biome_spectral_gap_gte",  # no pinned form
+	"biome_spectral_gap_lte",  # no pinned form
+	"berry_total_phase_gte",  # no pinned form
+	"standing_gte",  # no pinned form
+	"atom_count_gte",  # no pinned form
+	"atom_diversity_gte",  # no pinned form
+	"gate_order",  # no pinned form
 ]
 
 ## Every predicate type the campaign's charges use (33 in beats, plus the two the
@@ -66,21 +75,21 @@ const FORMS := {
 	"biome_attractor_emoji_gte":   {"form": "glyph", "kind": "quantum", "says": "⟨emoji| ≥ [.4~]  now [.1~] (a forecast)"},
 	"atom_in_biome":               {"form": "glyph", "kind": "quantum", "says": "[p]|atom⟩ once seated, atom? while it is not"},
 	"icon_incorporated":           {"form": "glyph", "kind": "quantum", "says": "|north south⟩⟨✨|, the word it asks for"},
-	"standing_gte":                {"form": "glyph", "kind": "ledger", "unit": "hundredths", "says": "channel×have ≥ channel×need"},
+	"standing_gte": {"form": "prose", "why": "a standing is a fraction, not a tally"},
 	"signature_size_gte":          {"form": "glyph", "kind": "ledger", "says": "✨×have ≥ ✨×need"},
-	"berry_total_phase_gte":       {"form": "glyph", "kind": "ledger", "unit": "hundredths of a radian", "says": "➰×have ≥ ➰×need"},
-	"coherence_fell":              {"form": "glyph", "kind": "ledger", "unit": "hundredths", "says": "🟰×peak ≥ 🟰×from  🟰×now ≤ 🟰×to"},
-	"coherence_at_least":          {"form": "glyph", "kind": "ledger", "unit": "hundredths", "says": "🟰×now ≥ 🟰×need"},
-	"atom_diversity_gte":          {"form": "glyph", "kind": "ledger", "says": "🌐×have ≥ 🌐×need (distinct poles, all biomes)"},
-	"purity_at_most":              {"form": "glyph", "kind": "ledger", "unit": "hundredths", "says": "⚪×now ≤ ⚪×limit"},
-	"gate_order":                  {"form": "glyph", "kind": "ledger", "says": "each gate of the word: verb×have ≥ verb×owed (the order is in the gloss)"},
-	"mutual_information_at_least": {"form": "glyph", "kind": "ledger", "unit": "hundredths of a bit", "says": "🪢×now ≥ 🪢×need, ? until the MI cache fills"},
+	"berry_total_phase_gte": {"form": "prose", "why": "an angle the language has no form for"},
+	"coherence_fell": {"form": "prose", "why": "a hundredths reading the language has no form for"},
+	"coherence_at_least": {"form": "prose", "why": "a hundredths reading the language has no form for"},
+	"atom_diversity_gte": {"form": "prose", "why": "a tally with no verb to count"},
+	"purity_at_most": {"form": "prose", "why": "a hundredths reading the language has no form for"},
+	"gate_order": {"form": "prose", "why": "the order is the point, and no form writes order"},
+	"mutual_information_at_least": {"form": "prose", "why": "a reading in bits the language has no form for"},
 	"bridge_braids_gte":           {"form": "glyph", "kind": "ledger", "says": "➿×have ≥ ➿×need"},
 	"home_biome_has_emoji":        {"form": "glyph", "kind": "ledger", "says": "emoji×seats ≥ emoji×1 under ledger/home"},
-	"atom_count_gte":              {"form": "glyph", "kind": "ledger", "says": "🌱×have ≥ 🌱×need"},
-	"soul_purity_gte":             {"form": "glyph", "kind": "ledger", "unit": "hundredths", "says": "⚪×now ≥ ⚪×need under ledger/soul"},
-	"biome_spectral_gap_gte":      {"form": "glyph", "kind": "ledger", "unit": "hundredths", "says": "📏×gap ≥ 📏×need"},
-	"biome_spectral_gap_lte":      {"form": "glyph", "kind": "ledger", "unit": "hundredths", "says": "📏×gap ≤ 📏×limit"},
+	"atom_count_gte": {"form": "prose", "why": "a tally with no verb to count"},
+	"soul_purity_gte": {"form": "prose", "why": "a hundredths reading the language has no form for"},
+	"biome_spectral_gap_gte": {"form": "prose", "why": "a reading of H the language has no form for"},
+	"biome_spectral_gap_lte": {"form": "prose", "why": "a reading of H the language has no form for"},
 	"biome_frozen_loops_gte":      {"form": "glyph", "kind": "ledger", "says": "➰×banked ≥ ➰×need"},
 	"biome_loops_linked":          {"form": "glyph", "kind": "ledger", "says": "🪢×winding ≥ 🪢×need"},
 	"bridge_fused_gte":            {"form": "glyph", "kind": "ledger", "says": "∇×have ≥ ∇×need"},
@@ -105,9 +114,8 @@ const CHANNEL_GLYPH := {
 ## counts grammar takes. A gate with no verb is written under its own name, with
 ## 📌 (a thing done and kept) as the thing counted.
 const GATE_GLYPH := {
-	"measure": "❗", "batch_strike": "❗", "attend": "❔", "pop": "📌", "batch_gather": "📌",
-	"reap": "→", "inject_icon": "✨", "plant": "✨", "hadamard": "⤵",
-	"bell": "∇", "cnot": "∇", "cz": "∇", "swap": "↩",
+	"measure": "❗", "batch_strike": "❗", "attend": "❔", "batch_gather": "📌",
+	"reap": "→", "inject_icon": "✨", "bell": "∇", "cnot": "∇", "cz": "∇",
 }
 
 
@@ -157,21 +165,6 @@ static func line(pred: Dictionary, reading: Dictionary = {}) -> Dictionary:
 			if g == "":
 				return _ledger(t, "gate " + gate, [COMMIT], [_cmp(COMMIT, have, ">=", need)], met)
 			return _ledger(t, "gates", [g], [_cmp(g, have, ">=", need)], met)
-		"gate_order":
-			var word: Array = pred.get("gates", [])
-			var owed := {}
-			for gn in word:
-				var key := str(gn).strip_edges().to_lower()
-				owed[key] = int(owed.get(key, 0)) + 1
-			var have_by: Dictionary = reading.get("gates", {})
-			var fields: Array = []
-			var clauses: Array = []
-			for key in owed:
-				var gg := str(GATE_GLYPH.get(key, COMMIT))
-				if gg not in fields:
-					fields.append(gg)
-				clauses.append(_cmp(gg, have_by.get(key, null), ">=", owed[key]))
-			return _ledger(t, "gates", fields, clauses, met)
 		"biome_evolving":
 			return _scoped(t, biome, reading, [], [], met)
 		"biome_state_gte", "biome_state_lte":
@@ -196,44 +189,8 @@ static func line(pred: Dictionary, reading: Dictionary = {}) -> Dictionary:
 			var south := str(pred.get("south", ""))
 			return _scoped(t, biome, reading, [GlyphLanguage.operator([north, south], SIGNATURE)],
 					[north, south, SIGNATURE], met)
-		"standing_gte":
-			var ch := str(pred.get("channel", "trust"))
-			var cg := str(CHANNEL_GLYPH.get(ch, "🤝"))
-			return _ledger(t, str(pred.get("faction", "")), [cg],
-					[_cmp(cg, _hund(have), ">=", _hund(target))], met)
 		"signature_size_gte":
 			return _ledger(t, "signature", [SIGNATURE], [_cmp(SIGNATURE, have, ">=", target)], met)
-		"berry_total_phase_gte":
-			return _ledger(t, biome + " phase", [LOOP],
-					[_cmp(LOOP, _hund(have), ">=", _hund(target))], met)
-		"coherence_fell":
-			var from = pred.get("from", 0.3)
-			var to = pred.get("to", 0.15)
-			return _ledger(t, "coherence", [COHERENCE], [
-				_cmp(COHERENCE, _hund(reading.get("peak", null)), ">=", _hund(from)),
-				_cmp(COHERENCE, _hund(have), "<=", _hund(to))], met)
-		"coherence_at_least":
-			return _ledger(t, "coherence", [COHERENCE],
-					[_cmp(COHERENCE, _hund(have), ">=", _hund(target))], met)
-		"purity_at_most":
-			return _ledger(t, "purity", [PURITY],
-					[_cmp(PURITY, _hund(have), "<=", _hund(target))], met)
-		"mutual_information_at_least":
-			return _ledger(t, "MI", [TIE],
-					[_cmp(TIE, _hund(have), ">=", _hund(target))], met)
-		"atom_diversity_gte":
-			return _ledger(t, "world", [WORLD], [_cmp(WORLD, have, ">=", target)], met)
-		"atom_count_gte":
-			return _ledger(t, biome, [ATOM], [_cmp(ATOM, have, ">=", target)], met)
-		"soul_purity_gte":
-			return _ledger(t, "soul", [PURITY],
-					[_cmp(PURITY, _hund(have), ">=", _hund(target))], met)
-		"biome_spectral_gap_gte":
-			return _ledger(t, biome + " gap", [GAP],
-					[_cmp(GAP, _hund(have), ">=", _hund(target))], met)
-		"biome_spectral_gap_lte":
-			return _ledger(t, biome + " gap", [GAP],
-					[_cmp(GAP, _hund(have), "<=", _hund(target))], met)
 		"bridge_braids_gte":
 			return _ledger(t, "bridges", [BRIDGE],
 					[_cmp(BRIDGE, have, ">=", pred.get("value", 1))], met)
@@ -244,12 +201,12 @@ static func line(pred: Dictionary, reading: Dictionary = {}) -> Dictionary:
 			return _ledger(t, biome + " loops", [LOOP],
 					[_cmp(LOOP, have, ">=", pred.get("count", 1))], met)
 		"biome_loops_linked":
-			return _ledger(t, biome + " linked", [TIE],
-					[_cmp(TIE, have, ">=", pred.get("value", 1))], met)
+			return _ledger(t, biome + " linked", [BRIDGE],
+					[_cmp(BRIDGE, have, ">=", pred.get("value", 1))], met)
 		"biome_loop_closed_upstairs":
 			return _ledger(t, biome + " lift", [LOOP], [_cmp(LOOP, have, ">=", 1)], met)
 		"biome_linking_valid":
-			return _ledger(t, biome + " linking", [TIE], [_cmp(TIE, have, ">=", 2)], met)
+			return _ledger(t, biome + " linking", [BRIDGE], [_cmp(BRIDGE, have, ">=", 2)], met)
 		"contracts_kept_gte":
 			return _ledger(t, str(pred.get("faction", "")), [COMMIT],
 					[_cmp(COMMIT, have, ">=", pred.get("value", 1))], met)
@@ -327,12 +284,6 @@ static func read(pred: Dictionary, qm, farm) -> Dictionary:
 		"gate_sequence_contains":
 			if qm != null and qm.has_method("gate_count"):
 				have = int(qm.gate_count(str(pred.get("gate", ""))))
-		"gate_order":
-			var by := {}
-			if qm != null and qm.has_method("gate_count"):
-				for gn in pred.get("gates", []):
-					by[str(gn).strip_edges().to_lower()] = int(qm.gate_count(str(gn)))
-			rd["gates"] = by
 		"biome_state_gte", "biome_state_lte":
 			have = _marginal(biome, str(pred.get("atom", "")))
 		"biome_attractor_emoji_gte":
@@ -346,42 +297,9 @@ static func read(pred: Dictionary, qm, farm) -> Dictionary:
 				rd["seated"] = biome.quantum_computer.register_map.coordinates.has(atom)
 				if rd["seated"]:
 					rd["p"] = _marginal(biome, atom)
-		"standing_gte":
-			if farm != null and "faction_standings" in farm and farm.faction_standings != null \
-					and farm.faction_standings.get(str(pred.get("faction", ""))) != null and qm != null:
-				have = float(qm.standing_channel_now(str(pred.get("faction", "")), str(pred.get("channel", "trust"))))
 		"signature_size_gte":
 			if farm != null and "known_icons" in farm and farm.known_icons != null:
 				have = int(farm.known_icons.size())
-		"berry_total_phase_gte":
-			if biome != null and biome.quantum_computer.berry_register != null:
-				have = float(biome.quantum_computer.berry_register.get_consumed_phase())
-		"coherence_fell", "coherence_at_least":
-			if obs.has("coherence"):
-				have = float(obs["coherence"])
-			if t == "coherence_fell":
-				var wm = _watermark(qm)
-				if wm.has(str(obs.get("biome", ""))):
-					rd["peak"] = float(wm[str(obs.get("biome", ""))])
-		"purity_at_most":
-			if obs.has("purity"):
-				have = float(obs["purity"])
-		"mutual_information_at_least":
-			if obs.has("max_mutual_information"):
-				have = float(obs["max_mutual_information"])
-		"atom_diversity_gte":
-			if farm != null and farm.grid != null and qm != null:
-				have = int(qm.atom_diversity_now())
-		"atom_count_gte":
-			if biome != null and biome.quantum_computer.register_map != null:
-				have = int(biome.quantum_computer.register_map.coordinates.size())
-		"soul_purity_gte":
-			if farm != null and "faction_density" in farm and farm.faction_density != null and qm != null:
-				have = float(qm.soul_purity_now())
-		"biome_spectral_gap_gte", "biome_spectral_gap_lte":
-			if biome != null and biome.has_method("spectral_gap_now"):
-				var gp := float(biome.spectral_gap_now())
-				have = gp if gp >= 0.0 else null
 		"bridge_braids_gte", "bridge_fused_gte":
 			if farm != null and "bridge_register" in farm and farm.bridge_register != null:
 				have = int(farm.bridge_register.braids_total if t == "bridge_braids_gte" else farm.bridge_register.fused_total)

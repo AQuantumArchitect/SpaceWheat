@@ -1,6 +1,6 @@
 # Arc and Charge structure
 
-*Dated 2026-12-10. Planned work, nothing here is built. Live docs: [CAMPAIGN.md](../CAMPAIGN.md),
+*Dated 2026-12-10. Part built (2026-12-12): Arc and Charge are one page, X then Y (`Core/Story/ArcPage.gd`, `Core/Story/ChargeGlyph.gd`). There is no Charge room and no `[U]` on X. Section 3 below is the proposal: where it names `ρ.coh`, `H.gap` or a hundredths count, the pinned forms in GLYPH_LANGUAGE.md §15 ("Pinned ledger forms") replace it, and readings with no pinned form are shown as prose. Live docs: [CAMPAIGN.md](../CAMPAIGN.md),
 [GLYPH_LANGUAGE.md](../GLYPH_LANGUAGE.md).*
 
 Issue #94 promised this note in November. #95, #96, #97, #195 and #201 wait on it. The
