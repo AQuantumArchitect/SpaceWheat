@@ -41,6 +41,9 @@ func _run() -> void:
 	_check(_has_text(labels, "default run"), "Run tab shows a default-run row when no saves exist")
 	_check(_has_text(labels, "The Demos"), "Run tab defaults to The Demos")
 	_check(_has_text(labels, "demos_normal"), "Run tab exposes the demos scenario id")
+	var run_i := labels.find("RUN STATE")
+	_check(run_i >= 0 and labels.size() > run_i + 2 and labels[run_i + 1] == "build" and labels[run_i + 2] == BuildInfo.display(),
+		"Run tab shows the build string as the first row under run state")
 	var verbs := menu._current_verb_labels()
 	_check(str(verbs.get("R", "")) == "", "Run tab blanks R when no game is loaded")
 	_check(str(verbs.get("F", "")) == "play", "Run tab treats F as play when no game is loaded")
