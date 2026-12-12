@@ -41,7 +41,7 @@ def test_use_counts_persist():
 def test_rows_chips_and_arc_register_specific_targets():
     assert "func row_id(" in src("UI/Core/ObjectiveTargets.gd")
     board = src("UI/Overlays/QuestBoard.gd")
-    assert board.count("ObjectiveTargets.row_id(") >= 2   # offer rows + commitment rows
+    assert board.count("ObjectiveTargets.row_id(") >= 1   # the Deals page rows (offers and held deals alike)
     assert "ObjectiveTargets.register(key, cell)" in board  # R accept/deliver, F flatten chips
     ctl = src("UI/Overlays/ControlsOverlay.gd")
     assert ctl.count("ObjectiveTargets.row_id(") >= 2     # arc + charge rows

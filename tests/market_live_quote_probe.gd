@@ -83,8 +83,8 @@ func _run() -> void:
 	await _press(KEY_C, 5)
 	await _press(KEY_Y, 5)
 	var board = get_root().get_tree().get_first_node_in_group("quest_board")
-	if board == null or not board.visible or board.frame_id != "market":
-		_fail("the board did not open on Market (visible=%s frame=%s)" % [
+	if board == null or not board.visible or board.frame_id != "deals":
+		_fail("the board did not open on Deals (visible=%s frame=%s)" % [
 			str(board.visible if board else null), str(board.frame_id if board else null)])
 		return
 	if board._offer_pool.is_empty():
@@ -94,13 +94,13 @@ func _run() -> void:
 
 	# Pick a live offer (not a table-priced trade) and superpose its axis.
 	var pick := {}
-	for row in board._market_rows():
+	for row in board._deal_rows():
 		var d = row.get("data", {})
 		if d is Dictionary and not bool(d.get("supply_trade", false)) and d.has("market_offer_id"):
 			pick = d
 			break
 	if pick.is_empty():
-		_fail("no live offer on the Market board (pool=%d note=%s)" % [board._offer_pool.size(), board._market_status_note])
+		_fail("no live offer on the Deals page (pool=%d note=%s)" % [board._offer_pool.size(), board._market_status_note])
 		return
 	var oid = pick.get("id")
 	var c = lattice.get_contract(int(pick["market_offer_id"]))
@@ -194,7 +194,7 @@ func _run() -> void:
 
 	# expire: lock another live offer, run its clock out, watch it move again.
 	var other := {}
-	for row in board._market_rows():
+	for row in board._deal_rows():
 		var d = row.get("data", {})
 		if d is Dictionary and not bool(d.get("supply_trade", false)) and d.has("market_offer_id") \
 				and d.get("id") != oid:
@@ -237,7 +237,7 @@ func _row(board, offer_id) -> Dictionary:
 
 
 func _select_row(board, offer_id) -> void:
-	var rows: Array = board._market_rows()
+	var rows: Array = board._deal_rows()
 	for i in range(rows.size()):
 		var d = rows[i].get("data", {})
 		if d is Dictionary and d.get("id", null) == offer_id:

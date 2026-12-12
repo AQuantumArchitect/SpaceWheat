@@ -5,14 +5,16 @@ const UIProgression = preload("res://UI/Core/UIProgression.gd")
 
 ## C — Contract Surface, pipeline-aligned.
 ##
-## Tabs map one-to-one onto the manifold→market→quest pipeline:
+## Two tabs:
 ##   T  manifold     — physics tracer: live H/L/marginals/tensions per qubit pair
-##   Y  market       — ONE board: held commitments pin the stalls, offers fill
-##                     the free ones (hands N/6). Sort 1/2/3 = comfort/magnitude/tension.
-##   U  history      — completed / failed / expired (the old Commitments history)
+##   Y  deals        — ONE page of glyph lines (GlyphPage): offers and the deals you
+##                     hold, grouped under their issuer's scope. A held deal is a lit
+##                     line and takes one hand per undelivered piece (hands N/6, kept
+##                     by QuestManager). Sort 1/2/3 = comfort/magnitude/tension;
+##                     [4] swaps the open deals for the history (completed / failed).
 ##
-## Arc lives on X. Held + offers share the six-key ring so you only see new
-## deals in stalls you are not already holding.
+## The board opens on Deals. Arc lives on X. The six-key ring G H J K L ; addresses
+## the rows of the page being shown; A/D turn the page.
 
 # =============================================================================
 # SIGNALS (used by OverlayManager + HUD listeners)
@@ -29,22 +31,18 @@ const PredicateGloss = preload("res://Core/Quests/PredicateGloss.gd")
 const LindbladHandler = preload("res://Core/Instrumentation/Handlers/LindbladHandler.gd")
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const FRAME_MANIFOLD := "manifold"
-const FRAME_MARKET := "market"
-const FRAME_COMMITMENTS := "commitments"
+const FRAME_DEALS := "deals"
+const GlyphLineScript := preload("res://UI/Widgets/GlyphLine.gd")
+const GlyphPageScript := preload("res://UI/Widgets/GlyphPage.gd")
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 ## C and X share one grammar (SurfaceRooms; the campaign keymap mirrors it
-## for SurfaceGraph): T identity, Y offers, U what you hold. Commitments are
-## market contracts only — signed story beats live on X → Charge.
+## for SurfaceGraph): T identity, Y offers. On C the deals you hold are lit lines on the
+## same page as the offers — signed story beats live on X → Charge.
 const TAB_ROW := [
-	{"key": SurfaceRooms.KEY_IDENTITY, "frame": FRAME_MANIFOLD,    "name": SurfaceRooms.NAME_MANIFOLD},
-	{"key": SurfaceRooms.KEY_OFFERS,   "frame": FRAME_MARKET,      "name": SurfaceRooms.NAME_MARKET},
-	{"key": SurfaceRooms.KEY_HELD,     "frame": FRAME_COMMITMENTS, "name": SurfaceRooms.NAME_COMMITMENTS},
+	{"key": SurfaceRooms.KEY_IDENTITY, "frame": FRAME_MANIFOLD, "name": SurfaceRooms.NAME_MANIFOLD},
+	{"key": SurfaceRooms.KEY_OFFERS,   "frame": FRAME_DEALS,    "name": SurfaceRooms.NAME_DEALS},
 ]
-
-# The GHJKL; ring IS the stall count. Held commitments occupy stalls;
-# offers fill whatever is left. Legacy saves that already hold more than
-# six still render (paged) but take no new offers until a stall frees.
-const HANDS_MAX: int = 6
 
 # Item labels (G-;); keycode→slot via InputBindingRegistry.plot_index_for_keycode.
 const ITEM_KEYS := ["G", "H", "J", "K", "L", ";"]
@@ -55,7 +53,7 @@ const MARKET_FETCH_LIMIT: int = 24
 var _abandon_arm_qid: int = -1
 var _abandon_arm_channel: Dictionary = {}   # the channel row Q armed to close (F confirms)
 
-# Sort modes inside Market — chord 1/2/3 toggles within the tab.
+# Sort modes of the offers on the Deals page — chord 1/2/3.
 const MARKET_SORT_BY_KEY := {
 	KEY_1: MarketView.SortMode.COMFORT,
 	KEY_2: MarketView.SortMode.MAGNITUDE,
@@ -67,22 +65,12 @@ const MARKET_SORT_LABELS := {
 	MarketView.SortMode.TENSION:   "Tension↓",
 }
 
-# Sub-views inside Commitments — chord 1/2 toggles within the tab.
-const COMMITMENTS_VIEW_BY_KEY := {
-	KEY_1: "active",
-	KEY_2: "history",
-}
-const COMMITMENTS_VIEW_LABELS := {
-	"active":  "Active",
-	"history": "History",
-}
+# The open deals, or what is over (completed / failed) — [4] swaps them.
+const DEALS_HISTORY_KEY := KEY_4
 
 # =============================================================================
 # COLORS
 # =============================================================================
-const COLOR_COMFORT_POS := Color(0.5, 0.9, 0.55, 1.0)
-const COLOR_COMFORT_NEG := Color(0.95, 0.55, 0.5, 1.0)
-const COLOR_COMFORT_MID := Color(0.85, 0.85, 0.6, 1.0)
 
 # =============================================================================
 # STATE
@@ -110,7 +98,7 @@ var _item_page: int = 0
 var _market_status_note: String = ""
 
 var _market_sort_mode: int = MarketView.SortMode.COMFORT
-var _commitments_view: String = "active"
+var _deals_view: String = "open"   # "open" | "history"
 
 # UI nodes
 var _status_line: Label = null
@@ -140,8 +128,8 @@ func _init() -> void:
 	overlay_tier = 14
 	navigation_mode = NavigationMode.NONE
 	surface_id = "C"
-	frame_ids = [FRAME_MANIFOLD, FRAME_MARKET, FRAME_COMMITMENTS]
-	frame_id = FRAME_COMMITMENTS
+	frame_ids = [FRAME_MANIFOLD, FRAME_DEALS]
+	frame_id = FRAME_DEALS
 	action_labels = {"Q": "—", "E": "Refresh", "R": "—", "F": "—"}
 
 # =============================================================================
@@ -168,15 +156,16 @@ func set_biome(biome: Node) -> void:
 			_sync_market_pool()
 			_render_all()
 
-## The supply door (OverlayManager.open_board_on_supply): land on Market with
+## The supply door (OverlayManager.open_board_on_supply): land on Deals with
 ## the trade that pays `emoji` selected. Navigation ONLY — the row is
 ## left unaccepted: only R accepts.
 func show_supply_focused(emoji: String) -> void:
-	if frame_id != FRAME_MARKET:
-		set_frame(FRAME_MARKET)
+	_deals_view = "open"
+	if frame_id != FRAME_DEALS:
+		set_frame(FRAME_DEALS)
 	_sync_market_pool(true)
 	_inject_supply_offers()
-	var rows: Array = _market_rows()
+	var rows: Array = _deal_rows()
 	for i in range(rows.size()):
 		var data = rows[i].get("data", {})
 		if data is Dictionary and _is_supply(data) and str(data.get("supply_emoji", "")) == emoji:
@@ -185,19 +174,18 @@ func show_supply_focused(emoji: String) -> void:
 	_render_all()
 
 
-## The HUD door: land on Commitments (U) for a held quest (or History when
-## view == "history"). C and the contract chip open the fill tab, not Market.
-## Navigation ONLY — the claim stays a deliberate click on the board, so
-## A programmatic focus never claims: only R does.
+## The HUD door: land on Deals for a held deal (or the history when
+## view == "history"). C and the contract chip open this page.
+## Navigation ONLY — the claim stays a deliberate press on the board, so
+## a programmatic focus never claims: only R does.
 func show_commitments_focused(quest_id: int = -1, view: String = "active") -> void:
-	var want_history: bool = str(view) == "history"
-	_commitments_view = "history" if want_history else "active"
-	if frame_id != FRAME_COMMITMENTS:
-		set_frame(FRAME_COMMITMENTS)
+	_deals_view = "history" if str(view) == "history" else "open"
+	if frame_id != FRAME_DEALS:
+		set_frame(FRAME_DEALS)
 	if quest_id >= 0:
-		var rows: Array = _commitments_rows()
+		var rows: Array = _deal_rows()
 		for i in range(rows.size()):
-			var data = rows[i]
+			var data = rows[i].get("data", {})
 			if data is Dictionary and int(data.get("id", -1)) == quest_id:
 				_select(i)
 				break
@@ -328,19 +316,27 @@ func _on_unhandled_key(keycode: int, event: InputEvent) -> bool:
 	var item_idx := InputBindingRegistry.plot_index_for_keycode(keycode, ITEM_KEYS.size())
 	if item_idx >= 0:
 		# GHJKL; give a SLOT on the current page; _select takes an absolute index.
-		_select(_item_page * MAX_VISIBLE_ITEMS + item_idx)
+		_select(_page_first_row() + item_idx)
 		return true
-	if frame_id == FRAME_MARKET and MARKET_SORT_BY_KEY.has(keycode):
+	if frame_id == FRAME_DEALS and keycode == DEALS_HISTORY_KEY:
+		_deals_view = "open" if _deals_view == "history" else "history"
+		_reset_item_cursor()
+		_deals_sig = ""
+		_render_all()
+		return true
+	if frame_id == FRAME_DEALS and _deals_view != "history" and MARKET_SORT_BY_KEY.has(keycode):
 		_market_sort_mode = int(MARKET_SORT_BY_KEY[keycode])
 		_reset_item_cursor()
 		_render_all()
 		return true
-	if frame_id == FRAME_COMMITMENTS and COMMITMENTS_VIEW_BY_KEY.has(keycode):
-		_commitments_view = str(COMMITMENTS_VIEW_BY_KEY[keycode])
-		_reset_item_cursor()
-		_render_all()
-		return true
 	return false
+
+
+## The first absolute row the six-key ring addresses right now: the page being shown.
+func _page_first_row() -> int:
+	if frame_id == FRAME_DEALS and _deals_page != null and is_instance_valid(_deals_page):
+		return _deals_page.page_first_row()
+	return _item_page * MAX_VISIBLE_ITEMS
 
 
 ## Send the cursor back to row 0 / page 0, disarmed. Every event that reshuffles
@@ -351,6 +347,7 @@ func _reset_item_cursor() -> void:
 	_item_page = 0
 	_pinned_market_id = null
 	_pick_cleared = false
+	_deals_sig = ""
 
 func _on_frame_changed(_new_frame_id: String, _prev_frame_id: String) -> void:
 	_on_frame_changed_local()
@@ -362,14 +359,14 @@ func _on_frame_changed_local() -> void:
 
 func _on_activated() -> void:
 	super._on_activated()
-	# C opens Commitments (U) — the fill tab — not Market. Y is still one
-	# key away for new offers. A history door (expired toast) overrides
-	# this immediately via show_commitments_focused.
-	if frame_id != FRAME_COMMITMENTS:
-		set_frame(FRAME_COMMITMENTS)
+	# C opens on Deals: the held deals are its lit lines, the offers sit beside
+	# them. A history door (expired toast) overrides this immediately via
+	# show_commitments_focused.
+	if frame_id != FRAME_DEALS:
+		set_frame(FRAME_DEALS)
 	# Opening the board reads the live list: History is a look back you chose,
-	# not a state the next visit should inherit (R acts on Active only).
-	_commitments_view = "active"
+	# not a state the next visit should inherit (R acts on the open deals only).
+	_deals_view = "open"
 	# Channel records follow the register flags (a rig driver or an old save
 	# can set a flag with no contract): reconcile before listing them.
 	var lattice = _market_lattice()
@@ -394,17 +391,6 @@ func _on_verb_chip_gui_input(event: InputEvent, key: String) -> void:
 		"R": _on_action_r()
 		"F": _on_action_f()
 
-func _on_row_gui_input(event: InputEvent, idx: int) -> void:
-	# A click (or any number of clicks) only SELECTS the row: more info, never
-	# a verb. R (or the Accept label) is the one way to accept/deliver.
-	# Acts on PRESS, not release: the 1 s board heartbeat (_process ->
-	# _render_all) rebuilds every row node, and a click whose press and
-	# release straddled a rebuild lost its release with the freed node.
-	if not ClickWire.is_press(event):
-		return
-	accept_event()
-	_select(idx)
-
 ## Corner-toast feedback through the shell — board verbs must visibly land.
 func _toast_feedback(text: String) -> void:
 	var shell = InstrumentLocator.resolve_player_shell(self)
@@ -418,8 +404,8 @@ func _toast_feedback(text: String) -> void:
 func _on_action_q() -> void:
 	# Q = leave / change current run state.
 	match frame_id:
-		FRAME_COMMITMENTS:
-			if _commitments_view != "history":
+		FRAME_DEALS:
+			if _deals_view != "history":
 				_abandon_selected()
 		_:
 			pass
@@ -431,10 +417,10 @@ func _on_action_e() -> void:
 		FRAME_MANIFOLD:
 			_refresh_pool()
 			_render_all()
-		FRAME_MARKET:
+		FRAME_DEALS:
 			# E is info only: the toast OverlayBase raises from get_inspect_text.
 			# It never accepts, locks or re-rolls the list under the cursor.
-			if _selected_market_row().is_empty():
+			if _selected_row().is_empty():
 				_toast_feedback("🛒 %s" % (_market_status_note if _market_status_note != "" else "no offers yet"))
 		_:
 			pass
@@ -443,25 +429,25 @@ func _on_action_r() -> void:
 	# R = stay / commit current run state forward.
 	_disarm_abandon()
 	match frame_id:
-		FRAME_MARKET:
+		FRAME_DEALS:
 			if _pick_cleared:
 				_toast_feedback("• pick a row first — G H J K L ;")
 				return
-			if str(_selected_market_row().get("kind", "")) == "offer":
-				_accept_selected()
-		FRAME_COMMITMENTS:
-			if _commitments_view != "history":
-				_complete_selected()
+			if _deals_view == "history":
+				return
+			match str(_selected_row().get("kind", "")):
+				"offer": _accept_selected()
+				"held": _complete_selected()
 		_:
 			pass
 
 func _on_action_f() -> void:
-	# F = confirm an armed abandon (confirm-chord law) on Commitments, which
-	# have no clock. On Market, F locks the selected offer's price (or
-	# unlocks it): the offer stays on offer, its ask stops moving.
-	if frame_id == FRAME_COMMITMENTS and _commitments_view != "history" and _abandon_arm_qid >= 0:
+	# F = confirm an armed abandon (confirm-chord law) on a held deal, which has
+	# no clock. On an offer, F locks its price (or unlocks it): the offer stays on
+	# offer, its ask stops moving.
+	if frame_id == FRAME_DEALS and _deals_view != "history" and _abandon_arm_qid >= 0:
 		_abandon_confirmed()
-	elif frame_id == FRAME_MARKET and str(_selected_market_row().get("kind", "")) == "offer":
+	elif frame_id == FRAME_DEALS and str(_selected_row().get("kind", "")) == "offer":
 		_toggle_lock_selected()
 
 # =============================================================================
@@ -470,109 +456,10 @@ func _on_action_f() -> void:
 
 func get_inspect_text() -> String:
 	match frame_id:
-		FRAME_MARKET:      return _market_inspect_text()
-		FRAME_COMMITMENTS: return _commitments_inspect_text()
+		FRAME_DEALS:       return _deal_inspect_text()
 		FRAME_MANIFOLD:    return _manifold_inspect_text()
 		_:                 return ""
 
-func _market_inspect_text() -> String:
-	var mrow: Dictionary = _selected_market_row()
-	if mrow.is_empty():
-		return ""
-	if str(mrow.get("kind", "")) == "held":
-		var held_q = mrow.get("data", {})
-		return _commitments_inspect_text_for(held_q if held_q is Dictionary else {})
-	var offer: Dictionary = mrow.get("data", {})
-	if offer.is_empty():
-		return ""
-	if _is_channel_offer(offer):
-		return _channel_inspect_text(offer)
-	var proj: Dictionary = offer.get("market_projection", {})
-	var lines: Array[String] = []
-	lines.append("%s · %s × %d" % [
-		str(offer.get("faction", "?")),
-		str(offer.get("resource", "?")),
-		int(offer.get("quantity", 0)),
-	])
-	lines.append("[M %.2f s%.2f a%.2f e%+.2f]" % [
-		float(proj.get("market_score", 0.0)),
-		float(proj.get("scarcity", 0.0)),
-		float(proj.get("alignment", 0.0)),
-		float(proj.get("directional_edge", 0.0)),
-	])
-	# Faction↔biome resonance: how the faction's 12 axial preferences sit with
-	# this biome's live quantum observables (FactionStateMatcher). Physics-derived
-	# mood, not flavor dice.
-	if offer.has("faction_alignment"):
-		var res: float = float(offer.get("faction_alignment", 0.0))
-		lines.append("resonance %.2f — %s" % [res, _resonance_gloss(res)])
-		var prefs := str(offer.get("faction_preferences", ""))
-		if prefs != "":
-			lines.append("their axioms: %s" % prefs)
-		# The scalar decomposed: the axiom that sings and the one that grates —
-		# explain_alignment rows, the same terms the resonance number averages.
-		var best: Dictionary = {}
-		var worst: Dictionary = {}
-		for r in offer.get("faction_axiom_rows", []):
-			if not (r is Dictionary) or not bool(r.get("known", false)):
-				continue
-			if best.is_empty() or float(r.fit) > float(best.fit):
-				best = r
-			if worst.is_empty() or float(r.fit) < float(worst.fit):
-				worst = r
-		if not best.is_empty():
-			lines.append("sings: %s — they want %s, it reads %s (%.2f)" % [
-					str(best.channel), str(best.want), str(best.have), float(best.fit)])
-		if not worst.is_empty() and str(worst.get("channel", "")) != str(best.get("channel", "")):
-			lines.append("grates: %s — they want %s, it reads %s (%.2f)" % [
-					str(worst.channel), str(worst.want), str(worst.have), float(worst.fit)])
-	# Player↔faction kinship: how they sit with who YOU are becoming — geometric
-	# mean of per-axis agreement between your identity ρ's principal axes and
-	# their live alignment (FactionDensityMatrix.kinship; Core/Documentation/glossary/soul.md).
-	var kin_farm = InstrumentLocator.resolve_active_farm(self)
-	if kin_farm != null and ("faction_density" in kin_farm) and kin_farm.faction_density != null \
-			and kin_farm.faction_density.has_method("kinship"):
-		var reg = kin_farm.faction_density.get_registry()
-		var fac = reg.get_by_name(str(offer.get("faction", ""))) if reg != null else null
-		var kin: float = kin_farm.faction_density.kinship(fac)
-		if kin >= 0.0:
-			lines.append("they and you: %.2f — %s" % [kin, FactionDensityMatrix.kinship_gloss(kin)])
-	var explanation = offer.get("market_explanation", [])
-	if explanation is Array:
-		for line in explanation:
-			lines.append(str(line))
-	var farm = InstrumentLocator.resolve_active_farm(self)
-	var card_tip: String = _faction_card_tooltip(str(offer.get("faction", "")), farm)
-	if card_tip != "":
-		lines.append("")
-		lines.append(card_tip)
-	return "\n".join(lines)
-
-func _commitments_inspect_text() -> String:
-	return _commitments_inspect_text_for(_selected_held_quest())
-
-
-func _commitments_inspect_text_for(quest: Dictionary) -> String:
-	if quest.is_empty():
-		return ""
-	if _is_channel(quest):
-		return _channel_inspect_text(quest)
-	var farm = InstrumentLocator.resolve_active_farm(self)
-	# Face is faction + ask + bar. E holds the what, the how, and the math.
-	var lines: Array[String] = []
-	lines.append("%s · %s" % [str(quest.get("faction", "?")), _commitment_ask_text(quest, true)])
-	var body_text := str(quest.get("body", "")).strip_edges()
-	if body_text != "":
-		lines.append(body_text)
-	var hint := str(quest.get("tutorial_hint", "")).strip_edges()
-	if hint == "":
-		hint = str(quest.get("hint", "")).strip_edges()
-	if hint != "":
-		lines.append(hint)
-	var card_tip: String = _faction_card_tooltip(str(quest.get("faction", "")), farm)
-	if card_tip != "":
-		lines.append(card_tip)
-	return "\n".join(lines)
 
 func _manifold_inspect_text() -> String:
 	if current_biome == null or current_biome.quantum_computer == null:
@@ -644,7 +531,7 @@ func _requote_pool() -> void:
 	if lattice == null or not lattice.has_method("requote"):
 		return
 	var keep_id = null
-	if frame_id == FRAME_MARKET:
+	if frame_id == FRAME_DEALS:
 		var sel: Dictionary = _get_selected_offer()
 		if not sel.is_empty():
 			keep_id = sel.get("id", null)
@@ -685,6 +572,7 @@ func _requote_pool() -> void:
 static func _set_offer_ask(o: Dictionary, ask: int, price: float, moved: int) -> void:
 	var old := int(o.get("quantity", ask))
 	var res := str(o.get("resource", ""))
+	Deal.set_live_ask(o, ask)   # the deal's ask (and its resource/quantity mirror)
 	o["quantity"] = ask
 	o["cost_amount"] = price
 	o["quote_moved"] = moved
@@ -698,7 +586,7 @@ static func _set_offer_ask(o: Dictionary, ask: int, price: float, moved: int) ->
 
 
 func _reselect_offer(offer_id) -> void:
-	var rows: Array = _market_rows()
+	var rows: Array = _deal_rows()
 	for i in range(rows.size()):
 		var data = rows[i].get("data", {})
 		if data is Dictionary and data.get("id", null) == offer_id:
@@ -798,11 +686,11 @@ func _refresh_close_hint() -> void:
 	if not _close_hint:
 		return
 	var paging_hint := "  ·  A/D page" if _current_row_count() > MAX_VISIBLE_ITEMS else ""
-	if frame_id == FRAME_MARKET:
+	if frame_id == FRAME_DEALS:
 		var sort_label := str(MARKET_SORT_LABELS.get(_market_sort_mode, "?"))
-		_close_hint.text = "tap a row — again to act  ·  prices move live, [F] locks one  ·  ESC close  ·  T Y U tabs%s  ·  [1] Comfort↓  [2] Magnitude↓  [3] Tension↓  ·  active: %s" % [paging_hint, sort_label]
+		_close_hint.text = "tap a row — again to act  ·  prices move live, [F] locks one  ·  ESC close  ·  T Y tabs%s  ·  [1] Comfort↓  [2] Magnitude↓  [3] Tension↓  [4] history  ·  active: %s" % [paging_hint, sort_label]
 	else:
-		_close_hint.text = "tap a row  ·  ESC close   ·   T Y U tabs%s" % paging_hint
+		_close_hint.text = "tap a row  ·  ESC close   ·   T Y tabs%s" % paging_hint
 
 func _refresh_status() -> void:
 	if not _status_line:
@@ -847,8 +735,7 @@ func _refresh_body() -> void:
 		child.queue_free()
 	match frame_id:
 		FRAME_MANIFOLD:    _build_manifold_body()
-		FRAME_MARKET:      _build_market_body()
-		FRAME_COMMITMENTS: _build_commitments_body()
+		FRAME_DEALS:       _build_deals_body()
 
 func _refresh_verb_chips() -> void:
 	if _verb_chip_cells.is_empty():
@@ -875,8 +762,10 @@ func _current_verb_labels() -> Dictionary:
 	match frame_id:
 		FRAME_MANIFOLD:
 			return {"Q": "—", "E": "Refresh", "R": "—", "F": "—"}
-		FRAME_MARKET:
-			var mrow: Dictionary = _selected_market_row()
+		FRAME_DEALS:
+			if _deals_view == "history":
+				return {"Q": "—", "E": "Inspect", "R": "—", "F": "—"}
+			var mrow: Dictionary = _selected_row()
 			if str(mrow.get("kind", "")) == "held":
 				return _held_verb_labels(mrow.get("data", {}))
 			var mdata = mrow.get("data", {})
@@ -884,10 +773,6 @@ func _current_verb_labels() -> Dictionary:
 			if mdata is Dictionary and not mdata.is_empty() and not _is_supply(mdata):
 				f_label = "Unlock" if bool(mdata.get("locked", false)) else "Lock"
 			return {"Q": "—", "E": "Info", "R": "Accept", "F": f_label}
-		FRAME_COMMITMENTS:
-			if _commitments_view == "history":
-				return {"Q": "—", "E": "Inspect", "R": "—", "F": "—"}
-			return _held_verb_labels(_selected_held_quest())
 	return {"Q": "—", "E": "—", "R": "—", "F": "—"}
 
 
@@ -1255,11 +1140,318 @@ func _emoji_marginals_with_qubit(qc) -> Dictionary:
 # MARKET BODY (Y tab — offer pool with provenance)
 # =============================================================================
 
-func _build_market_body() -> void:
-	# Cross-pointer (playtest 2026-08-24: two blind mouse seats searched THIS
-	# tab for a pending STORY offer and burned ~20% of their runs before
-	# finding the Arc). Story offers live on the Arc; this board is the
-	# market — say so, right where the search happens, only while one pends.
+# =============================================================================
+# COMMITMENTS BODY (U tab — only player-accepted, no ARC)
+# =============================================================================
+
+# =============================================================================
+# DEALS BODY (Y tab): offers and held deals, one page of glyph lines
+# =============================================================================
+#
+# One page, built on GlyphPage. A section is a scope, `faction/<issuer>@tag`
+# (GlyphLanguage.faction_scope); under it each deal is a line of the language:
+#
+#   an offer   |🍞×4⟩⟨🌾×3~|            the ask carries ~ while its quote is live
+#              |🍞×4⟩⟨🌾×3~|  🌾×2 ▲     ▲ ▼ say it moved since you last looked (the
+#                                        count is where it stood then)
+#   a trade    |🍞×4⟩⟨🌾×3 🧺×1|         a table price: nothing moves, no ~
+#   a held deal|🍞×4⟩⟨🌾×3 🧺×1|  🧺×1  🚦✅   lit; the count after it is what is still
+#                                        owed, the light says whether the next piece is covered
+#   a channel  |🌊⟩⟨🌾|  🌾×2            an edge, its cost after it
+#
+# A held deal holds one hand per undelivered piece (QuestManager.HANDS_MAX).
+
+## The scope of an issuer's section: the poles its stalls here are written in.
+func _issuer_scope(issuer: String, entries: Array) -> String:
+	var pairs: Array = []
+	var seen := {}
+	for e in entries:
+		var d: Dictionary = e.get("data", {})
+		var bname := str(d.get("biome_name", d.get("biome", "")))
+		var biome = _resolve_live_biome(bname)
+		if biome == null and current_biome != null and bname == _board_biome_name():
+			biome = current_biome
+		var qc = biome.quantum_computer if biome != null and "quantum_computer" in biome else null
+		if qc == null or qc.register_map == null:
+			continue
+		var emojis: Array = Deal.ask_of(d).keys() + Deal.pay_of(d).keys()
+		for em in emojis:
+			var qi: int = qc.qubit(str(em)) if qc.has_method("qubit") else -1
+			if qi < 0:
+				continue
+			var pair = qc.get_emoji_pair_for_qubit(qi) if qc.has_method("get_emoji_pair_for_qubit") else null
+			if not (pair is Dictionary):
+				continue
+			var key := "%s/%s" % [str(pair.get("pole_0", "")), str(pair.get("pole_1", ""))]
+			if not seen.has(key):
+				seen[key] = true
+				pairs.append([str(pair.get("pole_0", "")), str(pair.get("pole_1", ""))])
+	return GlyphLanguage.faction_scope(issuer, pairs)
+
+
+## The ordered offers a board shows: the live faction's stalls first, then the urgent
+## trades (staples first), the rest of the market, channels, and the calm trades. (What
+## the old Market ring did; the page groups them under their issuer.)
+func _ordered_offers() -> Array:
+	var normal: Array = []
+	var urgent: Array = []
+	var calm: Array = []
+	var channels: Array = []
+	for o in _get_visible_offers():
+		if not (o is Dictionary):
+			continue
+		if _is_supply(o):
+			if _supply_urgent(o):
+				urgent.append(o)
+			else:
+				calm.append(o)
+		elif _is_channel_offer(o):
+			channels.append(o)
+		else:
+			normal.append(o)
+	var out: Array = []
+	var want := _live_board_faction()
+	var lead_n := 0
+	if want != "":
+		while lead_n < normal.size() and str(normal[lead_n].get("faction", "")) == want:
+			lead_n += 1
+	for i in range(lead_n):
+		out.append(normal[i])
+	# The economy loop's staples (👥 strike · 🍞 attend · 🧺 gather) lead their group:
+	# with none of them the loop cannot turn, so they are the rescue a stranded player
+	# is looking for.
+	out.append_array(_staples_first(urgent))
+	for i in range(lead_n, normal.size()):
+		out.append(normal[i])
+	out.append_array(channels)
+	out.append_array(_staples_first(calm))
+	return out
+
+
+## Every deal the page can show, flat and ungrouped: held ones (lit) first, then offers.
+## History view: the contracts that are over.
+func _deal_entries() -> Array:
+	var seq: Array = []
+	if _deals_view == "history":
+		var done: Array = []
+		if quest_manager:
+			if "completed_quests" in quest_manager and quest_manager.completed_quests is Array:
+				done.append_array(quest_manager.completed_quests)
+			if "failed_quests" in quest_manager and quest_manager.failed_quests is Array:
+				done.append_array(quest_manager.failed_quests)
+		# Newest first by terminal timestamp.
+		done.sort_custom(func(a, b):
+			return int(a.get("completed_at", a.get("failed_at", 0))) > int(b.get("completed_at", b.get("failed_at", 0))))
+		for q in done:
+			seq.append({"kind": "history", "data": q})
+		return seq
+	# Insertion (dict) order of the held list is a CONTRACT: the arc claim flow
+	# re-selects index 0 after a list shift, and reordering broke the campaign.
+	# commitment_quests() filters out auto-advancing tutorial steps (contract
+	# purity); the fallback keeps test mocks and older stubs working unfiltered.
+	if quest_manager and quest_manager.has_method("commitment_quests"):
+		for q in quest_manager.commitment_quests():
+			seq.append({"kind": "held", "data": q})
+	elif quest_manager and "active_quests" in quest_manager and quest_manager.active_quests is Dictionary:
+		for q in quest_manager.active_quests.values():
+			seq.append({"kind": "held", "data": q})
+	# Merchant channels you hold ride after the deliveries (they take no hand).
+	for ch in _channel_rows():
+		seq.append({"kind": "held", "data": ch})
+	for o in _ordered_offers():
+		seq.append({"kind": "offer", "data": o})
+	return seq
+
+
+## The page's rows, grouped under their issuer: sections in order of first appearance,
+## held deals before offers inside one (each row {kind, data, issuer}).
+func _deal_rows() -> Array:
+	var order: Array = []
+	var held_by: Dictionary = {}
+	var rest_by: Dictionary = {}
+	for e in _deal_entries():
+		var d = e.get("data", {})
+		if not (d is Dictionary):
+			continue
+		var who := str(d.get("faction", "")).strip_edges()
+		if who == "":
+			who = "the Bath" if _is_channel(d) or _is_channel_offer(d) else "unsigned"
+		if not held_by.has(who):
+			order.append(who)
+			held_by[who] = []
+			rest_by[who] = []
+		var row := {"kind": str(e.get("kind", "offer")), "data": d, "issuer": who}
+		if str(row["kind"]) == "offer":
+			rest_by[who].append(row)
+		else:
+			held_by[who].append(row)
+	var rows: Array = []
+	for who in order:
+		rows.append_array(held_by[who])
+		rows.append_array(rest_by[who])
+	return rows
+
+
+## "moved since you last looked": the board remembers the marginal and the ask each live
+## offer showed when it was last selected, locked or accepted (state of this board only,
+## never saved). A row is NEWS when the relative entropy of its marginal now from then
+## would make a mention more likely than not (GlyphLanguage.mention_probability > 1/2:
+## a coin wobbling .5 to .6 is quiet, a certainty breaking .9 to .1 is news).
+var _shown: Dictionary = {}    # offer id → {p, ask}
+
+
+func _looked_at(offer: Dictionary) -> void:
+	if offer.is_empty() or not offer.has("id"):
+		return
+	_shown[offer.get("id")] = {"p": float(offer.get("quote_p", 0.5)), "ask": int(offer.get("quantity", 0))}
+
+
+## ▲ or ▼ with the ask it moved from, or {} when this offer is quiet.
+func _news_of(offer: Dictionary) -> Dictionary:
+	if _is_supply(offer) or _is_channel_offer(offer) or bool(offer.get("locked", false)):
+		return {}
+	var id = offer.get("id", null)
+	if id == null:
+		return {}
+	if not _shown.has(id):
+		_looked_at(offer)
+		return {}
+	var then: Dictionary = _shown[id]
+	var d := GlyphLanguage.relative_entropy(float(offer.get("quote_p", 0.5)), float(then.get("p", 0.5)))
+	if GlyphLanguage.mention_probability(d) <= 0.5:
+		return {}
+	var now := int(offer.get("quantity", 0))
+	var was := int(then.get("ask", now))
+	if now == was:
+		return {}
+	return {"dir": "up" if now > was else "down", "was": was}
+
+
+## The sentence of one deal line, WITHOUT its scope (the page prints the scope above).
+func _deal_line_text(row: Dictionary) -> String:
+	var d: Dictionary = row["data"]
+	var kind := str(row["kind"])
+	if _is_channel(d) or _is_channel_offer(d):
+		return _channel_line_text(d, kind)
+	var ask := Deal.ask_of(d)
+	if ask.is_empty() or Deal.pay_of(d).is_empty():
+		return _other_commitment_text(d, kind)
+	var live := kind == "offer" and not _is_supply(d) and not bool(d.get("locked", false))
+	var text := Deal.operator_text(d, live)
+	if kind == "offer":
+		var news := _news_of(d)
+		if not news.is_empty():
+			var res: String = str(ask.keys()[0])
+			text += "%s%s %s" % [GlyphLanguage.CLAUSE_SEP, GlyphLanguage.count(res, int(news["was"])),
+					"▲" if str(news["dir"]) == "up" else "▼"]
+		return text
+	# Held or over. What is still owed, once some piece has landed.
+	var left := Deal.pieces_left(d)
+	if kind == "held" and left.size() < ask.size():
+		var owed := {}
+		for e in left:
+			owed[e] = ask[e]
+		text += GlyphLanguage.CLAUSE_SEP + GlyphLanguage.counts(owed)
+	if kind == "history":
+		return text + GlyphLanguage.CLAUSE_SEP + GlyphLanguage.light(str(d.get("status", "")) == "completed")
+	# The light: green when the wallet covers a piece (R lands it), red when it covers none.
+	var lamp = null
+	var econ = _get_economy()
+	if econ != null and not left.is_empty():
+		lamp = false
+		for e in left:
+			if int(econ.get_resource(str(e))) >= int(ask[e]):
+				lamp = true
+				break
+	return text + GlyphLanguage.CLAUSE_SEP + GlyphLanguage.light(lamp)
+
+
+## A channel: the edge it flips (§13) and, for an offer, its cost after it.
+func _channel_line_text(d: Dictionary, kind: String) -> String:
+	var north := str(d.get("north", ""))
+	var south := str(d.get("south", ""))
+	var export := str(d.get("direction", "")) == "export"
+	var into := south if export else north
+	var from_pole := north if export else south
+	var text := ""
+	if into != "" and from_pole != "":
+		text = GlyphLanguage.operator(into, from_pole)
+	if kind == "offer":
+		var cost = d.get("cost", {})
+		if text != "" and cost is Dictionary and not (cost as Dictionary).is_empty():
+			var fee := {}
+			for k in cost:
+				if int(cost[k]) > 0:
+					fee[str(k)] = int(cost[k])
+			if not fee.is_empty():
+				return text + GlyphLanguage.CLAUSE_SEP + GlyphLanguage.counts(fee)
+		return text if text != "" else _fallback_line(d, null)
+	if text == "":
+		text = _fallback_line(d, null)
+		return text
+	return text + GlyphLanguage.CLAUSE_SEP + GlyphLanguage.light(str(d.get("status", "")) == "flowing")
+
+
+## A held commitment that is not a delivery (a quantum ask). An amplitude ask is a
+## threshold, a charge (§16); anything else is a ledger line carrying only its light.
+func _other_commitment_text(q: Dictionary, kind: String) -> String:
+	var obs := str(q.get("observable", ""))
+	var lamp = null
+	if kind == "history":
+		lamp = str(q.get("status", "")) == "completed"
+	elif str(q.get("status", "")).to_lower() == "ready":
+		lamp = true
+	if obs.begins_with("population:"):
+		var atom := obs.trim_prefix("population:")
+		var cmp := ">=" if str(q.get("comparison", ">")) in [">", ">="] else "<="
+		var gate := GlyphLanguage.threshold(atom, cmp, clampf(float(q.get("target", 0.5)), 0.0, 1.0),
+				clampf(float(q.get("progress", 0.0)), 0.0, 1.0))
+		if gate != "":
+			return gate + GlyphLanguage.CLAUSE_SEP + GlyphLanguage.light(lamp)
+	return _fallback_line(q, lamp)
+
+
+func _fallback_line(q: Dictionary, lamp) -> String:
+	return "%s%s%s" % [GlyphLanguage.ledger_scope(str(q.get("faction", "held")), []), GlyphLanguage.CLAUSE_SEP, GlyphLanguage.light(lamp)]
+
+
+## One token list per line, every token a target: a click selects the row (a verb is
+## R, F, Q: a click never accepts or delivers).
+func _line_tokens(text: String, row_index: int) -> Array:
+	var tokens: Array = GlyphLineScript.tokens_from_text(text)
+	for t in tokens:
+		t["activate"] = _select.bind(row_index)
+	return tokens
+
+
+## The sections the page shows: [{scope, lines, marks, rows}].
+func _deal_sections(rows: Array) -> Array:
+	var sections: Array = []
+	var i := 0
+	while i < rows.size():
+		var who := str(rows[i]["issuer"])
+		var j := i
+		var group: Array = []
+		while j < rows.size() and str(rows[j]["issuer"]) == who:
+			group.append(rows[j])
+			j += 1
+		var scope := _issuer_scope(who, group)
+		var lines: Array = []
+		var marks: Array = []
+		for k in range(group.size()):
+			var text := _deal_line_text(group[k])
+			lines.append(_line_tokens(text, i + k))
+			var d: Dictionary = group[k]["data"]
+			marks.append("lit" if str(group[k]["kind"]) == "held" else ("locked" if bool(d.get("locked", false)) else ""))
+		sections.append({"scope": scope, "lines": lines, "marks": marks})
+		i = j
+	return sections
+
+
+func _build_deals_body() -> void:
+	# Cross-pointer (playtest 2026-08-24: two blind mouse seats searched THIS board for a
+	# pending STORY offer and burned ~20% of their runs before finding the Arc). Story
+	# offers live on the Arc — say so, right where the search happens, only while one pends.
 	if quest_manager and "story_offers" in quest_manager \
 			and quest_manager.story_offers is Dictionary \
 			and not quest_manager.story_offers.is_empty():
@@ -1267,103 +1459,133 @@ func _build_market_body() -> void:
 		_body_box.add_child(_make_muted_label(
 			"📜 %d story offer%s waiting on the ARC, not this board — %s"
 			% [pending, "s" if pending > 1 else "", SurfaceRooms.walk_open_offers("X")], 11))
-	var held_n: int = _held_count()
-	var free_n: int = maxi(0, HANDS_MAX - held_n)
-	var hands := "hands %d/%d" % [held_n, HANDS_MAX]
+	if _deals_view == "history":
+		_body_box.add_child(_make_muted_label("history  ·  [4] back to the open deals", 11))
+	else:
+		_body_box.add_child(_make_muted_label(_hands_words(), 11))
+	var rows: Array = _deal_rows()
+	_reanchor_selection(rows)
+	if rows.is_empty():
+		var empty_msg: String = "no past contracts yet" if _deals_view == "history" else _market_status_note
+		if empty_msg == "":
+			empty_msg = "no offers here yet"
+		if _deals_view != "history":
+			empty_msg += "\nthe market follows your active biome — walk somewhere with factions, or press a row key [G H J K L ;] for details"
+		_body_box.add_child(_make_muted_label(empty_msg, 12))
+		return
+	_selected_index = clampi(_selected_index, 0, rows.size() - 1)
+	var page = _ensure_deals_page()
+	var sections := _deal_sections(rows)
+	var sig := JSON.stringify([sections.map(func(s): return [s["scope"], s["marks"], (s["lines"] as Array).map(func(l): return _tokens_sig(l))])])
+	if sig != _deals_sig:
+		_deals_sig = sig
+		page.set_sections(sections)
+	if page.selected_row() != _selected_index:
+		_syncing_page = true
+		page.select_row(_selected_index)
+		_syncing_page = false
+	_body_box.add_child(page)
+	for slot in range(page.page_row_count()):
+		var line_node = page.visible_line(slot)
+		if line_node != null and slot < ITEM_KEYS.size():
+			ObjectiveTargets.register(ObjectiveTargets.row_id(ITEM_KEYS[slot]), line_node)
+	var detail := _deal_detail_text(rows[_selected_index])
+	if detail != "":
+		var lbl := _make_muted_label(detail, 11)
+		lbl.name = "DealDetail"
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_body_box.add_child(lbl)
+
+
+func _tokens_sig(tokens: Array) -> String:
+	var out := ""
+	for t in tokens:
+		out += GlyphLineScript.token_text(t) + "|"
+	return out
+
+
+var _deals_page = null
+var _deals_sig: String = ""
+var _syncing_page := false
+
+
+func _ensure_deals_page():
+	if _deals_page == null or not is_instance_valid(_deals_page):
+		_deals_page = GlyphPageScript.new()
+		_deals_page.name = "DealsPage"
+		_deals_page.set_row_keys(ITEM_KEYS)
+		_deals_sig = ""
+		_deals_page.selection_changed.connect(_on_page_selection)
+		_deals_page.page_changed.connect(func(_p: int) -> void: _disarm_abandon(true))
+	return _deals_page
+
+
+func _on_page_selection(row: int) -> void:
+	if _syncing_page or row == _selected_index:
+		return
+	_select(row)
+
+
+## "hands 2/6 · 4 open  ·  locks 1/3 [F]". Hands are the six faces of a block: each
+## undelivered piece of a held deal takes one.
+func _hands_words() -> String:
+	var held_n: int = quest_manager.hands_held() if quest_manager and quest_manager.has_method("hands_held") else 0
+	var cap: int = QuestManager.HANDS_MAX
+	var free_n: int = maxi(0, cap - held_n)
+	var hands := "hands %d/%d" % [held_n, cap]
 	if free_n == 0:
-		hands += " — full. deliver or abandon a commitment [U] to take another"
+		hands += " — full. deliver or abandon a held deal to take another"
 	else:
 		hands += " · %d open" % free_n
 	# Prices move with ρ; F locks one in place without taking a hand.
 	var lattice = _market_lattice()
 	if lattice != null and lattice.has_method("locked_count"):
 		hands += "  ·  locks %d/%d [F]" % [lattice.locked_count(), MarketLattice.LOCK_SLOTS]
-	_body_box.add_child(_make_muted_label(hands, 11))
-	var rows: Array = _market_rows()
-	_reanchor_market_selection(rows)
-	if rows.is_empty():
-		var empty_msg: String = _market_status_note
-		if empty_msg == "":
-			empty_msg = "no offers here yet"
-		empty_msg += "\nthe market follows your active biome — walk somewhere with factions, or press a row key [G H J K L ;] for details"
-		_body_box.add_child(_make_muted_label(empty_msg, 12))
-		return
-	var start: int = _item_page_start(rows.size())
-	for i in range(MAX_VISIBLE_ITEMS):
-		var abs_i: int = start + i
-		if abs_i < rows.size():
-			var entry: Dictionary = rows[abs_i]
-			var kind := str(entry.get("kind", ""))
-			var data: Dictionary = entry.get("data", {})
-			var made: Control
-			var lit: bool = abs_i == _selected_index and not _pick_cleared
-			if kind == "held":
-				made = _make_commitment_row(data, ITEM_KEYS[i], lit)
-			else:
-				made = _make_offer_row(data, ITEM_KEYS[i], lit)
-			made.name = "BoardRow_%d" % i
-			ObjectiveTargets.register(ObjectiveTargets.row_id(ITEM_KEYS[i]), made)
-			made.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-			made.gui_input.connect(_on_row_gui_input.bind(abs_i))
-			_body_box.add_child(made)
+	return hands
+
+
+## The selected row's one muted line: provenance, lock and pieces: what the glyph
+## line does not carry.
+func _deal_detail_text(row: Dictionary) -> String:
+	var d: Dictionary = row["data"]
+	var kind := str(row["kind"])
+	if _is_channel(d):
+		return "    ⇄ channel on %s Q%d · %s" % [str(d.get("biome", "")), int(d.get("register_id", -1)), _channel_flow_words(d)]
+	if _is_channel_offer(d):
+		return "    ⇄ channel on %s Q%d · open ground · runs until you close it (Merchant F, or Q on this page)" % [
+			str(d.get("biome", "")), int(d.get("register_id", -1))]
+	var parts: PackedStringArray = []
+	if kind == "offer":
+		if _is_supply(d):
+			parts.append("⇄ trade · table price, it doesn't move — on the %s board while you're short" % str(d.get("biome", "")))
 		else:
-			_body_box.add_child(_make_empty_row(ITEM_KEYS[i]))
-	if rows.size() > MAX_VISIBLE_ITEMS:
-		_body_box.add_child(_make_item_pager(rows.size(), "stalls"))
-
-## What the contract PAYS, in player language. Icon contracts teach a word;
-## resource contracts pay their pre-rolled bundle (top entries, biggest first).
-func _offer_reward_text(offer: Dictionary) -> String:
-	if _is_channel_offer(offer):
-		var north := str(offer.get("north", ""))
-		var flow := "sells phase for heat"
-		if str(offer.get("direction", "")) == "import":
-			flow = "pumps %s in" % north
-		elif not bool(offer.get("fee_only", false)):
-			flow = "pays %s as it drains" % north
-		return "%s %s channel · %s · takes %s" % [str(KIND_ICON.get(str(offer.get("channel_kind", "")), "")),
-				str(offer.get("channel_kind", "")), flow, _cost_words(offer.get("cost", {}))]
-	var icon_n := str(offer.get("reward_icon_north", offer.get("reward_north", "")))
-	var icon_s := str(offer.get("reward_icon_south", offer.get("reward_south", "")))
-	if icon_n != "" and icon_s != "":
-		return "teaches %s%s" % [icon_n, icon_s]
-	var rewards = offer.get("reward_resources", {})
-	if rewards is Dictionary and not rewards.is_empty():
-		var entries: Array = []
-		for emoji in rewards:
-			entries.append({"emoji": str(emoji), "amount": float(rewards[emoji])})
-		entries.sort_custom(func(a, b): return a.amount > b.amount)
-		var parts: PackedStringArray = []
-		for e in entries.slice(0, 3):
-			parts.append("%s×%d" % [e.emoji, int(round(e.amount))])
-		if entries.size() > 3:
-			parts.append("…")
-		var text := "pays " + " ".join(parts)
-		# Reputation pays — the trust bonus BAKED INTO this roll (stamped at
-		# offer creation, QuestPipeline). The loop must be legible: kept
-		# contracts → trust → better pay → more contracts.
-		var rep := float(offer.get("standing_reward_bonus", 0.0))
-		if rep > 0.005:
-			text += "  ⭐+%d%%" % int(round(rep * 100.0))
-		return text
-	return "pays ?"
+			var a := str(d.get("pair_a", ""))
+			var b := str(d.get("pair_b", str(d.get("biome", ""))))
+			if a != "" and b != "":
+				parts.append("from %s ⊗ %s · τ=%.2f" % [a, b, float(d.get("tension", 0.0))])
+			else:
+				parts.append("from %s · τ=%.2f" % [b, float(d.get("tension", 0.0))])
+			var lock := _lock_words(d)
+			if lock != "":
+				parts.append(lock)
+			var rep := float(d.get("standing_reward_bonus", 0.0))
+			if rep > 0.005:
+				parts.append("⭐ pays +%d%% for your standing" % int(round(rep * 100.0)))
+		var need := Deal.hands_needed(d)
+		if need > 1:
+			parts.append("needs %d hands" % need)
+	else:
+		var total := Deal.pieces(d).size()
+		if total > 0:
+			parts.append("pieces %d of %d" % [total - Deal.pieces_left(d).size(), total])
+		var body := str(d.get("body", "")).strip_edges()
+		if kind == "held" and body != "":
+			parts.append(body)
+	return "    " + "  ·  ".join(parts) if not parts.is_empty() else ""
 
 
-## ▲/▼ when the live ask moved on the last heartbeat (live offers only).
-static func _quote_arrow(offer: Dictionary) -> String:
-	if bool(offer.get("locked", false)):
-		return ""
-	var moved := int(offer.get("quote_moved", 0))
-	if moved > 0:
-		return " ▲"
-	if moved < 0:
-		return " ▼"
-	return ""
-
-
-## "held 42s · now 9▼" on a locked row: the time left and where the live
-## price went, so the player can see whether the lock is worth keeping.
-static func _lock_note(offer: Dictionary) -> String:
+## "🔒 held 42s · now 9▼" on a locked offer: the time left and where the live price went.
+static func _lock_words(offer: Dictionary) -> String:
 	if not bool(offer.get("locked", false)):
 		return ""
 	var left := int(ceil(float(offer.get("lock_seconds_left", 0.0))))
@@ -1376,261 +1598,420 @@ static func _lock_note(offer: Dictionary) -> String:
 	return note
 
 
-func _make_offer_row(offer: Dictionary, key_str: String, selected: bool) -> Control:
-	var row := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.10, 0.10, 0.13, 0.85) if not selected else Color(0.18, 0.16, 0.10, 0.95)
-	sb.border_color = Color(0.4, 0.35, 0.45, 0.5) if not selected else UIStyleFactory.COLOR_TAB_ACTIVE
-	sb.border_width_left = 4 if selected else 1
-	sb.border_width_top = 1
-	sb.border_width_right = 1
-	sb.border_width_bottom = 1
-	sb.set_corner_radius_all(3)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
-	row.add_theme_stylebox_override("panel", sb)
+func _channel_flow_words(q: Dictionary) -> String:
+	var p := float(q.get("p", -1.0))
+	var credited := int(q.get("credited", 0))
+	var parts: PackedStringArray = ["rate %.2f" % float(q.get("rate", 0.0))]
+	if p >= 0.0:
+		parts.append("p(%s) %.2f" % [str(q.get("resource", "")), p])
+	if str(q.get("direction", "")) == "export" and str(q.get("channel_kind", "")) != "dephase":
+		parts.append("credited %s×%d" % [str(q.get("north", "")), credited])
+	var stake := int(q.get("live_stake", -1))
+	if stake >= 0:
+		parts.append("signing now %d%s" % [stake, str(q.get("resource", ""))])
+	if str(q.get("status", "")) == "sealed":
+		parts.append("sealed ground — it doesn't tick here")
+	return " · ".join(parts)
 
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 1)
-	row.add_child(vbox)
 
-	var top_hbox := HBoxContainer.new()
-	top_hbox.add_theme_constant_override("separation", 10)
-	vbox.add_child(top_hbox)
+## The selected row follows the deal it was on, not the index (the page re-sorts live).
+func _reanchor_selection(rows: Array) -> void:
+	if frame_id != FRAME_DEALS or _pinned_market_id == null:
+		return
+	for i in range(rows.size()):
+		var d = rows[i].get("data", {})
+		if d is Dictionary and d.get("id") == _pinned_market_id:
+			_selected_index = i
+			return
 
-	top_hbox.add_child(_make_key_chip(key_str, selected))
 
-	var faction_lbl := Label.new()
-	faction_lbl.text = str(offer.get("faction", "?"))
-	faction_lbl.add_theme_font_size_override("font_size", 13)
-	faction_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_TAB_ACTIVE if selected else UIStyleFactory.COLOR_ITEM_IDLE)
-	faction_lbl.custom_minimum_size = Vector2(160, 0)
-	faction_lbl.clip_text = true
-	top_hbox.add_child(faction_lbl)
+## The page re-sorts live (by what you hold; supply trades move between the urgent and
+## calm groups as staples change), so an index can point at a different offer a moment
+## later: wave 26's distractible pressed L then R and took a 👥×231 contract that was not
+## the row on screen. The pick pins the offer's id; rendering and the verbs re-find it
+## before acting.
+var _pinned_market_id = null
+var _pick_cleared := false
 
-	var ask_lbl := Label.new()
-	ask_lbl.name = "OfferAsk"
-	ask_lbl.text = "%s%s × %d%s" % [
-		"🔒 " if bool(offer.get("locked", false)) else "",
-		str(offer.get("resource", "?")), int(offer.get("quantity", 0)),
-		_quote_arrow(offer)]
+
+func _pin_selection() -> void:
+	_pinned_market_id = null
+	if frame_id != FRAME_DEALS:
+		return
+	var rows: Array = _deal_rows()
+	if _selected_index >= 0 and _selected_index < rows.size():
+		var d = rows[_selected_index].get("data", {})
+		if d is Dictionary and d.has("id"):
+			_pinned_market_id = d.get("id")
+
+
+func _selected_row() -> Dictionary:
+	if frame_id != FRAME_DEALS:
+		return {}
+	var rows: Array = _deal_rows()
+	_reanchor_selection(rows)
+	if _selected_index < 0 or _selected_index >= rows.size():
+		return {}
+	return rows[_selected_index]
+
+
+func _get_selected_offer() -> Dictionary:
+	var row: Dictionary = _selected_row()
+	if str(row.get("kind", "")) != "offer":
+		return {}
+	var data = row.get("data", {})
+	return data if data is Dictionary else {}
+
+
+## The held (or finished) deal under the cursor, {} on an offer.
+func _selected_held_quest() -> Dictionary:
+	var row: Dictionary = _selected_row()
+	if str(row.get("kind", "")) not in ["held", "history"]:
+		return {}
+	var data = row.get("data", {})
+	return data if data is Dictionary else {}
+
+
+## E on the selected row: the faction card, the physics behind a quote, or a held deal's text.
+func _deal_inspect_text() -> String:
+	var row: Dictionary = _selected_row()
+	if row.is_empty():
+		return ""
+	if str(row.get("kind", "")) != "offer":
+		var held_q = row.get("data", {})
+		return _held_inspect_text(held_q if held_q is Dictionary else {})
+	var offer: Dictionary = row.get("data", {})
+	if offer.is_empty():
+		return ""
 	if _is_channel_offer(offer):
-		var stake_txt := "fee only"
-		if not bool(offer.get("fee_only", false)):
-			stake_txt = "%s × %d" % [str(offer.get("resource", "?")), int(offer.get("quantity", 0))]
-		ask_lbl.text = "%s%s %s%s" % [
-			"🔒 " if bool(offer.get("locked", false)) else "",
-			str(DIRECTION_ICON.get(str(offer.get("direction", "")), "⇄")),
-			stake_txt, _quote_arrow(offer)]
-	ask_lbl.add_theme_font_size_override("font_size", 16)
-	ask_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_VALUE)
-	ask_lbl.custom_minimum_size = Vector2(130, 0)
-	top_hbox.add_child(ask_lbl)
-
-	var share: float = float(offer.get("view_share", 0.0))
-	var depth: float = float(offer.get("view_depth", 0.0))
-	var comfort: float = float(offer.get("view_comfort", 0.0))
-	# The DEAL must read as a deal: give → get. The payout was never rendered
-	# ("(s=0.91 d=0.07 c+0.84)" dev-speak instead), so a stranger could not
-	# trade toward the resource they needed — the whole trade loop was blind.
-	# The raw stats live on in the tooltip (and E-inspect keeps the details).
-	var view_lbl := Label.new()
-	view_lbl.text = "→ %s   %s" % [_offer_reward_text(offer), _comfort_bar(comfort, 5)]
-	view_lbl.tooltip_text = "share %.2f · depth %.2f · comfort %+.2f" % [share, depth, comfort]
-	view_lbl.add_theme_font_size_override("font_size", 13)
-	view_lbl.add_theme_color_override("font_color", _comfort_color(comfort))
-	view_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_hbox.add_child(view_lbl)
-
-	# Provenance line — biome / qubit pair / tension. Traces back to T.
-	var biome_a: String = str(offer.get("pair_a", ""))
-	var biome_b: String = str(offer.get("pair_b", str(offer.get("biome", ""))))
-	var tension: float = float(offer.get("tension", 0.0))
-	var prov_lbl := Label.new()
-	prov_lbl.add_theme_font_size_override("font_size", 10)
-	prov_lbl.add_theme_color_override("font_color", _tension_color(tension))
-	if _is_supply(offer):
-		prov_lbl.text = "    ⇄ trade · table price, it doesn't move — on the %s board while you're short" % str(offer.get("biome", ""))
-	elif _is_channel_offer(offer):
-		prov_lbl.text = "    ⇄ channel on %s Q%d · open ground · runs until you close it (Merchant F, or Q on Commitments)" % [
-			str(offer.get("biome", "")), int(offer.get("register_id", -1))]
-	elif biome_a != "" and biome_b != "":
-		prov_lbl.text = "    from %s ⊗ %s · τ=%.2f" % [biome_a, biome_b, tension]
-	else:
-		prov_lbl.text = "    from %s · τ=%.2f" % [biome_b, tension]
-	var lock_note := _lock_note(offer)
-	if lock_note != "":
-		prov_lbl.text += "  ·  " + lock_note
-	vbox.add_child(prov_lbl)
-
-	# Substrate quartet kept on tooltip.
+		return _channel_inspect_text(offer)
 	var proj: Dictionary = offer.get("market_projection", {})
-	var quartet_tip := "[M %.2f s%.2f a%.2f e%+.2f]" % [
+	var lines: Array[String] = []
+	lines.append("%s · %s" % [str(offer.get("faction", "?")), Deal.operator_text(offer, false)])
+	lines.append("[M %.2f s%.2f a%.2f e%+.2f]" % [
 		float(proj.get("market_score", 0.0)),
 		float(proj.get("scarcity", 0.0)),
 		float(proj.get("alignment", 0.0)),
 		float(proj.get("directional_edge", 0.0)),
-	]
+	])
+	# Faction↔biome resonance: how the faction's 12 axial preferences sit with
+	# this biome's live quantum observables (FactionStateMatcher). Physics-derived
+	# mood, not flavor dice.
+	if offer.has("faction_alignment"):
+		var res: float = float(offer.get("faction_alignment", 0.0))
+		lines.append("resonance %.2f — %s" % [res, _resonance_gloss(res)])
+		var prefs := str(offer.get("faction_preferences", ""))
+		if prefs != "":
+			lines.append("their axioms: %s" % prefs)
+		# The scalar decomposed: the axiom that sings and the one that grates —
+		# explain_alignment rows, the same terms the resonance number averages.
+		var best: Dictionary = {}
+		var worst: Dictionary = {}
+		for r in offer.get("faction_axiom_rows", []):
+			if not (r is Dictionary) or not bool(r.get("known", false)):
+				continue
+			if best.is_empty() or float(r.fit) > float(best.fit):
+				best = r
+			if worst.is_empty() or float(r.fit) < float(worst.fit):
+				worst = r
+		if not best.is_empty():
+			lines.append("sings: %s — they want %s, it reads %s (%.2f)" % [
+					str(best.channel), str(best.want), str(best.have), float(best.fit)])
+		if not worst.is_empty() and str(worst.get("channel", "")) != str(best.get("channel", "")):
+			lines.append("grates: %s — they want %s, it reads %s (%.2f)" % [
+					str(worst.channel), str(worst.want), str(worst.have), float(worst.fit)])
+	# Player↔faction kinship: how they sit with who YOU are becoming — geometric
+	# mean of per-axis agreement between your identity ρ's principal axes and
+	# their live alignment (FactionDensityMatrix.kinship; Core/Documentation/glossary/soul.md).
+	var kin_farm = InstrumentLocator.resolve_active_farm(self)
+	if kin_farm != null and ("faction_density" in kin_farm) and kin_farm.faction_density != null \
+			and kin_farm.faction_density.has_method("kinship"):
+		var reg = kin_farm.faction_density.get_registry()
+		var fac = reg.get_by_name(str(offer.get("faction", ""))) if reg != null else null
+		var kin: float = kin_farm.faction_density.kinship(fac)
+		if kin >= 0.0:
+			lines.append("they and you: %.2f — %s" % [kin, FactionDensityMatrix.kinship_gloss(kin)])
 	var explanation = offer.get("market_explanation", [])
-	if explanation is Array and not explanation.is_empty():
-		var lines: PackedStringArray = []
+	if explanation is Array:
 		for line in explanation:
 			lines.append(str(line))
-		quartet_tip += "\n" + "\n".join(lines)
-	# Append faction-card summary so the player sees who's offering.
 	var farm = InstrumentLocator.resolve_active_farm(self)
 	var card_tip: String = _faction_card_tooltip(str(offer.get("faction", "")), farm)
 	if card_tip != "":
-		quartet_tip += "\n\n" + card_tip
-	row.tooltip_text = quartet_tip
+		lines.append("")
+		lines.append(card_tip)
+	return "\n".join(lines)
 
-	return row
 
-# =============================================================================
-# COMMITMENTS BODY (U tab — only player-accepted, no ARC)
-# =============================================================================
-
-func _build_commitments_body() -> void:
-	var view_name: String = str(COMMITMENTS_VIEW_LABELS.get(_commitments_view, "Active"))
-	_body_box.add_child(_make_muted_label(
-		"%s  ·  [1] Active  [2] History  ·  new offers live on Market [Y]" % view_name, 11))
-
-	var rows: Array = _commitments_rows()
-	if rows.is_empty():
-		_body_box.add_child(_make_muted_label("no past contracts yet", 12))
-		return
-	var start: int = _item_page_start(rows.size())
-	for i in range(MAX_VISIBLE_ITEMS):
-		var abs_i: int = start + i
-		if abs_i < rows.size():
-			var c_row := _make_commitment_row(rows[abs_i], ITEM_KEYS[i], abs_i == _selected_index)
-			c_row.name = "BoardRow_%d" % i
-			ObjectiveTargets.register(ObjectiveTargets.row_id(ITEM_KEYS[i]), c_row)
-			c_row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-			c_row.gui_input.connect(_on_row_gui_input.bind(abs_i))
-			_body_box.add_child(c_row)
-		else:
-			_body_box.add_child(_make_empty_row(ITEM_KEYS[i]))
-	if rows.size() > MAX_VISIBLE_ITEMS:
-		_body_box.add_child(_make_item_pager(rows.size(), "contracts"))
-
-func _make_commitment_row(quest: Dictionary, key_str: String, selected: bool) -> Control:
+func _held_inspect_text(quest: Dictionary) -> String:
+	if quest.is_empty():
+		return ""
 	if _is_channel(quest):
-		return _make_channel_row(quest, key_str, selected)
-	var row := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.10, 0.10, 0.13, 0.85) if not selected else Color(0.18, 0.16, 0.10, 0.95)
-	sb.border_color = Color(0.4, 0.35, 0.45, 0.5) if not selected else UIStyleFactory.COLOR_TAB_ACTIVE
-	sb.border_width_left = 4 if selected else 1
-	sb.border_width_top = 1
-	sb.border_width_right = 1
-	sb.border_width_bottom = 1
-	sb.set_corner_radius_all(3)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
-	row.add_theme_stylebox_override("panel", sb)
-
-	var status: String = str(quest.get("status", "")).to_lower()
-	var is_history: bool = status in ["completed", "failed", "expired"]
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 2)
-	row.add_child(vbox)
-
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 10)
-	vbox.add_child(hbox)
-
-	hbox.add_child(_make_key_chip(key_str, selected))
-
-	var status_lbl := Label.new()
-	if is_history:
-		match status:
-			"completed": status_lbl.text = "✅"
-			"failed":    status_lbl.text = "❌"
-			"expired":   status_lbl.text = "⌛"
-			_:           status_lbl.text = "·"
-		status_lbl.add_theme_font_size_override("font_size", 14)
-		status_lbl.custom_minimum_size = Vector2(28, 0)
-	else:
-		status_lbl.text = "[%s]" % status.to_upper()
-		status_lbl.add_theme_font_size_override("font_size", 11)
-		status_lbl.add_theme_color_override("font_color", _status_color(quest.get("status", "")))
-		status_lbl.custom_minimum_size = Vector2(70, 0)
-	hbox.add_child(status_lbl)
-
-	var faction_lbl := Label.new()
-	faction_lbl.text = str(quest.get("faction", "?"))
-	faction_lbl.add_theme_font_size_override("font_size", 13)
-	faction_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_TAB_ACTIVE if selected else UIStyleFactory.COLOR_ITEM_IDLE)
-	faction_lbl.custom_minimum_size = Vector2(170, 0)
-	faction_lbl.clip_text = true
-	hbox.add_child(faction_lbl)
-
-	var ask_lbl := Label.new()
-	ask_lbl.text = _commitment_ask_text(quest, not is_history)
-	ask_lbl.add_theme_font_size_override("font_size", 16)
-	ask_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_VALUE)
-	ask_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hbox.add_child(ask_lbl)
-
-	# History tail: reward summary for completions, reason for failures.
-	if is_history:
-		var tail: String = ""
-		if status == "completed":
-			tail = _format_reward_summary(quest.get("reward_payload", {}))
-		elif status == "failed":
-			tail = "reason: %s" % str(quest.get("failure_reason", "?"))
-		elif status == "expired":
-			tail = "expired"
-		if tail != "":
-			var tail_lbl := Label.new()
-			tail_lbl.text = "    " + tail
-			tail_lbl.add_theme_font_size_override("font_size", 11)
-			tail_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
-			vbox.add_child(tail_lbl)
-
-	# Face law: unselected = faction + ask + bar. Selected adds the what
-	# (`body`). The how (`tutorial_hint` / `hint`) and the math live behind
-	# E — `_commitments_inspect_text_for`. Everyday rows must not wear 9px
-	# inspect chrome.
-	if selected and not is_history:
-		var body_text := str(quest.get("body", "")).strip_edges()
-		if body_text != "":
-			var body_lbl := Label.new()
-			body_lbl.text = "    " + body_text
-			body_lbl.add_theme_font_size_override("font_size", 13)
-			body_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_VALUE)
-			body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			vbox.add_child(body_lbl)
-
-	# Active quests: watching the bar fill IS the teaching — deliveries too
-	# (held/ask). A zero bar still draws so gathering wheat is visible.
-	if not is_history:
-		var prog := float(quest.get("progress", quest.get("predicate_score", 0.0)))
-		var filled := int(round(clampf(prog, 0.0, 1.0) * 10.0))
-		var bar := Label.new()
-		# A delivery's bar is what you hold against the ask, not the lesson's
-		# progress — the banner read "0%" over a row reading "100%" (literalist,
-		# wave 32). Say which it is.
-		var in_hand := str(quest.get("resource", "")).strip_edges() != "" and int(quest.get("quantity", 0)) > 0
-		bar.text = "    [%s%s] %d%%%s" % ["█".repeat(filled), "░".repeat(10 - filled), int(round(prog * 100.0)),
-				" in hand" if in_hand else ""]
-		bar.add_theme_font_size_override("font_size", 13)
-		bar.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
-		vbox.add_child(bar)
-
-	# Tooltip: faction-card summary so hovering shows who's behind the contract.
+		return _channel_inspect_text(quest)
 	var farm = InstrumentLocator.resolve_active_farm(self)
+	# Face is the operator line. E holds the what, the how, and the math.
+	var lines: Array[String] = []
+	lines.append("%s · %s" % [str(quest.get("faction", "?")), _commitment_ask_text(quest, true)])
+	var body_text := str(quest.get("body", "")).strip_edges()
+	if body_text != "":
+		lines.append(body_text)
+	var hint := str(quest.get("tutorial_hint", "")).strip_edges()
+	if hint == "":
+		hint = str(quest.get("hint", "")).strip_edges()
+	if hint != "":
+		lines.append(hint)
 	var card_tip: String = _faction_card_tooltip(str(quest.get("faction", "")), farm)
 	if card_tip != "":
-		row.tooltip_text = card_tip
+		lines.append(card_tip)
+	return "\n".join(lines)
 
-	return row
+
+func _commitment_ask_text(quest: Dictionary, show_held: bool = false) -> String:
+	var t = quest.get("type", QuestTypes.Type.DELIVERY)
+	var ti := int(t) if (typeof(t) == TYPE_INT or typeof(t) == TYPE_FLOAT) else int(QuestTypes.Type.DELIVERY)
+	if ti == int(QuestTypes.Type.DELIVERY) and not Deal.ask_of(quest).is_empty():
+		var text := Deal.operator_text(quest, false)
+		if show_held:
+			var econ = _get_economy()
+			var holds: PackedStringArray = []
+			for e in Deal.pieces_left(quest):
+				var have := int(econ.get_resource_units(str(e))) if econ != null else 0
+				holds.append("%s %d of %d held" % [e, have, int(Deal.ask_of(quest)[e])])
+			if not holds.is_empty():
+				return "%s  (%s)" % [text, ", ".join(holds)]
+		return text
+	if quest.has("observable"):
+		var obs_label := str(quest.get("observable", "?"))
+		# Player-facing names for internal observable keys.
+		if obs_label == "max_mutual_information":
+			obs_label = "entanglement (MI)"
+		elif obs_label.begins_with("population:"):
+			obs_label = "%s population" % obs_label.trim_prefix("population:")
+		elif obs_label.begins_with("balance:"):
+			var pr := obs_label.trim_prefix("balance:").split("/")
+			if pr.size() == 2:
+				obs_label = "%s over %s" % [pr[0], pr[1]]
+		return "%s → %.2f" % [obs_label, float(quest.get("target", 0.0))]
+	if quest.has("target_coherence"):
+		return "coherence → %.2f" % float(quest.get("target_coherence", 0.0))
+	# Composed (multi) asks: predicates joined as threads of one weave.
+	var preds = quest.get("state_predicates", [])
+	if preds is Array and not preds.is_empty():
+		var parts: Array[String] = []
+		for p in preds:
+			if p is Dictionary:
+				parts.append(PredicateGloss.summary(p, quest_manager))
+		if not parts.is_empty():
+			return " ∧ ".join(parts)
+	return QuestTypes.get_type_name(ti)
+
+
+func _selected_label_for_tab() -> String:
+	match frame_id:
+		FRAME_MANIFOLD:
+			_ensure_biome()
+			if current_biome == null:
+				return ""
+			var qc = current_biome.quantum_computer if "quantum_computer" in current_biome else null
+			if qc == null or qc.register_map == null:
+				return ""
+			if _selected_index < 0 or _selected_index >= int(qc.register_map.num_qubits):
+				return ""
+			var pair: Dictionary = qc.get_emoji_pair_for_qubit(_selected_index) if qc.has_method("get_emoji_pair_for_qubit") else {}
+			return "Q%d %s/%s" % [_selected_index, str(pair.get("north", "")), str(pair.get("south", ""))]
+		FRAME_DEALS:
+			var row: Dictionary = _selected_row()
+			var data = row.get("data", {})
+			if not (data is Dictionary) or data.is_empty():
+				return ""
+			if str(row.get("kind", "")) == "offer":
+				var line := Deal.operator_text(data, false)
+				return line if line != "" else str(data.get("faction", ""))
+			return _commitment_ask_text(data, true)
+	return ""
+
+
+func _current_row_count() -> int:
+	match frame_id:
+		FRAME_DEALS:
+			return _deal_rows().size()
+		FRAME_MANIFOLD:
+			return _manifold_row_count()
+		_:
+			return MAX_VISIBLE_ITEMS
+
+
+## For the Guide's key chords: where row `i` of the deals page sits. A page is one
+## issuer's slice of at most six lines, so the page and slot are the page's own, not i / 6.
+func deal_page() -> int:
+	return _deals_page.page() if _deals_page != null and is_instance_valid(_deals_page) else 0
+
+
+func deal_page_of(i: int) -> int:
+	return _deals_page.page_of(i) if _deals_page != null and is_instance_valid(_deals_page) else i / MAX_VISIBLE_ITEMS
+
+
+func deal_slot_of(i: int) -> int:
+	if _deals_page != null and is_instance_valid(_deals_page):
+		return i - _deals_page.first_row_of_page(_deals_page.page_of(i))
+	return i % MAX_VISIBLE_ITEMS
+
+
+## Row index of the held deal `quest_id` on the open-deals page, -1 when it is not there.
+func deal_row_of_held(quest_id: int) -> int:
+	var rows: Array = _deal_rows()
+	for i in range(rows.size()):
+		var d = rows[i].get("data", {})
+		if str(rows[i].get("kind", "")) == "held" and d is Dictionary and int(d.get("id", -1)) == quest_id:
+			return i
+	return -1
+
+
+## The key that addresses row `i` on the page showing now: "G".."; ", or "" when the
+## row is on another page.
+func _row_key(i: int) -> String:
+	var vis: int = i - _page_first_row()
+	if vis >= 0 and vis < ITEM_KEYS.size() and vis < _current_row_count():
+		return str(ITEM_KEYS[vis])
+	return ""
+
+
+## Market stalls are fillable deliveries. Arc / standing quests (mill
+## apprentice) live on Arc — parking them on this page made R "Go there" and
+## dumped lost-lambs to the farm (waves 10-11).
+func _is_fill_stall(q: Dictionary) -> bool:
+	return not Deal.ask_of(q).is_empty()
+
+
+## Banner cue while this board is open. Names the next pressable key for
+## the live faction's deal: Accept / Deliver / Refresh. Does not accept
+## or fill for them.
+func board_walk_cue(q: Dictionary) -> String:
+	var want := str(q.get("faction", "")).strip_edges()
+	var held_cue := _held_walk_cue(want)
+	if held_cue != "":
+		return held_cue
+	if frame_id != FRAME_DEALS:
+		return "▸ %s" % SurfaceRooms.tab_cue(SurfaceRooms.KEY_OFFERS, SurfaceRooms.NAME_DEALS).trim_prefix("▸ ")
+	var rows: Array = _deal_rows()
+	for i in range(rows.size()):
+		var entry: Dictionary = rows[i]
+		var data = entry.get("data", {})
+		if not (data is Dictionary) or str(entry.get("kind", "")) != "offer":
+			continue
+		if _is_supply(data):
+			continue
+		var fac := str(data.get("faction", ""))
+		if want != "" and fac != want:
+			continue
+		if i == _selected_index:
+			return "▸ [R] Accept"
+		var key := _row_key(i)
+		if key == "":
+			return "▸ [R] Accept"
+		return "▸ [%s] for details, [R] Accept" % key
+	if want != "":
+		return "▸ no %s offer yet — walk the market, or [Y] to look again" % want
+	return "▸ [E] Refresh"
+
+
+## A deal already accepted is delivered on this same page, lit.
+## "" when `want`'s board holds none.
+func _held_walk_cue(want: String) -> String:
+	var rows: Array = _deal_rows() if _deals_view != "history" else []
+	for i in range(rows.size()):
+		var entry: Dictionary = rows[i]
+		var data = entry.get("data", {})
+		if str(entry.get("kind", "")) != "held" or not (data is Dictionary):
+			continue
+		if not _is_fill_stall(data) or _is_supply(data):
+			continue
+		if want != "" and str(data.get("faction", "")) != want:
+			continue
+		var short: Dictionary = _held_shortfall(data)
+		if not short.is_empty():
+			var res := str(short.get("res", "?"))
+			var have := int(short.get("have", 0))
+			var need := int(short.get("need", 0))
+			# Wave 14 lost-lamb: 104/221 and the cue still named Deliver.
+			if have * 2 < need:
+				return "▸ ESC closes — stall %s %d of %d" % [res, need, have]
+			return "▸ ESC closes — gather %s %d of %d" % [res, need, have]
+		var verb := "Claim" if str(data.get("status", "")).to_lower() == "ready" else "Deliver"
+		if frame_id != FRAME_DEALS:
+			return "▸ [Y] then [R] %s" % verb
+		if i == _selected_index:
+			return "▸ [R] %s" % verb
+		var key := _row_key(i)
+		if key == "":
+			return "▸ [R] %s" % verb
+		return "▸ [%s] then [R] %s" % [key, verb]
+	return ""
+
+
+## READY claim on this page (wave 15 literalist).
+func claim_walk_cue(q: Dictionary) -> String:
+	if frame_id != FRAME_DEALS:
+		return "▸ [Y] then [R] Claim"
+	var want_id := int(q.get("id", -1))
+	var want := str(q.get("faction", "")).strip_edges()
+	var rows: Array = _deal_rows()
+	for i in range(rows.size()):
+		var entry: Dictionary = rows[i]
+		var data = entry.get("data", {})
+		if str(entry.get("kind", "")) != "held" or not (data is Dictionary):
+			continue
+		if str(data.get("status", "")).to_lower() != "ready":
+			continue
+		var id_hit: bool = want_id >= 0 and int(data.get("id", -2)) == want_id
+		var fac_hit: bool = want != "" and str(data.get("faction", "")) == want
+		if not id_hit and not fac_hit:
+			continue
+		if i == _selected_index:
+			return "▸ [R] Claim"
+		var key := _row_key(i)
+		if key == "":
+			return "▸ [R] Claim"
+		return "▸ [%s] then [R] Claim" % key
+	return "▸ [Y] then [R] Claim"
+
+
+## Supply walk while this board is open (UIProgression._supply_walk_line):
+## ONE next key toward the trade that pays `emoji`: the Deals tab [Y],
+## the row key, then [R] Accept / [R] Deliver. "" when this board does not
+## carry that trade. Never accepts or delivers for them.
+func supply_walk_cue(emoji: String) -> String:
+	var tag := "the %s trade" % emoji
+	if frame_id != FRAME_DEALS or _deals_view == "history":
+		return "▸ Deals [Y] — %s" % tag
+	var rows: Array = _deal_rows()
+	for i in range(rows.size()):
+		var data = rows[i].get("data", {})
+		if not (data is Dictionary) or not _is_supply(data) or str(data.get("supply_emoji", "")) != emoji:
+			continue
+		return _supply_row_cue(data, str(rows[i].get("kind", "")), i)
+	return ""
+
+
+func _supply_row_cue(q: Dictionary, kind: String, i: int) -> String:
+	var deal := _supply_deal_words(q)
+	var verb := "Deliver" if kind == "held" else "Accept"
+	if kind == "held":
+		var econ = _get_economy()
+		var give := Deal.ask_of(q)
+		for k in Deal.pieces_left(q):
+			var have := int(econ.get_resource(str(k))) if econ else 0
+			if have < int(give[k]):
+				return "▸ ESC closes — the trade needs %s %d of %d" % [str(k), int(give[k]), have]
+	if i == _selected_index:
+		return "▸ [R] %s — %s" % [verb, deal]
+	var vis: int = i - _page_first_row()
+	if vis < 0:
+		return "▸ [A] previous page — the %s trade" % str(q.get("supply_emoji", ""))
+	if vis >= ITEM_KEYS.size():
+		return "▸ [D] next page — the %s trade" % str(q.get("supply_emoji", ""))
+	return "▸ [%s] then [R] %s — %s" % [str(ITEM_KEYS[vis]), verb, deal]
+
 
 # =============================================================================
 # CHANNELS — Merchant channels are contracts on this board (settle by flow)
@@ -1717,69 +2098,6 @@ func _channel_line(q: Dictionary) -> String:
 		str(q.get("direction", "?")), flow,
 		str(KIND_ICON.get(str(q.get("channel_kind", "")), "")), str(q.get("channel_kind", "?")),
 		str(q.get("biome", "?"))]
-
-
-func _make_channel_row(q: Dictionary, key_str: String, selected: bool) -> Control:
-	var row := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.11, 0.14, 0.85) if not selected else Color(0.12, 0.16, 0.18, 0.95)
-	sb.border_color = Color(0.35, 0.5, 0.6, 0.5) if not selected else UIStyleFactory.COLOR_TAB_ACTIVE
-	sb.border_width_left = 4 if selected else 1
-	sb.border_width_top = 1
-	sb.border_width_right = 1
-	sb.border_width_bottom = 1
-	sb.set_corner_radius_all(3)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
-	row.add_theme_stylebox_override("panel", sb)
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 2)
-	row.add_child(vbox)
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 10)
-	vbox.add_child(hbox)
-	hbox.add_child(_make_key_chip(key_str, selected))
-	var status_lbl := Label.new()
-	status_lbl.text = "[%s]" % str(q.get("status", "flowing")).to_upper()
-	status_lbl.add_theme_font_size_override("font_size", 11)
-	status_lbl.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0) if str(q.get("status", "")) == "flowing" else UIStyleFactory.COLOR_MUTED)
-	status_lbl.custom_minimum_size = Vector2(70, 0)
-	hbox.add_child(status_lbl)
-	var faction_lbl := Label.new()
-	faction_lbl.text = str(q.get("faction", "?"))
-	faction_lbl.add_theme_font_size_override("font_size", 13)
-	faction_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_TAB_ACTIVE if selected else UIStyleFactory.COLOR_ITEM_IDLE)
-	faction_lbl.custom_minimum_size = Vector2(170, 0)
-	faction_lbl.clip_text = true
-	hbox.add_child(faction_lbl)
-	var what := Label.new()
-	what.name = "ChannelWhat"
-	what.text = _channel_line(q)
-	what.add_theme_font_size_override("font_size", 15)
-	what.add_theme_color_override("font_color", UIStyleFactory.COLOR_VALUE)
-	what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hbox.add_child(what)
-	var flow := Label.new()
-	flow.name = "ChannelFlow"
-	var p := float(q.get("p", -1.0))
-	var credited := int(q.get("credited", 0))
-	var parts: PackedStringArray = ["rate %.2f" % float(q.get("rate", 0.0))]
-	if p >= 0.0:
-		parts.append("p(%s) %.2f" % [str(q.get("resource", "")), p])
-	if str(q.get("direction", "")) == "export" and str(q.get("channel_kind", "")) != "dephase":
-		parts.append("credited %s×%d" % [str(q.get("north", "")), credited])
-	var stake := int(q.get("live_stake", -1))
-	if stake >= 0:
-		parts.append("signing now %d%s" % [stake, str(q.get("resource", ""))])
-	if str(q.get("status", "")) == "sealed":
-		parts.append("sealed ground — it doesn't tick here")
-	flow.text = "    " + " · ".join(parts)
-	flow.add_theme_font_size_override("font_size", 11)
-	flow.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
-	vbox.add_child(flow)
-	return row
 
 
 ## Channel offers for the board's biome, on open ground only: one per
@@ -1909,55 +2227,6 @@ func _channel_inspect_text(q: Dictionary) -> String:
 	return "\n".join(lines)
 
 
-## The "ask" line for a commitment row: delivery shows held/asked progress; quantum quests show
-## the steerable objective (observable → target) so the player sees what they're aiming the state at.
-func _commitment_ask_text(quest: Dictionary, show_held: bool = false) -> String:
-	var t = quest.get("type", QuestTypes.Type.DELIVERY)
-	var ti := int(t) if (typeof(t) == TYPE_INT or typeof(t) == TYPE_FLOAT) else int(QuestTypes.Type.DELIVERY)
-	if ti == int(QuestTypes.Type.DELIVERY):
-		var emoji := str(quest.get("resource", "?"))
-		var qty := int(quest.get("quantity", 0))
-		# A trade names its fixed payout on the stall itself.
-		var pays := ""
-		if _is_supply(quest):
-			var rr = quest.get("reward_resources", {})
-			if rr is Dictionary and not rr.is_empty():
-				var k = rr.keys()[0]
-				pays = "  ⇄ %s×%d" % [str(k), int(rr[k])]
-		# "× 11" alone read as a cycle count to playtesters — held/asked names the goal.
-		if show_held:
-			var held := 0
-			var held_farm = InstrumentLocator.resolve_active_farm(self)
-			if held_farm and held_farm.economy:
-				held = int(held_farm.economy.get_resource_units(emoji))
-			return "%s %d of %d held%s" % [emoji, qty, held, pays]
-		return "%s × %d%s" % [emoji, qty, pays]
-	if quest.has("observable"):
-		var obs_label := str(quest.get("observable", "?"))
-		# Player-facing names for internal observable keys.
-		if obs_label == "max_mutual_information":
-			obs_label = "entanglement (MI)"
-		elif obs_label.begins_with("population:"):
-			obs_label = "%s population" % obs_label.trim_prefix("population:")
-		elif obs_label.begins_with("balance:"):
-			var pr := obs_label.trim_prefix("balance:").split("/")
-			if pr.size() == 2:
-				obs_label = "%s over %s" % [pr[0], pr[1]]
-		return "%s → %.2f" % [obs_label, float(quest.get("target", 0.0))]
-	if quest.has("target_coherence"):
-		return "coherence → %.2f" % float(quest.get("target_coherence", 0.0))
-	# Composed (multi) asks: predicates joined as threads of one weave.
-	var preds = quest.get("state_predicates", [])
-	if preds is Array and not preds.is_empty():
-		var parts: Array[String] = []
-		for p in preds:
-			if p is Dictionary:
-				parts.append(PredicateGloss.summary(p, quest_manager))
-		if not parts.is_empty():
-			return " ∧ ".join(parts)
-	return QuestTypes.get_type_name(ti)
-
-
 func _faction_card_tooltip(quest_name: String, farm) -> String:
 	if quest_name == "" or farm == null:
 		return ""
@@ -2003,42 +2272,6 @@ func _format_reward_summary(rewards) -> String:
 			if p is Dictionary:
 				parts.append("%s/%s" % [str(p.get("north", "?")), str(p.get("south", "?"))])
 	return "→ " + ", ".join(parts) if not parts.is_empty() else ""
-
-func _commitments_rows() -> Array:
-	var rows: Array = []
-	if _commitments_view == "history":
-		if quest_manager:
-			if "completed_quests" in quest_manager and quest_manager.completed_quests is Array:
-				for q in quest_manager.completed_quests:
-					rows.append(q)
-			if "failed_quests" in quest_manager and quest_manager.failed_quests is Array:
-				for q in quest_manager.failed_quests:
-					rows.append(q)
-		# Newest first by terminal timestamp.
-		rows.sort_custom(func(a, b):
-			var ta: int = int(a.get("completed_at", a.get("failed_at", 0)))
-			var tb: int = int(b.get("completed_at", b.get("failed_at", 0)))
-			return ta > tb
-		)
-		return rows
-	# Default "active" view. Insertion (dict) order is a CONTRACT: the arc
-	# claim flow re-selects index 0 after a list shift (apprentice Mill
-	# mechanic), and reordering broke the campaign (act3_5 mill_wakes went
-	# dark when this was briefly newest-first). The just-accepted contract is
-	# surfaced by the accept toast + ContractChip pin instead.
-	# commitment_quests() filters out auto-advancing tutorial steps (contract
-	# purity: a verb lesson does not belong under a CONTRACTS title); the
-	# has_method fallback keeps test mocks and older stubs working unfiltered.
-	if quest_manager and quest_manager.has_method("commitment_quests"):
-		for q in quest_manager.commitment_quests():
-			rows.append(q)
-	elif quest_manager and "active_quests" in quest_manager and quest_manager.active_quests is Dictionary:
-		for q in quest_manager.active_quests.values():
-			rows.append(q)
-	# Merchant channels you hold ride after the deliveries (they take no hand;
-	# appending keeps the quest rows' index contract above).
-	rows.append_array(_channel_rows())
-	return rows
 
 # =============================================================================
 # MARKET POOL + VIEW (preserved logic, sort uses _market_sort_mode)
@@ -2410,15 +2643,18 @@ func _ensure_live_faction_offers(lattice) -> void:
 func _held_shortfall(hq: Dictionary) -> Dictionary:
 	if not _is_fill_stall(hq):
 		return {}
-	var res := str(hq.get("resource", "")).strip_edges()
-	var need := int(hq.get("quantity", 0))
-	var have := 0
+	# A piece the wallet covers can land now: only when none is covered is the deal short,
+	# and the shortfall named is the next piece owed.
 	var econ = _get_economy()
-	if econ:
-		have = int(econ.get_resource(res))
-	if have >= need:
-		return {}
-	return {"res": res, "have": have, "need": need}
+	var ask := Deal.ask_of(hq)
+	var first := {}
+	for e in Deal.pieces_left(hq):
+		var have := int(econ.get_resource(str(e))) if econ else 0
+		if have >= int(ask[e]):
+			return {}
+		if first.is_empty():
+			first = {"res": str(e), "have": have, "need": int(ask[e])}
+	return first
 
 
 ## Closed-board gather / abandon cue. Empty if the live stall is fillable.
@@ -2546,226 +2782,6 @@ func _live_board_faction() -> String:
 		return ""
 	return str(q.get("faction", "")).strip_edges()
 
-func _get_selected_offer() -> Dictionary:
-	var row: Dictionary = _selected_market_row()
-	if str(row.get("kind", "")) != "offer":
-		return {}
-	var data = row.get("data", {})
-	return data if data is Dictionary else {}
-
-
-func _held_count() -> int:
-	if quest_manager and quest_manager.has_method("commitment_quests"):
-		var n := 0
-		for q in quest_manager.commitment_quests():
-			if q is Dictionary and _is_fill_stall(q) and not _is_supply(q):
-				n += 1
-		return n
-	return 0
-
-
-## Market stalls are fillable deliveries. Arc / standing quests (mill
-## apprentice) live on Arc and Commitments — parking them on G made R
-## "Go there" and dumped lost-lambs to the farm (waves 10–11).
-func _is_fill_stall(q: Dictionary) -> bool:
-	if str(q.get("resource", "")).strip_edges() == "":
-		return false
-	return int(q.get("quantity", 0)) > 0
-
-
-## Banner cue while this board is open. Names the next pressable key for
-## the live faction's stall — Accept / Deliver / Refresh. Does not accept
-## or fill for them.
-func board_walk_cue(q: Dictionary) -> String:
-	var want := str(q.get("faction", "")).strip_edges()
-	var held_cue := _held_walk_cue(want)
-	if held_cue != "":
-		return held_cue
-	if frame_id != FRAME_MARKET:
-		return "▸ Market [Y] takes a delivery"
-	var rows: Array = _market_rows()
-	var start: int = _item_page_start(rows.size())
-	for i in range(rows.size()):
-		var entry: Dictionary = rows[i]
-		var data = entry.get("data", {})
-		if not (data is Dictionary):
-			continue
-		if _is_supply(data):
-			continue
-		var fac := str(data.get("faction", ""))
-		if want != "" and fac != want:
-			continue
-		var vis: int = i - start
-		var key := ""
-		if vis >= 0 and vis < ITEM_KEYS.size():
-			key = str(ITEM_KEYS[vis])
-		if str(entry.get("kind", "")) == "offer":
-			if i == _selected_index:
-				return "▸ [R] Accept"
-			if key == "":
-				return "▸ [R] Accept"
-			return "▸ [%s] for details, [R] Accept" % key
-	if want != "":
-		return "▸ no %s offer yet — walk the market, or [Y] to look again" % want
-	return "▸ [E] Refresh"
-
-
-## A contract already accepted is delivered on Commitments, not on the Market.
-## "" when `want`'s board holds none.
-func _held_walk_cue(want: String) -> String:
-	var rows: Array = _commitments_rows()
-	var start: int = _item_page_start(rows.size())
-	for i in range(rows.size()):
-		var data = rows[i]
-		if not (data is Dictionary) or not _is_fill_stall(data) or _is_supply(data):
-			continue
-		if want != "" and str(data.get("faction", "")) != want:
-			continue
-		var short: Dictionary = _held_shortfall(data)
-		if not short.is_empty():
-			var res := str(short.get("res", "?"))
-			var have := int(short.get("have", 0))
-			var need := int(short.get("need", 0))
-			# Wave 14 lost-lamb: 104/221 and ▸ still named Deliver.
-			if have * 2 < need:
-				return "▸ ESC closes — stall %s %d of %d" % [res, need, have]
-			return "▸ ESC closes — gather %s %d of %d" % [res, need, have]
-		var verb := "Claim" if str(data.get("status", "")).to_lower() == "ready" else "Deliver"
-		if frame_id != FRAME_COMMITMENTS:
-			return "▸ [U] then [R] %s" % verb
-		if i == _selected_index:
-			return "▸ [R] %s" % verb
-		var vis: int = i - start
-		if vis < 0 or vis >= ITEM_KEYS.size():
-			return "▸ [R] %s" % verb
-		return "▸ [%s] then [R] %s" % [ITEM_KEYS[vis], verb]
-	return ""
-
-
-## READY claim on Commitments — not Market Accept (wave 15 literalist).
-func claim_walk_cue(q: Dictionary) -> String:
-	if frame_id != FRAME_COMMITMENTS:
-		return "▸ [U] then [R] Claim"
-	var want_id := int(q.get("id", -1))
-	var want := str(q.get("faction", "")).strip_edges()
-	var rows: Array = _commitments_rows()
-	var start: int = _item_page_start(rows.size())
-	for i in range(rows.size()):
-		var data = rows[i]
-		if not (data is Dictionary):
-			continue
-		if str(data.get("status", "")).to_lower() != "ready":
-			continue
-		var id_hit: bool = want_id >= 0 and int(data.get("id", -2)) == want_id
-		var fac_hit: bool = want != "" and str(data.get("faction", "")) == want
-		if not id_hit and not fac_hit:
-			continue
-		var vis: int = i - start
-		var key := ""
-		if vis >= 0 and vis < ITEM_KEYS.size():
-			key = str(ITEM_KEYS[vis])
-		if i == _selected_index:
-			return "▸ [R] Claim"
-		if key == "":
-			return "▸ [R] Claim"
-		return "▸ [%s] then [R] Claim" % key
-	return "▸ [U] then [R] Claim"
-
-
-## Supply walk while this board is open (UIProgression._supply_walk_line):
-## ONE next key toward the trade that pays `emoji` — Market [Y],
-## the row key, then [R] Accept / [R] Deliver. "" when this board does not
-## carry that trade. Never accepts or delivers for them.
-func supply_walk_cue(emoji: String) -> String:
-	var tag := "the %s trade" % emoji
-	if frame_id == FRAME_COMMITMENTS and _commitments_view != "history":
-		var crows: Array = _commitments_rows()
-		var cstart: int = _item_page_start(crows.size())
-		for ci in range(crows.size()):
-			var cq = crows[ci]
-			if not _is_supply(cq) or str(cq.get("supply_emoji", "")) != emoji:
-				continue
-			return _supply_row_cue(cq, "held", ci, cstart)
-	if frame_id != FRAME_MARKET:
-		return "▸ Market [Y] — %s" % tag
-	var rows: Array = _market_rows()
-	var start: int = _item_page_start(rows.size())
-	for i in range(rows.size()):
-		var data = rows[i].get("data", {})
-		if not _is_supply(data) or str(data.get("supply_emoji", "")) != emoji:
-			continue
-		return _supply_row_cue(data, str(rows[i].get("kind", "")), i, start)
-	return ""
-
-
-func _supply_row_cue(q: Dictionary, kind: String, i: int, start: int) -> String:
-	var deal := _supply_deal_words(q)
-	var verb := "Deliver" if kind == "held" else "Accept"
-	if kind == "held":
-		var give = q.get("give", {})
-		if not (give is Dictionary) or give.is_empty():
-			give = {str(q.get("resource", "")): int(q.get("quantity", 0))}
-		var econ = _get_economy()
-		for k in give:
-			var have := int(econ.get_resource(str(k))) if econ else 0
-			if have < int(give[k]):
-				return "▸ ESC closes — the trade needs %s %d of %d" % [str(k), int(give[k]), have]
-	if i == _selected_index:
-		return "▸ [R] %s — %s" % [verb, deal]
-	var vis: int = i - start
-	if vis < 0:
-		return "▸ [A] previous page — the %s trade" % str(q.get("supply_emoji", ""))
-	if vis >= ITEM_KEYS.size():
-		return "▸ [D] next page — the %s trade" % str(q.get("supply_emoji", ""))
-	return "▸ [%s] then [R] %s — %s" % [str(ITEM_KEYS[vis]), verb, deal]
-
-
-func _market_rows() -> Array:
-	# Fillable held stalls first, then as many offers as free hands. The
-	# offer pool itself can be 24 deep — we only pin the top-sorted free_n
-	# onto the ring. Arc quests are not stalls.
-	# Supply trades that stand are on the ring (in addition to the free-
-	# hand offers, paged past six): urgent ones right after the live faction's
-	# lead stalls, the rest at the tail. They never spend a hand.
-	var rows: Array = []
-	# Accepted contracts live on Commitments only; this ring is for what is
-	# still on offer.
-	var normal: Array = []
-	var urgent: Array = []
-	var calm: Array = []
-	var channels: Array = []   # channel offers (open ground) ride after the deliveries
-	for o in _get_visible_offers():
-		if not (o is Dictionary):
-			continue
-		if _is_supply(o):
-			if _supply_urgent(o):
-				urgent.append(o)
-			else:
-				calm.append(o)
-		elif _is_channel_offer(o):
-			channels.append(o)
-		else:
-			normal.append(o)
-	var want := _live_board_faction()
-	var lead_n := 0
-	if want != "":
-		while lead_n < normal.size() and str(normal[lead_n].get("faction", "")) == want:
-			lead_n += 1
-	for i in range(lead_n):
-		rows.append({"kind": "offer", "data": normal[i]})
-	# The economy loop's staples (👥 strike · 🍞 attend · 🧺 gather) lead
-	# their group: with none of them the loop cannot turn, so they are the
-	# rescue a stranded player is looking for.
-	for o in _staples_first(urgent):
-		rows.append({"kind": "offer", "data": o})
-	for i in range(lead_n, normal.size()):
-		rows.append({"kind": "offer", "data": normal[i]})
-	for o in channels:
-		rows.append({"kind": "offer", "data": o})
-	for o in _staples_first(calm):
-		rows.append({"kind": "offer", "data": o})
-	return rows
-
 
 const STAPLES: Array = ["👥", "🍞", "🧺"]
 const QUEST_GATED_RESCUES: Array = ["🌱", "🔥", "🔨", "🪓", "🌊", "🪔"]
@@ -2783,87 +2799,6 @@ func _staples_first(offers: Array) -> Array:
 			out.append(o)
 	return out
 
-
-## The ring re-sorts live (by what you hold; supply trades move between the
-## urgent and calm groups as staples change), so an index can point at a
-## different offer a moment later: wave 26's distractible pressed L then R and
-## took a 👥×231 contract that was not the row on screen. The pick pins the
-## offer's id; rendering and the verbs re-find it before acting.
-var _pinned_market_id = null
-var _pick_cleared := false
-
-func _pin_market_selection() -> void:
-	_pinned_market_id = null
-	if frame_id != FRAME_MARKET:
-		return
-	var rows: Array = _market_rows()
-	if _selected_index >= 0 and _selected_index < rows.size():
-		var d = rows[_selected_index].get("data", {})
-		if d is Dictionary and d.has("id"):
-			_pinned_market_id = d.get("id")
-
-func _reanchor_market_selection(rows: Array) -> void:
-	if frame_id != FRAME_MARKET or _pinned_market_id == null:
-		return
-	for i in range(rows.size()):
-		var d = rows[i].get("data", {})
-		if d is Dictionary and d.get("id") == _pinned_market_id:
-			if i != _selected_index:
-				_selected_index = i
-				_item_page = clampi(i / MAX_VISIBLE_ITEMS, 0, _item_page_count(rows.size()) - 1)
-			return
-
-func _selected_market_row() -> Dictionary:
-	if frame_id != FRAME_MARKET:
-		return {}
-	var rows: Array = _market_rows()
-	_reanchor_market_selection(rows)
-	if _selected_index < 0 or _selected_index >= rows.size():
-		return {}
-	var row = rows[_selected_index]
-	return row if row is Dictionary else {}
-
-
-func _selected_held_quest() -> Dictionary:
-	if frame_id == FRAME_MARKET:
-		var row: Dictionary = _selected_market_row()
-		if str(row.get("kind", "")) != "held":
-			return {}
-		var data = row.get("data", {})
-		return data if data is Dictionary else {}
-	var rows: Array = _commitments_rows()
-	if _selected_index < 0 or _selected_index >= rows.size():
-		return {}
-	var q = rows[_selected_index]
-	return q if q is Dictionary else {}
-
-func _selected_label_for_tab() -> String:
-	match frame_id:
-		FRAME_MANIFOLD:
-			_ensure_biome()
-			if current_biome == null:
-				return ""
-			var qc = current_biome.quantum_computer if "quantum_computer" in current_biome else null
-			if qc == null or qc.register_map == null:
-				return ""
-			if _selected_index < 0 or _selected_index >= int(qc.register_map.num_qubits):
-				return ""
-			var pair: Dictionary = qc.get_emoji_pair_for_qubit(_selected_index) if qc.has_method("get_emoji_pair_for_qubit") else {}
-			return "Q%d %s/%s" % [_selected_index, str(pair.get("north", "")), str(pair.get("south", ""))]
-		FRAME_MARKET:
-			var mrow: Dictionary = _selected_market_row()
-			var mdata = mrow.get("data", {})
-			if not (mdata is Dictionary) or mdata.is_empty():
-				return ""
-			if str(mrow.get("kind", "")) == "held":
-				return _commitment_ask_text(mdata, true)
-			return "%s × %d" % [str(mdata.get("resource", "?")), int(mdata.get("quantity", 0))]
-		FRAME_COMMITMENTS:
-			var rows: Array = _commitments_rows()
-			if _selected_index < 0 or _selected_index >= rows.size():
-				return ""
-			return "%s × %d" % [str(rows[_selected_index].get("resource", "?")), int(rows[_selected_index].get("quantity", 0))]
-	return ""
 
 func _get_inventory() -> Dictionary:
 	var farm = InstrumentLocator.resolve_active_farm(self)
@@ -2918,10 +2853,7 @@ func _accept_selected() -> void:
 		# name that case honestly instead of blaming the cost.
 		var offer_id = offer.get("id", -1)
 		if "active_quests" in quest_manager and quest_manager.active_quests.has(offer_id):
-			_toast_feedback("• already accepted — it's on Commitments [U]")
-			return
-		if _held_count() >= HANDS_MAX and not _is_supply(offer):
-			_toast_feedback("• hands full (%d/%d) — claim or abandon a stall first" % [_held_count(), HANDS_MAX])
+			_toast_feedback("• already accepted — it's lit on this page")
 			return
 		if quest_manager.accept_quest(offer):
 			quest_accepted.emit(offer)
@@ -2935,21 +2867,22 @@ func _accept_selected() -> void:
 			# 'the system's own mistake' because nothing said 'you hold 5 of
 			# 64'). The ask accepted is the one on the row: the locked quote
 			# if locked, else this heartbeat's live quote.
-			var ask_res := str(offer.get("resource", ""))
-			var ask_qty := int(offer.get("quantity", 0))
-			var held := 0
 			var econ = _get_economy()
-			if econ != null and ask_res != "":
-				held = int(econ.get_resource(ask_res))
+			var short := ""
+			for e in Deal.pieces_left(offer):
+				var need := int(Deal.ask_of(offer)[e])
+				var have := int(econ.get_resource(str(e))) if econ != null else 0
+				if have < need:
+					short += "%s%s %d of %d" % [" " if short != "" else "", e, need, have]
 			if _is_supply(offer):
-				_toast_feedback("✓ trade accepted — [R] on its stall delivers %s" % _supply_deal_words(offer))
-			elif ask_qty > 0 and held < ask_qty:
-				_toast_feedback("✓ accepted — the ask is %s %d of %d. It waits on Commitments [U] while you gather" \
-						% [ask_res, ask_qty, held])
+				_toast_feedback("✓ trade accepted — [R] on its line delivers %s" % _supply_deal_words(offer))
+			elif short != "":
+				_toast_feedback("✓ accepted — the ask is %s. It waits lit on this page while you gather" % short)
 			else:
-				_toast_feedback("✓ contract accepted — pinned on Commitments [U]")
+				_toast_feedback("✓ deal accepted — lit on this page")
 		else:
-			_toast_feedback("✗ couldn't accept this contract")
+			var why := str(quest_manager.get("last_accept_error")) if "last_accept_error" in quest_manager else ""
+			_toast_feedback("✗ %s" % (why if why != "" else "couldn't accept this contract"))
 
 func _complete_selected() -> void:
 	# A refused R must SAY why (anti-gating law) — this used to fail in total
@@ -2974,31 +2907,40 @@ func _complete_selected() -> void:
 	# arc quests saved with string/absent types read as DELIVERY here, and
 	# their empty ask made ready rows IMMORTAL (seven piled up by act 3,
 	# overflowing the board; claims refused with "deliver needs ×1").
-	if is_delivery and status == "ready" and str(quest.get("resource", "")).strip_edges() == "":
+	if is_delivery and status == "ready" and Deal.ask_of(quest).is_empty():
 		is_delivery = false
 
 	if is_delivery:
-		var ask_emoji := str(quest.get("resource", ""))
-		var ask_qty := int(quest.get("quantity", 0))
-		var held := 0
+		# R delivers the next piece the wallet covers (QuestManager.complete_quest).
+		var pending: Array = Deal.pieces_left(quest)
+		var ask: Dictionary = Deal.ask_of(quest)
 		var econ = _get_economy()
-		if econ:
-			held = int(econ.get_resource(ask_emoji))
-		if held < ask_qty:
-			_toast_feedback("• deliver needs %s×%d — you hold %d" % [ask_emoji, ask_qty, held])
+		var covered := false
+		for e in pending:
+			if econ != null and int(econ.get_resource(str(e))) >= int(ask[e]):
+				covered = true
+				break
+		if not covered and not pending.is_empty():
+			var need := str(pending[0])
+			_toast_feedback("• deliver needs %s×%d — you hold %d" % [
+					need, int(ask[need]), int(econ.get_resource(need)) if econ != null else 0])
 			# Same shunt as a not-ready claim: the puzzle is gathering, not
 			# staring at a stall you cannot fill. A masher clicking through
 			# C lands on the field (pick the tool, tap).
 			_scoot_held(quest)
 			return
 		if quest_manager.has_method("complete_quest") and quest_manager.complete_quest(qid):
-			quest_completed.emit(qid, {})
+			if not quest_manager.active_quests.has(qid):
+				quest_completed.emit(qid, {})   # the last piece landed: the deal is done
 			if _is_supply(quest):
 				# The trade re-opens on the board at once.
 				_sync_supply_offers()
 			_render_all()
-			if _is_supply(quest):
+			if _is_supply(quest) and not quest_manager.active_quests.has(qid):
 				_toast_feedback("✓ traded %s" % _supply_deal_words(quest))
+			elif quest_manager.active_quests.has(qid):
+				var left_n := Deal.pieces_left(quest_manager.active_quests[qid]).size()
+				_toast_feedback("✓ piece delivered — %d to go, %d hand%s held" % [left_n, left_n, "" if left_n == 1 else "s"])
 			# Floating rewards + the next banner are the landing. A gold
 			# "payout is in your stores" sat over wayfinding into the forest.
 		else:
@@ -3108,21 +3050,6 @@ func _abandon_confirmed() -> void:
 # HELPERS
 # =============================================================================
 
-func _current_row_count() -> int:
-	# Row count for the ACTIVE frame (the list _selected_index indexes into).
-	# Manifold used to answer a flat MAX_VISIBLE_ITEMS — a lie in both directions
-	# (too many when a biome has fewer qubits, too few once it has more than six).
-	match frame_id:
-		FRAME_MARKET:
-			return _market_rows().size()
-		FRAME_COMMITMENTS:
-			return _commitments_rows().size()
-		FRAME_MANIFOLD:
-			return _manifold_row_count()
-		_:
-			return MAX_VISIBLE_ITEMS
-
-
 func _manifold_row_count() -> int:
 	if _is_pair_scope_active():
 		return _edge_ordered_emojis()["ordered"].size()
@@ -3154,6 +3081,14 @@ func _item_page_start(total: int) -> int:
 ## chips never act on a row the player can no longer see.
 func _step_item_page(step: int) -> void:
 	var total := _current_row_count()
+	if frame_id == FRAME_DEALS and _deals_page != null and is_instance_valid(_deals_page):
+		# The page decides its own slices (a section never straddles a line budget).
+		_disarm_abandon(true)
+		_deals_page.step_page(step)
+		_selected_index = clampi(_deals_page.page_first_row(), 0, maxi(0, total - 1))
+		_pin_selection()
+		_render_all()
+		return
 	var last_page := _item_page_count(total) - 1
 	var next := clampi(_item_page + step, 0, last_page)
 	if next == _item_page:
@@ -3189,9 +3124,11 @@ func _select(idx: int) -> void:
 		return
 	_pick_cleared = false
 	_selected_index = clampi(idx, 0, maxi(0, total - 1))
-	_pin_market_selection()
+	_pin_selection()
 	# Keep the cursor and the visible page in agreement.
 	_item_page = clampi(_selected_index / MAX_VISIBLE_ITEMS, 0, _item_page_count(total) - 1)
+	if frame_id == FRAME_DEALS:
+		_looked_at(_get_selected_offer())
 	_refresh_body()
 	_refresh_verb_chips()
 
@@ -3242,18 +3179,8 @@ func _make_item_pager(total: int, noun: String) -> Control:
 	row.add_child(next_lbl)
 	return row
 
-func _comfort_bar(comfort: float, length: int) -> String:
-	return OverlayChrome.ratio_bar(absf(comfort), length)
-
 func _ratio_bar(ratio: float, length: int) -> String:
 	return OverlayChrome.ratio_bar(ratio, length)
-
-func _comfort_color(comfort: float) -> Color:
-	if comfort > 0.05:
-		return COLOR_COMFORT_POS
-	if comfort < -0.05:
-		return COLOR_COMFORT_NEG
-	return COLOR_COMFORT_MID
 
 func _tension_color(tension: float) -> Color:
 	if tension > 0.4:
@@ -3261,13 +3188,6 @@ func _tension_color(tension: float) -> Color:
 	if tension > 0.15:
 		return Color(0.95, 0.75, 0.35, 1.0)
 	return UIStyleFactory.COLOR_MUTED
-
-func _status_color(status: String) -> Color:
-	match status:
-		"ready": return Color(0.5, 1.0, 0.5)
-		"active": return Color(0.6, 0.85, 1.0)
-		"story": return Color(0.95, 0.75, 0.35)
-		_: return UIStyleFactory.COLOR_MUTED
 
 # =============================================================================
 # Surface API
@@ -3298,26 +3218,19 @@ func get_visible_data() -> Dictionary:
 func get_snapshot() -> Dictionary:
 	var slots: Array = []
 	match frame_id:
-		FRAME_MARKET:
-			var market_list: Array = _market_rows()
-			for i in range(market_list.size()):
-				var entry = market_list[i]
-				var kind := str(entry.get("kind", "offer")) if entry is Dictionary else "offer"
-				var data = entry.get("data", {}) if entry is Dictionary else {}
+		FRAME_DEALS:
+			var deal_list: Array = _deal_rows()
+			for i in range(deal_list.size()):
+				var entry = deal_list[i]
+				var kind := str(entry.get("kind", "offer"))
+				var data = entry.get("data", {})
 				slots.append({
 					"index": i,
 					"kind": kind,
+					"issuer": str(entry.get("issuer", "")),
 					"state": str(data.get("status", "offered")) if data is Dictionary else "offered",
 					"offer": data if kind == "offer" else {},
 					"quest_id": int(data.get("id", -1)) if data is Dictionary else -1,
-				})
-		FRAME_COMMITMENTS:
-			var rows: Array = _commitments_rows()
-			for i in range(rows.size()):
-				slots.append({
-					"index": i,
-					"state": str(rows[i].get("status", "active")),
-					"quest_id": int(rows[i].get("id", -1)),
 				})
 		FRAME_MANIFOLD:
 			_ensure_biome()

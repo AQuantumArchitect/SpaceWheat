@@ -22,6 +22,7 @@ signal quest_ready_to_claim(quest_id: int)  # Non-delivery quest conditions met,
 signal quest_completed(quest_id: int, rewards: Dictionary)
 signal quest_failed(quest_id: int, reason: String)
 signal quest_expired(quest_id: int)
+signal quest_piece_delivered(quest_id: int, emoji: String)  # one piece of a deal landed; the deal is still held
 signal active_quests_changed()
 signal icon_learned(north: String, south: String, faction: String)
 signal story_flag_fired(flag_id: String, flag_data: Dictionary)
@@ -1846,6 +1847,27 @@ func _get_global_icon_map() -> Dictionary:
 	return {}
 
 
+## Hands. Six is one number: six faces of a block, six keys of the ring, six hands. Each
+## undelivered piece of a held deal takes one (a delivered piece frees its hand at once).
+## Enforced where deals are accepted (accept_quest), not by the board.
+const HANDS_MAX: int = 6
+
+## Why the LAST accept_quest refused, in numbers. Read by QuestBoard for its toast.
+var last_accept_error: String = ""
+
+
+func hands_held() -> int:
+	var n := 0
+	for q in commitment_quests():
+		if q is Dictionary:
+			n += Deal.hands_needed(q)
+	return n
+
+
+func hands_free() -> int:
+	return maxi(0, HANDS_MAX - hands_held())
+
+
 func accept_quest(quest_data: Dictionary) -> bool:
 	# Accept an offered quest
 
@@ -1860,9 +1882,20 @@ func accept_quest(quest_data: Dictionary) -> bool:
 
 	var quest_id = quest_data["id"]
 
+	last_accept_error = ""
 	if active_quests.has(quest_id):
 		push_warning("Quest %d already active" % quest_id)
+		last_accept_error = "already accepted"
 		return false
+	# Hands: each undelivered piece of a deal holds one. A deal whose pieces exceed
+	# the free hands is refused whole, with the numbers.
+	if Deal.is_deal(quest_data):
+		var need := Deal.hands_needed(quest_data)
+		var held := hands_held()
+		if need > HANDS_MAX - held:
+			last_accept_error = "needs %d hand%s, %d free (holding %d of %d)" % [
+				need, "" if need == 1 else "s", maxi(0, HANDS_MAX - held), held, HANDS_MAX]
+			return false
 	if story_offers.has(quest_id):
 		story_offers.erase(quest_id)
 
@@ -1994,13 +2027,12 @@ func _offer_chain_spec(spec: Dictionary, parent_quest: Dictionary) -> void:
 var last_complete_error: String = ""
 
 
+## Deliver the next piece of a deal the wallet can afford (R on a held deal). A deal with
+## one ask emoji is today's delivery exactly: one press settles it. A deal with several
+## ask emoji lands one piece per press and stays held (each undelivered piece holds one
+## hand); the pay is granted when the LAST piece lands, in the totals the deal states.
+## Returns true when a piece landed (the deal may still be held: check active_quests).
 func complete_quest(quest_id: int) -> bool:
-	# Complete an active quest
-
-	# Deducts required resources and grants rewards (including icon!)
-
-	# Returns:
-	# true if completed successfully
 	last_complete_error = ""
 	if not active_quests.has(quest_id):
 		push_error("Cannot complete quest %d: not active" % quest_id)
@@ -2008,14 +2040,9 @@ func complete_quest(quest_id: int) -> bool:
 		return false
 
 	var quest = active_quests[quest_id]
-	# Supply trades settle at their table price — never through the
-	# lattice exercise, which may refuse to price (and would make the rescue
-	# trade a coin flip).
-	if bool(quest.get("supply_trade", false)):
-		return _complete_supply_trade(quest_id, quest)
-	var required_emoji = str(quest.get("resource", ""))
-	var required_qty = int(quest.get("quantity", 0))
-	if required_emoji.is_empty() or required_qty <= 0:
+	var ask := Deal.ask_of(quest)
+	var left := Deal.pieces_left(quest)
+	if left.is_empty():
 		push_warning("Cannot complete quest %d: invalid delivery target" % quest_id)
 		last_complete_error = "it has no delivery ask"
 		return false
@@ -2025,106 +2052,93 @@ func complete_quest(quest_id: int) -> bool:
 		last_complete_error = "no economy"
 		return false
 
-	# Fast resource check to avoid extra dictionary churn in tight rig loops.
-	var held_qty = economy.get_resource(required_emoji)
-	if held_qty < required_qty:
+	# The next piece, in ask order, that the wallet covers. When none is covered the
+	# refusal names the first one: the rule (asked qty) and the shortfall (held qty).
+	var piece := ""
+	for e in left:
+		if float(economy.get_resource(e)) >= float(ask[e]):
+			piece = str(e)
+			break
+	if piece == "":
+		var first := str(left[0])
 		push_warning("Cannot complete quest %d: insufficient resources" % quest_id)
-		# d1-03: name the rule (asked qty) and the shortfall (held qty), not just the emoji —
-		# matches QuestBoard's "deliver needs ×N — you hold M" wording (both numbers were
-		# already in scope; the old message dropped them).
-		last_complete_error = "deliver needs %s×%d — you hold %d" % [required_emoji, required_qty, int(held_qty)]
+		last_complete_error = "deliver needs %s×%d — you hold %d" % [first, int(ask[first]), int(economy.get_resource(first))]
 		return false
-
-	var faction_name = str(quest.get("faction", "Unknown"))
-
-	# Resource reward: route through the live MarketLattice only.
-	# If the lattice is unavailable, fail loudly and do not mutate the quest.
-	var granted_resources: Dictionary = {}
-	var lat = _get_farm_market_lattice()
-	if lat == null or not lat.has_method("synthesize_and_exercise"):
-		push_error("QuestManager: market lattice required for quest completion")
-		last_complete_error = "no market lattice"
-		return false
-
-	# Settle on the contract's own biome — its ρ and its regime — not on the
-	# first biome that happens to hold the emoji.
-	var settle_biome := str(quest.get("biome_name", quest.get("biome", "")))
-	var exer: Dictionary = lat.synthesize_and_exercise(required_emoji, faction_name, settle_biome)
-	if not exer.get("ok", false):
-		push_error("QuestManager: market lattice exercise failed for quest %d: %s" % [
-			quest_id,
-			str(exer.get("error", "unknown"))
-		])
-		last_complete_error = "%s can't price %s here (%s)" % [
-			faction_name, required_emoji, str(exer.get("error", "unknown"))]
-		return false
-
-	if not economy.remove_resource(required_emoji, required_qty, "quest_completion"):
-		var player_has = economy.get_resource(required_emoji)
-		push_error("Failed to deduct resources for quest %d: need %d %s, have %d" % [quest_id, required_qty, required_emoji, player_has])
-		return false
-
-	var out_emoji: String = str(exer.get("outcome", required_emoji))
-	granted_resources[out_emoji] = int(exer.get("classical_reward", 0))
-
-	# Vocabulary and standing always go through their own paths.
-	var player_icons2 = _get_signature_emojis()
-	var reward = QuestRewards.generate_reward(quest, null, player_icons2)
-	_grant_icon_rewards(reward, faction_name)
-	# Grant the coupling-tied RESOURCE reward — the market's payout. This is how a
-	# DELIVER contract hands back resources the player's biome can't POP (e.g. 🔨 from
-	# Millwright's Union). Previously only the exercise-outcome + icons were granted, so
-	# the planned resource reward was computed and silently dropped.
-	var plan_granted = _grant_resource_rewards(reward, faction_name)
-	for plan_emoji in plan_granted:
-		granted_resources[plan_emoji] = int(granted_resources.get(plan_emoji, 0)) + int(plan_granted[plan_emoji])
-	_apply_standing_deltas(faction_name, reward.standing_deltas if reward else {})
-
-	_finalize_quest_completion(quest_id, quest, reward, granted_resources)
-	return true
+	return _settle_piece(quest_id, quest, piece, int(ask[piece]))
 
 
-## Supply-trade settlement (QuestPipeline.supply_offer): take the whole `give`
-## ask, grant reward_resources EXACTLY, apply the ordinary DELIVERY standing
-## deltas to the faction, finalize. Refusals name the shortfall.
-func _complete_supply_trade(quest_id: int, quest: Dictionary) -> bool:
-	if economy == null:
-		last_complete_error = "no economy"
-		return false
-	var give: Dictionary = {}
-	var g = quest.get("give", {})
-	if g is Dictionary and not (g as Dictionary).is_empty():
-		for k in g:
-			give[str(k)] = int(g[k])
-	else:
-		var res := str(quest.get("resource", ""))
-		if res != "" and int(quest.get("quantity", 0)) > 0:
-			give[res] = int(quest.get("quantity", 0))
-	if give.is_empty():
-		last_complete_error = "it has no delivery ask"
-		return false
-	for e in give:
-		var held := int(economy.get_resource(e))
-		if held < int(give[e]):
-			last_complete_error = "deliver needs %s×%d — you hold %d" % [e, int(give[e]), held]
-			return false
-	for e in give:
-		if not economy.remove_resource(e, int(give[e]), "supply_trade"):
-			last_complete_error = "could not take %s×%d" % [e, int(give[e])]
-			return false
+## THE settlement: one piece of one deal, and, when it is the last piece, the deal. What
+## used to be two branches (a market contract's exercise, a supply trade's table price)
+## is one flow keyed by the deal's own `pay_born` flag.
+##   pay_born  the piece Born-samples its axis through the lattice (a market contract)
+##   table     the piece is simply taken at its table price (a supply trade)
+func _settle_piece(quest_id: int, quest: Dictionary, piece: String, qty: int) -> bool:
 	var faction_name := str(quest.get("faction", "Unknown"))
-	var granted: Dictionary = {}
-	var rewards = quest.get("reward_resources", {})
-	if rewards is Dictionary:
+	var born := Deal.pay_born(quest)
+	var granted_resources: Dictionary = {}
+	if born:
+		# Resource reward: route through the live MarketLattice only. If the lattice is
+		# unavailable, fail loudly and do not mutate the quest.
+		var lat = _get_farm_market_lattice()
+		if lat == null or not lat.has_method("synthesize_and_exercise"):
+			push_error("QuestManager: market lattice required for quest completion")
+			last_complete_error = "no market lattice"
+			return false
+		# Settle on the contract's own biome — its ρ and its regime — not on the
+		# first biome that happens to hold the emoji.
+		var settle_biome := str(quest.get("biome_name", quest.get("biome", "")))
+		var exer: Dictionary = lat.synthesize_and_exercise(piece, faction_name, settle_biome)
+		if not exer.get("ok", false):
+			push_error("QuestManager: market lattice exercise failed for quest %d: %s" % [
+				quest_id, str(exer.get("error", "unknown"))])
+			last_complete_error = "%s can't price %s here (%s)" % [
+				faction_name, piece, str(exer.get("error", "unknown"))]
+			return false
+		if not economy.remove_resource(piece, qty, "quest_completion"):
+			var player_has = economy.get_resource(piece)
+			push_error("Failed to deduct resources for quest %d: need %d %s, have %d" % [quest_id, qty, piece, player_has])
+			return false
+		granted_resources[str(exer.get("outcome", piece))] = int(exer.get("classical_reward", 0))
+	else:
+		if not economy.remove_resource(piece, qty, "supply_trade"):
+			last_complete_error = "could not take %s×%d" % [piece, qty]
+			return false
+
+	# The piece has landed: its hand is free at once.
+	var done := Deal.done_of(quest)
+	done.append(piece)
+	quest["pieces_done"] = done
+	Deal.mirror(quest)
+	if not Deal.pieces_left(quest).is_empty():
+		quest_piece_delivered.emit(quest_id, piece)
+		active_quests_changed.emit()
+		return true
+
+	# The last piece: the deal pays, in the totals it states.
+	var reward = null
+	if born:
+		# Vocabulary and standing always go through their own paths.
+		var player_icons2 = _get_signature_emojis()
+		reward = QuestRewards.generate_reward(quest, null, player_icons2)
+		_grant_icon_rewards(reward, faction_name)
+		# Grant the coupling-tied RESOURCE reward — the market's payout. This is how a
+		# DELIVER contract hands back resources the player's biome can't POP (e.g. 🔨
+		# from Millwright's Union).
+		var plan_granted = _grant_resource_rewards(reward, faction_name)
+		for plan_emoji in plan_granted:
+			granted_resources[plan_emoji] = int(granted_resources.get(plan_emoji, 0)) + int(plan_granted[plan_emoji])
+		_apply_standing_deltas(faction_name, reward.standing_deltas if reward else {})
+	else:
 		var source := "supply_trade:%s" % faction_name.replace(" ", "_").to_lower()
-		for e in rewards:
-			var amt := int(rewards[e])
+		var pay := Deal.pay_of(quest)
+		for e in pay:
+			var amt := int(pay[e])
 			if amt <= 0:
 				continue
 			economy.add_resource(str(e), amt, source)
-			granted[str(e)] = amt
-	_apply_standing_deltas(faction_name, QuestRewards._standing_deltas_for_quest(quest, true))
-	_finalize_quest_completion(quest_id, quest, null, granted)
+			granted_resources[str(e)] = amt
+		_apply_standing_deltas(faction_name, QuestRewards._standing_deltas_for_quest(quest, true))
+	_finalize_quest_completion(quest_id, quest, reward, granted_resources)
 	return true
 
 
@@ -2171,11 +2185,13 @@ func fail_quest(quest_id: int, reason: String = "player_action") -> void:
 	active_quests.erase(quest_id)
 	failed_quests.append(quest)
 
-	# Apply faction standing penalties for failure
+	# Apply faction standing penalties for failure: once per undelivered piece (a
+	# one-piece deal pays it once, as ever; delivered pieces keep what they paid).
 	var fname: String = quest.get("faction", "")
 	if fname != "":
 		var failure_deltas: Dictionary = QuestRewards._standing_deltas_for_quest(quest, false)
-		_apply_standing_deltas(fname, failure_deltas)
+		for _i in range(maxi(1, Deal.pieces_left(quest).size())):
+			_apply_standing_deltas(fname, failure_deltas)
 
 	quest_failed.emit(quest_id, reason)
 	active_quests_changed.emit()

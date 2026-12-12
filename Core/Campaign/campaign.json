@@ -281,8 +281,8 @@
          "tutorial_teaches": "contracts",
          "faction": "Millwright's Union",
          "biome": "TheDemos",
-         "body": "The Millwright's Union is buying wheat. Accept here, take one of their contracts from the Market, deliver it on Commitments, then claim the lesson on Charge. Kept contracts are how a small country eats — and how factions learn your name.",
-         "tutorial_hint": "Attend to your Charge [U]. Then Market: keep a Millwright contract.",
+         "body": "The Millwright's Union is buying wheat. Accept here, take one of their contracts on the Deals page, deliver it there, then claim the lesson on Charge. Kept contracts are how a small country eats — and how factions learn your name.",
+         "tutorial_hint": "Attend to your Charge [U]. Then Deals: keep a Millwright contract.",
          "math_note": "Signed lesson (not auto-accepted, not auto-claimed): Accept on the Arc puts it on Charge. contracts_kept_gte counts market contracts kept for the faction; one Millwright 🌾 contract is guaranteed on the board while the lesson is open (lesson_offer: a standing deal on the lesson's own board, 🌾×2 for 🍞×3, held from Accept until the lesson closes). Claim on Charge.",
          "signed": true,
          "lesson_offer": {
@@ -533,7 +533,7 @@
          ],
          "offer": {
           "body": "Apprentice to the Mill — keep Millwright contracts until the Union counts you reliable, and they will teach you the windmill (💨/🔨).",
-          "hint": "In the Village, board [C] → Market [Y] takes a Millwright delivery.",
+          "hint": "In the Village, board [C] → Deals [Y] takes a Millwright delivery.",
           "faction": "Millwright's Union",
           "type": 1,
           "category": "ARC",
@@ -772,7 +772,7 @@
          ],
          "offer": {
           "body": "Prove Reliable — keep Millwright deliveries until the Union counts you reliable.",
-          "hint": "[C] board, [Y] Market: accept a Millwright row, deliver, claim [U].",
+          "hint": "[C] board, [Y] Deals: accept a Millwright row, deliver, claim [U].",
           "faction": "Millwright's Union",
           "math_note": "Soft gate on Millwright's Union access standing, center 0.05, width 0.01 — fires at access ≈0.059 (a hair past 0.05)."
          },
@@ -803,7 +803,7 @@
          ],
          "offer": {
           "body": "The Timber Teaching — keep the Union's timber contracts moving and they will teach you timber itself (🪵/🪓).",
-          "hint": "Arc [X] [I] [R] accept. Then [C] board, [Y] Market, keep deliveries.",
+          "hint": "Arc [X] [I] [R] accept. Then [C] board, [Y] Deals, keep deliveries.",
           "faction": "Millwright's Union",
           "type": 1,
           "category": "ARC",
@@ -949,7 +949,7 @@
          ],
          "offer": {
           "body": "Carry Water — keep Hearth Keeper deliveries until the kitchen trusts you.",
-          "hint": "[C] board, [Y] Market: accept a Hearth Keeper row, deliver, claim [U].",
+          "hint": "[C] board, [Y] Deals: accept a Hearth Keeper row, deliver, claim [U].",
           "faction": "Hearth Keepers",
           "math_note": "Soft gate on Hearth Keepers trust standing, center 0.42, width 0.02 — fires at trust ≈0.437."
          },
@@ -1272,7 +1272,7 @@
          ],
          "offer": {
           "body": "Hold Commerce — put wind 💨 in the Village, incorporate two Village words, and hold the mill attractor ⚙.",
-          "hint": "Plant 💨, two Village words. [C] board, Market [Y] 👥 deepens ⚙.",
+          "hint": "Plant 💨, two Village words. [C] board, Deals [Y] 👥 deepens ⚙.",
           "faction": "Millwright's Union",
           "type": "MAINTAIN_COHERENCE"
          },
@@ -3733,7 +3733,7 @@
     "C": {
      "open": "C",
      "name": "board",
-     "reopens": "commitments",
+     "reopens": "deals",
      "tabs": [
       {
        "id": "manifold",
@@ -3741,14 +3741,9 @@
        "name": "Manifold"
       },
       {
-       "id": "market",
+       "id": "deals",
        "key": "Y",
-       "name": "Market"
-      },
-      {
-       "id": "commitments",
-       "key": "U",
-       "name": "Commitments"
+       "name": "Deals"
       }
      ]
     }

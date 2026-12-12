@@ -47,7 +47,7 @@ def test_lessons_have_titles_and_the_banner_uses_them():
 def test_designer_notes_are_not_player_text():
     intro = src("Core/Story/IntroVoice.gd")
     assert '"physics": str(quest.get("math_note"' not in intro
-    board = src("UI/Overlays/QuestBoard.gd").split("func _commitments_inspect_text_for(")[1].split("\nfunc ")[0]
+    board = src("UI/Overlays/QuestBoard.gd").split("func _held_inspect_text(")[1].split("\nfunc ")[0]
     assert "math_note" not in board
     # The Arc inspect too (overnight wave 4: a lost-lamb read the Spiral Breaks
     # gate formula, code paths and all, in the Arc's inspect panel).

@@ -129,16 +129,17 @@ def test_arc_row_is_inspect_then_shunt_never_accept():
 
 
 def test_market_is_one_board_with_stalls():
+    # Restated for Deals: ONE page holds the offers and the held deals (lit); the hands
+    # cap is QuestManager's now (the board keeps no HANDS_MAX of its own).
     text = src(BOARD)
-    assert "HANDS_MAX" in text
-    assert "func _market_rows" in text
-    assert '"History"' in text
+    assert "HANDS_MAX" not in text.replace("QuestManager.HANDS_MAX", "")
+    assert "func _deal_rows" in text
+    assert '"history"' in text
     assert "held" in text and "offer" in text
-    # Fill tab is Commitments (U). Market (Y) is the stall board. History is
-    # a Commitments chord, not a top-level tab.
-    tab_row = text.split("const TAB_ROW")[1].split("const HANDS_MAX")[0]
-    assert 'SurfaceRooms.NAME_COMMITMENTS' in tab_row  # one table: UI/Core/SurfaceRooms.gd
-    assert 'SurfaceRooms.NAME_MARKET' in tab_row
+    # C has two tabs, Manifold and Deals; history is a chord ([4]), not a tab.
+    tab_row = text.split("const TAB_ROW")[1].split("]\n")[0]
+    assert 'SurfaceRooms.NAME_DEALS' in tab_row  # one table: UI/Core/SurfaceRooms.gd
+    assert 'NAME_COMMITMENTS' not in tab_row and 'NAME_MARKET' not in tab_row
 
 
 def test_click_ladder_smoke():

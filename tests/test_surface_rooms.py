@@ -1,7 +1,8 @@
 """SurfaceRooms is the one grammar table for C and X.
 
-C and X share TYU: identity / offers / held. X adds I for Guide.
-Commitments hold market contracts. Charge holds signed story/arc work.
+C and X share T and Y: identity / offers. X adds U (Charge), I (Guide), O (Story).
+C has two tabs: Manifold and Deals, one page of glyph lines where the deals you hold are
+lit lines beside the offers. Charge holds signed story/arc work.
 The tabs and OverlayManager aliases use this grammar.
 """
 import json
@@ -20,8 +21,8 @@ def test_surface_rooms_is_the_tyu_table() -> None:
     assert 'KEY_OFFERS := "Y"' in rooms
     assert 'KEY_HELD := "U"' in rooms
     assert 'KEY_INFO := "I"' in rooms
-    assert "NAME_MARKET" in rooms
-    assert "NAME_COMMITMENTS" in rooms
+    assert "NAME_DEALS" in rooms
+    assert "NAME_MARKET" not in rooms and "NAME_COMMITMENTS" not in rooms
     assert "NAME_ARC" in rooms
     assert "NAME_CHARGE" in rooms
     assert "NAME_GUIDE" in rooms
@@ -41,11 +42,10 @@ def test_c_and_x_tabs_read_surface_rooms() -> None:
     for token in (
         "SurfaceRooms.KEY_IDENTITY",
         "SurfaceRooms.KEY_OFFERS",
-        "SurfaceRooms.KEY_HELD",
-        "SurfaceRooms.NAME_MARKET",
-        "SurfaceRooms.NAME_COMMITMENTS",
+        "SurfaceRooms.NAME_DEALS",
     ):
         assert token in board, token
+    assert "SurfaceRooms.KEY_HELD" not in board   # held deals are lit lines on Deals, no tab
     for token in (
         "SurfaceRooms.KEY_IDENTITY",
         "SurfaceRooms.KEY_OFFERS",

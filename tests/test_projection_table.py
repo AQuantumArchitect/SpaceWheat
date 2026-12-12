@@ -66,7 +66,10 @@ def test_the_cage_replaced_the_marks_it_retired_and_left_no_duplicate_of_the_vec
 def test_the_menus_surface_exists_and_is_checked(capsys):
     menus = load_surfaces()["menus"]
     assert menus["gate"] in record_fields()
-    assert isinstance(menus["marks"], list)   # empty today; later menu PRs register marks here
+    assert isinstance(menus["marks"], list)
+    # The Deals page registers its marks here: operator, forecast, moved arrow, owed counts, light.
+    names = {m["name"] for m in menus["marks"]}
+    assert {"operator", "forecast tilde", "moved arrow", "owed counts", "wallet light"} <= names
     assert menus["file"] == "UI/Widgets/GlyphPage.gd"
 
 

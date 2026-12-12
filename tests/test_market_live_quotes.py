@@ -148,8 +148,9 @@ def test_openness_is_a_place_in_the_market():
 
 def test_a_delivery_settles_on_its_own_biome():
     qm = read_source("Core/Quests/QuestManager.gd")
-    complete = _body(qm, "func complete_quest(")
-    assert "synthesize_and_exercise(required_emoji, faction_name, settle_biome)" in complete
+    # One settlement path (Deals): complete_quest picks the piece, _settle_piece settles it.
+    complete = _body(qm, "func _settle_piece(")
+    assert "synthesize_and_exercise(piece, faction_name, settle_biome)" in complete
     lat = read_source("Core/Markets/MarketLattice.gd")
     syn = _body(lat, "func synthesize_and_exercise(")
     assert syn.index("_resolve_biome_by_name(biome_name)") < syn.index("_find_biome_for_emoji(emoji)")

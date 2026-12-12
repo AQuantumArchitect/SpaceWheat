@@ -61,12 +61,33 @@ const SURFACES := {
 		],
 	},
 	# The menus surface (docs/GLYPH_LANGUAGE.md §12 to §16, UI/Widgets/GlyphLine.gd): a menu
-	# line is one sentence of the glyph language. Empty on purpose: later PRs register the
-	# marks of each menu here, and the same rule holds (a mark names one field of the
-	# record, and no two marks read one field on this surface).
+	# line is one sentence of the glyph language, and the same rule holds (a mark names one
+	# field of the record, and no two marks read one field on this surface). The Deals page
+	# (UI/Overlays/QuestBoard.gd, drawn by GlyphPage) registers its marks here.
 	"menus": {
 		"file": "UI/Widgets/GlyphPage.gd",
 		"gate": "lit",
-		"marks": [],
+		"marks": [
+			{"name": "issuer scope", "field": "",
+				"source": "the offering faction and the pole pairs of its stalls (GlyphLanguage.faction_scope): a ledger name, not a register reading",
+				"note": "QuestBoard._issuer_scope, one section per issuer"},
+			{"name": "operator", "field": "",
+				"source": "the deal record's pay and ask (Deal.operator_text): what you hand over and what you receive, not a register reading",
+				"note": "QuestBoard._deal_line_text"},
+			{"name": "forecast tilde", "field": "",
+				"source": "whether the ask is a live quote (MarketLattice.requote moves it) or a settled one (locked, or a table price)",
+				"note": "Deal.operator_text(forecast): ~ after the ask digits"},
+			{"name": "moved arrow", "field": "news",
+				"note": "QuestBoard._news_of: relative entropy of the quote's marginal now from when you last looked, shown as a count with the arrow"},
+			{"name": "owed counts", "field": "",
+				"source": "the pieces of a held deal still undelivered (Deal.pieces_left)",
+				"note": "QuestBoard._deal_line_text: the count clause after the operator"},
+			{"name": "wallet light", "field": "",
+				"source": "whether the wallet covers a piece of a held deal (GlyphLanguage.light)",
+				"note": "QuestBoard._deal_line_text, ContractChip.deal_text"},
+			{"name": "lit row tint", "field": "",
+				"source": "the row is a held deal; a locked quote is tinted cool (GlyphPage row marks)",
+				"note": "GlyphPage._draw"},
+		],
 	},
 }

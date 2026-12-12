@@ -3,8 +3,8 @@ extends Object
 
 ## One grammar for C and X.
 ##   T  identity of the surface (Manifold / Self)
-##   Y  the board of offers (Market / Arc)
-##   U  what you have taken on (Commitments / Charge)
+##   Y  the board of offers (Deals / Arc)
+##   U  what you have taken on (Charge; on C the held deals sit on Deals, lit)
 ##   I  information (Guide, on X)
 ##   O  the world's chatter (Story, on X)
 ##
@@ -13,7 +13,8 @@ extends Object
 ## equal. Text that only NAMES a place uses these; text that tells you how
 ## to get there asks SurfaceGraph.path().
 ##
-## Commitments hold market contracts only. Charge holds signed teachings.
+## C has two tabs: Manifold, and Deals (offers and the deals you hold, one page of glyph
+## lines). Charge holds signed teachings.
 ## The item noun is Contract on C, Teaching on X — toasts, tabs, and
 ## Accept/Claim gold compose from this file.
 
@@ -24,16 +25,14 @@ const KEY_INFO := "I"
 const KEY_STORY := "O"
 
 const ROOM_MANIFOLD := "manifold"
-const ROOM_MARKET := "market"
-const ROOM_COMMITMENTS := "commitments"
+const ROOM_DEALS := "deals"
 const ROOM_SELF := "self"
 const ROOM_ARC := "arc"
 const ROOM_CHARGE := "charge"
 const ROOM_GUIDE := "guide"
 
 const NAME_MANIFOLD := "Manifold"
-const NAME_MARKET := "Market"
-const NAME_COMMITMENTS := "Commitments"
+const NAME_DEALS := "Deals"
 const NAME_SELF := "Self"
 const NAME_ARC := "Arc"
 const NAME_CHARGE := "Charge"
@@ -47,8 +46,7 @@ const NOUN_X := "Teaching"
 static func c_tabs() -> Array:
 	return [
 		{"key": KEY_IDENTITY, "frame": ROOM_MANIFOLD, "name": NAME_MANIFOLD},
-		{"key": KEY_OFFERS, "frame": ROOM_MARKET, "name": NAME_MARKET},
-		{"key": KEY_HELD, "frame": ROOM_COMMITMENTS, "name": NAME_COMMITMENTS},
+		{"key": KEY_OFFERS, "frame": ROOM_DEALS, "name": NAME_DEALS},
 	]
 
 
@@ -81,13 +79,13 @@ static func tab_cue(key: String, name: String) -> String:
 
 static func offers_cue(surface: String) -> String:
 	if str(surface) == "C":
-		return tab_cue(KEY_OFFERS, NAME_MARKET)
+		return tab_cue(KEY_OFFERS, NAME_DEALS)
 	return tab_cue(KEY_OFFERS, NAME_ARC)
 
 
 static func held_cue(surface: String) -> String:
 	if str(surface) == "C":
-		return tab_cue(KEY_HELD, NAME_COMMITMENTS)
+		return tab_cue(KEY_OFFERS, NAME_DEALS)   # held deals are lit lines on the same page
 	return tab_cue(KEY_HELD, NAME_CHARGE)
 
 

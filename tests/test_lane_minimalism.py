@@ -86,7 +86,7 @@ def test_act0_hints_are_the_ask_not_a_keymap():
     steps = json.loads(TUTORIAL.read_text(encoding="utf-8"))["steps"]
     by_teach = {s["tutorial_teaches"]: s for s in steps}
     assert "gather" in by_teach["core_loop"]["tutorial_hint"]
-    assert "Market" in by_teach["contracts"]["tutorial_hint"] and "Charge" in by_teach["contracts"]["tutorial_hint"]
+    assert "Deals" in by_teach["contracts"]["tutorial_hint"] and "Charge" in by_teach["contracts"]["tutorial_hint"]
     assert "Starter Forest" in by_teach["wayfinding"]["tutorial_hint"]
     for s in steps:
         hint = s["tutorial_hint"]
@@ -412,7 +412,7 @@ def test_ready_claim_outranks_leftover_arc_accept():
 
 def test_mill_apprentice_names_the_board_key():
     """Wave 8/9b: first post-intro door said 'Keep mill deliveries' with no
-    key. Name [C] and Market [Y]. Do not accept or fill for them."""
+    key. Name [C] and Deals [Y]. Do not accept or fill for them."""
     flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
     mill = next(f for f in flags if f.get("id") == "village_stirs")
     hint = str(mill.get("arc_quest", {}).get("hint", ""))
@@ -438,9 +438,10 @@ def test_mill_apprentice_names_the_board_key():
     board = src(BOARD)
     assert "func _is_fill_stall" in board
     assert "func board_walk_cue" in board
-    market = board.split("func _market_rows")[1].split("\nfunc ")[0]
-    # Accepted contracts live on Commitments only; the Market ring is offers.
-    assert '"held"' not in market
+    deals = board.split("func _deal_entries")[1].split("\nfunc ")[0]
+    # Restated for Deals: accepted contracts are lit lines on the same page, grouped under
+    # their issuer ("held" rows first, then the offers).
+    assert '"held"' in deals and '"offer"' in deals
     assert "[E] Refresh" in board
     cue = board.split("func board_walk_cue")[1].split("\nfunc ")[0]
     assert "_held_walk_cue" in cue
@@ -486,7 +487,7 @@ def test_commerce_walk_names_the_market_key():
     assert len(hint) <= 70
     assert "Millwright" in str(aq.get("faction", ""))
     walk = prog.split("func _board_walk_line")[1].split("\nstatic func ")[0]
-    assert "Market [Y]" in walk
+    assert "Deals [Y]" in walk
 
 
 def test_chart_short_names_the_village_walk():
@@ -570,9 +571,9 @@ def test_basket_short_walks_the_village_trade_not_a_plot():
     assert "supply_refusal(\"🧺\", gather_price(), true)" in chart_ref
     # The board answers the walk with one next key.
     board = src(BOARD)
-    cue = board.split("func supply_walk_cue(")[1].split("\nfunc _market_rows")[0]
-    assert "Market [Y]" in cue
-    assert "[R] %s" in cue
+    cue = board.split("func supply_walk_cue(")[1].split("\nfunc _supply_row_cue")[0]
+    assert "Deals [Y]" in cue
+    assert "[R] %s" in board.split("func _supply_row_cue")[1].split("\nfunc ")[0]
     # Refusals: strict (a low wallet is not why Strike failed).
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     block = qii.split("func _block_reason_for_player")[1].split("func _tracked_elsewhere_hint")[0]

@@ -127,11 +127,12 @@ def test_lamp_oil_has_a_resources_entry():
 
 def test_literalist_text_fixes():
     assert '"caption": "[%s] %s" % [hat_key, label_name]' in _read("UI/Widgets/ToolSelectionRow.gd")
-    assert '" in hand" if in_hand else ""' in _read("UI/Overlays/QuestBoard.gd")
+    # Deals: a held deal says how much of each piece you hold ("🌾 5 of 3 held").
+    assert '"%s %d of %d held"' in _read("UI/Overlays/QuestBoard.gd")
     assert "nothing on Charge right now" in _read("UI/Overlays/ControlsOverlay.gd")
     spec = _read("Core/Campaign/campaign.json")
     assert "Claim the weave and it leaves you a 🍼" in spec
-    assert "Accept here, take one of their contracts from the Market" in spec
+    assert "Accept here, take one of their contracts on the Deals page" in spec
 
 
 def test_loom_post_game_soft_locks():

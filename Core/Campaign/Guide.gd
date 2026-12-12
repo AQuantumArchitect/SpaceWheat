@@ -63,7 +63,12 @@ static func _row_key(i: int) -> String:
 static func _row(label: String, idx: int) -> Array:
 	if _row_selected(idx):
 		return [label]
-	return [[label, _row_key(idx % BERRY_ROWS)]]
+	var slot := idx % BERRY_ROWS
+	if SurfaceGraph.current().begins_with("C/"):
+		var cb = UIP._quest_board()
+		if cb != null and cb.has_method("deal_slot_of"):
+			slot = int(cb.deal_slot_of(idx))
+	return [[label, _row_key(slot)]]
 
 
 static func _row_selected(idx: int) -> bool:
@@ -126,7 +131,7 @@ static func _close_first() -> Array:
 	return SurfaceGraph.path(SurfaceGraph.FIELD)
 
 
-## Keys from the surface open now to `node` ("X/arc", "C/market", …).
+## Keys from the surface open now to `node` ("X/arc", "C/deals", …).
 static func _go(node: String) -> Array:
 	return SurfaceGraph.path(node)
 
@@ -680,7 +685,7 @@ static func _door_accept(q: Dictionary) -> Dictionary:
 static func _door_claim(q: Dictionary) -> Dictionary:
 	var qm = UIP._quest_manager()
 	var signed: bool = qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q))
-	var node := "X/charge" if signed else "C/commitments"
+	var node := "X/charge" if signed else "C/deals"
 	var idx := _charge_index(q) if signed else _commitment_index(q)
 	var row: Array = []
 	if idx >= 0:
@@ -689,24 +694,20 @@ static func _door_claim(q: Dictionary) -> Dictionary:
 	return _chord(_go(node) + view + row + [["Claim", _verb("claim")]], q, "claim")
 
 
-## The Commitments tab can be left on its History view; its rows then are the
-## past, and Deliver/Claim do nothing. One press of [1] returns to Active.
+## The Deals page can be left on its History view; its rows then are the
+## past, and Deliver/Claim do nothing. One press of [4] returns to the open deals.
 static func _active_view_first() -> Array:
 	var board = UIP._quest_board()
-	if board != null and SurfaceGraph.on("C/commitments") and str(board.get("_commitments_view")) == "history":
-		return [["Active", "1"]]
+	if board != null and SurfaceGraph.on("C/deals") and str(board.get("_deals_view")) == "history":
+		return [["open deals", "4"]]
 	return []
 
 
 static func _commitment_index(q: Dictionary) -> int:
-	var qm = UIP._quest_manager()
-	if qm == null or not qm.has_method("commitment_quests"):
+	var board = UIP._quest_board()
+	if board == null or not board.has_method("deal_row_of_held"):
 		return -1
-	var rows: Array = qm.commitment_quests()
-	for i in range(rows.size()):
-		if rows[i] is Dictionary and int(rows[i].get("id", -1)) == int(q.get("id", -2)):
-			return i
-	return -1
+	return int(board.deal_row_of_held(int(q.get("id", -2))))
 
 
 static func _board_row_chord(surface: String, idx: int, label: String, verb_label: String,
@@ -1018,9 +1019,9 @@ static func _deliver_to(faction: String, q: Dictionary, home_override: String = 
 	if not t.is_empty():
 		return t
 	var board = UIP._quest_board()
-	if board == null or not SurfaceGraph.on("C/market"):
-		return _open_surface("market", q)
-	var rows: Array = board._market_rows()
+	if board == null or not SurfaceGraph.on("C/deals"):
+		return _open_surface("deals", q)
+	var rows: Array = board._deal_rows()
 	var best := -1
 	var best_short := 1 << 30
 	for i in range(rows.size()):
@@ -1071,13 +1072,17 @@ static func _page_to(idx: int) -> Array:
 	var here := SurfaceGraph.current()
 	if here.begins_with("C/"):
 		var board = UIP._quest_board()
-		cur = int(board.get("_item_page")) if board != null else 0
+		cur = int(board.deal_page()) if board != null and board.has_method("deal_page") else 0
 	elif here.begins_with("X/"):
 		var om = UIP._overlay_manager()
 		var top = om.get_active_overlay() if om != null and bool(om.is_overlay_active()) else null
 		if top != null and top.has_method("current_page"):
 			cur = int(top.current_page())
 	var want := idx / BERRY_ROWS
+	if here.begins_with("C/"):
+		var cb = UIP._quest_board()
+		if cb != null and cb.has_method("deal_page_of"):
+			want = int(cb.deal_page_of(idx))
 	for _p in range(absi(want - cur)):
 		if want > cur:
 			out.append(["next page", str(_km().get("page_next", "D"))])
@@ -1096,8 +1101,8 @@ static func _open_surface(surface: String, q: Dictionary) -> Dictionary:
 static func _market_held_chord(c: Dictionary, _home: String, verb: Array, q: Dictionary,
 		why: String, tail: Array = []) -> Dictionary:
 	var board = UIP._quest_board()
-	if board == null or not SurfaceGraph.on("C/commitments"):
-		return _chord(_go("C/commitments"), q, why)
+	if board == null or not SurfaceGraph.on("C/deals"):
+		return _chord(_go("C/deals"), q, why)
 	var i := _commitment_index(c)
 	if i < 0:
 		return {}
@@ -1362,9 +1367,7 @@ static func _supply_via(tr: Dictionary, res: String, q: Dictionary, depth: int) 
 				continue
 			if str(c.get("supply_emoji", "")) != res or str(c.get("biome", home)) != home:
 				continue
-			var cgive: Dictionary = c.get("give", {}) if c.get("give", {}) is Dictionary else {}
-			if cgive.is_empty() and str(c.get("resource", "")) != "":
-				cgive = {str(c.get("resource", "")): int(c.get("quantity", 0))}
+			var cgive: Dictionary = Deal.ask_of(c)
 			for g in cgive:
 				if UIP._wallet(str(g)) < float(cgive[g]) and depth < 2:
 					return _gather(str(g), int(cgive[g]), q, depth + 1)
@@ -1375,18 +1378,16 @@ static func _supply_via(tr: Dictionary, res: String, q: Dictionary, depth: int) 
 	var board = UIP._quest_board()
 	if board == null:
 		return {}
-	if not SurfaceGraph.on("C/market"):
-		return _open_surface("market", q)
-	var rows: Array = board._market_rows()
+	if not SurfaceGraph.on("C/deals"):
+		return _open_surface("deals", q)
+	var rows: Array = board._deal_rows()
 	for i in range(rows.size()):
 		var d = rows[i].get("data", {})
 		if not (d is Dictionary) or not bool(d.get("supply_trade", false)):
 			continue
 		if str(d.get("supply_emoji", "")) != res or str(d.get("biome", home)) != home:
 			continue
-		var give: Dictionary = d.get("give", {}) if d.get("give", {}) is Dictionary else {}
-		if give.is_empty() and str(d.get("resource", "")) != "":
-			give = {str(d.get("resource", "")): int(d.get("quantity", 0))}  # as QuestManager settles it
+		var give: Dictionary = Deal.ask_of(d)   # as QuestManager settles it: the ask, piece by piece
 		for g in give:
 			if UIP._wallet(str(g)) < float(give[g]) and depth < 2:
 				return _gather(str(g), int(give[g]), q, depth + 1)

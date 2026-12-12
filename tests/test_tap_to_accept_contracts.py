@@ -17,15 +17,15 @@ def _fn(p: Path, name: str) -> str:
 
 
 def test_board_row_press_only_selects():
-    body = _fn(QB, "_on_row_gui_input")
-    assert "_select(idx)" in body
+    body = _fn(QB, "_line_tokens")   # Deals: every token of a line is a click that selects
+    assert "_select.bind(row_index)" in body
     assert "_on_action_r" not in body and "_accept" not in body
 
 
 def test_board_row_keys_only_select():
     src = QB.read_text(encoding="utf-8")
     keys = src.split("func _on_unhandled_key(")[1].split("\n## Send the cursor back")[0]
-    assert "_select(_item_page * MAX_VISIBLE_ITEMS + item_idx)" in keys
+    assert "_select(_page_first_row() + item_idx)" in keys   # the page being shown, not i / 6
     for verb in ("_on_action_r", "_accept_selected", "_complete_selected"):
         assert verb not in keys
     assert "_row_confirm_armed" not in src, "no arm-then-commit state may exist"
@@ -36,7 +36,7 @@ def test_board_e_never_accepts_and_is_labelled_info():
     e = _fn(QB, "_on_action_e")
     for verb in ("_accept_selected", "_complete_selected", "_on_action_r", "_toggle_lock"):
         assert verb not in e
-    market = QB.read_text(encoding="utf-8").split("func _current_verb_labels")[1].split("FRAME_COMMITMENTS:")[0]
+    market = QB.read_text(encoding="utf-8").split("func _current_verb_labels")[1].split("return {\"Q\": \"—\", \"E\": \"—\", \"R\": \"—\", \"F\": \"—\"}")[0]
     assert '"E": "Info"' in market and '"E": "Refresh", "R": "Accept"' not in market
 
 

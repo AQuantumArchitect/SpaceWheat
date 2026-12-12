@@ -118,16 +118,26 @@ func _check_market_stalls() -> void:
 			"id": 100 + i, "faction": "Test", "resource": "🪵", "quantity": 10 - i,
 			"reward_resources": {"🍞": 1.0},
 		})
-	board.set_frame(QuestBoard.FRAME_MARKET)
+	board.set_frame(QuestBoard.FRAME_DEALS)
 	board._render_all()
-	var rows: Array = board._market_rows()
-	_check(rows.size() == 10, "market lists the full offer pool")
+	# Restated for Deals: the held deals ride the same page (lit) beside the 10 offers.
+	var rows: Array = board._deal_rows()
+	var held_n := 0
+	var offer_n := 0
 	for row in rows:
-		_check(row.get("kind") == "offer", "held contracts stay on Commitments")
-	_check(board._held_count() == 2, "hands 2/6")
+		if row.get("kind") == "held":
+			held_n += 1
+		elif row.get("kind") == "offer":
+			offer_n += 1
+	_check(offer_n == 10, "deals lists the full offer pool")
+	_check(held_n == 2, "the held deals are lines on the same page")
+	_check(rows.size() == 12, "two held + ten offers = twelve lines")
 	stub.rows = stub.rows + stub.rows + stub.rows
-	_check(board._held_count() == 6, "hands 6/6")
-	_check(board._market_rows() == rows, "full hands leave offers available to inspect")
+	var more := 0
+	for row in board._deal_rows():
+		if row.get("kind") == "offer":
+			more += 1
+	_check(more == 10, "full hands leave offers available to inspect")
 	board.queue_free()
 	stub.queue_free()
 
