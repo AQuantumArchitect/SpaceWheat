@@ -4,6 +4,11 @@
 > Nothing here is built. The `GlyphReading` record is built in a separate PR.
 > Where a claim could not be checked in the code it says "not verified".
 > No frame cost was measured for this note.
+>
+> Update 2026-12-11: step D (section 4, the cage) is built as 3D line meshes, not 2D strokes: the rings
+> are fixed to the bubble and foreshorten, the dial stays a camera stroke. The equator torus, axis line,
+> phase light, ripeness torus and selection light are gone; ripeness is `ask`, the cage's brightness.
+> The table in section 1 is now `Core/Story/ProjectionTable.gd`.
 
 ## The brief
 
