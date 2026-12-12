@@ -70,11 +70,33 @@ def test_wipe_play_state_kills_backups_and_nested_dirs() -> None:
 
 def test_reset_bat_wipes_backup_folders() -> None:
     deploy = _read("scripts/lib/windows_desktop_deploy.sh")
-    bat = deploy.split("reset.bat")[1].split("saves.bat")[0]
-    assert "saves_backup*" in bat
+    bat = deploy.split('cat > "$target_root/reset.bat" <<\'EOF\'\n', 1)[1].split("\nEOF", 1)[0]
     assert rmdir_saves_then_backups(bat)
-    assert "save_slot_*" in bat
-    assert "autosave_*" in bat
+    backup_at = bat.index("saves_backup*")
+    assert backup_at < bat.index("save_slot_*")
+    assert backup_at < bat.index("autosave_*")
+
+
+def test_wipe_play_state_probe(tmp_path: Path) -> None:
+    godot = shutil.which("godot")
+    if godot is None:
+        pytest.skip("godot not available on PATH")
+    user_dir = str(tmp_path)
+    result = subprocess.run(
+        [godot, "--headless", "--audio-driver", "Dummy", "--script",
+         "tests/wipe_play_state_probe.gd", "--", user_dir],
+        cwd=ROOT,
+        env=dict(os.environ, APPDATA=user_dir, XDG_DATA_HOME=user_dir),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+    )
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out
+    assert "SCRIPT ERROR" not in out and "Parse Error" not in out, out
+    assert "Wipe play state probe:" in result.stdout, out
+    print(result.stdout)
 
 
 def rmdir_saves_then_backups(bat: str) -> bool:

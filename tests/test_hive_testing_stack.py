@@ -1,9 +1,12 @@
 """Pins the 2026-10-13 overnight testing stack.
 
-Dump lies, grind follower, hive-wave abort/roster, advertised [Q] Refresh.
+Dump lies, grind follower, hive-wave abort/roster, and live board cues.
 Does not boot Godot.
 """
+import json
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -133,190 +136,96 @@ def test_hive_wave_drops_tap_lamb_on_overlay_and_mills_q_refresh():
     assert "last_gold" in wave
 
 
-def test_sensor_laws_advertise_q_refresh_and_act0_tap_lamb():
+def test_sensor_laws_document_mouse_only_and_manifold_refresh():
+    """Pin the sensor's mouse-only route and the player's actual Refresh key."""
     sensor = src(ROOT / "🍄" / "🧪" / "hive" / "prompts" / "SENSOR.md")
-    assert "`[Q] Refresh`" in sensor
-    assert "tap-lamb is Act-0 mouse chrome only" in sensor
-    assert "grind_follow.py" in sensor
-    assert "without `[Shift+E] Refresh`" not in sensor
+    assert "`🍄/🧪/mouse_seat.py`" in sensor
+    assert "`press` is refused" in sensor
+    assert "`look` carries `buttons`" in sensor
 
-
-def test_market_body_does_not_name_arc_while_mill_seated():
     board = src(ROOT / "UI" / "Overlays" / "QuestBoard.gd")
-    body = board.split("func _build_market_body")[1].split("\nfunc ")[0]
-    assert "_village_mill_seated()" in body
-    assert "_millwright_rhythm_live()" in body
-    assert "walk_open_offers(\"X\")" in body
+    labels = board.split("func _current_verb_labels(", 1)[1].split("\nfunc ", 1)[0]
+    manifold = labels.split("FRAME_MANIFOLD:", 1)[1].split("FRAME_MARKET:", 1)[0]
+    assert '"E": "Refresh"' in manifold
+    dispatch = board.split("func _on_action_e()", 1)[1].split("\nfunc ", 1)[0]
+    assert "_refresh_pool()" in dispatch.split("FRAME_MARKET:", 1)[0]
 
 
-def test_millwright_seated_outranks_empty_arc():
-    """Plant the Mill leftover stays spent. Hold Commerce stays on Arc."""
+def test_satisfied_plant_offer_stays_spent():
+    """An unsigned planting offer with satisfied predicates cannot revive the plant cue."""
     prog = src(ROOT / "UI" / "Core" / "UIProgression.gd")
-    plant = prog.split("static func _plant_walk_line")[1].split("static func ")[0]
-    head = plant.split("Wave 11")[0]
-    assert "_village_mill_seated()" in head
-    assert "_millwright_walk_line()" in head
-    dump = src(ROOT / "🍄" / "🧪" / "hive" / "dump_checkpoint.py")
-    assert "arc_plant_while_mill_seated" in dump
-    assert "arc_catalog_empty_while_mill_runs" in dump
-    intro = src(ROOT / "Core" / "Story" / "IntroVoice.gd")
-    assert "static func _mill_wakes_spent" in intro
-    spent = intro.split("static func _mill_wakes_spent(")[1].split("\nstatic func ")[0]
-    assert "new_voices" in spent
-    assert 'flag == "mill_wakes"' not in spent
-    live = intro.split("static func live_quest(")[1].split("\nstatic func ")[0]
-    assert "_mill_wakes_spent(q)" in live
-    best = intro.split("static func _best_unsigned_offer(")[1].split("\nstatic func ")[0]
-    assert "_mill_wakes_spent(q)" in best
-    ahead = intro.split("static func doors_ahead(")[1].split("\nstatic func ")[0]
-    assert "_mill_wakes_spent(q)" in ahead
+    plant = prog.split("static func _unsigned_plant_offer(", 1)[1].split("\nstatic func ", 1)[0]
+    assert "_is_plant_ask(q) and _preds_still_open(q)" in plant
+    pending = prog.split("static func _preds_still_open(", 1)[1].split("\nstatic func ", 1)[0]
+    assert "float(qm.evaluate_predicate_score(pred)) >= 0.85:\n\t\t\tcontinue" in pending
+    assert pending.rstrip().endswith("return false")
 
 
-def test_mill_wakes_is_not_plant_ask_once_mill_seated():
+def test_hold_commerce_is_a_board_ask():
+    """Hold Commerce's gear attractor routes to the board, without a gear planting cue."""
     prog = src(ROOT / "UI" / "Core" / "UIProgression.gd")
-    plant = prog.split("static func _is_plant_ask")[1].split("static func ")[0]
-    mill = plant.split('== "mill_wakes"')[1].split("if str(q.get")[0]
-    assert "_village_mill_seated()" in mill
-    assert "return false" in mill
-    voices = plant.split('== "new_voices"')[1].split("for pred in")[0]
-    # ⚙ seated is millwright. Captain unlocks on 🔨 / new_voices.
-    assert '_atom_seated_in("Village", "🔨")' in voices
-    assert '_flag_fired("new_voices")' in voices
-    assert "_village_mill_seated()" not in voices
-    assert "return false" in voices
+    board = prog.split("static func _is_board_ask(", 1)[1].split("\nstatic func ", 1)[0]
+    assert 't == "biome_attractor_emoji_gte" and str(pred.get("emoji", "")) == "⚙":\n\t\t\treturn true' in board
+
+    plant = prog.split("static func _plant_ask_predicate(", 1)[1].split("\nstatic func ", 1)[0]
+    assert "QuestPlanting.is_gate(pred)" in plant
+    gates = src(ROOT / "Core" / "Campaign" / "QuestPlanting.gd")
+    is_gate = gates.split("static func is_gate(", 1)[1].split("\nstatic func ", 1)[0]
+    assert 'str(pred.get("type", "")) == "gate_sequence_contains"' in is_gate
+    assert 'in ["inject_icon", "plant"]' in is_gate
 
 
-def test_millwright_outranks_leftover_plant_ask_when_seated():
+def test_live_board_ask_outranks_unsigned_plant_offer():
+    """Prefer the live millwright board ask to a leftover unsigned planting offer."""
     prog = src(ROOT / "UI" / "Core" / "UIProgression.gd")
-    obj = prog.split("static func objective_text")[1].split("static func objective_target_key")[0]
-    assert obj.index("_millwright_walk_line()") < obj.index(
-        "if _is_plant_ask(best) and not _act0_live():"
+    banner = prog.split("static func _banner_quest(", 1)[1].split("\nstatic func ", 1)[0]
+    assert banner.index("if not board.is_empty():\n\t\treturn board") < banner.index(
+        "var plant := _unsigned_plant_offer()"
     )
-    assert obj.index("union_early") < obj.index("_horn_walk_line")
-    assert obj.index("union_early") < obj.index("_watched_walk_line")
-    assert obj.index("union_rabbits") < obj.index("_is_berry_ask(best)")
-    dump = src(ROOT / "🍄" / "🧪" / "hive" / "dump_checkpoint.py")
-    assert '"🐇" in after_join and "ICON" in first_join.upper()' in dump
-    millw = prog.split("static func _millwright_walk_line")[1].split("\nstatic func ")[0]
-    assert "preflight_action" in millw
-    assert "quest_reroll" in millw
-    dump = src(ROOT / "🍄" / "🧪" / "hive" / "dump_checkpoint.py")
-    assert "banner_contracts_while_rabbit_short" in dump
-    assert 'wallet.get("🐇")' in dump
 
 
-def test_refresh_shortfall_mills_rabbit_plot():
+def test_board_fill_shortfall_walks_back_to_farm():
+    """Send a player short of a stall resource back to gather it before delivering."""
     board = src(ROOT / "UI" / "Overlays" / "QuestBoard.gd")
-    cue = board.split("func _refresh_walk_cue")[1].split("\nfunc ")[0]
-    assert "ESC closes for 🐇" in cue
-    assert "[L]" not in cue
-    millw = src(ROOT / "UI" / "Core" / "UIProgression.gd").split(
-        "static func _millwright_walk_line"
-    )[1].split("\nstatic func ")[0]
-    assert millw.index('int(_wallet("🐇"))') < millw.index("_village_mill_seated")
-    assert '_emoji_need_walk_line("🐇"' in millw
-    assert '"Strike" in rabbit_line' in millw
-    assert 'or "Superpose" in rabbit_line' not in millw
-    assert "[Q] Gather for 🐇" in millw
-    assert "[F] ▶ Play for 🐇" in millw
-    assert '_glyph_plot_key("👥", "Village", true)' in millw
-    assert '_glyph_plot_key("👥", "Village", false)' not in millw
-    assert "[Q] Gather for 👥" in millw
-    assert "[F] Attend for 👥" not in millw
-    assert "[T] Demos for 👥" not in millw
-    assert "crosses to TheDemos" not in millw
-    assert "never fog G" in millw
-    assert millw.index('int(_wallet("👥")) < 1') < millw.index(
-        'if rabbit_line != "" and "Strike" in rabbit_line'
+    held = board.split("func _held_walk_cue(", 1)[1].split("\nfunc ", 1)[0]
+    assert held.index('return "▸ ESC closes — gather %s %d of %d"') < held.index(
+        'else "Deliver"'
     )
-    assert "[F] Fast-Fwd for 🐇" not in millw
-    # w470: first 👥 stays Village. Never mill Forest/Woodlot for 👥.
-    assert "Forest L is" in millw
-    assert '_cross_to("StarterForest")' not in millw
-    assert '_cross_to("Woodlot")' not in millw
-    assert "[R] Strike for 👥" not in millw
-    forest = millw.split('== "StarterForest"')[1].split("_glyph_plot_key")[0]
-    assert "[Q] Gather for 👥" in forest
-    assert "[E] Superpose for 👥" not in forest
-    assert "[R] Strike" not in forest
-    assert '_cross_to("Village")' in forest
-    assert "[E] Superpose for 👥" in millw
-    assert millw.index("[8] Ace for 🐇") < millw.rindex("[R] Strike for 🐇")
-    assert "[R] Strike for 🐇" in millw
-    assert "ESC — F is" not in millw
-    strike = millw.split('"Strike" in rabbit_line')[1].split('if rabbit_line != "" and (("Druid"')[0]
-    assert 'int(_wallet("👥")) < 1' in strike
-    assert "_measure_well_free" in strike
-    assert "_plot_bloch_p1" in strike
-    assert "_already_superposed" in strike
-    assert "_millwright_south_prep_line" in strike
-    assert "_millwright_south_prep_line" in millw
-    prep = src(ROOT / "UI" / "Core" / "UIProgression.gd").split(
-        "static func _millwright_south_prep_line"
-    )[1].split("\nstatic func ")[0]
-    assert "[0] Druid for 🐇" in prep
-    assert "[Q] Spin − for 🐇" in prep
-    assert "[E] Superpose for 🐇" in prep
-    assert "rotate_down" in prep
-    assert "_hearth_sand()" in prep
-    assert prep.index("[Q] Spin") < prep.index("[E] Superpose")
-    assert '"Druid" in rabbit_line' in millw
-    druid_f = millw.split('"Druid" in rabbit_line')[1].split("if rabbit_line != \"\":")[0]
-    assert "_millwright_south_prep_line" in druid_f
-    assert "_plot_bloch_p1" in druid_f
-    assert "[C] Contracts" not in druid_f
-    assert "ESC closes for 🐇" in druid_f
-    assert millw.index("_glyph_plot_key") < millw.index("[R] Strike for 🐇")
-    assert "Lanternfall" not in millw or 'not in harvest' in millw
-    assert millw.rindex('return "▸ [C]ontracts"') > millw.index('_wallet("🔨")')
-    assert "Ace never Superposes" in millw
-    assert "biome [U]" in millw
-    assert "Lanternfall" in millw
-    assert "biome [O]" in millw
-    assert "[F] Attend for 🐇" in millw
-    rhythm = src(ROOT / "UI" / "Core" / "UIProgression.gd").split(
-        "static func _millwright_rhythm_live"
-    )[1].split("\nstatic func ")[0]
-    assert '_atom_seated_in("Village", "⚙")' in rhythm
-    horn = src(ROOT / "UI" / "Core" / "UIProgression.gd").split(
-        "static func _horn_walk_line"
-    )[1].split("\nstatic func ")[0]
-    assert "_millwright_walk_line()" in horn
-    assert horn.index("_millwright_walk_line()") < horn.index('_cross_to("Lanternfall")')
-    need = src(ROOT / "UI" / "Core" / "UIProgression.gd").split(
-        "static func _emoji_need_walk_line"
-    )[1].split("\nstatic func ")[0]
-    after_hit = need.split("if hit.is_empty():")[1]
-    assert after_hit.index("_plot_has_harvest") < after_hit.index("_cross_to")
-    assert millw.index('_emoji_need_walk_line("🐇"') < millw.index("_board_walk_line")
-    plant = src(ROOT / "UI" / "Core" / "UIProgression.gd").split(
-        "static func _plant_walk_line"
-    )[1].split("\nstatic func ")[0]
-    seated = plant.split("if _village_mill_seated():")[1].split("if wearing !=")[0]
-    assert "_millwright_walk_line()" in seated
-    board = src(ROOT / "UI" / "Core" / "UIProgression.gd").split(
-        "static func _board_walk_line"
-    )[1].split("\nstatic func ")[0]
-    assert '_wrong_room_line("board")' in board
-    farm = board.split("if not _menu_open():")[-1]
-    assert 'int(_wallet("🐇")) < 1' in farm
-    assert "_millwright_walk_line()" in farm
+    shortfall = board.split("func fill_shortfall_cue(", 1)[1].split("\nfunc ", 1)[0]
+    assert 'return "▸ gather %s %d of %d — [F] Attend then [R] Strike"' in shortfall
+    prog = src(ROOT / "UI" / "Core" / "UIProgression.gd")
+    walk = prog.split("static func _board_walk_line(", 1)[1].split("\nstatic func ", 1)[0]
+    assert walk.index('board.fill_shortfall_cue(q)') < walk.index('board.board_walk_cue(q)')
+    assert 'if _menu_open():\n\t\t\t\t\treturn "▸ ESC closes"\n\t\t\t\treturn short' in walk
 
 
 def test_gear_bench_does_not_accept_pack_lords():
+    """An Accept cue for a faction stall must skip offers from other factions."""
     board = src(ROOT / "UI" / "Overlays" / "QuestBoard.gd")
-    room = board.split("func room_walk_cue")[1].split("\nfunc ")[0]
-    market = room.split("FRAME_MARKET:")[1].split("FRAME_COMMITMENTS:")[0]
-    assert "_millwright_rhythm_live()" in market
-    assert "_village_mill_seated()" in market
-    assert market.index("_union_market_walk") < market.index("_millwright_rhythm_live()")
+    cue = board.split("func board_walk_cue(", 1)[1].split("\nfunc ", 1)[0]
+    assert cue.index('if want != "" and fac != want:\n\t\t\tcontinue') < cue.index(
+        'return "▸ [R] Accept"'
+    )
 
 
-def test_refresh_after_deliver_beats_leftover_accept_in_room_cue():
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="The Market walk advertises E Refresh, but Market E only shows Info.",
+)
+def test_market_refresh_walk_names_a_working_key():
+    """A board cue for finding another offer must name a key that refreshes the stall."""
     board = src(ROOT / "UI" / "Overlays" / "QuestBoard.gd")
-    room = board.split("func room_walk_cue")[1].split("\nfunc ")[0]
-    market = room.split("FRAME_MARKET:")[1].split("FRAME_COMMITMENTS:")[0]
-    assert market.index("if _delivered_since_refresh > 0:") < market.index("_union_market_walk")
+    guide = src(ROOT / "Core" / "Campaign" / "Guide.gd")
+    delivery = guide.split("static func _deliver_to(", 1)[1].split("\nstatic func ", 1)[0]
+    dispatch = board.split("func _on_action_e()", 1)[1].split("\nfunc ", 1)[0]
+    market = dispatch.split("FRAME_MARKET:", 1)[1]
+    cue = board.split("func board_walk_cue(", 1)[1].split("\nfunc ", 1)[0]
+    runtime = json.loads(src(ROOT / "Core" / "Quests" / "data" / "campaign_runtime.json"))
+    refresh_key = runtime["guide"]["keymap"]["verbs"]["refresh"]
+    guide_promises_e = refresh_key == "E" and '["Refresh", _verb("refresh")]' in delivery
+    board_promises_e = 'return "▸ [E] Refresh"' in cue
+    assert not (guide_promises_e or board_promises_e) or "_refresh_pool()" in market
 
 
 def test_testing_stack_doc_names_four_layers():

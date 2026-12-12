@@ -570,7 +570,7 @@ func _on_mode_changed(frame_name: String, mode_index: int) -> void:
 	# eagle_overhead: do not wipe last_selected — Village G is still the
 	# workpiece F tracks / R incorporates. Empty-plot plant still picks J.
 	if frame_name == ToolConfig.FRAME_ICON and mode_index == 0 and _instrument:
-		_instrument.current_plot_idx = -1
+		_instrument.clear_plot()
 
 
 ## ============================================================================
@@ -1412,21 +1412,21 @@ func _apply_biome_switch(old_biome: String, new_biome: String, key: String) -> v
 	# count. Keeps the multi-select checkboxes and fires NO action — selection is a
 	# free, transient cursor move. Shared by the TYUIOP direct-pick and the WASD
 	# biome-ring crawl, so the Focus never goes stale on a switch.
-	_instrument.current_biome = new_biome
+	_instrument.select_biome(new_biome)
 	var reg_count := _get_active_biome_register_count()
 	if reg_count > 0:
 		var slot := int(_instrument.current_plot_idx)
 		if slot < 0:
 			slot = 0
 		slot = clampi(slot, 0, reg_count - 1)
-		_instrument.current_plot_idx = slot
+		_instrument.set_current_plot(slot)
 		var gp := _get_grid_position_for(slot, new_biome)
-		_instrument.last_selected_position = gp
+		_instrument.set_last_selected_position(gp)
 		if plot_grid_display and gp.x >= 0:
 			plot_grid_display.set_selected_plot(gp)
 		selection_changed.emit(slot, new_biome)
 	else:
-		_instrument.current_plot_idx = -1
+		_instrument.clear_plot()
 	if _chain_tracker:
 		_chain_tracker.record_observation(key, -1, new_biome, 0)
 	biome_switched.emit(old_biome, new_biome)
@@ -1513,10 +1513,7 @@ func _focus_plot(plot_idx: int, biome_name: String) -> Vector2i:
 	# Any focus move disarms the two-step tap; handle_bubble_tap re-arms AFTER
 	# its own _focus_plot call, so only a tap-made selection stays armed.
 	_tap_armed_pos = GridSentinel.INVALID_POSITION
-	_instrument.current_plot_idx = plot_idx
-	_instrument.last_plot_idx = plot_idx
-	_instrument.current_biome = biome_name
-	_instrument.last_selected_position = target_grid_pos
+	_instrument.select_plot(plot_idx, biome_name, target_grid_pos)
 
 	_verbose.debug("input", "📍", "SELECTION DEBUG: plot_idx=%d, biome=%s → grid_pos=%s" % [plot_idx, biome_name, target_grid_pos])
 
@@ -1629,7 +1626,7 @@ func enter_plot_ring() -> void:
 ## Clears the active plot — plot selection is only valid while on the plot ring.
 func leave_plot_ring() -> void:
 	if _instrument:
-		_instrument.current_plot_idx = -1
+		_instrument.clear_plot()
 	if plot_grid_display and plot_grid_display.has_method("clear_selection"):
 		plot_grid_display.clear_selection()
 
@@ -1835,8 +1832,8 @@ func _clear_checks_and_cycle_biome() -> void:
 		plot_grid_display.set_selected_plot(GridSentinel.INVALID_POSITION)
 
 	# Reset current selection state (instrument is the single source of truth)
-	_instrument.current_plot_idx = -1
-	_instrument.last_selected_position = GridSentinel.INVALID_POSITION
+	_instrument.clear_plot()
+	_instrument.set_last_selected_position(GridSentinel.INVALID_POSITION)
 
 	# Reset quantum simulation (if farm has reset method)
 	if farm and farm.has_method("reset_quantum_state"):
@@ -1945,7 +1942,7 @@ func _sync_focus_biome() -> void:
 	if active != "" and str(_instrument.current_biome) != active:
 		# Biome only: the cursor stays unpicked until the player picks a plot
 		# (the Guide reads "no pick yet" as its own state).
-		_instrument.current_biome = active
+		_instrument.select_biome(active)
 
 
 ## Registers (axes) the named biome's quantum computer holds; 0 when unknown.
@@ -3339,20 +3336,20 @@ func _set_selection_for_grid_pos(grid_pos: Vector2i) -> void:
 	if not farm:
 		return
 	var biome_name = farm.get_biome_for_row(grid_pos.y) if farm.has_method("get_biome_for_row") else ""
-	_instrument.current_plot_idx = grid_pos.x
-	_instrument.current_biome = biome_name
+	_instrument.set_active_plot(grid_pos.x, biome_name)
 
 
 func _restore_selection(previous_selection: Dictionary) -> void:
 	# Restore the Focus from a {plot_idx, biome} snapshot and refresh the highlight.
-	_instrument.current_plot_idx = int(previous_selection.get("plot_idx", -1))
-	_instrument.current_biome = str(previous_selection.get("biome", ""))
+	_instrument.set_active_plot(
+		int(previous_selection.get("plot_idx", -1)), str(previous_selection.get("biome", ""))
+	)
 
 	if plot_grid_display and farm and _instrument.current_plot_idx >= 0:
 		var grid_pos = _get_grid_position()
 		if grid_pos.x >= 0:
 			plot_grid_display.set_selected_plot(grid_pos)
-			_instrument.last_selected_position = grid_pos
+			_instrument.set_last_selected_position(grid_pos)
 
 
 
@@ -3428,8 +3425,7 @@ func set_active_selection(plot_idx: int, biome_name: String) -> void:
 	# Updates instrument state so subsequent dispatch_action() fires on the
 	# correct qubit.
 	if _instrument:
-		_instrument.current_plot_idx = plot_idx
-		_instrument.current_biome = biome_name
+		_instrument.set_active_plot(plot_idx, biome_name)
 	# Glass-overlay navigation is a cursor move, not attendance — reveal only
 	# fires from the real Attend action (action_attend).
 	selection_changed.emit(plot_idx, biome_name)

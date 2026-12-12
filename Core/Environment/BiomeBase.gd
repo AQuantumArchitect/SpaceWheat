@@ -14,7 +14,7 @@ const _PC = preload("res://Core/Config/PhysicsConfig.gd")
 ## No per-plot independent quantum states.
 ##
 ## Architecture: Composition with Facade
-## BiomeBase delegates to 7 composable components while keeping one façade
+## BiomeBase delegates to composable components while keeping one façade
 ## for subclasses.
 
 
@@ -31,7 +31,6 @@ static func type_name(biome) -> String:
 # Component imports
 
 # Core imports
-# QuantumGateLibrary - moved to BiomeGateOperations component
 # DensityMatrix - accessed via quantum_computer
 
 # ============================================================================
@@ -41,7 +40,6 @@ static func type_name(biome) -> String:
 var _resource_registry: BiomeResourceRegistry
 var _bell_gate_tracker: BiomeBellGateTracker
 var _quantum_observer: BiomeQuantumObserver
-var _gate_operations: BiomeGateOperations
 var _system_builder: BiomeQuantumSystemBuilder
 var viz_cache: QuantumVizCache = QuantumVizCache.new()
 
@@ -76,7 +74,6 @@ var visual_oval_width: float = 300.0
 var visual_oval_height: float = 185.0
 
 # Signals - common interface for all biomes
-signal qubit_measured(grid_pos: Vector2i, outcome: String)
 signal coupling_updated(emoji_a: String, emoji_b: String, strength: float)
 signal bell_gate_created(positions: Array)
 signal resource_registered(emoji: String, is_producible: bool, is_consumable: bool)
@@ -174,7 +171,6 @@ func _ready() -> void:
 	_resource_registry = BiomeResourceRegistry.new()
 	_bell_gate_tracker = BiomeBellGateTracker.new()
 	_quantum_observer = BiomeQuantumObserver.new()
-	_gate_operations = BiomeGateOperations.new()
 	_system_builder = BiomeQuantumSystemBuilder.new()
 
 	# Forward signals from components FIRST (before _initialize_bath emits signals)
@@ -209,8 +205,6 @@ func _exit_tree() -> void:
 		_resource_registry.clear()
 	if _quantum_observer and _quantum_observer.has_method("set_quantum_computer"):
 		_quantum_observer.set_quantum_computer(null)
-	if _gate_operations and _gate_operations.has_method("set_dependencies"):
-		_gate_operations.set_dependencies(null, null, null, null)
 	if _system_builder and _system_builder.has_method("set_dependencies"):
 		_system_builder.set_dependencies(null, null)
 	if viz_cache:
@@ -224,17 +218,14 @@ func _exit_tree() -> void:
 	_resource_registry = null
 	_bell_gate_tracker = null
 	_quantum_observer = null
-	_gate_operations = null
 	_system_builder = null
 	viz_cache = null
 	time_tracker = null
 
 
 func _wire_component_dependencies() -> void:
-	# Wire dependencies for components that need IconRegistry (call after _ready)
+	# Wire dependencies for the system builder (call after _ready)
 	_system_builder.set_dependencies(quantum_computer, _resource_registry, _get_atom_components())
-	_gate_operations.set_dependencies(quantum_computer, null, _bell_gate_tracker, time_tracker)
-	_gate_operations.set_verbose_log_callback(_verbose_log)
 
 
 ## Fetch this biome's atom_components — prefers the live canonical Biome
@@ -882,43 +873,6 @@ func _get_bloch_for_pair(north: String, south: String) -> Dictionary:
 	if q < 0:
 		return {}
 	return viz_cache.get_bloch(q)
-
-
-# ============================================================================
-# FACADE: Gate Operations Methods
-# ============================================================================
-
-func apply_gate_1q(grid_pos: Vector2i, gate_name: String) -> bool:
-	_wire_component_dependencies()
-	return _gate_operations.apply_gate_1q(grid_pos, gate_name)
-
-func apply_gate_2q(position_a: Vector2i, position_b: Vector2i, gate_name: String) -> bool:
-	_wire_component_dependencies()
-	return _gate_operations.apply_gate_2q(position_a, position_b, gate_name)
-
-func entangle_plots(position_a: Vector2i, position_b: Vector2i) -> bool:
-	_wire_component_dependencies()
-	return _gate_operations.entangle_plots(position_a, position_b)
-
-func create_cluster_state(positions: Array[Vector2i]) -> bool:
-	_wire_component_dependencies()
-	return _gate_operations.create_cluster_state(positions)
-
-func batch_entangle(positions: Array[Vector2i]) -> bool:
-	_wire_component_dependencies()
-	return _gate_operations.batch_entangle(positions)
-
-func set_measurement_trigger(trigger_pos: Vector2i, target_positions: Array[Vector2i]) -> bool:
-	_wire_component_dependencies()
-	return _gate_operations.set_measurement_trigger(trigger_pos, target_positions)
-
-func remove_entanglement(pos_a: Vector2i, pos_b: Vector2i) -> bool:
-	_wire_component_dependencies()
-	return _gate_operations.remove_entanglement(pos_a, pos_b)
-
-func batch_measure_plots(grid_pos: Vector2i) -> Dictionary:
-	_wire_component_dependencies()
-	return _gate_operations.batch_measure_plots(grid_pos, func(pos, outcome): qubit_measured.emit(pos, outcome))
 
 
 # ============================================================================

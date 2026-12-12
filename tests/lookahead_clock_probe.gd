@@ -15,7 +15,9 @@ extends SceneTree
 ##   CLOCK_PACKET {"dt", "steps", "biomes": [...], "count"}     (one per distinct shape)
 ##   CLOCK_SERIES {"biome", "p_north": [one per tick]}
 ##   CLOCK_SUMMARY {"lane", "wall_s", "phrames", "packets_seen", "packets_total",
-##                  "live_phrames", "native_ms_per_packet", "tick_hz"}
+##                  "live_phrames", "native_ms_per_packet", "tick_hz",
+##                  "append_seams", "replay_seams"}
+##   CLOCK_STARVATION {"rescue", "cooldown"} (emergency flag of each queued request)
 ##
 ## sim_s is the simulated time forecast for that biome in the window (frames ×
 ## packet dt). The buffer plays those frames one phrame per tick, so over a
@@ -66,6 +68,8 @@ func _run() -> void:
 	var by_dt := {}       # biome -> {dt_str: frames}
 	var shapes := {}      # "dt|steps|a,b,c" -> count
 	var series := {}      # biome -> [p_north of register 0, one per tick]
+	var append_seams := {}  # biome -> packets submitted with forecast frames still queued
+	var replay_seams := []  # packets whose seed does not match the queued tail
 	var last_started: int = int(b._packet_started_at_ms)
 	var last_phrame: int = int(b._last_phrame_wall_ms)
 	var phrames := 0
@@ -104,7 +108,13 @@ func _run() -> void:
 			var names: Array = []
 			for id in range(flags.size()):
 				if bool(flags[id]):
-					names.append(str(b._engine_id_to_biome.get(id, "?")))
+					var name: String = str(b._engine_id_to_biome.get(id, "?"))
+					names.append(name)
+					var buffer = b._get_lookahead_buffer(name)
+					if buffer != null and not buffer.frozen and buffer.depth() > 0:
+						append_seams[name] = int(append_seams.get(name, 0)) + 1
+						if req["biome_rhos"][id] != buffer.tail_rho():
+							replay_seams.append({"biome": name, "tick": _t})
 			names.sort()
 			var key := "%s|%d|%s" % [str(dt), steps, ",".join(names)]
 			shapes[key] = int(shapes.get(key, 0)) + 1
@@ -146,5 +156,28 @@ func _run() -> void:
 		"live_phrames": int(b.live_phrames_total) - live0,
 		"native_ms_per_packet": (float(b._native_ms_total) - native0) / maxf(1.0, float(packets)),
 		"tick_hz": Engine.physics_ticks_per_second,
+		"append_seams": append_seams, "replay_seams": replay_seams,
 	}))
+	if b.lookahead_enabled:
+		var requests: Dictionary = await _probe_starvation(b)
+		print("CLOCK_STARVATION " + JSON.stringify(requests))
 	quit(0)
+
+
+func _probe_starvation(b) -> Dictionary:
+	# Force the scheduler's low-depth, slow-packet case after the clock samples.
+	# Start from an idle pipeline, just as the normal refill caller does.
+	for _i in range(WINDOW_TICKS):
+		if b._active_packet_request.is_empty() and b._packet_queue.is_empty():
+			var buffer = b._get_lookahead_buffer("Village")
+			buffer.cursor += maxi(0, buffer.depth() - b.EMERGENCY_CRITICAL_DEPTH)
+			b.last_batch_time_ms = 1000.0
+			b._last_emergency_packet_time_ms = -b.EMERGENCY_COOLDOWN_MS
+			b._trigger_hybrid_refill()
+			var rescue: Array = b._packet_queue.map(func(req): return req.get("is_emergency", false))
+			b._packet_queue.clear()
+			b._trigger_hybrid_refill()  # The rescue just started the cooldown.
+			var cooldown: Array = b._packet_queue.map(func(req): return req.get("is_emergency", false))
+			return {"rescue": rescue, "cooldown": cooldown}
+		await physics_frame
+	return {}
