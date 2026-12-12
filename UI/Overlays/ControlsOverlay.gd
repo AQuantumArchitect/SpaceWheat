@@ -441,6 +441,16 @@ func _build_felt_weather(farm) -> void:
 ## Faction standings as ledger lines on the same page type as the Arc tab: one line per
 ## faction that has taken your measure, the strongest six.
 func _add_standing_ledger(farm, standings: Dictionary) -> void:
+	# sig = SIGNATURE progress: the faction's set of ICONS (2-emoji axes), NOT its cloud
+	# (atoms): cloud-recognition diverged for 7/99 factions. Incorporation lives in
+	# farm.known_icons; pair identity goes through IconRegistry's VS16-normalized keys.
+	# The autoload is resolved by node path, not bare identifier (a bare IconRegistry
+	# fails script compile under the `-s` headless harness).
+	var known_icons: Array = farm.known_icons if farm != null and "known_icons" in farm else []
+	var icon_registry = (Engine.get_main_loop().root.get_node_or_null("/root/IconRegistry")
+		if Engine.get_main_loop() and Engine.get_main_loop().root else null)
+	var incorporated: Dictionary = (icon_registry.discovered_set_from_icons(known_icons)
+		if icon_registry != null else {})
 	var rows: Array = []
 	for fname in standings.keys():
 		var s = standings[fname]
@@ -452,13 +462,20 @@ func _add_standing_ledger(farm, standings: Dictionary) -> void:
 				mag += absf(float(s.get(ch)))
 		if mag < 0.0001:
 			continue
-		rows.append({"name": str(fname), "mag": mag, "s": s})
+		var sig_icons: Array = (icon_registry.get_icons_for_faction(str(fname))
+			if icon_registry != null else [])
+		var sig_known := 0
+		for rec in sig_icons:
+			if rec is Dictionary and icon_registry.is_icon_discovered(
+					str(rec.get("pole_0", "")), str(rec.get("pole_1", "")), incorporated):
+				sig_known += 1
+		rows.append({"name": str(fname), "mag": mag, "s": s, "sig_known": sig_known, "sig_total": sig_icons.size()})
 	if rows.is_empty():
 		return
 	rows.sort_custom(func(a, b): return float(a["mag"]) > float(b["mag"]))
 	var lines: Array = []
 	for r in rows.slice(0, MAX_VISIBLE_ITEMS):
-		lines.append(ChargeGlyph.standing_line(str(r["name"]), r["s"]))
+		lines.append(ChargeGlyph.standing_line(str(r["name"]), r["s"], int(r["sig_known"]), int(r["sig_total"])))
 	var pg = GlyphPage.new()
 	pg.name = "StandingLedger"
 	pg.packed = true
@@ -1990,11 +2007,17 @@ func _build_arc_page() -> void:
 	pg.selection_changed.connect(_on_arc_row_selected)
 	pg.row_activated.connect(_on_arc_row_clicked)
 	_arc_page_node = pg
+	pg.set_footer_visible(false)   # the pager below says it, with a tap for each way
+	pg.page_changed.connect(func(p: int) -> void:
+		_register_arc_rows()
+		var tl = _body_box.find_child("NavPagerText", true, false)
+		if tl != null:
+			tl.text = "page %d/%d" % [p + 1, pg.page_count()]
+	)
 	_body_box.add_child(pg)
-	for slot in range(pg.rows_on_page()):
-		var node = pg.visible_line(slot)
-		if node != null:
-			ObjectiveTargets.register(ObjectiveTargets.row_id(ITEM_KEYS[slot]), node)
+	_register_arc_rows()
+	if pg.page_count() > 1:
+		_body_box.add_child(_make_nav_pager("page %d/%d" % [pg.page() + 1, pg.page_count()]))
 	_arc_detail_box = VBoxContainer.new()
 	_arc_detail_box.name = "ArcDetail"
 	_arc_detail_box.add_theme_constant_override("separation", 3)
@@ -2003,6 +2026,16 @@ func _build_arc_page() -> void:
 	_fill_arc_detail()
 	_body_box.add_child(_make_spacer(6))
 	_body_box.add_child(_make_arc_footer())
+
+
+## Each row of the visible page is the target of its select key (the objective spotlight).
+func _register_arc_rows() -> void:
+	if _arc_page_node == null or not is_instance_valid(_arc_page_node):
+		return
+	for slot in range(_arc_page_node.rows_on_page()):
+		var node = _arc_page_node.visible_line(slot)
+		if node != null:
+			ObjectiveTargets.register(ObjectiveTargets.row_id(ITEM_KEYS[slot]), node)
 
 
 ## One row's tokens: its line as the glyph language wrote it, with its light made a
@@ -2370,6 +2403,7 @@ func _make_nav_pager(label_text: String) -> Control:
 	# with no width budget — an autowrap label in that layout collapses to a
 	# near-zero minimum width and wraps after nearly every character.
 	var page_lbl := _make_muted_label(label_text, 10)
+	page_lbl.name = "NavPagerText"
 	page_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	row.add_child(page_lbl)
 	var next_lbl := _make_muted_label("▶", 11)

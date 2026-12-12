@@ -27,18 +27,17 @@ def src(p: Path) -> str:
 
 
 def test_arc_now_row_does_not_ask_accept():
-    """Auto-accepted NOW doors inspect then shunt; OPEN (optional) doors pulse R."""
-    row = _make_arc_row_body()
-    assert "[R] Accept" in row
-    assert 'kind == "arc_quest"' in row
-    assert '_make_muted_label("row key for details  ·  [R] Accept"' in row
-    assert '_make_muted_label("tap to inspect  ·  tap again for the work"' in row
+    """Only an offered row names Accept (pulsing, key from the keymap); a held row says where the work is."""
+    footer = _make_arc_row_body()
+    assert '_verb_cue("accept", "Accept")' in footer
+    assert 'kind == "offered"' in footer
+    assert "the work is on the field" in footer and 'kind == "held"' in footer
 
 
 def _make_arc_row_body() -> str:
     text = src(ARC)
-    start = text.find("func _make_arc_row(")
-    assert start != -1, "_make_arc_row vanished"
+    start = text.find("func _make_arc_footer(")
+    assert start != -1, "_make_arc_footer vanished"
     nxt = text.find("\nfunc ", start + 1)
     return text[start:nxt]
 
@@ -112,15 +111,13 @@ def test_toast_is_tracker_plus_link():
 
 
 def test_arc_face_is_a_postcard_not_a_ledger():
-    row = _make_arc_row_body()
+    row = src(ARC).split("func _fill_arc_detail")[1].split("\nfunc ")[0]
     assert "IntroVoice.quest_postcard" in row
-    assert "IntroVoice.flag_postcard" in row
     assert "soft_gate" not in row
     assert 'PredicateGloss.formula' not in row, "formula leaked onto the Arc face"
     assert '"act %d"' not in row and "act %d ·" not in row, "internal act numbers on the face"
     assert "0.00 / 0.85" not in row and "%.2f / 0.85" not in row
-    assert '"NOW"' in row, "live tutorial must wear a NOW badge"
-    assert "live_tutorial" in src(ARC)
+    assert '"READY"' in row and '"OPEN"' in row, "the selected row wears its state"
 
 
 def test_arc_inspect_keeps_the_formula_for_the_literalist():
@@ -131,19 +128,19 @@ def test_arc_inspect_keeps_the_formula_for_the_literalist():
 
 
 def test_arc_inspects_in_the_menu_not_a_toast():
-    """X→I→G E unfolds in the Arc row. Tap inspects; next tap shunts; R accepts."""
+    """X→Y→G E unfolds under the page. A pick shows the detail; the light acts; R accepts."""
     arc = src(ARC)
     get_fn = arc.split("func get_inspect_text")[1].split("func _story_inspect_text")[0]
     assert 'Tab.ARC:' in get_fn
     assert 'return ""' in get_fn
-    assert "_append_arc_inspect" in arc
-    select = arc.split("func _select_arc_row")[1].split("\nfunc ")[0]
+    assert "_arc_inspect_text(it)" in arc.split("func _fill_arc_detail")[1].split("\nfunc ")[0]
+    select = arc.split("func _on_arc_row_selected")[1].split("\nfunc ")[0]
     assert "_on_action_r()" not in select
     assert "accept_quest" not in select
     assert "_arc_inspect_open" in select
-    assert "_tunnel_from_arc" in select
-    assert 'r_lbl.text = "[R] Accept"' in arc
-    assert "COLOR_ACCENT_GOLD" in arc.split("func _make_arc_row")[1].split("func _make_arc_chapter_header")[0]
+    assert "_go_to_the_work" in arc.split("func _act_on_row")[1].split("\nfunc ")[0]
+    assert 'accept_lbl.text = _verb_cue("accept", "Accept")' in arc
+    assert "COLOR_ACCENT_GOLD" in arc.split("func _make_arc_footer")[1].split("\nfunc ")[0]
 
 
 def test_reap_formula_is_a_structural_count_not_a_soft_gate_at_zero():

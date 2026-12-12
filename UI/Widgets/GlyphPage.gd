@@ -55,6 +55,11 @@ func set_row_keys(keys: Array) -> void:
 	_row_keys = keys.duplicate()
 
 
+## Packed mode: the "page n/N" line is the owner's to draw (the Arc tab has a tappable pager).
+func set_footer_visible(v: bool) -> void:
+	_footer.visible = v
+
+
 ## Hide or show the selection highlight (a menu that has just acted shows no cursor).
 func set_cursor_visible(v: bool) -> void:
 	_cursor_visible = v

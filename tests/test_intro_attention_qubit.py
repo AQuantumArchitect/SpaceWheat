@@ -133,7 +133,10 @@ def test_spine_tokens_agree_on_strike_as_the_first_ask():
     assert "The Demos sleeps" in intro
 
     overlay = (ROOT / "UI" / "Overlays" / "ControlsOverlay.gd").read_text(encoding="utf-8")
-    assert "live_tutorial" in overlay, "Arc must feature the live tutorial as the NOW door"
-    assert "soft_gate" not in overlay.split("func _make_arc_row")[1].split("func _make_arc_chapter_header")[0], (
-        "Arc face (_make_arc_row) leaked a formula onto the postcard"
+    # The Arc page puts the Act 0 lessons first (the live tutorial is the NOW door).
+    page = (ROOT / "Core" / "Story" / "ArcPage.gd").read_text(encoding="utf-8")
+    assert "var order := {LESSONS_ID: -1}" in page, "Arc must feature the live lesson first"
+    assert "ArcPage.build(" in overlay
+    assert "soft_gate" not in overlay.split("func _fill_arc_detail")[1].split("func _arc_inspect_text")[0], (
+        "Arc face (_fill_arc_detail) leaked a formula onto the postcard"
     )

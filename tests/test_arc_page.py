@@ -55,8 +55,9 @@ def test_one_tab_replaces_arc_and_charge():
     overlay = read_source(OVERLAY)
     assert "enum Tab { SELF, STORY, ARC, GUIDE }" in overlay
     for gone in ("_build_arc_body", "_build_charge_body", "_make_arc_row", "_make_charge_row",
-                 "Tab.CHARGE", "_arc_rows(", "_charge_rows("):
+                 "Tab.CHARGE", "_charge_rows("):
         assert gone not in overlay, gone
+    assert not re.search(r"\b_arc_rows\(", overlay)
     assert "func _build_arc_page" in overlay
     keymap = json.loads(read_source("Core/Campaign/campaign.json"))["guide"]["keymap"]
     ids = [t["id"] for t in keymap["surfaces"]["X"]["tabs"]]

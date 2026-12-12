@@ -118,12 +118,14 @@ def test_f_follows_a_live_toast_into_its_menu():
 
 
 def test_arc_row_is_inspect_then_shunt_never_accept():
-    """Arc: first tap inspects; R accepts an offer; a confirm tap only flashes it, or shunts any other row to its puzzle. Selecting never accepts."""
+    """Arc: a tap on a row picks it and unfolds its detail; R accepts an offer; the light is the one place a tap acts (accept an offer, claim a ready charge, go to the work of a held one). Picking never accepts."""
     arc = src(ROOT / "UI" / "Overlays" / "ControlsOverlay.gd")
-    select = arc.split("func _select_arc_row")[1].split("\nfunc ")[0]
-    assert "_tunnel_from_arc" in select
-    assert "accept_quest" not in select
+    select = arc.split("func _on_arc_row_selected")[1].split("\nfunc ")[0]
+    assert "_arc_inspect_open = true" in select
+    assert "accept_quest" not in select and "_accept_selected_arc" not in select
     assert "_on_action_r()" not in select
+    act = arc.split("func _act_on_row")[1].split("\nfunc ")[0]
+    assert "_go_to_the_work" in act
     ladder = src(LADDER)
     assert "confirm tap accepts" not in ladder
 

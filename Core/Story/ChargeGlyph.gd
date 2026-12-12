@@ -542,7 +542,8 @@ static func lead(lines: Array) -> Dictionary:
 ## One faction's standing as a ledger line (the Self tab): the six channels, each as a
 ## count of its glyph in hundredths. A channel the standing does not carry is dark.
 ## `ledger/<faction>@tag  🤝×40  🗝×0  🧾×10 ...`; no light, nothing is being asked.
-static func standing_line(faction: String, standing) -> String:
+## `sig_known`/`sig_total` (when both are >= 0): the signature progress, written `✨×k ≤ ✨×N`.
+static func standing_line(faction: String, standing, sig_known: int = -1, sig_total: int = -1) -> String:
 	var fields: Array = []
 	var clauses: Array = []
 	for ch in ["trust", "access", "legitimacy", "attention", "entanglement", "debt"]:
@@ -552,6 +553,10 @@ static func standing_line(faction: String, standing) -> String:
 		if standing != null and ch in standing:
 			v = _hund(float(standing.get(ch)))
 		clauses.append(GlyphLanguage.count(g, v))
+	if sig_known >= 0 and sig_total >= 0:
+		fields.append(SIGNATURE)
+		clauses.append(GlyphLanguage.compare(GlyphLanguage.count(SIGNATURE, sig_known), "<=",
+				GlyphLanguage.count(SIGNATURE, sig_total)))
 	var parts: Array = [GlyphLanguage.ledger_scope(faction, fields)]
 	parts.append_array(clauses)
 	return GlyphLanguage.CLAUSE_SEP.join(PackedStringArray(parts))
