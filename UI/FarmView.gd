@@ -228,14 +228,21 @@ func _on_quantum_node_clicked(grid_pos: Vector2i, button_index: int, shift: bool
 	# as _on_chain_swiped.
 	if _verbose:
 		_verbose.debug("ui", "🎯", "Bubble tap: %s button=%d shift=%s" % [grid_pos, button_index, shift])
+	if button_index == MOUSE_BUTTON_MIDDLE:
+		# Middle click = the E key (Pause), through the key's own route. It needs
+		# no plot, so it comes before the instrument lookup.
+		if shell and shell.has_method("_route_action_key"):
+			shell._route_action_key("E")
+		return
 	var instrument_input = shell.current_farm_ui.instrument_input if shell and shell.current_farm_ui else null
 	if not instrument_input:
 		if _verbose:
 			_verbose.error("ui", "❌", "Bubble tap: no QuantumInstrumentInput attached")
 		return
 	if button_index == MOUSE_BUTTON_RIGHT:
-		# Right click = Q (gather); left stays the auto F/R tap.
-		instrument_input.handle_bubble_gather(grid_pos)
+		# Right click, and a long press (the field sends it as RIGHT): the hat's
+		# hold verb (Ace: Gather). Left stays the tap cycle.
+		instrument_input.handle_bubble_hold(grid_pos)
 		return
 	instrument_input.handle_bubble_tap(grid_pos, shift)
 

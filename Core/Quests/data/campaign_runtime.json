@@ -726,5 +726,1642 @@
         "deliver_to"
       ]
     }
+  },
+  "arcs": [
+    {
+      "id": "first_harvest",
+      "title": "First Harvest",
+      "campaign": "demos",
+      "act": 0,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "first_harvest"
+          }
+        ]
+      ],
+      "peak": 0,
+      "depth": 1,
+      "beats": [
+        "first_harvest"
+      ]
+    },
+    {
+      "id": "loom_opens",
+      "title": "The Loom Opens",
+      "campaign": "demos",
+      "act": 0,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "loom_opens"
+          }
+        ]
+      ],
+      "peak": 0,
+      "depth": 1,
+      "beats": [
+        "loom_opens"
+      ]
+    },
+    {
+      "id": "druid_opens",
+      "title": "The Druid Answers",
+      "campaign": "demos",
+      "act": 0,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "druid_opens"
+          }
+        ]
+      ],
+      "peak": 0,
+      "depth": 1,
+      "beats": [
+        "druid_opens"
+      ]
+    },
+    {
+      "id": "arc_handover",
+      "title": "The Wheel Is Yours",
+      "campaign": "demos",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "arc_handover"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "arc_handover"
+      ]
+    },
+    {
+      "id": "village_stirs",
+      "title": "The Village Stirs",
+      "campaign": "demos",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "village_stirs"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "village_stirs"
+      ]
+    },
+    {
+      "id": "first_breath",
+      "title": "First Breath",
+      "campaign": "demos",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "first_breath"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "first_breath"
+      ]
+    },
+    {
+      "id": "spiral_breaks",
+      "title": "The Spiral Breaks",
+      "campaign": "demos",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "spiral_breaks"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "spiral_breaks"
+      ]
+    },
+    {
+      "id": "milk_runs_out",
+      "title": "The Milk Runs Out",
+      "campaign": "demos",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "milk_runs_out"
+          }
+        ]
+      ],
+      "peak": 0,
+      "depth": 1,
+      "beats": [
+        "milk_runs_out"
+      ]
+    },
+    {
+      "id": "find_the_milk",
+      "title": "Find the Milk",
+      "campaign": "demos",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "find_the_milk"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "find_the_milk"
+      ]
+    },
+    {
+      "id": "milk_at_home",
+      "title": "Milk at Home",
+      "campaign": "demos",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "milk_at_home"
+          }
+        ]
+      ],
+      "peak": 0,
+      "depth": 1,
+      "beats": [
+        "milk_at_home"
+      ]
+    },
+    {
+      "id": "new_voices",
+      "title": "New Voices",
+      "campaign": "demos",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "new_voices"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "new_voices"
+      ]
+    },
+    {
+      "id": "woodlot_door",
+      "title": "Timber Country — The Door",
+      "campaign": "demos",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "woodlot_door"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "woodlot_door"
+      ]
+    },
+    {
+      "id": "woodlot_contact",
+      "title": "Timber Country — First Contact",
+      "campaign": "demos",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "woodlot_contact"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "woodlot_contact"
+      ]
+    },
+    {
+      "id": "lumber_flows",
+      "title": "Timber Country — The Teaching",
+      "campaign": "demos",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "lumber_flows"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "lumber_flows"
+      ]
+    },
+    {
+      "id": "woodlot_wakes",
+      "title": "Timber Country — The Woodlot Wakes",
+      "campaign": "demos",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "woodlot_wakes"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "woodlot_wakes"
+      ]
+    },
+    {
+      "id": "timber_rhythm",
+      "title": "Timber Country — The Timber Rhythm",
+      "campaign": "demos",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "timber_rhythm"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "timber_rhythm"
+      ]
+    },
+    {
+      "id": "spring_door",
+      "title": "Spring Country — The Door",
+      "campaign": "demos",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "spring_door"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "spring_door"
+      ]
+    },
+    {
+      "id": "spring_contact",
+      "title": "Spring Country — First Contact",
+      "campaign": "demos",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "spring_contact"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "spring_contact"
+      ]
+    },
+    {
+      "id": "spring_connects",
+      "title": "Spring Country — The Teaching",
+      "campaign": "demos",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "spring_connects"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "spring_connects"
+      ]
+    },
+    {
+      "id": "spring_wakes",
+      "title": "Spring Country — The Mill Pond",
+      "campaign": "demos",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "spring_wakes"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "spring_wakes"
+      ]
+    },
+    {
+      "id": "pond_depths",
+      "title": "What Survives — The Pond Holds Its Depths",
+      "campaign": "demos",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "pond_depths"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "pond_depths"
+      ]
+    },
+    {
+      "id": "pond_breathes",
+      "title": "What Survives — Make It Breathe",
+      "campaign": "demos",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "pond_breathes"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "pond_breathes"
+      ]
+    },
+    {
+      "id": "two_tables",
+      "title": "Two Tables",
+      "campaign": "demos",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "two_tables"
+          }
+        ]
+      ],
+      "peak": 0,
+      "depth": 1,
+      "beats": [
+        "two_tables"
+      ]
+    },
+    {
+      "id": "forest_evolving",
+      "title": "The Forest Stirs",
+      "campaign": "demos",
+      "act": 3,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "forest_evolving"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "forest_evolving"
+      ]
+    },
+    {
+      "id": "forest_listener",
+      "title": "The Forest Listens Back",
+      "campaign": "demos",
+      "act": 3,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "forest_listener"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "forest_listener"
+      ]
+    },
+    {
+      "id": "forest_communion",
+      "title": "The Druid's Loop",
+      "campaign": "demos",
+      "act": 3,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "forest_communion"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "forest_communion"
+      ]
+    },
+    {
+      "id": "loop_remembers",
+      "title": "What Survives — The Loop Remembers",
+      "campaign": "demos",
+      "act": 3,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "loop_remembers"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "loop_remembers"
+      ]
+    },
+    {
+      "id": "mill_wakes",
+      "title": "The Mill Runs",
+      "campaign": "demos",
+      "act": 3,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "mill_wakes"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "mill_wakes"
+      ]
+    },
+    {
+      "id": "mill_master",
+      "title": "Master of the Mill",
+      "campaign": "demos",
+      "act": 3,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "mill_master"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "mill_master"
+      ]
+    },
+    {
+      "id": "island_lives",
+      "title": "Your Village — The Island Wakes",
+      "campaign": "demos",
+      "act": 4,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "island_lives"
+          }
+        ]
+      ],
+      "peak": 0,
+      "depth": 1,
+      "beats": [
+        "island_lives"
+      ]
+    },
+    {
+      "id": "village_identity",
+      "title": "Your Village — A Character",
+      "campaign": "demos",
+      "act": 4,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "village_identity"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "village_identity"
+      ]
+    },
+    {
+      "id": "five_doors",
+      "title": "Your Village — Five Keys",
+      "campaign": "demos",
+      "act": 4,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "five_doors"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "five_doors"
+      ]
+    },
+    {
+      "id": "eagle_overhead",
+      "title": "The Eagle Overhead",
+      "campaign": "demos",
+      "act": 4,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "eagle_overhead"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "eagle_overhead"
+      ]
+    },
+    {
+      "id": "serfs_ledger",
+      "title": "The Serfs' Ledger",
+      "campaign": "demos",
+      "act": 4,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "serfs_ledger"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "serfs_ledger"
+      ]
+    },
+    {
+      "id": "island_stops_asking",
+      "title": "The Island Stops Asking",
+      "campaign": "demos",
+      "act": 4,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "island_stops_asking"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "island_stops_asking"
+      ]
+    },
+    {
+      "id": "village_path_commons",
+      "title": "Village Path — The Blessed Commons",
+      "campaign": "demos",
+      "act": 5,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "village_path_commons"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "village_path_commons"
+      ]
+    },
+    {
+      "id": "village_path_industrial",
+      "title": "Village Path — The Manufactory",
+      "campaign": "demos",
+      "act": 5,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "village_path_industrial"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "village_path_industrial"
+      ]
+    },
+    {
+      "id": "village_path_artisan",
+      "title": "Village Path — The Artisan Guild",
+      "campaign": "demos",
+      "act": 5,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "village_path_artisan"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "village_path_artisan"
+      ]
+    },
+    {
+      "id": "village_path_watched",
+      "title": "Village Path — The Eagle's Gaze",
+      "campaign": "demos",
+      "act": 5,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "village_path_watched"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "village_path_watched"
+      ]
+    },
+    {
+      "id": "village_path_cemetery",
+      "title": "Village Path — The Cemetery",
+      "campaign": "demos",
+      "act": 5,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "village_path_cemetery"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "village_path_cemetery"
+      ]
+    },
+    {
+      "id": "ledger_opens",
+      "title": "The Ledger Opens",
+      "campaign": "demos",
+      "act": 5,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "ledger_opens"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "ledger_opens"
+      ]
+    },
+    {
+      "id": "edge_of_the_enclave",
+      "title": "The Edge of the Enclave",
+      "campaign": "demos",
+      "act": 5,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "edge_of_the_enclave"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "edge_of_the_enclave"
+      ]
+    },
+    {
+      "id": "empire_imposes",
+      "title": "The Ledger Imposes One Shape",
+      "campaign": "demos",
+      "act": 6,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "empire_imposes"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "empire_imposes"
+      ]
+    },
+    {
+      "id": "island_free",
+      "title": "The Demos — Free",
+      "campaign": "demos",
+      "act": 6,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "island_free"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "island_free"
+      ]
+    },
+    {
+      "id": "lantern_door",
+      "title": "Lantern Country — The Door",
+      "campaign": "lanternfall",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "lantern_door"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "lantern_door"
+      ]
+    },
+    {
+      "id": "chain_ends",
+      "title": "What Survives — The Chain Protects Its Ends",
+      "campaign": "lanternfall",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "chain_ends"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "chain_ends"
+      ]
+    },
+    {
+      "id": "lantern_teaching",
+      "title": "Lantern Country — The Teaching",
+      "campaign": "lanternfall",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "lantern_teaching"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "lantern_teaching"
+      ]
+    },
+    {
+      "id": "lantern_wakes",
+      "title": "Lantern Country — The Bridge Lights",
+      "campaign": "lanternfall",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "lantern_wakes"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "lantern_wakes"
+      ]
+    },
+    {
+      "id": "chain_flipped",
+      "title": "What Survives — The Middle Cannot Hold",
+      "campaign": "lanternfall",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "chain_flipped"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "chain_flipped"
+      ]
+    },
+    {
+      "id": "the_crossing",
+      "title": "What Fades — The Crossing",
+      "campaign": "lanternfall",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "the_crossing"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "the_crossing"
+      ]
+    },
+    {
+      "id": "the_gray",
+      "title": "What Fades I — The Gray",
+      "campaign": "lanternfall",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "the_gray"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "the_gray"
+      ]
+    },
+    {
+      "id": "watching_keeps",
+      "title": "What Fades II — Watching Keeps",
+      "campaign": "lanternfall",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "watching_keeps"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "watching_keeps"
+      ]
+    },
+    {
+      "id": "the_verbs_come_home",
+      "title": "What Fades — The Verbs Come Home",
+      "campaign": "lanternfall",
+      "act": 3,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "the_verbs_come_home"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "the_verbs_come_home"
+      ]
+    },
+    {
+      "id": "the_first_contract",
+      "title": "What Fades — The First Contract",
+      "campaign": "lanternfall",
+      "act": 3,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "the_first_contract"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "the_first_contract"
+      ]
+    },
+    {
+      "id": "the_basin",
+      "title": "What Fades III — The Basin",
+      "campaign": "lanternfall",
+      "act": 3,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "the_basin"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "the_basin"
+      ]
+    },
+    {
+      "id": "the_chain_tested",
+      "title": "What Fades III — The Chain, Tested",
+      "campaign": "lanternfall",
+      "act": 3,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "the_chain_tested"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "the_chain_tested"
+      ]
+    },
+    {
+      "id": "hiding_in_the_light",
+      "title": "What Fades IV — Hiding in the Light",
+      "campaign": "lanternfall",
+      "act": 3,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "hiding_in_the_light"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "hiding_in_the_light"
+      ]
+    },
+    {
+      "id": "the_rite",
+      "title": "What Fades V — The Rite",
+      "campaign": "lanternfall",
+      "act": 4,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "the_rite"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "the_rite"
+      ]
+    },
+    {
+      "id": "the_door_stays_open",
+      "title": "What Fades — The Door Stays Open",
+      "campaign": "lanternfall",
+      "act": 4,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "the_door_stays_open"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "the_door_stays_open"
+      ]
+    },
+    {
+      "id": "braid_order",
+      "title": "What Survives IV — The Braid Cares About Order",
+      "campaign": "loom",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "braid_order"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "braid_order"
+      ]
+    },
+    {
+      "id": "braid_word",
+      "title": "What Survives IV — The Long Braid",
+      "campaign": "loom",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "braid_word"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "braid_word"
+      ]
+    },
+    {
+      "id": "second_loop",
+      "title": "What Connects I — The Second Loop",
+      "campaign": "loom",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "second_loop"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "second_loop"
+      ]
+    },
+    {
+      "id": "the_knot",
+      "title": "What Connects II — The Knot",
+      "campaign": "loom",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "the_knot"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "the_knot"
+      ]
+    },
+    {
+      "id": "loop_came_home",
+      "title": "What Turns I — The Loop Came Home",
+      "campaign": "loom",
+      "act": 1,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "loop_came_home"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "loop_came_home"
+      ]
+    },
+    {
+      "id": "the_span",
+      "title": "What Connects III — The Span",
+      "campaign": "loom",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "the_span"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "the_span"
+      ]
+    },
+    {
+      "id": "turned_compass",
+      "title": "What Turns II — Turn the Compass",
+      "campaign": "loom",
+      "act": 2,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "turned_compass"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "turned_compass"
+      ]
+    },
+    {
+      "id": "braid_alphabet",
+      "title": "What Connects IV — The Braid Alphabet",
+      "campaign": "loom",
+      "act": 3,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "braid_alphabet"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "braid_alphabet"
+      ]
+    },
+    {
+      "id": "the_fusion",
+      "title": "What Connects V — The Fusion",
+      "campaign": "loom",
+      "act": 3,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "the_fusion"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "the_fusion"
+      ]
+    },
+    {
+      "id": "fence_remembers",
+      "title": "What Turns III — The Fence Remembers",
+      "campaign": "loom",
+      "act": 3,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "fence_remembers"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "fence_remembers"
+      ]
+    },
+    {
+      "id": "the_number_lied",
+      "title": "What Turns IV — The Number That Lied",
+      "campaign": "loom",
+      "act": 3,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "the_number_lied"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "the_number_lied"
+      ]
+    },
+    {
+      "id": "close_it_upstairs",
+      "title": "What Turns V — Close It Upstairs",
+      "campaign": "loom",
+      "act": 4,
+      "parent": "",
+      "steps": [
+        [
+          {
+            "beat": "close_it_upstairs"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "close_it_upstairs"
+      ]
+    }
+  ],
+  "beat_arcs": {
+    "first_harvest": {
+      "arc": "first_harvest",
+      "step": 0
+    },
+    "loom_opens": {
+      "arc": "loom_opens",
+      "step": 0
+    },
+    "druid_opens": {
+      "arc": "druid_opens",
+      "step": 0
+    },
+    "arc_handover": {
+      "arc": "arc_handover",
+      "step": 0
+    },
+    "village_stirs": {
+      "arc": "village_stirs",
+      "step": 0
+    },
+    "first_breath": {
+      "arc": "first_breath",
+      "step": 0
+    },
+    "spiral_breaks": {
+      "arc": "spiral_breaks",
+      "step": 0
+    },
+    "milk_runs_out": {
+      "arc": "milk_runs_out",
+      "step": 0
+    },
+    "find_the_milk": {
+      "arc": "find_the_milk",
+      "step": 0
+    },
+    "milk_at_home": {
+      "arc": "milk_at_home",
+      "step": 0
+    },
+    "new_voices": {
+      "arc": "new_voices",
+      "step": 0
+    },
+    "woodlot_door": {
+      "arc": "woodlot_door",
+      "step": 0
+    },
+    "woodlot_contact": {
+      "arc": "woodlot_contact",
+      "step": 0
+    },
+    "lumber_flows": {
+      "arc": "lumber_flows",
+      "step": 0
+    },
+    "woodlot_wakes": {
+      "arc": "woodlot_wakes",
+      "step": 0
+    },
+    "timber_rhythm": {
+      "arc": "timber_rhythm",
+      "step": 0
+    },
+    "spring_door": {
+      "arc": "spring_door",
+      "step": 0
+    },
+    "spring_contact": {
+      "arc": "spring_contact",
+      "step": 0
+    },
+    "spring_connects": {
+      "arc": "spring_connects",
+      "step": 0
+    },
+    "spring_wakes": {
+      "arc": "spring_wakes",
+      "step": 0
+    },
+    "pond_depths": {
+      "arc": "pond_depths",
+      "step": 0
+    },
+    "pond_breathes": {
+      "arc": "pond_breathes",
+      "step": 0
+    },
+    "two_tables": {
+      "arc": "two_tables",
+      "step": 0
+    },
+    "forest_evolving": {
+      "arc": "forest_evolving",
+      "step": 0
+    },
+    "forest_listener": {
+      "arc": "forest_listener",
+      "step": 0
+    },
+    "forest_communion": {
+      "arc": "forest_communion",
+      "step": 0
+    },
+    "loop_remembers": {
+      "arc": "loop_remembers",
+      "step": 0
+    },
+    "mill_wakes": {
+      "arc": "mill_wakes",
+      "step": 0
+    },
+    "mill_master": {
+      "arc": "mill_master",
+      "step": 0
+    },
+    "island_lives": {
+      "arc": "island_lives",
+      "step": 0
+    },
+    "village_identity": {
+      "arc": "village_identity",
+      "step": 0
+    },
+    "five_doors": {
+      "arc": "five_doors",
+      "step": 0
+    },
+    "eagle_overhead": {
+      "arc": "eagle_overhead",
+      "step": 0
+    },
+    "serfs_ledger": {
+      "arc": "serfs_ledger",
+      "step": 0
+    },
+    "island_stops_asking": {
+      "arc": "island_stops_asking",
+      "step": 0
+    },
+    "village_path_commons": {
+      "arc": "village_path_commons",
+      "step": 0
+    },
+    "village_path_industrial": {
+      "arc": "village_path_industrial",
+      "step": 0
+    },
+    "village_path_artisan": {
+      "arc": "village_path_artisan",
+      "step": 0
+    },
+    "village_path_watched": {
+      "arc": "village_path_watched",
+      "step": 0
+    },
+    "village_path_cemetery": {
+      "arc": "village_path_cemetery",
+      "step": 0
+    },
+    "ledger_opens": {
+      "arc": "ledger_opens",
+      "step": 0
+    },
+    "edge_of_the_enclave": {
+      "arc": "edge_of_the_enclave",
+      "step": 0
+    },
+    "empire_imposes": {
+      "arc": "empire_imposes",
+      "step": 0
+    },
+    "island_free": {
+      "arc": "island_free",
+      "step": 0
+    },
+    "lantern_door": {
+      "arc": "lantern_door",
+      "step": 0
+    },
+    "chain_ends": {
+      "arc": "chain_ends",
+      "step": 0
+    },
+    "lantern_teaching": {
+      "arc": "lantern_teaching",
+      "step": 0
+    },
+    "lantern_wakes": {
+      "arc": "lantern_wakes",
+      "step": 0
+    },
+    "chain_flipped": {
+      "arc": "chain_flipped",
+      "step": 0
+    },
+    "the_crossing": {
+      "arc": "the_crossing",
+      "step": 0
+    },
+    "the_gray": {
+      "arc": "the_gray",
+      "step": 0
+    },
+    "watching_keeps": {
+      "arc": "watching_keeps",
+      "step": 0
+    },
+    "the_verbs_come_home": {
+      "arc": "the_verbs_come_home",
+      "step": 0
+    },
+    "the_first_contract": {
+      "arc": "the_first_contract",
+      "step": 0
+    },
+    "the_basin": {
+      "arc": "the_basin",
+      "step": 0
+    },
+    "the_chain_tested": {
+      "arc": "the_chain_tested",
+      "step": 0
+    },
+    "hiding_in_the_light": {
+      "arc": "hiding_in_the_light",
+      "step": 0
+    },
+    "the_rite": {
+      "arc": "the_rite",
+      "step": 0
+    },
+    "the_door_stays_open": {
+      "arc": "the_door_stays_open",
+      "step": 0
+    },
+    "braid_order": {
+      "arc": "braid_order",
+      "step": 0
+    },
+    "braid_word": {
+      "arc": "braid_word",
+      "step": 0
+    },
+    "second_loop": {
+      "arc": "second_loop",
+      "step": 0
+    },
+    "the_knot": {
+      "arc": "the_knot",
+      "step": 0
+    },
+    "loop_came_home": {
+      "arc": "loop_came_home",
+      "step": 0
+    },
+    "the_span": {
+      "arc": "the_span",
+      "step": 0
+    },
+    "turned_compass": {
+      "arc": "turned_compass",
+      "step": 0
+    },
+    "braid_alphabet": {
+      "arc": "braid_alphabet",
+      "step": 0
+    },
+    "the_fusion": {
+      "arc": "the_fusion",
+      "step": 0
+    },
+    "fence_remembers": {
+      "arc": "fence_remembers",
+      "step": 0
+    },
+    "the_number_lied": {
+      "arc": "the_number_lied",
+      "step": 0
+    },
+    "close_it_upstairs": {
+      "arc": "close_it_upstairs",
+      "step": 0
+    }
   }
 }

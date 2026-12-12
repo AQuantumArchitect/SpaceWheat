@@ -46,7 +46,8 @@ var terminal_pool = null
 
 ## Selection state (absorbed from QuantumInstrumentState)
 var current_biome: String = ""
-var current_plot_idx: int = 0
+## -1 = NULL: no plot focused (the boot state; `'` returns here). G or a tap picks one.
+var current_plot_idx: int = -1
 var last_plot_idx: int = -1  # persists across leave_plot_ring; read by BiomeInspectorOverlay
 var last_selected_position: Vector2i = GridSentinel.INVALID_POSITION
 var checked_plots: Array[Vector2i] = []

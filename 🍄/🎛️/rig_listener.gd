@@ -992,7 +992,9 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 		"tap":
 			# {pos: [x,y]} resolves a plot's live center. {screen: [x,y]} uses
 			# field-local coordinates. Optional touch=true exercises mouse emulation;
-			# drag_to=[x,y] sends a mouse move before release.
+			# drag_to=[x,y] sends a mouse move before release. button="left"|"right"|
+			# "middle" picks the mouse button (default left); hold_ms=N keeps the button
+			# down N real milliseconds before release (a hold is 500 ms or more).
 			var tap_screen := Vector2(-1, -1)
 			if cmd.has("screen"):
 				var ts: Array = cmd["screen"]
@@ -1031,6 +1033,13 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				# frame-separated press/release as a hold.
 				var tap_vp: Viewport = get_root()
 				var tap_shift := bool(cmd.get("shift", false))
+				var tap_button := MOUSE_BUTTON_LEFT
+				match str(cmd.get("button", "left")):
+					"right":
+						tap_button = MOUSE_BUTTON_RIGHT
+					"middle":
+						tap_button = MOUSE_BUTTON_MIDDLE
+				var tap_hold_ms := int(cmd.get("hold_ms", 0))
 				var drag_to: Array = cmd.get("drag_to", [])
 				var end := Vector2(float(drag_to[0]), float(drag_to[1])) if drag_to.size() == 2 else tap_screen
 				if bool(cmd.get("touch", false)):
@@ -1050,12 +1059,16 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 							motion.relative = end - tap_screen
 							tap_vp.push_input(motion, true)
 						var tap_ev := InputEventMouseButton.new()
-						tap_ev.button_index = MOUSE_BUTTON_LEFT
+						tap_ev.button_index = tap_button
 						tap_ev.pressed = tap_pressed
 						tap_ev.position = tap_screen if tap_pressed else end
 						tap_ev.global_position = tap_ev.position
 						tap_ev.shift_pressed = tap_shift
 						tap_vp.push_input(tap_ev, true)
+						if tap_pressed and tap_hold_ms > 0:
+							var hold_t0 := Time.get_ticks_msec()
+							while Time.get_ticks_msec() - hold_t0 < tap_hold_ms:
+								await process_frame
 				await _wait_settle_frames(int(cmd.get("settle_frames", 8)))
 				result["tapped"] = [int(tap_screen.x), int(tap_screen.y)]
 
@@ -2876,6 +2889,16 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				result["cursor_layer"] = int(qi.cursor_layer) if ("cursor_layer" in qi) else -1
 				result["current_plot_idx"] = int(inst.current_plot_idx) if inst else -999
 				result["current_biome"] = str(inst.current_biome) if inst else ""
+				# What the 3D field's selection circle is on (-1 = no circle, -2 = no 3D field).
+				result["field_sel_plot"] = -2
+				var is_stack: Array = [get_root()]
+				while not is_stack.is_empty():
+					var is_n: Node = is_stack.pop_back()
+					for is_ch in is_n.get_children():
+						is_stack.push_back(is_ch)
+					if is_n.has_method("rig_screen_pos_for_grid") and ("_sel_plot_idx" in is_n):
+						result["field_sel_plot"] = int(is_n._sel_plot_idx)
+						break
 				result["in_submenu"] = (inst and inst.has_method("is_in_submenu") and inst.is_in_submenu())
 				var cp = qi._confirm_pending if ("_confirm_pending" in qi) else {}
 				result["confirm_pending"] = not cp.is_empty()
@@ -2885,6 +2908,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 					for cpos in inst.checked_plots:
 						checks.append([int(cpos.x), int(cpos.y)])
 				result["checked_plots"] = checks
+				result["multi_select_mode"] = bool(qi.multi_select_mode) if ("multi_select_mode" in qi) else false
 
 		"quest_projection":
 			# Diagnostic: the QuestStateProjectionService's view — last observables
