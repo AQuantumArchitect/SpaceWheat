@@ -7,6 +7,8 @@ extends HBoxContainer
 ## Uses BtnBtmMidl.svg from Assets/UI/Chrome for sci-fi aesthetic
 
 const LindbladHandler = preload("res://Core/Instrumentation/Handlers/LindbladHandler.gd")
+const GlyphLine = preload("res://UI/Widgets/GlyphLine.gd")
+const VerbGlyph = preload("res://Core/Story/VerbGlyph.gd")
 
 const ACTION_KEYS = ["Q", "E", "R", "F"]
 
@@ -40,16 +42,25 @@ signal action_pressed(action_key: String, shift: bool)
 
 
 ## Chip lanes (tidy pass 2026-08-25). A QERF chip is three things side by
-## side — verb glyph, label, cost badge — and every one of them used to be
-## anchored across the WHOLE chip, so they drew on top of each other: the icon
-## covered the "[R]", and the 40px cost glyph overflowed a 24px-tall badge lane
-## and hung below the dock's own casing. One lane each, and the label takes
-## what is left between them.
+## side — verb glyph, label, glyph line — and every one of them used to be
+## anchored across the WHOLE chip, so they drew on top of each other. One lane
+## each, and the label takes what is left between them.
+## The right lane is a GlyphLine (docs/GLYPH_LANGUAGE.md §13, §14): the verb as an
+## operator `|result⟩⟨ask|`, then its cost as counts with the number above the
+## emoji. Its width is whatever the line needs, so the lane is measured, not fixed.
 const ICON_LANE_LEFT := 8.0
 const ICON_LANE_RIGHT := 36.0
 const ICON_LANE_PAD := 6.0
-const COST_LANE_WIDTH := 74.0
-const COST_GLYPH_PX := 26.0
+const GLYPH_LANE_PAD := 6.0
+## A chip is two lines: key and name on the first, the operator and its cost counts
+## (number above emoji) on the second, centred. The chip is as wide as the wider line,
+## so it never spreads wider than its name. 58px holds the 21px name line and the
+## ~34px glyph line; the row (13% of the viewport, 93px at 720p) is taller than that.
+const CHIP_HEIGHT := 58.0
+const GLYPH_BOTTOM_PAD := 3.0
+const GLYPH_FONT_PX := 15.0
+## The glyph line reads dimmer when its verb needs a plot and none is selected.
+const UNAVAILABLE_GLYPH_ALPHA := 0.45
 ## Where the label starts once a verb glyph is showing — clear of the icon lane.
 const LABEL_LANE_LEFT := ICON_LANE_RIGHT + 8.0
 
@@ -144,7 +155,7 @@ func get_snapshot() -> Dictionary:
 		if not action_buttons.has(key):
 			continue
 		var btn = action_buttons[key]
-		actions[key] = {"label": btn.label.text, "disabled": btn.disabled}
+		actions[key] = {"label": btn.label.text, "disabled": btn.disabled, "glyph": str(btn.get("glyph_text", ""))}
 	return {"current_tool": current_tool, "submenu": current_submenu, "actions": actions}
 
 
@@ -200,7 +211,7 @@ func _create_action_button(action_key: String) -> Dictionary:
 	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	container.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	container.size_flags_stretch_ratio = 1.0
-	var chip_h = 42 * scale_factor
+	var chip_h = CHIP_HEIGHT * scale_factor
 	if layout_manager and layout_manager.has_method("ensure_min_hit"):
 		chip_h = layout_manager.ensure_min_hit(chip_h)
 	container.custom_minimum_size = Vector2(0, chip_h)
@@ -239,24 +250,21 @@ func _create_action_button(action_key: String) -> Dictionary:
 	icon_rect.visible = false  # Hidden by default, shown when icon is set
 	container.add_child(icon_rect)
 
-	# Container for action costs (left side, glyph + amount)
-	var cost_container = HBoxContainer.new()
-	cost_container.name = "CostContainer"
-	cost_container.layout_mode = 1  # Anchors-based positioning
-	cost_container.size_flags_horizontal = Control.SIZE_SHRINK_END
-	cost_container.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	cost_container.custom_minimum_size = Vector2(COST_LANE_WIDTH * scale_factor, 24 * scale_factor)
-	cost_container.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	cost_container.offset_left = -(COST_LANE_WIDTH + 6.0) * scale_factor
-	cost_container.offset_right = -6 * scale_factor
-	cost_container.offset_top = ICON_LANE_PAD * scale_factor
-	cost_container.offset_bottom = -ICON_LANE_PAD * scale_factor
-	cost_container.add_theme_constant_override("separation", int(2 * scale_factor))
-	cost_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cost_container.visible = false
-	cost_container.z_index = 5
-	cost_container.z_as_relative = true
-	container.add_child(cost_container)
+	# The glyph line: the verb as an operator and its cost as counts (number above emoji).
+	var glyph_line = GlyphLine.new()
+	glyph_line.name = "ChipGlyph"
+	glyph_line.font_size_override = int(GLYPH_FONT_PX * scale_factor)
+	glyph_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glyph_line.anchor_left = 0.5
+	glyph_line.anchor_right = 0.5
+	glyph_line.anchor_top = 1.0
+	glyph_line.anchor_bottom = 1.0
+	glyph_line.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	glyph_line.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	glyph_line.visible = false
+	glyph_line.z_index = 5
+	glyph_line.z_as_relative = true
+	container.add_child(glyph_line)
 
 	# Label for button text (centered over texture)
 	var label = Label.new()
@@ -270,7 +278,7 @@ func _create_action_button(action_key: String) -> Dictionary:
 	# badge on the right — "[R] Strike" rendered as "] Strike" with the glyph
 	# sitting on the key.
 	label.offset_left = LABEL_LANE_LEFT * scale_factor
-	label.offset_right = -(COST_LANE_WIDTH + 16.0) * scale_factor
+	label.offset_right = 0.0
 	label.add_theme_font_size_override("font_size", int(15 * scale_factor))
 	label.add_theme_color_override("font_color", Color(0.94, 0.94, 0.94))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -289,7 +297,7 @@ func _create_action_button(action_key: String) -> Dictionary:
 		"chip_style": chip_style,
 		"icon": icon_rect,
 		"label": label,
-		"cost_container": cost_container,
+		"glyph": glyph_line,
 		"base_label_offset": 0,
 		"disabled": false
 	}
@@ -352,78 +360,87 @@ func _apply_button_projection(action_key: String, action_info: Dictionary) -> vo
 	btn_data.texture.modulate = _resolve_button_color(btn_data)
 	_apply_would_fire_border(btn_data)
 
-	var cost = action_info.get("cost", {})
-	var has_cost = _set_cost_display(btn_data, cost if cost is Dictionary else {})
-	_adjust_label_for_cost(btn_data, has_cost)
+	var has_glyph := _set_glyph_display(btn_data, action_info,
+			str(current_projection.get("context", "")) == "frame")
+	_adjust_label_for_cost(btn_data, has_glyph)
 
 
-func _adjust_label_for_cost(btn_data: Dictionary, has_cost: bool,
-		cost_width: int = int(COST_LANE_WIDTH + 16.0)) -> void:
+func _adjust_label_for_cost(btn_data: Dictionary, has_cost: bool) -> void:
 	var base_offset = btn_data.get("base_label_offset", 0)
 	if btn_data.has("label"):
 		btn_data.label.offset_left = base_offset
-		if has_cost:
-			btn_data.label.offset_right = -cost_width * scale_factor
-		else:
-			btn_data.label.offset_right = 0
+		btn_data.label.offset_right = 0
+		# The name takes the first line; the glyph line owns the strip under it.
+		btn_data.label.offset_bottom = -(glyph_lane_height(btn_data) + GLYPH_BOTTOM_PAD * scale_factor) if has_cost else 0
 
-func _set_cost_display(btn_data: Dictionary, cost: Dictionary) -> bool:
-	if not btn_data.has("cost_container"):
+
+func glyph_lane_height(btn_data: Dictionary) -> float:
+	var line = btn_data.get("glyph", null)
+	if line == null or not line.visible:
+		return 0.0
+	return line.get_combined_minimum_size().y
+
+
+## The width the chip's glyph line needs (0 when it shows nothing).
+func glyph_lane_width(btn_data: Dictionary) -> float:
+	var line = btn_data.get("glyph", null)
+	if line == null or not line.visible:
+		return 0.0
+	return line.get_combined_minimum_size().x
+
+
+## The glyph line of a chip: the operator and the cost, from the one cost the projection
+## carries (the number the economy charges). Only a frame chip is a verb with an
+## operator; a submenu or overlay chip shows its cost alone. Returns true when it shows.
+func _set_glyph_display(btn_data: Dictionary, action_info: Dictionary, is_frame_chip: bool) -> bool:
+	var line = btn_data.get("glyph", null)
+	if line == null:
 		return false
-
-	var container: HBoxContainer = btn_data.cost_container
-	for child in container.get_children():
-		child.queue_free()
-
-	if cost.is_empty():
-		container.visible = false
+	var cost = action_info.get("cost", {})
+	if not (cost is Dictionary):
+		cost = {}
+	var action := str(action_info.get("action", "")) if is_frame_chip else ""
+	var poles = action_info.get("poles", [])
+	var bank = action_info.get("bank", {})
+	var tokens := glyph_tokens(action, poles if poles is Array else [], cost,
+			bank if bank is Dictionary else {})
+	btn_data["glyph_text"] = _tokens_text(tokens)
+	line.modulate.a = 1.0
+	if tokens.is_empty():
+		line.visible = false
+		line.set_tokens([])
 		return false
-
-	_build_cost_entries(container, cost)
-	container.visible = true
+	line.set_tokens(tokens)
+	line.visible = true
+	line.modulate.a = UNAVAILABLE_GLYPH_ALPHA 			if (is_frame_chip and VerbGlyph.is_unavailable(action, poles if poles is Array else [])) else 1.0
+	var w := glyph_lane_width(btn_data)
+	line.offset_left = -w * 0.5
+	line.offset_right = w * 0.5
+	line.offset_bottom = -GLYPH_BOTTOM_PAD * scale_factor
+	line.offset_top = -(GLYPH_BOTTOM_PAD * scale_factor + line.get_combined_minimum_size().y)
 	return true
 
-func _build_cost_entries(container: HBoxContainer, cost: Dictionary) -> void:
-	var keys = cost.keys()
-	keys.sort()
-	if keys.has(LindbladHandler.DRAIN_GEAR_EMOJI):
-		keys.erase(LindbladHandler.DRAIN_GEAR_EMOJI)
-		keys.append(LindbladHandler.DRAIN_GEAR_EMOJI)
 
-	for emoji in keys:
-		var amount = cost[emoji]
-		if amount == 0:
-			continue
-		var entry = HBoxContainer.new()
-		entry.add_theme_constant_override("separation", int(2 * scale_factor))
-		entry.mouse_filter = Control.MOUSE_FILTER_IGNORE
+func _tokens_text(tokens: Array) -> String:
+	var out := ""
+	for t in tokens:
+		out += GlyphLine.token_text(t)
+	return out
 
-		var amount_label = Label.new()
-		# Costs are integer resources; a float payload (e.g. {🌱: 5.0} from the
-		# icon-injection submenu) must not render as "5.0" on the badge (#266).
-		# Signed: a bare "1🍼" read ambiguous (cost or reward?) — "−1🍼" is honest,
-		# what the wallet actually loses (d1-03, literalist care pass).
-		var amount_f := float(amount)
-		var amount_str := str(int(round(amount_f))) if is_equal_approx(amount_f, round(amount_f)) else String.num(amount_f, 1)
-		amount_label.text = "−%s" % amount_str
-		amount_label.add_theme_font_size_override("font_size", int(15 * scale_factor))
-		amount_label.add_theme_color_override("font_color", Color(0.95, 0.9, 0.7))
-		amount_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
-		amount_label.add_theme_constant_override("shadow_offset_x", 1)
-		amount_label.add_theme_constant_override("shadow_offset_y", 1)
-		amount_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		entry.add_child(amount_label)
 
-		var display = EmojiDisplay.new()
-		display.emoji = emoji
-		display.font_size = int(16 * scale_factor)
-		display.custom_minimum_size = Vector2(COST_GLYPH_PX * scale_factor, COST_GLYPH_PX * scale_factor)
-		display.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		display.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		display.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		entry.add_child(display)
+## The tokens of one chip: the operator (when the verb is one), two spaces, then the cost as a
+## "-" and its counts. VerbGlyph.chip_line is the string they stand for, less the "-" mark that
+## says the counts are spent (a bare count would read as a reward).
+func glyph_tokens(action: String, poles: Array, cost: Dictionary, bank: Dictionary = {}) -> Array:
+	var tokens: Array = GlyphLine.tokens_from_text(VerbGlyph.operator_text(action, poles, bank))
+	var counts := VerbGlyph.cost_text(cost, LindbladHandler.DRAIN_GEAR_EMOJI)
+	if counts != "":
+		if not tokens.is_empty():
+			tokens.append({"kind": GlyphLine.KIND_TEXT, "text": "  "})
+		tokens.append({"kind": GlyphLine.KIND_TEXT, "text": "-"})
+		tokens.append_array(GlyphLine.tokens_from_text(counts))
+	return tokens
 
-		container.add_child(entry)
 
 func _on_action_button_input(event: InputEvent, action_key: String) -> void:
 	var btn_data = action_buttons.get(action_key)

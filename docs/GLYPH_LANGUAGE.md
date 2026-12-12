@@ -418,6 +418,17 @@ No number says how likely an edge is: here an edge is *written*, not measured. N
 ρ reads a single bit flip yet; a later form can put `[n]` in front. Counts are exact tallies,
 not a reading (§14).
 
+**The action chips (Q E R F) are written this way** (`Core/Story/VerbGlyph.gd`, drawn by
+`ActionPreviewRow` with `GlyphLine`). With N and S the poles of the selected plot's register:
+strike (measure) is `|N S⟩⟨N S|` (the projector family; the outcome is Born-drawn, so both poles
+stand on both sides), gather (pop) is `|🌾×3⟩⟨🌾|` (the banked pole in, the exact bank out; `×?`
+when nothing is banked), superpose (hadamard) is `|N S⟩⟨N|` (the grammar has no superposition
+form, so the result lists both poles), spin up/down and the Lindblad verbs (spark, pump, drain) are
+the edges `|N⟩⟨S|` and `|S⟩⟨N|`. With no plot selected the poles are unknown and are written `❓`
+(an operator side cannot hold a bare `?`). Every other verb (attend, pause, inspect, the ledgers,
+time, biome lifecycle) is not an operator on the state: its chip is its icon, its name, and its
+cost. A cost is the counts after the operator, drawn with a `-` mark that says they are spent.
+
 The old grammar can not read an operator as something else: a ket must be followed by its
 populations, and a bra clause ends in `|`, not `⟩⟨…|`. `tests/test_glyph_language.py` checks
 that the old parser refuses every new form.

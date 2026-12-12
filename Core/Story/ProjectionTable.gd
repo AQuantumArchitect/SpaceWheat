@@ -79,4 +79,38 @@ const SURFACES := {
 		"gate": "lit",
 		"marks": [],
 	},
+	# The action chips (Q E R F): each verb as a bra-ket operator over the selected plot's
+	# poles, its cost as counts with the number above the emoji (Core/Story/VerbGlyph.gd,
+	# UI/Widgets/ActionPreviewRow.gd). The gate is `poles`: with no plot selected the
+	# operator is written over ❓ and reads dim.
+	"action_chips": {
+		"file": "UI/Widgets/ActionPreviewRow.gd",
+		"gate": "poles",
+		"marks": [
+			{"name": "key", "field": "",
+				"source": "the chip's fixed slot (Q, E, R or F); no data",
+				"note": "_create_action_button: the [Q] in the label"},
+			{"name": "operator poles", "field": "poles",
+				"note": "glyph_tokens: the selected plot's north and south emoji, written into the operator by VerbGlyph.operator_text"},
+			{"name": "operator verb", "field": "",
+				"source": "VerbGlyph.TABLE: the shape (projector, gather, superposition, edge) of the verb the chip's action names in ToolConfig",
+				"note": "VerbGlyph.operator_text; a non-operator verb draws no operator"},
+			{"name": "gather yield", "field": "",
+				"source": "the selected plot's terminal bank (terminal.banked_totals()): what Gather would credit",
+				"note": "UIContextController._chip_bank, written as counts on the result side"},
+			{"name": "cost counts", "field": "",
+				"source": "the cost the chip projection carries, annotated from ActionCostRuntime (ChipResolverRegistry.annotate_cost): the price the action charges",
+				"note": "VerbGlyph.cost_text; number above the emoji"},
+		],
+	},
+	# The wallet (ResourcePanel): each resource one count token, number above its emoji.
+	"wallet": {
+		"file": "UI/Widgets/ResourcePanel.gd",
+		"gate": "lit",
+		"marks": [
+			{"name": "balance count", "field": "",
+				"source": "the economy's emoji_credits balance, via resource_changed (a tally, not a reading of any register)",
+				"note": "_update_display: one GlyphLine count token per positive balance"},
+		],
+	},
 }

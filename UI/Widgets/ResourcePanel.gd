@@ -1,6 +1,8 @@
 class_name ResourcePanel
 extends HBoxContainer
 
+const GlyphLine = preload("res://UI/Widgets/GlyphLine.gd")
+
 ## ResourcePanel - Displays game resources dynamically with sci-fi styling
 ## Uses universal resource_changed signal from FarmEconomy
 ## Shows all emoji resources with their quantum unit values
@@ -10,7 +12,8 @@ extends HBoxContainer
 # Layout manager reference (for dynamic scaling)
 var layout_manager: Node  # Will be UILayoutManager instance
 
-# Dynamic resource displays: emoji -> {container, label, units, update_order}
+# Dynamic resource displays: emoji -> {container, glyph, units, update_order}.
+# Each is one GlyphLine count token (docs/GLYPH_LANGUAGE.md §14): the number above the emoji.
 var resource_displays: Dictionary = {}
 
 # Container for all resource displays
@@ -136,8 +139,6 @@ func _ensure_display_exists(emoji: String) -> void:
 	if resource_displays.has(emoji):
 		return
 
-	var scale_factor = layout_manager.scale_factor if layout_manager else 1.0
-	var icon_font_size = layout_manager.get_scaled_font_size(17) if layout_manager else 17
 	var label_font_size = layout_manager.get_scaled_font_size(14) if layout_manager else 14
 
 	# The counters live in the band BELOW the bezel the strip docks into: the
@@ -152,36 +153,26 @@ func _ensure_display_exists(emoji: String) -> void:
 	container.custom_minimum_size = Vector2(0.0, free_h)
 	container.size_flags_vertical = Control.SIZE_SHRINK_END
 
-	var value_label = Label.new()
-	value_label.text = "0"
-	value_label.add_theme_font_size_override("font_size", label_font_size)
-	value_label.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))  # Slight blue tint
-	container.add_child(value_label)
-
-	var icon = EmojiDisplay.new()
-	icon.emoji = emoji
-	icon.font_size = icon_font_size
-	# Sized from the free height the seated panel actually offers, not from the
-	# font (a font multiple is blind to the band, so glyphs whose SVG art runs to
-	# the edge of its canvas — 🌾, 🪵 — drew straight through the casing while
-	# padded ones — 👥, 🍞 — looked fine) and not from the whole band either,
-	# since the bezel owns its top.
-	var glyph_px := maxf(14.0, free_h - GLYPH_FREE_MARGIN)
-	icon.custom_minimum_size = Vector2(glyph_px, glyph_px)
-	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	container.add_child(icon)
+	# One count token: the number above its emoji, the same token a chip's cost uses.
+	var glyph = GlyphLine.new()
+	glyph.font_size_override = label_font_size
+	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	glyph.set_tokens([_count_token(emoji, 0)])
+	container.add_child(glyph)
 
 	resources_hbox.add_child(container)
 	update_counter += 1
 	resource_displays[emoji] = {
 		"container": container,
-		"label": value_label,
-		"icon": icon,
+		"glyph": glyph,
 		"units": 0,
 		"update_order": update_counter
 	}
+
+
+func _count_token(emoji: String, units: int) -> Dictionary:
+	return {"kind": GlyphLine.KIND_COUNT, "emoji": emoji, "n": str(units)}
 
 
 ## Global screen position of an emoji's counter (fly-target for the floating
@@ -213,7 +204,7 @@ func _update_display(emoji: String, units: int) -> void:
 	if not resource_displays.has(emoji):
 		return
 
-	resource_displays[emoji]["label"].text = str(units)
+	resource_displays[emoji]["glyph"].set_tokens([_count_token(emoji, units)])
 	resource_displays[emoji]["units"] = units
 	update_counter += 1
 	resource_displays[emoji]["update_order"] = update_counter
