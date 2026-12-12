@@ -70,4 +70,13 @@ const SURFACES := {
 				"note": "_update_bank_badge: up to three emoji with counts"},
 		],
 	},
+	# The menus surface (docs/GLYPH_LANGUAGE.md §12 to §16, UI/Widgets/GlyphLine.gd): a menu
+	# line is one sentence of the glyph language. Empty on purpose: later PRs register the
+	# marks of each menu here, and the same rule holds (a mark names one field of the
+	# record, and no two marks read one field on this surface).
+	"menus": {
+		"file": "UI/Widgets/GlyphPage.gd",
+		"gate": "lit",
+		"marks": [],
+	},
 }

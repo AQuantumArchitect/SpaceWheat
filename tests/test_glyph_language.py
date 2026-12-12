@@ -8,7 +8,11 @@ Three layers:
      emitted over mock biomes is parsed.
   2. An independent reference parser (written here, not shared with the module)
      reads every sentence back and checks the invariants the doc states.
-  3. A headless boot of the real game (tests/glyph_chatter_ingame_probe.gd) reads the
+  3. The block forms (docs/GLYPH_LANGUAGE.md 12 to 16): counts, corners, operators,
+     thresholds, the ledger scope. parse_form below is the second half of the
+     reference parser; the old `parse` refuses every one of those forms, so the two
+     grammars never read the same line two ways.
+  4. A headless boot of the real game (tests/glyph_chatter_ingame_probe.gd) reads the
      chatter and faction lines it produced and checks they parse and agree with
      their own events.
 """
@@ -172,6 +176,194 @@ def check_line(sentence: str) -> dict:
     return p
 
 
+# --- reference grammar, the block forms (docs sections 12 to 16) ---------------------
+#   scope3    := scope | "ledger/" Name "@" hex4
+#   form line := scope3 { "  " bclause }  |  oclause { "  " counts }  |  counts
+#   glyph     := one emoji (ZWJ sequence whole); never ⟨ ⟩ ⊗ ⌢ › ≥ ≤ × ▲ ▼ or ASCII
+#   count     := glyph "×" ( digits ["~"] | "?" )
+#   counts    := count [" " trend] { " " count [" " trend] }          trend := "▲" | "▼"
+#   item      := glyph | count                       (a side is all glyphs or all counts)
+#   operator  := "|" item { " " item } "⟩⟨" item { " " item } "|"     result left, ask right
+#   corner    := "[" num ["~"] "]" "|" glyph{1,3} "⟩"                   joint population first
+#   dark      := (glyph{1,2} "?") { " " … }                             a block: pairs joined
+#   gate      := "⟨" glyph "|" (" ≥ " | " ≤ ") "[" num ["~"] "]"        a charge's threshold
+#   now       := "now " ( "[" num ["~"] "]" | glyph "?" )               follows its gate
+#   compare   := count (" ≥ " | " ≤ ") count                            ledger scope only
+#   light     := "🚦" [ "✅" | "❌" ]                                   last, at most once
+GL = r"[^\x00-\x7f⟨⟩⊗⌢›≥≤×▲▼](?:[\ufe0f\ufe0e\u20e3\U0001F3FB-\U0001F3FF])*(?:\u200d[^\x00-\x7f][\ufe0f\ufe0e]*)*"
+CNT = rf"(?:{GL})×(?:[0-9]+~?|\?)"
+TREND = r"[▲▼]"
+COUNTS_RE = re.compile(rf"^{CNT}(?: {TREND})?(?: {CNT}(?: {TREND})?)*$")
+COUNT_RE = re.compile(rf"^({GL})×([0-9]+~?|\?)$")
+ITEMS_GLYPH = rf"(?:{GL})(?: (?:{GL}))*"
+ITEMS_COUNT = rf"{CNT}(?: {CNT})*"
+OPERATOR_RE = re.compile(rf"^\|({ITEMS_GLYPH}|{ITEMS_COUNT})⟩⟨({ITEMS_GLYPH}|{ITEMS_COUNT})\|$")
+CORNER_RE = re.compile(rf"^\[({NUM})(~?)\]\|((?:{GL}){{1,3}})⟩$")
+DARKTOK_RE = re.compile(rf"^((?:{GL}){{1,2}})\?$")
+GATE_RE = re.compile(rf"^⟨({GL})\| ([≥≤]) \[({NUM})(~?)\]$")
+NOW_RE = re.compile(rf"^now (?:\[({NUM})(~?)\]|({GL})\?)$")
+COMPARE_RE = re.compile(rf"^({CNT}) ([≥≤]) ({CNT})$")
+LIGHT_RE = re.compile(r"^🚦(✅|❌)?$")
+SCOPE3_RE = re.compile(r"^(spacewheat|faction|ledger)/([^@]+)@([0-9a-f]{4})$")
+GLYPH_ONE = re.compile(GL)
+
+
+def glyphs_of(s: str) -> list:
+    """Split a run of glyphs into glyphs (ZWJ sequences whole)."""
+    out, pos = [], 0
+    while pos < len(s):
+        m = GLYPH_ONE.match(s, pos)
+        if not m:
+            raise ValueError(f"not a glyph run: {s!r}")
+        out.append(m.group(0))
+        pos = m.end()
+    return out
+
+
+def _items(text: str):
+    toks = text.split(" ")
+    counted = ["×" in t for t in toks]
+    if any(counted) and not all(counted):
+        raise ValueError("an operator side is all glyphs or all counts")
+    return toks
+
+
+def parse_clause(c: str) -> tuple:
+    """One clause of a block-form line. Returns a tagged tuple; render_clause inverts it."""
+    if NOT_CANONICAL.search(c):
+        raise ValueError("non-canonical glyph (variation selector or skin tone)")
+    m = OPERATOR_RE.match(c)
+    if m:
+        return ("operator", _items(m.group(1)), _items(m.group(2)))
+    m = CORNER_RE.match(c)
+    if m:
+        poles = glyphs_of(m.group(3))
+        return ("corner", m.group(1), bool(m.group(2)), poles)
+    m = GATE_RE.match(c)
+    if m:
+        return ("gate", m.group(1), m.group(2), m.group(3), bool(m.group(4)))
+    m = NOW_RE.match(c)
+    if m:
+        if m.group(3):
+            return ("now_dark", m.group(3))
+        return ("now", m.group(1), bool(m.group(2)))
+    m = COMPARE_RE.match(c)
+    if m:
+        return ("compare", m.group(1), m.group(2), m.group(3))
+    if LIGHT_RE.match(c):
+        return ("light", c)
+    if COUNTS_RE.match(c):
+        return ("counts", c)
+    toks = c.split(" ")
+    if all(DARKTOK_RE.match(t) for t in toks):
+        return ("darks", [DARKTOK_RE.match(t).group(1) for t in toks])
+    raise ValueError(f"not a block clause: {c!r}")
+
+
+def render_clause(t: tuple) -> str:
+    tag = t[0]
+    if tag == "operator":
+        return "|" + " ".join(t[1]) + "⟩⟨" + " ".join(t[2]) + "|"
+    if tag == "corner":
+        return f"[{t[1]}{'~' if t[2] else ''}]|" + "".join(t[3]) + "⟩"
+    if tag == "gate":
+        return f"⟨{t[1]}| {t[2]} [{t[3]}{'~' if t[4] else ''}]"
+    if tag == "now":
+        return f"now [{t[1]}{'~' if t[2] else ''}]"
+    if tag == "now_dark":
+        return f"now {t[1]}?"
+    if tag == "compare":
+        return f"{t[1]} {t[2]} {t[3]}"
+    if tag in ("light", "counts"):
+        return t[1]
+    if tag == "darks":
+        return " ".join(d + "?" for d in t[1])
+    raise ValueError(tag)
+
+
+def count_value(c: str):
+    """(glyph, n or None, forecast) of one count; None is dark."""
+    m = COUNT_RE.match(c)
+    if not m:
+        raise ValueError(f"not a count: {c!r}")
+    n = m.group(2)
+    if n == "?":
+        return m.group(1), None, False
+    return m.group(1), int(n.rstrip("~")), n.endswith("~")
+
+
+def parse_form(sentence: str) -> dict:
+    """Parse one line of the block forms. Raises ValueError on anything off-grammar."""
+    clauses = sentence.split("  ")
+    scope = ""
+    if SCOPE3_RE.match(clauses[0]):
+        scope, clauses = clauses[0], clauses[1:]
+    if not clauses:
+        raise ValueError("a scope with nothing said")
+    parsed = [parse_clause(c) for c in clauses]
+    kind = SCOPE3_RE.match(scope).group(1) if scope else ""
+    tags = [p[0] for p in parsed]
+    if kind == "ledger":
+        if not set(tags) <= {"compare", "counts", "light"}:
+            raise ValueError("a ledger scope holds counts, not readings")
+    else:
+        if "compare" in tags:
+            raise ValueError("a comparison of counts is ledger business")
+        # a counts clause is a verb's cost: it follows an operator, directly
+        for i, t in enumerate(tags):
+            if t == "counts" and (i == 0 or tags[i - 1] != "operator") and not (not scope and i == 0):
+                raise ValueError("counts follow an operator (a cost) or stand in the ledger")
+    if not scope and not set(tags) <= {"operator", "counts"}:
+        raise ValueError("outside any scope the language is undefined: only deals and costs, no readings")
+    # corners: one block, so one length, none repeated
+    corners = [p for p in parsed if p[0] == "corner"]
+    if corners:
+        if len({len(p[3]) for p in corners}) != 1 or len({tuple(p[3]) for p in corners}) != len(corners):
+            raise ValueError("corners of one block share a length and are distinct")
+        if len(corners) > 8:
+            raise ValueError("a cube has eight corners")
+    # a gate is followed by its reading; a reading belongs to a gate; a light closes the line
+    for i, t in enumerate(tags):
+        if t == "gate" and (i + 1 >= len(tags) or tags[i + 1] not in ("now", "now_dark")):
+            raise ValueError("a threshold needs its reading")
+        if t in ("now", "now_dark") and (i == 0 or tags[i - 1] != "gate"):
+            raise ValueError("a reading with no threshold")
+        if t == "light" and i != len(tags) - 1:
+            raise ValueError("the light closes the line")
+    for p in parsed:
+        if p[0] == "compare":
+            count_value(p[1])
+            count_value(p[3])
+    return {"scope": scope, "clauses": parsed}
+
+
+def render_form(p: dict) -> str:
+    out = ([p["scope"]] if p["scope"] else []) + [render_clause(t) for t in p["clauses"]]
+    return "  ".join(out)
+
+
+def check_form(sentence: str) -> dict:
+    p = parse_form(sentence)
+    assert render_form(p) == sentence, "round trip changed the line"
+    return p
+
+
+def classify(sentence: str) -> str:
+    """Which grammar reads this line: 'line' (the six forms), 'between', or 'form' (the block)."""
+    try:
+        check_line(sentence)
+        return "line"
+    except ValueError:
+        pass
+    try:
+        parse_between(sentence)
+        return "between"
+    except ValueError:
+        pass
+    check_form(sentence)
+    return "form"
+
+
 def scope_tag(pairs_text: str) -> str:
     return hashlib.sha256(pairs_text.encode("utf-8")).hexdigest()[:4]
 
@@ -301,6 +493,136 @@ def test_reference_parser_refuses_off_grammar_lines():
     ]:
         with pytest.raises(ValueError):
             parse_between(s)
+
+
+# --- 1b. the block forms ---------------------------------------------------------------
+BLOCK_FORMS = {
+    "count": "🍓×3",
+    "count_forecast": "🍓×3~",
+    "count_dark": "🍓×?",
+    "counts": "🌾×3 🧺×1",
+    "corner3": "|🌾🐺☀⟩",
+    "corner2": "|🌾🐺⟩",
+    "corner1": "|🌾⟩",
+    "corner4": "",
+    "corner_pop": "[.41]|🌾🐺☀⟩",
+    "corner_pop_forecast": "[.41~]|🌾🐺☀⟩",
+    "edge": "|🍞⟩⟨🌾|",
+    "deal": "|🍞×4⟩⟨🌾×3 🧺×1|",
+    "verb": "|👥⟩⟨👥|  👥×1",
+    "threshold": "⟨💨| ≥ [.12]  now [.08]",
+    "threshold_forecast": "⟨⚙| ≥ [.4~]  now [.1~]",
+    "threshold_dark": "⟨📯| ≤ [.25]  now 📯?",
+    "threshold_ascii": "⟨💨| ≥ [.12]  now [.08]",
+    "threshold_bad_op": "",
+    "light_none": "🚦",
+    "light_green": "🚦✅",
+    "light_red": "🚦❌",
+    "compare": "🍓×3 ≥ 🍓×8",
+    "ledger_scope": "ledger/StarterForest@" + scope_tag("🍓"),
+    "ledger_line": "ledger/StarterForest@" + scope_tag("🍓") + "  🍓×3 ≥ 🍓×8  🚦",
+}
+
+
+@pytest.fixture(scope="module")
+def forms():
+    result = _godot(SMOKE)
+    assert result.returncode == 0, (result.stdout + result.stderr)[-2000:]
+    return {r["name"]: r["out"] for r in _rows(result.stdout, "GLYPH_FORM")}
+
+
+def test_every_block_form_is_written_verbatim(forms):
+    assert forms == BLOCK_FORMS
+
+
+def test_the_ledger_tag_hashes_its_declared_fields(forms):
+    assert forms["ledger_scope"].endswith("@" + scope_tag("🍓"))
+    assert scope_tag("🍓,🌾") != scope_tag("🍓")        # a field added changes the tag
+
+
+def test_block_forms_parse_and_round_trip(forms):
+    one_per_clause = [
+        "spacewheat/Village@4ed9  [.41]|🌾🐺☀⟩  [.2]|🌾🐺🌙⟩  [.1]|🌾🦌☀⟩",
+        "spacewheat/Village@4ed9  [.41~]|🌾🐺⟩  [.59~]|🌾🦌⟩",
+        "spacewheat/Village@4ed9  [.76]|🌾⟩  [.24]|🍄⟩",
+        "spacewheat/Village@4ed9  🌾🍄? 🐺🦌?",
+        "spacewheat/Village@4ed9  🌾🍄?",
+        "spacewheat/Village@4ed9  |🍞⟩⟨🌾|",
+        "spacewheat/Village@4ed9  " + forms["verb"],
+        "spacewheat/Village@4ed9  " + forms["threshold"] + "  " + forms["light_red"],
+        "spacewheat/Village@4ed9  " + forms["threshold_forecast"] + "  " + forms["light_none"],
+        "spacewheat/Village@4ed9  " + forms["threshold_dark"] + "  " + forms["light_none"],
+        "spacewheat/Village@4ed9  " + forms["threshold"] + "  " + forms["light_green"],
+        forms["ledger_line"],
+        "ledger/Forest@0000  🍓×3~ ≥ 🍓×8  🚦❌",
+        "ledger/Forest@0000  🍓×? ≥ 🍓×8  🚦",
+        "ledger/Forest@0000  🌾×3 ▲ 🍞×4 ▼",
+        forms["edge"],
+        "|🍞×4⟩⟨🌾|",                         # a bare glyph on the other side is one of it
+        forms["deal"],
+        forms["verb"],
+        forms["counts"],
+        "|🧑‍🌾×2⟩⟨🌾×1|",                     # a ZWJ glyph stays whole
+    ]
+    for line in one_per_clause:
+        check_form(line)
+    p = check_form("spacewheat/Village@4ed9  [.41]|🌾🐺☀⟩")
+    assert p["clauses"][0] == ("corner", ".41", False, ["🌾", "🐺", "☀"])
+    deal = parse_clause(forms["deal"])
+    assert deal == ("operator", ["🍞×4"], ["🌾×3", "🧺×1"])
+    assert count_value("🍓×3~") == ("🍓", 3, True) and count_value("🍓×?") == ("🍓", None, False)
+    assert glyphs_of("🧑‍🌾🐺") == ["🧑‍🌾", "🐺"]
+
+
+def test_the_old_grammar_refuses_every_block_form_and_the_new_refuses_the_old():
+    block_lines = [
+        "spacewheat/Village@4ed9  [.41]|🌾🐺☀⟩",
+        "spacewheat/Village@4ed9  |🍞⟩⟨🌾|",
+        "spacewheat/Village@4ed9  ⟨💨| ≥ [.12]  now [.08]",
+        "ledger/Forest@0000  🍓×3 ≥ 🍓×8",
+        "spacewheat/Village@4ed9  🍓×3",
+    ]
+    for s in block_lines:
+        with pytest.raises(ValueError):
+            parse(s)
+    for s in [GOLDEN["village"], GOLDEN["partly_dark"], GOLDEN["faction"]]:
+        assert classify(s) == "line"
+        with pytest.raises(ValueError):       # a ket with its populations is not a block clause
+            parse_form(s)
+    for s in [GOLDEN["no_scope"], GOLDEN["faction_all_dark"]]:
+        assert classify(s) == "line"          # dark-only lines belong to the old grammar first
+    assert classify(GOLDEN["between"]) == "between"
+    assert classify("spacewheat/Village@4ed9  [.41]|🌾🐺☀⟩") == "form"
+
+
+def test_the_reference_parser_refuses_off_grammar_block_lines():
+    bad = [
+        "spacewheat/Village@4ed9  [.41]|🌾🐺☀💧⟩",                  # four poles: not a block
+        "spacewheat/Village@4ed9  [.41]|🌾🐺⟩  [.2]|🌾🐺☀⟩",        # corners of two lengths
+        "spacewheat/Village@4ed9  [.41]|🌾🐺⟩  [.2]|🌾🐺⟩",         # a corner twice
+        "spacewheat/Village@4ed9  [0.41]|🌾🐺⟩",                    # leading zero
+        "spacewheat/Village@4ed9  [.40]|🌾🐺⟩",                     # trailing zero
+        "spacewheat/Village@4ed9  |🍞×4 🐑⟩⟨🌾|",                    # a side is all glyphs or all counts
+        "spacewheat/Village@4ed9  |🍞⟩⟨|",                          # an empty side
+        "spacewheat/Village@4ed9  ⟨💨| ≥ [.12]",                    # a threshold needs its reading
+        "spacewheat/Village@4ed9  now [.08]",                       # a reading needs a threshold
+        "spacewheat/Village@4ed9  ⟨💨| >= [.12]  now [.08]",        # the symbol is ≥
+        "spacewheat/Village@4ed9  ⟨💨| ≥ [.12]  now [.08]  🚦  🍓×1", # nothing after the light
+        "spacewheat/Village@4ed9  🍓×3 ≥ 🍓×8",                     # counts compare in the ledger only
+        "ledger/Forest@0000  [.41]|🌾🐺⟩",                          # the ledger holds no readings
+        "ledger/Forest@0000  |🍞⟩⟨🌾|",                             # nor operators
+        "ledger/Forest  🍓×3 ≥ 🍓×8",                               # scope without a tag
+        "🍓×3 ≥ 🍓×8",                                              # no scope, no ledger
+        "[.41]|🌾🐺☀⟩",                                             # a reading with no scope: undefined
+        "spacewheat/Village@4ed9  🍓×-3",                           # counts are whole numbers
+        "spacewheat/Village@4ed9  🍓×3.5",
+        "spacewheat/Village@4ed9  🍓×",
+        "spacewheat/Village@4ed9  |🍞️⟩⟨🌾|",                        # variation selector
+        "spacewheat/Village@4ed9  |🍞⟩⟨🌾|  🍓×1  🍓×1",           # counts only as a cost
+    ]
+    for s in bad:
+        with pytest.raises(ValueError):
+            parse_form(s)
 
 
 # --- 2. the wiring --------------------------------------------------------------
