@@ -128,7 +128,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			# leg L4a walled reading 9% as "1-2 of 15" when it held 12).
 			var sig_have := int(qm.signature_size_now()) if (qm and qm.has_method("signature_size_now")) else -1
 			var sig_str := ("%d/%d" % [sig_have, itgt]) if sig_have >= 0 else str(itgt)
-			return "know %s icons — sign teachings on the Arc (X→Y), claim them on Charge (X→U); Icon hat (5) R incorporates" % sig_str
+			return "know %s icons — sign teachings on the Arc (X→Y) and claim them there; Icon hat (5) R incorporates" % sig_str
 		"berry_consumed_count_gte":
 			# Nine fleet testers stalled on "berries[X] ≥ 3" — the gloss must teach
 			# the loop, not just name the count. Live N/M: the ladder is cumulative,

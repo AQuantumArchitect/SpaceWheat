@@ -44,7 +44,7 @@ def test_rows_chips_and_arc_register_specific_targets():
     assert board.count("ObjectiveTargets.row_id(") >= 2   # offer rows + commitment rows
     assert "ObjectiveTargets.register(key, cell)" in board  # R accept/deliver, F flatten chips
     ctl = src("UI/Overlays/ControlsOverlay.gd")
-    assert ctl.count("ObjectiveTargets.row_id(") >= 2     # arc + charge rows
+    assert ctl.count("ObjectiveTargets.row_id(") >= 1     # the Arc page rows (charges are rows of it)
     assert "ObjectiveTargets.row_id(row)" in src("UI/Core/UIProgression.gd")
 
 

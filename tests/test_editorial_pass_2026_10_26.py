@@ -51,7 +51,7 @@ def test_designer_notes_are_not_player_text():
     assert "math_note" not in board
     # The Arc inspect too (overnight wave 4: a lost-lamb read the Spiral Breaks
     # gate formula, code paths and all, in the Arc's inspect panel).
-    arc = src("UI/Overlays/ControlsOverlay.gd").split("func _arc_inspect_physics(")[1].split("\nfunc ")[0]
+    arc = src("UI/Overlays/ControlsOverlay.gd").split("func _arc_inspect_text(")[1].split("\nfunc ")[0]
     assert 'get("math_note"' not in arc
 
 

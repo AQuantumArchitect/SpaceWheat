@@ -126,7 +126,7 @@ def main():
         # (order-independent; once index 0 is a flag-timeline row, R no-ops). ---
         print("\n=== ACCEPT (C → I arc tab → G,R × N, re-selecting index 0) ===")
         press(vk)  # ensure Village is current_biome
-        press("C"); press("I", 4)
+        press("X"); press("Y", 4)
         for _ in range(4):
             press("G", 3)      # always re-select index 0
             press("R", 4)      # _accept_selected_arc
@@ -141,7 +141,7 @@ def main():
 
         # --- CLAIM: COMMITMENTS tab (U). Same re-select-index-0 loop. ---
         print("\n=== CLAIM (C → U commitments → G,R × N, re-selecting index 0) ===")
-        press("C"); press("U", 4)
+        press("X"); press("Y", 4)
         for _ in range(4):
             press("G", 3)
             press("R", 4)

@@ -68,8 +68,8 @@ func _announce_live_beat() -> void:
 		_push("📜 [b]%s[/b]\na new door on the %s" % [title, SurfaceRooms.NAME_ARC], 3, "📜", "quest",
 				"X" + SurfaceRooms.KEY_OFFERS, "arc")
 	else:
-		_push("📜 [b]%s[/b]\nsigned — it's on %s" % [title, SurfaceRooms.NAME_CHARGE], 2, "📜", "quest",
-				"X" + SurfaceRooms.KEY_HELD, "charge")
+		_push("📜 [b]%s[/b]\nsigned — it's on %s" % [title, SurfaceRooms.NAME_ARC], 2, "📜", "quest",
+				"X" + SurfaceRooms.KEY_OFFERS, "arc")
 
 
 func _on_farm_ready(farm: Node, _state) -> void:

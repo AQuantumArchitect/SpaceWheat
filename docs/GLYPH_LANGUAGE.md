@@ -464,6 +464,43 @@ ledger/StarterForest@6fc8  🍓×? ≥ 🍓×8  🚦        nobody has counted y
 Sharing a glyph is still not a mapping (§1): `🍓` in a ledger is a count of berries, not
 a pole of any qubit. The scope tag is what says so.
 
+### Pinned ledger forms (the Arc page and the Self tab)
+
+`Core/Story/ChargeGlyph.gd` writes a charge's predicates, `ArcPage` a page of them. The forms
+it uses are these, and no others; `tests/test_arc_page.py` feeds the examples below through the
+reference parser.
+
+**What is counted.** Whole-number tallies only, under a `ledger/` scope, as `glyph×have ≥ glyph×need`.
+The glyph is a §7 verb where §7 has one, so the line says what was done: `❗` strikes, `❔` attends,
+`📌` gathers (a kept delivery is a commit), `✨` icons (the signature), `→` reaps, `∇` fusions, `➰`
+loops, `➿` braids (two loops linked, or a linking that holds); `🍓` is berries. A gate §7 has no
+verb for is written under its own name, counting `📌`.
+
+```
+ledger/gates@072b  ❗×1 ≥ ❗×1  🚦✅
+ledger/gate hadamard@0a8c  📌×0 ≥ 📌×1  🚦❌
+ledger/StarterForest linked@e05e  ➿×2 ≥ ➿×2  🚦✅
+```
+
+**No glyph form.** A reading with no pinned form is NOT forced into a glyph and is shown as its
+prose gloss: a scalar in hundredths (coherence, purity, mutual information, the H gap, a standing),
+an angle (Berry phase), an order (`gate_order`), a tally with no verb (atoms, diversity), and the
+receipts (`spinor_read`, `wilson_survived_flip`, `winding_changed_uncut`), `active_biome_is`,
+`story_flag_any`. A charge whose every predicate is prose is a row `ledger/<title>@tag  🚦`: the
+scope names it, the light is bare until it is ready.
+
+**A faction's standing** (Self tab, `ChargeGlyph.standing_line`): its six channels as counts in
+hundredths (the resolution of §6), `🤝` trust, `🗝` access, `👑` legitimacy, `👁` attention, `🪢`
+entanglement, `🧾` debt, then the signature progress `✨×known ≤ ✨×total`. No light: nothing is asked.
+This is a pinned addition, not a §7 verb: a standing is shown, never compared.
+
+```
+ledger/Millwright's Union@c43f  🤝×40  🗝×2  👑×0  👁×10  🪢×0  🧾×10  ✨×3 ≤ ✨×5
+```
+
+**Doors ahead.** An arc that is not on offer yet is dark: its charges are written with no
+measurement (`×?`, `now …?`), the light bare, nothing to accept.
+
 ## 16. The threshold: a charge
 
 A charge is **a bra with a threshold and a live reading**, lit by verify (🚦):

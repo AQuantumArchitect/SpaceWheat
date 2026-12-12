@@ -344,8 +344,9 @@ built, so the board printed "[X] then Arc [Y]" while Y opened Story.
   where the player is from the live UI; `path(target)` is a breadth-first walk
   from there. Guide.gd builds every menu path from it. Nothing spells a menu
   path by hand.
-- **X shares C's grammar**: T Self, Y Arc (doors you haven't signed), U Charge
-  (beats you have signed — claimed there with R), I Guide, O Story.
+- **X shares C's grammar**: T Self, Y Arc (doors you haven't signed, and
+  the beats you have signed — claimed there with R; the separate Charge tab
+  on U was folded into Arc on 2026-12-12), I Guide, O Story.
   Commitments on C now hold market contracts only.
 - **Toasts name places, not keys.** The offer, live-beat and flag toasts say
   what happened and where it lives ("a new door on the Arc", "signed — it's on
