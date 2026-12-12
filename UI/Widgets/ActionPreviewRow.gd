@@ -52,6 +52,12 @@ const ICON_LANE_LEFT := 8.0
 const ICON_LANE_RIGHT := 36.0
 const ICON_LANE_PAD := 6.0
 const GLYPH_LANE_PAD := 6.0
+## A chip is two lines: key and name on the first, the operator and its cost counts
+## (number above emoji) on the second, centred. The chip is as wide as the wider line,
+## so it never spreads wider than its name. 58px holds the 21px name line and the
+## ~34px glyph line; the row (13% of the viewport, 93px at 720p) is taller than that.
+const CHIP_HEIGHT := 58.0
+const GLYPH_BOTTOM_PAD := 3.0
 const GLYPH_FONT_PX := 15.0
 ## The glyph line reads dimmer when its verb needs a plot and none is selected.
 const UNAVAILABLE_GLYPH_ALPHA := 0.45
@@ -205,7 +211,7 @@ func _create_action_button(action_key: String) -> Dictionary:
 	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	container.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	container.size_flags_stretch_ratio = 1.0
-	var chip_h = 42 * scale_factor
+	var chip_h = CHIP_HEIGHT * scale_factor
 	if layout_manager and layout_manager.has_method("ensure_min_hit"):
 		chip_h = layout_manager.ensure_min_hit(chip_h)
 	container.custom_minimum_size = Vector2(0, chip_h)
@@ -249,12 +255,12 @@ func _create_action_button(action_key: String) -> Dictionary:
 	glyph_line.name = "ChipGlyph"
 	glyph_line.font_size_override = int(GLYPH_FONT_PX * scale_factor)
 	glyph_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glyph_line.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	glyph_line.offset_right = -GLYPH_LANE_PAD * scale_factor
-	glyph_line.offset_left = -GLYPH_LANE_PAD * scale_factor
-	glyph_line.offset_top = 2.0 * scale_factor
-	glyph_line.offset_bottom = -2.0 * scale_factor
-	glyph_line.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	glyph_line.anchor_left = 0.5
+	glyph_line.anchor_right = 0.5
+	glyph_line.anchor_top = 1.0
+	glyph_line.anchor_bottom = 1.0
+	glyph_line.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	glyph_line.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	glyph_line.visible = false
 	glyph_line.z_index = 5
 	glyph_line.z_as_relative = true
@@ -363,10 +369,16 @@ func _adjust_label_for_cost(btn_data: Dictionary, has_cost: bool) -> void:
 	var base_offset = btn_data.get("base_label_offset", 0)
 	if btn_data.has("label"):
 		btn_data.label.offset_left = base_offset
-		if has_cost:
-			btn_data.label.offset_right = -(glyph_lane_width(btn_data) + GLYPH_LANE_PAD * scale_factor * 2.0)
-		else:
-			btn_data.label.offset_right = 0
+		btn_data.label.offset_right = 0
+		# The name takes the first line; the glyph line owns the strip under it.
+		btn_data.label.offset_bottom = -(glyph_lane_height(btn_data) + GLYPH_BOTTOM_PAD * scale_factor) if has_cost else 0
+
+
+func glyph_lane_height(btn_data: Dictionary) -> float:
+	var line = btn_data.get("glyph", null)
+	if line == null or not line.visible:
+		return 0.0
+	return line.get_combined_minimum_size().y
 
 
 ## The width the chip's glyph line needs (0 when it shows nothing).
@@ -402,7 +414,10 @@ func _set_glyph_display(btn_data: Dictionary, action_info: Dictionary, is_frame_
 	line.visible = true
 	line.modulate.a = UNAVAILABLE_GLYPH_ALPHA 			if (is_frame_chip and VerbGlyph.is_unavailable(action, poles if poles is Array else [])) else 1.0
 	var w := glyph_lane_width(btn_data)
-	line.offset_left = -(w + GLYPH_LANE_PAD * scale_factor)
+	line.offset_left = -w * 0.5
+	line.offset_right = w * 0.5
+	line.offset_bottom = -GLYPH_BOTTOM_PAD * scale_factor
+	line.offset_top = -(GLYPH_BOTTOM_PAD * scale_factor + line.get_combined_minimum_size().y)
 	return true
 
 

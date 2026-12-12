@@ -70,6 +70,7 @@ def probe(tmp_path_factory):
         "dynamic": {d["verb"]: d for d in _rows(out, "VERB_CHIP_DYNAMIC")[0]},
         "wallet": _rows(out, "VERB_CHIP_WALLET")[0],
         "font": _rows(out, "VERB_CHIP_FONT")[0],
+        "geom": _rows(out, "VERB_CHIP_GEOM")[0],
     }
 
 
@@ -219,25 +220,61 @@ def test_null_focus_shows_the_plot_verbs_unavailable(probe):
     assert seen == plot_verbs
 
 
-def test_chip_widths_against_todays_chip(probe, capsys):
-    """Prints each operator chip's minimum width (the glyph lane the chip must give up) against
-    today's chip. The glyph lane replaces the old 74px cost lane."""
-    rows = {}
+def _needed_width(c):
+    """The width a two-line chip needs: the wider of its name line and its glyph line."""
+    name = c["label_text_w"] + c["label_lane_left"] + 8.0
+    glyph = c["glyph_w"] + 12.0 if c["glyph_w"] else 0.0
+    return max(name, glyph)
+
+
+def test_no_chip_is_ellipsized_at_1280x720_in_any_hat_or_mode(probe):
+    assert probe["geom"]["viewport"] == [1280, 720]
     for c in probe["chips"]:
-        if c["state"] != "plot":
-            continue
-        sc = c["scale"]   # the headless viewport scales the UI; report at scale 1
-        new = 44.0 + (c["label_w"] + (c["glyph_w"] + 16.0 * sc if c["glyph_w"] else 0.0)) / sc
-        old = 44.0 + c["label_w"] / sc + (OLD_COST_LANE if c["cost"] else 0.0)
-        key = (c["action"] or c["label"], c["frame"])
-        rows[key] = (new, old, c["glyph_w"] / sc, c["glyph"])
+        assert c["label_text_w"] <= c["label_box_w"] + 0.5, (c["frame"], c["mode"], c["label"], c["label_text_w"], c["label_box_w"])
+        assert c["glyph_w"] <= c["chip_w"], c
+
+
+def test_the_four_chips_fit_the_row_in_every_hat_and_mode(probe, capsys):
+    """Summed minimum width of Q E R F against the width the row really has at 1280x720."""
+    geom = probe["geom"]
+    row_w = geom["rects"]["row"][2] - 3 * 6.0     # the row's own width less its three separations
+    table = {}
+    for c in probe["chips"]:
+        if c["state"] == "plot":
+            table.setdefault((c["frame"], c["mode"]), {})[c["key"]] = _needed_width(c)
     with capsys.disabled():
-        print("\nCHIP WIDTHS (min px: new, today; glyph lane):")
-        for (action, frame), (new, old, gw, g) in sorted(rows.items(), key=lambda kv: -kv[1][0])[:14]:
-            print(f"  {frame:9} {action:24} new {new:6.0f}  today {old:6.0f}  glyph {gw:5.0f}  {g}")
-        widest = max(rows.values(), key=lambda v: v[0])
-        print(f"  widest new {widest[0]:.0f} vs today's widest {max(v[1] for v in rows.values()):.0f}")
-    assert max(v[2] for v in rows.values()) < 200.0
+        print(f"ROW WIDTHS at 1280x720 (row {geom['rects']['row'][2]:.0f}px, {row_w:.0f}px for chips; chip {geom['chips'][0][2]:.0f}px each):")
+        for (frame, mode), keys in table.items():
+            total = sum(keys.values())
+            print(f"  {frame:9} {mode:8} sum {total:5.0f}  widest {max(keys.values()):4.0f}  of {row_w:.0f}")
+    for (frame, mode), keys in table.items():
+        assert sum(keys.values()) <= row_w, (frame, mode, keys)
+        assert max(keys.values()) <= geom["chips"][0][2], (frame, mode, keys)
+        assert max(keys.values()) <= 245.0, (frame, mode, keys)   # about today's widest chip, 238
+
+
+def test_the_taller_chips_overlap_nothing_at_1280x720(probe):
+    g = probe["geom"]
+    row = g["rects"]["row"]
+    assert row[1] + row[3] <= g["viewport"][1]
+    for x, y, w, h in g["chips"]:
+        assert y >= row[1] and y + h <= row[1] + row[3] + 0.5
+        assert x >= row[0] and x + w <= row[0] + row[2] + 0.5
+        assert y >= g["drawn_bottom"]["tools"], "a chip rides up into the hat row above it"
+    assert g["row_h"] == 72.0, "the row keeps its height; the chips grew inside it"
+
+
+def test_wallet_tokens_fit_the_strip_at_1280x720(probe, capsys):
+    g = probe["geom"]
+    w = probe["wallet"]
+    strip = g["rects"]["wallet"]
+    free = w["entries"][0]["free_h"]
+    with capsys.disabled():
+        print(f"WALLET at 1280x720: token {g['wallet_min_h']:.0f}px tall in a {free:.0f}px free strip (panel {strip[3]:.0f}px)")
+    assert g["wallet_min_h"] <= free
+    for x, y, bw, bh in g["wallet_boxes"]:
+        assert y >= strip[3] - free - 0.5 and y + bh <= strip[1] + strip[3] + 0.5
+        assert x + bw <= strip[0] + strip[2]
 
 
 def test_wallet_draws_each_resource_as_a_count_token(probe):
@@ -249,15 +286,6 @@ def test_wallet_draws_each_resource_as_a_count_token(probe):
         assert re.match(r"^.+×[0-9]+$", e["text"])
         check_form(e["text"])
     assert w["snapshot"] == {e["emoji"]: e["units"] for e in w["entries"] if e["units"] > 0}
-
-
-def test_wallet_token_fits_the_strip(probe, capsys):
-    w = probe["wallet"]
-    tallest = max(e["min"][1] for e in w["entries"])
-    free = w["entries"][0]["free_h"]
-    with capsys.disabled():
-        print(f"\nWALLET: token {tallest:.0f}px tall in a {free:.0f}px free strip (band {w['band']:.0f})")
-    assert tallest <= free
 
 
 # --- the source -------------------------------------------------------------------

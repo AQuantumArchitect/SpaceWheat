@@ -324,9 +324,19 @@ func _build_cells() -> void:
 	for t in tokens:
 		if str(t.get("kind", "")) == KIND_COUNT:
 			has_count = true
+	# A line of nothing but counts (a wallet token) draws no text on its row, and its numbers sit
+	# above their emoji: the band needs only the number's ascent and the row only the emoji, so
+	# the token takes no line-height leading it never draws into.
+	var counts_only := has_count and not tokens.is_empty()
+	for t in tokens:
+		if str(t.get("kind", "")) != KIND_COUNT:
+			counts_only = false
 	_band = float(font.get_height(small)) if has_count else 0.0
 	var text_h := float(font.get_height(fs))
 	_row_h = maxf(text_h, _emoji_px() + 2.0)
+	if counts_only:
+		_band = float(font.get_ascent(small))
+		_row_h = _emoji_px()
 	for ti in range(tokens.size()):
 		var t: Dictionary = tokens[ti]
 		var kind := str(t.get("kind", KIND_TEXT))
@@ -373,7 +383,7 @@ func _build_cells() -> void:
 				_cells.append({"token": ti, "draw": "arrow", "dir": str(t.get("dir", "up")), "x": x, "w": w})
 				x += w
 		_spans.append([x0, x])
-	_content_size = Vector2(x + pad_x, _band + _row_h + 2.0)
+	_content_size = Vector2(x + pad_x, _band + _row_h + (0.0 if counts_only else 2.0))
 
 
 func _split_strokes(s: String) -> Array:
