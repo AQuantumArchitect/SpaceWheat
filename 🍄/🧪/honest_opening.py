@@ -420,32 +420,52 @@ class HonestDrive:
         for rnd in range(10):
             have = self.wallet()
             best = None
-            for key, row in self.screen_deals().items():
-                if key not in "GHJKL;" or not row or row[0] != faction:
-                    continue
-                # row = [faction, operator line]: |pay⟩⟨ask|, one-ask offers only here
-                m = re.match(r"^\|(.+?)⟩⟨(\S+?)×(\d+)~?\|", row[1] if len(row) > 1 else "")
-                if not m:
-                    continue
-                res, qty = m.group(2), int(m.group(3))
-                if pays and pays not in m.group(1):
-                    continue
-                seen.append("%s×%d" % (res, qty))
-                short = qty - float(have.get(res, 0))
-                if res == "🧺" and pays == "🧺":
-                    continue
-                if best is None or short < best[0]:
-                    best = (short, key, {"resource": res, "quantity": qty})
+            # The page shows one issuer's slice: walk the pages (d) from the first (a).
+            for _ in range(8):
+                if int(self.t("board_state").get("deal_page", 0)) == 0:
+                    break
+                self.press("a", settle=6)
+            for pg in range(8):
+                if not self.screen_deals():
+                    self.wait(0.6)  # the page paints a frame or two after it opens or turns
+                for key, row in self.screen_deals().items():
+                    if key not in "GHJKL;" or not row or row[0] != faction:
+                        continue
+                    # row = [faction, operator line]: |pay⟩⟨ask|, one-ask offers only here
+                    m = re.match(r"^\|(.+?)⟩⟨(\S+?)×(\d+)~?\|", row[1] if len(row) > 1 else "")
+                    if not m:
+                        continue
+                    res, qty = m.group(2), int(m.group(3))
+                    if pays and pays not in m.group(1):
+                        continue
+                    seen.append("%s×%d" % (res, qty))
+                    short = qty - float(have.get(res, 0))
+                    if res == "🧺" and pays == "🧺":
+                        continue
+                    if best is None or short < best[0]:
+                        best = (short, key, {"resource": res, "quantity": qty}, pg)
+                if best is not None and best[0] <= 6:
+                    break
+                before_pg = int(self.t("board_state").get("deal_page", 0))
+                self.press("d", settle=6)
+                if int(self.t("board_state").get("deal_page", 0)) == before_pg:
+                    break
             # A contract the wallet already covers, or one a few strikes away.
             if best is not None and best[0] <= 6:
-                pick = (SEL_KEYS.index(best[1].lower()), best[2])
+                pick = (SEL_KEYS.index(best[1].lower()), best[2], best[3])
                 break
             self.press("e", settle=8)  # refresh the market
         if not pick:
+            self.report["notes"].append("deals page at failure: " + " | ".join(s[:70] for s in self.lines() if s.startswith(("|", "[", "faction")) or "page" in s))
+            self.report["notes"].append("board_state: " + json.dumps({k: v for k, v in self.t("board_state").items() if k in ("deal_page", "frame_id", "deals_view", "biome")}, ensure_ascii=False))
             self.press("escape", settle=6)
-            return "no affordable %s offer on the %s board in 10 refreshes (saw %s)" % (
-                faction, biome, ", ".join(seen[-8:]) or "none")
-        i, o = pick
+            return "no affordable %s offer on the %s board in 10 refreshes (saw %s; wallet %s)" % (
+                faction, biome, ", ".join(seen[-8:]) or "none",
+                json.dumps(self.wallet(), ensure_ascii=False))
+        i, o, pg = pick
+        cur = int(self.t("board_state").get("deal_page", 0))
+        for _ in range(abs(pg - cur)):
+            self.press("d" if pg > cur else "a", settle=6)
         before = {int(a.get("id", -1)) for a in self.actives()}
         self.press(SEL_KEYS[i], settle=6)
         self.press("r", settle=10)  # accept
