@@ -529,12 +529,12 @@ static func _finalize_measurement_terminal(terminal, outcome: String, recorded_p
 ##   none   ×1  nothing on the plot is in your vocabulary
 ##   emoji  ×2  a pole is a vocabulary emoji, but the axis (the word) is not
 ##              known: a subtle highlight
-##   icon   ×6  the full axis is known: ×2 (it shares its emojis) × ×3, the glow
+##   icon   ×4  the full axis is known: ×2 (it shares its emojis) × ×2, the glow
 const TIER_NONE := "none"
 const TIER_EMOJI := "emoji"
 const TIER_ICON := "icon"
 const MULT_EMOJI := 2.0
-const MULT_ICON_ON_TOP := 3.0
+const MULT_ICON_ON_TOP := 2.0
 const HOME_BIOME := "TheDemos"
 const _IconRegistryScript = preload("res://Core/Factions/IconRegistry.gd")
 
