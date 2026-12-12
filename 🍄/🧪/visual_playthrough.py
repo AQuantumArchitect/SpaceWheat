@@ -190,7 +190,7 @@ def main():
         keys(c, "reserved_keys", ["BACKSPACE", "BRACKETLEFT", "BRACKETRIGHT",
                                   "BACKSLASH", "SLASH", "QUOTELEFT", "COMMA", "PERIOD"], settle=2)
         # bulk select then mass harvest
-        keys(c, "bulk_select_apostrophe", ["APOSTROPHE"])
+        keys(c, "bulk_select_apostrophe", [{"key": "APOSTROPHE", "shift": True}])  # Shift+' bulk-checks; plain ' is NULL
         keys(c, "mass_harvest_shiftQ", [{"key": "Q", "shift": True}, {"key": "F"}])
         # rapid hat churn (incl. disabled)
         keys(c, "rapid_hat_churn", ["4", "5", "6", "7", "8", "9", "0"], settle=1, shot=False)

@@ -19,32 +19,35 @@ def _body(src, name):
 
 
 def test_gather_only_fires_pop_and_never_selects_first():
-    b = _body(QII, "handle_bubble_gather")
+    b = _body(QII, "handle_bubble_hold")
     assert '_run_action("pop"' in b
+    assert "ToolConfig.get_hold_verb()" in b, "the hold verb is data, not a literal"
     assert "attend" not in b and "measure" not in b
-    assert "_tap_armed_pos" not in b, "gather has no two-step select"
+    # no two-step select of its own: a hold never ARMS a plot, it only keeps a tap's arm
+    assert "_tap_armed_pos = grid_pos" not in b
+    assert "_tap_armed_pos = armed_before" in b
 
 
 def test_gather_is_silent_noop_unless_pop_and_respects_overlays():
-    b = _body(QII, "handle_bubble_gather")
+    b = _body(QII, "handle_bubble_hold")
     assert "_tap_blocked_by_overlay()" in b
-    assert 'predict_tap_verb(grid_pos) != "pop"' in b
+    assert 'verb == "pop" and not can_gather(grid_pos)' in b
     # the no-op check precedes any focus move or dispatch
-    assert b.index('predict_tap_verb(grid_pos) != "pop"') < b.index("_focus_plot")
+    assert b.index('verb == "pop" and not can_gather(grid_pos)') < b.index("_focus_plot")
     assert "_toast" not in b
 
 
 def test_2d_right_click_routes_and_consumes():
     m = re.search(r"MOUSE_BUTTON_RIGHT:(.*?)elif event\.button_index == MOUSE_BUTTON_LEFT", GRID, re.DOTALL)
     assert m
-    assert "handle_bubble_gather" in m.group(1)
+    assert "handle_bubble_hold" in m.group(1)
     assert "set_input_as_handled" in m.group(1)
 
 
 def test_3d_right_click_gathers_not_taps():
     b = _body(FARM, "_on_quantum_node_clicked")
     assert b.index("MOUSE_BUTTON_RIGHT") < b.index("handle_bubble_tap(")
-    assert "handle_bubble_gather" in b
+    assert "handle_bubble_hold" in b
 
 
 def test_left_click_path_unchanged_and_copy_mentions_right_click():

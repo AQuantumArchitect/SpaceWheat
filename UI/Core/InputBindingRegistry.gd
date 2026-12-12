@@ -72,15 +72,17 @@ const BIOME_ACTIONS := ["biome_0", "biome_1", "biome_2", "biome_3", "biome_4", "
 const HOMEROW_ACTIONS := ["plot_0", "plot_1", "plot_2", "plot_3", "plot_4", "plot_5"]
 
 # ── Canonical ring keycodes (single source for overlays + Surface) ───────────
-# The plot/item ring is G H J K L ; with an optional 7th slot ' (apostrophe) used
-# by ControlsOverlay's wider tabs. The biome ring is T Y U I O P. Overlays used to
-# each re-hardcode an ITEM_BY_KEYCODE map; they now read these.
-const PLOT_ROW_KEYCODES: Array = [KEY_G, KEY_H, KEY_J, KEY_K, KEY_L, KEY_SEMICOLON, KEY_APOSTROPHE]
+# The plot/item ring is G H J K L ;. The 7th plot has no direct key (the owner has
+# not named one): reach it by tap or by G-cycling. ' (apostrophe) is NOT a plot key
+# any more; in gameplay it returns to NULL (no plot focused), Shift+' bulk-checks.
+# The biome ring is T Y U I O P. Overlays used to each re-hardcode an
+# ITEM_BY_KEYCODE map; they now read these.
+const PLOT_ROW_KEYCODES: Array = [KEY_G, KEY_H, KEY_J, KEY_K, KEY_L, KEY_SEMICOLON]
 const BIOME_ROW_KEYCODES: Array = [KEY_T, KEY_Y, KEY_U, KEY_I, KEY_O, KEY_P]
 
 ## Index of a plot-ring keycode within the first `slots` positions, or -1.
-## `slots` keeps callers honest about their item count (6 = G-; , 7 = + apostrophe),
-## so a 6-item menu never treats ' as a phantom 7th selector.
+## `slots` keeps callers honest about their item count (6 = G-;),
+## so a menu never treats a missing key as a phantom 7th selector.
 static func plot_index_for_keycode(keycode: int, slots: int = 6) -> int:
 	var i: int = PLOT_ROW_KEYCODES.find(keycode)
 	return i if (i >= 0 and i < slots) else -1

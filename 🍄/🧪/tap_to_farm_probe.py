@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Headed: one-finger core loop — tap measures, tap again pops.
+"""Headed: the pointer core loop — tap attends, tap again strikes, right click gathers.
 
 The tap is routed through QII.handle_bubble_tap (the SAME validator +
 _run_action tail as the keyboard — one mechanics authority). This probe
@@ -9,8 +9,8 @@ FarmView → QII chain is exercised.
 
 Asserts:
   1. After press G (select+reveal plot 0), the bubble is live (no terminal).
-  2. TAP 1 on the bubble → measured (terminal exists) — tap = Strike.
-  3. TAP 2 on the bubble → back to live + wallet grew — tap = Extract.
+  2. TAP 1 on the selected bubble → attended (terminal exists) — tap = Attend.
+  3. TAP 2 → Strike; RIGHT CLICK → back to live + wallet grew — right click = Gather.
   4. Keyboard parity afterwards: G/R/Q still measure+pop (anti-gating held).
 
 Shots: tap_live.png, tap_measured.png, tap_popped.png
@@ -105,29 +105,33 @@ def main():
         # selects it; QII._tap_armed_pos). The acting taps follow.
         t("tap", pos=pos, settle_frames=14)
 
-        # TAP 1 → measure (Strike)
+        # TAP 1 → Attend (the tap cycle starts with Attend, then alternates with Strike)
         r1 = t("tap", pos=pos, settle_frames=14)
         print("tap1:", r1.get("ok"), r1.get("tapped"))
         b_after1 = bubble_at(pos)
-        check(bool(b_after1 and b_after1.get("measured")), "tap 1 measured the bubble")
+        check(bool(b_after1 and b_after1.get("measured")), "tap 1 attended the bubble (terminal bound)")
         ist = t("instrument_state")
         sel = ist.get("instrument", ist)
         print("selection after tap:", {k: sel.get(k) for k in ("current_plot_idx", "current_biome") if isinstance(sel, dict)})
         shot("tap_measured")
 
-        # TAP 2 → pop (Extract): bubble back to live + SOME resource increased
+        # TAP 2 → Strike
+        r2 = t("tap", pos=pos, settle_frames=14)
+        print("tap2:", r2.get("ok"), r2.get("tapped"))
+
+        # RIGHT CLICK → Gather: bubble back to live + SOME resource increased
         # (the pop pays in one emoji; measure costs may drain others, so the
         # NET wallet can shrink — the payout landing is what we assert).
         w_before = wallet()
-        r2 = t("tap", pos=pos, settle_frames=14)
-        print("tap2:", r2.get("ok"), r2.get("tapped"))
+        r3 = t("tap", pos=pos, button="right", settle_frames=14)
+        print("right click:", r3.get("ok"), r3.get("tapped"))
         b_after2 = bubble_at(pos)
         w_after = wallet()
         gained = {k: int(w_after.get(k, 0)) - int(w_before.get(k, 0))
                   for k in set(w_before) | set(w_after)
                   if int(w_after.get(k, 0)) > int(w_before.get(k, 0))}
-        check(bool(b_after2 is not None and not b_after2.get("measured")), "tap 2 cleared back to live")
-        check(bool(gained), "tap 2 paid out (gained: %s)" % (gained,))
+        check(bool(b_after2 is not None and not b_after2.get("measured")), "right click cleared back to live")
+        check(bool(gained), "right click paid out (gained: %s)" % (gained,))
         shot("tap_popped")
 
         # Keyboard parity (anti-gating): F attends, R measures, Q pops, on the

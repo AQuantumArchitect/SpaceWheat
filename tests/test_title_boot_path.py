@@ -135,8 +135,9 @@ def test_title_menu_restart_path_reaches_arc_handover(rig_boot) -> None:
     # Step 3's plot-select can coincide with whatever plot was already
     # focused from wayfinding — a re-press on the SAME plot toggles its
     # checkbox (by design). That stray check would eat one of the two slots
-    # Shift+G/Shift+H mean to mark here, so clear first — apostrophe clears
-    # when non-empty, bulk-checks when empty, so only clear if the rig
+    # Shift+G/Shift+H mean to mark here, so clear first — apostrophe returns to
+    # NULL (clears checks, drops focus; Shift+apostrophe is the bulk toggle), so
+    # only clear if the rig
     # reports something is already marked.
     pre_state = step("instrument_state")
     if pre_state.get("checked_plots"):
