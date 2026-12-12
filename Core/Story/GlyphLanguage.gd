@@ -38,6 +38,7 @@ extends RefCounted
 
 const SCOPE_BIOME := "spacewheat"
 const SCOPE_FACTION := "faction"
+const SCOPE_LEDGER := "ledger"
 
 const KET_OPEN := "|"
 const KET_CLOSE := "⟩"
@@ -48,6 +49,15 @@ const PRODUCT := "⊗"
 const TIE := "⌢"
 const EPS := 1e-6
 const CLAUSE_SEP := "  "
+## The block forms (docs/GLYPH_LANGUAGE.md §12 to §16).
+const TIMES := "×"          # count: emoji×n
+const GE := "≥"
+const LE := "≤"
+const FORECAST := "~"
+const MAX_BLOCK_QUBITS := 3
+const LIGHT := "🚦"         # verify; ✅ lit green, ❌ lit red, bare = dark
+const LIGHT_GREEN := "✅"
+const LIGHT_RED := "❌"
 const SUBSCRIPTS := ["₀", "₁", "₂", "₃", "₄", "₅", "₆", "₇", "₈", "₉"]
 
 ## The verbs. The Strand Dance keeps upstream's glyphs except null, which is ⚫:
@@ -332,3 +342,109 @@ static func compose_between(scope: String, verb: String, readings: Array) -> Dic
 		ops.append(population(str(r.get("glyph", "")), float(r.get("p", 0.0))) + subscript(i + 1))
 	var sentence := "%s%s%s %s" % [scope, CLAUSE_SEP, verb, " ".join(ops)]
 	return {"scope": scope, "verb": verb, "short": "%s %s" % [verb, " ".join(ops)], "sentence": sentence}
+
+
+# --- the block: up to three qubits read together (docs §12 to §16) ----------------
+
+## A count: `🍓×3`. n is a whole number of things, never a probability. A count
+## that nobody has tallied is dark, `🍓×?` (n = null); a forecast count is `🍓×3~`.
+static func count(emoji: String, n, forecast: bool = false) -> String:
+	var g := canonical(emoji)
+	if not (n is int or n is float) or not _is_number(n) or float(n) < 0.0:
+		return g + TIMES + DARK
+	return g + TIMES + str(int(round(float(n)))) + (FORECAST if forecast else "")
+
+
+## {emoji: n} as space-joined counts, in the dict's order: `🌾×3 🧺×1`.
+static func counts(items: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for g in items:
+		parts.append(count(str(g), items[g]))
+	return " ".join(parts)
+
+
+## A corner of a block: a ket of up to three poles, in the block's register
+## order (the order of QuantumComputer.get_block_populations). A corner is
+## written exactly like any ket: `|🌾🐺☀⟩`. More than three poles is not a block.
+static func corner(poles: Array) -> String:
+	if poles.is_empty() or poles.size() > MAX_BLOCK_QUBITS:
+		return ""
+	return ket(poles)
+
+
+## A corner with its joint population, number first like `[.76]🌾`:
+## `[.41]|🌾🐺☀⟩`; a forecast writes `[.41~]|🌾🐺☀⟩`.
+static func corner_population(poles: Array, p: float, forecast: bool = false) -> String:
+	var k := corner(poles)
+	if k == "":
+		return ""
+	return "[%s%s]%s" % [fmt_number(p), FORECAST if forecast else "", k]
+
+
+## One side of an operator: a glyph, an Array of glyphs, or {glyph: n} counts.
+static func _operator_side(side) -> String:
+	if side is Dictionary:
+		return counts(side)
+	if side is Array:
+		var parts: PackedStringArray = []
+		for g in side:
+			parts.append(canonical(str(g)))
+		return " ".join(parts)
+	return canonical(str(side))
+
+
+## An edge of a block, or a deal: ask on the right, result on the left.
+##   operator("🍞", "🌾")                           |🍞⟩⟨🌾|
+##   operator({"🍞": 4}, {"🌾": 3, "🧺": 1})        |🍞×4⟩⟨🌾×3 🧺×1|
+## A verb is an operator with a cost: operator("👥", "👥") + CLAUSE_SEP + counts({"👥": 1}).
+static func operator(result, ask) -> String:
+	return KET_OPEN + _operator_side(result) + KET_CLOSE + BRA_OPEN + _operator_side(ask) + BRA_CLOSE
+
+
+## A charge: a bra with a threshold and a live reading.
+##   threshold("💨", "≥", .12, .08, "measured")   ⟨💨| ≥ [.12]  now [.08]
+## kind "forecast" writes both numbers with ~ inside the brackets; kind "dark",
+## or a `now` that is not a number, writes the reading as `now 💨?` (no number:
+## unmeasured is dark, never zero). op is ≥ or ≤ (>= and <= are accepted).
+static func threshold(bra_emoji: String, op: String, value: float, now = null, kind: String = "measured") -> String:
+	var cmp := op
+	if cmp == ">=":
+		cmp = GE
+	elif cmp == "<=":
+		cmp = LE
+	if cmp != GE and cmp != LE:
+		return ""
+	var g := canonical(bra_emoji)
+	var mark := FORECAST if kind == "forecast" else ""
+	var head := "%s %s [%s%s]" % [bra(g), cmp, fmt_number(value), mark]
+	if kind == "dark" or not _is_number(now):
+		return "%s%snow %s" % [head, CLAUSE_SEP, dark(g)]
+	return "%s%snow [%s%s]" % [head, CLAUSE_SEP, fmt_number(float(now)), mark]
+
+
+## A comparison of two counts, for the ledger scope: `🍓×3 ≥ 🍓×8`.
+static func compare(lhs: String, op: String, rhs: String) -> String:
+	var cmp := GE if op == ">=" else (LE if op == "<=" else op)
+	if cmp != GE and cmp != LE:
+		return ""
+	return "%s %s %s" % [lhs, cmp, rhs]
+
+
+## verify: 🚦 bare is unlit (dark); met true is 🚦✅; met false is 🚦❌.
+static func light(met = null) -> String:
+	if met == null:
+		return LIGHT
+	return LIGHT + (LIGHT_GREEN if bool(met) else LIGHT_RED)
+
+
+## ledger/<name>@tag: counts and standing, which are not a quantum reading. The
+## tag hashes the declared fields (their emoji, canonical, comma-joined), the
+## way a biome's tag hashes its pole pairs.
+static func ledger_scope(ledger_name: String, fields: Array) -> String:
+	var n := ledger_name.strip_edges()
+	if n == "":
+		return ""
+	var parts: PackedStringArray = []
+	for f in fields:
+		parts.append(canonical(str(f)))
+	return "%s/%s@%s" % [SCOPE_LEDGER, n, ",".join(parts).sha256_text().substr(0, 4)]

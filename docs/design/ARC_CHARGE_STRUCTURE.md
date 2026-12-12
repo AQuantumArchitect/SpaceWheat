@@ -322,8 +322,8 @@ to v10's field list. The v10 migrations and the tutorial re-sync in
   `build.py --check`, so a hand edit fails.
 - **The drive finds rows by text.** `honest_opening.py` finds the row whose text holds a
   snippet and presses its key. Arc rows carry arc titles, so every snippet needs rewriting
-  in step 4. It presses `x`, `i` for the Arc while the keymap puts Arc on `Y`; not verified
-  why. PR 281 rewrites the drive, so step 4 waits on it.
+  in step 4. Rechecked 11 Dec at `e9cb2e75`: `accept_on_arc` still presses `x`, `i` (the
+  Guide tab key) while the keymap puts Arc on `Y` (`X` then `Y`); not verified why it works. PR 281 rewrites the drive, so step 4 waits on it.
 - **Later acts have no honest drive.** `REQUIRED` ends at `new_voices`; `CAMPAIGN.md` says
   the drive reaches Act 3 (not verified). From Act 2 on, a regroup is checked by
   `validate.py` and the `start_at_beat` fixtures, which cannot reproduce gate-ledger history

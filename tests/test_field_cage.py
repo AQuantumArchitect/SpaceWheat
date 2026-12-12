@@ -110,15 +110,15 @@ def test_the_cage_on_a_booted_biome(rig_boot, tmp_path):
         r = turn("bubble_state", settle_frames=settle)
         return r["bubbles"], r["field"]
 
-    # Boot: nothing is attended. The first plot holds the cursor, so it wears a dial, but a
-    # dark plot reads nothing: no bar, no cage, no retired node, anywhere.
+    # Boot: nothing is attended and nothing is selected (the NULL start), so no plot wears a
+    # dial, and a dark plot reads nothing: no bar, no cage, no retired node, anywhere.
     bubbles, field = look(settle=6)
     assert len(bubbles) >= 3, field["registers"]
     for b in bubbles:
         assert not b["lit"]
         assert b["cage"]["rings"] == 0 and b["cage"]["bars"] == [], json.dumps(b)
         assert not (RETIRED & set(b["marks"])), b["marks"]
-    assert bubbles[0]["cage"]["dial"] == "focus" and all(b["cage"]["dial"] == "" for b in bubbles[1:])
+    assert all(b["cage"]["dial"] == "" for b in bubbles), "NULL start: no dial until G or a tap"
 
     # Attend the second plot, then the first: the first is focused (ONE glowing dial, no rings
     # on the ball), the second is lit and unfocused, so it wears the cage.

@@ -148,8 +148,8 @@ in a few beats instead of a season.
 ## Navigation
 
 `T Y U I O P` — biome slots (or tap a biome's labelled orb on the field's
-left rail). `G H J K L ;` — plots. `'` — select all
-plots. `W A S D` — spin the selection cylinder (frames / biomes / plots /
+left rail). `G H J K L ;` — plots (the game starts with none picked; G or a tap picks
+one). `'` — let go of the selection; `Shift+'` — select all plots. `W A S D` — spin the selection cylinder (frames / biomes / plots /
 surfaces).
 
 ## Where it goes from here

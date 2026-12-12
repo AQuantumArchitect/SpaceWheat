@@ -63,6 +63,13 @@ def test_the_cage_replaced_the_marks_it_retired_and_left_no_duplicate_of_the_vec
         assert len(readers) == 1, f"{fld} is read by {readers}"
 
 
+def test_the_menus_surface_exists_and_is_checked(capsys):
+    menus = load_surfaces()["menus"]
+    assert menus["gate"] in record_fields()
+    assert isinstance(menus["marks"], list)   # empty today; later menu PRs register marks here
+    assert menus["file"] == "UI/Widgets/GlyphPage.gd"
+
+
 def test_every_mark_is_named_and_reads_a_real_field_or_says_what_it_reads():
     fields = record_fields()
     assert {"lit", "pole", "p", "p0", "r", "theta", "phi", "ask", "news", "ties", "target",

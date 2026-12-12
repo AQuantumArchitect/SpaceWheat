@@ -49,7 +49,9 @@ def smoke():
     assert "SCRIPT ERROR" not in result.stdout + result.stderr, tail
     rows = [json.loads(l[len("READING_CASE "):]) for l in result.stdout.splitlines()
             if l.startswith("READING_CASE ")]
-    return {r["name"]: r for r in rows}
+    blocks = [json.loads(l[len("READING_BLOCK "):]) for l in result.stdout.splitlines()
+              if l.startswith("READING_BLOCK ")]
+    return {**{r["name"]: r for r in rows}, **{"block_" + b["name"]: b for b in blocks}}
 
 
 def test_smoke_passes_and_covers_the_cases(smoke):
@@ -122,3 +124,42 @@ def test_the_reading_module_is_pure():
         assert forbidden not in src, forbidden
     assert "\nvar " not in src, "no module state"
     assert "log(" not in src and "exp(" not in src, "the maths stays in GlyphLanguage"
+
+
+def test_a_block_reads_its_corners_most_probable_first(smoke):
+    from test_glyph_language import check_form
+    row = smoke["block_three"]
+    out, joint = row["out"], row["joint"]
+    assert len(out) == 8
+    regs = [["🌾", "🍄"], ["🐺", "🦌"], ["☀", "🌙"]]
+    for rec in out:
+        i = rec["index"]
+        # the first register is the high bit; bit 0 is the north pole
+        assert rec["corner"] == [regs[j][(i >> (2 - j)) & 1] for j in range(3)]
+        assert rec["p"] == pytest.approx(joint[i])
+        assert rec["text"] == "[" + _fmt(joint[i]) + "]|" + "".join(rec["corner"]) + "⟩"
+        check_form("spacewheat/Village@4ed9  " + rec["text"])
+    assert [r["p"] for r in out] == sorted((r["p"] for r in out), reverse=True)
+    assert out[0]["index"] == 4 and out[0]["kind"] == "measured"
+    assert sorted(r["index"] for r in out) == list(range(8))
+
+
+def test_a_block_with_a_dark_register_is_one_record_with_no_number(smoke):
+    from test_glyph_language import check_form
+    (rec,) = smoke["block_dark_one"]["out"]
+    assert set(rec) == {"lit", "corner", "poles", "kind", "text"}
+    assert rec["kind"] == "dark" and rec["lit"] is False and rec["corner"] == []
+    assert rec["text"] == "👥🍞? 🌾🐑?"
+    check_form("spacewheat/Village@4ed9  " + rec["text"].replace("👥🍞? 🌾🐑?", "👥🍞? 🌾🐑?"))
+    assert "p" not in rec
+
+
+def test_a_two_register_block_is_a_degenerate_cube(smoke):
+    two = smoke["block_two"]["out"]
+    assert len(two) == 4
+    assert [r["text"] for r in two] == ["[.5]|👥⚙⟩", "[.25]|🍞⚙⟩", "[.25]|🍞💨⟩", "[0]|👥💨⟩"]
+
+
+def _fmt(p):
+    h = int(round(p * 100))
+    return "1" if h >= 100 else "0" if h <= 0 else "." + f"{h:02d}".rstrip("0")

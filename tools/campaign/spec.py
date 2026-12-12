@@ -133,3 +133,165 @@ def ancestors(spec: dict, beat_id: str, index: dict | None = None) -> list:
     for r in index[beat_id][3].get("requires", []):
         visit(r)
     return order
+
+
+# --------------------------------------------------------------------- arcs
+#
+# The arcs layer (docs/design/ARC_CHARGE_STRUCTURE.md). Per campaign, next to
+# `acts`: an `arcs` list. An arc is an ordered list of STEPS; a step is a list
+# of 1 to 6 CHARGES open together; a charge is {"beat": id}, {"arc": id},
+# {"lesson": id} or {"branch": group}. An offered beat takes one Charge slot, a
+# milestone (a beat with no `offer`) takes none, a nested arc takes its peak.
+
+CHARGE_ALLOTMENT = 6
+STEP_WIDTH_MAX = 6
+ARC_DEPTH_MAX = 3
+ARCS_ON_OFFER_WARN = 3
+CHARGE_KINDS = ("beat", "arc", "lesson", "branch")
+
+
+def charge_kind(charge: dict) -> str:
+    kinds = [k for k in CHARGE_KINDS if k in charge]
+    if len(kinds) != 1 or len(charge) != 1:
+        raise SpecError(f"a charge names exactly one of {CHARGE_KINDS}: {charge!r}")
+    return kinds[0]
+
+
+def iter_arcs(spec: dict):
+    """Yield (campaign, arc) in authored order."""
+    for camp in spec["campaigns"]:
+        for arc in camp.get("arcs", []):
+            yield camp, arc
+
+
+def arcs_by_id(spec: dict) -> dict:
+    return {a["id"]: (c, a) for c, a in iter_arcs(spec)}
+
+
+def _is_offered(beat: dict) -> bool:
+    return beat.get("offer") is not None
+
+
+def charge_slots(spec: dict, charge: dict, _beats=None, _arcs=None, _stack=()) -> int:
+    """Charge slots the charge needs while open (a nested arc: its peak)."""
+    beats = _beats if _beats is not None else beats_by_id(spec)
+    arcs = _arcs if _arcs is not None else arcs_by_id(spec)
+    kind = charge_kind(charge)
+    if kind == "beat":
+        entry = beats.get(charge["beat"])
+        return 1 if entry and _is_offered(entry[3]) else 0
+    if kind in ("lesson", "branch"):
+        return 1
+    aid = charge["arc"]
+    if aid not in arcs or aid in _stack:
+        return 0
+    return arc_peak(spec, arcs[aid][1], beats, arcs, _stack + (aid,))
+
+
+def step_slots(spec: dict, step: list, _beats=None, _arcs=None, _stack=()) -> int:
+    return sum(charge_slots(spec, c, _beats, _arcs, _stack) for c in step)
+
+
+def arc_peak(spec: dict, arc: dict, _beats=None, _arcs=None, _stack=()) -> int:
+    """The most slots the arc can need at once: the widest of its steps."""
+    beats = _beats if _beats is not None else beats_by_id(spec)
+    arcs = _arcs if _arcs is not None else arcs_by_id(spec)
+    return max((step_slots(spec, s, beats, arcs, _stack + (arc["id"],)) for s in arc["steps"]), default=0)
+
+
+def arc_depth(spec: dict, arc: dict, _arcs=None, _stack=()) -> int:
+    """1 for an arc with no nested arc; a cycle counts as the limit, so the
+    validator reports it once instead of recursing."""
+    arcs = _arcs if _arcs is not None else arcs_by_id(spec)
+    if arc["id"] in _stack:
+        return ARC_DEPTH_MAX + 1
+    best = 0
+    for step in arc["steps"]:
+        for ch in step:
+            if "arc" in ch and ch["arc"] in arcs:
+                best = max(best, arc_depth(spec, arcs[ch["arc"]][1], arcs, _stack + (arc["id"],)))
+    return 1 + best
+
+
+def charge_beats(spec: dict, charge: dict, _arcs=None, _stack=()) -> list:
+    """Every beat id the charge stands for, nested arcs flattened, in order."""
+    arcs = _arcs if _arcs is not None else arcs_by_id(spec)
+    kind = charge_kind(charge)
+    if kind == "beat":
+        return [charge["beat"]]
+    if kind == "branch":
+        return [b["id"] for _c, _a, _ch, b in iter_beats(spec, resolved=False)
+                if b.get("branch_group") == charge["branch"]]
+    if kind == "arc":
+        aid = charge["arc"]
+        if aid in arcs and aid not in _stack:
+            return arc_beats(spec, arcs[aid][1], arcs, _stack + (aid,))
+    return []
+
+
+def arc_beats(spec: dict, arc: dict, _arcs=None, _stack=()) -> list:
+    arcs = _arcs if _arcs is not None else arcs_by_id(spec)
+    out: list = []
+    for step in arc["steps"]:
+        for ch in step:
+            out += charge_beats(spec, ch, arcs, _stack + (arc["id"],))
+    return out
+
+
+def nested_arc_ids(spec: dict) -> set:
+    return {ch["arc"] for _c, a in iter_arcs(spec) for st in a["steps"] for ch in st if "arc" in ch}
+
+
+def beat_arc_index(spec: dict) -> dict:
+    """beat id -> {"arc": innermost arc id, "step": step index in that arc}."""
+    out: dict = {}
+    for _c, a in iter_arcs(spec):
+        for k, step in enumerate(a["steps"]):
+            for ch in step:
+                if "arc" in ch:
+                    continue
+                for bid in charge_beats(spec, ch):
+                    out.setdefault(bid, {"arc": a["id"], "step": k})
+    return out
+
+
+def arc_of(spec: dict, beat_id: str):
+    return beat_arc_index(spec).get(beat_id)
+
+
+def fold_arc_order(spec: dict) -> dict:
+    """Deep copy of the spec whose `requires` also carry the step order: every
+    offered beat of step k+1 gains every beat of step k (nested arcs flattened,
+    and a nested arc's beats inherit the wait of the charge that holds them).
+    Milestones never wait for a step. With one step per arc, nothing is added,
+    so the real campaign folds to itself."""
+    out = copy.deepcopy(spec)
+    arcs = arcs_by_id(out)
+    index = {b["id"]: b for _c, _a, _ch, b in iter_beats(out, resolved=False)}
+    extra: dict = {}
+
+    def walk(arc: dict, inherited: list, stack: tuple):
+        prev: list = []
+        for step in arc["steps"]:
+            own = list(dict.fromkeys(inherited + prev))
+            for ch in step:
+                if "arc" in ch:
+                    if ch["arc"] in arcs and ch["arc"] not in stack:
+                        walk(arcs[ch["arc"]][1], own, stack + (ch["arc"],))
+                    continue
+                for bid in charge_beats(out, ch, arcs):
+                    if bid in index and _is_offered(index[bid]):
+                        extra.setdefault(bid, [])
+                        extra[bid] += [x for x in own if x not in extra[bid]]
+            prev = [b for ch in step for b in charge_beats(out, ch, arcs)]
+
+    top = nested_arc_ids(out)
+    for _c, a in iter_arcs(out):
+        if a["id"] not in top:
+            walk(a, [], (a["id"],))
+    for bid, add in extra.items():
+        req = index[bid].setdefault("requires", [])
+        for x in add:
+            if x != bid and x not in req:
+                req.append(x)
+    return out

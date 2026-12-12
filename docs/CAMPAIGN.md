@@ -106,6 +106,50 @@ resource it gives:
 - `low_water`: the objective banner switches to the supply walk before a spend
   would take you below it.
 
+## Arcs (the grouping layer)
+
+*Built: the data, the compiler and the validator, plus a read-only accessor.
+Nothing a player sees uses it yet. Design and the build order:
+[design/ARC_CHARGE_STRUCTURE.md](design/ARC_CHARGE_STRUCTURE.md).*
+
+An **arc** is an ordered list of **steps**; a step is a list of 1 to 6
+**charges** open together; a charge is `{"beat": id}`, `{"arc": id}` (a nested
+arc), `{"lesson": id}` or `{"branch": group}`. An offered beat takes one Charge
+slot, a milestone none, a nested arc its peak. The allotment is 6 slots, steps
+are at most 6 charges wide, arcs nest at most 3 deep.
+
+Each campaign carries an `arcs` list next to `acts`:
+
+```json
+{ "id": "a1_wheel", "title": "The Wheel and the Mill", "act": 1,
+  "steps": [ [ {"beat": "arc_handover"} ], [ {"beat": "village_stirs"} ] ] }
+```
+
+Today every beat, milestones included, is its own one-step arc with the beat's
+id. That changes nothing: the compiled flags, requires and opening order are
+identical to the spec without arcs (`tests/test_campaign_arcs.py` pins it). Act
+0's six lessons are not beats and are in no arc yet.
+
+**Editing.** Regroup by editing `arcs` in `campaign.json` (never the compiled
+files), then `python3 tools/campaign/build.py` and `validate.py`. Rules:
+
+- Every offered beat is in exactly one arc, a milestone in at most one. One
+  campaign and one act per arc.
+- Arc order may be stricter than `requires`, never looser. `build.py` folds the
+  step order into each offered beat's `requires` (a step waits for the one
+  before; milestones never wait), so the runtime needs no new rule. A
+  `requires` edge that points at the same step or a later one is an error.
+- `validate.py` also warns above 3 arcs on offer at once, and prints (as
+  information) every point where more than 6 offered charges would be open at
+  once, plus any beat that opens more than 6. That is the worklist for the
+  regroup PRs.
+
+Compiled into `campaign_runtime.json`: `arcs` (steps, peak, depth, member
+beats, parent) and `beat_arcs` (beat id to its innermost arc and step).
+`CampaignRuntime.arc_of(beat)`, `arc(id)` and `arcs_open(state)` read them; the
+open step is derived from fired flags and the quest ledger, so no save field
+exists.
+
 ## What the validator proves
 
 `tools/campaign/validate.py` replays each campaign beat by beat with a supply
@@ -138,7 +182,7 @@ walls.
 | Act | Chapter | Beats |
 |---|---|---|
 | 0 The Loop | Six Lessons | 6 tutorial steps |
-| 0 The Loop | First Fruits | first_harvest, loom_opens |
+| 0 The Loop | First Fruits | first_harvest, loom_opens, druid_opens |
 | 1 The Village | The Wheel Is Yours | arc_handover |
 | 1 The Village | Apprentice to the Mill | village_stirs |
 | 1 The Village | First Breath | first_breath (Incorporate), spiral_breaks, milk_runs_out, find_the_milk, milk_at_home (the demo's win) |

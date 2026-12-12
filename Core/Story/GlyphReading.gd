@@ -58,6 +58,14 @@ const FIELDS := ["lit", "poles", "pole", "p", "p0", "r", "theta", "phi", "ask", 
 	"ties", "target", "kind", "text"]
 const DARK_FIELDS := ["lit", "poles", "kind", "text"]
 
+## A block (up to three registers read together, a cube; doc §12) is read as up to
+## eight corner records. A lit corner carries these; the dark block is ONE record
+## with the first four and no number.
+const BLOCK_FIELDS := ["lit", "corner", "index", "p", "kind", "text"]
+const BLOCK_DARK_FIELDS := ["lit", "corner", "poles", "kind", "text"]
+const BLOCK_MAX_QUBITS := 3
+const BLOCK_MAX_CORNERS := 8
+
 
 ## opts (all optional):
 ##   lit              bool, default true when the snapshot is present
@@ -165,3 +173,78 @@ static func _target_for(target: Dictionary, pole: String):
 	if v != null and _is_number(v):
 		return float(v)
 	return null
+
+
+## The corners of a block: up to eight records, most probable first (§12).
+##   registers  1 to 3 registers, in block order (the order the joint was summed in).
+##              Each is a pole pair [north, south], or {poles: [north, south],
+##              lit: bool}; a register that nothing measures is lit = false.
+##   joint      2^k joint populations in QuantumComputer.get_block_populations
+##              order: the first register is the most significant bit, and bit 0
+##              is the north pole. An empty array means the diagonal is
+##              unavailable.
+##   opts       forecast: bool, the joint is a lookahead forecast (written `[.41~]`)
+##              limit: how many corners to return, at most 8 (default 8)
+##
+## §6: one dark input makes the result dark. If any register is unlit, the joint is
+## missing, or any number is not a number, the answer is ONE record, kind "dark",
+## with no number: every register's pole pair with `?`, joined (`👥🍞? 🌾🐑?`).
+## Otherwise a forecast joint makes every corner a forecast.
+##
+## A corner population is `[.41]|🌾🐺☀⟩`: the number first, as in `[.76]🌾`.
+static func block(registers: Array, joint: Array, opts: Dictionary = {}) -> Array:
+	var pairs: Array = []
+	var all_lit := true
+	for r in registers:
+		var poles: Array = []
+		if r is Dictionary:
+			poles = r.get("poles", [])
+			if not bool(r.get("lit", true)):
+				all_lit = false
+		elif r is Array:
+			poles = r
+		var north := str(poles[0]) if poles.size() > 0 else ""
+		var south := str(poles[1]) if poles.size() > 1 else ""
+		pairs.append([north, south])
+	var k := pairs.size()
+	var ok := all_lit and k >= 1 and k <= BLOCK_MAX_QUBITS and joint.size() == (1 << k)
+	if ok:
+		for v in joint:
+			if not _is_number(v):
+				ok = false
+				break
+	if not ok:
+		var darks: PackedStringArray = []
+		for pr in pairs:
+			darks.append(GlyphLanguage.dark(str(pr[0]) + str(pr[1])))
+		return [{
+			"lit": false,
+			"corner": [],
+			"poles": pairs,
+			"kind": KIND_DARK,
+			"text": " ".join(darks),
+		}]
+	var forecast: bool = bool(opts.get("forecast", false))
+	var rows: Array = []
+	for i in range(joint.size()):
+		var corner: Array = []
+		for j in range(k):
+			# register j's bit: the first register is the most significant
+			var bit := (i >> (k - 1 - j)) & 1
+			corner.append(pairs[j][bit])
+		var p := clampf(float(joint[i]), 0.0, 1.0)
+		rows.append({
+			"lit": true,
+			"corner": corner,
+			"index": i,
+			"p": p,
+			"kind": KIND_FORECAST if forecast else KIND_MEASURED,
+			"text": GlyphLanguage.corner_population(corner, p, forecast),
+		})
+	rows.sort_custom(func(a, b) -> bool:
+		if a["p"] != b["p"]:
+			return a["p"] > b["p"]
+		return a["index"] < b["index"]
+	)
+	var limit := clampi(int(opts.get("limit", BLOCK_MAX_CORNERS)), 1, BLOCK_MAX_CORNERS)
+	return rows.slice(0, limit)

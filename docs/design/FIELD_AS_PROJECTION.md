@@ -125,7 +125,7 @@ Conflict: `InputBindingRegistry.PLOT_ROW_KEYCODES` lists `'` (`KEY_APOSTROPHE`) 
 
 ## 3. Mouse grammar as data
 
-Today a tap is hat-independent. The first tap on a plot focuses and arms it, the next runs `predict_tap_verb` (attend, measure or pop). Right click calls `handle_bubble_gather`, which is a no-op unless the verb is pop. Middle click is handled nowhere. `PlotTile.long_pressed` is emitted and nothing connects to it.
+Today a tap is hat-independent. The first tap on a plot focuses and arms it, the next runs `predict_tap_verb` (attend, measure or pop). Right click called `handle_bubble_gather` (now `handle_bubble_hold`, firing the hat's `hold` verb; see `ToolConfig.POINTER_GRAMMAR`). Middle click is handled nowhere. `PlotTile.long_pressed` is emitted and nothing connects to it.
 
 ### What already exists on this
 
@@ -181,7 +181,7 @@ Tests affected:
 
 | Test | Pin | Change |
 |---|---|---|
-| `tests/test_right_click_gather.py` | `predict_tap_verb != "pop"` before `_focus_plot`; `handle_bubble_gather` has `_run_action("pop"` and no attend, measure or `_tap_armed_pos` | follow `can_gather` |
+| `tests/test_right_click_gather.py` | (done in the NULL/mouse-grammar PR) now pins `handle_bubble_hold`: `can_gather` before `_focus_plot`, the hold verb read from `ToolConfig.get_hold_verb()` | none |
 | `tests/test_pinch_zoom.py` | `_pinch_blocking` precedes `_try_pick` in `_gui_input`; the function ends at the first double blank line | new code goes inside, no double blank line |
 | `tests/test_harvest_balloons.py` | gather semantics | must still pass. Current pass status: not verified |
 | `tests/test_two_step_tap.py` | as above | as above |

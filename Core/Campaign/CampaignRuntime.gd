@@ -258,3 +258,104 @@ static func act_title(campaign_id: String, campaign_act: int) -> String:
 		if a is Dictionary and int(a.get("act", -1)) == campaign_act:
 			return str(a.get("title", ""))
 	return ""
+
+
+# ── The arcs layer (docs/design/ARC_CHARGE_STRUCTURE.md). Read-only: arcs are
+# derived from the compiled `arcs` / `beat_arcs` and from fired flags and the
+# quest ledger, so nothing here is saved. No UI reads it yet. ──
+
+## Every arc, authored order: {id, title, campaign, act, parent, steps, peak,
+## depth, beats}. `steps` is Array[Array[charge]], a charge being {"beat": id},
+## {"arc": id}, {"lesson": id} or {"branch": group}.
+static func arcs() -> Array:
+	var a = data().get("arcs", [])
+	return a if a is Array else []
+
+
+## One arc by id ({} when unknown).
+static func arc(arc_id: String) -> Dictionary:
+	for a in arcs():
+		if a is Dictionary and str(a.get("id", "")) == arc_id:
+			return a
+	return {}
+
+
+## {arc: id, step: index} for the arc that holds `beat_id` directly (the
+## innermost arc when nested); {} when the beat is in no arc.
+static func arc_of(beat_id: String) -> Dictionary:
+	var m = data().get("beat_arcs", {})
+	if m is Dictionary and m.get(beat_id) is Dictionary:
+		return m[beat_id]
+	return {}
+
+
+## Top-level arcs (the Arc room lists only these), authored order.
+static func top_arcs() -> Array:
+	var out: Array = []
+	for a in arcs():
+		if a is Dictionary and str(a.get("parent", "")) == "":
+			out.append(a)
+	return out
+
+
+static func _charge_beats(charge: Dictionary) -> Array:
+	if charge.has("beat"):
+		return [str(charge["beat"])]
+	if charge.has("arc"):
+		return arc(str(charge["arc"])).get("beats", [])
+	return []
+
+
+## The open step of `arc_id` given `state`, or -1 when the arc is complete.
+## state = {"fired": {beat_id: true}, "resolved": {beat_id: true}}: a beat is
+## complete when it fired and its door is resolved (claimed, dismissed, or a
+## milestone). A step closes when every charge is complete; arcs have no state
+## of their own.
+static func open_step(arc_id: String, state: Dictionary) -> int:
+	var steps: Array = arc(arc_id).get("steps", [])
+	var resolved: Dictionary = state.get("resolved", {})
+	for k in steps.size():
+		for charge in steps[k]:
+			for bid in _charge_beats(charge):
+				if not resolved.has(bid):
+					return k
+	return -1
+
+
+## Top-level arcs with something open, derived from `state` (see open_step):
+## [{arc, step, width, beats}] where `step` is the open step index, `width` the
+## slots Accept would reserve (the arc's peak) and `beats` the fired,
+## unresolved beats of that step. Complete arcs and arcs none of whose open
+## step has fired are left out.
+static func arcs_open(state: Dictionary) -> Array:
+	var out: Array = []
+	var fired: Dictionary = state.get("fired", {})
+	var resolved: Dictionary = state.get("resolved", {})
+	for a in top_arcs():
+		var k := open_step(str(a["id"]), state)
+		if k < 0:
+			continue
+		var live: Array = []
+		for charge in a["steps"][k]:
+			for bid in _charge_beats(charge):
+				if fired.has(bid) and not resolved.has(bid):
+					live.append(bid)
+		if live.is_empty():
+			continue
+		out.append({"arc": str(a["id"]), "step": k, "width": int(a.get("peak", 0)), "beats": live})
+	return out
+
+
+## `state` for arcs_open from the live game: fired flags from the farm, and a
+## beat resolved when it fired and QuestManager's door rule says so.
+static func state_from(qm, farm) -> Dictionary:
+	var fired := {}
+	var resolved := {}
+	if farm != null and "story_flags_fired" in farm:
+		for k in farm.story_flags_fired:
+			fired[str(k)] = true
+	if qm != null and qm.has_method("flag_door_is_resolved"):
+		for k in fired:
+			if qm.flag_door_is_resolved(k):
+				resolved[k] = true
+	return {"fired": fired, "resolved": resolved}

@@ -267,7 +267,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 				"reap":
 					return "Reap the season ×%d — %s: the season button (or Ctrl+Shift+F)" % [gcount, verb_home("ace")]
 				"pop":
-					return "Gather ×%d — %s: select a struck bubble, tap it again (or Q)" % [gcount, verb_home("ace")]
+					return "Gather ×%d — %s: select a struck bubble, hold it or right-click it (or Q)" % [gcount, verb_home("ace")]
 				"attend":
 					return "Attend ×%d — %s: select a sleeping plot, tap it again (or F)" % [gcount, verb_home("ace")]
 				"orbit":
