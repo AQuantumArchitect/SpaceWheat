@@ -512,7 +512,7 @@ class HonestDrive:
         self.press("f", settle=8)
         self.wear("icon", "5")
 
-    def berry_ritual(self, biome, target, rounds=14, axis=None):
+    def berry_ritual(self, biome, target, rounds=40, axis=None):
         """Icon hat: F tracks a plot, the clock runs fast, R incorporates
         every ripe loop — until the biome has consumed `target` berries.
         With `axis`, the ritual works only the plot wearing that word (the
@@ -523,14 +523,24 @@ class HonestDrive:
         for _ in range(5):
             self.press("=", settle=4)  # clock to max
         only = None
-        for _ in range(rounds):
+        for rnd in range(rounds):
             bs = self.t("berry_state", biome=biome)
             if int(bs.get("consumed_count", 0)) >= target:
                 return True
             if axis is not None and not only:
                 only = self.axis_keys(biome, axis)
                 if not only:
+                    # A word is read off a plot you can see: attend the field
+                    # first (Ace hat F), as the banner says, then read again.
+                    self.wear("ace", "8")
+                    self.attend_field(biome)
+                    self.wear("icon", "5")
+                    only = self.axis_keys(biome, axis)
+                if not only:
                     self.log("  no revealed plot wears %s yet" % axis)
+            if rnd % 5 == 4:
+                self.log("  ritual %s: consumed %s, phases %s" % (biome, bs.get("consumed_count"),
+                         [round(float(q.get("phase", 0)), 1) for q in (bs.get("qubits") or [])]))
             for i, q in enumerate((bs.get("qubits", []) or [])[:6]):
                 if axis is not None and i not in only:
                     continue
