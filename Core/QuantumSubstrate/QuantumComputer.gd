@@ -1129,6 +1129,40 @@ func get_marginal(qubit_index: int, pole_value: int) -> float:
 	return clamp(prob, 0.0, 1.0)
 
 
+func get_block_populations(qubits: Array) -> Array:
+	# Joint populations of a "block": 1 to 3 qubits read together (a cube).
+	#
+	# Sums the full diagonal of rho into 2^k corner populations. CORNER ORDER:
+	# corner c has one bit per listed qubit, the FIRST listed qubit is the most
+	# significant bit, and bit 0 = north pole, bit 1 = south pole. So for
+	# qubits [a, b, c] corner 0 is (north, north, north), corner 1 is
+	# (north, north, south) and corner 7 is (south, south, south): the same
+	# order the basis states of a 3-qubit register are numbered in.
+	#
+	# Returns [] when the diagonal is unavailable (no state, bad indices, or a
+	# number of qubits outside 1..3). Unmeasured is empty, never zeros.
+	var k: int = qubits.size()
+	if k < 1 or k > 3 or density_matrix == null or register_map == null:
+		return []
+	var num_qubits: int = register_map.num_qubits
+	var dim: int = register_map.dim()
+	var shifts: Array = []
+	for q in qubits:
+		var qi: int = int(q)
+		if qi < 0 or qi >= num_qubits or shifts.has(num_qubits - 1 - qi):
+			return []
+		shifts.append(num_qubits - 1 - qi)
+	var out: Array = []
+	out.resize(1 << k)
+	out.fill(0.0)
+	for i in range(dim):
+		var corner: int = 0
+		for s in shifts:
+			corner = (corner << 1) | ((i >> int(s)) & 1)
+		out[corner] += maxf(density_matrix.get_diagonal_real(i), 0.0)
+	return out
+
+
 func get_population(emoji: String) -> float:
 	# Get probability of emoji state via RegisterMap lookup.
 	#

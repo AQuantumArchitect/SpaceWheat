@@ -451,6 +451,8 @@ func _build_run_body() -> void:
 			done_q = "%d" % qm.completed_quests.size()
 
 	_body_box.add_child(_make_section_header("run state"))
+	# The build string is the first row: bug reports quote it, and BuildInfo is its one authority.
+	_body_box.add_child(_make_kv_row("build", BuildInfo.display()))
 	if last_touched_info.is_empty():
 		_body_box.add_child(_make_kv_row("default run", "The Demos"))
 		_body_box.add_child(_make_kv_row("scenario", DEFAULT_RUN_SCENARIO_ID))

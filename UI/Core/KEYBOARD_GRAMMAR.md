@@ -499,7 +499,10 @@ playtesters get stuck.
   (bulk). `Shift + Q` is the canonical "Mass Gather."
 - **`Shift + GHJKL;`** toggles a plot's checkbox without moving the
   cursor highlight (multi-select gesture).
-- **`'`** (apostrophe) toggles bulk select / clear all on the active
+- **`'`** (apostrophe) returns to NULL: no plot focused, all checks
+  cleared, multi-select off, the selection circle gone. The game boots
+  there; G H J K L ; or a tap on a plot brings the circle back.
+- **`Shift + '`** toggles bulk select / clear all on the active
   biome's plots. Empty selection → check every register. Non-empty →
   clear all checks.
 - **`-` / `=`** = simulation time scale. These WORK. QuantumInstrumentInput

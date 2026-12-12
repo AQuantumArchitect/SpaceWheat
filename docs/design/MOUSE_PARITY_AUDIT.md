@@ -52,7 +52,7 @@ screen to click is logged `no chip` and not compared.
 
 | Keys | Click-only line | Why |
 |---|---|---|
-| GHJKL; | "selected — tap again to Attend/Strike/Gather", "empty ground — tap again to mark" | The two-step tap teaches its own rule a few times per run (`QII._note_tap_selected`). A key pick has no second step to teach. |
+| GHJKL; | "selected — tap again to Attend/Strike (hold or right-click to Gather)", "empty ground — tap again to mark" | The two-step tap teaches its own rule a few times per run (`QII._note_tap_selected`). A key pick has no second step to teach. |
 
 **Not yet seen live.** The check was written on a host that could not
 launch Godot, so its first table (keys compared, `no chip` rows, any

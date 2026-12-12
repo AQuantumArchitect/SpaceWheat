@@ -55,8 +55,8 @@ const TAB_BY_KEYCODE := {
 }
 
 # Left-to-right slot keys (same convention as X).
-# 7-slot item labels (G-; plus '); keycode→slot via
-# InputBindingRegistry.plot_index_for_keycode(kc, 7) (shared ring source).
+# 7-slot item labels (G-; plus '); keycode→slot via _item_index_for_keycode
+# (the shared ring for G-;, plus this overlay's own ' row).
 const ITEM_KEYS := ["G", "H", "J", "K", "L", ";", "'"]
 
 const FRAME_SELF    := "self"
@@ -1427,10 +1427,10 @@ func _guide_core_loop() -> void:
 	_body_box.add_child(_make_body("Ace is your starting frame — tap its hat chip (or press 8) to return any time. Then:"))
 	_body_box.add_child(_make_action_row("F", "Attend", "Mount an expedition to an unattended plot — costs %d🍞 (breaking bread opens doors). Binds the register so it can be struck. A tap on an unattended plot does the same." % attend_bread))
 	_body_box.add_child(_make_action_row("R", "Strike", "Collapse the qubit (Born rule) — the game's one irreversible act; a social encounter, flat %d👥. The answer is banked on the plot and the plot goes dark: measured, then let go. F attends to it again (free, the probe stays) to strike again once the state has spread back out. When every plot is dark the world sleeps: no music, no evolution. Reward = surprisal −kT·log p: rare pays more, a certain outcome pays the floor. A tap on a live bubble does the same." % strike_people))
-	_body_box.add_child(_make_action_row("Q", "Gather", "Gather everything banked on the plot — one flat %d🧺 for the whole bank, however many strikes. Gather never disturbs the state: no measurement, and a plot with nothing banked pays nothing. A dark plot goes back to fog; a lit one stays lit. A tap on a banked bubble does the same." % gather_baskets))
+	_body_box.add_child(_make_action_row("Q", "Gather", "Gather everything banked on the plot — one flat %d🧺 for the whole bank, however many strikes. Gather never disturbs the state: no measurement, and a plot with nothing banked pays nothing. A dark plot goes back to fog; a lit one stays lit. Holding a banked bubble, or right-clicking it, does the same." % gather_baskets))
 	_body_box.add_child(_make_action_row("E", "Pause", "Stop time and look — E is the universal \"tell me more\" on every surface."))
 	_body_box.add_child(_make_body(
-		"F attends, R strikes, Q gathers — that's the farming heartbeat, and tapping a plot walks the same three beats. "
+		"F attends, R strikes, Q gathers — that's the farming heartbeat, and tapping a plot walks Attend and Strike; hold it or right-click to Gather. "
 		+ "On an attended plot F returns to its other meaning: play on / fast-forward (double down and let the odds spin). "
 		+ "Ctrl+Shift+F — or the season button — reaps the whole season: every plot settles and pays at once, the quantum state is spent, and the round ends. It costs 🍼, which only the loom (a Bell weave) leaves you."))
 
@@ -1446,7 +1446,7 @@ func _guide_four_tools() -> void:
 	_body_box.add_child(_make_spacer(4))
 	_body_box.add_child(_make_body(
 		"Re-press (or re-tap) the active hat to toggle back to Ace (default toolkit). "
-		+ "Mouse: left click on a plot picks Attend or Strike for you; right click = Q, gather the bank (touch: the on-screen Q button). "
+		+ "Mouse: click a plot to select it, click again to Attend, again to Strike, again to Attend. Hold the button (half a second) or right click = Q, gather the bank. Middle click = E, pause. "
 		+ "Hold Shift+Q/E/R — or Shift+click the chip — to apply the verb to every valid plot at once; Shift+F attends every plot in the country."))
 
 func _guide_biomes_economy() -> void:
@@ -1500,7 +1500,8 @@ func _guide_quick_reference() -> void:
 	_body_box.add_child(_make_action_row("T-Y-U-I-O-P", "Biomes",  ""))
 	_body_box.add_child(_make_action_row("G-H-J-K-L-;", "Plots",   ""))
 	_body_box.add_child(_make_action_row("Z-X-C-V-B-N-M", "Surfaces", "Top-level menus (system / self / quests / atlas / biome / network / map)"))
-	_body_box.add_child(_make_action_row("'",            "Bulk plots","Toggle: check all plots in active biome, or clear if any are checked"))
+	_body_box.add_child(_make_action_row("'",            "Null",    "Let go: no plot focused, checks cleared, multi-select off. G or a tap brings the selection circle back"))
+	_body_box.add_child(_make_action_row("Shift+'",      "Bulk plots","Toggle: check all plots in active biome, or clear if any are checked"))
 	_body_box.add_child(_make_action_row("Shift+QER",    "Bulk",    "apply to all valid plots — Shift+click the chip does the same"))
 
 # Verbs reference — moved here from EscapeMenu's old Verbs tab. Reads the
@@ -2832,7 +2833,7 @@ func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
 	if keycode == KEY_D:
 		_on_navigate(Vector2i(1, 0))
 		return true
-	var ctrl_item := InputBindingRegistry.plot_index_for_keycode(keycode, ITEM_KEYS.size())
+	var ctrl_item := _item_index_for_keycode(keycode)
 	if ctrl_item >= 0:
 		_select_item_in_tab(ctrl_item)
 		return true
@@ -2854,12 +2855,20 @@ func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
 				_self_picker_slot = digit_slot
 				_refresh_body()
 			return true
-	if InputBindingRegistry.plot_index_for_keycode(keycode, ITEM_KEYS.size()) >= 0:
+	if _item_index_for_keycode(keycode) >= 0:
 		return true
 	for kc in TAB_BY_KEYCODE.keys():
 		if kc == keycode:
 			return true
 	return false
+
+## G H J K L ; pick rows 0-5 (the shared plot ring). This modal surface keeps its
+## own 7th row on ' — the gameplay ring no longer owns that key.
+func _item_index_for_keycode(keycode: int) -> int:
+	if keycode == KEY_APOSTROPHE:
+		return ITEM_KEYS.size() - 1
+	return InputBindingRegistry.plot_index_for_keycode(keycode, ITEM_KEYS.size())
+
 
 func _select_item_in_tab(slot: int) -> void:
 	match _current_tab:
