@@ -104,4 +104,40 @@ func _init() -> void:
 	for k in a.keys():
 		_check(k in GlyphReading.FIELDS, "field %s is declared in FIELDS" % k)
 
+	# --- a block: up to three registers read together (doc section 12) ---
+	var regs := [["🌾", "🍄"], ["🐺", "🦌"], ["☀", "🌙"]]
+	var joint := [0.1, 0.2, 0.02, 0.04, 0.41, 0.06, 0.09, 0.08]
+	var bl := GlyphReading.block(regs, joint)
+	print("READING_BLOCK " + JSON.stringify({"name": "three", "joint": joint, "out": bl}))
+	_check(bl.size() == 8, "three registers: eight corners")
+	_check(bl[0]["index"] == 4 and bl[0]["corner"] == ["🍄", "🐺", "☀"], "most probable first; corner 4 is (south, north, north)")
+	_check(bl[0]["text"] == "[.41]|🍄🐺☀⟩", "a corner reads number first, then the ket")
+	for i in range(bl.size() - 1):
+		_check(bl[i]["p"] >= bl[i + 1]["p"], "sorted by p descending")
+	_check(bl[0]["kind"] == "measured" and bl[0]["lit"] == true, "a measured block is measured")
+	for c in bl:
+		for k in c.keys():
+			_check(k in GlyphReading.BLOCK_FIELDS, "block field %s is declared" % k)
+	var lim := GlyphReading.block(regs, joint, {"limit": 3})
+	_check(lim.size() == 3 and lim[0]["index"] == 4, "limit keeps the top corners")
+	_check(GlyphReading.block(regs, joint, {"limit": 99}).size() == 8, "never more than eight")
+	var fcb := GlyphReading.block(regs, joint, {"forecast": true})
+	_check(fcb[0]["kind"] == "forecast" and fcb[0]["text"] == "[.41~]|🍄🐺☀⟩", "a forecast writes ~ inside the brackets")
+	var two := GlyphReading.block([["👥", "🍞"], ["⚙", "💨"]], [0.5, 0.0, 0.25, 0.25])
+	print("READING_BLOCK " + JSON.stringify({"name": "two", "joint": [0.5, 0.0, 0.25, 0.25], "out": two}))
+	_check(two.size() == 4 and two[3]["text"] == "[0]|👥💨⟩", "two registers: a degenerate cube of four corners; an exact zero is [0], measured")
+	var one := GlyphReading.block([["👥", "🍞"]], [0.76, 0.24])
+	_check(one.size() == 2 and one[0]["text"] == "[.76]|👥⟩" and one[1]["text"] == "[.24]|🍞⟩", "one register: two corners")
+	var dk := GlyphReading.block([{"poles": ["👥", "🍞"]}, {"poles": ["🌾", "🐑"], "lit": false}], joint.slice(0, 4))
+	print("READING_BLOCK " + JSON.stringify({"name": "dark_one", "joint": [], "out": dk}))
+	_check(dk.size() == 1 and dk[0]["kind"] == "dark" and dk[0]["lit"] == false, "one dark register makes the block dark: one record")
+	_check(dk[0]["text"] == "👥🍞? 🌾🐑?", "dark text: each register's pole pair with ?, joined")
+	_check(not dk[0].has("p") and not dk[0].has("index"), "the dark block carries no number")
+	var dj := GlyphReading.block(regs, [])
+	_check(dj.size() == 1 and dj[0]["kind"] == "dark" and not dj[0].has("p"), "no joint (diagonal unavailable): dark, never zeros")
+	_check(GlyphReading.block(regs, [0.5, 0.5])[0]["kind"] == "dark", "a joint of the wrong size is dark")
+	_check(GlyphReading.block(regs, [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, "x"])[0]["kind"] == "dark", "a joint with a non-number is dark")
+	_check(GlyphReading.block([], [])[0]["kind"] == "dark", "no registers: dark")
+	_check(GlyphReading.block([["a", "b"], ["c", "d"], ["e", "f"], ["g", "h"]], range(16))[0]["kind"] == "dark", "four registers is not a block")
+
 	_finish("Glyph reading smoke")

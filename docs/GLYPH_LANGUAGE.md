@@ -23,7 +23,7 @@ takes its random draws from the caller, so it can't break that rule.
 
 ---
 
-## 1. The scope rule: three kinds of scope
+## 1. The scope rule: three kinds of scope (a fourth, `ledger/`, is §15)
 
 | Scope | Example | Its registers |
 |---|---|---|
@@ -219,6 +219,8 @@ num       := "0" | "1" | "." digit [digit]             ε = 0.01, no trailing ze
 between   := product-scope "  " ("⚠" | "🟰") " " pop sub " " pop sub   one register, two biomes
 ```
 
+The block forms (§12 to §16) have their own grammar block at the end of §16.
+
 ### Files
 
 - `Core/Story/GlyphLanguage.gd`: pure; the grammar, the three information rules, the lifts.
@@ -278,6 +280,11 @@ the quest-giver's lines. Titles and hints stay prose.
   never on the farm.
 - Stable biomes ask less, chaotic ones more.
 - Line length should have high dynamic range.
+
+**Ruled (Luke, 2026-12-11):** a block is up to three qubits read together, and it is a
+cube: d6 its six emoji (bras, populations), d8 its eight corners (kets, joint populations),
+d12 its twelve edges (operators). A deal is an operator with counts, a verb an operator with
+a cost, a charge a bra with a threshold (§12 to §16).
 
 **Decided overnight (Claude, 2026-11-10; Luke asked for taste, so these are up for
 review):**
@@ -340,6 +347,185 @@ content:
 SpaceWheat-specific, not proposed upstream: the relationship lifts (q^(1/(1+c)) per
 standing channel). The pattern might map onto the hive's trust tiers, but that is
 Semantica's call.
+## 12. The block: up to three qubits read together
+
+Six forms read one register at a time. A **block** reads up to three registers together,
+and it is a cube. Three pole pairs have six poles (the faces), the eight ways to pick a
+pole from each pair are the corners, and a single bit flip joins two corners along an edge:
+
+| Die | Part of the cube | Count | What it is | Written as |
+|---|---|---|---|---|
+| d6 | faces | 6 | the six emoji: three pole pairs | bras `⟨🌾\|`, populations `[.76]🌾` (§3) |
+| d8 | corners | 8 | the configurations | kets `\|🌾🐺☀⟩` with a joint population `[.41]\|🌾🐺☀⟩` |
+| d12 | edges | 12 | single bit flips | operators `\|🍞⟩⟨🌾\|` (§13) |
+
+A block of one qubit is a degenerate cube: 2 faces, 2 corners, 1 edge. Two qubits is a
+square: 4 faces, 4 corners, 4 edges. The same
+words and the same forms apply; there are just fewer of them. A fourth register is not a
+block, and `GlyphLanguage.corner` writes nothing for it. (Six, which is also hands, pieces
+and charges per step, is the faces.)
+
+**A corner is a ket**, written exactly like any ket (§3), one pole from each register in
+the block's register order: `|🌾🐺☀⟩`. **Its joint population is written before it**, the
+way a population puts its number first (`[.76]🌾`): `[.41]|🌾🐺☀⟩`. The number comes before
+the ket and not after it because a bare `[.41]` after a ket would read as a population of
+nothing (§3's `pops` always name a glyph). A line states several corners, two spaces
+apart, most probable first:
+
+```
+spacewheat/Village@4ed9  [.41]|🌾🐺☀⟩  [.2]|🌾🐺🌙⟩  [.1]|🌾🦌☀⟩
+```
+
+**Corner order.** `QuantumComputer.get_block_populations(qubits)` sums the diagonal of ρ
+into 2^k joint populations. The first listed qubit is the most significant bit, and bit 0
+is the north pole. For qubits `[a, b, c]` corner 0 is (north, north, north), corner 1 is
+(north, north, south), corner 7 is (south, south, south). The qubit marginals are sums over
+corners, so each single-qubit marginal derived from the joint equals `get_marginal`
+(tested to 1e-6). `GlyphReading.block(registers, joint, opts)` turns the joint into up to
+eight corner records, most probable first.
+
+**Measured, forecast, dark.** A corner population is the same quantity as any marginal, so
+it follows §6:
+
+| Mark | Written | When |
+|---|---|---|
+| measured | `[.41]\|🌾🐺☀⟩` | read off ρ |
+| forecast | `[.41~]\|🌾🐺☀⟩` | the joint comes from a lookahead; `~` inside the brackets, as for `[.4~]⚙` |
+| dark | `🌾🍄? 🐺🦌?` | **one `?` makes it `?`**: if any register of the block is dark, or the diagonal is unavailable, the block is ONE dark record with no number |
+
+A dark block is written as the pole pair of each register with `?` (§2), joined by spaces,
+because a bare joined run like `🌾🍄🐺🦌?` would read as four poles. Unmeasured is dark,
+never zero: `[0]` means a measured zero, and the exact zero is a different thing from not
+knowing. A corner whose joint is exactly 0 is still written, `[0]|🌾🦌☀⟩`.
+
+## 13. The operator form: the edges, a deal, a verb
+
+An **operator** is a ket-bra: the ask on the right, the result on the left.
+
+```
+|🍞⟩⟨🌾|                      an edge: 🌾 goes in, 🍞 comes out
+|🍞×4⟩⟨🌾×3 🧺×1|              a deal: three 🌾 and one 🧺 for four 🍞
+|👥⟩⟨👥|  👥×1                a verb is an operator with a cost: measure, the projector on 👥
+```
+
+The ket is on the left because it is the output, as in `U|ψ⟩`; the bra on the right is what
+it takes. Inside an operator, items are separated by single spaces (a count has its digits
+glued to it, so `🍞×4🐑×1` would not read); a side is all bare glyphs or all counts, and a
+bare glyph on one side with counts on the other is fine (`|🍞×4⟩⟨🌾|`: one 🌾 for four 🍞).
+A **cost** is a count clause that follows the operator, two spaces away (§14).
+
+No number says how likely an edge is: here an edge is *written*, not measured. Nothing in
+ρ reads a single bit flip yet; a later form can put `[n]` in front. Counts are exact tallies,
+not a reading (§14).
+
+The old grammar can not read an operator as something else: a ket must be followed by its
+populations, and a bra clause ends in `|`, not `⟩⟨…|`. `tests/test_glyph_language.py` checks
+that the old parser refuses every new form.
+
+## 14. Counts: `emoji×n`
+
+`🍓×3` is three of something, a whole number. It is not a probability, and it is never
+written inside `[ ]`. `GlyphLanguage.count(emoji, n)` writes it; `counts({emoji: n})` writes
+several, space-joined, in the order given (`🌾×3 🧺×1`). The `×` is the Latin-1 sign (U+00D7), which
+every font has.
+
+| Mark | Written | When |
+|---|---|---|
+| measured | `🍓×3` | an exact tally: a wallet, a ledger, a cost |
+| forecast | `🍓×3~` | a tally that is predicted (a ripening count), `~` after the digits |
+| dark | `🍓×?` | nobody has tallied it |
+
+A count in a display is drawn with the number ABOVE the emoji, small (the owner's "emojis
+with numbers above them"): that is how `GlyphLine` draws a `count` token. The written form
+stays `🍓×3`. After a count a line may carry a trend mark, `▲` rising or `▼` falling
+(`🌾×3 ▲`), which `GlyphLine` draws as a triangle.
+
+## 15. The `ledger/` scope: counts and standing
+
+`berry_*`, `standing_gte`, `contracts_kept_gte`, bridge and gate counts have no qubit to
+read, so no biome, faction or product scope can declare them. A fourth kind of scope does:
+
+| Scope | Example | Its registers |
+|---|---|---|
+| ledger | `ledger/StarterForest@6fc8` | none: counts and standing, which are **not a quantum reading** |
+
+`ledger/<name>@tag`: the tag is the first four hex digits of SHA-256 over the declared
+fields (their canonical emoji, comma-joined, `🍓` for the example above), the way a
+biome's tag hashes its pole pairs (§1). A ledger line holds only counts, comparisons of
+counts, and a light; **it has no kets, no populations, no operators and no darks of the
+`🌾🍄?` kind.** Its numbers are tallies of things that happened (the same `x`, `x~`, `?` marks
+apply, §14).
+
+```
+ledger/StarterForest@6fc8  🍓×3 ≥ 🍓×8  🚦
+ledger/StarterForest@6fc8  🍓×? ≥ 🍓×8  🚦        nobody has counted yet: dark
+```
+
+Sharing a glyph is still not a mapping (§1): `🍓` in a ledger is a count of berries, not
+a pole of any qubit. The scope tag is what says so.
+
+## 16. The threshold: a charge
+
+A charge is **a bra with a threshold and a live reading**, lit by verify (🚦):
+
+```
+spacewheat/Village@4ed9  ⟨💨| ≥ [.12]  now [.08]  🚦
+```
+
+`GlyphLanguage.threshold(bra_emoji, op, value, now, kind)` writes the first two clauses:
+`⟨💨| ≥ [.12]` and `now [.08]`, two spaces apart. `op` is `≥` or `≤` (`>=` and `<=` are
+accepted and written as `≥` `≤`; anything else writes nothing). The light is its own clause
+(`GlyphLanguage.light`): `🚦` bare is unlit (dark), `🚦✅` green, `🚦❌` red (§7 verify).
+
+| Mark | Written | When |
+|---|---|---|
+| measured | `⟨💨\| ≥ [.12]  now [.08]` | the reading is read off ρ |
+| forecast | `⟨⚙\| ≥ [.4~]  now [.1~]` | the reading is a forecast (an attractor target, §9); both numbers carry `~` |
+| dark | `⟨📯\| ≤ [.25]  now 📯?` | the reading is unmeasured; no number, the glyph with `?` (§3) |
+
+The threshold is authored, so it is always a number; only the live reading can be dark. A
+threshold clause `⟨g| ≥ [n]` is not an ask (an ask is the bare `⟨g|` of §3). The `now`
+clause is the second half of its charge and may not stand alone.
+
+### Grammar of the block forms
+
+Pinned by `tests/test_glyph_language.py` (`parse_form`, beside the old `parse`):
+
+```
+line      := scope3 { "  " bclause }  |  operator { "  " counts }  |  counts
+scope3    := scope | "ledger" "/" Name "@" hex4
+glyph     := one emoji (a ZWJ sequence whole), never ⟨ ⟩ ⊗ ⌢ › ≥ ≤ × ▲ ▼ or ASCII
+count     := glyph "×" ( digits [ "~" ] | "?" )
+counts    := count [ " " trend ] { " " count [ " " trend ] }       trend := "▲" | "▼"
+operator  := "|" side "⟩⟨" side "|"             side := glyph { " " glyph } | count { " " count }
+corner    := "[" num [ "~" ] "]" "|" glyph{1,3} "⟩"      one block: corners of one length, distinct, at most 8
+darks     := (glyph{1,2} "?") { " " … }                  one per register of a dark block
+gate      := "⟨" glyph "|" ( " ≥ " | " ≤ " ) "[" num [ "~" ] "]"
+now       := "now " ( "[" num [ "~" ] "]" | glyph "?" )   follows its gate; a gate is followed by it
+compare   := count ( " ≥ " | " ≤ " ) count               ledger scope only
+light     := "🚦" [ "✅" | "❌" ]                         last, at most once
+```
+
+Outside any scope the language is undefined (§1), so a line with no scope can hold only a
+deal or a cost (operators and counts), never a reading.
+
+**Where the new spellings were chosen so the old forms did not move.** Nothing in §3 to §9
+was changed. The new spellings sit beside the old ones: the joint population puts its
+number before its ket instead of using a bare `[n]` after it; a dark block uses the existing
+per-register dark (`🌾🍄?`) instead of a joined run; a ledger tag hashes the fields because
+a ledger has no pole pairs; the operator sides separate items with single spaces because a
+ket's glyphs are written without separators and counts have digits.
+
+### Drawing it: `GlyphLine` and `GlyphPage`
+
+`UI/Widgets/GlyphLine.gd` draws one sentence from tokens (scope, text, emoji, emoji with a
+number above, bracket, light, arrow, subscript); `GlyphLine.tokens_from_text(line)` splits a
+`GlyphLanguage` string and `text()` says it back. `⟨ ⟩ | ⊗ ⌢ › ≥ ≤` are drawn as strokes and
+`▲ ▼` as polygons, because they are tofu in the web build (the default font lacks them, there
+is no OS fallback, and no font may be added); so are the subscripts `₁ ₂` of a between line,
+which are drawn as small low digits. `UI/Widgets/GlyphPage.gd` shows a scope header and up to
+six lines per page with a selected row. `Core/Story/ProjectionTable.gd` has a `menus` surface
+for the screens that will use them.
 
 ## Not ported
 
