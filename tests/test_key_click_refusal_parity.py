@@ -52,7 +52,7 @@ INTENTIONAL = {
     # The two-step tap teaches itself: the first tap on a plot only selects,
     # and says so a few times per run (QII._note_tap_selected). A key pick has
     # no second step to teach.
-    "GHJKL;": [re.compile(r"^selected — tap again to (Attend|Strike|Gather)$"),
+    "GHJKL;": [re.compile(r"^selected — tap again to (Attend|Strike) \(hold or right-click to Gather\)$"),
                re.compile(r"^empty ground — tap again to mark$")],
 }
 
