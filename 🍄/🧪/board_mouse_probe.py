@@ -59,20 +59,20 @@ def main():
         # --- QuestBoard ---
         t("press_key", key="c", settle_frames=16)
         bs = t("board_state")
-        check(bs.get("frame_id") == "market" and int(bs.get("offer_pool_size", 0)) > 0,
-              "market is LIVE on open (pool=%s, note=%r)" % (
+        check(bs.get("frame_id") == "deals" and int(bs.get("offer_pool_size", 0)) > 0,
+              "the board opens on the Deals page, live (pool=%s, note=%r)" % (
                   bs.get("offer_pool_size"), bs.get("market_status_note")))
 
         check(click("BoardTab_T"), "BoardTab_T clickable")
         check(t("board_state").get("frame_id") == "manifold", "tab click -> Manifold")
         check(click("BoardTab_Y"), "BoardTab_Y clickable")
-        check(t("board_state").get("frame_id") == "market", "tab click -> Market")
+        check(t("board_state").get("frame_id") == "deals", "tab click -> Deals")
 
         if int(t("board_state").get("offer_pool_size", 0)) > 1:
-            check(click("BoardRow_1"), "BoardRow_1 clickable")
+            check(click("Row1"), "Row1 (a glyph line of the Deals page) clickable")
             check(int(t("board_state").get("selected_index", -1)) == 1,
                   "row click selects row 1")
-            check(click("BoardRow_0"), "BoardRow_0 clickable")
+            check(click("Row0"), "Row0 clickable")
             check(int(t("board_state").get("selected_index", -1)) == 0,
                   "row click selects row 0")
 

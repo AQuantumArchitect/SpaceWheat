@@ -71,7 +71,7 @@ def test_a_locked_channel_offer_signs_at_its_locked_stake(phases):
     assert sign["locks_after"] == 0 and sign["offer_left_board"]
 
 
-def test_a_held_channel_shows_its_flow_on_commitments(phases):
+def test_a_held_channel_shows_its_flow_on_the_deals_page(phases):
     f = phases["flow"]
     assert f["on_commitments"] and all(s == "flowing" for s in f["statuses"]), f
     c = f["credited"]

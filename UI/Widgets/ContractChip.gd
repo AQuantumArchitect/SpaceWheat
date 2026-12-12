@@ -14,12 +14,10 @@ extends PanelContainer
 const MAX_ROWS := 2
 const ACCENT := UIStyleFactory.COLOR_ACCENT_GOLD
 
-# The COMMITMENTS board's row letters (QuestBoard.ITEM_KEYS) — the chip labels
-# its rows with the same letters so "the second quest" in this corner and
-# "row H on the board" are one thing, not two orderings to reconcile.
-const BOARD_KEYS := ["G", "H", "J", "K", "L", ";"]
-
 const PredicateGloss = preload("res://Core/Quests/PredicateGloss.gd")
+const GlyphLineScript := preload("res://UI/Widgets/GlyphLine.gd")
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
+const UIP = preload("res://UI/Core/UIProgression.gd")
 
 var _quest_manager: Node = null
 var _overlay_manager: Node = null
@@ -125,8 +123,9 @@ func _refresh() -> void:
 		var quest = quests[i]
 		if not (quest is Dictionary):
 			continue
-		var key_str: String = BOARD_KEYS[i] if i < BOARD_KEYS.size() else "·"
-		_rows_box.add_child(_build_row(quest, key_str))
+		# No row letter: the Deals page groups held deals under their issuer, so a letter
+		# here would name a different row than the page's key for it.
+		_rows_box.add_child(_build_row(quest, ""))
 		shown += 1
 
 	if quests.size() > MAX_ROWS:
@@ -155,7 +154,16 @@ func _build_row(quest: Dictionary, key_str: String = "") -> Control:
 	var faction := str(quest.get("faction", ""))
 	var resource := str(quest.get("resource", ""))
 	var label := Label.new()
-	if resource != "":
+	if not Deal.ask_of(quest).is_empty() and not Deal.pay_of(quest).is_empty():
+		# The same operator line the Deals page shows, in the same glyph tokens:
+		# what you hand over, what is still owed, and the light.
+		var line = GlyphLineScript.new()
+		line.name = "DealLine"
+		line.set_tokens(GlyphLineScript.tokens_from_text(deal_text(quest, func(e): return UIP._wallet(str(e)))))
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		head.add_child(line)
+		label.text = "— %s" % faction if faction != "" else ""
+	elif resource != "":
 		var glyph := EmojiDisplay.new()
 		glyph.font_size = 18
 		glyph.emoji = resource
@@ -227,6 +235,27 @@ func _build_row(quest: Dictionary, key_str: String = "") -> Control:
 	bar.add_theme_stylebox_override("background", bg)
 	row.add_child(bar)
 	return row
+
+
+## The chip's sentence for a held deal: `|🍞×4⟩⟨🌾×3 🧺×1|  🧺×1  🚦`: the operator, what is
+## still owed once some piece has landed, and the light (green while the wallet covers a piece).
+static func deal_text(quest: Dictionary, wallet: Callable = Callable()) -> String:
+	var ask := Deal.ask_of(quest)
+	var text := Deal.operator_text(quest, false)
+	var left := Deal.pieces_left(quest)
+	if left.size() < ask.size():
+		var owed := {}
+		for e in left:
+			owed[e] = ask[e]
+		text += GlyphLanguage.CLAUSE_SEP + GlyphLanguage.counts(owed)
+	var lamp = null
+	if wallet.is_valid() and not left.is_empty():
+		lamp = false
+		for e in left:
+			if int(wallet.call(str(e))) >= int(ask[e]):
+				lamp = true
+				break
+	return text + GlyphLanguage.CLAUSE_SEP + GlyphLanguage.light(lamp)
 
 
 func _row_is_plant(quest: Dictionary) -> bool:

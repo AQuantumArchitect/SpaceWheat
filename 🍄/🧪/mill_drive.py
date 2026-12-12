@@ -109,7 +109,7 @@ def main():
                 aq = go("active_quests").get("quests", [])
                 print("     active:", [(q.get('faction'), q.get('status')) for q in aq])
                 # claim ALL ready commitments
-                press("C"); press("U", settle=3)
+                press("C", settle=3)   # C opens on the Deals page, held deals lit
                 for pk in PLOT_KEYS:
                     press(pk, settle=2); press("R", settle=4)
                 press("ESCAPE", settle=3)
@@ -149,7 +149,7 @@ def main():
                 press(pk, settle=2); press("R", settle=3)
             press("ESCAPE", settle=3)
             go("time_skip", phrames=40, timeout_s=60)
-            press("C"); press("U", settle=3)          # Commitments
+            press("C", settle=3)   # C opens on the Deals page, held deals lit          # Commitments
             for pk in PLOT_KEYS:                       # complete everything deliverable
                 press(pk, settle=2); press("R", settle=4)
             press("ESCAPE", settle=3)

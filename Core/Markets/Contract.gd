@@ -66,6 +66,11 @@ var register_id: int = -1
 var signed_cost: Dictionary = {}    # what signing took from the wallet
 var signed_at: int = 0              # unix seconds; 0 = synthesized for an old save
 
+## The pay side of the deal, `{emoji: n}`, once the pipeline has planned it
+## (QuestPipeline.from_market_contract). Empty until then: a fresh contract pays
+## its placeholder, the ask's own emoji. The ask side is live: `ask_side()`.
+var pay: Dictionary = {}
+
 
 func ask() -> int:
 	return maxi(1, int(round(cost_amount)))
@@ -73,6 +78,12 @@ func ask() -> int:
 
 func is_locked() -> bool:
 	return lock_seconds_left > 0.0
+
+
+## The ask side of the deal, `{emoji: n}`: today's contract is the one-ask case, its
+## single emoji at the live ask. (See Core/Quests/Deal.gd for the shape.)
+func ask_side() -> Dictionary:
+	return {resource: ask()}
 
 
 static func make(
@@ -130,6 +141,7 @@ func to_dict() -> Dictionary:
 		"register_id": register_id,
 		"signed_cost": signed_cost.duplicate(true),
 		"signed_at": signed_at,
+		"pay": pay.duplicate(true),
 		"meta": {
 			"pair_a": str(get_meta("pair_a", "")),
 			"pair_b": str(get_meta("pair_b", "")),
@@ -170,6 +182,8 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	var sc = d.get("signed_cost", {})
 	c.signed_cost = (sc as Dictionary).duplicate(true) if sc is Dictionary else {}
 	c.signed_at = int(d.get("signed_at", 0))
+	var pd = d.get("pay", {})
+	c.pay = (pd as Dictionary).duplicate(true) if pd is Dictionary else {}
 	var meta = d.get("meta", {})
 	if meta is Dictionary:
 		for k in meta:
@@ -195,6 +209,10 @@ func to_quest_offer_dict() -> Dictionary:
 		"faction": faction,
 		"resource": resource,
 		"quantity": qty,
+		"ask": ask_side(),
+		"pay": pay.duplicate() if not pay.is_empty() else {resource: qty},
+		"pay_born": true,
+		"pieces_done": [],
 		"reward_resources": {resource: qty},
 		"reward_multiplier": 1.0,
 		"market_projection": {

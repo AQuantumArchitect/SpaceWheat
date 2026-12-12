@@ -282,7 +282,7 @@ def test_board_empty_slot_does_not_select_the_last_row():
     sel = qb.split("func _select(")[1].split("\nfunc ")[0]
     assert sel.index("if idx >= total:") < sel.index("_selected_index = clampi(")
     # the market cursor follows its offer through live re-sorts
-    assert "_reanchor_market_selection(rows)" in qb.split("func _selected_market_row(")[1].split("\nfunc ")[0]
+    assert "_reanchor_selection(rows)" in qb.split("func _selected_row(")[1].split("\nfunc ")[0]
 
 
 def test_gather_buys_lap_staples_before_the_trip():

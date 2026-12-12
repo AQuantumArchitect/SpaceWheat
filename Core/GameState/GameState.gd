@@ -64,7 +64,11 @@ extends Resource
 # counts). Additive. Migration from v4–v8 is the empty dict → every action
 # glows again until used three times; no data is lost.
 # v10: plot action ids and FarmVariableGraph keys use attend.
-const CURRENT_SAVE_VERSION := 10
+# v11 (2026-12-11): a deal is one operator |pay><ask| (Core/Quests/Deal.gd). The quest ledger's
+# and the market lock's records carry `ask`, `pay` and `pieces_done`; held deals hold one hand
+# per undelivered piece. The exported fields are unchanged; the nested shape is not, and a clean
+# break was chosen over a migration: a v10 save is refused through the "old save" path.
+const CURRENT_SAVE_VERSION := 11
 
 # Declared default 0 ("unstamped") ON PURPOSE: ResourceSaver omits properties
 # equal to the declaration default, so if this declared 4 a fresh save would

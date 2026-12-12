@@ -40,13 +40,13 @@ def test_keymap_surfaces_rooms_and_overlay_bindings_are_one_table():
     const = dict(re.findall(r'const (KEY_[A-Z]+) := "([A-Z])"', rooms))
     assert x == {"self": const["KEY_IDENTITY"], "arc": const["KEY_OFFERS"], "charge": const["KEY_HELD"],
                  "guide": const["KEY_INFO"], "story": const["KEY_STORY"]}
-    assert c == {"manifold": const["KEY_IDENTITY"], "market": const["KEY_OFFERS"],
-                 "commitments": const["KEY_HELD"]}
+    # The Deals page replaced Market [Y] and Commitments [U]: C has two tabs.
+    assert c == {"manifold": const["KEY_IDENTITY"], "deals": const["KEY_OFFERS"]}
     overlay = src("UI/Overlays/ControlsOverlay.gd")
     bound = dict(re.findall(r"KEY_([A-Z]): Tab\.([A-Z]+),", overlay.split("const TAB_BY_KEYCODE")[1].split("}")[0]))
     assert bound == {x["self"]: "SELF", x["arc"]: "ARC", x["charge"]: "CHARGE",
                      x["guide"]: "GUIDE", x["story"]: "STORY"}, bound
-    assert surf["C"]["reopens"] == "commitments"
+    assert surf["C"]["reopens"] == "deals"
 
 
 def test_no_source_spells_arc_on_the_old_key():
@@ -65,7 +65,7 @@ def test_guide_builds_no_menu_path_by_hand():
     for needle in ("_board_open()", 'get("frame_id")', "is_event_home_open"):
         assert needle not in guide, needle
     claim = guide.split("static func _door_claim(")[1].split("\nstatic func ")[0]
-    assert '"X/charge"' in claim and '"C/commitments"' in claim and "is_charge_hold" in claim
+    assert '"X/charge"' in claim and '"C/deals"' in claim and "is_charge_hold" in claim
     accept = guide.split("static func _door_accept(")[1].split("\nstatic func ")[0]
     assert '_go("X/arc")' in accept
 

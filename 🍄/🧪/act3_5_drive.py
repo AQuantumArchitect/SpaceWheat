@@ -517,7 +517,7 @@ def main():
         surfaces = [
             ("Z", "sys_system", []),
             ("X", "x_playthrough", [("T", "self"), ("Y", "story"), ("I", "balance"), ("O", "guide")]),
-            ("C", "c_quests", [("T", "manifold"), ("Y", "market"), ("U", "commitments"), ("I", "arc")]),
+            ("C", "c_quests", [("T", "manifold"), ("Y", "deals"), ("I", "arc")]),
             ("V", "v_atlas", []),
             ("B", "b_microscope", []),
             ("N", "n_inspector", []),

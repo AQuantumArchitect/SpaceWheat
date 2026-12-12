@@ -84,7 +84,7 @@ def test_reap_is_blocked_while_a_market_commitment_is_open():
     body = qi.split("func action_reap()")[1].split("\nfunc ")[0]
     # The gate sits before the reap is dispatched, so key and season button share it.
     assert body.index("_open_market_commitments()") < body.index("ProbeActions.action_reap")
-    assert '"commitments_outstanding"' in body and "Commitments" in body
+    assert '"commitments_outstanding"' in body and "Deals" in body
     # It reads market holds only: Charge lessons never block.
     helper = qi.split("func _open_market_commitments()")[1].split("\nfunc ")[0]
     assert "commitment_quests()" in helper and "charge_quests" not in helper

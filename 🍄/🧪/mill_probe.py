@@ -139,9 +139,9 @@ def main():
         go("time_skip", phrames=120)
         dump("post-ready-skip")
 
-        # --- CLAIM: COMMITMENTS tab (U). Same re-select-index-0 loop. ---
-        print("\n=== CLAIM (C → U commitments → G,R × N, re-selecting index 0) ===")
-        press("C"); press("U", 4)
+        # --- CLAIM: the Deals page (C opens on it). Same re-select-index-0 loop. ---
+        print("\n=== CLAIM (C → Deals page → G,R × N, re-selecting index 0) ===")
+        press("C", 4)   # C opens on the Deals page, held deals lit
         for _ in range(4):
             press("G", 3)
             press("R", 4)

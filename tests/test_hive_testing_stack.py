@@ -145,10 +145,10 @@ def test_sensor_laws_document_mouse_only_and_manifold_refresh():
 
     board = src(ROOT / "UI" / "Overlays" / "QuestBoard.gd")
     labels = board.split("func _current_verb_labels(", 1)[1].split("\nfunc ", 1)[0]
-    manifold = labels.split("FRAME_MANIFOLD:", 1)[1].split("FRAME_MARKET:", 1)[0]
+    manifold = labels.split("FRAME_MANIFOLD:", 1)[1].split("FRAME_DEALS:", 1)[0]
     assert '"E": "Refresh"' in manifold
     dispatch = board.split("func _on_action_e()", 1)[1].split("\nfunc ", 1)[0]
-    assert "_refresh_pool()" in dispatch.split("FRAME_MARKET:", 1)[0]
+    assert "_refresh_pool()" in dispatch.split("FRAME_DEALS:", 1)[0]
 
 
 def test_satisfied_plant_offer_stays_spent():
@@ -211,7 +211,7 @@ def test_gear_bench_does_not_accept_pack_lords():
 @pytest.mark.xfail(
     strict=True,
     raises=AssertionError,
-    reason="The Market walk advertises E Refresh, but Market E only shows Info.",
+    reason="The Deals walk advertises E Refresh, but Deals E only shows Info.",
 )
 def test_market_refresh_walk_names_a_working_key():
     """A board cue for finding another offer must name a key that refreshes the stall."""
@@ -219,7 +219,7 @@ def test_market_refresh_walk_names_a_working_key():
     guide = src(ROOT / "Core" / "Campaign" / "Guide.gd")
     delivery = guide.split("static func _deliver_to(", 1)[1].split("\nstatic func ", 1)[0]
     dispatch = board.split("func _on_action_e()", 1)[1].split("\nfunc ", 1)[0]
-    market = dispatch.split("FRAME_MARKET:", 1)[1]
+    market = dispatch.split("FRAME_DEALS:", 1)[1]
     cue = board.split("func board_walk_cue(", 1)[1].split("\nfunc ", 1)[0]
     runtime = json.loads(src(ROOT / "Core" / "Quests" / "data" / "campaign_runtime.json"))
     refresh_key = runtime["guide"]["keymap"]["verbs"]["refresh"]

@@ -424,6 +424,8 @@ that the old parser refuses every new form.
 
 ## 14. Counts: `emoji×n`
 
+*On a deal line (Deals page, 11 Dec 2026):* a counts clause directly after the operator is, for an offer, where the ask stood when you last looked, closed by `▲` or `▼` (the trend mark follows counts only); for a held deal it is what is still owed. `~` after the ask digits marks a live quote; a locked quote or a table price carries none. The line closes on a light: green when the wallet covers a piece.
+
 `🍓×3` is three of something, a whole number. It is not a probability, and it is never
 written inside `[ ]`. `GlyphLanguage.count(emoji, n)` writes it; `counts({emoji: n})` writes
 several, space-joined, in the order given (`🌾×3 🧺×1`). The `×` is the Latin-1 sign (U+00D7), which

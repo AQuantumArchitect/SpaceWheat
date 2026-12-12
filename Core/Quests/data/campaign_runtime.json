@@ -532,7 +532,7 @@
         "C": {
           "open": "C",
           "name": "board",
-          "reopens": "commitments",
+          "reopens": "deals",
           "tabs": [
             {
               "id": "manifold",
@@ -540,14 +540,9 @@
               "name": "Manifold"
             },
             {
-              "id": "market",
+              "id": "deals",
               "key": "Y",
-              "name": "Market"
-            },
-            {
-              "id": "commitments",
-              "key": "U",
-              "name": "Commitments"
+              "name": "Deals"
             }
           ]
         }

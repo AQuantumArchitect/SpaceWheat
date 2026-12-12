@@ -257,9 +257,10 @@ def test_quest_board_row_tap_never_fires_the_verb() -> None:
     # guard against row 0 being selected by default) is gone entirely.
     src = _read("UI/Overlays/QuestBoard.gd")
     assert "_row_confirm_armed" not in src
-    row_input_fn = src[src.index("func _on_row_gui_input("):src.index("func _toast_feedback(")]
-    assert "_on_action_r" not in row_input_fn
-    assert "_select(idx)" in row_input_fn
+    # Deals: a click on any token of a line selects its row (GlyphLine token activate).
+    row_input_fn = src[src.index("func _line_tokens("):src.index("func _deal_sections(")]
+    assert "_on_action_r" not in row_input_fn and "_accept" not in row_input_fn
+    assert "_select.bind(row_index)" in row_input_fn
 
 
 def test_rig_boots_through_approot_not_a_parallel_shell() -> None:

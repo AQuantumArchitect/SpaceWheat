@@ -147,6 +147,24 @@ class HonestDrive:
                 rows[cur].append(s)
         return rows
 
+    def screen_deals(self):
+        """{row key: [faction, operator line]} for the rows on the Deals page now. The page's
+        header is the issuer's scope (`faction/<name>@tag`); each row is [key chip][glyph line]."""
+        rows, cur, faction = {}, None, ""
+        for s in self.lines():
+            m = re.match(r"^faction/(.+?)@", s)
+            if m:
+                faction, cur = m.group(1), None
+                continue
+            m = re.match(r"^\[([A-Z;])\]$", s)
+            if m:
+                cur = m.group(1)
+                continue
+            if cur is not None and s.startswith("|"):
+                rows[cur] = [faction, s]
+                cur = None
+        return rows
+
     def accept_on_arc(self, snippet):
         self.press("x", settle=6)
         self.press("i", settle=6)
@@ -159,23 +177,28 @@ class HonestDrive:
         self.press("escape", settle=6)
         return True
 
-    def commit_row(self, qid):
-        rows = [q for q in self.actives()]
-        # The Commitments tab lists commitment_quests (verb-lesson steps excluded).
-        rows = [q for q in rows if not (str(q.get("category", "")) == "TUTORIAL"
-                                        and q.get("state_predicates"))]
-        for i, q in enumerate(rows):
+    def deal_row(self, qid):
+        """The Deals page's own view of a held deal: its page and the key that addresses it
+        there (the page groups held deals under their issuer, so the row is not a list index)."""
+        for q in self.t("board_state").get("commitments", []) or []:
             if int(q.get("id", -1)) == int(qid):
-                return i
-        return -1
+                return q
+        return None
 
     def claim_on_commitments(self, qid):
-        idx = self.commit_row(qid)
-        if idx < 0 or idx >= len(SEL_KEYS):
-            return False
+        # C opens on the Deals page, held deals lit among the offers.
         self.press("c", settle=6)
-        self.press("u", settle=6)
-        self.press(SEL_KEYS[idx], settle=6)
+        bs = self.t("board_state")
+        if str(bs.get("deals_view", "")) == "history":
+            self.press("4", settle=6)
+        row = self.deal_row(qid)
+        if row is None:
+            self.press("escape", settle=6)
+            return False
+        here = int(self.t("board_state").get("deal_page", 0))
+        for _ in range(abs(int(row["page"]) - here)):
+            self.press("d" if int(row["page"]) > here else "a", settle=6)
+        self.press(SEL_KEYS[int(row["slot"])], settle=6)
         self.press("r", settle=12)
         self.press("escape", settle=6)
         return True
@@ -341,20 +364,21 @@ class HonestDrive:
         vk = self.biome_key("Village")
         self.press(vk, settle=10)
         self.press("c", settle=8)
-        self.press("y", settle=8)  # Market tab
+        self.press("y", settle=8)  # the Deals tab
         pick = None
         seen = []
         for rnd in range(10):
             have = self.wallet()
             best = None
-            for key, row in self.screen_rows().items():
+            for key, row in self.screen_deals().items():
                 if key not in "GHJKL;" or not row or row[0] != faction:
                     continue
-                m = re.match(r"^(\S+) × (\d+)$", row[1] if len(row) > 1 else "")
+                # row = [faction, operator line]: |pay⟩⟨ask|, one-ask offers only here
+                m = re.match(r"^\|(.+?)⟩⟨(\S+?)×(\d+)~?\|", row[1] if len(row) > 1 else "")
                 if not m:
                     continue
-                res, qty = m.group(1), int(m.group(2))
-                if pays and not any(pays in ln for ln in row[2:3]):
+                res, qty = m.group(2), int(m.group(3))
+                if pays and pays not in m.group(1):
                     continue
                 seen.append("%s×%d" % (res, qty))
                 short = qty - float(have.get(res, 0))

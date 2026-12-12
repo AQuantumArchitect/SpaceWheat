@@ -116,7 +116,9 @@ func _market_offer() -> Dictionary:
 	c.set_meta("shared", true)
 	var offer: Dictionary = QuestPipeline.from_market_contract(c, null)
 	# The planner draws from the faction's cloud; pin the settlement on a fixed bundle.
+	# (`pay` is the deal's own field; main has no such field, and ignores it.)
 	offer["reward_resources"] = {"🍞": 4}
+	offer["pay"] = {"🍞": 4}
 	return offer
 
 
