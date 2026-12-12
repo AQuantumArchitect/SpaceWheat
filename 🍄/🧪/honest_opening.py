@@ -47,7 +47,8 @@ ACT0 = ["core_loop", "contracts", "wayfinding", "superposition", "entanglement",
 # player does not have.
 READ_VERBS = {"story_flags", "story_offers", "active_quests", "resource_snapshot",
               "overlay_text", "biome_slots", "board_state", "instrument_state",
-              "confirm_state", "ui_unlocks", "berry_state", "plot_glance"}
+              "confirm_state", "ui_unlocks", "berry_state", "plot_glance",
+              "submenu_state", "quest_projection"}
 INPUT_VERBS = {"press_key"}
 
 
@@ -419,8 +420,11 @@ class HonestDrive:
             self.press("e", settle=8)  # refresh the market
         if not pick:
             self.press("escape", settle=6)
-            return "no affordable %s offer on the %s board in 10 refreshes (saw %s)" % (
-                faction, biome, ", ".join(seen[-8:]) or "none")
+            w = self.wallet()
+            why = "MILLWRIGHT-UNLOCKABLE (issue 315): " if "Millwright" in faction else ""
+            return "%sno affordable %s offer on the %s board in 10 refreshes (saw %s; wallet %s)" % (
+                why, faction, biome, ", ".join(seen[-8:]) or "none",
+                json.dumps({k: w.get(k, 0) for k in ("👥", "🧺", "🌱", "🔨", "📜")}, ensure_ascii=False))
         i, o = pick
         before = {int(a.get("id", -1)) for a in self.actives()}
         self.press(SEL_KEYS[i], settle=6)
@@ -526,6 +530,7 @@ class HonestDrive:
         for rnd in range(rounds):
             bs = self.t("berry_state", biome=biome)
             if int(bs.get("consumed_count", 0)) >= target:
+                self.log("  ritual %s: %d consumed after %d rounds" % (biome, target, rnd))
                 return True
             if axis is not None and not only:
                 only = self.axis_keys(biome, axis)
@@ -569,6 +574,7 @@ class HonestDrive:
             return self.stop(label, why)
         for _ in range(6):
             q = self.active_for(fid)
+            self.log("  wait %s: %s" % (fid, json.dumps(q, ensure_ascii=False)[:600]))
             if not q:
                 break
             if q.get("status") == "ready":
@@ -582,7 +588,10 @@ class HonestDrive:
         return None
 
     def inject_known_word(self):
-        if float(self.wallet().get("🌱", 0)) < 5:
+        w0 = self.wallet()
+        self.log("  plant: wallet 🌱=%s 🔨=%s 🧺=%s 👥=%s" % tuple(
+            w0.get(k, 0) for k in ("🌱", "🔨", "🧺", "👥")))
+        if float(w0.get("🌱", 0)) < 5:
             why = self.millwright_delivery("Hearth Keepers", pays="🌱")
             if why:
                 return "could not buy 🌱×5 for the plant: " + why
@@ -595,7 +604,41 @@ class HonestDrive:
             return "no empty Village plot to plant a word in"
         self.press(empty[0].lower(), settle=6)
         self.press("r", settle=10)   # Add Icon → word picker
-        self.press("e", settle=12)   # 🌾/👥 — the word every Demos player knows
+        # A player reads the picker's words and their price (🌱×5 plus 13 of
+        # the south emoji) and takes one the wallet covers. The word in the
+        # E slot is whichever sorts second by affinity, so it is not fixed.
+        picked = None
+        picked_page = 0
+        seen = []
+        for page in range(4):
+            sm = self.t("submenu_state")
+            if not sm.get("in_submenu"):
+                return "Add Icon opened no word picker (wallet %s)" % json.dumps(
+                    self.wallet(), ensure_ascii=False)
+            have = self.wallet()
+            for slot in ("Q", "E", "R"):
+                o = (sm.get("slots") or {}).get(slot)
+                if not o or not o.get("south"):
+                    continue
+                south = o["south"]
+                ok = float(have.get("🌱", 0)) >= 5 and float(have.get(south, 0)) >= 13
+                seen.append("p%d/%s %s/%s %s=%s %s" % (page, slot, o["north"], south, south,
+                            have.get(south, 0), "ok" if ok else "short"))
+                if ok and picked is None:
+                    picked = slot
+                    picked_page = page
+            if picked is not None:
+                break
+            self.press("f", settle=8)   # next page of words
+        self.log("  plant: picker %s; wallet 🌱=%s; taking %s" % (seen, self.wallet().get("🌱", 0), picked))
+        if picked is None:
+            return "no word in the picker is affordable: %s" % "; ".join(seen)
+        if picked != "E" or picked_page:
+            self.report["notes"].append("plant: E slot not the pick, took p%d/%s (%s)" % (
+                picked_page, picked, seen))
+        self.press(picked.lower(), settle=12)
+        qp = self.t("quest_projection")
+        self.log("  plant: gate_counters %s" % json.dumps(qp.get("gate_counters", {}), ensure_ascii=False))
         return None
 
     def chart_story_biomes(self, wanted, tries=5):
