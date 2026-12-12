@@ -15,13 +15,6 @@ extends RefCounted
 ## gate is braid_order's: refresh the cached mutual information from the live ρ,
 ## so a just-built Bell scores at once (_refresh_mi).
 ##
-## Batch Flow (for multi-select):
-##   UI Shift+E → GateInjector.inject_gate_batch(ordered_gates)
-##        ↓
-##   Apply all gates in order → one MI refresh per touched biome at the end
-
-
-
 ## ============================================================================
 ## BATCH GATE INJECTION (Multi-select operations)
 ## ============================================================================

@@ -2611,8 +2611,7 @@ func _cost_shortfall_words(action_name: String) -> String:
 func _perform_shift_key_action(action_key: String) -> void:
 	# Apply the Q/E/R action across all checked plots (multi-select batch operation).
 
-	# For gate actions (Druid frame: unitary gates), uses batch injection.
-	# Selection order is preserved - gates are applied in the order plots were checked.
+	# Druid gates are applied in the order plots were checked.
 	var current_frame_name: String = ToolConfig.get_current_frame()
 	# Progressive disclosure (phase-3 funnel): structurally separate dispatch
 	# path from _perform_action (Shift+Q/E/R bulk-apply), so it needs its own
@@ -2676,8 +2675,6 @@ func _run_shift_batch(action_name: String, positions: Array, symbol: String, log
 		"biome": str(_instrument.current_biome),
 	}
 
-	# BATCH GATE PATH: For Druid frame (unitary) gate actions, use batch injection
-	# This applies all gates in selection order
 	if _is_gate_action(action_name):
 		_perform_batch_gate_action(action_name, positions, symbol, log_label)
 		_restore_selection(original_selection)
@@ -2709,107 +2706,62 @@ func _run_shift_batch(action_name: String, positions: Array, symbol: String, log
 		# Every checked plot refused — say so instead of pretending nothing happened.
 		_toast_player("%s: no valid targets among %d checked plots." % [log_label, positions.size()])
 	elif fired < positions.size():
-		# Partial batch: a silent skip reads as "the feature only did one" (QA2).
-		_toast_player("%s: %d of %d checked plots — %d skipped (not valid targets)." % [
-				log_label, fired, positions.size(), positions.size() - fired])
+		_toast_partial_batch(log_label, fired, positions.size(), "not valid targets")
+
+
+func _toast_partial_batch(log_label: String, fired: int, total: int, reason: String) -> void:
+	_toast_player("%s: %d of %d checked plots — %d skipped (%s)." % [
+		log_label, fired, total, total - fired, reason])
 
 
 func _is_gate_action(action_name: String) -> bool:
-	# Check if action is a unitary gate operation (eligible for batch injection).
 	return action_name in ["hadamard", "rotate_up", "rotate_down"]
 
 
-func _perform_batch_gate_action(action_name: String, positions: Array, symbol: String, log_label: String) -> void:
-	# Apply gate action to multiple qubits using batch injection.
-
-	# Gates are applied in selection order (first checked = first gate applied).
-
-	# Args:
-	# action_name: Gate action (hadamard, rotate_up, rotate_down)
-	# positions: Array[Vector2i] of grid positions in selection order
-	# symbol: Log symbol
-	# log_label: Human-readable label
-	const GateInjectorClass = preload("res://Core/QuantumSubstrate/GateInjector.gd")
-
-	# Determine gate name from action
-	var gate_name = _get_gate_name_for_action(action_name)
-	if gate_name == "":
-		_verbose.warn("input", "⚠️", "Unknown gate action: %s" % action_name)
-		return
-
-	# Collect gate operations in selection order
-	var gate_ops: Array = []
-	var order_log: Array = []
-
+func _perform_batch_gate_action(action_name: String, positions: Array, symbol: String, log_label: String) -> Dictionary:
+	var results: Array = []
+	var order: Array = []
+	var refusal: Dictionary = {}
+	var shortfall := false
 	for pos in positions:
-		var biome = _get_biome_for_position(pos)
-		if not biome or not biome.quantum_computer:
-			continue
+		# Each target uses the single verb's operator, cost transaction and quest receipt.
+		var attempt := _execute_druid_gate(action_name, [pos])
+		var per_plot: Array = attempt.get("results", [attempt])
+		results.append_array(per_plot)
+		if attempt.get("success", false):
+			order.append(per_plot[0]["register_id"])
+		elif attempt.get("error") == "insufficient_resources":
+			refusal = attempt
+			shortfall = true
+			break
+		elif refusal.is_empty():
+			refusal = attempt
 
-		var qubit = _get_qubit_for_position(pos, biome)
-		if qubit < 0:
-			continue
-
-		gate_ops.append({
-			"biome": biome,
-			"qubit": qubit,
-			"gate_name": gate_name
-		})
-		order_log.append("q%d" % qubit)
-
-	if gate_ops.is_empty():
-		# A mass-op that does nothing must SAY so (anti-gating law) — this was a
-		# verbose-only bail: no toast, no action_performed, a silent Shift+verb.
-		_verbose.warn("input", "⚠️", "No valid qubits for batch gate")
-		var first_resolved: Dictionary = PlotRegisterResolver.resolve(farm, positions[0]) if positions.size() > 0 else {}
-		var nq := int(first_resolved.get("num_qubits", 0))
-		var bname := str(first_resolved.get("biome_name", ""))
-		var msg := "No qubits under the checked plots"
-		if bname != "" and nq > 0:
-			msg = "%s holds %d qubit%s — the checked slots are beyond them" % [
-				bname, nq, "" if nq == 1 else "s"]
-		var refusal := {"success": false, "error": "no_valid_qubits", "message": msg}
-		_toast_refusal(log_label, refusal)
-		action_performed.emit(action_name, refusal)
-		return
-
-	_verbose.info("input", symbol, "Batch %s on %d qubits (order: %s)" % [
-		log_label, gate_ops.size(), " → ".join(order_log)
-	])
-
-	# BATCH INJECTION: all gates applied in order
-	var result = GateInjectorClass.inject_gate_batch(gate_ops, farm)
-
-	if result.success:
-		_verbose.info("input", "✓", "Applied %d gates, order preserved: %s" % [
-			result.applied_count, result.order
-		])
-	else:
-		_verbose.warn("input", "✗", "Batch gate failed: %s" % result.get("error", "unknown"))
-
-	action_performed.emit(action_name, result)
+	var applied := order.size()
+	var result := {
+		"success": applied > 0,
+		"applied_count": applied,
+		"failed_count": positions.size() - applied,
+		"results": results,
+		"order": order,
+		"batch_injected": true,
+	}
+	if applied == 0:
+		result.merge(refusal)
+		_toast_refusal(log_label, result)
+	elif applied < positions.size():
+		var reason := str(refusal["message"]) if shortfall else "not valid targets"
+		_toast_partial_batch(log_label, applied, positions.size(), reason)
+	_log_action_result(action_name, symbol, log_label, result)
 	_refresh_plot_tiles(positions)
+	return result
 
 
-func _get_gate_name_for_action(action_name: String) -> String:
-	# Map action name to gate library name.
-	match action_name:
-		"hadamard":
-			return "H"
-		"rotate_up", "rotate_down":
-			# Get axis from Druid frame's sub-mode (X, Y, or Z)
-			var axis = ToolConfig.get_frame_mode_name(ToolConfig.FRAME_DRUID)
-			if axis == "":
-				axis = "X"
-			return "R" + axis.to_lower()  # Rx, Ry, or Rz
-		_:
-			return ""
-
-
-func _get_biome_for_position(pos: Vector2i):
-	# Delegates to the ONE slot→qubit authority shared with the display and
-	# GateActionHandler (this used to be a third private resolution path).
-	return PlotRegisterResolver.resolve(farm, pos).get("biome")
+func _execute_druid_gate(action_name: String, positions: Array[Vector2i]) -> Dictionary:
+	if action_name == "hadamard":
+		return _instrument.action_hadamard(positions)
+	var direction := 1 if action_name == "rotate_up" else -1
+	return _instrument.action_rotate(positions, direction)
 
 
 func _get_qubit_for_position(pos: Vector2i, _biome) -> int:
@@ -3016,12 +2968,8 @@ func _execute_action(action_name: String) -> Dictionary:
 
 	var result: Dictionary
 	match action_name:
-		"rotate_up":
-			result = _instrument.action_rotate(positions, 1)
-		"rotate_down":
-			result = _instrument.action_rotate(positions, -1)
-		"hadamard":
-			result = _instrument.action_hadamard(positions)
+		"rotate_up", "rotate_down", "hadamard":
+			result = _execute_druid_gate(action_name, positions)
 		"spark_north":
 			result = _instrument.action_spark_north(positions)
 			if result.get("success", false):
