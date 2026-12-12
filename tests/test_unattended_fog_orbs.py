@@ -46,12 +46,12 @@ def test_the_ball_is_the_ground_and_ground_does_not_come_and_go() -> None:
 
 def test_an_unattended_orb_carries_no_label_and_no_readout() -> None:
     """`np`/`spr` are the |0>/|1> pole emoji, `dot` the live Bloch state point,
-    `ring` the gold ripeness ring, `eq`/`axisline` the phase circle and
-    measurement axis. Every one of them reports state the player has not looked
-    at yet."""
+    `cage` the three rings and bars that read the state (they replaced the
+    gold ripeness ring and the phase circle and measurement axis). Every one of
+    them reports state the player has not looked at yet."""
     body = func("_set_bubble_revealed")
     hidden = body.split("for k in [")[1].split("]")[0]
-    for part in ("eq", "axisline", "np", "spr", "dot", "ring"):
+    for part in ("np", "spr", "dot", "cage"):
         assert '"%s"' % part in hidden, (
             "%r must be reveal-gated: an unattended register is a DIMMED, "
             "UNLABELLED sphere, not a live instrument" % part
