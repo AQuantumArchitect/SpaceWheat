@@ -2118,6 +2118,11 @@ func handle_bubble_tap(grid_pos: Vector2i, shift: bool = false) -> Dictionary:
 			result = _run_action("measure", "📊", "Strike")
 		_:
 			result = _run_action(verb, "🎉", verb.capitalize())
+	if verb == "attend" and bool(result.get("noop", false)) 			and str(result.get("already", "")) == "already_measured":
+		# A struck plot cannot be attended until its bank is gathered: the tap
+		# did nothing, so say the way out (and stay on Attend in the cycle).
+		_toast_player("Already struck — %s" % _gather_gesture_words())
+		return result
 	if bool(result.get("success", false)):
 		_tap_last_verb = verb
 	return result
@@ -2231,6 +2236,22 @@ func _tap_verb_applies(verb: String, grid_pos: Vector2i) -> bool:
 	var plot = farm.grid.get_plot(grid_pos) if farm and farm.grid else null
 	var terminal = plot.terminal if plot else null
 	return terminal != null and terminal.can_measure()
+
+
+## "hold or right-click to Gather (Q)": the hat's hold verb and the key that
+## fires it, both read from ToolConfig (nothing hand-lettered).
+func _gather_gesture_words() -> String:
+	var verb := ToolConfig.get_hold_verb()
+	var label := verb
+	var key_name := ""
+	for k in InputBindingRegistry.ACTION_KEYS:
+		var a: Dictionary = ToolConfig.get_action(ToolConfig.FRAME_ACE, k)
+		if str(a.get("action", "")) == verb:
+			label = str(a.get("label", verb))
+			key_name = k
+			break
+	var tail := " (%s)" % key_name if key_name != "" else ""
+	return "hold or right-click to %s%s" % [label, tail]
 
 
 ## Would a hold or right click on grid_pos gather: a struck plot with a bank

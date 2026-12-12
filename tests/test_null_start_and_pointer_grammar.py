@@ -79,8 +79,18 @@ def test_middle_click_routes_like_the_e_key():
     assert "MOUSE_BUTTON_MIDDLE" in FIELD
 
 
-def test_hold_reuses_the_plot_tile_constant():
+def test_a_refusing_tap_names_the_gather_gesture_from_the_keymap():
+    body = _body(QII, "handle_bubble_tap")
+    assert "_gather_gesture_words()" in body and '"already_measured"' in body
+    words = _body(QII, "_gather_gesture_words")
+    assert "ToolConfig.get_hold_verb()" in words and "InputBindingRegistry.ACTION_KEYS" in words
+    assert '"Q"' not in words, "the key label comes from the keymap, not a hand-written letter"
+
+
+def test_hold_reuses_the_plot_tile_constant_and_fires_before_release():
     assert "PlotTile.LONG_PRESS_TIME" in FIELD
+    proc = FIELD.split("func _process(dt: float)")[1].split("func _")[0]
+    assert "_hold_armed" in proc and "_hold_fired = true" in proc and "MOUSE_BUTTON_RIGHT" in proc
 
 
 def test_plot_verbs_refuse_at_null_before_charging():
@@ -222,7 +232,7 @@ def test_tap_cycle_hold_right_click_and_middle(seat):
     seat.tap()
     assert [a for a, ok in seat.verbs() if ok] == ["attend", "measure"]
     seat.t("tap", pos=PLOT, hold_ms=650, settle_frames=14)
-    assert seat.verbs() == [("pop", True)]
+    assert seat.verbs() == [("pop", True)]   # exactly one: the release after a fired hold adds nothing
     # a quick press is a tap, never a hold
     seat.tap()
     assert [a for a, _ok in seat.verbs()] == ["attend"]
