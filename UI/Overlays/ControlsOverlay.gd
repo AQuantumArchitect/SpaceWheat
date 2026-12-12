@@ -7,8 +7,9 @@ extends "res://UI/Core/Surface.gd"
 ## are in this playthrough, what's happened, what to do.
 ##
 ## Keyboard grammar matches the rest of the game (and Z):
-##   TYUIO  = tabs (Self / Story / · / Arc / Guide), top row
-##           (U slot intentionally empty — live quest pipeline lives on C)
+##   TYIO   = tabs (Self / Arc / Guide / Story), top row. Arc is the one page of
+##           charges grouped by arc: what is on offer and what you hold (the
+##           old Charge room is gone; U is only Commitments, on C)
 ##   GHJKL; = items within the active tab, same row as plot slots
 ##   [ / ]  = cycle tabs (surface frame cycle)
 ##   , / .  = cycle top-level menus
@@ -21,9 +22,14 @@ extends "res://UI/Core/Surface.gd"
 ##   1/2/3/4/5/6 = identity qubit on Self (biome plots, cap 6); Story 1/2/3 still picks expression icons.
 ##   Z/ESC  = close
 ##
-## frame_ids = [self, story, arc, guide] — one per tab.
+## frame_ids = [self, arc, guide, story] — one per tab.
 
 const PredicateGloss = preload("res://Core/Quests/PredicateGloss.gd")
+const ChargeGlyph     = preload("res://Core/Story/ChargeGlyph.gd")
+const ArcPage         = preload("res://Core/Story/ArcPage.gd")
+const GlyphLine       = preload("res://UI/Widgets/GlyphLine.gd")
+const GlyphPage       = preload("res://UI/Widgets/GlyphPage.gd")
+const GlyphLanguage   = preload("res://Core/Story/GlyphLanguage.gd")
 const ToolConfig      = preload("res://Core/GameState/ToolConfig.gd")
 const UIProgression   = preload("res://UI/Core/UIProgression.gd")
 const IntroVoice      = preload("res://Core/Story/IntroVoice.gd")
@@ -32,16 +38,15 @@ const IntroVoice      = preload("res://Core/Story/IntroVoice.gd")
 # TABS / FRAMES
 # =============================================================================
 
-enum Tab { SELF, STORY, ARC, GUIDE, CHARGE }
+enum Tab { SELF, STORY, ARC, GUIDE }
 
-## X shares C's grammar (UI/Core/SurfaceRooms.gd): T identity, Y the offers
-## (Arc), U what you've taken on (Charge), I information (Guide). Story — the
+## X shares C's grammar (UI/Core/SurfaceRooms.gd): T identity, Y the arcs (what
+## is on offer and what you hold, one page), I information (Guide). Story — the
 ## world's chatter — keeps O. The keys are the campaign keymap's
 ## (guide.keymap.surfaces.X); tests/test_surface_graph.py holds them equal.
 const TAB_ROW := [
 	{"key": SurfaceRooms.KEY_IDENTITY, "tab": Tab.SELF,   "name": SurfaceRooms.NAME_SELF,   "frame": "self"},
 	{"key": SurfaceRooms.KEY_OFFERS,   "tab": Tab.ARC,    "name": SurfaceRooms.NAME_ARC,    "frame": "arc"},
-	{"key": SurfaceRooms.KEY_HELD,     "tab": Tab.CHARGE, "name": SurfaceRooms.NAME_CHARGE, "frame": "charge"},
 	{"key": SurfaceRooms.KEY_INFO,     "tab": Tab.GUIDE,  "name": SurfaceRooms.NAME_GUIDE,  "frame": "guide"},
 	{"key": SurfaceRooms.KEY_STORY,    "tab": Tab.STORY,  "name": SurfaceRooms.NAME_STORY,  "frame": "story"},
 ]
@@ -49,7 +54,6 @@ const TAB_ROW := [
 const TAB_BY_KEYCODE := {
 	KEY_T: Tab.SELF,
 	KEY_Y: Tab.ARC,
-	KEY_U: Tab.CHARGE,
 	KEY_I: Tab.GUIDE,
 	KEY_O: Tab.STORY,
 }
@@ -63,24 +67,21 @@ const FRAME_SELF    := "self"
 const FRAME_STORY   := "story"
 const FRAME_ARC     := "arc"
 const FRAME_GUIDE   := "guide"
-const FRAME_CHARGE  := "charge"
 
 const TAB_TO_FRAME := {
 	Tab.SELF:    FRAME_SELF,
 	Tab.STORY:   FRAME_STORY,
 	Tab.ARC:     FRAME_ARC,
 	Tab.GUIDE:   FRAME_GUIDE,
-	Tab.CHARGE:  FRAME_CHARGE,
 }
 const FRAME_TO_TAB := {
 	FRAME_SELF:    Tab.SELF,
 	FRAME_STORY:   Tab.STORY,
 	FRAME_ARC:     Tab.ARC,
 	FRAME_GUIDE:   Tab.GUIDE,
-	FRAME_CHARGE:  Tab.CHARGE,
 }
 
-# Arc tab (I) — the Demos story spine: fired/unfired story flags + arc-quest offers.
+# Arc tab (Y) — one page of glyph lines grouped by arc: offers and held charges.
 const MAX_VISIBLE_ITEMS := 6
 const COLOR_ARC_FIRED := Color(0.5, 0.75, 0.55, 0.85)
 const COLOR_ARC_UNFIRED := Color(0.85, 0.7, 0.4, 0.95)
@@ -158,20 +159,12 @@ var _self_picker_icon: int = 0     # cursor into known_icons (GHJKL; navigates)
 var _self_picker_page: int = 0     # page of known_icons (6 per page)
 
 # Arc tab state.
-var _arc_selected_idx: int = 0        # GHJKL; cursor — ABSOLUTE index into _arc_rows()
-var _arc_page: int = 0                # A/D page over the 6-row window (57 flags, 6 slots)
+var _arc_selected_idx: int = 0        # GHJKL; cursor — ABSOLUTE row of the page (-1: nothing selected, after an act)
+var _arc_inspect_open: bool = false   # a row picked on purpose / E: its detail unfolded; F flattens
 var _arc_signal_connected: bool = false
-# Mouse second-click used to Accept (QuestBoard market parity) — that was
-# a breach of what Arc is for. Arc is a catalog: inspect-on-tap, then
-# shunt-on-the-next-tap (contract → C, verb → field). Accept is R only.
-# The arm flag tracks "this row was deliberately picked" so a flash still
-# happens; it never fires accept.
-var _arc_row_confirm_armed: bool = false
-var _arc_inspect_open: bool = false        # E / first tap unfolds physics in the row; F flattens. No toast.
-
-# Charge tab state: the story beats you have signed (QuestManager.charge_quests).
-var _charge_selected_idx: int = 0
-var _charge_page: int = 0
+var _arc_model: Dictionary = {}       # ArcPage.build: sections and charges, in page order
+var _arc_page_node = null             # the GlyphPage on screen
+var _arc_detail_box: VBoxContainer = null
 
 # UI refs.
 var _status_line: Label = null
@@ -193,7 +186,7 @@ func _init() -> void:
 	use_scroll_container = true
 	content_spacing = 8
 	surface_id = "X"
-	frame_ids = [FRAME_SELF, FRAME_ARC, FRAME_CHARGE, FRAME_GUIDE, FRAME_STORY]
+	frame_ids = [FRAME_SELF, FRAME_ARC, FRAME_GUIDE, FRAME_STORY]
 	frame_id = TAB_TO_FRAME.get(_current_tab, FRAME_SELF)
 
 # =============================================================================
@@ -219,7 +212,10 @@ func _build_content(container: Control) -> void:
 	container.add_child(_body_box)
 
 	_close_hint = Label.new()
-	_close_hint.text = "tabs and rows are tappable   ·   ESC close   ·   T Y U I O tabs   ·   G H J K L ; ' items"
+	var tab_keys: PackedStringArray = []
+	for entry in TAB_ROW:
+		tab_keys.append(str(entry.get("key", "")))
+	_close_hint.text = "tabs and rows are tappable   ·   ESC close   ·   %s tabs   ·   G H J K L ; ' items" % " ".join(tab_keys)
 	_close_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_close_hint.add_theme_font_size_override("font_size", 11)
 	_close_hint.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
@@ -283,18 +279,23 @@ func _declare_tab_actions() -> void:
 				"F": {"label": "▶ Play"},
 			}
 		Tab.ARC:
-			# Row-kind honesty: Q (dismiss) and R (accept) only act on offer
-			# rows — a story-flag row took the keypress and silently refused
-			# while the chips promised Accept/Dismiss for the whole tab.
+			# Row-kind honesty: Q (dismiss) and R (accept, claim) only act on the rows
+			# they mean — a held charge took the keypress and silently refused while
+			# the chips promised Accept/Dismiss for the whole tab.
 			# Blank labels here make OverlayBase render "—" chips AND speak
 			# ("nothing on R here") on both keyboard and chip-tap paths.
-			# Re-declared on every selection/page change (see _select_arc_row,
-			# _select_item_in_tab, _on_navigate).
-			if _selected_arc_kind() == "arc_quest":
+			# Re-declared on every selection/page change.
+			var arc_kind := _selected_arc_kind()
+			if arc_kind == "offered":
 				infos = {
 					"Q": {"label": "Dismiss"},
 					"E": {"label": "Flatten" if _arc_inspect_open else "Inspect"},
 					"R": {"label": "Accept"},
+				}
+			elif arc_kind == "ready":
+				infos = {
+					"E": {"label": "Flatten" if _arc_inspect_open else "Inspect"},
+					"R": {"label": "Claim"},
 				}
 			else:
 				infos = {
@@ -306,11 +307,6 @@ func _declare_tab_actions() -> void:
 			infos = {
 				"R": {"label": "Assign"},
 			}
-		Tab.CHARGE:
-			if _selected_charge_ready():
-				infos = {"R": {"label": "Claim"}}
-			else:
-				infos = {}
 		_:
 			infos = {}
 	push_action_infos(infos)
@@ -324,11 +320,9 @@ func _refresh_status_line() -> void:
 		Tab.STORY:
 			_status_line.text = "this run · what has been said"
 		Tab.ARC:
-			_status_line.text = "this run · open doors"
+			_status_line.text = "this run · open doors and what you hold"
 		Tab.GUIDE:
 			_status_line.text = "this run · how to play"
-		Tab.CHARGE:
-			_status_line.text = "this run · what you have signed"
 		_:
 			_status_line.text = "this run"
 
@@ -348,8 +342,8 @@ func _refresh_tab_row() -> void:
 		var name_str := str(entry.get("name", ""))
 		if tab_enum == Tab.ARC and arc_waiting > 0:
 			name_str = "%s 📜%d" % [name_str, arc_waiting]
-		if tab_enum == Tab.CHARGE:
-			var ready_n := _charge_ready_count()
+		if tab_enum == Tab.ARC:
+			var ready_n := _arc_ready_count()
 			if ready_n > 0:
 				name_str = "%s ✓%d" % [name_str, ready_n]
 		var lbl: Label = _tab_labels.get(key_str, null)
@@ -370,9 +364,8 @@ func _refresh_body() -> void:
 	match _current_tab:
 		Tab.SELF:    _build_self_body()
 		Tab.STORY:   _build_story_body()
-		Tab.ARC:     _build_arc_body()
+		Tab.ARC:     _build_arc_page()
 		Tab.GUIDE:   _build_guide_body()
-		Tab.CHARGE:  _build_charge_body()
 
 # =============================================================================
 # BODY: SELF — the mirror. 12-axis alignment strip + faction standings.
@@ -388,8 +381,8 @@ func _refresh_body() -> void:
 func _build_self_next_pointer() -> void:
 	# Navigation cue only — do not reprint the live ask (that's the banner).
 	var row := Label.new()
-	row.text = "open doors are on %s [%s], signed ones on %s [%s]  ·  tap" % [
-			SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS, SurfaceRooms.NAME_CHARGE, SurfaceRooms.KEY_HELD]
+	row.text = "open doors, and what you hold, are on %s [%s]  ·  tap" % [
+			SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS]
 	row.add_theme_font_size_override("font_size", 13)
 	row.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -442,6 +435,35 @@ func _build_felt_weather(farm) -> void:
 	var pinned: String = farm.get_pinned_faction_name() if farm.has_method("get_pinned_faction_name") else ""
 	if pinned != "":
 		_body_box.add_child(_make_muted_label("you are %s" % pinned, 13))
+	_add_standing_ledger(farm, standings)
+
+
+## Faction standings as ledger lines on the same page type as the Arc tab: one line per
+## faction that has taken your measure, the strongest six.
+func _add_standing_ledger(farm, standings: Dictionary) -> void:
+	var rows: Array = []
+	for fname in standings.keys():
+		var s = standings[fname]
+		if s == null or str(fname) == "The Demos":
+			continue
+		var mag := 0.0
+		for ch in ["trust", "access", "legitimacy", "attention", "entanglement", "debt"]:
+			if ch in s:
+				mag += absf(float(s.get(ch)))
+		if mag < 0.0001:
+			continue
+		rows.append({"name": str(fname), "mag": mag, "s": s})
+	if rows.is_empty():
+		return
+	rows.sort_custom(func(a, b): return float(a["mag"]) > float(b["mag"]))
+	var lines: Array = []
+	for r in rows.slice(0, MAX_VISIBLE_ITEMS):
+		lines.append(ChargeGlyph.standing_line(str(r["name"]), r["s"]))
+	var pg = GlyphPage.new()
+	pg.name = "StandingLedger"
+	pg.packed = true
+	pg.set_sections([{"header": "", "note": "", "indent": 0, "lines": lines}])
+	_body_box.add_child(pg)
 
 
 func _dominant_standing_channel(s) -> String:
@@ -527,109 +549,6 @@ func _top_other_faction_by_magnitude(standings: Dictionary) -> String:
 			best_mag = mag
 			best_name = str(fname)
 	return best_name
-
-## Render top factions with full 6-channel standing + signature progress.
-## Sorted by aggregate scalar magnitude. Up to 6 rows.
-func _render_faction_standings_grid(farm, standings: Dictionary) -> void:
-	# sig column = SIGNATURE progress: signature is the faction's set of ICONS
-	# (2-emoji axes), NOT its cloud (atoms). The old code counted cloud atoms
-	# against get_known_emojis() — cloud-recognition, which diverges for 7/99
-	# factions (Millwright's Union teaches Lumber 🪓/🪵 outside its 6-atom
-	# cloud; Carrion Throne's cloud holds 👥 so it read 1/8 at boot with zero
-	# icons incorporated). Incorporation lives in farm.known_icons; pair
-	# identity goes through IconRegistry's VS16-normalized keys (d1-04 wave-2).
-	var known_icons: Array = farm.known_icons if farm != null and "known_icons" in farm else []
-	# Autoload resolved by node path, not bare identifier — a bare IconRegistry
-	# fails script compile under the `-s` headless harness, where autoload
-	# globals aren't populated (defect class test_surface_headless_smoke exposed
-	# in BiomeInspectorOverlay; idiom per IconCard.gd:67). Static calls route
-	# through the instance too — legal in GDScript, keeps one resolution.
-	var icon_registry = (Engine.get_main_loop().root.get_node_or_null("/root/IconRegistry")
-		if Engine.get_main_loop() and Engine.get_main_loop().root else null)
-	var incorporated: Dictionary = (icon_registry.discovered_set_from_icons(known_icons)
-		if icon_registry != null else {})
-
-	var rows: Array = []
-	for fname in standings.keys():
-		var s = standings[fname]
-		if s == null:
-			continue
-		var sc: float = s.scalar() if s.has_method("scalar") else 0.0
-		if absf(sc) < 0.0001 \
-				and absf(s.trust) < 0.0001 and absf(s.debt) < 0.0001 \
-				and absf(s.attention) < 0.0001 and absf(s.access) < 0.0001 \
-				and absf(s.legitimacy) < 0.0001 and absf(s.entanglement) < 0.0001:
-			continue
-		var sig_icons: Array = (icon_registry.get_icons_for_faction(str(fname))
-			if icon_registry != null else [])
-		var sig_total: int = sig_icons.size()
-		var sig_known: int = 0
-		for rec in sig_icons:
-			if not (rec is Dictionary):
-				continue
-			if icon_registry.is_icon_discovered(str(rec.get("pole_0", "")), str(rec.get("pole_1", "")), incorporated):
-				sig_known += 1
-		rows.append({
-			"faction": str(fname),
-			"scalar": sc,
-			"trust": float(s.trust),
-			"debt": float(s.debt),
-			"attention": float(s.attention),
-			"access": float(s.access),
-			"legitimacy": float(s.legitimacy),
-			"entanglement": float(s.entanglement),
-			"sig_known": sig_known,
-			"sig_total": sig_total,
-		})
-
-	rows.sort_custom(func(a, b): return absf(float(a.scalar)) > absf(float(b.scalar)))
-
-	if rows.is_empty():
-		_body_box.add_child(_make_muted_label("(no significant standings yet)", 11))
-		return
-
-	# Header row — channel labels.
-	_body_box.add_child(_make_standing_row(["faction", "trst", "dbt", "attn", "acc", "leg", "ent", "sig"], COLOR_HEADER, true))
-
-	var shown := 0
-	for row in rows:
-		if shown >= 6:
-			break
-		var color: Color = UIStyleFactory.COLOR_VALUE if shown == 0 else UIStyleFactory.COLOR_ITEM_IDLE
-		var cells := [
-			str(row.faction),
-			"%+.2f" % float(row.trust),
-			"%+.2f" % float(row.debt),
-			"%+.2f" % float(row.attention),
-			"%+.2f" % float(row.access),
-			"%+.2f" % float(row.legitimacy),
-			"%+.2f" % float(row.entanglement),
-			"%d/%d" % [int(row.sig_known), int(row.sig_total)],
-		]
-		_body_box.add_child(_make_standing_row(cells, color, false))
-		shown += 1
-
-	if rows.size() > 6:
-		_body_box.add_child(_make_muted_label(
-			"… %d more standings on V `affinity`" % (rows.size() - 6), 11))
-
-## Build a single fixed-width row for the standing grid. cells[0] is faction
-## name (wide); cells[1..6] are channel values; cells[7] is sig progress.
-func _make_standing_row(cells: Array, color: Color, is_header: bool) -> HBoxContainer:
-	const WIDTHS: Array = [148, 48, 48, 48, 48, 48, 48, 56]
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	for i in range(cells.size()):
-		var lbl := Label.new()
-		lbl.text = str(cells[i])
-		lbl.add_theme_font_size_override("font_size", 10 if is_header else 11)
-		lbl.add_theme_color_override("font_color", color)
-		if i < WIDTHS.size():
-			lbl.custom_minimum_size = Vector2(WIDTHS[i], 0)
-		if i == 0:
-			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(lbl)
-	return row
 
 func _build_lexicon_section(farm) -> void:
 	_body_box.add_child(_make_section_header("lexicon"))
@@ -1327,31 +1246,24 @@ func _process(delta: float) -> void:
 		else:
 			_refresh_story_live()
 
-## Charge is a live list: a beat turns ready while the tab is open (or the
-## player walks away and back). The rows, the percent and the Claim chip must
-## follow, or the banner says Claim while R is gated off as "nothing on R here".
+## The page is live: a beat turns ready while the tab is open, a reading moves, an
+## offer arrives. The lines, the light and the Claim chip must follow, or the banner
+## says Claim while R is gated off as "nothing on R here".
 var _charge_live_accum: float = 0.0
 var _charge_live_sig: String = ""
 
 func _tick_charge_live(delta: float) -> void:
-	if (_current_tab != Tab.CHARGE and _current_tab != Tab.ARC) or not is_active or not visible:
+	if _current_tab != Tab.ARC or not is_active or not visible:
 		return
 	_charge_live_accum += delta
-	if _charge_live_accum < 0.4:
+	if _charge_live_accum < 0.5:
 		return
 	_charge_live_accum = 0.0
-	var sig := "%d|" % _current_tab
-	if _current_tab == Tab.CHARGE:
-		for q in _charge_rows():
-			sig += "%s:%s," % [str(q.get("id", "")), str(q.get("status", ""))]
-		sig += "|%d" % _charge_selected_idx
-	else:
-		# Arc: an offer appearing, being accepted elsewhere, or a beat firing
-		# changes what R means on the selected row.
-		for r in _arc_rows():
-			var rd = r.get("data", {})
-			sig += "%s:%s:%s," % [str(r.get("kind", "")), str(rd.get("id", "") if rd is Dictionary else ""), str(rd.get("status", "") if rd is Dictionary else "")]
-		sig += "|%d" % _arc_selected_idx
+	var sig := ""
+	var live := ArcPage.build(_arc_quest_manager(), InstrumentLocator.resolve_active_farm(self))
+	for it in live["charges"]:
+		sig += "%s:%s:%s," % [str(it["q"].get("id", "")), str(it["q"].get("status", "")), str(it["row_line"].get("sentence", ""))]
+	sig += "|%d" % _arc_selected_idx
 	if sig == _charge_live_sig:
 		return
 	_charge_live_sig = sig
@@ -1783,7 +1695,7 @@ func get_inspect_text() -> String:
 		Tab.SELF:
 			return _self_inspect_text()
 		Tab.ARC:
-			# Unfolds in the selected row (_arc_inspect_open). A toast here
+			# Unfolds under the page (_arc_inspect_open). A toast here
 			# was a second copy of the same postcard — the menu is the room.
 			return ""
 		_:
@@ -1902,7 +1814,7 @@ func _axis_bias_from_standings(farm) -> Array:
 func _on_action_q() -> void:
 	match _current_tab:
 		Tab.STORY:   _story_apply_verb("R")  # Q label "Harmonize" → engine R (player aligns toward target)
-		Tab.ARC:     _acknowledge_selected_arc()  # Q = dismiss the arc-quest beat
+		Tab.ARC:     _acknowledge_selected_arc()  # Q = dismiss the offer
 		_: pass
 
 func _on_action_e() -> void:
@@ -1912,7 +1824,7 @@ func _on_action_e() -> void:
 			_refresh_body()
 		Tab.ARC:
 			_arc_inspect_open = not _arc_inspect_open
-			_refresh_body()
+			_fill_arc_detail()
 			_declare_tab_actions()
 		_:
 			pass
@@ -1920,8 +1832,7 @@ func _on_action_e() -> void:
 func _on_action_r() -> void:
 	match _current_tab:
 		Tab.STORY:   _story_apply_verb("E")  # R label "Express" → engine E (strong commit / mass shift)
-		Tab.ARC:     _accept_selected_arc()  # R = accept the arc/tutorial quest into active
-		Tab.CHARGE:  _claim_selected_charge()
+		Tab.ARC:     _act_selected_arc()  # R = accept the offer, or claim the ready charge
 		Tab.SELF:
 			# R = screw in = commit: assign cursor's icon to the selected icon slot.
 			var farm = InstrumentLocator.resolve_active_farm(self)
@@ -1946,7 +1857,7 @@ func _on_action_f() -> void:
 		Tab.ARC:
 			if _arc_inspect_open:
 				_arc_inspect_open = false
-				_refresh_body()
+				_fill_arc_detail()
 				_declare_tab_actions()
 		_: pass
 
@@ -1966,8 +1877,14 @@ func _story_apply_verb(verb: String) -> void:
 	_refresh_body()
 
 # =============================================================================
-# BODY: ARC — the Demos story spine (fired/unfired flags + arc-quest offers).
-# Moved from C/QuestBoard: this is a narrative view and reads next to Story.
+# BODY: ARC — one page of glyph lines, grouped by arc (X → Y).
+# Offers (what you may Accept) and held charges (what you carry, Claim when
+# ready) used to be two rooms, Arc and Charge. They are one page now: each arc
+# on offer or held is a section whose header is the arc's scope line; under it,
+# its open step's charges, one line each (Core/Story/ArcPage.gd,
+# Core/Story/ChargeGlyph.gd). Held lines are lit, offered ones are faded.
+# The prose of the selected charge, from IntroVoice.quest_postcard, sits under
+# the page; it is the same text offered or held (#195).
 # =============================================================================
 
 # Arc resolves its quest manager lazily (like the farm), matching how every
@@ -1985,152 +1902,316 @@ func _ensure_arc_signal() -> void:
 
 func _on_arc_flag_changed(_flag_id: String, _flag: Dictionary) -> void:
 	if _current_tab == Tab.ARC:
-		_disarm_arc_confirm()  # a fired beat reorders _arc_rows() under the cursor
 		_refresh_body()
 
-func _build_arc_body() -> void:
-	var rows: Array = _arc_rows()
-	if rows.is_empty():
-		# Just after Accept the signed step LEAVES the Arc for Charge, so a bare
-		# "the next door hasn't opened" read as "Accept did nothing" (lost-lamb
-		# wall, 2026-11-09). Say where the step went when something is held.
-		var held: int = _charge_rows().size()
-		if held > 0:
-			_body_box.add_child(_make_muted_label("accepted — %d on %s [%s]; the next door opens when it is claimed" % [
-					held, SurfaceRooms.NAME_CHARGE, SurfaceRooms.KEY_HELD], 12))
-		else:
-			_body_box.add_child(_make_muted_label("the next door hasn't opened", 12))
-		return
-	# A/D pages the 6-row window over ALL rows — 57 flags used to compete for
-	# six slots with a muted "… N more not shown" and no way to reach them.
-	var page_count: int = maxi(1, int(ceil(float(rows.size()) / float(MAX_VISIBLE_ITEMS))))
-	_arc_page = clampi(_arc_page, 0, page_count - 1)
+
+## The key a verb is pressed with, from the campaign keymap (guide.keymap.verbs).
+func _verb_key(verb: String) -> String:
+	var km = CampaignRuntime.guide().get("keymap", {})
+	var verbs = km.get("verbs", {}) if km is Dictionary else {}
+	return str(verbs.get(verb, "")) if verbs is Dictionary else ""
+
+
+## "[R] Accept" with R from the keymap; just the word when the keymap names no key.
+func _verb_cue(verb: String, word: String) -> String:
+	var k := _verb_key(verb)
+	return "[%s] %s" % [k, word] if k != "" else word
+
+
+func _arc_charges() -> Array:
+	return _arc_model.get("charges", []) if _arc_model is Dictionary else []
+
+
+## The selected charge's page entry ({q, held, lines, …}), or {} when nothing is picked.
+func _selected_arc_charge() -> Dictionary:
+	var charges: Array = _arc_charges()
+	if _arc_selected_idx < 0 or _arc_selected_idx >= charges.size():
+		return {}
+	return charges[_arc_selected_idx]
+
+
+## What R, Q and the footer mean for the selected row: "offered", "ready", "held" or "".
+func _selected_arc_kind() -> String:
+	var it := _selected_arc_charge()
+	if it.is_empty():
+		return ""
+	if not bool(it.get("held", false)):
+		return "offered"
+	return "ready" if bool(it.get("ready", false)) else "held"
+
+
+func _arc_ready_count() -> int:
+	var n := 0
+	var qm = _arc_quest_manager()
+	if qm != null and qm.has_method("charge_quests"):
+		for q in qm.charge_quests():
+			if q is Dictionary and str(q.get("status", "")) == "ready":
+				n += 1
+	return n
+
+
+func _build_arc_page() -> void:
+	var qm = _arc_quest_manager()
+	var farm = InstrumentLocator.resolve_active_farm(self)
+	_arc_model = ArcPage.build(qm, farm)
+	_arc_page_node = null
+	_arc_detail_box = null
+	var charges: Array = _arc_charges()
+	var any_held := false
+	for it in charges:
+		any_held = any_held or bool(it.get("held", false))
+	if any_held and qm != null and qm.has_method("note_charge_attended"):
+		qm.note_charge_attended(farm)
 	_body_box.add_child(_make_arc_chapter_header())
-	var base: int = _arc_page * MAX_VISIBLE_ITEMS
-	for i in range(MAX_VISIBLE_ITEMS):
-		var idx: int = base + i
-		if idx < rows.size():
-			_body_box.add_child(_make_arc_row(rows[idx], ITEM_KEYS[i], idx == _arc_selected_idx, idx))
-		else:
-			_body_box.add_child(_make_empty_row(ITEM_KEYS[i]))
-	if page_count > 1:
-		_body_box.add_child(_make_arc_pager(page_count))
+	if charges.is_empty():
+		_body_box.add_child(_make_muted_label("the next door hasn't opened", 12))
+		_body_box.add_child(_make_spacer(6))
+		_body_box.add_child(_make_arc_footer())
+		return
+	_arc_selected_idx = mini(_arc_selected_idx, charges.size() - 1)
+	var sections: Array = []
+	for sec in _arc_model["sections"]:
+		var lines: Array = []
+		var dim: Array = []
+		var caps: Array = []
+		for it in sec["charges"]:
+			lines.append(_arc_row_tokens(it))
+			dim.append(not bool(it.get("held", false)))
+			caps.append(str(it.get("title", "")))
+		sections.append({"header": sec["header"], "note": sec["note"], "indent": sec["indent"],
+				"lines": lines, "dim": dim, "captions": caps})
+	var pg = GlyphPage.new()
+	pg.name = "ArcPage"
+	pg.packed = true
+	pg.set_row_keys(ITEM_KEYS.slice(0, MAX_VISIBLE_ITEMS))
+	pg.set_sections(sections)
+	pg.select_row(maxi(_arc_selected_idx, 0))
+	pg.set_cursor_visible(_arc_selected_idx >= 0)
+	pg.selection_changed.connect(_on_arc_row_selected)
+	pg.row_activated.connect(_on_arc_row_clicked)
+	_arc_page_node = pg
+	_body_box.add_child(pg)
+	for slot in range(pg.rows_on_page()):
+		var node = pg.visible_line(slot)
+		if node != null:
+			ObjectiveTargets.register(ObjectiveTargets.row_id(ITEM_KEYS[slot]), node)
+	_arc_detail_box = VBoxContainer.new()
+	_arc_detail_box.name = "ArcDetail"
+	_arc_detail_box.add_theme_constant_override("separation", 3)
+	_body_box.add_child(_make_spacer(6))
+	_body_box.add_child(_arc_detail_box)
+	_fill_arc_detail()
 	_body_box.add_child(_make_spacer(6))
 	_body_box.add_child(_make_arc_footer())
 
 
-## The Arc footer: live tappable verb labels when an offer row is selected —
-## the old footer was inert keyboard text ("Q dismiss / R accept …") sitting
-## in the exact place the offer toast sends a mouse player. Dispatch goes
-## through handle_action, the same door the global bottom-bar chips use, so
-## the per-row declarations, refusals, and kind guards all stay live. Rebuilt
-## by every _refresh_body — it tracks the selected row's kind automatically.
+## One row's tokens: its line as the glyph language wrote it, with its light made a
+## target. A click on the light does what the row's key does (accept, claim, or go to
+## the work); a click elsewhere on the row only selects it.
+func _arc_row_tokens(it: Dictionary) -> Array:
+	var toks: Array = GlyphLine.tokens_from_text(str(it["row_line"].get("sentence", "")))
+	var row := int(it.get("row", -1))
+	for i in range(toks.size() - 1, -1, -1):
+		if str(toks[i].get("kind", "")) == GlyphLine.KIND_LIGHT:
+			toks[i]["activate"] = _act_on_row.bind(row)
+			break
+	return toks
+
+
+func _on_arc_row_selected(row: int) -> void:
+	_arc_selected_idx = row
+	_arc_inspect_open = true   # a row picked on purpose: its detail is unfolded
+	if _arc_page_node != null:
+		_arc_page_node.set_cursor_visible(true)
+	_fill_arc_detail()
+	_declare_tab_actions()
+
+
+## A click anywhere on a row picks it (the light is the one place that acts).
+func _on_arc_row_clicked(row: int) -> void:
+	_on_arc_row_selected(row)
+
+
+## The light of a row was clicked: R's work for that row.
+func _act_on_row(row: int) -> void:
+	if _arc_page_node != null:
+		_arc_page_node.select_row(row)
+	_arc_selected_idx = row
+	match _selected_arc_kind():
+		"offered":
+			_accept_selected_arc()
+		"ready":
+			_claim_selected_charge()
+		"held":
+			_go_to_the_work()
+
+
+func _fill_arc_detail() -> void:
+	if _arc_detail_box == null or not is_instance_valid(_arc_detail_box):
+		return
+	for c in _arc_detail_box.get_children():
+		_arc_detail_box.remove_child(c)
+		c.queue_free()
+	var it := _selected_arc_charge()
+	if it.is_empty():
+		_arc_detail_box.add_child(_make_muted_label("G H J K L ; pick a row  ·  A D turn the page", 11))
+		return
+	var q: Dictionary = it["q"]
+	var card: Dictionary = IntroVoice.quest_postcard(q)
+	var kind := _selected_arc_kind()
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	var badge := Label.new()
+	badge.name = "ArcBadge"
+	badge.text = {"offered": "OPEN", "ready": "READY", "held": "%d%%" % int(round(_charge_progress(q) * 100.0))}.get(kind, "")
+	badge.add_theme_font_size_override("font_size", 11)
+	badge.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD if kind == "ready" else Color(0.5, 0.9, 0.55, 0.95))
+	badge.custom_minimum_size = Vector2(52, 0)
+	head.add_child(badge)
+	var title := Label.new()
+	title.name = "ArcTitle"
+	title.text = str(card.get("title", "a door"))
+	title.add_theme_font_size_override("font_size", 14)
+	title.add_theme_color_override("font_color", UIStyleFactory.COLOR_TAB_ACTIVE)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	_arc_detail_box.add_child(head)
+	# The prose: one source for an offer and for a held charge.
+	var beat := str(card.get("beat", "")).strip_edges()
+	if beat != "":
+		var beat_lbl := Label.new()
+		beat_lbl.name = "ArcBody"
+		beat_lbl.text = beat
+		beat_lbl.add_theme_font_size_override("font_size", 12)
+		beat_lbl.add_theme_color_override("font_color", Color(0.88, 0.92, 0.84, 0.95))
+		beat_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_arc_detail_box.add_child(beat_lbl)
+	for ask in card.get("asks", []):
+		var ask_str := str(ask).strip_edges()
+		if ask_str == "":
+			continue
+		var ask_lbl := Label.new()
+		ask_lbl.name = "ArcAsk"
+		ask_lbl.text = ask_str
+		ask_lbl.add_theme_font_size_override("font_size", 11)
+		ask_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
+		ask_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_arc_detail_box.add_child(ask_lbl)
+	# Everything the charge asks, each predicate as its own line; a predicate with no
+	# honest glyph form is its prose gloss.
+	for ln in it.get("lines", []):
+		if str(ln.get("form", "")) == ChargeGlyph.FORM_GLYPH:
+			var gl = GlyphLine.new()
+			gl.name = "ArcAskLine"
+			gl.set_meta("ask_line", true)
+			gl.set_line(str(ln.get("sentence", "")))
+			_arc_detail_box.add_child(gl)
+		else:
+			var pl := Label.new()
+			pl.name = "ArcAskProse"
+			pl.text = str(ln.get("sentence", ""))
+			pl.add_theme_font_size_override("font_size", 11)
+			pl.add_theme_color_override("font_color", Color(0.78, 0.82, 0.70, 0.95))
+			pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_arc_detail_box.add_child(pl)
+	if _arc_inspect_open:
+		var extra := _arc_inspect_text(it)
+		if extra != "":
+			var panel := PanelContainer.new()
+			panel.name = "ArcInspect"
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.06, 0.09, 0.08, 0.92)
+			sb.border_color = UIStyleFactory.COLOR_ACCENT_GOLD
+			sb.set_border_width_all(1)
+			sb.set_corner_radius_all(3)
+			sb.content_margin_left = 8
+			sb.content_margin_right = 8
+			sb.content_margin_top = 6
+			sb.content_margin_bottom = 6
+			panel.add_theme_stylebox_override("panel", sb)
+			var body := Label.new()
+			body.text = extra
+			body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			body.add_theme_font_size_override("font_size", 12)
+			body.add_theme_color_override("font_color", Color(0.88, 0.90, 0.82, 0.95))
+			panel.add_child(body)
+			_arc_detail_box.add_child(panel)
+
+
+## The unfolded detail (E, or a row picked on purpose): the hint and, for each end
+## condition, its gloss, its formula and where it stands now. Player prose only;
+## math_note is the designer's note and never shown (lost-lamb, wave 4).
+func _arc_inspect_text(it: Dictionary) -> String:
+	var q: Dictionary = it.get("q", {})
+	var qm = _arc_quest_manager()
+	var lines: Array[String] = []
+	var hint := str(q.get("tutorial_hint", q.get("hint", ""))).strip_edges()
+	if hint != "":
+		lines.append(hint)
+	for p in q.get("state_predicates", []):
+		if not (p is Dictionary):
+			continue
+		lines.append("· %s" % PredicateGloss.summary(p, qm))
+		lines.append("    %s" % PredicateGloss.formula(p, qm))
+		if not bool(it.get("ready", false)):
+			var now_str := PredicateGloss.live(p, qm)
+			if now_str != "":
+				lines.append("    • " + now_str)
+	return "\n".join(lines)
+
+
+## The footer: the verbs the selected row has, labelled with the keymap's keys, each a
+## target; with nothing selected, where the rest of the story is.
 func _make_arc_footer() -> Control:
 	var box := HBoxContainer.new()
 	box.name = "ArcFooter"
 	box.add_theme_constant_override("separation", 12)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	if _selected_arc_kind() == "arc_quest":
+	var kind := _selected_arc_kind()
+	if kind == "offered":
 		var accept_lbl := Label.new()
 		accept_lbl.name = "ArcFooterAccept"
-		accept_lbl.text = "[R] Accept"
+		accept_lbl.text = _verb_cue("accept", "Accept")
 		accept_lbl.add_theme_font_size_override("font_size", 13)
 		accept_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD)
-		ClickWire.attach(accept_lbl, func() -> void: handle_action("R"))
+		ClickWire.attach(accept_lbl, func() -> void: handle_action(_verb_key("accept")))
 		box.add_child(accept_lbl)
 		call_deferred("_start_hint_pulse", accept_lbl)
 		var dismiss_lbl := Label.new()
 		dismiss_lbl.name = "ArcFooterDismiss"
-		dismiss_lbl.text = "[Q] Dismiss"
+		dismiss_lbl.text = _verb_cue("dismiss", "Dismiss")
 		dismiss_lbl.add_theme_font_size_override("font_size", 11)
 		dismiss_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
-		ClickWire.attach(dismiss_lbl, func() -> void: handle_action("Q"))
+		ClickWire.attach(dismiss_lbl, func() -> void: handle_action(_verb_key("dismiss")))
 		box.add_child(dismiss_lbl)
-		box.add_child(_make_muted_label("GHJKL; row for details  ·  [R] Accept", 11))
+	elif kind == "ready":
+		var claim_lbl := Label.new()
+		claim_lbl.name = "ArcFooterClaim"
+		claim_lbl.text = _verb_cue("claim", "Claim")
+		claim_lbl.add_theme_font_size_override("font_size", 13)
+		claim_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD)
+		ClickWire.attach(claim_lbl, func() -> void: handle_action(_verb_key("claim")))
+		box.add_child(claim_lbl)
+		call_deferred("_start_hint_pulse", claim_lbl)
+	elif kind == "held":
+		box.add_child(_make_muted_label("the work is on the field  ·  tap the light to go there", 11))
 	else:
 		var n := IntroVoice.remembered_count()
-		var remembered := ("%d beats remembered — %s [%s]" % [n, SurfaceRooms.NAME_STORY, SurfaceRooms.KEY_STORY]) if n > 0 else "tap a row  ·  tap again for the work"
+		var remembered := ("%d beats remembered — %s [%s]" % [n, SurfaceRooms.NAME_STORY, SurfaceRooms.KEY_STORY]) if n > 0 else "pick a row"
 		box.add_child(_make_muted_label(remembered, 13))
 	return box
 
-## Builds Arc tab rows: arc-quest offers first, then unfired flags (by score
-## desc), then fired flags. (The manifold "on-edge" boost lives on C; X has no
-## edge scope, so rows sort purely by score then fired-state.)
-func _arc_rows() -> Array:
-	# One chapter of doors from the spine. Fired beats live on Story memoir.
-	return IntroVoice.doors_ahead(6, _arc_quest_manager(), InstrumentLocator.resolve_active_farm(self))
 
-## Mouse parity for GHJKL; row selection (wave-4 sensor wall: rows had no
-## click affordance at all, only the R-accept chip did — a mouse player
-## could never pick WHICH row to accept). Clicking a row selects it, same
-## as pressing its key chip's keyboard letter. A confirm click on the same
-## row ACCEPTS an unsigned offer (playtest 2026-10-29: R was the only way to
-## sign on, which a touch player can't press) and shunts every other row to
-## its puzzle (C or the field).
-func _select_arc_row(idx: int) -> void:
-	var rows: Array = _arc_rows()
-	if idx < 0 or idx >= rows.size():
-		return
-	if _arc_selected_idx != idx:
-		_arc_selected_idx = idx
-		_arc_inspect_open = true
-		_arc_row_confirm_armed = true
-		_refresh_body()
-		_declare_tab_actions()
-		return
-	# Same row. First tap inspects. Next tap accepts an offer, or shunts
-	# any other row to the work.
-	if not _arc_inspect_open:
-		_arc_inspect_open = true
-		_arc_row_confirm_armed = true
-		_flash_arc_row(idx)
-		_refresh_body()
-		_declare_tab_actions()
-		return
-	_arc_row_confirm_armed = true
-	_tunnel_from_arc()
+func _make_arc_chapter_header() -> Control:
+	var lbl := _make_muted_label(_current_chapter_label(), 12)
+	lbl.add_theme_color_override("font_color", Color(0.78, 0.72, 0.45, 0.95))
+	return lbl
 
-
-## Catalog click-through: land on the puzzle, never accept the door.
-## Contract → C Commitments (fill/claim). Verb / flag → close and stand
-## on the field (spotlight names the tool; applying it is often a tap).
-## Unsigned optional stays here — Accept [R] is the sign-on.
-func _tunnel_from_arc() -> void:
-	var rows: Array = _arc_rows()
-	if _arc_selected_idx < 0 or _arc_selected_idx >= rows.size():
-		return
-	var entry: Dictionary = rows[_arc_selected_idx]
-	var home := _arc_shunt_kind(entry)
-	if home == "commitments":
-		var qid: int = int(entry.get("data", {}).get("id", -1))
-		var om = _arc_overlay_manager()
-		if om != null and om.has_method("open_board_on_commitments"):
-			om.open_board_on_commitments(qid)
-		return
-	if home == "field":
-		_scoot_from_arc()
-		return
-	if home == "charge":
-		_show_tab(Tab.CHARGE)
-		return
-	# Unsigned offer: only Accept [R] signs on. A tap here is info.
-	if str(entry.get("kind", "")) == "arc_quest":
-		_flash_arc_row(_arc_selected_idx)
-		return
-	_flash_arc_row(_arc_selected_idx)
-
-
-func _arc_shunt_kind(entry: Dictionary) -> String:
-	var kind := str(entry.get("kind", ""))
-	# Unsigned offer: no puzzle home yet — the confirm tap / Accept [R] signs on.
-	if kind == "arc_quest":
-		return ""
-	if kind == "live_tutorial":
-		return UIProgression.puzzle_home(entry.get("data", {}))
-	# Unfired flags are not a puzzle yet — stay. Fired beats live on Story.
-	if kind == "flag_fired":
-		return "field"
-	return ""
+## Current chapter — StoryAtlas's contiguous-prefix current act, NOT max act
+## fired: act-5's second_loop needs only an act-1 flag, so a player who closed
+## a second loop in act 2 used to read "Chapter IV" here (act inflation).
+func _current_chapter_label() -> String:
+	return IntroVoice.chapter_line()
 
 
 func _arc_overlay_manager():
@@ -2140,57 +2221,135 @@ func _arc_overlay_manager():
 	return null
 
 
-func _scoot_from_arc() -> void:
-	var biome := ""
-	var rows: Array = _arc_rows()
-	if _arc_selected_idx >= 0 and _arc_selected_idx < rows.size():
-		var entry: Dictionary = rows[_arc_selected_idx]
-		var kind := str(entry.get("kind", ""))
-		if kind == "live_tutorial" or kind == "arc_quest":
-			var data: Dictionary = entry.get("data", {})
-			biome = str(data.get("biome", ""))
-		else:
-			var flag: Dictionary = entry.get("flag", {})
-			biome = str(flag.get("biome", ""))
-			if biome == "":
-				for pred in flag.get("predicates", []):
-					if pred is Dictionary and str(pred.get("biome", "")) != "":
-						biome = str(pred.get("biome", ""))
-						break
+## A held charge that is not ready: the work is elsewhere. A market-shaped ask goes to
+## Commitments, anything else to the biome it names.
+func _go_to_the_work() -> void:
+	var it := _selected_arc_charge()
+	if it.is_empty():
+		return
+	var q: Dictionary = it["q"]
 	var om = _arc_overlay_manager()
-	if om != null and om.has_method("scoot_toward"):
-		om.scoot_toward(biome)
+	var home := UIProgression.puzzle_home(q)
+	if home == "commitments" and om != null and om.has_method("open_board_on_commitments"):
+		om.open_board_on_commitments(int(q.get("id", -1)))
+	elif om != null and om.has_method("scoot_toward"):
+		om.scoot_toward(_charge_biome(q))
+
+
+func _charge_biome(q: Dictionary) -> String:
+	var b := str(q.get("biome", ""))
+	if b != "":
+		return b
+	for p in q.get("state_predicates", []):
+		if p is Dictionary and str(p.get("biome", "")) != "":
+			return str(p.get("biome", ""))
+	return ""
+
+
+func _start_hint_pulse(node: Control) -> void:
+	if node == null or not is_instance_valid(node):
 		return
-	if biome != "":
-		var abm := get_node_or_null("/root/ActiveBiomeManager")
-		if abm != null and abm.has_method("set_active_biome"):
-			abm.set_active_biome(biome)
+	if node.size != Vector2.ZERO:
+		node.pivot_offset = node.size / 2.0
+	var tw := node.create_tween()
+	tw.set_loops()
+	tw.tween_property(node, "scale", Vector2(1.18, 1.18), 0.35) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(node, "scale", Vector2.ONE, 0.45) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
-func _disarm_arc_confirm() -> void:
-	_arc_row_confirm_armed = false
+## R on the selected row: Accept an offer, Claim a ready charge. A held charge that is
+## not ready has no R; the chip says so and a direct call speaks.
+func _act_selected_arc() -> void:
+	match _selected_arc_kind():
+		"offered":
+			_accept_selected_arc()
+		"ready", "held":
+			_claim_selected_charge()
+		_:
+			RefusalVoice.note("pick a charge first — G H J K L ; selects a row, then %s" % _verb_cue("accept", "Accept"))
 
 
-## The selected Arc row's kind ("arc_quest" / "flag_unfired" / "flag_fired"),
-## or "" out of range. Verb declarations key on it.
-func _selected_arc_kind() -> String:
-	var rows: Array = _arc_rows()
-	if _arc_selected_idx < 0 or _arc_selected_idx >= rows.size():
-		return ""
-	return str(rows[_arc_selected_idx].get("kind", ""))
-
-
-## One-shot brightness bounce on a visible Arc row — the same feedback shape
-## ContractChip's accept pulse uses, for "yes, this row, it's already yours".
-func _flash_arc_row(idx: int) -> void:
-	if _body_box == null:
+## Accept the selected offer into the held charges (R). Without this, arc offers could
+## only be dismissed, never worked on — they would dead-end.
+func _accept_selected_arc() -> void:
+	var qm = _arc_quest_manager()
+	if qm == null:
 		return
-	var row := _body_box.find_child("ArcRow_%d" % idx, true, false)
-	if row == null or not (row is Control):
+	var it := _selected_arc_charge()
+	if it.is_empty():
+		RefusalVoice.note("pick a door first — G H J K L ; selects a row, then Accept [R]")
 		return
-	var tw := create_tween()
-	tw.tween_property(row, "modulate", Color(1.35, 1.3, 1.1), 0.12)
-	tw.tween_property(row, "modulate", Color.WHITE, 0.18)
+	if bool(it.get("held", false)):
+		RefusalVoice.note("already yours — nothing to accept; Claim [R] works on a ready charge")
+		return
+	var data: Dictionary = it["q"]
+	if qm.has_method("accept_quest") and qm.accept_quest(data):
+		# The accepted offer may reshuffle the rows, and the next door can slide under
+		# the cursor so that a second R signs it (masher wave 22, keeper sitting 7).
+		# Nothing is selected after an accept.
+		_arc_selected_idx = -1
+		_arc_inspect_open = false
+		_refresh_body()
+		_declare_tab_actions()
+
+
+func _acknowledge_selected_arc() -> void:
+	var qm = _arc_quest_manager()
+	if qm == null:
+		return
+	var it := _selected_arc_charge()
+	if it.is_empty():
+		return
+	if bool(it.get("held", false)):
+		# Normally unreachable (blank verb chips gate Q off held rows) — speak anyway.
+		RefusalVoice.note("held charge — nothing to dismiss; Dismiss works on an offer")
+		return
+	var qid: int = int(it["q"].get("id", -1))
+	if qid >= 0 and qm.has_method("dismiss_story_offer"):
+		qm.dismiss_story_offer(qid)
+	_arc_selected_idx = -1
+	_arc_inspect_open = false
+	_refresh_body()
+	_declare_tab_actions()
+
+
+func _claim_selected_charge() -> void:
+	var it := _selected_arc_charge()
+	if it.is_empty():
+		return
+	var q: Dictionary = it["q"]
+	var qm = _arc_quest_manager()
+	if qm == null:
+		return
+	if str(q.get("status", "")) != "ready":
+		RefusalVoice.note("not ready yet — %s" % str(IntroVoice.quest_postcard(q).get("title", "this beat")))
+		return
+	var ok := false
+	if qm.has_method("complete_or_claim"):
+		ok = bool(qm.complete_or_claim(int(q.get("id", -1))))
+	elif qm.has_method("claim_quest"):
+		ok = bool(qm.claim_quest(int(q.get("id", -1))))
+	if ok:
+		_arc_selected_idx = -1
+		_arc_inspect_open = false
+	_render_all()
+
+
+## Mean predicate score of a signed beat (0..1); 1.0 once ready.
+func _charge_progress(q: Dictionary) -> float:
+	if str(q.get("status", "")) == "ready":
+		return 1.0
+	var qm = _arc_quest_manager()
+	var preds = q.get("state_predicates", [])
+	if qm == null or not qm.has_method("evaluate_predicate_score") or not (preds is Array) or preds.is_empty():
+		return float(q.get("progress", 0.0))
+	var total := 0.0
+	for p in preds:
+		if p is Dictionary:
+			total += clampf(float(qm.evaluate_predicate_score(p)), 0.0, 1.0)
+	return total / float(preds.size())
 
 
 ## Mouse parity for A/D paging (wave-3 sensor wall, reconfirmed wave-4: the
@@ -2218,508 +2377,6 @@ func _make_nav_pager(label_text: String) -> Control:
 	ClickWire.attach(next_lbl, _on_navigate.bind(Vector2i(1, 0)))
 	row.add_child(next_lbl)
 	return row
-
-func _make_arc_pager(page_count: int) -> Control:
-	return _make_nav_pager("page %d/%d" % [_arc_page + 1, page_count])
-
-
-func _make_arc_row(entry: Dictionary, key_str: String, selected: bool, idx: int) -> Control:
-	var kind := str(entry.get("kind", ""))
-	var row := PanelContainer.new()
-	row.name = "ArcRow_%d" % idx
-	ObjectiveTargets.register(ObjectiveTargets.row_id(key_str), row)
-	var sb := StyleBoxFlat.new()
-	sb.set_corner_radius_all(3)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
-	sb.border_width_top = 1
-	sb.border_width_right = 1
-	sb.border_width_bottom = 1
-	sb.border_width_left = 4 if selected else 1
-	if kind == "arc_quest":
-		sb.bg_color = Color(0.08, 0.12, 0.10, 0.92) if not selected else Color(0.12, 0.20, 0.14, 0.95)
-		sb.border_color = Color(0.3, 0.6, 0.4, 0.6) if not selected else Color(0.5, 0.9, 0.55, 0.95)
-	elif kind == "flag_fired":
-		sb.bg_color = Color(0.08, 0.10, 0.10, 0.85) if not selected else Color(0.12, 0.16, 0.14, 0.95)
-		sb.border_color = Color(0.3, 0.5, 0.4, 0.45) if not selected else COLOR_ARC_FIRED
-	else:
-		sb.bg_color = Color(0.10, 0.10, 0.13, 0.85) if not selected else Color(0.18, 0.16, 0.10, 0.95)
-		sb.border_color = Color(0.5, 0.45, 0.35, 0.5) if not selected else COLOR_ARC_UNFIRED
-	row.add_theme_stylebox_override("panel", sb)
-	ClickWire.attach(row, _select_arc_row.bind(idx))
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 2)
-	row.add_child(vbox)
-
-	var top_hbox := HBoxContainer.new()
-	top_hbox.add_theme_constant_override("separation", 10)
-	vbox.add_child(top_hbox)
-	top_hbox.add_child(_make_key_chip(key_str))
-
-	if kind == "live_tutorial" or kind == "arc_quest":
-		var data: Dictionary = entry.get("data", {})
-		var card: Dictionary = IntroVoice.quest_postcard(data)
-		var badge := Label.new()
-		badge.text = "NOW" if kind == "live_tutorial" else "OPEN"
-		badge.add_theme_font_size_override("font_size", 11)
-		badge.add_theme_color_override("font_color", Color(0.5, 0.9, 0.55, 0.95))
-		badge.custom_minimum_size = Vector2(52, 0)
-		top_hbox.add_child(badge)
-		var title_lbl := Label.new()
-		title_lbl.text = str(card.get("title", "a door"))
-		title_lbl.add_theme_font_size_override("font_size", 13)
-		title_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_TAB_ACTIVE if selected else UIStyleFactory.COLOR_ITEM_IDLE)
-		title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top_hbox.add_child(title_lbl)
-		if selected:
-			if kind == "arc_quest":
-				var r_lbl := Label.new()
-				r_lbl.name = "ArcRowAccept"
-				r_lbl.text = "[R] Accept"
-				r_lbl.add_theme_font_size_override("font_size", 13)
-				r_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD)
-				ClickWire.attach(r_lbl, func() -> void: handle_action("R"))
-				top_hbox.add_child(r_lbl)
-				call_deferred("_start_hint_pulse", r_lbl)
-			var beat := str(card.get("beat", "")).strip_edges()
-			if beat != "":
-				var beat_lbl := Label.new()
-				beat_lbl.text = beat
-				beat_lbl.add_theme_font_size_override("font_size", 12)
-				beat_lbl.add_theme_color_override("font_color", Color(0.88, 0.92, 0.84, 0.95))
-				beat_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				vbox.add_child(beat_lbl)
-			for ask in card.get("asks", []):
-				var ask_str := str(ask).strip_edges()
-				if ask_str == "":
-					continue
-				var hint_lbl := Label.new()
-				hint_lbl.text = ask_str
-				hint_lbl.add_theme_font_size_override("font_size", 11)
-				hint_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
-				hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				vbox.add_child(hint_lbl)
-			if _arc_inspect_open:
-				_append_arc_inspect(vbox, entry)
-			elif kind == "arc_quest":
-				vbox.add_child(_make_muted_label("row key for details  ·  [R] Accept", 10))
-			else:
-				vbox.add_child(_make_muted_label("tap to inspect  ·  tap again for the work", 10))
-		return row
-
-	var flag: Dictionary = entry.get("flag", {})
-	var postcard: Dictionary = IntroVoice.flag_postcard(flag, entry.get("pred_scores", []), _arc_quest_manager())
-	var lane_tag := str(postcard.get("lane", ""))
-	if lane_tag != "":
-		var act_lbl := Label.new()
-		act_lbl.text = lane_tag
-		act_lbl.add_theme_font_size_override("font_size", 11)
-		act_lbl.add_theme_color_override("font_color",
-				LANE_COLORS.get(str(StoryAtlas.lane_of(str(flag.get("display_name", "")))["lane"]), COLOR_ARC_HEADER))
-		act_lbl.custom_minimum_size = Vector2(48, 0)
-		top_hbox.add_child(act_lbl)
-
-	var name_lbl := Label.new()
-	name_lbl.text = str(postcard.get("title", flag.get("id", "?")))
-	name_lbl.add_theme_font_size_override("font_size", 13)
-	name_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_TAB_ACTIVE if selected else UIStyleFactory.COLOR_ITEM_IDLE)
-	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_hbox.add_child(name_lbl)
-
-	if kind == "flag_fired":
-		var fired_lbl := Label.new()
-		fired_lbl.text = "remembered"
-		fired_lbl.add_theme_font_size_override("font_size", 11)
-		fired_lbl.add_theme_color_override("font_color", COLOR_ARC_FIRED)
-		top_hbox.add_child(fired_lbl)
-		return row
-
-	# Unfired — percent-of-threshold only (no 0.00/0.85 dump). The formula
-	# lives behind E. Fleet #4 needed the percent to match the banner; they
-	# did not need the fire-threshold algebra on the face.
-	var score: float = float(entry.get("score", 0.0))
-	var score_lbl := Label.new()
-	score_lbl.text = "%d%% %s" % [int(round(clampf(score / 0.85, 0.0, 1.0) * 100.0)), _ratio_bar(score / 0.85, 6)]
-	score_lbl.add_theme_font_size_override("font_size", 11)
-	score_lbl.add_theme_color_override("font_color", _score_color(score))
-	top_hbox.add_child(score_lbl)
-
-	if selected:
-		var beat := str(postcard.get("beat", "")).strip_edges()
-		if beat != "":
-			var beat_lbl := Label.new()
-			beat_lbl.text = beat
-			beat_lbl.add_theme_font_size_override("font_size", 12)
-			beat_lbl.add_theme_color_override("font_color", Color(0.88, 0.92, 0.84, 0.95))
-			beat_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			vbox.add_child(beat_lbl)
-		for ask in postcard.get("asks", []):
-			var ask_str := str(ask).strip_edges()
-			if ask_str == "":
-				continue
-			var pred_lbl := Label.new()
-			pred_lbl.text = ask_str
-			pred_lbl.add_theme_font_size_override("font_size", 11)
-			pred_lbl.add_theme_color_override("font_color", Color(0.78, 0.82, 0.70, 0.95))
-			pred_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			vbox.add_child(pred_lbl)
-		if _arc_inspect_open:
-			_append_arc_inspect(vbox, entry)
-		else:
-			vbox.add_child(_make_muted_label("tap to inspect  ·  tap again for the work", 10))
-
-	return row
-
-func _make_arc_chapter_header() -> Control:
-	var lbl := _make_muted_label(_current_chapter_label(), 12)
-	lbl.add_theme_color_override("font_color", Color(0.78, 0.72, 0.45, 0.95))
-	return lbl
-
-## Current chapter — StoryAtlas's contiguous-prefix current act, NOT max act
-## fired: act-5's second_loop needs only an act-1 flag, so a player who closed
-## a second loop in act 2 used to read "Chapter IV" here (act inflation).
-func _current_chapter_label() -> String:
-	return IntroVoice.chapter_line()
-
-func _arc_inspect_text() -> String:
-	var rows: Array = _arc_rows()
-	if _arc_selected_idx < 0 or _arc_selected_idx >= rows.size():
-		return ""
-	return _arc_inspect_physics(rows[_arc_selected_idx])
-
-
-func _arc_inspect_physics(entry: Dictionary) -> String:
-	var kind := str(entry.get("kind", ""))
-	if kind == "arc_quest" or kind == "live_tutorial":
-		# Player prose only. math_note is the designer's note on the gate
-		# (IntroVoice: "not written for the player"); it leaked here as "Count
-		# gate on StarterForest berry_consumed_count ≥ 2 AND one strike_known
-		# gate … (ProbeActions.action_measure → …)" (lost-lamb, wave 4).
-		var data: Dictionary = entry.get("data", {})
-		var lines: Array[String] = []
-		for key in ["body", "hint"]:
-			var t := str(data.get(key, "")).strip_edges()
-			if t != "" and not lines.has(t):
-				lines.append(t)
-		return "\n".join(lines)
-	var flag: Dictionary = entry.get("flag", {})
-	var postcard: Dictionary = IntroVoice.flag_postcard(flag, entry.get("pred_scores", []), _arc_quest_manager())
-	var flag_lines: Array[String] = []
-	flag_lines.append(str(postcard.get("title", flag.get("id", "?"))))
-	flag_lines.append(StoryAtlas.header_for_flag(flag))
-	var flag_beat := str(postcard.get("beat", "")).strip_edges()
-	if flag_beat != "":
-		flag_lines.append(flag_beat)
-	if kind == "flag_fired":
-		flag_lines.append("remembered")
-		return "\n".join(flag_lines)
-	# Physics last — E is "tell me more", including the literalist formula.
-	for ps in entry.get("pred_scores", []):
-		var pred: Dictionary = ps.get("pred", {})
-		flag_lines.append("· %s" % PredicateGloss.summary(pred, _arc_quest_manager()))
-		flag_lines.append("    %s" % PredicateGloss.formula(pred, _arc_quest_manager()))
-	return "\n".join(flag_lines)
-
-
-func _append_arc_inspect(vbox: VBoxContainer, entry: Dictionary) -> void:
-	var physics := _arc_inspect_physics(entry).strip_edges()
-	if physics == "":
-		vbox.add_child(_make_muted_label("nothing more on this door", 11))
-		return
-	var panel := PanelContainer.new()
-	panel.name = "ArcInspect"
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.09, 0.08, 0.92)
-	sb.border_color = UIStyleFactory.COLOR_ACCENT_GOLD
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(3)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
-	panel.add_theme_stylebox_override("panel", sb)
-	var body := Label.new()
-	body.text = physics
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_theme_font_size_override("font_size", 12)
-	body.add_theme_color_override("font_color", Color(0.88, 0.90, 0.82, 0.95))
-	panel.add_child(body)
-	vbox.add_child(panel)
-	var kind := str(entry.get("kind", ""))
-	if kind == "arc_quest":
-		vbox.add_child(_make_muted_label("[R] Accept  ·  E/F flatten", 10))
-	else:
-		vbox.add_child(_make_muted_label("tap again for the work  ·  E/F flatten", 10))
-
-
-func _start_hint_pulse(node: Control) -> void:
-	if node == null or not is_instance_valid(node):
-		return
-	if node.size != Vector2.ZERO:
-		node.pivot_offset = node.size / 2.0
-	var tw := node.create_tween()
-	tw.set_loops()
-	tw.tween_property(node, "scale", Vector2(1.18, 1.18), 0.35) \
-			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(node, "scale", Vector2.ONE, 0.45) \
-			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-
-
-## Accept the selected arc/tutorial offer into active quests (R). Without this,
-## arc offers could only be dismissed, never worked on — they would dead-end.
-func _accept_selected_arc() -> void:
-	var qm = _arc_quest_manager()
-	if qm == null:
-		return
-	var rows: Array = _arc_rows()
-	if _arc_selected_idx < 0 or _arc_selected_idx >= rows.size():
-		RefusalVoice.note("pick a door first — G H J K L ; selects a row, then Accept [R]")
-		return
-	var entry: Dictionary = rows[_arc_selected_idx]
-	if str(entry.get("kind", "")) != "arc_quest":
-		# Normally unreachable (blank verb chips gate R off flag rows), but
-		# any direct-call path must still speak, not die (anti-gating law).
-		RefusalVoice.note("story beat — nothing to accept; Accept [R] works on offer rows")
-		return
-	var data: Dictionary = entry.get("data", {})
-	if qm.has_method("accept_quest") and qm.accept_quest(data):
-		_disarm_arc_confirm()  # the accepted offer leaves the list; rows shift
-		# …and the next door slid under the cursor, so a second R accepted it
-		# (masher wave 22, keeper sitting 7). Nothing is selected after an accept.
-		_arc_selected_idx = -1
-		_refresh_body()
-		_declare_tab_actions()
-
-func _acknowledge_selected_arc() -> void:
-	var qm = _arc_quest_manager()
-	if qm == null:
-		return
-	var rows: Array = _arc_rows()
-	if _arc_selected_idx < 0 or _arc_selected_idx >= rows.size():
-		return
-	var entry: Dictionary = rows[_arc_selected_idx]
-	if str(entry.get("kind", "")) != "arc_quest":
-		# Normally unreachable (blank verb chips gate Q off flag rows) — speak anyway.
-		RefusalVoice.note("story beat — nothing to dismiss; Dismiss [Q] works on offer rows")
-		return
-	var qid: int = int(entry.get("data", {}).get("id", -1))
-	if qid >= 0 and qm.has_method("dismiss_story_offer"):
-		qm.dismiss_story_offer(qid)
-	_disarm_arc_confirm()  # the dismissed offer leaves the list; rows shift
-	_arc_selected_idx = -1
-	_refresh_body()
-	_declare_tab_actions()
-
-func _ratio_bar(ratio: float, length: int) -> String:
-	return OverlayChrome.ratio_bar(ratio, length)
-
-func _score_color(score: float) -> Color:
-	if score >= 0.85:
-		return Color(0.5, 0.9, 0.55, 1.0)
-	if score >= 0.5:
-		return Color(0.85, 0.85, 0.5, 1.0)
-	return UIStyleFactory.COLOR_MUTED
-
-func _make_empty_row(key_str: String) -> Control:
-	return OverlayChrome.empty_row(_make_key_chip(key_str))
-
-# =============================================================================
-# BODY: CHARGE — the story beats you have signed (X → U).
-# =============================================================================
-## Commitments (C → U) holds market contracts; Charge holds signed story
-## beats, the same Offers → Held shape on the story's own menu. A beat whose
-## objective holds is ready: R claims it here. Anything else is work on the
-## field — the line at the top names the next key.
-
-func _charge_rows() -> Array:
-	var qm = _arc_quest_manager()
-	if qm == null or not qm.has_method("charge_quests"):
-		return []
-	return qm.charge_quests()
-
-
-func _charge_ready_count() -> int:
-	var n := 0
-	for q in _charge_rows():
-		if q is Dictionary and str(q.get("status", "")) == "ready":
-			n += 1
-	return n
-
-
-func _selected_charge_ready() -> bool:
-	var rows: Array = _charge_rows()
-	if _charge_selected_idx < 0 or _charge_selected_idx >= rows.size():
-		return false
-	return str(rows[_charge_selected_idx].get("status", "")) == "ready"
-
-
-func _build_charge_body() -> void:
-	var qm = _arc_quest_manager()
-	if qm != null and qm.has_method("note_charge_attended"):
-		qm.note_charge_attended(InstrumentLocator.resolve_active_farm(self))
-	var rows: Array = _charge_rows()
-	if rows.is_empty():
-		_body_box.add_child(_make_muted_label("nothing on Charge right now — open doors wait on %s [%s]" % [
-				SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS], 12))
-		return
-	var page_count: int = maxi(1, int(ceil(float(rows.size()) / float(MAX_VISIBLE_ITEMS))))
-	_charge_page = clampi(_charge_page, 0, page_count - 1)
-	_charge_selected_idx = clampi(_charge_selected_idx, 0, rows.size() - 1)
-	var base: int = _charge_page * MAX_VISIBLE_ITEMS
-	for i in range(MAX_VISIBLE_ITEMS):
-		var idx: int = base + i
-		if idx < rows.size():
-			_body_box.add_child(_make_charge_row(rows[idx], ITEM_KEYS[i], idx == _charge_selected_idx, idx))
-		else:
-			_body_box.add_child(_make_empty_row(ITEM_KEYS[i]))
-	if page_count > 1:
-		_body_box.add_child(_make_muted_label("page %d/%d  ·  A/D" % [_charge_page + 1, page_count], 11))
-	_body_box.add_child(_make_spacer(6))
-	if _selected_charge_ready():
-		var claim_lbl := Label.new()
-		claim_lbl.name = "ChargeFooterClaim"
-		claim_lbl.text = "[R] Claim"
-		claim_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		claim_lbl.add_theme_font_size_override("font_size", 13)
-		claim_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD)
-		ClickWire.attach(claim_lbl, func() -> void: handle_action("R"))
-		_body_box.add_child(claim_lbl)
-	else:
-		_body_box.add_child(_make_muted_label("ESC closes, the work is on the field  ·  the line at the top names it", 11))
-
-
-func _make_charge_row(q: Dictionary, key_str: String, selected: bool, idx: int) -> Control:
-	var ready := str(q.get("status", "")) == "ready"
-	var row := PanelContainer.new()
-	row.name = "ChargeRow_%d" % idx
-	ObjectiveTargets.register(ObjectiveTargets.row_id(key_str), row)
-	var sb := StyleBoxFlat.new()
-	sb.set_corner_radius_all(3)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
-	sb.border_width_top = 1
-	sb.border_width_right = 1
-	sb.border_width_bottom = 1
-	sb.border_width_left = 4 if selected else 1
-	sb.bg_color = Color(0.12, 0.11, 0.06, 0.92) if ready else Color(0.08, 0.10, 0.12, 0.88)
-	if selected:
-		sb.bg_color = sb.bg_color.lightened(0.08)
-	sb.border_color = UIStyleFactory.COLOR_ACCENT_GOLD if ready else Color(0.35, 0.5, 0.6, 0.6 if not selected else 0.95)
-	row.add_theme_stylebox_override("panel", sb)
-	ClickWire.attach(row, _select_charge_row.bind(idx))
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 2)
-	row.add_child(vbox)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 10)
-	vbox.add_child(top)
-	top.add_child(_make_key_chip(key_str))
-	var card: Dictionary = IntroVoice.quest_postcard(q)
-	var badge := Label.new()
-	badge.text = "READY" if ready else "%d%%" % int(round(_charge_progress(q) * 100.0))
-	badge.add_theme_font_size_override("font_size", 11)
-	badge.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD if ready else Color(0.6, 0.75, 0.85, 0.95))
-	badge.custom_minimum_size = Vector2(52, 0)
-	top.add_child(badge)
-	var title := Label.new()
-	title.text = str(card.get("title", q.get("title", "a beat")))
-	title.add_theme_font_size_override("font_size", 13)
-	title.add_theme_color_override("font_color", UIStyleFactory.COLOR_TAB_ACTIVE if selected else UIStyleFactory.COLOR_ITEM_IDLE)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title)
-	if selected:
-		for ask in card.get("asks", []):
-			var ask_str := str(ask).strip_edges()
-			if ask_str == "":
-				continue
-			var ask_lbl := Label.new()
-			ask_lbl.text = ask_str
-			ask_lbl.add_theme_font_size_override("font_size", 11)
-			ask_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
-			ask_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			vbox.add_child(ask_lbl)
-		# Where each end condition stands now (owner call 2026-11-11): the
-		# % badge alone left Stay Yourself at 0% with nothing to watch.
-		if not ready:
-			var qm_live = _arc_quest_manager()
-			for p in q.get("state_predicates", []):
-				if not (p is Dictionary):
-					continue
-				var now_str := PredicateGloss.live(p, qm_live)
-				if now_str == "":
-					continue
-				var now_lbl := Label.new()
-				now_lbl.name = "ChargeNow"
-				now_lbl.text = "• " + now_str
-				now_lbl.add_theme_font_size_override("font_size", 11)
-				now_lbl.add_theme_color_override("font_color", Color(0.6, 0.75, 0.85, 0.95))
-				now_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				vbox.add_child(now_lbl)
-	return row
-
-
-## Mean predicate score of a signed beat (0..1); 1.0 once ready.
-func _charge_progress(q: Dictionary) -> float:
-	if str(q.get("status", "")) == "ready":
-		return 1.0
-	var qm = _arc_quest_manager()
-	var preds = q.get("state_predicates", [])
-	if qm == null or not qm.has_method("evaluate_predicate_score") or not (preds is Array) or preds.is_empty():
-		return float(q.get("progress", 0.0))
-	var total := 0.0
-	for p in preds:
-		if p is Dictionary:
-			total += clampf(float(qm.evaluate_predicate_score(p)), 0.0, 1.0)
-	return total / float(preds.size())
-
-
-## First tap selects; a second tap on a row that isn't ready goes to the work.
-func _select_charge_row(idx: int) -> void:
-	var rows: Array = _charge_rows()
-	if idx < 0 or idx >= rows.size():
-		return
-	if _charge_selected_idx != idx:
-		_charge_selected_idx = idx
-		_refresh_body()
-		_declare_tab_actions()
-		return
-	if _selected_charge_ready():
-		_declare_tab_actions()   # the chip must say Claim before R is pressed
-		return
-	var om = _arc_overlay_manager()
-	var home := UIProgression.puzzle_home(rows[idx])
-	if home == "commitments" and om != null and om.has_method("open_board_on_commitments"):
-		om.open_board_on_commitments(int(rows[idx].get("id", -1)))
-	elif om != null and om.has_method("scoot_toward"):
-		om.scoot_toward(str(rows[idx].get("biome", "")))
-
-
-func _claim_selected_charge() -> void:
-	var rows: Array = _charge_rows()
-	if _charge_selected_idx < 0 or _charge_selected_idx >= rows.size():
-		return
-	var q: Dictionary = rows[_charge_selected_idx]
-	var qm = _arc_quest_manager()
-	if qm == null:
-		return
-	if str(q.get("status", "")) != "ready":
-		RefusalVoice.note("not ready yet — %s" % str(IntroVoice.quest_postcard(q).get("title", "this beat")))
-		return
-	var ok := false
-	if qm.has_method("complete_or_claim"):
-		ok = bool(qm.complete_or_claim(int(q.get("id", -1))))
-	elif qm.has_method("claim_quest"):
-		ok = bool(qm.claim_quest(int(q.get("id", -1))))
-	if ok:
-		_charge_selected_idx = 0
-		_charge_page = 0
-	_render_all()
-
 
 func _tab_label(tab: int) -> String:
 	for entry in TAB_ROW:
@@ -2764,14 +2421,10 @@ func _show_tab(tab: int) -> void:
 	if _current_tab == tab and frame_id == TAB_TO_FRAME.get(tab, frame_id):
 		_render_all()   # re-pressing the open tab re-reads it
 		return
-	_disarm_arc_confirm()  # a tab change reshuffles what "the selected row" means
 	_arc_inspect_open = false
 	# Every tab opens on its first page with the first row picked, so a path
 	# computed before it opened (SurfaceGraph) still lands on the same row.
-	_arc_page = 0
 	_arc_selected_idx = 0
-	_charge_page = 0
-	_charge_selected_idx = 0
 	_current_tab = tab
 	var target_frame: String = TAB_TO_FRAME.get(tab, FRAME_SELF)
 	if frame_id != target_frame:
@@ -2784,18 +2437,17 @@ func _show_tab(tab: int) -> void:
 			_story_edge_idx = 0
 		if tab == Tab.ARC:
 			_ensure_arc_signal()  # live-refresh the timeline when a beat fires while open
-	if tab == Tab.ARC or tab == Tab.CHARGE:
+	if tab == Tab.ARC:
 		var shell = InstrumentLocator.resolve_player_shell(self)
 		if shell != null and shell.has_method("flatten_toasts_for_home"):
-			shell.flatten_toasts_for_home("arc" if tab == Tab.ARC else "charge")
+			shell.flatten_toasts_for_home("arc")
 	_render_all()
 
 
 ## The page the active tab shows (Guide.gd pages rows from here).
 func current_page() -> int:
-	match _current_tab:
-		Tab.ARC: return _arc_page
-		Tab.CHARGE: return _charge_page
+	if _current_tab == Tab.ARC and _arc_page_node != null and is_instance_valid(_arc_page_node):
+		return int(_arc_page_node.page())
 	return 0
 
 func _on_frame_changed(new_frame_id: String, _prev_frame_id: String) -> void:
@@ -2873,17 +2525,17 @@ func _item_index_for_keycode(keycode: int) -> int:
 func _select_item_in_tab(slot: int) -> void:
 	match _current_tab:
 		Tab.ARC:
-			# GHJKL; selects an arc beat on the CURRENT page (A/D pages).
-			# Same authority as a mouse tap: inspect, then shunt. Never accept.
-			var rows: Array = _arc_rows()
-			var abs_idx: int = _arc_page * MAX_VISIBLE_ITEMS + slot
-			if slot < MAX_VISIBLE_ITEMS and abs_idx < rows.size():
-				_select_arc_row(abs_idx)
-		Tab.CHARGE:
-			var crows: Array = _charge_rows()
-			var cabs: int = _charge_page * MAX_VISIBLE_ITEMS + slot
-			if slot < MAX_VISIBLE_ITEMS and cabs < crows.size():
-				_select_charge_row(cabs)
+			# GHJKL; picks a row of the CURRENT page (A/D pages). Picking shows its
+			# detail; only R accepts or claims.
+			if _arc_page_node != null and is_instance_valid(_arc_page_node) and slot < MAX_VISIBLE_ITEMS \
+					and slot < int(_arc_page_node.rows_on_page()):
+				_arc_page_node.select_row(int(_arc_page_node.first_row_of_page()) + slot)
+				# The key was pressed on purpose, even when the cursor already sat there.
+				_arc_selected_idx = int(_arc_page_node.first_row_of_page()) + slot
+				_arc_inspect_open = true
+				_arc_page_node.set_cursor_visible(true)
+				_fill_arc_detail()
+				_declare_tab_actions()
 		Tab.GUIDE:
 			if slot < GUIDE_ITEMS.size() and _guide_item != slot:
 				_guide_item = slot
@@ -2947,30 +2599,11 @@ func _on_navigate(direction: Vector2i) -> void:
 		Tab.GUIDE:
 			_guide_item = wrapi(_guide_item + step, 0, GUIDE_ITEMS.size())
 			_refresh_body()
-		Tab.CHARGE:
-			var crows2: Array = _charge_rows()
-			var cmax: int = max(0, int(float(maxi(crows2.size(), 1) - 1) / float(MAX_VISIBLE_ITEMS)))
-			var cnew: int = clampi(_charge_page + step, 0, cmax)
-			if cnew != _charge_page:
-				_charge_page = cnew
-				_charge_selected_idx = clampi(_charge_selected_idx, _charge_page * MAX_VISIBLE_ITEMS,
-						mini((_charge_page + 1) * MAX_VISIBLE_ITEMS, maxi(crows2.size(), 1)) - 1)
-				_refresh_body()
-				_declare_tab_actions()
 		Tab.ARC:
-			# Page the 6-row window; the selection follows onto the new page
-			# so GHJKL; and QER always act on something visible.
-			var rows: Array = _arc_rows()
-			var max_page: int = max(0, int(float(maxi(rows.size(), 1) - 1) / float(MAX_VISIBLE_ITEMS)))
-			var new_page: int = clampi(_arc_page + step, 0, max_page)
-			if new_page != _arc_page:
-				_disarm_arc_confirm()  # the cursor is re-clamped onto a new row
-				_arc_page = new_page
-				_arc_selected_idx = clampi(_arc_selected_idx,
-						_arc_page * MAX_VISIBLE_ITEMS,
-						mini((_arc_page + 1) * MAX_VISIBLE_ITEMS, maxi(rows.size(), 1)) - 1)
-				_refresh_body()
-				_declare_tab_actions()
+			# Page the six-row window; the selection follows onto the new page so
+			# GHJKL; and QER always act on something visible.
+			if _arc_page_node != null and is_instance_valid(_arc_page_node):
+				_arc_page_node.step_page(step)
 		_:
 			pass
 

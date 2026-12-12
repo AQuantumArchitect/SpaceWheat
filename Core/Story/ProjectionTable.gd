@@ -71,12 +71,35 @@ const SURFACES := {
 		],
 	},
 	# The menus surface (docs/GLYPH_LANGUAGE.md §12 to §16, UI/Widgets/GlyphLine.gd): a menu
-	# line is one sentence of the glyph language. Empty on purpose: later PRs register the
-	# marks of each menu here, and the same rule holds (a mark names one field of the
-	# record, and no two marks read one field on this surface).
+	# line is one sentence of the glyph language, and the same rule holds (a mark names one
+	# field of the record, and no two marks read one field on this surface). Registered so
+	# far: the Arc page (Core/Story/ArcPage.gd, Core/Story/ChargeGlyph.gd) and the standings
+	# lines on Self.
 	"menus": {
 		"file": "UI/Widgets/GlyphPage.gd",
 		"gate": "lit",
-		"marks": [],
+		"marks": [
+			{"name": "arc scope", "field": "",
+				"source": "the arc's title and the glyphs its charges name (CampaignRuntime.arc), as a ledger scope line",
+				"note": "ArcPage.build: the section header; indented with a bracket for each parent arc"},
+			{"name": "step position", "field": "",
+				"source": "the open step over the arc's steps (CampaignRuntime.arc_of / arc), written n/N",
+				"note": "ArcPage.build: the note beside the section header"},
+			{"name": "predicate bra", "field": "ask",
+				"note": "ChargeGlyph.line: the threshold a quantum predicate asks of a biome, as a bra clause"},
+			{"name": "predicate reading", "field": "p",
+				"note": "ChargeGlyph.line: the live population the bra is read against, a forecast when the predicate asks for one"},
+			{"name": "dark reading", "field": "lit",
+				"note": "ChargeGlyph.line: an unmeasured reading is a dark ? in the number's place, never a zero"},
+			{"name": "ledger count", "field": "",
+				"source": "the quest manager's own tallies (berries, atoms, gates, standing, ...) in hundredths where fractional",
+				"note": "ChargeGlyph.line: a scalar the world keeps as a count, one glyph x n against the count asked"},
+			{"name": "charge light", "field": "",
+				"source": "the predicate's verdict (met / not met / unread) and the quest's status (held, ready)",
+				"note": "the traffic light closing a line; a click on it accepts, claims or goes to the work"},
+			{"name": "standing count", "field": "",
+				"source": "farm.faction_standings: the six channels of a faction's FactionStanding, in hundredths",
+				"note": "ChargeGlyph.standing_line: the Self tab's ledger lines"},
+		],
 	},
 }

@@ -53,7 +53,7 @@ static func tab(menu: String, tab_id: String) -> Dictionary:
 
 
 ## The key and display name for "X/arc"-style nodes, for text that names a
-## place without walking to it ("it's on Charge [U]").
+## place without walking to it ("it's on Arc [Y]").
 static func tab_key(node: String) -> String:
 	var parts := node.split("/")
 	return str(tab(parts[0], parts[1] if parts.size() > 1 else "").get("key", "")) if parts.size() > 1 else ""

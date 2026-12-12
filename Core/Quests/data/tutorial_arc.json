@@ -1,6 +1,6 @@
 {
   "_generated": "from Core/Campaign/campaign.json by tools/campaign/build.py — do not edit",
-  "_doc": "Act-0 onboarding chain. A linear sequence of lessons; the loader links each step to unlock the next (chain_unlocks). Each step teaches ONE mechanic and the player does it: lessons are `signed` — accepted on the Arc, held on Charge, claimed there when the gate holds (QuestManager.is_charge_hold). Step 0 (core_loop) is the one exception: it is live from the first frame so the first banner is a verb, not a menu. Hints ARE the ask (≤70 chars, first sentence stands alone); the how lives in the world (banner + spotlight), inspect is physics, Guide is the book. display_name is the Arc row title and the banner's name for the lesson. Act 0 teaches the farm verbs: loop, contracts, travel, superposition, entanglement, reap last. Vocabulary is mid-game (act-3); early words come from faction teachings on the road (story_flags.json).",
+  "_doc": "Act-0 onboarding chain. A linear sequence of lessons; the loader links each step to unlock the next (chain_unlocks). Each step teaches ONE mechanic and the player does it: lessons are `signed` — accepted on the Arc, held on the Arc page, claimed there when the gate holds (QuestManager.is_charge_hold). Step 0 (core_loop) is the one exception: it is live from the first frame so the first banner is a verb, not a menu. Hints ARE the ask (≤70 chars, first sentence stands alone); the how lives in the world (banner + spotlight), inspect is physics, Guide is the book. display_name is the Arc row title and the banner's name for the lesson. Act 0 teaches the farm verbs: loop, contracts, travel, superposition, entanglement, reap last. Vocabulary is mid-game (act-3); early words come from faction teachings on the road (story_flags.json).",
   "steps": [
     {
       "tutorial_step": 0,
@@ -29,9 +29,9 @@
       "tutorial_teaches": "contracts",
       "faction": "Millwright's Union",
       "biome": "TheDemos",
-      "body": "The Millwright's Union is buying wheat. Accept here, take one of their contracts from the Market, deliver it on Commitments, then claim the lesson on Charge. Kept contracts are how a small country eats — and how factions learn your name.",
-      "tutorial_hint": "Attend to your Charge [U]. Then Market: keep a Millwright contract.",
-      "math_note": "Signed lesson (not auto-accepted, not auto-claimed): Accept on the Arc puts it on Charge. contracts_kept_gte counts market contracts kept for the faction; one Millwright 🌾 contract is guaranteed on the board while the lesson is open (lesson_offer: a standing deal on the lesson's own board, 🌾×2 for 🍞×3, held from Accept until the lesson closes). Claim on Charge.",
+      "body": "The Millwright's Union is buying wheat. Accept here, take one of their contracts from the Market, deliver it on Commitments, then claim the lesson on the Arc. Kept contracts are how a small country eats — and how factions learn your name.",
+      "tutorial_hint": "Check the Arc [Y]. Then Market: keep a Millwright contract.",
+      "math_note": "Signed lesson (not auto-accepted, not auto-claimed): Accept on the Arc keeps it on the Arc page, lit. contracts_kept_gte counts market contracts kept for the faction; one Millwright 🌾 contract is guaranteed on the board while the lesson is open (lesson_offer: a standing deal on the lesson's own board, 🌾×2 for 🍞×3, held from Accept until the lesson closes). Claim on the Arc.",
       "signed": true,
       "lesson_offer": {
         "faction": "Millwright's Union",
@@ -56,7 +56,7 @@
       "tutorial_teaches": "wayfinding",
       "faction": "Hearth Keepers",
       "biome": "StarterForest",
-      "body": "The Demos is one country on a wider island. Past the hedge, the Starter Forest keeps older words in fog. Go and stand under its canopy. Attend every bubble by hand: tap one to select it, tap again to open it (F does the same; R strikes, Q gathers). Then drag the empty dark to turn the graph and see it from every side. Last, hold Shift and tap bubbles to select many, then Shift+R strikes them all (the whole forest goes dark again) and Shift+Q gathers what they banked. Then to the Charge, claim it, and take the Arc (Y).",
+      "body": "The Demos is one country on a wider island. Past the hedge, the Starter Forest keeps older words in fog. Go and stand under its canopy. Attend every bubble by hand: tap one to select it, tap again to open it (F does the same; R strikes, Q gathers). Then drag the empty dark to turn the graph and see it from every side. Last, hold Shift and tap bubbles to select many, then Shift+R strikes them all (the whole forest goes dark again) and Shift+Q gathers what they banked. Then back to the Arc (Y): claim it there, and take the next door.",
       "tutorial_hint": "Attend every bubble in the Starter Forest, one by one.",
       "redarken_biome": "StarterForest",
       "math_note": "Five structural predicates (smooth_and), met in order of play. active_biome_is scores 1.0 the instant StarterForest is under your feet; biome_explored scores 1.0 once every plot of the forest is out of the fog (select each plot, then tap again or press F). The 'orbit' gate is recorded by the first meaningful click-drag on the 3D graph (QuantumField3D) — or, after QuestManager.ORBIT_GRACE_SEC with the field attended, by the lesson itself, so a keyboard-only player is never stuck. The .batch_strike. gate is recorded by one Mass Strike (Shift+R over two or more marked plots) and fogs the forest (redarken_biome; cosmetic reveal state only); the .batch_gather. gate is recorded by one Mass Gather (Shift+Q) after it. Mass Attend (Shift+F) is not taught here. biome_explored may therefore end false at completion. Step ids and indices are unchanged: this stays the one wayfinding step.",

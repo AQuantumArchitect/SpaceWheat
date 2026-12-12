@@ -51,7 +51,9 @@ def test_the_table_has_the_field3d_surface():
 def test_the_menus_surface_exists_and_is_checked(capsys):
     menus = load_surfaces()["menus"]
     assert menus["gate"] in record_fields()
-    assert isinstance(menus["marks"], list)   # empty today; later menu PRs register marks here
+    assert isinstance(menus["marks"], list)
+    names = {m["name"] for m in menus["marks"]}   # the Arc page and the Self standings are registered
+    assert {"arc scope", "step position", "charge light", "standing count", "dark reading"} <= names
     assert menus["file"] == "UI/Widgets/GlyphPage.gd"
 
 

@@ -14,9 +14,18 @@ class ArcQMStub:
 	var story_offers: Dictionary = {}
 	var active_quests: Dictionary = {}
 	var accepted: Array = []
+	var claimed: Array = []
 
 	func get_story_offers() -> Array:
 		return story_offers.values()
+
+	func charge_quests() -> Array:
+		return active_quests.values()
+
+	func complete_or_claim(qid: int) -> bool:
+		claimed.append(qid)
+		active_quests.erase(qid)
+		return true
 
 	func get_all_story_flags() -> Array:
 		return [{
@@ -87,26 +96,29 @@ func _run() -> void:
 	overlay._show_tab(ControlsOverlay.Tab.ARC)
 	await process_frame
 
-	# Catalog is live + open offers. Unfired flags are not rows.
-	var rows: Array = overlay._arc_rows()
+	# One page: the open offer is a row; an unfired flag is not.
+	var rows: Array = overlay._arc_charges()
 	_check(rows.size() == 1, "stub yields the open offer only")
-	_check(str(rows[0].get("kind", "")) == "arc_quest", "offer row leads the list")
+	_check(not bool(rows[0].get("held", true)), "the offer row is an offer, not held")
+	_check(overlay._selected_arc_kind() == "offered", "the offer row is selected by default")
 	_check(overlay._arc_selected_idx == 0, "row 0 is the default selection")
 	_check(str(overlay.get_action_info("R").get("label", "")) == "Accept",
 		"offer row declares R = Accept")
 	_check(str(overlay.get_action_info("Q").get("label", "")) == "Dismiss",
 		"offer row declares Q = Dismiss")
+	_check(overlay._body_box.find_child("ArcFooterAccept", true, false) != null,
+		"offer row renders the tappable Accept footer label")
 
-	overlay._select_arc_row(0)
+	overlay._select_item_in_tab(0)
 	await process_frame
 	_check(str(overlay.get_action_info("R").get("label", "")) == "Accept",
 		"re-declaration follows the selection on the offer row")
+	_check(overlay._arc_inspect_open, "picking a row on purpose unfolds its detail")
 	overlay._accept_selected_arc()
 	_check(qm.accepted.size() == 1, "accept on the offer row commits it")
+	_check(overlay._arc_selected_idx == -1, "nothing is selected after an accept (no mashed double R)")
 
-	# --- 2.4: tap inspects, next tap shunts, R accepts (never accept on tap)
-	# Fresh overlay: row 0 (the unsigned offer) is default-selected. First
-	# tap unfolds inspect; second tap still does not accept (sign-on is R).
+	# Fresh overlay: picking never accepts; R is the only door that commits.
 	overlay.queue_free()
 	await process_frame
 	qm.accepted.clear()
@@ -116,68 +128,38 @@ func _run() -> void:
 	overlay._show_tab(ControlsOverlay.Tab.ARC)
 	await process_frame
 	_check(overlay._arc_inspect_open == false, "fresh Arc tab is not already inspecting")
-	overlay._select_arc_row(0)
+	overlay._select_item_in_tab(0)
 	await process_frame
-	_check(qm.accepted.is_empty(), "first click on the default row does NOT accept")
-	_check(overlay._arc_inspect_open, "first click unfolds inspect in the menu")
-	_check(overlay._arc_shunt_kind(overlay._arc_rows()[0]) == "",
-		"unsigned offer has no puzzle shunt — sign-on is R")
-	overlay._select_arc_row(0)
+	_check(qm.accepted.is_empty(), "picking the default row does NOT accept")
+	overlay._select_item_in_tab(0)
 	await process_frame
-	_check(qm.accepted.is_empty(), "second click still does NOT accept")
-	_check(overlay._arc_inspect_open, "unsigned offer stays inspected; R is the door")
+	_check(qm.accepted.is_empty(), "picking it again still does NOT accept")
 	overlay._accept_selected_arc()
 	_check(qm.accepted.size() == 1, "Accept [R] is the only door that commits")
 
-	# --- 2.5: live tutorial shunts to the puzzle, never accepts ------------
+	# A held, ready charge: R claims it, Q has nothing to dismiss.
 	qm.story_offers.clear()
-	qm.active_quests = {21: {
-		"id": 21, "category": "TUTORIAL", "tutorial_teaches": "contracts",
-		"status": "active", "resource": "🌾", "quantity": 2, "body": "mill",
-	}}
-	overlay._show_tab(ControlsOverlay.Tab.ARC)
-	await process_frame
-	var mill_rows: Array = overlay._arc_rows()
-	_check(str(mill_rows[0].get("kind", "")) == "live_tutorial",
-		"mill is the live Arc row")
-	_check(overlay._arc_shunt_kind(mill_rows[0]) == "commitments",
-		"mill row shunts to Commitments")
-	qm.accepted.clear()
-	overlay._arc_selected_idx = 0
-	overlay._arc_inspect_open = true
-	overlay._tunnel_from_arc()
-	_check(qm.accepted.is_empty(), "mill shunt does not accept")
-
 	qm.active_quests = {22: {
 		"id": 22, "category": "TUTORIAL", "tutorial_teaches": "core_loop",
-		"status": "active", "body": "strike",
+		"status": "ready", "body": "strike", "source_flag": "",
 		"state_predicates": [{"type": "gate_sequence_contains", "gate": "measure", "count": 1}],
 	}}
 	overlay._show_tab(ControlsOverlay.Tab.ARC)
 	await process_frame
-	var strike_rows: Array = overlay._arc_rows()
-	_check(overlay._arc_shunt_kind(strike_rows[0]) == "field",
-		"strike row shunts to the field")
+	overlay._select_item_in_tab(0)
+	await process_frame
+	_check(overlay._selected_arc_kind() == "ready", "a ready held charge is a ready row")
+	_check(str(overlay.get_action_info("R").get("label", "")) == "Claim", "ready row declares R = Claim")
+	_check(str(overlay.get_action_info("Q").get("label", "")) == "—", "held row has no Dismiss")
+	overlay._claim_selected_charge()
+	_check(qm.claimed == [22], "R on the ready row claims it")
 
 	qm.story_offers = {3: {"id": 3, "category": "ARC", "faction": "Hearth Keepers",
 		"body": "an offer", "state_predicates": []}}
 	qm.active_quests = {}
 	overlay._show_tab(ControlsOverlay.Tab.ARC)
 	await process_frame
-	overlay._select_arc_row(0)
-	await process_frame
-	_check(overlay._arc_row_confirm_armed, "re-selection arms before the tab change")
-	overlay._show_tab(ControlsOverlay.Tab.SELF)
-	await process_frame
-	overlay._show_tab(ControlsOverlay.Tab.ARC)
-	await process_frame
-	_check(overlay._arc_row_confirm_armed == false, "tab away and back DISARMS")
-
-	# --- 2.4: live footer tracks the selected row's kind --------------------
-	_check(overlay._body_box.find_child("ArcFooterAccept", true, false) != null,
-		"offer row renders the tappable [R] Accept footer label")
-	_check(overlay._arc_rows().size() == 1,
-		"unfired flags are not catalog rows")
+	_check(overlay._arc_charges().size() == 1, "unfired flags are not rows")
 
 	# --- ready-to-claim toast law (PlayerEventBridge) ---
 	var bridge = root.get_node_or_null("/root/PlayerEventBridge")
