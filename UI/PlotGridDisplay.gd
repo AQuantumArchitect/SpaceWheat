@@ -54,6 +54,7 @@ var drag_plots: Dictionary = {}  # Plots touched during this drag
 var drag_start_pos: Vector2i = GridSentinel.INVALID_POSITION
 var _touch_index: int = -1  # finger driving a touch drag (-1 = none)
 var _touch_origin: Vector2 = Vector2.ZERO
+var _press_msec: int = 0  # when the left button went down on a plot (hold detection)
 var _touch_dragging: bool = false  # finger has moved past the tap threshold
 const TOUCH_DRAG_MIN_MOVEMENT: float = 30.0  # == TouchInputManager.TAP_MAX_MOVEMENT
 var _skip_next_click: bool = false  # Skip click handler after multi-plot drag
@@ -1307,19 +1308,27 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
-			# Right click = Q (gather). Mouse only; touch gathers via the Q button.
-			# Consume press AND release so nothing else (menus, other handlers)
-			# sees the right button over a plot.
+			# Right click = the hat's hold verb (Ace: Q, gather). Consume press AND
+			# release so nothing else (menus, other handlers) sees the right button
+			# over a plot.
 			var rpos = _get_plot_at_screen_position(event.global_position)
 			if rpos != GridSentinel.INVALID_POSITION:
-				if event.pressed and instrument_input != null and instrument_input.has_method("handle_bubble_gather"):
-					instrument_input.handle_bubble_gather(rpos)
+				if event.pressed and instrument_input != null and instrument_input.has_method("handle_bubble_hold"):
+					instrument_input.handle_bubble_hold(rpos)
+				get_viewport().set_input_as_handled()
+		elif event.button_index == MOUSE_BUTTON_MIDDLE:
+			# Middle click = the E key (Pause), through the key's own route.
+			if event.pressed:
+				var mid_shell = InstrumentLocator.resolve_player_shell(self)
+				if mid_shell != null and mid_shell.has_method("_route_action_key"):
+					mid_shell._route_action_key("E")
 				get_viewport().set_input_as_handled()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				# Start drag tracking if pressing on a plot
 				var plot_pos = _get_plot_at_screen_position(event.global_position)
 				if plot_pos != GridSentinel.INVALID_POSITION:
+					_press_msec = Time.get_ticks_msec()
 					_start_drag(plot_pos)
 					# Don't consume - let TouchInputManager also track for tap detection
 					_verbose.debug("ui", "📱", "PlotGridDisplay: Started drag tracking at %s" % plot_pos)
@@ -1331,7 +1340,13 @@ func _input(event: InputEvent) -> void:
 				# silently killed the whole one-finger tap loop.
 				if is_dragging:
 					var was_multi: bool = drag_plots.size() > 1
+					# A hold (half a second or more, still on one plot) is the right click.
+					var held := float(Time.get_ticks_msec() - _press_msec) / 1000.0 >= PlotTile.LONG_PRESS_TIME
+					var hold_pos: Vector2i = drag_start_pos
 					_end_drag()
+					if held and not was_multi and hold_pos != GridSentinel.INVALID_POSITION 							and instrument_input != null and instrument_input.has_method("handle_bubble_hold"):
+						instrument_input.handle_bubble_hold(hold_pos)
+						get_viewport().set_input_as_handled()
 					if was_multi:
 						get_viewport().set_input_as_handled()
 						_verbose.debug("ui", "✅", "Consumed by PlotGridDisplay (multi-drag end)")

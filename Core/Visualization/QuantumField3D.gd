@@ -162,6 +162,7 @@ var _touch_pos: Dictionary = {}       # finger index -> screen position (field-l
 var _pinch_prev_span := 0.0
 var _pinch_blocking := false          # true from 2nd finger down until ALL fingers lift
 var _press_pos := Vector2.ZERO
+var _press_msec := 0   # when the left button went down (a hold is >= PlotTile.LONG_PRESS_TIME)
 var _press_moved := false
 var _chain_mode := false          # a left-drag that began on an orb builds a gate chain
 var _chain: Array = []            # orbs gathered by the current chain-swipe (bell/cluster)
@@ -2099,6 +2100,7 @@ func _gui_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
 		if ev.pressed:
 			_press_pos = ev.position
+			_press_msec = Time.get_ticks_msec()
 			_press_moved = false
 			_dragging = false
 			var hit := _plot_at(ev.position, _orb_hit_radius())
@@ -2114,11 +2116,16 @@ func _gui_input(ev: InputEvent) -> void:
 			if _chain_mode and _chain.size() >= 2:
 				_emit_chain()
 			elif not _press_moved:
-				_try_pick(ev.position, ev.button_index, ev.shift_pressed)
+				# A hold (no drag, half a second or more) is the right click: the hat's hold verb.
+				var held := float(Time.get_ticks_msec() - _press_msec) / 1000.0 >= PlotTile.LONG_PRESS_TIME
+				_try_pick(ev.position, MOUSE_BUTTON_RIGHT if held else ev.button_index, ev.shift_pressed)
 			_end_chain()
 			_dragging = false
 	elif ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed:
 		_try_pick(ev.position, ev.button_index, ev.shift_pressed)
+	elif ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_MIDDLE and ev.pressed:
+		# Middle click = the E key (Pause); FarmView routes it. No plot involved.
+		node_clicked.emit(GridSentinel.INVALID_POSITION, ev.button_index, false)
 	elif ev is InputEventMouseMotion and ev.button_mask == 0:
 		# Plain hover (no button held): the rail answers with a lift + hand cursor.
 		_update_rail_hover(ev.position)
