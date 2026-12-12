@@ -8,7 +8,8 @@ Generated (do not hand-edit — tests/test_campaign_spec.py fails if they drift)
   Core/Quests/data/story_flags.json     one story flag per beat
   Core/Quests/data/tutorial_arc.json    the Act-0 lesson chain
   Core/Quests/data/campaign_runtime.json  campaign/act/chapter titles, UI unlock
-                                         tables, chartable story biomes, resources
+                                         tables, chartable story biomes, resources,
+                                         the arcs layer (`arcs`, `beat_arcs`)
 """
 from __future__ import annotations
 
@@ -73,6 +74,33 @@ def compile_flag(camp: dict, act: dict, ch: dict, b: dict) -> dict:
     return flag
 
 
+def compile_arcs(spec: dict) -> dict:
+    """The arcs layer for the runtime file: per arc its steps, peak width, depth
+    and member beats (nested arcs flattened); per beat its arc and step."""
+    arcs_idx = S.arcs_by_id(spec)
+    beats = S.beats_by_id(spec)
+    parent = {}
+    for _c, a in S.iter_arcs(spec):
+        for st in a["steps"]:
+            for ch in st:
+                if "arc" in ch:
+                    parent[ch["arc"]] = a["id"]
+    arcs = []
+    for camp, a in S.iter_arcs(spec):
+        arcs.append({
+            "id": a["id"],
+            "title": a.get("title", a["id"]),
+            "campaign": camp["id"],
+            "act": int(a["act"]),
+            "parent": parent.get(a["id"], ""),
+            "steps": a["steps"],
+            "peak": S.arc_peak(spec, a, beats, arcs_idx),
+            "depth": S.arc_depth(spec, a, arcs_idx),
+            "beats": S.arc_beats(spec, a, arcs_idx),
+        })
+    return {"arcs": arcs, "beat_arcs": S.beat_arc_index(spec)}
+
+
 def compile_runtime(spec: dict) -> dict:
     unlocks = {"hats": {}, "menus": {}, "viz": {}}
     charts = {}
@@ -113,11 +141,13 @@ def compile_runtime(spec: dict) -> dict:
         "chart_cost": spec.get("chart_cost", {}),
         "resources": res,
         "guide": {k: v for k, v in spec.get("guide", {}).items() if not k.startswith("_")},
+        **compile_arcs(spec),
     }
 
 
 def compile_all(spec: dict) -> dict:
-    flags = [compile_flag(c, a, ch, b) for c, a, ch, b in S.iter_beats(spec)]
+    # Step order folds into `requires` (a no-op while every arc is one step).
+    flags = [compile_flag(c, a, ch, b) for c, a, ch, b in S.iter_beats(S.fold_arc_order(spec))]
     # File order is the Arc tab's documented tiebreak: act order, stable.
     flags.sort(key=lambda f: f["act"])
     tch = S.tutorial_chapter(spec)
