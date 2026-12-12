@@ -75,23 +75,25 @@ def test_disabled_chips_keep_their_price_badge() -> None:
 
 def test_multi_druid_batch_charges_the_board() -> None:
     qii = src(QII)
-    batch = qii.split("func _run_shift_batch(")[1].split("\nfunc ")[0]
-    assert "ActionCostRuntime.preflight_action(farm, action_name)" in batch
-    assert "ActionCostRuntime.commit_action(farm, action_name" in batch
-    sig = qii.split("func _perform_batch_gate_action(")[1].split("\n")[0]
-    assert "-> Dictionary" in sig
+    shift = qii.split("func _run_shift_batch(")[1].split("\nfunc ")[0]
+    assert "_perform_batch_gate_action(action_name, positions" in shift
+    batch = qii.split("func _perform_batch_gate_action(")[1].split("\nfunc ")[0]
+    assert "-> Dictionary" in batch.split("\n")[0]
+    assert "for pos in positions:" in batch
+    assert "_execute_druid_gate(action_name, [pos])" in batch
+    gate = qii.split("func _execute_druid_gate(")[1].split("\nfunc ")[0]
+    assert "_instrument.action_hadamard(positions)" in gate
+    assert "_instrument.action_rotate(positions, direction)" in gate
 
 
 def test_multi_superpose_records_hadamard() -> None:
-    """MULTI/Shift Superpose must write the same gate ledger as singular E.
-
-    Playtest: Superpose in MULTI did not advance Act-0 superposition
-    (gate_sequence_contains hadamard ×1) because _perform_batch_gate_action
-    injected H without record_projection_action("gate_inject:hadamard").
-    """
+    """The per-target dispatcher reuses the Hadamard that writes the gate ledger."""
     qii = src(QII)
     batch = qii.split("func _perform_batch_gate_action(")[1].split("\nfunc ")[0]
-    assert 'record_projection_action("gate_inject:hadamard"' in batch
+    assert "_execute_druid_gate(action_name, [pos])" in batch
+    gate = qii.split("func _execute_druid_gate(")[1].split("\nfunc ")[0]
+    assert 'action_name == "hadamard"' in gate
+    assert "_instrument.action_hadamard(positions)" in gate
     had = src(QI).split("func action_hadamard(")[1].split("\nfunc ")[0]
     assert '_notify_quest_projection("gate_inject:hadamard"' in had
 
