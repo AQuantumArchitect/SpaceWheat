@@ -1,8 +1,10 @@
 """Pins Core/Story/ProjectionTable.gd: a mark on screen is one field of the GlyphReading
 record, and each field has one mark per surface (the owner's "1 to 1").
 
-The table describes the screen as it is today, so today's breaches of the rule are listed
-in it with `duplicate_of` and printed here as findings. The test fails on a mark with no
+The table describes the screen as the code draws it, so any breach of the rule that is left
+is listed in it with `duplicate_of` and printed here as findings. The cage retired the
+equator torus, the axis line, the phase light, the ripeness torus and the selection light:
+r, theta, phi and ask now have one mark each on the 3D field. The test fails on a mark with no
 name, a field that is not in the record, a field-less mark with no source, and any
 duplicate the table has not marked (or marks wrongly).
 """
@@ -46,6 +48,19 @@ def test_the_table_has_the_field3d_surface():
     surfaces = load_surfaces()
     assert "field3d" in surfaces
     assert surfaces["field3d"]["marks"]
+
+
+def test_the_cage_replaced_the_marks_it_retired_and_left_no_duplicate_of_the_vector():
+    marks = {m["name"]: m for m in load_surfaces()["field3d"]["marks"]}
+    for gone in ("equator torus", "axis line", "ripeness torus", "phase light", "selection light"):
+        assert gone not in marks, f"{gone} was retired by the cage"
+    assert marks["cage rings"]["field"] == "ask", "ripeness is ask: the cage's brightness"
+    assert {marks["cage bars"]["field"], *marks["cage bars"].get("also", [])} == {"theta", "phi"}
+    for name in ("ball", "cage rings", "cage bars", "state dot", "focus dial", "checked dial"):
+        assert "duplicate_of" not in marks[name], f"{name} must not duplicate another mark"
+    for fld in ("r", "theta", "phi", "ask"):
+        readers = [m["name"] for m in marks.values() if fld in reads(m)]
+        assert len(readers) == 1, f"{fld} is read by {readers}"
 
 
 def test_the_menus_surface_exists_and_is_checked(capsys):

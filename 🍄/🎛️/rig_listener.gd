@@ -2878,6 +2878,15 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 						touched.append(str(n.get_path()))
 				result["touched"] = touched
 
+		"multi_select":
+			# {on: bool} — the MULTI chip's sticky checkbox mode, set through QII like the chip does.
+			var ms_qi = _resolve_quantum_input()
+			if ms_qi == null:
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_quantum_input"}
+			else:
+				ms_qi.set_multi_select_mode(bool(cmd.get("on", true)))
+				result["multi_select_mode"] = bool(ms_qi.multi_select_mode)
+
 		"instrument_state":
 			# Diagnostic: read back the dispatch result (cursor ring + selection +
 			# modal state) so a driver can verify input routing after key presses.

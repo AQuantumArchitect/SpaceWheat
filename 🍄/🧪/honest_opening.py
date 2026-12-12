@@ -47,7 +47,8 @@ ACT0 = ["core_loop", "contracts", "wayfinding", "superposition", "entanglement",
 # player does not have.
 READ_VERBS = {"story_flags", "story_offers", "active_quests", "resource_snapshot",
               "overlay_text", "biome_slots", "board_state", "instrument_state",
-              "confirm_state", "ui_unlocks", "berry_state", "plot_glance"}
+              "confirm_state", "ui_unlocks", "berry_state", "plot_glance",
+              "submenu_state", "quest_projection"}
 INPUT_VERBS = {"press_key"}
 
 
@@ -459,9 +460,11 @@ class HonestDrive:
             self.report["notes"].append("deals page at failure: " + " | ".join(s[:70] for s in self.lines() if s.startswith(("|", "[", "faction")) or "page" in s))
             self.report["notes"].append("board_state: " + json.dumps({k: v for k, v in self.t("board_state").items() if k in ("deal_page", "frame_id", "deals_view", "biome")}, ensure_ascii=False))
             self.press("escape", settle=6)
-            return "no affordable %s offer on the %s board in 10 refreshes (saw %s; wallet %s)" % (
-                faction, biome, ", ".join(seen[-8:]) or "none",
-                json.dumps(self.wallet(), ensure_ascii=False))
+            w = self.wallet()
+            why = "MILLWRIGHT-UNLOCKABLE (issue 315): " if "Millwright" in faction else ""
+            return "%sno affordable %s offer on the %s board in 10 refreshes (saw %s; wallet %s)" % (
+                why, faction, biome, ", ".join(seen[-8:]) or "none",
+                json.dumps({k: w.get(k, 0) for k in ("👥", "🧺", "🌱", "🔨", "📜")}, ensure_ascii=False))
         i, o, pg = pick
         cur = int(self.t("board_state").get("deal_page", 0))
         for _ in range(abs(pg - cur)):
@@ -556,7 +559,7 @@ class HonestDrive:
         self.press("f", settle=8)
         self.wear("icon", "5")
 
-    def berry_ritual(self, biome, target, rounds=14, axis=None):
+    def berry_ritual(self, biome, target, rounds=40, axis=None):
         """Icon hat: F tracks a plot, the clock runs fast, R incorporates
         every ripe loop — until the biome has consumed `target` berries.
         With `axis`, the ritual works only the plot wearing that word (the
@@ -567,14 +570,25 @@ class HonestDrive:
         for _ in range(5):
             self.press("=", settle=4)  # clock to max
         only = None
-        for _ in range(rounds):
+        for rnd in range(rounds):
             bs = self.t("berry_state", biome=biome)
             if int(bs.get("consumed_count", 0)) >= target:
+                self.log("  ritual %s: %d consumed after %d rounds" % (biome, target, rnd))
                 return True
             if axis is not None and not only:
                 only = self.axis_keys(biome, axis)
                 if not only:
+                    # A word is read off a plot you can see: attend the field
+                    # first (Ace hat F), as the banner says, then read again.
+                    self.wear("ace", "8")
+                    self.attend_field(biome)
+                    self.wear("icon", "5")
+                    only = self.axis_keys(biome, axis)
+                if not only:
                     self.log("  no revealed plot wears %s yet" % axis)
+            if rnd % 5 == 4:
+                self.log("  ritual %s: consumed %s, phases %s" % (biome, bs.get("consumed_count"),
+                         [round(float(q.get("phase", 0)), 1) for q in (bs.get("qubits") or [])]))
             for i, q in enumerate((bs.get("qubits", []) or [])[:6]):
                 if axis is not None and i not in only:
                     continue
@@ -603,6 +617,7 @@ class HonestDrive:
             return self.stop(label, why)
         for _ in range(6):
             q = self.active_for(fid)
+            self.log("  wait %s: %s" % (fid, json.dumps(q, ensure_ascii=False)[:600]))
             if not q:
                 break
             if q.get("status") == "ready":
@@ -616,7 +631,10 @@ class HonestDrive:
         return None
 
     def inject_known_word(self):
-        if float(self.wallet().get("🌱", 0)) < 5:
+        w0 = self.wallet()
+        self.log("  plant: wallet 🌱=%s 🔨=%s 🧺=%s 👥=%s" % tuple(
+            w0.get(k, 0) for k in ("🌱", "🔨", "🧺", "👥")))
+        if float(w0.get("🌱", 0)) < 5:
             why = self.millwright_delivery("Hearth Keepers", pays="🌱")
             if why:
                 return "could not buy 🌱×5 for the plant: " + why
@@ -629,7 +647,41 @@ class HonestDrive:
             return "no empty Village plot to plant a word in"
         self.press(empty[0].lower(), settle=6)
         self.press("r", settle=10)   # Add Icon → word picker
-        self.press("e", settle=12)   # 🌾/👥 — the word every Demos player knows
+        # A player reads the picker's words and their price (🌱×5 plus 13 of
+        # the south emoji) and takes one the wallet covers. The word in the
+        # E slot is whichever sorts second by affinity, so it is not fixed.
+        picked = None
+        picked_page = 0
+        seen = []
+        for page in range(4):
+            sm = self.t("submenu_state")
+            if not sm.get("in_submenu"):
+                return "Add Icon opened no word picker (wallet %s)" % json.dumps(
+                    self.wallet(), ensure_ascii=False)
+            have = self.wallet()
+            for slot in ("Q", "E", "R"):
+                o = (sm.get("slots") or {}).get(slot)
+                if not o or not o.get("south"):
+                    continue
+                south = o["south"]
+                ok = float(have.get("🌱", 0)) >= 5 and float(have.get(south, 0)) >= 13
+                seen.append("p%d/%s %s/%s %s=%s %s" % (page, slot, o["north"], south, south,
+                            have.get(south, 0), "ok" if ok else "short"))
+                if ok and picked is None:
+                    picked = slot
+                    picked_page = page
+            if picked is not None:
+                break
+            self.press("f", settle=8)   # next page of words
+        self.log("  plant: picker %s; wallet 🌱=%s; taking %s" % (seen, self.wallet().get("🌱", 0), picked))
+        if picked is None:
+            return "no word in the picker is affordable: %s" % "; ".join(seen)
+        if picked != "E" or picked_page:
+            self.report["notes"].append("plant: E slot not the pick, took p%d/%s (%s)" % (
+                picked_page, picked, seen))
+        self.press(picked.lower(), settle=12)
+        qp = self.t("quest_projection")
+        self.log("  plant: gate_counters %s" % json.dumps(qp.get("gate_counters", {}), ensure_ascii=False))
         return None
 
     def chart_story_biomes(self, wanted, tries=5):
@@ -737,6 +789,23 @@ class HonestDrive:
 
 def drive(rig, log=print, through="act2") -> dict:
     return HonestDrive(rig, log=log).drive(through=through)
+
+
+def lane(fn, log=print):
+    """Boot a private player-parity lane, call fn(HonestDrive, rig), shut it down.
+    The one boot recipe for every drive that plays the campaign honestly."""
+    sys.path.insert(0, str(_RUNNER_ROOT))
+    from rig_client import RigClient  # noqa: E402
+    c = RigClient(root_from_file=_RUNNER_ROOT / "milk_hunt_runner.py")
+    c.clear_rig_files(preserve_live_sentinel=False)
+    proc = c.start_listener(scenario_id="demos_normal", display_mode="headless",
+                            allow_resource_injection=False,
+                            extra_env={"RIG_UNLOCK_ALL": "0"})
+    try:
+        c.wait_for_ready(proc, timeout_s=240)
+        return fn(HonestDrive(c, log=log), c)
+    finally:
+        c.terminate_listener(proc)
 
 
 def main() -> int:
