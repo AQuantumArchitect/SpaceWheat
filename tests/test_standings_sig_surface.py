@@ -8,7 +8,7 @@ not a subset of their cloud. These pins hold three surfaces to the law:
 
   1. the data fixture the referee used (Millwright's Union / Carrion Throne)
      keeps diverging, so the semantic distinction stays testable;
-  2. ControlsOverlay._render_faction_standings_grid computes sig from the
+  2. ControlsOverlay._add_standing_ledger computes sig from the
      faction's icons via IconRegistry's VS16-normalized pair keys, never from
      the cloud;
   3. the glossary describes the rendered row plainly (8 cells) and never
@@ -44,9 +44,9 @@ def _faction(name: str) -> dict:
 def _grid_func_src() -> str:
     src = CONTROLS_OVERLAY.read_text(encoding="utf-8")
     match = re.search(
-        r"func _render_faction_standings_grid.*?(?=\nfunc )", src, re.DOTALL
+        r"func _add_standing_ledger.*?(?=\nfunc )", src, re.DOTALL
     )
-    assert match, "_render_faction_standings_grid not found in ControlsOverlay.gd"
+    assert match, "_add_standing_ledger not found in ControlsOverlay.gd"
     # Strip comment lines — we pin what the code DOES, not what it narrates
     # (the function's own comment names the old defect for the archaeologists).
     lines = [
@@ -96,8 +96,9 @@ def test_sig_column_reads_signature_not_cloud() -> None:
     # The defect: cloud atoms counted against recognized emojis.
     assert ".cloud" not in fn
     assert "get_known_emojis" not in fn
-    # Rendered format unchanged: "K/N".
-    assert '"%d/%d" % [int(row.sig_known), int(row.sig_total)]' in fn
+    # Rendered as the ledger line's last clause, `✨×K ≤ ✨×N` (ChargeGlyph.standing_line).
+    assert 'int(r["sig_known"]), int(r["sig_total"])' in fn
+    assert "sig_known" in (PROJECT_ROOT / "Core" / "Story" / "ChargeGlyph.gd").read_text(encoding="utf-8")
 
 
 def test_inject_refusal_speaks_quantities_not_dictionaries() -> None:

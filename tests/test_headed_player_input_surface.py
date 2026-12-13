@@ -210,8 +210,11 @@ def test_controls_overlay_arc_tab_rows_and_pager_are_clickable() -> None:
     # live: clicking a row moves the expanded predicate detail to that row;
     # clicking the pager glyph advances the page and its content.
     src = _read("UI/Overlays/ControlsOverlay.gd")
-    assert "ClickWire.attach(row, _select_arc_row.bind(idx))" in src
-    assert "func _select_arc_row(idx: int) -> void:" in src
+    # The page is a GlyphPage: a click on a row picks it (GlyphPage.row_activated), a click on
+    # its light acts (the token's activate Callable).
+    assert "pg.row_activated.connect(_on_arc_row_clicked)" in src
+    assert "func _on_arc_row_selected(row: int) -> void:" in src
+    assert 'toks[i]["activate"] = _act_on_row.bind(row)' in src
     assert "ClickWire.attach(prev_lbl, _on_navigate.bind(Vector2i(-1, 0)))" in src
     assert "ClickWire.attach(next_lbl, _on_navigate.bind(Vector2i(1, 0)))" in src
 

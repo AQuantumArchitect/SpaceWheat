@@ -47,15 +47,16 @@ def test_board_r_accepts_the_selected_offer_once():
 
 
 def test_arc_taps_and_keys_never_accept():
-    select = _fn(CO, "_select_arc_row")
+    select = _fn(CO, "_on_arc_row_selected")
     assert "_accept_selected_arc" not in select
-    tunnel = _fn(CO, "_tunnel_from_arc")
+    tunnel = _fn(CO, "_go_to_the_work")
     assert "_accept_selected_arc" not in tunnel
     # E toggles info only.
     e = _fn(CO, "_on_action_e")
     assert "_accept" not in e
     # The one accept entry point from a verb is R.
-    assert "_accept_selected_arc()" in _fn(CO, "_on_action_r")
+    assert "_act_selected_arc()" in _fn(CO, "_on_action_r")
+    assert "_accept_selected_arc()" in _fn(CO, "_act_selected_arc")
 
 
 def test_hint_copy_names_details_then_r():
