@@ -60,9 +60,9 @@ def test_chart_hints_name_the_ledger_price():
         if not b.get("chart"):
             continue
         hint = str((b.get("offer") or {}).get("hint", ""))
-        assert "🦅×21" not in hint, b["id"]
+        assert "21🦅" not in hint, b["id"]
         if "Need " in hint:
-            assert "Need 📜×5" in hint, (b["id"], hint)
+            assert "Need 5📜" in hint, (b["id"], hint)
             named += 1
     assert named >= 6, "the door beats that teach the price name 📜"
 

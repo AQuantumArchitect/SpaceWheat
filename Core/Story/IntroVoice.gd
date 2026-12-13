@@ -117,7 +117,7 @@ static func toast_for_offer(quest: Dictionary, qm = null) -> Dictionary:
 	if is_auto_tutorial(quest, qm):
 		return {}
 	# Wave 23: plant-short banner already names Forest. A gold Arc toast
-	# on top sent earnest to the picker at 🌱×3 (dual gold).
+	# on top sent earnest to the picker at 3🌱 (dual gold).
 	if _offer_is_plant(quest) and _sprouts_are_short():
 		return {}
 	# READY / accepted live work owns the banner. Leftover unsigned catalog

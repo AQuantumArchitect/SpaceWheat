@@ -93,9 +93,9 @@ def test_a_dark_reading_is_a_question_mark_never_zero(rows):
         if " now " in s:
             assert re.search(r"now \S+\?", s), s
             assert not re.search(r"now \[", s), s
-        elif "×" in s:
+        elif re.search(r" [≥≤] ", s):
             first = re.split(r" [≥≤] ", s.split("  ", 1)[1])[0]
-            assert "×?" in first, s
+            assert re.search(r"(^|\s)\?\S", first), s  # a dark count: ?🍓
     for r in rows:
         if r["case"] == "dark" and r["form"] == "glyph":
             assert not re.search(r"\[0\]\|", r["sentence"]), r["sentence"]
@@ -104,7 +104,7 @@ def test_a_dark_reading_is_a_question_mark_never_zero(rows):
 def test_met_and_unmet_lines_carry_numbers_not_question_marks(rows):
     for r in rows:
         if r["form"] == "glyph" and r["case"] in ("met", "unmet") and r["type"] not in {"atom_in_biome"}:
-            assert "×?" not in r["sentence"] and " now " not in r["sentence"] or re.search(r"now \[", r["sentence"]), r["sentence"]
+            assert not re.search(r"(^|\s)\?\S", r["sentence"]) and " now " not in r["sentence"] or re.search(r"now \[", r["sentence"]), r["sentence"]
 
 
 def test_the_prose_types_are_written_as_their_gloss_and_marked_prose(rows):

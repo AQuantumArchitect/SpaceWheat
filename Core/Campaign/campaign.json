@@ -213,7 +213,7 @@
  },
  "chart_cost": {
   "📜": 5,
-  "_doc": "Captain [7] Chart: the deliberate, non-random way to reach a story biome while its door beat is open. Same price as a random Add Biome pull (action_costs.discover_biome). Paid in 📜: the Carrion Throne's paperwork commissions the Captain; 🦅 stays the Throne's emblem. One Village 📜 trade (🍞×13 → 📜×5) is one commission."
+  "_doc": "Captain [7] Chart: the deliberate, non-random way to reach a story biome while its door beat is open. Same price as a random Add Biome pull (action_costs.discover_biome). Paid in 📜: the Carrion Throne's paperwork commissions the Captain; 🦅 stays the Throne's emblem. One Village 📜 trade (13🍞 → 5📜) is one commission."
  },
  "menu_steps": {
   "quests": 1
@@ -283,7 +283,7 @@
          "biome": "TheDemos",
          "body": "The Millwright's Union is buying wheat. Accept here, take one of their contracts on the Deals page, deliver it there, then claim the lesson on the Arc. Kept contracts are how a small country eats — and how factions learn your name.",
          "tutorial_hint": "Check the Arc [Y]. Then Deals: keep a Millwright contract.",
-         "math_note": "Signed lesson (not auto-accepted, not auto-claimed): Accept on the Arc keeps it on the Arc page, lit. contracts_kept_gte counts market contracts kept for the faction; one Millwright 🌾 contract is guaranteed on the board while the lesson is open (lesson_offer: a standing deal on the lesson's own board, 🌾×2 for 🍞×3, held from Accept until the lesson closes). Claim on the Arc.",
+         "math_note": "Signed lesson (not auto-accepted, not auto-claimed): Accept on the Arc keeps it on the Arc page, lit. contracts_kept_gte counts market contracts kept for the faction; one Millwright 🌾 contract is guaranteed on the board while the lesson is open (lesson_offer: a standing deal on the lesson's own board, 2🌾 for 3🍞, held from Accept until the lesson closes). Claim on the Arc.",
          "signed": true,
          "lesson_offer": {
           "faction": "Millwright's Union",
@@ -699,7 +699,7 @@
          ],
          "offer": {
           "body": "Plant a New Voice — seat a known word where it has yet to grow and hear the biome change key.",
-          "hint": "Need 🌱×5 from the Forest. Then Icon [5], empty plot, [R] plants.",
+          "hint": "Need 5🌱 from the Forest. Then Icon [5], empty plot, [R] plants.",
           "faction": "Millwright's Union",
           "math_note": "Complete after a successful plant recorded in the durable ledger, or when every loaded biome already holds every word you know. A refused plant never counts."
          }
@@ -735,7 +735,7 @@
          ],
          "offer": {
           "body": "Find the Woodlot — follow the discovery compass upstream until timber country turns under your feet.",
-          "hint": "Need 📜×5 (Village board). Then Captain [7], [R] Chart Woodlot.",
+          "hint": "Need 5📜 (Village board). Then Captain [7], [R] Chart Woodlot.",
           "faction": "Millwright's Union",
           "math_note": "Structural predicate: fires the instant the Woodlot biome is loaded and has a live QuantumComputer (1.0), no soft gate."
          },
@@ -837,7 +837,7 @@
          ],
          "offer": {
           "body": "Couple the Countries — plant 🪵 into the Village so woodlot and village share one rhythm.",
-          "hint": "Village [Y], Icon [5], empty plot, [R], pick 🪵 (🌱×5 + 13🪓).",
+          "hint": "Village [Y], Icon [5], empty plot, [R], pick 🪵 (5🌱 + 13🪓).",
           "faction": "Millwright's Union",
           "type": "DELIVER",
           "math_note": "Structural predicate: fires the instant 🪵 appears as a register in the Village biome (1.0), no soft gate."
@@ -913,7 +913,7 @@
          ],
          "offer": {
           "body": "Find the Spring — follow the discovery compass upstream to the cold water.",
-          "hint": "Need 📜×5 (Village board). Then Captain [7], [R] Chart the Spring.",
+          "hint": "Need 5📜 (Village board). Then Captain [7], [R] Chart the Spring.",
           "faction": "Hearth Keepers",
           "math_note": "Structural predicate: fires the instant the FreshwaterSpring biome is loaded and has a live QuantumComputer (1.0), no soft gate."
          },
@@ -1013,7 +1013,7 @@
          ],
          "offer": {
           "body": "Couple the Spring — plant 💧 into the Village so the spring's rhythm phase-locks with the hearth.",
-          "hint": "Village [Y], Icon [5], empty plot, [R], pick 💧 (🌱×5 + 13🌊).",
+          "hint": "Village [Y], Icon [5], empty plot, [R], pick 💧 (5🌱 + 13🌊).",
           "faction": "Hearth Keepers",
           "type": "DELIVER",
           "math_note": "Structural predicate: fires the instant 💧 appears as a register in the Village biome (1.0), no soft gate."
@@ -1430,7 +1430,7 @@
          ],
          "offer": {
           "body": "Five Keys — 💧 Commons · 🔨 Artisan · 🏭 Manufactory (after Timber Rhythm) · 🦅 Eagle (after The Eagle Overhead) · 💀 Cemetery (after The Serfs' Ledger). Any key seated in the Village ring opens its path.",
-          "hint": "Icon [5], empty plot, [R] plants a key (🌱×5 + 13 of its south pole). Six seats in the ring; if all are taken, [Q] unseats a word you can spare (13🐺 + 3 of each pole; Q arms, F confirms)."
+          "hint": "Icon [5], empty plot, [R] plants a key (5🌱 + 13 of its south pole). Six seats in the ring; if all are taken, [Q] unseats a word you can spare (13🐺 + 3 of each pole; Q arms, F confirms)."
          }
         }
        ]
@@ -1756,7 +1756,7 @@
          ],
          "offer": {
           "body": "Read the Ledger's Monolith — find the Blood Ledger and take two of its words.",
-          "hint": "Need 📜×5 (Village board). Captain [7], [R] Chart the Ledger. Then Icon [5]: track and incorporate two Ledger loops (any Ledger plot counts).",
+          "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Ledger. Then Icon [5]: track and incorporate two Ledger loops (any Ledger plot counts).",
           "faction": "Carrion Throne",
           "type": "DELIVER",
           "teaches": [
@@ -2436,7 +2436,7 @@
          ],
          "offer": {
           "body": "Find Lanternfall — follow the discovery compass to the coast where five lights stand in a row.",
-          "hint": "Need 📜×5 (Village board). Then Captain [7], [R] Chart Lanternfall.",
+          "hint": "Need 5📜 (Village board). Then Captain [7], [R] Chart Lanternfall.",
           "faction": "Lamplighters"
          },
          "chart": "Lanternfall",
@@ -2605,7 +2605,7 @@
          ],
          "offer": {
           "body": "Bring Light In — carry something coherent into the gilded rot: superpose a qubit there and hold its coherence.",
-          "hint": "Need 📜×5 (Village board). Captain [7], [R] Chart the Gilded Rot. Then Druid [0]: rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson."
+          "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Gilded Rot. Then Druid [0]: rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson."
          },
          "chart": "GildedRot",
          "on_open": {
@@ -2677,7 +2677,7 @@
          ],
          "offer": {
           "body": "Keep the Horn — the Lamplighters' horn is dying into the open air. Watch it alive: measure it over and over, and keep 📯 burning.",
-          "hint": "Need 📜×5 (Village board). Captain [7], [R] Chart the Zeno Latch. Then Ace [8]: strike 📯 again and again — stop watching and the drain wins. Six glances is a start; a vigil is better."
+          "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Zeno Latch. Then Ace [8]: strike 📯 again and again — stop watching and the drain wins. Six glances is a start; a vigil is better."
          },
          "chart": "ZenoLatch",
          "on_open": {

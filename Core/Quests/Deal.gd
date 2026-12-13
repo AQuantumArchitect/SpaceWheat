@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## A deal is an operator between two corners of a block, `|pay⟩⟨ask|`
 ## (docs/GLYPH_LANGUAGE.md §13): the ask on the right is what you hand over, the
-## pay on the left is what you get. `|🍞×4⟩⟨🌾×3 🧺×1|`. Each side is `{emoji: n}`.
+## pay on the left is what you get. `|4🍞⟩⟨3🌾 1🧺|`. Each side is `{emoji: n}`.
 ## At most three emoji a side is the design (one block has six faces; six is hands).
 ##
 ## The record is the quest dict (Quest.defaults), with these fields:
@@ -142,7 +142,7 @@ static func hands_needed(q: Dictionary) -> int:
 	return pieces_left(q).size()
 
 
-## The operator, as GlyphLanguage writes it: `|🍞×4⟩⟨🌾×3 🧺×1|`. A live ask is a
+## The operator, as GlyphLanguage writes it: `|4🍞⟩⟨3🌾 1🧺|`. A live ask is a
 ## forecast (`~` after its digits); a locked or table ask is settled.
 static func operator_text(q: Dictionary, forecast: bool = false) -> String:
 	var ask := ask_of(q)

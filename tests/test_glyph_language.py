@@ -179,8 +179,8 @@ def check_line(sentence: str) -> dict:
 # --- reference grammar, the block forms (docs sections 12 to 16) ---------------------
 #   scope3    := scope | "ledger/" Name "@" hex4
 #   form line := scope3 { "  " bclause }  |  oclause { "  " counts }  |  counts
-#   glyph     := one emoji (ZWJ sequence whole); never ⟨ ⟩ ⊗ ⌢ › ≥ ≤ × ▲ ▼ or ASCII
-#   count     := glyph "×" ( digits ["~"] | "?" )
+#   glyph     := one emoji (ZWJ sequence whole); never ⟨ ⟩ ⊗ ⌢ › ≥ ≤ × ▲ ▼ or ASCII (so a digit never begins a unit)
+#   count     := ( digits ["~"] | "?" ) glyph          number then unit: `4🍞`, `4~🍞`, `?🍞`
 #   counts    := count [" " trend] { " " count [" " trend] }          trend := "▲" | "▼"
 #   item      := glyph | count                       (a side is all glyphs or all counts)
 #   operator  := "|" item { " " item } "⟩⟨" item { " " item } "|"     result left, ask right
@@ -191,10 +191,10 @@ def check_line(sentence: str) -> dict:
 #   compare   := count (" ≥ " | " ≤ ") count                            ledger scope only
 #   light     := "🚦" [ "✅" | "❌" ]                                   last, at most once
 GL = r"[^\x00-\x7f⟨⟩⊗⌢›≥≤×▲▼](?:[\ufe0f\ufe0e\u20e3\U0001F3FB-\U0001F3FF])*(?:\u200d[^\x00-\x7f][\ufe0f\ufe0e]*)*"
-CNT = rf"(?:{GL})×(?:[0-9]+~?|\?)"
+CNT = rf"(?:[0-9]+~?|\?)(?:{GL})"
 TREND = r"[▲▼]"
 COUNTS_RE = re.compile(rf"^{CNT}(?: {TREND})?(?: {CNT}(?: {TREND})?)*$")
-COUNT_RE = re.compile(rf"^({GL})×([0-9]+~?|\?)$")
+COUNT_RE = re.compile(rf"^([0-9]+~?|\?)({GL})$")
 ITEMS_GLYPH = rf"(?:{GL})(?: (?:{GL}))*"
 ITEMS_COUNT = rf"{CNT}(?: {CNT})*"
 OPERATOR_RE = re.compile(rf"^\|({ITEMS_GLYPH}|{ITEMS_COUNT})⟩⟨({ITEMS_GLYPH}|{ITEMS_COUNT})\|$")
@@ -222,7 +222,7 @@ def glyphs_of(s: str) -> list:
 
 def _items(text: str):
     toks = text.split(" ")
-    counted = ["×" in t for t in toks]
+    counted = [bool(re.match(r"[0-9?]", t)) for t in toks]
     if any(counted) and not all(counted):
         raise ValueError("an operator side is all glyphs or all counts")
     return toks
@@ -286,10 +286,10 @@ def count_value(c: str):
     m = COUNT_RE.match(c)
     if not m:
         raise ValueError(f"not a count: {c!r}")
-    n = m.group(2)
+    n = m.group(1)
     if n == "?":
-        return m.group(1), None, False
-    return m.group(1), int(n.rstrip("~")), n.endswith("~")
+        return m.group(2), None, False
+    return m.group(2), int(n.rstrip("~")), n.endswith("~")
 
 
 def parse_form(sentence: str) -> dict:
@@ -497,10 +497,10 @@ def test_reference_parser_refuses_off_grammar_lines():
 
 # --- 1b. the block forms ---------------------------------------------------------------
 BLOCK_FORMS = {
-    "count": "🍓×3",
-    "count_forecast": "🍓×3~",
-    "count_dark": "🍓×?",
-    "counts": "🌾×3 🧺×1",
+    "count": "3🍓",
+    "count_forecast": "3~🍓",
+    "count_dark": "?🍓",
+    "counts": "3🌾 1🧺",
     "corner3": "|🌾🐺☀⟩",
     "corner2": "|🌾🐺⟩",
     "corner1": "|🌾⟩",
@@ -508,8 +508,8 @@ BLOCK_FORMS = {
     "corner_pop": "[.41]|🌾🐺☀⟩",
     "corner_pop_forecast": "[.41~]|🌾🐺☀⟩",
     "edge": "|🍞⟩⟨🌾|",
-    "deal": "|🍞×4⟩⟨🌾×3 🧺×1|",
-    "verb": "|👥⟩⟨👥|  👥×1",
+    "deal": "|4🍞⟩⟨3🌾 1🧺|",
+    "verb": "|👥⟩⟨👥|  1👥",
     "threshold": "⟨💨| ≥ [.12]  now [.08]",
     "threshold_forecast": "⟨⚙| ≥ [.4~]  now [.1~]",
     "threshold_dark": "⟨📯| ≤ [.25]  now 📯?",
@@ -518,9 +518,9 @@ BLOCK_FORMS = {
     "light_none": "🚦",
     "light_green": "🚦✅",
     "light_red": "🚦❌",
-    "compare": "🍓×3 ≥ 🍓×8",
+    "compare": "3🍓 ≥ 8🍓",
     "ledger_scope": "ledger/StarterForest@" + scope_tag("🍓"),
-    "ledger_line": "ledger/StarterForest@" + scope_tag("🍓") + "  🍓×3 ≥ 🍓×8  🚦",
+    "ledger_line": "ledger/StarterForest@" + scope_tag("🍓") + "  3🍓 ≥ 8🍓  🚦",
 }
 
 
@@ -554,23 +554,23 @@ def test_block_forms_parse_and_round_trip(forms):
         "spacewheat/Village@4ed9  " + forms["threshold_dark"] + "  " + forms["light_none"],
         "spacewheat/Village@4ed9  " + forms["threshold"] + "  " + forms["light_green"],
         forms["ledger_line"],
-        "ledger/Forest@0000  🍓×3~ ≥ 🍓×8  🚦❌",
-        "ledger/Forest@0000  🍓×? ≥ 🍓×8  🚦",
-        "ledger/Forest@0000  🌾×3 ▲ 🍞×4 ▼",
+        "ledger/Forest@0000  3~🍓 ≥ 8🍓  🚦❌",
+        "ledger/Forest@0000  ?🍓 ≥ 8🍓  🚦",
+        "ledger/Forest@0000  3🌾 ▲ 4🍞 ▼",
         forms["edge"],
-        "|🍞×4⟩⟨🌾|",                         # a bare glyph on the other side is one of it
+        "|4🍞⟩⟨🌾|",                         # a bare glyph on the other side is one of it
         forms["deal"],
         forms["verb"],
         forms["counts"],
-        "|🧑‍🌾×2⟩⟨🌾×1|",                     # a ZWJ glyph stays whole
+        "|2🧑‍🌾⟩⟨1🌾|",                     # a ZWJ glyph stays whole
     ]
     for line in one_per_clause:
         check_form(line)
     p = check_form("spacewheat/Village@4ed9  [.41]|🌾🐺☀⟩")
     assert p["clauses"][0] == ("corner", ".41", False, ["🌾", "🐺", "☀"])
     deal = parse_clause(forms["deal"])
-    assert deal == ("operator", ["🍞×4"], ["🌾×3", "🧺×1"])
-    assert count_value("🍓×3~") == ("🍓", 3, True) and count_value("🍓×?") == ("🍓", None, False)
+    assert deal == ("operator", ["4🍞"], ["3🌾", "1🧺"])
+    assert count_value("3~🍓") == ("🍓", 3, True) and count_value("?🍓") == ("🍓", None, False)
     assert glyphs_of("🧑‍🌾🐺") == ["🧑‍🌾", "🐺"]
 
 
@@ -579,8 +579,8 @@ def test_the_old_grammar_refuses_every_block_form_and_the_new_refuses_the_old():
         "spacewheat/Village@4ed9  [.41]|🌾🐺☀⟩",
         "spacewheat/Village@4ed9  |🍞⟩⟨🌾|",
         "spacewheat/Village@4ed9  ⟨💨| ≥ [.12]  now [.08]",
-        "ledger/Forest@0000  🍓×3 ≥ 🍓×8",
-        "spacewheat/Village@4ed9  🍓×3",
+        "ledger/Forest@0000  3🍓 ≥ 8🍓",
+        "spacewheat/Village@4ed9  3🍓",
     ]
     for s in block_lines:
         with pytest.raises(ValueError):
@@ -602,27 +602,47 @@ def test_the_reference_parser_refuses_off_grammar_block_lines():
         "spacewheat/Village@4ed9  [.41]|🌾🐺⟩  [.2]|🌾🐺⟩",         # a corner twice
         "spacewheat/Village@4ed9  [0.41]|🌾🐺⟩",                    # leading zero
         "spacewheat/Village@4ed9  [.40]|🌾🐺⟩",                     # trailing zero
-        "spacewheat/Village@4ed9  |🍞×4 🐑⟩⟨🌾|",                    # a side is all glyphs or all counts
+        "spacewheat/Village@4ed9  |4🍞 🐑⟩⟨🌾|",                    # a side is all glyphs or all counts
         "spacewheat/Village@4ed9  |🍞⟩⟨|",                          # an empty side
         "spacewheat/Village@4ed9  ⟨💨| ≥ [.12]",                    # a threshold needs its reading
         "spacewheat/Village@4ed9  now [.08]",                       # a reading needs a threshold
         "spacewheat/Village@4ed9  ⟨💨| >= [.12]  now [.08]",        # the symbol is ≥
-        "spacewheat/Village@4ed9  ⟨💨| ≥ [.12]  now [.08]  🚦  🍓×1", # nothing after the light
-        "spacewheat/Village@4ed9  🍓×3 ≥ 🍓×8",                     # counts compare in the ledger only
+        "spacewheat/Village@4ed9  ⟨💨| ≥ [.12]  now [.08]  🚦  1🍓", # nothing after the light
+        "spacewheat/Village@4ed9  3🍓 ≥ 8🍓",                     # counts compare in the ledger only
         "ledger/Forest@0000  [.41]|🌾🐺⟩",                          # the ledger holds no readings
         "ledger/Forest@0000  |🍞⟩⟨🌾|",                             # nor operators
-        "ledger/Forest  🍓×3 ≥ 🍓×8",                               # scope without a tag
-        "🍓×3 ≥ 🍓×8",                                              # no scope, no ledger
+        "ledger/Forest  3🍓 ≥ 8🍓",                               # scope without a tag
+        "3🍓 ≥ 8🍓",                                              # no scope, no ledger
         "[.41]|🌾🐺☀⟩",                                             # a reading with no scope: undefined
-        "spacewheat/Village@4ed9  🍓×-3",                           # counts are whole numbers
-        "spacewheat/Village@4ed9  🍓×3.5",
-        "spacewheat/Village@4ed9  🍓×",
+        "spacewheat/Village@4ed9  -3🍓",                            # counts are whole numbers
+        "spacewheat/Village@4ed9  3.5🍓",
+        "spacewheat/Village@4ed9  3",                              # a number with no unit
         "spacewheat/Village@4ed9  |🍞️⟩⟨🌾|",                        # variation selector
-        "spacewheat/Village@4ed9  |🍞⟩⟨🌾|  🍓×1  🍓×1",           # counts only as a cost
+        "spacewheat/Village@4ed9  |🍞⟩⟨🌾|  1🍓  1🍓",           # counts only as a cost
     ]
     for s in bad:
         with pytest.raises(ValueError):
             parse_form(s)
+
+
+def test_the_old_count_form_emoji_times_n_is_refused_everywhere():
+    # Owner's ruling 12 Dec 2026: the number goes in front of its unit. No dual grammar:
+    # the old spelling (unit, U+00D7, number) is read by nothing.
+    t = "×"
+    old = [
+        f"ledger/Forest@0000  🍓{t}3 ≥ 🍓{t}8  🚦",
+        f"ledger/Forest@0000  🍓{t}3~ ≥ 8🍓",
+        f"ledger/Forest@0000  🍓{t}? ≥ 8🍓",
+        f"|🍞{t}4⟩⟨🌾{t}3 🧺{t}1|",
+        f"|🍞⟩⟨🌾|  👥{t}1",
+        f"spacewheat/Village@4ed9  |4🍞⟩⟨🌾{t}3|",
+        f"3🍓{t}",
+    ]
+    for line in old:
+        with pytest.raises(ValueError):
+            parse_form(line)
+    for line in ["3🍓 ≥ 8🍓", "|4🍞⟩⟨3🌾 1🧺|", "|👥⟩⟨👥|  1👥", "3~🍓", "?🍓"]:
+        parse_form(line) if line.startswith("|") else parse_clause(line)
 
 
 # --- 2. the wiring --------------------------------------------------------------

@@ -433,13 +433,13 @@ class HonestDrive:
                     if key not in "GHJKL;" or not row or row[0] != faction:
                         continue
                     # row = [faction, operator line]: |pay⟩⟨ask|, one-ask offers only here
-                    m = re.match(r"^\|(.+?)⟩⟨(\S+?)×(\d+)~?\|", row[1] if len(row) > 1 else "")
+                    m = re.match(r"^\|(.+?)⟩⟨(\d+)~?(\S+?)\|", row[1] if len(row) > 1 else "")
                     if not m:
                         continue
-                    res, qty = m.group(2), int(m.group(3))
+                    res, qty = m.group(3), int(m.group(2))
                     if pays and pays not in m.group(1):
                         continue
-                    seen.append("%s×%d" % (res, qty))
+                    seen.append("%d%s" % (qty, res))
                     short = qty - float(have.get(res, 0))
                     if res == "🧺" and pays == "🧺":
                         continue
@@ -480,12 +480,12 @@ class HonestDrive:
         res, qty = str(q.get("resource", "")), float(q.get("quantity", 1) or 1)
         gather_biomes = ("TheDemos", "Village") if biome == "Village" else (biome,)
         if res and not self.gather(res, qty, biome_names=gather_biomes):
-            return "could not gather %s×%d honestly (wallet %s)" % (
-                res, qty, json.dumps(self.wallet(), ensure_ascii=False))
+            return "could not gather %d%s honestly (wallet %s)" % (
+                qty, res, json.dumps(self.wallet(), ensure_ascii=False))
         if not self.claim_on_commitments(int(q.get("id", -1))):
             return "commitment row not selectable"
         if any(int(a.get("id", -1)) == int(q.get("id", -2)) for a in self.actives()):
-            return "delivery did not settle (%s×%d)" % (res, qty)
+            return "delivery did not settle (%d%s)" % (qty, res)
         self.report["deliveries"] += 1
         return None
 
@@ -637,7 +637,7 @@ class HonestDrive:
         if float(w0.get("🌱", 0)) < 5:
             why = self.millwright_delivery("Hearth Keepers", pays="🌱")
             if why:
-                return "could not buy 🌱×5 for the plant: " + why
+                return "could not buy 5🌱 for the plant: " + why
         vk = self.biome_key("Village")
         self.press(vk, settle=10)
         self.wear("icon", "5")
@@ -647,7 +647,7 @@ class HonestDrive:
             return "no empty Village plot to plant a word in"
         self.press(empty[0].lower(), settle=6)
         self.press("r", settle=10)   # Add Icon → word picker
-        # A player reads the picker's words and their price (🌱×5 plus 13 of
+        # A player reads the picker's words and their price (5🌱 plus 13 of
         # the south emoji) and takes one the wallet covers. The word in the
         # E slot is whichever sorts second by affinity, so it is not fixed.
         picked = None
@@ -695,7 +695,7 @@ class HonestDrive:
             if float(self.wallet().get("📜", 0)) < 5:
                 why = self.millwright_delivery("Carrion Throne", pays="📜")
                 if why or float(self.wallet().get("📜", 0)) < 5:
-                    return "could not buy 📜×5 to chart (%s; wallet %s)" % (
+                    return "could not buy 5📜 to chart (%s; wallet %s)" % (
                         why or "trade kept, still short", json.dumps(self.wallet(), ensure_ascii=False))
             self.press("7", settle=6)
             self.press("r", settle=30)

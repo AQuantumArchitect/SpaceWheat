@@ -1,4 +1,5 @@
 extends RefCounted
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 ## ONE home for the player-facing one-line gloss of a quest/flag predicate.
 ## Used by QuestBoard (C) and the Arc tab (ControlsOverlay, X → Y) — these were
@@ -175,7 +176,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			if loaded:
 				return "%s evolving" % evb
 			# Story biomes (a door's chart) are charted, not drawn.
-			var price := "%s×%d from the Village board" % [CampaignRuntime.chart_resource(), CampaignRuntime.chart_price()]
+			var price := "%s from the Village board" % GlyphLanguage.count(CampaignRuntime.chart_resource(), CampaignRuntime.chart_price())
 			if CampaignRuntime.charts().values().has(evb):
 				return "%s awake — %s, then Captain [7] [R] Chart %s" % [evb, price, evb]
 			return "%s awake — %s, then Captain [7] [R] Add Biome" % [evb, price]
@@ -277,7 +278,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 				"batch_gather":
 					return "Mass Gather — with them still selected, Shift+Q pulls what they banked"
 				"plant", "inject_icon":
-					return "Plant ×%d — %s: empty plot, R (need 🌱×5 from Forest + 13 of the south pole)" % [gcount, verb_home("icon")]
+					return "Plant ×%d — %s: empty plot, R (need 5🌱 from Forest + 13 of the south pole)" % [gcount, verb_home("icon")]
 				"hadamard":
 					return "Superpose ×%d — %s: tap E" % [gcount, verb_home("druid")]
 			var gframe := str(GATE_FRAMES.get(gname, ""))

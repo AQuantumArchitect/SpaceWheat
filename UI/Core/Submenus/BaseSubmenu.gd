@@ -168,8 +168,8 @@ static func build_result(
 ## ============================================================================
 
 static func format_cost(cost: Dictionary) -> String:
-	# "−🍼×2 −🌾×5" (bare "−🍼" at amount ≤ 1) — signed: a bare "🍼×2" read
-	# ambiguous (cost or reward?); "−🍼×2" is honest, what the wallet loses
+	# "−2🍼 −5🌾" (bare "−🍼" at amount ≤ 1) — signed: a bare "2🍼" read
+	# ambiguous (cost or reward?); "−2🍼" is honest, what the wallet loses
 	# (d1-03). Delegates to the one formatter authority (slop knot #13).
 	return preload("res://Core/UI/CostFormat.gd").format_cost(
 		cost, {"pair": "neg_emoji_times"})

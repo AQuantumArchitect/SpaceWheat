@@ -1,5 +1,6 @@
 class_name QuantumInstrument
 extends RefCounted
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 ## QuantumInstrument - Single game mechanics API for all input sources.
 ##
@@ -605,7 +606,7 @@ func _open_market_commitments() -> Array:
 		return out
 	for q in qm.commitment_quests():
 		var qty := int(q.get("quantity", 1))
-		var what := "%s%s" % [("×%d " % qty) if qty > 1 else "", str(q.get("resource", ""))]
+		var what := GlyphLanguage.count(str(q.get("resource", "")), qty) if qty > 1 else str(q.get("resource", ""))
 		var faction := str(q.get("faction", ""))
 		if faction != "":
 			what = "%s for %s" % [what, faction]

@@ -12,11 +12,11 @@ extends RefCounted
 ##   quantum   a bra with a threshold under its biome scope
 ##             `spacewheat/Village@4ed9  ⟨💨| ≥ [.12]  now [.08]  🚦`
 ##   ledger    a count line under a `ledger/` scope
-##             `ledger/StarterForest@a1b2  🍓×3 ≥ 🍓×8  🚦`
+##             `ledger/StarterForest@a1b2  3🍓 ≥ 8🍓  🚦`
 ##   a word    `icon_incorporated` names the word it asks for
 ##             `spacewheat/StarterForest@c3d4  |🦅 🐇⟩⟨✨|  🚦`
 ##   the light 🚦✅ met, 🚦❌ not met, 🚦 dark. Dark is never zero: a register nobody
-##             has measured, or a cache with no value yet, writes `now 💨?` or `×?`.
+##             has measured, or a cache with no value yet, writes `now 💨?` or `?g`.
 ##
 ## Every glyph line this module writes parses with the reference parser in
 ## tests/test_glyph_language.py (the block forms, `parse_form`). Counts use the verbs of
@@ -67,8 +67,8 @@ const PROSE_TYPES := [
 ## Every predicate type the campaign's charges use (33 in beats, plus the two the
 ## lessons add), the form each is written in, and the unit when it is not 1.
 const FORMS := {
-	"berry_consumed_count_gte":    {"form": "glyph", "kind": "ledger", "says": "🍓×have ≥ 🍓×need"},
-	"gate_sequence_contains":      {"form": "glyph", "kind": "ledger", "says": "verb×have ≥ verb×need under ledger/gates"},
+	"berry_consumed_count_gte":    {"form": "glyph", "kind": "ledger", "says": "have🍓 ≥ need🍓"},
+	"gate_sequence_contains":      {"form": "glyph", "kind": "ledger", "says": "haveverb ≥ needverb under ledger/gates"},
 	"biome_evolving":              {"form": "glyph", "kind": "scope", "says": "the biome scope, lit once it is loaded"},
 	"biome_state_gte":             {"form": "glyph", "kind": "quantum", "says": "⟨atom| ≥ [fire target]  now [reading]"},
 	"biome_state_lte":             {"form": "glyph", "kind": "quantum", "says": "⟨atom| ≤ [fire target]  now [reading]"},
@@ -76,7 +76,7 @@ const FORMS := {
 	"atom_in_biome":               {"form": "glyph", "kind": "quantum", "says": "[p]|atom⟩ once seated, atom? while it is not"},
 	"icon_incorporated":           {"form": "glyph", "kind": "quantum", "says": "|north south⟩⟨✨|, the word it asks for"},
 	"standing_gte": {"form": "prose", "why": "a standing is a fraction, not a tally"},
-	"signature_size_gte":          {"form": "glyph", "kind": "ledger", "says": "✨×have ≥ ✨×need"},
+	"signature_size_gte":          {"form": "glyph", "kind": "ledger", "says": "have✨ ≥ need✨"},
 	"berry_total_phase_gte": {"form": "prose", "why": "an angle the language has no form for"},
 	"coherence_fell": {"form": "prose", "why": "a hundredths reading the language has no form for"},
 	"coherence_at_least": {"form": "prose", "why": "a hundredths reading the language has no form for"},
@@ -84,19 +84,19 @@ const FORMS := {
 	"purity_at_most": {"form": "prose", "why": "a hundredths reading the language has no form for"},
 	"gate_order": {"form": "prose", "why": "the order is the point, and no form writes order"},
 	"mutual_information_at_least": {"form": "prose", "why": "a reading in bits the language has no form for"},
-	"bridge_braids_gte":           {"form": "glyph", "kind": "ledger", "says": "➿×have ≥ ➿×need"},
-	"home_biome_has_emoji":        {"form": "glyph", "kind": "ledger", "says": "emoji×seats ≥ emoji×1 under ledger/home"},
+	"bridge_braids_gte":           {"form": "glyph", "kind": "ledger", "says": "have➿ ≥ need➿"},
+	"home_biome_has_emoji":        {"form": "glyph", "kind": "ledger", "says": "seatsemoji ≥ 1emoji under ledger/home"},
 	"atom_count_gte": {"form": "prose", "why": "a tally with no verb to count"},
 	"soul_purity_gte": {"form": "prose", "why": "a hundredths reading the language has no form for"},
 	"biome_spectral_gap_gte": {"form": "prose", "why": "a reading of H the language has no form for"},
 	"biome_spectral_gap_lte": {"form": "prose", "why": "a reading of H the language has no form for"},
-	"biome_frozen_loops_gte":      {"form": "glyph", "kind": "ledger", "says": "➰×banked ≥ ➰×need"},
-	"biome_loops_linked":          {"form": "glyph", "kind": "ledger", "says": "🪢×winding ≥ 🪢×need"},
-	"bridge_fused_gte":            {"form": "glyph", "kind": "ledger", "says": "∇×have ≥ ∇×need"},
-	"biome_loop_closed_upstairs":  {"form": "glyph", "kind": "ledger", "says": "➰×closed lifts ≥ ➰×1"},
-	"biome_linking_valid":         {"form": "glyph", "kind": "ledger", "says": "🪢×closed lifts ≥ 🪢×2"},
-	"contracts_kept_gte":          {"form": "glyph", "kind": "ledger", "says": "📌×kept ≥ 📌×need"},
-	"biome_explored":              {"form": "glyph", "kind": "ledger", "says": "❔×attended ≥ ❔×plots"},
+	"biome_frozen_loops_gte":      {"form": "glyph", "kind": "ledger", "says": "banked➰ ≥ need➰"},
+	"biome_loops_linked":          {"form": "glyph", "kind": "ledger", "says": "winding🪢 ≥ need🪢"},
+	"bridge_fused_gte":            {"form": "glyph", "kind": "ledger", "says": "have∇ ≥ need∇"},
+	"biome_loop_closed_upstairs":  {"form": "glyph", "kind": "ledger", "says": "closed lifts➰ ≥ 1➰"},
+	"biome_linking_valid":         {"form": "glyph", "kind": "ledger", "says": "closed lifts🪢 ≥ 2🪢"},
+	"contracts_kept_gte":          {"form": "glyph", "kind": "ledger", "says": "kept📌 ≥ need📌"},
+	"biome_explored":              {"form": "glyph", "kind": "ledger", "says": "attended❔ ≥ plots❔"},
 	"active_biome_is":             {"form": "prose", "why": "where you stand is not a reading"},
 	"story_flag_any":              {"form": "prose", "why": "it is the branch charge itself"},
 	"spinor_read":                 {"form": "prose", "why": "a receipt that something happened"},
@@ -234,7 +234,7 @@ static func _hund(v):
 	return int(round(maxf(float(v), 0.0) * 100.0))
 
 
-## `g×have ≥ g×need`; a value that is not a number is written `g×?`.
+## `have g ≥ need g` as counts; a value that is not a number is written `?g`.
 static func _cmp(glyph: String, have, op: String, need) -> String:
 	var h = int(round(float(have))) if _num(have) else null
 	var n = int(ceil(float(need) - 1e-9)) if _num(need) else null
@@ -459,8 +459,8 @@ static func lead(lines: Array) -> Dictionary:
 
 ## One faction's standing as a ledger line (the Self tab): the six channels, each as a
 ## count of its glyph in hundredths. A channel the standing does not carry is dark.
-## `ledger/<faction>@tag  🤝×40  🗝×0  🧾×10 ...`; no light, nothing is being asked.
-## `sig_known`/`sig_total` (when both are >= 0): the signature progress, written `✨×k ≤ ✨×N`.
+## `ledger/<faction>@tag  40🤝  0🗝  10🧾 ...`; no light, nothing is being asked.
+## `sig_known`/`sig_total` (when both are >= 0): the signature progress, written `k✨ ≤ N✨`.
 static func standing_line(faction: String, standing, sig_known: int = -1, sig_total: int = -1) -> String:
 	var fields: Array = []
 	var clauses: Array = []
