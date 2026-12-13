@@ -48,7 +48,7 @@ ACT0 = ["core_loop", "contracts", "wayfinding", "superposition", "entanglement",
 READ_VERBS = {"story_flags", "story_offers", "active_quests", "resource_snapshot",
               "overlay_text", "biome_slots", "board_state", "instrument_state",
               "confirm_state", "ui_unlocks", "berry_state", "plot_glance",
-              "submenu_state", "quest_projection"}
+              "submenu_state", "quest_projection", "market_quote"}
 INPUT_VERBS = {"press_key"}
 
 
@@ -410,61 +410,158 @@ class HonestDrive:
                     "Arc R on the row titled %r signed %s instead" % (title, ", ".join(other)))
         return not self.offer_for(fid)
 
-    def millwright_delivery(self, faction="Millwright's Union", pays=None, biome="Village"):
-        """One kept contract for `faction` from a biome board's market
-        (optionally one whose payout line names `pays`)."""
+    # ---- patience: a price is read over time, as a player reads a board ------------
+    # A board's asks are live quotes of the Village's own state (MarketLattice.quote), so a
+    # price that is out of reach now is a bad moment, not a verdict. Measured
+    # (docs/history/2026-12-12-market-dynamics.md): asks swing with a ~3.3 sim-s period; the
+    # board is re-dealt, with fresh random issuers, every time it is closed and reopened (E
+    # does NOT re-deal: it pauses the world); a re-deal costs no sim time. So a player looks,
+    # re-deals a few times, and only then lets the clock run and watches for the swing.
+    SIM_WRAP_S = 20.0            # market_quote.sim_s is the Village clock modulo this
+    PATIENT_BUDGET_SIM_S = 1200.0  # 20 sim-minutes of looking per purchase, then report
+    PATIENT_BUDGET_WALL_S = 1500.0
+    REDEALS_PER_WAIT = 6
+    NEAR = 6                     # a contract the wallet covers, or one a few strikes away
+
+    def sim_poll(self):
+        """Read the quote inputs and keep a running count of simulated seconds passed."""
+        q = self.t("market_quote")
+        s = float(q.get("sim_s", -1.0))
+        if s >= 0.0:
+            last = getattr(self, "_sim_last", None)
+            if last is not None:
+                self._sim_elapsed = getattr(self, "_sim_elapsed", 0.0) + (s - last) % self.SIM_WRAP_S
+            self._sim_last = s
+        return q
+
+    def open_deals(self, biome):
         self.press(self.biome_key(biome), settle=10)
         self.press("c", settle=8)
         self.press("y", settle=8)  # the Deals tab
-        pick = None
-        seen = []
-        for rnd in range(10):
-            have = self.wallet()
-            best = None
-            # The page shows one issuer's slice: walk the pages (d) from the first (a).
-            for _ in range(8):
-                if int(self.t("board_state").get("deal_page", 0)) == 0:
-                    break
-                self.press("a", settle=6)
-            for pg in range(8):
-                if not self.screen_deals():
-                    self.wait(0.6)  # the page paints a frame or two after it opens or turns
-                for key, row in self.screen_deals().items():
-                    if key not in "GHJKL;" or not row or row[0] != faction:
-                        continue
-                    # row = [faction, operator line]: |pay⟩⟨ask|, one-ask offers only here
-                    m = re.match(r"^\|(.+?)⟩⟨(\S+?)×(\d+)~?\|", row[1] if len(row) > 1 else "")
-                    if not m:
-                        continue
-                    res, qty = m.group(2), int(m.group(3))
-                    if pays and pays not in m.group(1):
-                        continue
-                    seen.append("%s×%d" % (res, qty))
-                    short = qty - float(have.get(res, 0))
-                    if res == "🧺" and pays == "🧺":
-                        continue
-                    if best is None or short < best[0]:
-                        best = (short, key, {"resource": res, "quantity": qty}, pg)
-                if best is not None and best[0] <= 6:
-                    break
-                before_pg = int(self.t("board_state").get("deal_page", 0))
-                self.press("d", settle=6)
-                if int(self.t("board_state").get("deal_page", 0)) == before_pg:
-                    break
-            # A contract the wallet already covers, or one a few strikes away.
-            if best is not None and best[0] <= 6:
-                pick = (SEL_KEYS.index(best[1].lower()), best[2], best[3])
+
+    def scan_deals(self, faction, pays):
+        """One look at the board: (best, seen) where best = (short, key, {resource, quantity}, page)
+        for the offer of `faction` nearest the wallet."""
+        have = self.wallet()
+        best, seen = None, []
+        # The page shows one issuer's slice: walk the pages (d) from the first (a).
+        for _ in range(8):
+            if int(self.t("board_state").get("deal_page", 0)) == 0:
                 break
-            self.press("e", settle=8)  # refresh the market
+            self.press("a", settle=6)
+        for pg in range(8):
+            if not self.screen_deals():
+                self.wait(0.6)  # the page paints a frame or two after it opens or turns
+            for key, row in self.screen_deals().items():
+                if key not in "GHJKL;" or not row or row[0] != faction:
+                    continue
+                # row = [faction, operator line]: |pay⟩⟨ask|, one-ask offers only here
+                m = re.match(r"^\|(.+?)⟩⟨(\S+?)×(\d+)~?\|", row[1] if len(row) > 1 else "")
+                if not m:
+                    continue
+                res, qty = m.group(2), int(m.group(3))
+                if pays and pays not in m.group(1):
+                    continue
+                seen.append("%s×%d" % (res, qty))
+                short = qty - float(have.get(res, 0))
+                if res == "🧺" and pays == "🧺":
+                    continue
+                if best is None or short < best[0]:
+                    best = (short, key, {"resource": res, "quantity": qty}, pg)
+            if best is not None and best[0] <= self.NEAR:
+                break
+            before_pg = int(self.t("board_state").get("deal_page", 0))
+            self.press("d", settle=6)
+            if int(self.t("board_state").get("deal_page", 0)) == before_pg:
+                break
+        return best, seen
+
+    def quotes_of(self, faction):
+        """The board's live asks for `faction` as [(resource, ask)] — read off the quote, no keys."""
+        q = self.sim_poll()
+        return [(o["resource"], int(o["ask"])) for o in q.get("offers", []) if o.get("faction") == faction]
+
+    def let_clock_run(self, faction, seconds=6.0):
+        """Let sim time pass at a fast stride and watch `faction`'s asks for a swing into reach.
+        Returns True the moment some ask is within NEAR of its resource in the wallet."""
+        if not getattr(self, "_fast_clock", False):
+            for _ in range(3):
+                self.press("=", settle=4)   # stride 8: one swing is ~2 s of wall time
+            self._fast_clock = True
+        sim0 = getattr(self, "_sim_elapsed", 0.0)
+        end = time.time() + seconds
+        while time.time() < end:
+            have = self.wallet()
+            asks = self.quotes_of(faction)
+            self._series.append((round(getattr(self, "_sim_elapsed", 0.0), 1), ["%s×%d" % a for a in asks]))
+            if any(ask - float(have.get(res, 0)) <= self.NEAR for res, ask in asks):
+                return True
+            time.sleep(0.25)
+        if getattr(self, "_sim_elapsed", 0.0) - sim0 < 0.5:
+            self.press("f", settle=6)   # time is paused ("F plays on"): resume it
+            self._acts["resume"] = self._acts.get("resume", 0) + 1
+        return False
+
+    def patient_pick(self, faction, pays, biome):
+        """Look at the board until an offer of `faction` is in reach, as a player does: re-deal
+        (close and reopen the board), and after a few re-deals let the clock run and watch the
+        asks swing. Bounded by PATIENT_BUDGET_SIM_S of simulated time (and a wall backstop).
+        Returns (pick, seen, why): pick = (slot index, {resource, quantity}, page) or None, with
+        `why` the report line (price series, actions, wallet) when the budget runs out."""
+        self.open_deals(biome)
+        self._sim_elapsed, self._sim_last = 0.0, None
+        self._series, self._acts = [], {}
+        self.sim_poll()
+        wall0 = time.time()
+        looks, redeals, seen_all, dear = 0, 0, [], False
+        while True:
+            best, seen = self.scan_deals(faction, pays)
+            seen_all += seen
+            looks += 1
+            have = self.wallet()
+            self._series.append((round(self._sim_elapsed, 1), seen[:6]))
+            if best is not None and best[0] <= self.NEAR:
+                rec = {"faction": faction, "biome": biome, "pays": pays or "", "looks": looks, "redeals": self._acts.get("redeal", 0),
+                       "waits": self._acts.get("wait", 0), "sim_s": round(self._sim_elapsed, 1),
+                       "wall_s": round(time.time() - wall0, 1), "dear_on_arrival": dear,
+                       "took": "%s×%d" % (best[2]["resource"], best[2]["quantity"])}
+                self.report.setdefault("patience", []).append(rec)
+                if dear:
+                    self.report["notes"].append("patient: " + json.dumps(rec, ensure_ascii=False))
+                return (SEL_KEYS.index(best[1].lower()), best[2], best[3]), seen_all, None
+            if looks == 1:
+                dear = True
+            self.sim_poll()
+            if self._sim_elapsed >= self.PATIENT_BUDGET_SIM_S or time.time() - wall0 >= self.PATIENT_BUDGET_WALL_S:
+                break
+            if redeals < self.REDEALS_PER_WAIT:
+                redeals += 1
+                self._acts["redeal"] = self._acts.get("redeal", 0) + 1
+                self.press("escape", settle=6)
+                self.open_deals(biome)
+            else:
+                redeals = 0
+                self._acts["wait"] = self._acts.get("wait", 0) + 1
+                self.let_clock_run(faction)
+                self.press("escape", settle=6)
+                self.open_deals(biome)
+        self.report["notes"].append("deals page at failure: " + " | ".join(s[:70] for s in self.lines() if s.startswith(("|", "[", "faction")) or "page" in s))
+        self.press("escape", settle=6)
+        w = self.wallet()
+        series = "; ".join("t=%s %s" % (t, ",".join(a) or "-") for t, a in self._series[-14:])
+        why = "%sPRICE UNREACHABLE in %.0f sim-s (%d looks; actions %s; wall %.0f s): saw %s; series [%s]; wallet %s" % (
+            "MILLWRIGHT-UNLOCKABLE (issue 315): " if "Millwright" in faction else "",
+            self._sim_elapsed, looks, json.dumps(self._acts), time.time() - wall0,
+            ", ".join(seen_all[-8:]) or "none", series,
+            json.dumps({k: w.get(k, 0) for k in ("👥", "🧺", "🌱", "🔨", "📜")}, ensure_ascii=False))
+        return None, seen_all, why
+
+    def millwright_delivery(self, faction="Millwright's Union", pays=None, biome="Village"):
+        """One kept contract for `faction` from a biome board's market
+        (optionally one whose payout line names `pays`)."""
+        pick, seen, why = self.patient_pick(faction, pays, biome)
         if not pick:
-            self.report["notes"].append("deals page at failure: " + " | ".join(s[:70] for s in self.lines() if s.startswith(("|", "[", "faction")) or "page" in s))
-            self.report["notes"].append("board_state: " + json.dumps({k: v for k, v in self.t("board_state").items() if k in ("deal_page", "frame_id", "deals_view", "biome")}, ensure_ascii=False))
-            self.press("escape", settle=6)
-            w = self.wallet()
-            why = "MILLWRIGHT-UNLOCKABLE (issue 315): " if "Millwright" in faction else ""
-            return "%sno affordable %s offer on the %s board in 10 refreshes (saw %s; wallet %s)" % (
-                why, faction, biome, ", ".join(seen[-8:]) or "none",
-                json.dumps({k: w.get(k, 0) for k in ("👥", "🧺", "🌱", "🔨", "📜")}, ensure_ascii=False))
+            return why
         i, o, pg = pick
         cur = int(self.t("board_state").get("deal_page", 0))
         for _ in range(abs(pg - cur)):
