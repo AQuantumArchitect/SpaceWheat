@@ -1058,8 +1058,8 @@ def test_plant_walk_names_the_icon_hat_key():
 
 
 def test_plant_short_does_not_advertise_c_or_icon_first():
-    """Wave 18-22: PLANT ×1 + [C] opens the board + Icon 5 while 🌱×3.
-    Forest is the live beat until 🌱×5. Do not plant for them."""
+    """Wave 18-22: PLANT ×1 + [C] opens the board + Icon 5 while 3🌱.
+    Forest is the live beat until 5🌱. Do not plant for them."""
     prog = src(PROG)
     target = prog.split("static func objective_target()")[1].split("static func ")[0]
     assert '_is_plant_ask(best) and _sprout_short()' in target
@@ -1087,7 +1087,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "GHJKL" not in hint
     assert len(hint) <= 70
     gloss = src(ROOT / "Core" / "Quests" / "PredicateGloss.gd")
-    assert "need 🌱×5 from Forest" in gloss
+    assert "need 5🌱 from Forest" in gloss
     assert '"plant": "icon"' in gloss
     voices_pred = voices.get("arc_quest", {}).get("state_predicates", [{}])[0]
     assert voices_pred.get("gate") == "inject_icon"

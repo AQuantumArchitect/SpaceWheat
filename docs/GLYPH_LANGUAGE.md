@@ -404,14 +404,14 @@ An **operator** is a ket-bra: the ask on the right, the result on the left.
 
 ```
 |🍞⟩⟨🌾|                      an edge: 🌾 goes in, 🍞 comes out
-|🍞×4⟩⟨🌾×3 🧺×1|              a deal: three 🌾 and one 🧺 for four 🍞
-|👥⟩⟨👥|  👥×1                a verb is an operator with a cost: measure, the projector on 👥
+|4🍞⟩⟨3🌾 1🧺|              a deal: three 🌾 and one 🧺 for four 🍞
+|👥⟩⟨👥|  1👥                a verb is an operator with a cost: measure, the projector on 👥
 ```
 
 The ket is on the left because it is the output, as in `U|ψ⟩`; the bra on the right is what
-it takes. Inside an operator, items are separated by single spaces (a count has its digits
-glued to it, so `🍞×4🐑×1` would not read); a side is all bare glyphs or all counts, and a
-bare glyph on one side with counts on the other is fine (`|🍞×4⟩⟨🌾|`: one 🌾 for four 🍞).
+it takes. Inside an operator, items are separated by single spaces (a count is glued to its
+unit, so `4🍞1🐑` is not two counts); a side is all bare glyphs or all counts, and a
+bare glyph on one side with counts on the other is fine (`|4🍞⟩⟨🌾|`: one 🌾 for four 🍞).
 A **cost** is a count clause that follows the operator, two spaces away (§14).
 
 No number says how likely an edge is: here an edge is *written*, not measured. Nothing in
@@ -422,25 +422,27 @@ The old grammar can not read an operator as something else: a ket must be follow
 populations, and a bra clause ends in `|`, not `⟩⟨…|`. `tests/test_glyph_language.py` checks
 that the old parser refuses every new form.
 
-## 14. Counts: `emoji×n`
+## 14. Counts: `n🍞`, number then unit
 
 *On a deal line (Deals page, 11 Dec 2026):* a counts clause directly after the operator is, for an offer, where the ask stood when you last looked, closed by `▲` or `▼` (the trend mark follows counts only); for a held deal it is what is still owed. `~` after the ask digits marks a live quote; a locked quote or a table price carries none. The line closes on a light: green when the wallet covers a piece.
 
-`🍓×3` is three of something, a whole number. It is not a probability, and it is never
+`3🍓` is three of something, a whole number. It is not a probability, and it is never
 written inside `[ ]`. `GlyphLanguage.count(emoji, n)` writes it; `counts({emoji: n})` writes
-several, space-joined, in the order given (`🌾×3 🧺×1`). The `×` is the Latin-1 sign (U+00D7), which
-every font has.
+several, space-joined, in the order given (`3🌾 1🧺`). The emoji is the unit and the number
+stands in front of it, so `4🍞` reads "4 bread" (the owner's ruling, 12 Dec 2026). There is no
+`×` in a count, and the old spelling `🍞×4` is read by nothing: no second grammar, no flag.
 
 | Mark | Written | When |
 |---|---|---|
-| measured | `🍓×3` | an exact tally: a wallet, a ledger, a cost |
-| forecast | `🍓×3~` | a tally that is predicted (a ripening count), `~` after the digits |
-| dark | `🍓×?` | nobody has tallied it |
+| measured | `3🍓` | an exact tally: a wallet, a ledger, a cost |
+| forecast | `3~🍓` | a tally that is predicted (a ripening count), `~` after the digits, before the unit |
+| dark | `?🍓` | nobody has tallied it |
 
-A count in a display is drawn with the number ABOVE the emoji, small (the owner's "emojis
-with numbers above them"): that is how `GlyphLine` draws a `count` token. The written form
-stays `🍓×3`. After a count a line may carry a trend mark, `▲` rising or `▼` falling
-(`🌾×3 ▲`), which `GlyphLine` draws as a triangle.
+A count in a display is drawn inline: the number immediately before its emoji, on the same
+baseline, tight, no space. That is how `GlyphLine` draws a `count` token; what it draws is
+exactly the written form `3🍓`. (Before 12 Dec 2026 the number was drawn small above the
+emoji.) After a count a line may carry a trend mark, `▲` rising or `▼` falling
+(`3🌾 ▲`), which `GlyphLine` draws as a triangle.
 
 ## 15. The `ledger/` scope: counts and standing
 
@@ -459,8 +461,8 @@ counts, and a light; **it has no kets, no populations, no operators and no darks
 apply, §14).
 
 ```
-ledger/StarterForest@6fc8  🍓×3 ≥ 🍓×8  🚦
-ledger/StarterForest@6fc8  🍓×? ≥ 🍓×8  🚦        nobody has counted yet: dark
+ledger/StarterForest@6fc8  3🍓 ≥ 8🍓  🚦
+ledger/StarterForest@6fc8  ?🍓 ≥ 8🍓  🚦        nobody has counted yet: dark
 ```
 
 Sharing a glyph is still not a mapping (§1): `🍓` in a ledger is a count of berries, not
@@ -496,8 +498,8 @@ Pinned by `tests/test_glyph_language.py` (`parse_form`, beside the old `parse`):
 ```
 line      := scope3 { "  " bclause }  |  operator { "  " counts }  |  counts
 scope3    := scope | "ledger" "/" Name "@" hex4
-glyph     := one emoji (a ZWJ sequence whole), never ⟨ ⟩ ⊗ ⌢ › ≥ ≤ × ▲ ▼ or ASCII
-count     := glyph "×" ( digits [ "~" ] | "?" )
+glyph     := one emoji (a ZWJ sequence whole), never ⟨ ⟩ ⊗ ⌢ › ≥ ≤ × ▲ ▼ or ASCII (so a digit never begins a unit)
+count     := ( digits [ "~" ] | "?" ) glyph          number then unit: 4🍞  4~🍞  ?🍞
 counts    := count [ " " trend ] { " " count [ " " trend ] }       trend := "▲" | "▼"
 operator  := "|" side "⟩⟨" side "|"             side := glyph { " " glyph } | count { " " count }
 corner    := "[" num [ "~" ] "]" "|" glyph{1,3} "⟩"      one block: corners of one length, distinct, at most 8
@@ -507,6 +509,20 @@ now       := "now " ( "[" num [ "~" ] "]" | glyph "?" )   follows its gate; a ga
 compare   := count ( " ≥ " | " ≤ " ) count               ledger scope only
 light     := "🚦" [ "✅" | "❌" ]                         last, at most once
 ```
+
+**A count parses uniquely.** A count is a run of digits (then an optional `~`), or a lone `?`,
+glued to the glyph after it. Counts in a clause are separated by a single space, and in the
+display a count may start only at the start of the line, after a space, or after a stroke
+symbol (`|` `⟨` `⟩`), never after `.` or `[`, so a population's digits (`[.76]🌾`) never read
+as a count. A glyph is never ASCII, so no unit can begin with a digit: `3🌾 1🧺` is two
+counts, never "31". The checked ambiguities: (1) keycap emoji (`1️⃣`) are ASCII plus a
+combining mark and are not glyphs here; no emoji in the game's vocabulary is a digit or
+starts with one (checked against the repo: no U+20E3 anywhere), so the question does not
+arise. (2) `?` before a glyph is a dark count (`?🍞`); `?` after a glyph is a dark pole
+(`🌾?`, §3). They differ by side, and darks are space-joined, so `🌾? 🍞` stays two darks.
+(3) The light `🚦` takes `✅` or `❌`, never a number. If a keycap unit is ever added, the smallest
+disambiguation is to refuse keycaps as a count's unit (they are already not glyphs); nothing
+needs it today.
 
 Outside any scope the language is undefined (§1), so a line with no scope can hold only a
 deal or a cost (operators and counts), never a reading.

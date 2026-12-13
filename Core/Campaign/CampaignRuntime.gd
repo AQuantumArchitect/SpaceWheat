@@ -1,5 +1,6 @@
 class_name CampaignRuntime
 extends RefCounted
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 ## Read-only view of Core/Quests/data/campaign_runtime.json — the part of the
 ## campaign spec (Core/Campaign/campaign.json) that game code needs beyond the
@@ -187,17 +188,17 @@ static func trade_give(trade: Dictionary) -> Dictionary:
 	return out
 
 
-## "👥×6 → 🧺×4" — the deal, in the board's own give → get grammar.
+## "6👥 → 4🧺" — the deal, in the board's own give → get grammar.
 static func trade_words(trade: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	var give := trade_give(trade)
 	for k in give:
-		parts.append("%s×%d" % [k, int(give[k])])
-	return "%s → %s×%d" % [" + ".join(parts), str(trade.get("emoji", "?")), int(trade.get("get", 0))]
+		parts.append(GlyphLanguage.count(str(k), int(give[k])))
+	return "%s → %s" % [" + ".join(parts), GlyphLanguage.count(str(trade.get("emoji", "?")), int(trade.get("get", 0)))]
 
 
 ## The whole supply walk for `emoji`, generated from the table:
-##   "Village [Y] → [C] board → Market → the 🧺 trade (👥×6 → 🧺×4)"
+##   "Village [Y] → [C] board → Market → the 🧺 trade (6👥 → 4🧺)"
 ## `rail_key` is the biome-rail key that crosses to the trade's biome ("" when
 ## unknown or already there). `trade` picks a specific trade (default: rescue).
 ## Plot-only resources read "gather 🌱 in StarterForest".

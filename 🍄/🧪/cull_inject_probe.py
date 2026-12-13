@@ -78,7 +78,7 @@ def main():
                     if v.get("north") and v.get("south")]
             if real:
                 k, v = real[0]
-                print(f"  offering {v.get('north')}/{v.get('south')} at slot {k}; bridging {v.get('south')}×12 + 🌱×15")
+                print(f"  offering {v.get('north')}/{v.get('south')} at slot {k}; bridging {v.get('south')}×12 + 15🌱")
                 bridge(str(v.get("south", "")), 12); bridge("🌱", 15)
                 press(k, 4)
                 planted = True

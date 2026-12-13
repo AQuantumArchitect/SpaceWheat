@@ -237,7 +237,7 @@ func _build_row(quest: Dictionary, key_str: String = "") -> Control:
 	return row
 
 
-## The chip's sentence for a held deal: `|🍞×4⟩⟨🌾×3 🧺×1|  🧺×1  🚦`: the operator, what is
+## The chip's sentence for a held deal: `|4🍞⟩⟨3🌾 1🧺|  1🧺  🚦`: the operator, what is
 ## still owed once some piece has landed, and the light (green while the wallet covers a piece).
 static func deal_text(quest: Dictionary, wallet: Callable = Callable()) -> String:
 	var ask := Deal.ask_of(quest)

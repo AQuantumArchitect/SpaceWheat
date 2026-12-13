@@ -1,5 +1,6 @@
 class_name QuestManager
 extends Node
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 const QuestPlanting = preload("res://Core/Campaign/QuestPlanting.gd")
 
@@ -2062,7 +2063,7 @@ func complete_quest(quest_id: int) -> bool:
 	if piece == "":
 		var first := str(left[0])
 		push_warning("Cannot complete quest %d: insufficient resources" % quest_id)
-		last_complete_error = "deliver needs %s×%d — you hold %d" % [first, int(ask[first]), int(economy.get_resource(first))]
+		last_complete_error = "deliver needs %s — you hold %d" % [GlyphLanguage.count(str(first), int(ask[first])), int(economy.get_resource(first))]
 		return false
 	return _settle_piece(quest_id, quest, piece, int(ask[piece]))
 
@@ -2101,7 +2102,7 @@ func _settle_piece(quest_id: int, quest: Dictionary, piece: String, qty: int) ->
 		granted_resources[str(exer.get("outcome", piece))] = int(exer.get("classical_reward", 0))
 	else:
 		if not economy.remove_resource(piece, qty, "supply_trade"):
-			last_complete_error = "could not take %s×%d" % [piece, qty]
+			last_complete_error = "could not take %s" % GlyphLanguage.count(str(piece), int(qty))
 			return false
 
 	# The piece has landed: its hand is free at once.

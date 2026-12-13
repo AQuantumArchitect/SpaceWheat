@@ -762,7 +762,7 @@ func _handle_submenu_action(action_key: String) -> void:
 			var cost_s := str(action_data.get("cost_display", "")).strip_edges()
 			why = cost_s if cost_s != "" else "can't afford"
 			# Name where the short resource comes from (orchestrator earn4: "✗
-			# 💨/🔨 — −🌱×5" holding 1🌱, and nothing said sprouts are gathered
+			# 💨/🔨 — −5🌱" holding 1🌱, and nothing said sprouts are gathered
 			# in the forest). The campaign resources table is the one source.
 			var src := _short_resource_sources(action_data.get("cost", {}))
 			if src != "":

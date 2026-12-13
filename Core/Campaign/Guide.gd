@@ -1,5 +1,6 @@
 class_name Guide
 extends RefCounted
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 ## The guidance resolver: the live campaign beat + the game and UI state →
 ## the next press. The banner (UIProgression.objective_text), the key
@@ -56,7 +57,7 @@ static func _row_key(i: int) -> String:
 
 
 ## A chord part that picks row `idx` (absolute) — or just its label, keyless,
-## when that row is ALREADY the selection here. "▸ Millwright's Union 👥×8 [G]
+## when that row is ALREADY the selection here. "▸ Millwright's Union 8👥 [G]
 ## → Accept [R]" on a selected row made G a no-op the banner kept naming
 ## first: a memoryless player pressed G nine times (lost-lamb, wave 9; also
 ## waves 5 and 7).
@@ -1044,8 +1045,8 @@ static func _deliver_to(faction: String, q: Dictionary, home_override: String = 
 	if best >= 0 and (best_short <= int(_km().get("reach", 12)) or stretch):
 		_refreshes[faction] = 0
 		var d: Dictionary = rows[best].get("data", {})
-		return _chord(_page_to(best) + _row("%s %s×%d" % [faction, str(d.get("resource", "")),
-				int(d.get("quantity", 0))], best) + [["Accept", _verb("accept")]],
+		return _chord(_page_to(best) + _row("%s %s" % [faction, GlyphLanguage.count(str(d.get("resource", "")),
+				int(d.get("quantity", 0)))], best) + [["Accept", _verb("accept")]],
 				q, "take contract")
 	# Count each deal once: the ring's offer ids change when Refresh lands.
 	var sig := ""
@@ -1112,8 +1113,8 @@ static func _market_held_chord(c: Dictionary, _home: String, verb: Array, q: Dic
 	if not tail.is_empty() and "_abandon_arm_qid" in board \
 			and int(board._abandon_arm_qid) >= 0 and int(board._abandon_arm_qid) == int(c.get("id", -2)):
 		return _chord([tail], q, why)
-	var parts: Array = _active_view_first() + _page_to(i) + _row("%s %s×%d" % [str(c.get("faction", "")), str(c.get("resource", "")),
-			int(c.get("quantity", 0))], i) + [verb]
+	var parts: Array = _active_view_first() + _page_to(i) + _row("%s %s" % [str(c.get("faction", "")), GlyphLanguage.count(str(c.get("resource", "")),
+			int(c.get("quantity", 0)))], i) + [verb]
 	if not tail.is_empty():
 		parts.append(tail)
 	return _chord(parts, q, why)
