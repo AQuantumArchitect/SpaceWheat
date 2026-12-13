@@ -31,7 +31,7 @@
       "biome": "TheDemos",
       "body": "The Millwright's Union is buying wheat. Accept here, take one of their contracts on the Deals page, deliver it there, then claim the lesson on the Arc. Kept contracts are how a small country eats — and how factions learn your name.",
       "tutorial_hint": "Check the Arc [Y]. Then Deals: keep a Millwright contract.",
-      "math_note": "Signed lesson (not auto-accepted, not auto-claimed): Accept on the Arc keeps it on the Arc page, lit. contracts_kept_gte counts market contracts kept for the faction; one Millwright 🌾 contract is guaranteed on the board while the lesson is open (lesson_offer: a standing deal on the lesson's own board, 🌾×2 for 🍞×3, held from Accept until the lesson closes). Claim on the Arc.",
+      "math_note": "Signed lesson (not auto-accepted, not auto-claimed): Accept on the Arc keeps it on the Arc page, lit. contracts_kept_gte counts market contracts kept for the faction; one Millwright 🌾 contract is guaranteed on the board while the lesson is open (lesson_offer: a standing deal on the lesson's own board, 2🌾 for 3🍞, held from Accept until the lesson closes). Claim on the Arc.",
       "signed": true,
       "lesson_offer": {
         "faction": "Millwright's Union",

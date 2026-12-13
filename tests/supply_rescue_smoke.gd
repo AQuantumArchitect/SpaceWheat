@@ -164,7 +164,7 @@ func _run() -> void:
 		_fail("supply offer id is not the stable (🧺, Village) id")
 	var rr: Dictionary = offer.get("reward_resources", {})
 	if int(rr.get("🧺", 0)) != get_n:
-		_fail("offer advertises %s, table says 🧺×%d" % [str(rr), get_n])
+		_fail("offer advertises %s, table says %d🧺" % [str(rr), get_n])
 
 	# Re-rolling the board never duplicates the trade.
 	board._refresh_pool()
@@ -282,7 +282,7 @@ func _run() -> void:
 	if qm.active_quests.has(qid):
 		_fail("deliver did not settle the trade: %s" % str(qm.get("last_complete_error")))
 	if b_end != get_n:
-		_fail("ended with 🧺×%d, expected exactly the trade's 🧺×%d" % [b_end, get_n])
+		_fail("ended with %d🧺, expected exactly the trade's %d🧺" % [b_end, get_n])
 	for g in give:
 		if int(econ.get_resource(g)) != int(give_before[g]) - int(give[g]):
 			_fail("%s not charged exactly %d" % [g, int(give[g])])
@@ -292,7 +292,7 @@ func _run() -> void:
 		if int(o.get("id", -2)) == qid:
 			back = true
 	# Owner ruling 2026-10-29: a vital rescue stands only while that vital is
-	# critical (≤ 2). Settled with 🧺×%d in hand, it stays off the board.
+	# critical (≤ 2). Settled with %d🧺 in hand, it stays off the board.
 	if back and b_end > 2:
 		_fail("rescue trade is still on the board with %d🧺 in hand" % b_end)
 	econ.remove_resource("🧺", int(econ.get_resource("🧺")), "supply_rescue_smoke")

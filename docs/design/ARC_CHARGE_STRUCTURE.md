@@ -129,7 +129,7 @@ writes no `›` lines yet. An unmet clause stays unlit; a dark register stays `?
 **`ledger/` scope (a proposal, not in the pinned grammar).** Ledger counts are not
 registers: `berry_*`, `standing_gte`, `contracts_kept_gte`, bridge and gate counts have no
 qubit to read. Proposal: `ledger/<name>` is a scope like `faction/`, with counts written
-`glyph×n`, e.g. `ledger/StarterForest  🍓×3 ≥ 🍓×8  🚦`. Its tag would hash its declared
+`glyph×n`, e.g. `ledger/StarterForest  3🍓 ≥ 8🍓  🚦`. Its tag would hash its declared
 fields, and `tests/test_glyph_language.py` would need a grammar line. Biome-wide scalars
 (coherence, purity, the H gap) are not registers either; proposed prefixes, letters like
 `T` and `∇` in §7: `ρ.coh`, `ρ.purity`, `H.gap`.
@@ -141,38 +141,38 @@ evaluator reads. `····` stands for a tag the renderer computes.
 
 | Type | Beats | Lessons | Glyph form | Mark |
 |---|---|---|---|---|
-| `berry_consumed_count_gte` | 17 | | `ledger/Forest  🍓×3 ≥ 🍓×8` | x, ledger |
-| `gate_sequence_contains` | 11 | 8 | `ledger/gates  ❗×1` (`📌` gather, `T` hadamard, `∇` bell, `→` reap, `✨` inject) | x, ledger |
+| `berry_consumed_count_gte` | 17 | | `ledger/Forest  3🍓 ≥ 8🍓` | x, ledger |
+| `gate_sequence_contains` | 11 | 8 | `ledger/gates  1❗` (`📌` gather, `T` hadamard, `∇` bell, `→` reap, `✨` inject) | x, ledger |
 | `biome_evolving` | 9 | | scope line alone, lit once loaded: `spacewheat/Woodlot@····  🚦` | x |
 | `biome_state_gte` | 8 | | `spacewheat/Village@4ed9  ⟨💨\| ≥ [.12]` | x (`viz_cache`) |
 | `atom_in_biome` | 7 | | `spacewheat/Village@····  ⟨🪵\|` lit when in scope; else `🪵?` | x |
 | `standing_gte` | 6 | | `ledger/Millwright's Union  🗝 ≥ [.02]` (channel emoji, §8) | x, ledger |
-| `signature_size_gte` | 4 | | `ledger/signature  ✨×14 ≥ ✨×16` | x, ledger |
+| `signature_size_gte` | 4 | | `ledger/signature  14✨ ≥ 16✨` | x, ledger |
 | `berry_total_phase_gte` | 3 | | `ledger/Forest  ➰ ≥ 1.4 rad` | x, ledger |
 | `icon_incorporated` | 2 | | `✨ 🦅🐇` in `spacewheat/StarterForest@····` (§9) | x, ledger |
 | `active_biome_is` | 2 | 1 | none honest: where you stand is not a reading; scope line only | x, observer |
 | `coherence_fell` | 2 | | `ρ.coh [.3] › [.15]` (had it, lost it; high-water mark) | x, history |
 | `coherence_at_least` | 2 | | `ρ.coh ≥ [.35]` | x |
-| `atom_diversity_gte` | 2 | | `ledger/world  ×13 ≥ ×15` (distinct poles, all biomes) | x |
+| `atom_diversity_gte` | 2 | | `ledger/world  13 ≥ 15` (distinct poles, all biomes) | x |
 | `purity_at_most` | 2 | | `ρ.purity ≤ [.85]` | x |
 | `gate_order` | 2 | | `ledger/gates  T ⋯ ∇` (`⋯` = in this order; `›` stays conditioning) | x, history |
 | `mutual_information_at_least` | 2 | | `⌢ ≥ 1 bit` over any pair; `?` until the MI cache fills | x or `?` |
-| `bridge_braids_gte` | 2 | | `ledger/bridges  ➿×3` | x, ledger |
+| `bridge_braids_gte` | 2 | | `ledger/bridges  3➿` | x, ledger |
 | `home_biome_has_emoji` | 1 | | `⟨🍼\|` in any home scope | x |
 | `biome_attractor_emoji_gte` | 1 | | `spacewheat/Village@4ed9  ⟨⚙\| ≥ [.4~]` | `~` forecast |
-| `atom_count_gte` | 1 | | `spacewheat/Village@····  ×13 ≥ ×14` | x |
+| `atom_count_gte` | 1 | | `spacewheat/Village@····  13 ≥ 14` | x |
 | `story_flag_any` | 1 | | none honest: it is the branch charge itself | n/a |
 | `soul_purity_gte` | 1 | | `faction/Demos@····  ρ.purity ≥ [.5]` (the enclave's open system) | x |
 | `biome_spectral_gap_gte`, `_lte` | 1, 1 | | `H.gap ≥ [.6]`, `H.gap ≤ [.2]` (reads H, state-independent) | x |
 | `biome_state_lte` | 1 | | `⟨📯\| ≤ [.25]` | x |
-| `biome_frozen_loops_gte` | 1 | | `spacewheat/Forest@····  ➰×2` | x |
+| `biome_frozen_loops_gte` | 1 | | `spacewheat/Forest@····  2➰` | x |
 | `biome_loops_linked` | 1 | | `➰➿➰  winding ≥ 2` (half credit below two loops) | x |
 | `spinor_read`, `wilson_survived_flip`, `winding_changed_uncut` | 1, 1, 1 | | none honest: each is a receipt that something happened | x, receipt |
-| `bridge_fused_gte` | 1 | | `ledger/bridges  ∇×1` | x, ledger |
+| `bridge_fused_gte` | 1 | | `ledger/bridges  1∇` | x, ledger |
 | `biome_loop_closed_upstairs` | 1 | | `➰ closed (lift)`; half credit for a near end | x |
 | `biome_linking_valid` | 1 | | `➰➿➰ valid` | x |
-| `contracts_kept_gte` | | 1 | `ledger/Millwright's Union  📌×1` (a kept delivery is a commit) | x, ledger |
-| `biome_explored` | | 1 | `spacewheat/StarterForest@····  ?×0` (no dark plot left) | x |
+| `contracts_kept_gte` | | 1 | `ledger/Millwright's Union  1📌` (a kept delivery is a commit) | x, ledger |
+| `biome_explored` | | 1 | `spacewheat/StarterForest@····  0` dark plots left | x |
 
 With no honest form, the Charge room shows the prose gloss and no glyph line.
 `coherence_*`, `purity_at_most` and `active_biome_is` name no biome: they read the one you

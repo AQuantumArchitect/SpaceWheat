@@ -94,7 +94,7 @@ class _ScriptedRig:
             return {"slots": [{"biome": "Village", "key": "y"}]}
         if action == "overlay_text":
             cheap = self.cheap_after is not None and self.escapes >= self.cheap_after
-            row = "|\U0001F35E\u27e9\u27e8\U0001F35E\u00d78~|" if cheap else "|\U0001F35E\u27e9\u27e8\U0001F465\u00d7250~|"
+            row = "|\U0001F35E\u27e9\u27e88~\U0001F35E|" if cheap else "|\U0001F35E\u27e9\u27e8250~\U0001F465|"
             return {"lines": [{"text": "faction/Millwright's Union@x"}, {"text": "[G]"}, {"text": row}]}
         return {"ok": True}
 
@@ -128,5 +128,5 @@ def test_patient_pick_that_never_comes_reports_the_price_series_and_stops(monkey
     assert pick is None
     assert "PRICE UNREACHABLE" in why and "MILLWRIGHT-UNLOCKABLE" in why
     assert "redeal" in why and "wait" in why and "series [" in why and "wallet" in why
-    assert "\U0001F465\u00d7250" in why
+    assert "250\U0001F465" in why
     assert d._sim_elapsed >= d.PATIENT_BUDGET_SIM_S, "it must spend its sim-time budget, not give up early"

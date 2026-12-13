@@ -1,7 +1,7 @@
 # The Captain's Commission: 📜 and the Ledger Bailiffs
 
 > **Status (2026-11-14, issue #103):** the cost move is **built**. Captain
-> discovery (Chart and the random Add Biome) costs **📜×5**, not 🦅×21. The
+> discovery (Chart and the random Add Biome) costs **5📜**, not 21🦅. The
 > Ledger Bailiffs sub-tangle below is **design only**. Nothing in the game
 > reads the exposure threshold yet, and the open questions at the end are
 > for Luke.
@@ -9,7 +9,7 @@
 ## Why 📜
 
 Before #103, `action_costs.discover_biome` and the campaign's `chart_cost`
-charged **🦅×21**. That had two problems:
+charged **21🦅**. That had two problems:
 
 - It never fit the theme. 🦅 is the Carrion Throne's emblem (Predation, 🦅/🩸),
   not its currency.
@@ -34,7 +34,7 @@ StarterForest) carries it. Its first source is the Market:
 
 | Resource | Board | Issuer | Trade | Stands while |
 |---|---|---|---|---|
-| 📜 | Village | Carrion Throne | 🍞×13 → 📜×5 | fewer than 5 📜 held (`low_water`) |
+| 📜 | Village | Carrion Throne | 13🍞 → 5📜 | fewer than 5 📜 held (`low_water`) |
 
 - **It is for sale before Captain is taught.** The other non-staple rescues
   (🌱 🔥 🔨 🪓 🌊 🪔) stand only while a live quest asks for them. 📜 is
@@ -59,10 +59,10 @@ StarterForest) carries it. Its first source is the Market:
   notices the Captain's paperwork before the Captain notices the Throne
   (`ledger_opens`: "The empire was always here. You were feeding it.").
 
-### The price, 📜×5
+### The price, 5📜
 
 21 was tuned for 🦅, which a player could also strike for free in the Forest
-(the old trade, 🍞×10 → 🦅×7, made a chart three trades or 30 🍞). 📜 has no
+(the old trade, 10🍞 → 7🦅, made a chart three trades or 30 🍞). 📜 has no
 home register, so the Market is the only early route, and each chart should be
 one legible act:
 

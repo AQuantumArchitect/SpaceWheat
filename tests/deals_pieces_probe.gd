@@ -116,7 +116,7 @@ func _emit(label: String, d: Dictionary) -> void:
 	print("DEAL_PIECES " + JSON.stringify(d))
 
 
-## |🍞×4⟩⟨🌾×3 🧺×1|: the wallet covers one piece, R delivers it, the hand frees, the pay waits.
+## |4🍞⟩⟨3🌾 1🧺|: the wallet covers one piece, R delivers it, the hand frees, the pay waits.
 func _partial_delivery() -> void:
 	var r := _rig({"🌾": 3})
 	var qm = r["qm"]

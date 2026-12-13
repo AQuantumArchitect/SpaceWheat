@@ -1,5 +1,6 @@
 class_name Farm
 extends Node
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 # Access autoloads safely (avoids compile-time errors)
 @onready var _verbose = get_node_or_null("/root/VerboseConfig")
@@ -1888,7 +1889,7 @@ func chart_target_biome() -> String:
 	return str(chart_target().get("biome", ""))
 
 
-## "Chart Lanternfall needs 📜×5 — you hold 📜×2" (every short resource).
+## "Chart Lanternfall needs 5📜 — you hold 2📜" (every short resource).
 func chart_shortfall_message(biome_name: String, cost: Dictionary) -> String:
 	var need_parts: Array[String] = []
 	var have_parts: Array[String] = []
@@ -1899,8 +1900,8 @@ func chart_shortfall_message(biome_name: String, cost: Dictionary) -> String:
 		if economy != null and economy.has_method("get_resource"):
 			have = int(floor(float(economy.get_resource(str(emoji)))))
 		if have < need:
-			need_parts.append("%s×%d" % [emoji, need])
-			have_parts.append("%s×%d" % [emoji, have])
+			need_parts.append(GlyphLanguage.count(str(emoji), need))
+			have_parts.append(GlyphLanguage.count(str(emoji), have))
 	if need_parts.is_empty():
 		return "Chart %s: cannot pay the chart price" % biome_name
 	return "Chart %s needs %s — you hold %s" % [

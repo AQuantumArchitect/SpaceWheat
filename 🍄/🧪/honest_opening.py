@@ -456,13 +456,13 @@ class HonestDrive:
                 if key not in "GHJKL;" or not row or row[0] != faction:
                     continue
                 # row = [faction, operator line]: |pay⟩⟨ask|, one-ask offers only here
-                m = re.match(r"^\|(.+?)⟩⟨(\S+?)×(\d+)~?\|", row[1] if len(row) > 1 else "")
+                m = re.match(r"^\|(.+?)⟩⟨(\d+)~?(\S+?)\|", row[1] if len(row) > 1 else "")
                 if not m:
                     continue
-                res, qty = m.group(2), int(m.group(3))
+                res, qty = m.group(3), int(m.group(2))
                 if pays and pays not in m.group(1):
                     continue
-                seen.append("%s×%d" % (res, qty))
+                seen.append("%d%s" % (qty, res))
                 short = qty - float(have.get(res, 0))
                 if res == "🧺" and pays == "🧺":
                     continue
@@ -493,7 +493,7 @@ class HonestDrive:
         while time.time() < end:
             have = self.wallet()
             asks = self.quotes_of(faction)
-            self._series.append((round(getattr(self, "_sim_elapsed", 0.0), 1), ["%s×%d" % a for a in asks]))
+            self._series.append((round(getattr(self, "_sim_elapsed", 0.0), 1), ["%d%s" % (a[1], a[0]) for a in asks]))
             if any(ask - float(have.get(res, 0)) <= self.NEAR for res, ask in asks):
                 return True
             time.sleep(0.25)
@@ -524,7 +524,7 @@ class HonestDrive:
                 rec = {"faction": faction, "biome": biome, "pays": pays or "", "looks": looks, "redeals": self._acts.get("redeal", 0),
                        "waits": self._acts.get("wait", 0), "sim_s": round(self._sim_elapsed, 1),
                        "wall_s": round(time.time() - wall0, 1), "dear_on_arrival": dear,
-                       "took": "%s×%d" % (best[2]["resource"], best[2]["quantity"])}
+                       "took": "%d%s" % (best[2]["quantity"], best[2]["resource"])}
                 self.report.setdefault("patience", []).append(rec)
                 if dear:
                     self.report["notes"].append("patient: " + json.dumps(rec, ensure_ascii=False))

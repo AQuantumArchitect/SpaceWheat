@@ -55,9 +55,9 @@ A **beat** is one story step:
   tab logs it as `<id>:done` and a 📜 toast carries its first sentence). Write
   the payoff there.
 - `chart: <Biome>` marks a **door**. While it is open, the Captain can chart that
-  biome deliberately (not a random pull) for `chart_cost` (📜×5, the Carrion
+  biome deliberately (not a random pull) for `chart_cost` (5📜, the Carrion
   Throne's paperwork; the random Add Biome charges the same). A chart beat's
-  hint that names a price ("Need 📜×5") must match `chart_cost`; the
+  hint that names a price ("Need 5📜") must match `chart_cost`; the
   validator checks it.
 
 An objective may carry `"lead": true`. While it is open the Guide walks it

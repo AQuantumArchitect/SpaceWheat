@@ -3,7 +3,7 @@
 Owner decision: while a story door beat (a compiled flag with a "chart"
 field — woodlot_door → Woodlot, lantern_door → Lanternfall, ...) is open and
 its biome is not on the spindle, Captain R charts THAT biome at the chart
-price (CampaignRuntime.chart_cost(), 📜×5 since #103). With no open door, R stays the
+price (CampaignRuntime.chart_cost(), 5📜 since #103). With no open door, R stays the
 random Add Biome for side biomes. Slots full still refuses toward the cull.
 
 The godot battery (tests/captain_chart_smoke.gd) drives the REAL
