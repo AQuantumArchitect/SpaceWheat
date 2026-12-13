@@ -19,7 +19,7 @@ why):
   village_stirs:accepted   accepted on the Arc tab
   millwright:+N       kept Millwright deliveries via the Village board's market
   village_stirs:ready  access ≥ 0.06 — the teaching's bar fills
-  village_stirs:claimed claimed on Charge (teaches 💨/🔨)
+  village_stirs:claimed claimed on the Arc page (teaches 💨/🔨)
   first_breath … new_voices   the Icon hat: berry ritual, then plant a known word
   woodlot_door + spring_door  Captain [7] R (Add Biome) until both biomes stand
   woodlot_contact, lumber_flows   kept Millwright deliveries (standing ladder)
@@ -170,7 +170,7 @@ class HonestDrive:
         return self.choose_story_row("y", snippet)
 
     def claim_on_charge(self, quest):
-        return self.choose_story_row("u", self.snippet(quest))
+        return self.choose_story_row("y", self.snippet(quest))
 
     def choose_story_row(self, tab, snippet):
         self.press("x", settle=6)
@@ -255,7 +255,7 @@ class HonestDrive:
         for rnd in range(12):
             if quest.get("status") == "ready":
                 if not self.claim_on_charge(quest):
-                    return f"{teach} row missing on Charge"
+                    return f"{teach} row missing on the Arc page"
             else:
                 why = work(rnd)
                 if why:
@@ -317,9 +317,9 @@ class HonestDrive:
 
         def contracts(rnd):
             if rnd == 0:
-                # Attend to Charge before leaving for the lesson's Market.
+                # Attend to the Arc page before leaving for the lesson's Market.
                 self.press("x", settle=6)
-                self.press("u", settle=6)
+                self.press("y", settle=6)
                 self.press("escape", settle=6)
                 return self.millwright_delivery(pays="🍞", biome="TheDemos")
 
@@ -524,7 +524,7 @@ class HonestDrive:
                              % (self.report["deliveries"], float(q.get("progress", 0) or 0)))
         self.reached("village_stirs:ready")
         if not self.claim_on_charge(q) or self.active_for("village_stirs"):
-            return self.stop("village_stirs:claimed", "claim on Charge did not land")
+            return self.stop("village_stirs:claimed", "claim on the Arc page did not land")
         self.reached("village_stirs:claimed")
         if not self.wait_flag("first_breath"):
             return self.stop("first_breath", "did not open after the mill teaching was claimed")
