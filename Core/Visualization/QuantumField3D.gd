@@ -3,13 +3,14 @@ extends SubViewportContainer
 # A 3D cognifold renderer for the live farm — the default renderer since the sprint
 # flip. It reads the SAME `biome.viz_cache` the 2D renderer reads — per-register Bloch
 # coords (theta/phi/r, p0/p1) — and draws each register as a legible BLOCH BALL:
-#   • a translucent biome-tinted state-space ball with an equator ring (the x-y phase
-#     plane) and a faint pole-to-pole measurement axis;
+#   • a translucent biome-tinted state-space ball; a LIT register wears the CAGE: three
+#     thin great-circle rings (the XY, YZ and ZX planes), each carrying one bar, the
+#     Bloch vector projected onto that plane (see _update_cage);
 #   • both basis emojis as billboarded Sprite3Ds — |0⟩ north above, |1⟩ south below;
 #   • the honest state DOT at the live (theta,phi,r) inside the ball — its motion IS
 #     the physics — plus (under the B microscope) its vector and fading trail;
-#   • a thin gold RIPENESS ring (gold = the global ripeness/value colour in every biome)
-#     that grows with the honest VisualizationConstants.ripeness(p0,p1);
+#   • the cage's brightness is `ask`, the binary entropy of the reading (brighter the more
+#     uncertain), GlyphReading.ask — there is no separate ripeness mark;
 #   • a camera-space CIRCLE around the focused orb (set_focused_plot) —
 #     a stroke on the view, not a mesh on the ball, so the Bloch globe
 #     stays readable. Multi-select uses the same overlay in cyan — no checkbox glyph.
@@ -63,14 +64,19 @@ signal descend_requested(biome_name: String, register_id: int)
 signal ascend_requested()
 
 const BVT = preload("res://Core/Visualization/BiomeVisualTheme.gd")
-const VC = preload("res://Core/Visualization/VisualizationConstants.gd")
 const PRR = preload("res://Core/GameMechanics/PlotRegisterResolver.gd")
 
 const CYAN := Color(0.42, 0.95, 0.88)
 const R := 0.34                     # orb radius
 const LIGHT_SMOOTH := 14.0          # 1/s: visual lerp rate for |r|, theta, phi (faithful, de-jittered)
 const MIN_BALL_SCALE := 0.04        # the inner ball never collapses to a degenerate zero-size mesh
-const LIGHT_RADIUS := 0.034         # phi light: small bright bead riding the equator ring
+const CAGE_SEGMENTS := 64           # one shared ring mesh: a unit-radius circle of this many chords
+const CAGE_ALPHA_MIN := 0.18        # ring alpha at certainty (ask = 0); rings stay readable
+const CAGE_ALPHA_SPAN := 0.72       # added alpha at the most uncertain reading (ask = 1)
+const CAGE_MIN_BAR := 0.012         # a projected radius below this draws no bar (no direction to show)
+const DOT_PRIORITY := 20            # render_priority: the state dot draws after its bubble's pole emoji (#302)
+const GlyphReading = preload("res://Core/Story/GlyphReading.gd")
+const CAGE_PLANES := ["XY", "YZ", "ZX"]
 const SHELL := 2.35                 # layout shell radius
 const MI_STRIDE := 6                # recompute mutual-information correlations every N frames
 const METRO_STRIDE := 90            # H-coupling is static per biome ("H only moves on incorporation")
@@ -117,11 +123,13 @@ var _sv: SubViewport
 var _world: Node3D
 var _pivot: Node3D
 const PIVOT_BASE := Vector3(0, -0.45, 0)
-var _lights: MultiMeshInstance3D = null   # ONE batched draw for every register's phi light
+var _cage_ring_mesh: ArrayMesh = null   # ONE shared unit circle (XY plane), reused by every ring
+var _cage_bar_mesh: ArrayMesh = null    # ONE shared unit segment (0,0,0)->(1,0,0), reused by every bar
+var _multi_live := false                # pushed by UIContextController (VerbGrammar.is_multi_live)
 var _cam: Camera3D
 var _plots: Array = []             # visual and pointer targets, including empty ground
 var _register_count := -1
-var _bubbles: Array = []            # {reg, mesh, ring, sprite, dot, mat, rmat, pos, grid_pos}
+var _bubbles: Array = []            # {reg, mesh, cage, np, spr, dot, pos, grid_pos, ...}
 var _portals: Array = []            # {mesh, hue_ring, sprite, label, name, key, pos, placeholder}
 var _rail_hover_name := ""          # rail orb under the pointer ("" = none) — hover lift + hand cursor
 var _spotlight_biome := ""          # rail orb the ObjectiveSpotlight wants breathing ("" = none)
@@ -245,7 +253,7 @@ func _ready() -> void:
 	_pivot = Node3D.new()
 	_pivot.position = PIVOT_BASE   # sit the field below the top HUD chrome
 	_world.add_child(_pivot)
-	_build_phi_lights()
+	_build_cage_meshes()
 
 	# manifold edges: live mutual-information correlation lines, rebuilt each frame
 	_edges = MeshInstance3D.new()
@@ -397,7 +405,7 @@ func _set_bubble_revealed(b: Dictionary, revealed: bool) -> void:
 	b["revealed"] = revealed
 	# Everything that READS state stays gated on attendance — an unattended register must
 	# not display physics the player has not looked at yet.
-	for k in ["eq", "axisline", "np", "spr", "dot", "ring"]:
+	for k in ["np", "spr", "dot", "cage"]:
 		var node = b.get(k)
 		if node != null and is_instance_valid(node):
 			node.visible = revealed
@@ -779,28 +787,6 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 	halo.visible = false
 	_pivot.add_child(halo)
 
-	# equator = the equal-superposition circle (the x–y phase plane), biome hue
-	var eq := MeshInstance3D.new()
-	var etm := TorusMesh.new(); etm.inner_radius = R - 0.004; etm.outer_radius = R + 0.004
-	etm.rings = 64; etm.ring_segments = 8
-	eq.mesh = etm
-	var emat := StandardMaterial3D.new(); emat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	emat.albedo_color = _glow
-	eq.material_override = emat
-	eq.position = pos
-	_pivot.add_child(eq)
-
-	# z-axis pole-to-pole = the measurement axis (faint)
-	var axisline := MeshInstance3D.new()
-	var bm := BoxMesh.new(); bm.size = Vector3(0.009, R * 2.0, 0.009)
-	axisline.mesh = bm
-	var lmat := StandardMaterial3D.new(); lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	lmat.albedo_color = Color(0.62, 0.65, 0.74, 0.4)
-	axisline.material_override = lmat
-	axisline.position = pos
-	_pivot.add_child(axisline)
-
 	# poles: |0⟩ = north emoji (top), |1⟩ = south emoji (bottom) — the basis observables
 	var np := _pole_sprite(north_emoji, pos + Vector3(0, R + 0.12, 0), 0.5)
 	var spr := _pole_sprite(south_emoji, pos + Vector3(0, -(R + 0.12), 0), 0.38)
@@ -813,24 +799,20 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 	dot.mesh = dm
 	var dmat := StandardMaterial3D.new(); dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dmat.albedo_color = Color(1, 1, 1)
+	# #302: pole emoji ignore depth (so they read through the ball) and sit in the alpha
+	# pass, so an opaque dot would always lose to them. The dot joins the alpha pass at a
+	# higher render_priority: drawn after every emoji, still depth-tested against the rest.
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dmat.render_priority = DOT_PRIORITY
 	dot.material_override = dmat
 	dot.position = pos
 	_pivot.add_child(dot)
 
-	# gold ripeness ring = value/ripeness (E = −kT·log p), horizontal, outside the ball
-	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new(); tm.inner_radius = R + 0.12; tm.outer_radius = R + 0.155
-	tm.rings = 60; tm.ring_segments = 12
-	ring.mesh = tm
-	var rmat := StandardMaterial3D.new(); rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	rmat.albedo_color = _accent
-	ring.material_override = rmat
-	ring.position = pos
-	_pivot.add_child(ring)
+	var cage := _spawn_cage(pos)
 
 	var slot_lbl := _spawn_slot_label(grid_pos.x, pos)
-	var b := {"reg": reg, "mesh": mi, "halo": halo, "known": false, "shared": false, "eq": eq, "axisline": axisline, "np": np,
-		"spr": spr, "dot": dot, "ring": ring, "pos": pos, "anchor": pos, "grid_pos": grid_pos,
+	var b := {"reg": reg, "mesh": mi, "halo": halo, "known": false, "shared": false, "np": np,
+		"spr": spr, "dot": dot, "cage": cage, "lit": false, "pos": pos, "anchor": pos, "grid_pos": grid_pos,
 		"trail": [], "north_e": north_emoji, "south_e": south_emoji, "revealed": false,
 		"slot_lbl": slot_lbl}
 	_bubbles.append(b)
@@ -954,6 +936,9 @@ func _update_attention_visual(b: Dictionary, bname: String) -> void:
 		var term = farm_ref.terminal_pool.get_terminal_for_register(int(b.reg), bname)
 		dark = term != null and bool(term.is_bound) and not bool(term.lit)
 	var revealed := bool(b.get("revealed", false))
+	# lit = the record's gate (GlyphReading `lit`): attended and not struck dark. A dark
+	# register carries no cage at all: dark is not zero.
+	b["lit"] = revealed and not dark
 	var sig := "%s:%s" % [revealed, dark]
 	if sig == str(b.get("attn_sig", "")):
 		return
@@ -966,7 +951,7 @@ func _update_attention_visual(b: Dictionary, bname: String) -> void:
 			Color(_glow.r * 0.4, _glow.g * 0.4, _glow.b * 0.4, 0.05) if dark
 			else Color(_glow.r, _glow.g, _glow.b, 0.12)
 		)
-	for k in ["spr", "np", "eq"]:
+	for k in ["spr", "np"]:
 		var node = b.get(k)
 		if node != null and is_instance_valid(node) and "modulate" in node:
 			node.modulate.a = 0.35 if dark else 1.0
@@ -986,6 +971,7 @@ func _pole_sprite(e: String, at: Vector3, sz: float) -> Sprite3D:
 	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sp.shaded = false
 	sp.no_depth_test = true
+	sp.render_priority = 0   # below DOT_PRIORITY: the state dot always draws over its emoji (#302)
 	sp.pixel_size = sz / float(max(8, tex.get_width()))
 	sp.position = at
 	_pivot.add_child(sp)
@@ -999,7 +985,7 @@ func _clear_bubbles() -> void:
 			plot.mesh.queue_free()
 	_plots.clear()
 	for b in _bubbles:
-		for k in ["mesh", "halo", "eq", "axisline", "np", "spr", "dot", "ring",
+		for k in ["mesh", "halo", "np", "spr", "dot", "cage",
 				"slot_lbl"]:
 			if b.get(k) != null and is_instance_valid(b[k]):
 				b[k].queue_free()
@@ -1449,30 +1435,29 @@ func _tick_field(dt: float) -> void:
 	var t1 := Time.get_ticks_usec()
 	_apply_force_dynamics(vc, dt)
 	var t2 := Time.get_ticks_usec()
-	var i_light := 0
-	_prepare_phi_lights(_bubbles.size())
 	for b in _bubbles:
 		_update_bank_badge(b, bname)
 		_update_attention_visual(b, bname)
 		var snap = vc.get_snapshot(b.reg)
-		if typeof(snap) != TYPE_DICTIONARY:
-			_hide_phi_light(i_light)
-			i_light += 1
+		if typeof(snap) != TYPE_DICTIONARY or snap.is_empty():
+			_hide_cage(b)
 			continue
-		var p0 := float(snap.get("p0", 0.5))
-		var p1 := float(snap.get("p1", 0.5))
-		# THE honest state point, from the LIVE spherical Bloch coords: theta = polar angle
-		# (0 → |0⟩ north pole, π → |1⟩ south), phi = phase, r_bloch = purity (1 = pure state
-		# on the surface). Its motion IS the simulation evolving. Bloch z (population axis) →
-		# world Y (up), so the poles line up with the |0⟩/|1⟩ emoji.
-		var rb := float(snap.get("r_bloch", 1.0))
-		var th := float(snap.get("theta", 0.0))
-		var ph := float(snap.get("phi", 0.0))
-		var st := sin(th)
-		var bloch := Vector3(st * cos(ph), cos(th), st * sin(ph)) * (rb * R)
-		b.dot.position = b.pos + bloch
-		_update_bloch_lights(b, i_light, th, ph, rb, dt)
-		i_light += 1
+		# ONE reading per register (docs/GLYPH_LANGUAGE.md): the dot, the ball, the cage and
+		# the dial all take (r, theta, phi, ask) from this record, never from the snapshot
+		# again. theta = polar angle (0 -> |0> north pole, pi -> |1> south), phi = phase,
+		# r = purity (1 = pure state on the surface). Bloch z (population axis) -> world Y
+		# (up), so the poles line up with the |0>/|1> emoji.
+		var rec: Dictionary = GlyphReading.of(snap, [str(b.get("north_e", "")), str(b.get("south_e", ""))])
+		b["reading"] = rec
+		if not bool(rec.get("lit", false)):
+			_hide_cage(b)
+			continue
+		var rb := float(rec.get("r", 1.0))
+		var th := float(rec.get("theta", 0.0))
+		var ph := float(rec.get("phi", 0.0))
+		b.dot.position = b.pos + _bloch_vector(rec) * R
+		_smooth_bloch(b, th, ph, rb, dt)
+		_update_cage(b)
 		if b.dot.scale.x > 1.01:   # decay the pick-flash
 			b.dot.scale = b.dot.scale.lerp(Vector3.ONE, min(1.0, dt * 6.0))
 		# record the trajectory so the state's precession leaves a visible fading arc
@@ -1483,9 +1468,6 @@ func _tick_field(dt: float) -> void:
 			trl.append(b.dot.position)
 			if trl.size() > 110:
 				trl.pop_front()
-		# ripeness (value) grows the gold ring
-		var rip := clampf(VC.ripeness(p0, p1), 0.0, 1.0)
-		b.ring.scale = Vector3.ONE * (0.92 + 0.35 * rip)
 	# Camera-circle breathes so the cursor is never a static stroke you can miss.
 	_sel_pulse += dt * 5.2
 	_queue_reticle_redraw()
@@ -1509,54 +1491,178 @@ func _tick_field(dt: float) -> void:
 	FrameCostLedger.add_us("viz_field3d_lindblad", t7 - t6)
 
 
-# --- Bloch radius ball + phase lights -----------------------------------------
-# The translucent ball is the state's |r| (open systems shrink it as dissipation acts);
-# the equator + gold rings stay at full size (|r| = 1) as the reference. A small light
-# rides the equator ring at the azimuth phi, and a second one rides the camera
-# selection ring at the Bloch vector's projection onto that ring's plane (a cross
-# section: same light as phi when the camera looks down the pole axis). Radius, theta
-# and phi are lightly lerped for display only; both lights come from the SAME smoothed
-# state, and all phi lights are one MultiMesh draw (no per-bubble light nodes).
+# --- Bloch radius ball + the cage ----------------------------------------------
+# The translucent ball is the state's |r| (open systems shrink it as dissipation acts).
+# A LIT register wears the cage: three thin great-circle rings of radius R, one per
+# display plane (XY, YZ, ZX; world Y is the Bloch z / population axis), fixed to the
+# bubble in world space so they foreshorten as the camera moves. Each ring carries ONE
+# bar: the Bloch vector projected onto that ring's plane. Bar direction = the vector's
+# direction in the plane, bar length = the projected radius (centre outward, at most the
+# ring). Ring and bar alpha = `ask`, the binary entropy of the reading: brighter the more
+# uncertain. The vector comes from the register's GlyphReading record, once (_bloch_vector).
+# The focused or checked qubit swaps its three rings for ONE camera-facing dial (see
+# _paint_camera_reticle). The ring and bar meshes are built once and shared; a tick
+# rewrites only the three bar transforms and one material colour per bubble.
 
-func _build_phi_lights() -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	var sm := SphereMesh.new()
-	sm.radius = LIGHT_RADIUS
-	sm.height = LIGHT_RADIUS * 2.0
-	sm.radial_segments = 10
-	sm.rings = 6
-	mm.mesh = sm
-	_lights = MultiMeshInstance3D.new()
-	_lights.multimesh = mm
-	var lm := StandardMaterial3D.new()
-	lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lm.vertex_color_use_as_albedo = true
-	lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_lights.material_override = lm
-	_pivot.add_child(_lights)
+func _build_cage_meshes() -> void:
+	var ring_pts := PackedVector3Array()
+	for i in CAGE_SEGMENTS + 1:
+		var a := TAU * float(i) / float(CAGE_SEGMENTS)
+		ring_pts.append(Vector3(cos(a), sin(a), 0.0))
+	_cage_ring_mesh = _line_strip_mesh(ring_pts)
+	_cage_bar_mesh = _line_strip_mesh(PackedVector3Array([Vector3.ZERO, Vector3.RIGHT]))
 
 
-func _prepare_phi_lights(n: int) -> void:
-	if _lights == null:
+func _line_strip_mesh(pts: PackedVector3Array) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pts
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_LINE_STRIP, arrays)
+	return m
+
+
+## The three rings and three bars of one bubble, under one Node3D at the bubble's
+## position. Ring i lies in CAGE_PLANES[i]; the shared unit circle is scaled to R and
+## turned once, here, and never touched again.
+func _spawn_cage(pos: Vector3) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	root.visible = false
+	var rmat := StandardMaterial3D.new()
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rmat.albedo_color = Color(_glow.r, _glow.g, _glow.b, CAGE_ALPHA_MIN)
+	var bmat := StandardMaterial3D.new()
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.albedo_color = Color(1.0, 0.95, 0.6, CAGE_ALPHA_MIN)
+	var rings: Array = []
+	var bars: Array = []
+	for plane in CAGE_PLANES:
+		var ring := MeshInstance3D.new()
+		ring.mesh = _cage_ring_mesh
+		ring.material_override = rmat
+		# the unit circle lies in local XY: turn it into the plane named, scaled to R
+		var axes := _plane_axes(plane)
+		var normal: Vector3 = axes[0].cross(axes[1])
+		ring.transform = Transform3D(Basis(axes[0] * R, axes[1] * R, normal * R), Vector3.ZERO)
+		root.add_child(ring)
+		rings.append(ring)
+		var bar := MeshInstance3D.new()
+		bar.mesh = _cage_bar_mesh
+		bar.material_override = bmat
+		bar.visible = false
+		root.add_child(bar)
+		bars.append(bar)
+	root.set_meta("rings", rings)
+	root.set_meta("bars", bars)
+	root.set_meta("ring_mat", rmat)
+	root.set_meta("bar_mat", bmat)
+	_pivot.add_child(root)
+	return root
+
+
+## The two world axes that span a cage plane (first = angle 0, second = angle pi/2).
+## World X, Y (up = Bloch z), Z; XY drops Z, YZ drops X, ZX drops Y (the equator).
+func _plane_axes(plane: String) -> Array:
+	match plane:
+		"XY":
+			return [Vector3.RIGHT, Vector3.UP]
+		"YZ":
+			return [Vector3.UP, Vector3.BACK]
+		_:
+			return [Vector3.BACK, Vector3.RIGHT]
+
+
+## The Bloch vector of a GlyphReading record in display axes, unit-ball units
+## (length r). The ONE place a field mark turns r, theta, phi into a direction.
+func _bloch_vector(rec: Dictionary) -> Vector3:
+	if not bool(rec.get("lit", false)):
+		return Vector3.ZERO
+	var th := float(rec.get("theta", 0.0))
+	var ph := float(rec.get("phi", 0.0))
+	var st := sin(th)
+	return Vector3(st * cos(ph), cos(th), st * sin(ph)) * float(rec.get("r", 0.0))
+
+
+## The vector's projection onto one cage plane: {angle (rad, in the plane's axes),
+## length (unit-ball units, <= r <= 1)}.
+func _plane_projection(v: Vector3, plane: String) -> Dictionary:
+	var axes := _plane_axes(plane)
+	var a: float = v.dot(axes[0])
+	var b: float = v.dot(axes[1])
+	return {"angle": atan2(b, a), "length": Vector2(a, b).length()}
+
+
+func _hide_cage(b: Dictionary) -> void:
+	var cage = b.get("cage")
+	if cage != null and is_instance_valid(cage):
+		cage.visible = false
+
+
+## Show the cage on a lit, unfocused, unchecked bubble and point its three bars; hide it
+## otherwise (a dark plot has none; the focused and checked wear the dial instead).
+func _update_cage(b: Dictionary) -> void:
+	var cage = b.get("cage")
+	if cage == null or not is_instance_valid(cage):
 		return
-	var mm := _lights.multimesh
-	if mm.instance_count != n:
-		mm.instance_count = n
-		for i in n:
-			_hide_phi_light(i)
+	var rec: Dictionary = b.get("reading", {})
+	var wears_dial: bool = _dial_kind(b) != ""
+	var drawn: bool = bool(b.get("lit", false)) and bool(rec.get("lit", false)) and not wears_dial
+	cage.visible = drawn
+	if not drawn:
+		return
+	var rmat: StandardMaterial3D = cage.get_meta("ring_mat")
+	var bmat: StandardMaterial3D = cage.get_meta("bar_mat")
+	var alpha := CAGE_ALPHA_MIN + CAGE_ALPHA_SPAN * clampf(float(rec.get("ask", 0.0)), 0.0, 1.0)
+	rmat.albedo_color.a = alpha
+	bmat.albedo_color.a = minf(1.0, alpha + 0.1)
+	var v := _bloch_vector(rec)
+	var bars: Array = cage.get_meta("bars")
+	for i in CAGE_PLANES.size():
+		var bar: MeshInstance3D = bars[i]
+		var axes := _plane_axes(CAGE_PLANES[i])
+		var a: float = v.dot(axes[0])
+		var c: float = v.dot(axes[1])
+		var mag := Vector2(a, c).length()
+		bar.visible = mag >= CAGE_MIN_BAR
+		if not bar.visible:
+			continue
+		# the unit segment's x axis becomes the projected vector, scaled to the ring radius
+		var along: Vector3 = (axes[0] * a + axes[1] * c).normalized()
+		var normal: Vector3 = axes[0].cross(axes[1])
+		bar.transform = Transform3D(Basis(along * (mag * R), normal.cross(along), normal), Vector3.ZERO)
 
 
-func _hide_phi_light(i: int) -> void:
-	if _lights != null and i < _lights.multimesh.instance_count:
-		_lights.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+## "focus", "checked" or "" for this bubble: which dial (if any) replaces its cage.
+func _dial_kind(b: Dictionary) -> String:
+	var focused := _selected_plot()
+	if not focused.is_empty() and focused.get("grid_pos") == b.get("grid_pos"):
+		return "focus"
+	if selected_plot_positions.has(b.get("grid_pos", Vector2i(-1, -1))):
+		return "checked"
+	return ""
 
 
-## Smooth (r, theta, phi), scale the inner ball to r, and place the phi light.
-## Stores b["bloch_vis"] (smoothed local Bloch vector, unit-ball units) for the
-## selection-ring light.
-func _update_bloch_lights(b: Dictionary, i: int, th: float, ph: float, rb: float, dt: float) -> void:
+## Does this dial and its bar glow? The focused one always; the checked ones while
+## multi-select is live (toggle on, or Shift held: UIContextController pushes it).
+func _dial_glows(kind: String) -> bool:
+	return kind == "focus" or (kind == "checked" and _multi_live)
+
+
+## UIContextController owns the multi-live question (VerbGrammar.is_multi_live and its
+## stuck-Shift guard) and pushes the answer here; the field never reads Input itself.
+func set_multi_live(on: bool) -> void:
+	if on == _multi_live:
+		return
+	_multi_live = on
+	_queue_reticle_redraw()
+
+
+## Smooth (r, theta, phi) for display only and scale the inner ball to r. Stores
+## b["bloch_vis"] (smoothed local Bloch vector, unit-ball units) for the dial's bar.
+func _smooth_bloch(b: Dictionary, th: float, ph: float, rb: float, dt: float) -> void:
 	var k := 1.0 - exp(-LIGHT_SMOOTH * dt)
 	if not b.has("r_s") or not _bubble_shown(b):
 		b["r_s"] = rb; b["th_s"] = th; b["ph_s"] = ph   # snap on first sight / while hidden
@@ -1572,17 +1678,6 @@ func _update_bloch_lights(b: Dictionary, i: int, th: float, ph: float, rb: float
 	if mesh != null and is_instance_valid(mesh):
 		# Fog keeps the full constant ground; |r| is physics the player must explore.
 		mesh.scale = Vector3.ONE * (maxf(r_s, MIN_BALL_SCALE) if _bubble_shown(b) else 1.0)
-	if not _bubble_shown(b):
-		_hide_phi_light(i)
-		return
-	var rxy: float = r_s * absf(s_th)
-	if rxy < 0.02:
-		_hide_phi_light(i)
-		return
-	var pos: Vector3 = b.pos + Vector3(cos(phs), 0.0, sin(phs)) * R
-	var mm := _lights.multimesh
-	mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, pos))
-	mm.set_instance_color(i, Color(1.0, 0.95, 0.6, clampf(rxy, 0.0, 1.0)))
 
 
 ## Draw each register's live state vector (centre → the real Bloch point) plus a fading
@@ -1682,7 +1777,7 @@ func _apply_force_dynamics(vc, dt: float) -> void:
 ## b.pos in the main _process loop, same as before.
 func _reposition_bubble_visuals(b: Dictionary) -> void:
 	var pos: Vector3 = b.pos
-	for k in ["mesh", "halo", "eq", "axisline", "ring"]:
+	for k in ["mesh", "halo", "cage"]:
 		var node = b.get(k)
 		if node != null and is_instance_valid(node):
 			node.position = pos
@@ -2576,7 +2671,56 @@ func rig_bubble_state() -> Array:
 			"register_id": int(b.reg),
 			"axis": "%s%s" % [str(b.get("north_e", "")), str(b.get("south_e", ""))],
 			"screen_pos": [int(sp.x), int(sp.y)],
+			"lit": bool(b.get("lit", false)),
+			"cage": _rig_cage(b),
+			"marks": _rig_marks(b),
 		})
+	return out
+
+
+## Rig read of what the cage DRAWS for one bubble, taken off the nodes and not off the
+## data that fed them: the ring count, each bar's angle and length as set on its node
+## (angle in the plane's own axes, length in unit-ball units), which dial replaces the
+## cage, whether it glows, and the brightness (alpha) of the rings. `reading` is the
+## GlyphReading r/theta/phi the marks were built from.
+func _rig_cage(b: Dictionary) -> Dictionary:
+	var rec: Dictionary = b.get("reading", {})
+	var out := {
+		"rings": 0, "bars": [], "dial": _dial_kind(b), "glow": false, "brightness": 0.0,
+		"reading": {"r": rec.get("r", 0.0), "theta": rec.get("theta", 0.0), "phi": rec.get("phi", 0.0), "ask": rec.get("ask", 0.0)},
+	}
+	out["glow"] = _dial_glows(str(out["dial"]))
+	var cage = b.get("cage")
+	if cage == null or not is_instance_valid(cage) or not cage.visible:
+		return out
+	var rings: Array = cage.get_meta("rings")
+	var bars: Array = cage.get_meta("bars")
+	for i in CAGE_PLANES.size():
+		if rings[i].visible:
+			out["rings"] = int(out["rings"]) + 1
+		var bar: MeshInstance3D = bars[i]
+		if not bar.visible:
+			continue
+		var axes := _plane_axes(CAGE_PLANES[i])
+		var x: Vector3 = bar.transform.basis.x / R
+		out["bars"].append({
+			"plane": CAGE_PLANES[i],
+			"angle": atan2(x.dot(axes[1]), x.dot(axes[0])),
+			"length": x.length(),
+		})
+	out["brightness"] = (cage.get_meta("ring_mat") as StandardMaterial3D).albedo_color.a
+	return out
+
+
+## Names of the nodes this bubble currently owns (the rig's way to ask "does the retired
+## mark still exist?").
+func _rig_marks(b: Dictionary) -> Array:
+	var out: Array = []
+	for k in b:
+		var v = b[k]
+		if v is Node and is_instance_valid(v):
+			out.append(str(k))
+	out.sort()
 	return out
 
 
@@ -2649,6 +2793,8 @@ func rig_field_status() -> Dictionary:
 			"occupied": plot.has("reg"),
 			"focused": plot == focused,
 			"checked": selected_plot_positions.has(plot.grid_pos),
+			"dial": _dial_kind(plot),
+			"glow": _dial_glows(_dial_kind(plot)),
 		})
 	return {
 		"rendering": _last_biome,
@@ -2663,6 +2809,7 @@ func rig_field_status() -> Dictionary:
 		# renders happily — it just renders yesterday's world (#519).
 		"grid_biomes": seen,
 		"farm_is_live": _farm_is_live(),
+		"multi_live": _multi_live,
 	}
 
 
@@ -2752,30 +2899,38 @@ class CameraReticle extends Control:
 			host._paint_camera_reticle()
 
 
-## Stroke a camera-facing circle around each checked plot, then a gold one around
-## the focused qubit. Radius is the projected orb size plus padding so the stroke
-## sits AROUND the globe instead of on it. Fog plots still get a circle — this is
-## the cursor, not a readout.
+## Stroke the dial of each checked plot (cyan), then the focused qubit's (gold). The dial
+## is the cage collapsed to ONE ring facing the camera: radius is the projected orb size
+## plus padding so the stroke sits AROUND the globe instead of on it, and the bar on it is
+## the Bloch vector projected onto the camera plane. The focused dial and its bar glow; the
+## checked ones glow while multi-select is live (_multi_live). Fog plots still get a circle
+## (the cursor, not a readout) but, being dark, no bar. Plots without a register get the
+## small fog circle.
 func _paint_camera_reticle() -> void:
 	if _sel_reticle == null or _cam == null:
 		return
+	var focused := _selected_plot()
+	var focus_pos = focused.get("grid_pos", null)
 	for b in _plots:
 		if not b.has("reg"):
 			_stroke_camera_circle(b, Color(_fog, 0.54), 1.2, 0.8)
 		if selected_plot_positions.has(b.get("grid_pos", Vector2i(-1, -1))):
-			_stroke_camera_circle(b, CHECK_CYAN, 2.4, 1.16)
-	var focused := _selected_plot()
+			var glow := _dial_glows("checked")
+			_stroke_camera_circle(b, CHECK_CYAN, 2.4, 1.16, glow)
+			if focus_pos == null or b.get("grid_pos") != focus_pos:
+				_paint_selection_light(b, 1.16, glow)
 	if focused.is_empty() or not is_instance_valid(focused.get("mesh")):
 		return
 	var pulse := 1.0 + 0.05 * (0.5 + 0.5 * sin(_sel_pulse))
-	_stroke_camera_circle(focused, Color(1.0, 0.90, 0.32, 0.98), 3.4, 1.32 * pulse)
-	_paint_selection_light(focused, 1.32 * pulse)
+	_stroke_camera_circle(focused, Color(1.0, 0.90, 0.32, 0.98), 3.4, 1.32 * pulse, true)
+	_paint_selection_light(focused, 1.32 * pulse, true)
 
 
-## The Bloch vector projected onto the selection ring's plane (the camera plane): a light
-## at the projected angle, dimmed by the projected length. A cross-section of the state.
-func _paint_selection_light(b: Dictionary, radius_scale: float) -> void:
-	if not bool(b.get("revealed", false)) or not b.has("bloch_vis"):
+## The dial's bar: the Bloch vector projected onto the camera plane, drawn from the
+## centre out along its direction for the projected length (at most the dial), with the
+## selection light at its tip. A cross-section of the state. Lit registers only.
+func _paint_selection_light(b: Dictionary, radius_scale: float, glow: bool = false) -> void:
+	if not bool(b.get("lit", false)) or not b.has("bloch_vis"):
 		return
 	var mesh = b.get("mesh")
 	var wp: Vector3 = mesh.global_position
@@ -2791,13 +2946,20 @@ func _paint_selection_light(b: Dictionary, radius_scale: float) -> void:
 	var center := _cam.unproject_position(wp)
 	var edge := _cam.unproject_position(wp + cb.x.normalized() * R)
 	var radius := center.distance_to(edge) * radius_scale + 6.0
-	var at := center + Vector2(px, -py) / plen * radius   # screen y points down
+	var at := center + Vector2(px, -py) / plen * radius * minf(plen, 1.0)   # screen y points down
 	var a := clampf(plen, 0.0, 1.0)
+	var bar := Color(1.0, 0.95, 0.6, a)
+	if glow:
+		_sel_reticle.draw_line(center, at, Color(bar, 0.16 * a), 9.0, true)
+		_sel_reticle.draw_line(center, at, Color(bar, 0.32 * a), 5.5, true)
+		_sel_reticle.draw_circle(at, 9.0, Color(bar, 0.22 * a))
+	_sel_reticle.draw_line(center, at, Color(0.04, 0.04, 0.07, 0.88 * a), 3.4, true)
+	_sel_reticle.draw_line(center, at, bar, 1.8, true)
 	_sel_reticle.draw_circle(at, 5.5, Color(0.04, 0.04, 0.07, 0.88 * a))
-	_sel_reticle.draw_circle(at, 3.8, Color(1.0, 0.95, 0.6, a))
+	_sel_reticle.draw_circle(at, 3.8, bar)
 
 
-func _stroke_camera_circle(b: Dictionary, color: Color, width: float, radius_scale: float) -> void:
+func _stroke_camera_circle(b: Dictionary, color: Color, width: float, radius_scale: float, glow: bool = false) -> void:
 	var mesh = b.get("mesh")
 	if mesh == null or not is_instance_valid(mesh):
 		return
@@ -2811,7 +2973,10 @@ func _stroke_camera_circle(b: Dictionary, color: Color, width: float, radius_sca
 	if radius < 8.0:
 		return
 	var stroke := maxf(width, size.y * 0.0032)
-	# Dark understroke so gold reads against the gold ripeness torus and cyan
-	# against the Bloch shell — the circle is a camera glyph, not another 3D ring.
+	if glow:
+		_sel_reticle.draw_arc(center, radius, 0.0, TAU, 72, Color(color, color.a * 0.14), stroke * 4.2, true)
+		_sel_reticle.draw_arc(center, radius, 0.0, TAU, 72, Color(color, color.a * 0.30), stroke * 2.4, true)
+	# Dark understroke so the stroke reads against the bright Bloch shell and the cage
+	# rings behind it: the dial is a camera glyph, not another 3D ring.
 	_sel_reticle.draw_arc(center, radius, 0.0, TAU, 72, Color(0.04, 0.04, 0.07, 0.88), stroke + 2.4, true)
 	_sel_reticle.draw_arc(center, radius, 0.0, TAU, 72, color, stroke, true)

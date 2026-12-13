@@ -604,26 +604,23 @@ def main():
             r_ld3 = go("load_game_path", path=_r3)
             print(f"  RESUME-ACT3: loaded={r_ld3.get('loaded')} flags={len(flags())} grid={grid()}")
         if not _resume and not _r3:
-            print("\n== ACT1: StarterForest ==")
-            goto_biome("StarterForest")  # slots follow scenario order now (TheDemos boots on T)
-            # loop_remembers (forest berry ≥7) is now LOAD-BEARING: new_voices needs it,
-            # and the whole Act-2 timber chapter hangs off new_voices → woodlot_door.
-            for rnd in range(1, 13):
-                incorporate()
-                fl = flags()
-                print(f"  [A{rnd}] forest berry={berry('StarterForest')} communion={'forest_communion' in fl} "
-                      f"listener={'forest_listener' in fl} loop_remembers={'loop_remembers' in fl}")
-                if "forest_communion" in fl and "forest_listener" in fl and "loop_remembers" in fl:
-                    break
+            # The opening is played by the honest drive (Act 0's six lessons, the
+            # arc handover, the Mill teaching, the berry beats to new_voices): the
+            # campaign now gates village_stirs behind arc_handover, so blind forest
+            # incorporation never opens it. Key presses and screen reads only.
+            print("\n== ACT0-2 opening: honest drive through new_voices ==")
+            sys.path.insert(0, str(HERE))
+            import honest_opening as _H
+            _hd = _H.HonestDrive(c)
+            _hd.n = 100000   # keep rig turn ids ahead of this script's own
+            _rep = _hd.drive(through="new_voices")
+            print("  honest opening reached:", _rep["reached"][-4:], "stopped_at:", _rep["stopped_at"], _rep["why"])
+            if _rep["stopped_at"]:
+                print("  stopped: the opening is not honestly playable - drive ends here")
+                return
             bridge("📜", 55); bridge("👥", 240); bridge("🍞", 500); bridge("❄", 500)
             bridge("🔨", 60); bridge("🌱", 60)
             print("  bridged:", {k: res().get(k, 0) for k in ("📜", "🍞", "👥", "❄", "🔨", "🌱")})
-
-            # ---- Learn Mill NOW (clean commitments, before Act-2 grinds clutter them) ----
-            # village_stirs needs forest_listener (just fired) + Village berry; the apprentice
-            # arc rewards the Mill icon, which Act 3 plants to wake the wind.
-            print("\n== learn Mill (apprentice arc, pre-Act-2) ==")
-            learn_mill(vk)
 
             # -- relay bank #-3: act 1 done (mill apprenticeship claimed, 💨/🔨 known) --
             if _bank:

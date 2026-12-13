@@ -5,27 +5,12 @@ drive (🍄/🧪/honest_opening.py) may only send key presses plus the read verb
 a sighted player's eyes stand in for — no fire_flag, grant_standing,
 time_skip, accept_quest or claim seams (it refuses them itself).
 
-What it proved on 2026-10-17 (headless, this sandbox, ~2–3 min per run):
-every Act-0 lesson; Act 1 — arc_handover offered and accepted on the Arc tab,
-village_stirs offered and accepted, two kept Millwright deliveries off the
-Village board filling its access-0.06 bar, claimed on Commitments; first_breath,
-spiral_breaks and new_voices through the Icon hat (berry ritual, a planted
-🌾/👥); both Act-2 doors charted with the Captain's Add Biome (🦅×21 draws then; 📜×5 since #103 —
-the discovery lean found FreshwaterSpring and Woodlot); woodlot_contact and
-lumber_flows claimed; spring_contact and spring_connects claimed on kept
-Hearth Keepers deliveries (with the 👥→🧺 basket rescue when gathering ran the
-baskets dry); forest_evolving claimed; forest_listener offered — Act 3. The
-drive ends there by design. Not attempted: woodlot_wakes (🪵 into the Village
-needs 🪓×13, only sold for 🌱 on the Woodlot board) and everything after
-forest_listener. The drive reports the first stage that does not happen and
-why; this test pins a floor (REQUIRED, through new_voices — the Add Biome
-draws after it are random) and prints the rest, so a regression anywhere in
-the opening fails loudly while further progress shows up in the log.
-
-One UI finding the drive works around and records in report["notes"]: on the
-Arc tab, R can sign a different offer than the row drawn as open (the live
-"NOW" row is computed separately from the row list; seen with spiral_breaks
-already satisfied and new_voices open).
+Core Loop starts active. The drive accepts Contracts, Wayfinding,
+Superposition, Entanglement and Reap the Season on the Arc, then claims
+each on Charge after doing its work. Wayfinding reveals the Starter Forest
+and uses the orbit grace period, Mass Strike and Mass Gather.
+The test requires progress through new_voices and prints the drive report
+with the first stage that could not be reached and its reason.
 
 Long (≈2–5 min headless): skip with SW_SKIP_LONG=1; skipped without godot.
 """
@@ -70,7 +55,7 @@ def test_fresh_boot_plays_the_opening_at_player_parity(rig_boot):
                           display_mode="headless", allow_resource_injection=False,
                           listener_stdout="null", rig_log_profile="quiet",
                           extra_env={"RIG_UNLOCK_ALL": "0"}, sentinel_timeout_s=240.0)
-    rep = H.drive(rig, log=print)
+    rep = H.drive(rig, log=print, through="new_voices")
     print("HONEST OPENING:", json.dumps(rep, ensure_ascii=False))
     missing = [s for s in REQUIRED if s not in rep["reached"]]
     assert not missing, "honest drive stopped at %s: %s (reached %s)" % (
