@@ -246,6 +246,21 @@ Test change: `tests/test_empty_plot_slots.py` asserts that after `inject_icon` e
 
 Rig checks: tied pairs sit closer than untied; dark plots are on the shelf; positions are stable under a fixed seed.
 
+### As built (force graph, 12 Dec 2026)
+
+Built as `Core/Visualization/FieldForceLayout.gd` (pure maths, tested on synthetic readings in `tests/test_field_force_graph.gd`) and driven from `QuantumField3D._apply_force_layout`. It is not the section's equation table: the form is simpler and the deviations are these.
+
+- **Four dependences, one mark each** (rows in `ProjectionTable`): body size is `p * r` (the ball, `_smooth_bloch`); centrality is `target` (a pull to the middle, `K_CENTRE * target`; no forecast reads as one half, `CENTRE_UNKNOWN`); distance is `ties` (a spring per tie, rest length falling from `TIE_SPAN_R` radii to touching as the tie's bits rise to `MI_FULL`, strength `K_TIE * share`); agitation is `news` (a force `K_AGITATE * news` turning with the Bloch phase). Plus a `K_REPEL / d^2` repulsion, a hard no-overlap floor, and the centre of mass pinned (the mean force is taken out of every step).
+- **Overdamped, not drag-and-smooth.** Each step moves a node by `force * MOBILITY` (at most `MAX_MOVE`); there is no velocity, no `DRAG` and no `DRIFT_SMOOTH`. The motion is the glide.
+- **Clock.** The field accumulates its own time (`dt * time flow`, capped at 1) and takes whole `STEP_S` (1/30 s) steps, at most `MAX_STEPS_PER_FRAME` a frame. It is not the phrame clock: the field does not know phrames. A lit register that joins the graph is placed at once (`settle`, to rest or `SETTLE_STEPS`); after that only fixed steps move it.
+- **Seed.** A new node starts `1.5` radii from the middle along a direction hashed from the biome name and register id (`seed_dir`). No RNG.
+- **News.** The field keeps `shown_p0` per register, the north marginal it last showed; it catches up with the reading over `NEWS_MEMORY_S` of field time. First sight shows the reading as it is (news 0), so only a change moves a register. This is the field's own "last shown" for `GlyphReading.of`.
+- **Inputs are sampled, not read per frame.** Every `SAMPLE_STEPS` steps (half a second) and whenever the set of lit registers changes, `_sample_inputs` re-reads ties and the attractor into per-register caches. The batcher's MI cache is the source; with lookahead off it is empty, so the sample scores the live state once (`refresh_cached_mi`, the call a gate makes). The attractor is one eigendecomposition per sample; it is not re-run on a gate or a measurement except through the change in who is lit.
+- **Units.** `MI_FULL` is one bit: a full tie. A Bell pair (two bits) is past it and sits together too.
+- **Shelf.** Dark, unattended and empty plots are not nodes. Each sits at `shelf_position(slot, count)`: one row at `SHELF_Y`, one slot per plot index, whoever is lit. A plot on the shelf is a fog ball at full size, with no dot and no cage; MI web, metro lines, vectors and flow arrows (`_in_graph`) join graph nodes only. Pointing and keys are unchanged: they read the node's live position.
+- **Retired.** `_layout_pos` and `SHELL`, `DRIFT_MAX`, `DRIFT_SMOOTH`, `REPEL_MARGIN`, `_apply_force_dynamics`, `_recompute_attraction`, the bubble `anchor`, and the Hamiltonian-coupling term in the attraction (the metro lines keep drawing that wiring as their own channel). The orbit pivot needs no offset any more: a lone register sits on it.
+- **Not verified.** Nobody has looked at this on a screen. The constants are tuned on one biome by number (`tests/test_field_force_graph.py`), not by eye. The dot lies on the cage's unit ball (radius `R`) while the body shrinks to `p * r`, so at `p = .5, r = 1` the dot sits outside the body, on the cage.
+
 ## 6. Plot chips, then all biomes at once
 
 ### Chips
