@@ -2,7 +2,8 @@
 
 Schema changes require a save version bump and migration for every version
 at or above the compatibility floor. The owner approved retiring v9 and
-earlier for the plot action key rename in v10. Both save loaders must check
+earlier for the plot action key rename in v10, and v10 for the deals operator
+shape in v11 (a clean break: a v10 save is refused through the old-save path). Both save loaders must check
 the floor before loading a resource, and the serializer guards direct calls.
 
 When changing the schema, register the new version's field list below.
@@ -17,7 +18,7 @@ SAVE_STORE = PROJECT_ROOT / "Core" / "GameState" / "SaveStore.gd"
 SERIALIZER = PROJECT_ROOT / "Core" / "GameState" / "GameStateSerializer.gd"
 
 # The oldest format this release accepts.
-COMPATIBILITY_FLOOR = 10
+COMPATIBILITY_FLOOR = 11
 
 # version → exact set of @export fields that shipped under that version.
 # Only the CURRENT version needs to be exhaustively right; older entries are
@@ -200,6 +201,8 @@ FROZEN_SCHEMAS = {
 }
 # v10 renamed nested action keys while keeping the v9 exported fields.
 FROZEN_SCHEMAS[10] = FROZEN_SCHEMAS[9]
+# v11 changed the nested deal shape (ask/pay/pieces_done) and kept the exported fields.
+FROZEN_SCHEMAS[11] = FROZEN_SCHEMAS[10]
 
 
 def _declared_version() -> int:
@@ -256,7 +259,7 @@ def test_schema_unchanged_without_version_bump() -> None:
 
 
 def test_floor_is_the_approved_compatibility_floor() -> None:
-    # The plot action rename explicitly retires v9 and earlier.
+    # The deals operator shape explicitly retires v10 and earlier (owner ruling, 11 Dec).
     assert _declared_floor() == COMPATIBILITY_FLOOR, (
         f"MIN_COMPATIBLE_SAVE_VERSION moved off the approved floor ({COMPATIBILITY_FLOOR}). "
         "If this is intentional, players below the new floor lose their "

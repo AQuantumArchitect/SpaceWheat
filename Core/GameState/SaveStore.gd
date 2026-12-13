@@ -208,9 +208,10 @@ static func _atomic_save(state: GameState, path: String) -> int:
 	return OK
 
 
-# v10 changed persisted plot action keys. Reject older saves before loading
-# their resources, leaving the files available to their original game version.
-const MIN_COMPATIBLE_SAVE_VERSION = 10
+# v11 changed the persisted shape of a deal (ask/pay/pieces_done on quests and market
+# locks). Reject older saves before loading their resources, leaving the files
+# available to their original game version.
+const MIN_COMPATIBLE_SAVE_VERSION = 11
 
 
 ## Cheap text scan for the declared save_version — no resource load (the

@@ -3406,7 +3406,7 @@ static func _claim_walk_line(q: Dictionary) -> String:
 		var cue := str(board.claim_walk_cue(q)).strip_edges()
 		if cue != "":
 			return cue
-	return "▸ [U] then [R] Claim"
+	return "▸ [Y] then [R] Claim"
 
 
 static func _board_walk_line(q: Dictionary) -> String:
@@ -3445,7 +3445,7 @@ static func _board_walk_line(q: Dictionary) -> String:
 		var cue := str(board.board_walk_cue(q)).strip_edges()
 		if cue != "":
 			return cue
-	return "▸ Market [Y] takes a delivery"
+	return "▸ Deals [Y] takes a delivery"
 
 
 static func _next_unmarked_plot_key() -> String:

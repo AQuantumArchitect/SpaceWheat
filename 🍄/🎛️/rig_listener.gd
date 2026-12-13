@@ -1856,20 +1856,35 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 							"supply_emoji": str(bo.get("supply_emoji", "")),
 						})
 					result["offers"] = bs_offers
-				if bs_board.has_method("_commitments_rows"):
+				if bs_board.has_method("_deal_rows"):
+					# The Deals page: held deals (lit) and offers, grouped under their issuer.
+					# `page` and `slot` say which page of the page set a row is on and which
+					# key ([G]..[;]) addresses it there.
 					var bs_rows: Array = []
-					for br in bs_board._commitments_rows():
+					var bs_all: Array = bs_board._deal_rows()
+					for bi in range(bs_all.size()):
+						var br: Dictionary = bs_all[bi].get("data", {})
+						if str(bs_all[bi].get("kind", "")) != "held":
+							continue
 						bs_rows.append({
 							"id": br.get("id", -1),
 							"faction": str(br.get("faction", "")),
 							"resource": str(br.get("resource", "")),
 							"quantity": int(br.get("quantity", 0)),
+							"ask": br.get("ask", {}),
+							"pay": br.get("pay", {}),
+							"pieces_done": br.get("pieces_done", []),
 							"status": str(br.get("status", "")),
 							"type": str(br.get("type", "")),
 							"supply_trade": bool(br.get("supply_trade", false)),
 							"supply_emoji": str(br.get("supply_emoji", "")),
+							"row": bi,
+							"page": int(bs_board.deal_page_of(bi)),
+							"slot": int(bs_board.deal_slot_of(bi)),
 						})
 					result["commitments"] = bs_rows
+					result["deal_page"] = int(bs_board.deal_page())
+					result["deals_view"] = str(bs_board._deals_view) if ("_deals_view" in bs_board) else ""
 				result["nb_name"] = (str(bs_board._nb_name) if ("_nb_name" in bs_board) else "")
 				result["pair"] = [(str(bs_board._pair_a_name) if ("_pair_a_name" in bs_board) else ""), (str(bs_board._pair_b_name) if ("_pair_b_name" in bs_board) else "")]
 				# The biome the board actually scoped to (the live current_biome it used).
@@ -3551,6 +3566,12 @@ func _collect_visible_text(node: Node, out: Array) -> void:
 		var t := str((node as Label).text).strip_edges()
 		if t != "":
 			out.append({"node": str(node.name), "text": t})
+	elif node.has_method("set_tokens") and node.has_method("text"):   # a GlyphLine
+		# A glyph line draws its tokens itself (no Label child): its sentence is what a
+		# player reads, so a text seat reads it too.
+		var gt := str(node.text()).strip_edges()
+		if gt != "":
+			out.append({"node": str(node.name), "text": gt})
 	elif node is RichTextLabel:
 		var rt := str((node as RichTextLabel).get_parsed_text()).strip_edges()
 		if rt != "":

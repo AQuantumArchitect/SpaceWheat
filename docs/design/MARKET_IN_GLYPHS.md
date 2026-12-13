@@ -1,5 +1,7 @@
 # Contracts in legs, and the market in glyphs
 
+> **Update, 11 Dec 2026.** The "legs" model below is replaced by one operator shape, built in the Deals PR: a deal is `|pay⟩⟨ask|` (at most three emoji a side), each ask emoji is a *piece* delivered on its own (R lands the next piece the wallet covers), the pay lands with the last piece, and every undelivered piece holds one hand (`QuestManager.HANDS_MAX`). Today's contract is the 1-by-1 case and today's supply trade the many-by-1 case; the lattice still proposes only one-ask deals. The page is Deals on the C board (`UI/Overlays/QuestBoard.gd`, drawn by `GlyphPage`). Read what follows as the history of the idea.
+
 **Date:** 2026-12-10. **Status:** planned work, nothing built. Section 1 describes `main` today; sections 2 to 8 are proposals. The owner approved the plan this comes from.
 
 The owner's words:

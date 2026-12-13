@@ -135,7 +135,7 @@ func _run() -> void:
 	for _i in range(5):
 		await process_frame
 	_out["walk_board"] = UIProgression._basket_pay_line()
-	board.set_frame("market")
+	board.set_frame("deals")
 	board._refresh_pool()
 	board._render_all()
 	for _i in range(3):
@@ -147,7 +147,7 @@ func _run() -> void:
 
 	var row_i := -1
 	var offer: Dictionary = {}
-	var rows: Array = board._market_rows()
+	var rows: Array = board._deal_rows()
 	for i in range(rows.size()):
 		var d = rows[i].get("data", {})
 		if d is Dictionary and bool(d.get("supply_trade", false)) and str(d.get("supply_emoji", "")) == "🧺":
@@ -195,7 +195,7 @@ func _run() -> void:
 		if int(econ.get_resource(e0)) < maxi(1, CampaignRuntime.low_water(e0)):
 			want_trades.append(t0)
 	var on_ring := {}
-	for r in board._market_rows():
+	for r in board._deal_rows():
 		var rd = r.get("data", {})
 		if rd is Dictionary and bool(rd.get("supply_trade", false)):
 			# A resource could carry two trades (different prices):
@@ -231,7 +231,7 @@ func _run() -> void:
 	UIProgression.note_plant_south("")
 
 	# --- accept ------------------------------------------------------------
-	rows = board._market_rows()
+	rows = board._deal_rows()
 	for i in range(rows.size()):
 		var d2 = rows[i].get("data", {})
 		if d2 is Dictionary and int(d2.get("id", -1)) == int(offer.get("id", -1)):
@@ -252,18 +252,23 @@ func _run() -> void:
 			break
 
 	# --- deliver -----------------------------------------------------------
-	# Accepted work is delivered on Commitments, never from the Market ring.
-	for r in board._market_rows():
-		if str(r.get("kind", "")) == "held":
-			_fail("a held trade is still on the Market ring")
-	board.set_frame("commitments")
+	# Accepted work is a lit line on the same Deals page: the offer is gone, the held trade is there.
+	board.set_frame("deals")
+	board._render_all()
 	var held_i := -1
-	var crows: Array = board._commitments_rows()
+	var seen_offer := false
+	var crows: Array = board._deal_rows()
 	for i in range(crows.size()):
-		if int(crows[i].get("id", -1)) == qid:
-			held_i = i
+		var cd = crows[i].get("data", {})
+		if int(cd.get("id", -1)) == qid:
+			if str(crows[i].get("kind", "")) == "held":
+				held_i = i
+			else:
+				seen_offer = true
+	if seen_offer:
+		_fail("an accepted trade is still listed as an offer")
 	if held_i < 0:
-		_fail("held trade not on Commitments")
+		_fail("held trade not on the Deals page")
 		_finish()
 		return
 	board._select(held_i)

@@ -65,6 +65,13 @@ static func defaults() -> Dictionary:
 		"reward_icon_weight": 0.0,
 		"reward_icon_probability": 0.0,
 
+		# ── Deal (Core/Quests/Deal.gd): |pay⟩⟨ask| ──
+		# ask {emoji: n} is delivered one piece per emoji; pay {emoji: n} lands with the last
+		# piece. pay_born (Born-sample vs table price) is stamped by Deal.stamp, never defaulted.
+		"ask": {},
+		"pay": {},
+		"pieces_done": [],
+
 		# ── Resource reward ──
 		"reward_resources": {},
 		"reward_multiplier": 1.0,
