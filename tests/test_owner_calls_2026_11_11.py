@@ -57,7 +57,7 @@ def test_charge_row_shows_where_each_end_condition_stands():
               "purity_at_most", "mutual_information_at_least", "winding_changed_uncut"):
         assert '"%s"' % t in gloss.split("static func live(", 1)[1].split("\nstatic func ", 1)[0]
     overlay = _read("UI/Overlays/ControlsOverlay.gd")
-    assert "PredicateGloss.live(p, qm_live)" in overlay
+    assert "PredicateGloss.live(p, qm)" in overlay.split("func _arc_inspect_text")[1].split("\nfunc ")[0]
 
 
 def test_gate_order_progress_survives_a_save():
@@ -129,7 +129,7 @@ def test_literalist_text_fixes():
     assert '"caption": "[%s] %s" % [hat_key, label_name]' in _read("UI/Widgets/ToolSelectionRow.gd")
     # Deals: a held deal says how much of each piece you hold ("🌾 5 of 3 held").
     assert '"%s %d of %d held"' in _read("UI/Overlays/QuestBoard.gd")
-    assert "nothing on Charge right now" in _read("UI/Overlays/ControlsOverlay.gd")
+    assert "the next door hasn't opened" in _read("UI/Overlays/ControlsOverlay.gd")   # the Charge room is gone; an empty Arc says so
     spec = _read("Core/Campaign/campaign.json")
     assert "Claim the weave and it leaves you a 🍼" in spec
     assert "Accept here, take one of their contracts on the Deals page" in spec

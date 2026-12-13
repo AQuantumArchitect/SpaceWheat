@@ -335,7 +335,7 @@ func _on_unhandled_key(keycode: int, event: InputEvent) -> bool:
 ## The first absolute row the six-key ring addresses right now: the page being shown.
 func _page_first_row() -> int:
 	if frame_id == FRAME_DEALS and _deals_page != null and is_instance_valid(_deals_page):
-		return _deals_page.page_first_row()
+		return _deals_page.first_row_of_page()
 	return _item_page * MAX_VISIBLE_ITEMS
 
 
@@ -1485,7 +1485,7 @@ func _build_deals_body() -> void:
 		page.select_row(_selected_index)
 		_syncing_page = false
 	_body_box.add_child(page)
-	for slot in range(page.page_row_count()):
+	for slot in range(page.rows_on_page()):
 		var line_node = page.visible_line(slot)
 		if line_node != null and slot < ITEM_KEYS.size():
 			ObjectiveTargets.register(ObjectiveTargets.row_id(ITEM_KEYS[slot]), line_node)
@@ -3085,7 +3085,7 @@ func _step_item_page(step: int) -> void:
 		# The page decides its own slices (a section never straddles a line budget).
 		_disarm_abandon(true)
 		_deals_page.step_page(step)
-		_selected_index = clampi(_deals_page.page_first_row(), 0, maxi(0, total - 1))
+		_selected_index = clampi(_deals_page.first_row_of_page(), 0, maxi(0, total - 1))
 		_pin_selection()
 		_render_all()
 		return

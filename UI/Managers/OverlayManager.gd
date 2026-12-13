@@ -576,7 +576,7 @@ func open_event_home(key: String, quest_id: int = -1) -> void:
 			qid = int(parts[1])
 		open_board_on_commitments(qid, view)
 		return
-	# X's tabs share C's grammar (SurfaceRooms): XT Self, XY Arc, XU Charge,
+	# X's tabs share C's grammar (SurfaceRooms): XT Self, XY Arc,
 	# XI Guide, XO Story.
 	var x_tab := _x_tab_for(ku)
 	if x_tab != "":
@@ -611,8 +611,6 @@ func open_event_home(key: String, quest_id: int = -1) -> void:
 static func _x_tab_for(ku: String) -> String:
 	if ku == "ARC" or ku == "XY":
 		return "arc"
-	if ku == "CHARGE" or ku == "XU":
-		return "charge"
 	if ku == "GUIDE" or ku == "XI":
 		return "guide"
 	if ku == "STORY" or ku == "XO":

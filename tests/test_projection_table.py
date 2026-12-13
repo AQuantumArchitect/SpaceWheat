@@ -67,8 +67,9 @@ def test_the_menus_surface_exists_and_is_checked(capsys):
     menus = load_surfaces()["menus"]
     assert menus["gate"] in record_fields()
     assert isinstance(menus["marks"], list)
-    # The Deals page registers its marks here: operator, forecast, moved arrow, owed counts, light.
+    # The Arc page and the Self standings register their marks, and so does the Deals page.
     names = {m["name"] for m in menus["marks"]}
+    assert {"arc scope", "step position", "charge light", "standing count", "dark reading"} <= names
     assert {"operator", "forecast tilde", "moved arrow", "owed counts", "wallet light"} <= names
     assert menus["file"] == "UI/Widgets/GlyphPage.gd"
 
