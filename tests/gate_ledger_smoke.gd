@@ -5,7 +5,7 @@ extends "res://tests/smoke_test_base.gd"
 ##   never be evicted by later play (the old 64-row ring forgot a reap done
 ##   ~64 keypresses before its quest existed),
 ## - an explicit success:false action never records (a broke player mashing
-##   Shift+F got "Need 🍼×1" refusals while silently completing the step),
+##   Shift+F got "Need 1🍼" refusals while silently completing the step),
 ## - the counters serialize/restore (the ring was never saved — a load wiped
 ##   the reap the quest was about to credit),
 ## - gate_order still reads the ORDERED ring (counts can't spell braid words).

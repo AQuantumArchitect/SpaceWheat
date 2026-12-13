@@ -46,6 +46,7 @@ static func from_market_contract(contract, biome) -> Dictionary:
 	var planned := QuestRewards.plan_resource_rewards(raw, faction_dict)
 	if not planned.is_empty():
 		raw["reward_resources"] = planned
+		raw["pay"] = planned
 		# Reputation pays: bake the ROLL-TIME trust bonus onto the offer so the
 		# board can show the number this roll actually used (preview == claim —
 		# trust earned after accepting never retro-boosts a rolled contract).
@@ -53,6 +54,9 @@ static func from_market_contract(contract, biome) -> Dictionary:
 		if rep > 0.0:
 			raw["standing_reward_bonus"] = rep
 	var quest := Quest.normalize(raw, Quest.SOURCE_MARKET)
+	# One shape: |pay⟩⟨ask|. The pay is the plan just rolled (or the placeholder), the
+	# ask is the live ask; a delivered piece Born-samples its axis.
+	Deal.stamp(quest, true, Deal.ask_of(quest), Deal.pay_of(quest))
 	QuestVoice.apply(quest)  # faction-voiced body/full_text (replaces the bland projection line)
 	return quest
 
@@ -82,8 +86,7 @@ static func supply_offer(trade: Dictionary) -> Dictionary:
 	var give := CampaignRuntime.trade_give(trade)
 	if emoji == "" or biome_name == "" or get_n <= 0 or give.is_empty():
 		return {}
-	# The board's single-ask row grammar reads resource × quantity; a
-	# multi-give trade keeps the full ask in `give` (completion removes all).
+	# `resource` and `quantity` mirror the first piece (Deal.mirror); the whole ask is `ask`.
 	var ask: String = str(give.keys()[0])
 	var first := CampaignRuntime.trade_in(emoji, biome_name)
 	var give_key := "" if CampaignRuntime.trade_give(first) == give else ask
@@ -96,13 +99,15 @@ static func supply_offer(trade: Dictionary) -> Dictionary:
 		"biome_name": biome_name,
 		"resource": ask,
 		"quantity": int(give[ask]),
-		"give": give,
 		"time_limit": -1.0,   # a trade never expires
 		"supply_trade": true,
 		"supply_emoji": emoji,
 		"reward_resources": {emoji: get_n},
 		"offered_at": Time.get_ticks_msec(),
 	})
+	# The many-ask case of the one deal shape: the whole `give` is the ask (one piece
+	# per emoji), the table's get is the pay, and a piece settles at its table price.
+	Deal.stamp(q, false, give, {emoji: get_n})
 	QuestVoice.apply(q)
 	var deal := CampaignRuntime.trade_words(trade)
 	q["body"] = "%s · trade %s" % [str(q.get("body", "")), deal]

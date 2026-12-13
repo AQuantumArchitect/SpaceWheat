@@ -131,7 +131,7 @@ func _run() -> void:
 			d["glyph"].get_combined_minimum_size().y], "free_h": d["container"].custom_minimum_size.y})
 	var wg = panel.resource_displays.values()[0]["glyph"]
 	var wf = wg.get_theme_default_font()
-	print("VERB_CHIP_FONT ", JSON.stringify({"h14": wf.get_height(14), "h8": wf.get_height(8), "dfs": wg.get_theme_default_font_size(), "px": wg.font_px(), "band": wg._band, "row": wg._row_h}))
+	print("VERB_CHIP_FONT ", JSON.stringify({"h14": wf.get_height(14), "h8": wf.get_height(8), "dfs": wg.get_theme_default_font_size(), "px": wg.font_px(), "row": wg._row_h}))
 	print("VERB_CHIP_WALLET ", JSON.stringify({"entries": wallet, "snapshot": panel.get_snapshot()["resources"],
 		"band": panel._band_height()}))
 	# Geometry at 1280x720: what the row actually has, and what its neighbours occupy.

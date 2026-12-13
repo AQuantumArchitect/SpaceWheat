@@ -1,5 +1,7 @@
 # Contracts in legs, and the market in glyphs
 
+> **Update, 11 Dec 2026.** The "legs" model below is replaced by one operator shape, built in the Deals PR: a deal is `|pay⟩⟨ask|` (at most three emoji a side), each ask emoji is a *piece* delivered on its own (R lands the next piece the wallet covers), the pay lands with the last piece, and every undelivered piece holds one hand (`QuestManager.HANDS_MAX`). Today's contract is the 1-by-1 case and today's supply trade the many-by-1 case; the lattice still proposes only one-ask deals. The page is Deals on the C board (`UI/Overlays/QuestBoard.gd`, drawn by `GlyphPage`). Read what follows as the history of the idea.
+
 **Date:** 2026-12-10. **Status:** planned work, nothing built. Section 1 describes `main` today; sections 2 to 8 are proposals. The owner approved the plan this comes from.
 
 The owner's words:
@@ -51,7 +53,7 @@ Two details matter. The wallet delivery is `resource × quantity`; `cost_emoji` 
 Market row (`_make_offer_row`), one line plus a provenance line:
 
 ```
-[G] Hearth Keepers   🌾 × 3 ▲   → pays 🍞×4 ⭐+6%   ▮▮▮▯▯
+[G] Hearth Keepers   3🌾 ▲   → pays 4🍞 ⭐+6%   ▮▮▮▯▯
     from Village ⊗ HearthKeepers · τ=0.12  ·  🔒 held 42s · now 4▲
 ```
 
@@ -239,8 +241,8 @@ In Commitments the numbers are measured (the ask was frozen at accept). A leg th
 
 | Today | Now |
 |---|---|
-| `🌾 × 3 ▲` text | the ask tile, with `~` and the arrow |
-| `→ pays 🍞×4 ⭐+6%` text | the pay tiles. The `⭐+n%` stays as one trailing mark on the row, because the reputation loop was made legible on purpose. |
+| `3🌾 ▲` text | the ask tile, with `~` and the arrow |
+| `→ pays 4🍞 ⭐+6%` text | the pay tiles. The `⭐+n%` stays as one trailing mark on the row, because the reputation loop was made legible on purpose. |
 | faction label column on every row | the scope line above its rows (it appears once per issuer) |
 | comfort bar `▮▮▮▯▯` and its tooltip (share, depth, comfort) | dropped from the face. `MarketView` still computes them for sorting, and the numbers move to E. |
 | `from X ⊗ Y · τ=0.12` provenance line | to E |

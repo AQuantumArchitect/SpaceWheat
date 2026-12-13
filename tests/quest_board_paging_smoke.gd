@@ -3,10 +3,11 @@ extends "res://tests/smoke_test_base.gd"
 ## QuestBoard item paging — the six GHJKL; keys must be able to reach EVERY row
 ## of a longer list, not just the first six.
 ##
-## Regression guard for the 2026-08-10 fix: Manifold / Market / History each
-## rendered exactly MAX_VISIBLE_ITEMS rows and then printed "… N more not shown".
-## 2026-09-09: Market is a stall board — held pin the ring, offers fill the
-## free hands (HANDS_MAX = 6). Offers no longer page independently.
+## Regression guard for the 2026-08-10 fix: the lists rendered exactly MAX_VISIBLE_ITEMS
+## rows and then printed "... N more not shown".
+## 2026-12-11 (Deals): the Market stall ring and the Commitments tab are ONE page of glyph
+## lines (GlyphPage), six lines to a page, a page being one issuer's slice. Held deals and
+## offers page together; the six keys address the page being shown.
 
 
 class StubQuestManager:
@@ -59,9 +60,9 @@ func _visible_row_names(board) -> Array:
 
 
 func _quantities_on_page(board) -> Array:
-	# Quantities on the live stall board (held + free-hand offers).
-	var rows: Array = board._market_rows()
-	var start: int = board._item_page * board.MAX_VISIBLE_ITEMS
+	# Quantities on the page being shown.
+	var rows: Array = board._deal_rows()
+	var start: int = board._page_first_row()
 	var out: Array = []
 	for i in range(board.MAX_VISIBLE_ITEMS):
 		if start + i < rows.size():
@@ -79,113 +80,97 @@ func _run() -> void:
 	board.activate()
 	await process_frame
 
-	board.set_frame(QuestBoard.FRAME_MARKET)
+	board.set_frame(QuestBoard.FRAME_DEALS)
 	board._market_sort_mode = MarketView.SortMode.MAGNITUDE
 	board._offer_pool = _make_offers(15)
 	board._render_all()
 	await process_frame
+	var page = board._deals_page
 
-	# --- stall cap: 15 offers and empty hands fill exactly 6 stalls --------
-	_check(board._current_row_count() == 6, "empty hands show 6 offer stalls, not the 15-deep pool",
+	# --- 15 offers are 15 lines over three pages of six, six, three --------
+	_check(board._current_row_count() == 15, "all 15 offers are lines on the page",
 		"got %d" % board._current_row_count())
-	_check(board._item_page_count(6) == 1, "six stalls fit on one page",
-		"got %d" % board._item_page_count(6))
-	_check(board._item_page == 0, "opens on page 0")
-
+	_check(page.page_count() == 3, "fifteen lines page six at a time",
+		"got %d" % page.page_count())
+	_check(board._page_first_row() == 0, "opens on the first page")
 	var page0 := _quantities_on_page(board)
-	_check(page0 == [15, 14, 13, 12, 11, 10], "stalls pin the top 6 by magnitude",
+	_check(page0 == [15, 14, 13, 12, 11, 10], "page 0 holds the top 6 by magnitude",
 		"got %s" % str(page0))
-	_check(_visible_row_names(board).size() == 6, "page 0 puts 6 rows in the tree",
-		"got %d" % _visible_row_names(board).size())
+	_check(_visible_row_names(board).size() == 0, "no per-row board nodes remain (the page draws its own lines)")
 
-	# --- D does not invent a second page of offers ------------------------
+	# --- D steps the page; the cursor is dragged onto it -------------------
 	board._on_navigate(Vector2i(1, 0))
 	await process_frame
-	_check(board._item_page == 0, "offers past the stall cap stay off the board",
-		"got %d" % board._item_page)
+	_check(board._page_first_row() == 6, "D turns to the second page",
+		"got %d" % board._page_first_row())
+	_check(board._selected_index == 6, "the cursor follows onto the new page",
+		"got %d" % board._selected_index)
+	board._on_navigate(Vector2i(-1, 0))
+	await process_frame
 
 	# --- G-; select ABSOLUTE rows on the current page ----------------------
 	board._select(1)
 	await process_frame
-	_check(board._selected_index == 1, "G-; selects an absolute stall",
+	_check(board._selected_index == 1, "G-; selects an absolute row",
 		"got %d" % board._selected_index)
 	var sel: Dictionary = board._get_selected_offer()
-	_check(int(sel.get("quantity", -1)) == 14, "the selected offer is stall 2",
+	_check(int(sel.get("quantity", -1)) == 14, "the selected offer is row 2",
 		"got %s" % str(sel.get("quantity", -1)))
 
-	# --- selecting off-page drags the page to the cursor ------------------
-	board._select(0)
-	await process_frame
-	_check(board._item_page == 0, "selecting row 0 stays on page 0",
-		"got %d" % board._item_page)
-
 	# --- a list that shrinks under the cursor must not strand the page ----
-	board._item_page = 2
-	board._selected_index = 14
+	board._select(14)
 	board._offer_pool = _make_offers(4)
 	board._render_all()
 	await process_frame
-	_check(board._item_page == 0, "a shrunk list clamps the page back into range",
-		"got %d" % board._item_page)
+	_check(board._page_first_row() == 0, "a shrunk list clamps the page back into range",
+		"got %d" % board._page_first_row())
 	_check(board._selected_index <= 3, "a shrunk list clamps the cursor too",
 		"got %d" % board._selected_index)
-	_check(_visible_row_names(board).size() == 4, "4 offers render 4 real rows",
-		"got %d" % _visible_row_names(board).size())
 
-	# --- the snapshot reports stalls, not the hidden pool ------------------
+	# --- the snapshot reports the page's rows ------------------------------
 	board._offer_pool = _make_offers(15)
 	board._render_all()
 	await process_frame
 	var snap: Dictionary = board.get_snapshot()
-	_check(int(snap.get("total_pages", -1)) == 1, "snapshot reports 1 stall page",
-		"got %s" % str(snap.get("total_pages")))
-	_check(int(snap.get("row_count", -1)) == 6, "snapshot reports 6 stalls",
+	_check(int(snap.get("row_count", -1)) == 15, "snapshot reports 15 rows",
 		"got %s" % str(snap.get("row_count")))
-	_check(snap.get("slots", []).size() == 6, "snapshot exposes the six stalls",
+	_check(snap.get("slots", []).size() == 15, "snapshot exposes every row",
 		"got %d" % snap.get("slots", []).size())
 
 	# --- switching tabs resets the cursor ---------------------------------
 	board._item_page = 2
-	board.set_frame(QuestBoard.FRAME_COMMITMENTS)
+	board.set_frame(QuestBoard.FRAME_MANIFOLD)
 	await process_frame
 	_check(board._item_page == 0, "changing tab resets to page 0", "got %d" % board._item_page)
 
 	# --- show_commitments_focused: the HUD door lands selected + DISARMED ----
-	# ContractChip's ready-glow route is navigation ONLY: the door must land on
-	# Commitments, select the quest's own row, drag the page to it, and leave
-	# the second-click confirm DISARMED — _select() arms it, and an armed
-	# arrival would turn the player's first click into a claim.
+	# ContractChip's ready-glow route is navigation ONLY: the door must land on Deals,
+	# select the quest's own row, drag the page to it, and leave nothing armed, so an arrival never turns the player's first click into a claim.
 	var stub_qm := StubQuestManager.new()
 	stub_qm.rows = _make_commitments(8)
 	root.add_child(stub_qm)
 	board.quest_manager = stub_qm
-	board.set_frame(QuestBoard.FRAME_MARKET)
+	board._offer_pool = []
+	board.set_frame(QuestBoard.FRAME_DEALS)
 	await process_frame
-	board.show_commitments_focused(2006)   # 7th row → past the 6-key ring
+	board.show_commitments_focused(2006)   # 7th held deal: on the second page
 	await process_frame
-	_check(board.frame_id == QuestBoard.FRAME_COMMITMENTS,
-		"door lands on Commitments (U) — the fill tab", "got %s" % board.frame_id)
-	_check(board._selected_index == 6, "door selects the quest's own row (abs idx 6)",
-		"got %d" % board._selected_index)
-	_check(board._item_page == 1, "door drags the page to the selected row",
-		"got %d" % board._item_page)
-	_check(board._row_confirm_armed == false,
-		"door leaves the second-click confirm DISARMED", "armed")
-	_check(board._commitments_view == "active", "door defaults to live Commitments",
-		"got %s" % board._commitments_view)
+	_check(board.frame_id == QuestBoard.FRAME_DEALS, "door lands on the Deals page", "got %s" % board.frame_id)
+	var picked: Dictionary = board._selected_held_quest()
+	_check(int(picked.get("id", -1)) == 2006, "door selects the quest's own row",
+		"got %d" % int(picked.get("id", -1)))
+	_check(board._page_first_row() == 6, "door drags the page to the selected row",
+		"got %d" % board._page_first_row())
+	_check(board._abandon_arm_qid < 0, "door leaves any abandon DISARMED", "armed")
+	_check(board._deals_view == "open", "door defaults to the open deals", "got %s" % board._deals_view)
 	board.show_commitments_focused(-1, "history")
 	await process_frame
-	_check(board._commitments_view == "history", "door honors the view param",
-		"got %s" % board._commitments_view)
-	_check(board.frame_id == QuestBoard.FRAME_COMMITMENTS,
-		"history door lands on History [U]", "got %s" % board.frame_id)
+	_check(board._deals_view == "history", "door honors the view param", "got %s" % board._deals_view)
+	_check(board.frame_id == QuestBoard.FRAME_DEALS, "history door lands on the Deals page", "got %s" % board.frame_id)
 	board.show_commitments_focused(-1, "nonsense")
 	await process_frame
-	_check(board._commitments_view == "active", "an unknown view falls back to live Commitments",
-		"got %s" % board._commitments_view)
-	_check(board.frame_id == QuestBoard.FRAME_COMMITMENTS,
-		"unknown view still lands on Commitments (U)", "got %s" % board.frame_id)
+	_check(board._deals_view == "open", "an unknown view falls back to the open deals", "got %s" % board._deals_view)
 
 	board.queue_free()
 	stub_qm.queue_free()
-	_finish("QuestBoard paging")
+	_finish()

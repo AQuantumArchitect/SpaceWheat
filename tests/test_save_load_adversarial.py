@@ -11,14 +11,14 @@ Messy conditions this file is allowed to name:
 - nested junk inside saves/
 - garbled emoji save_slot_0_??_*.tres at user:// root
 - Title F / Continue with empty slots
-- Z New vs title mash (wipe vs keep)
+- Z New and title F preserve Keep slots
 - ResourceLoader cache of the packed scenario
 """
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -121,25 +121,12 @@ def test_continue_never_scans_backup_folders() -> None:
 
 
 def test_packed_new_game_is_act0_until_tutorial_seen() -> None:
-    """Playtest 2026-10-14: empty saves/ + title F still milled [0] Druid.
-    Packed demos_normal is the default world (Village+Forest, 🌱=3), not a
-    Keep slot. Empty flags used to mean 'Act 0 over' (SENTINEL fail-open)
-    until Welcome dismissed. That stuffed plant mill onto a locked hat."""
-    prog = _read("UI/Core/UIProgression.gd")
-    step = prog.split("static func current_tutorial_step")[1].split("static func _act0_live")[0]
-    assert 'not _flags().has("tutorial_seen")' in step
-    assert "return 0" in step
-    assert step.find('not _flags().has("tutorial_seen")') < step.rfind("return 0")
-    obj = prog.split("static func objective_text(")[1].split("static func objective_target_key")[0]
-    assert "Packed New Game: unsigned mill_wakes is STORY" in obj
-    packed = obj.split("Packed New Game: unsigned mill_wakes is STORY")[1]
-    assert "if _act0_live():" in packed
-    assert "_core_loop_walk_line()" in packed
-    assert packed.find("if _act0_live():") < packed.find("return _discover_walk_line()")
-    log_boot = _read("scenes/AppRoot.gd")
-    assert "request_fresh_restart(false, SaveStore.DEFAULT_SCENARIO_ID)" in log_boot
-    start = _read("Core/GameState/SessionLifecycle.gd").split("func start_session")[1].split("\nfunc ")[0]
-    assert "find_best_save_slot" not in start
+    assert '"tutorial_seen"' not in _read("Scenarios/demos_normal.tres")
+    manager = _read("Core/Quests/QuestManager.gd")
+    onboard = manager.split("func maybe_start_tutorial")[1].split("\nfunc ")[0]
+    assert 'if farm.story_flags_fired.has("tutorial_seen"):\n\t\treturn' in onboard
+    assert 'farm.story_flags_fired["tutorial_seen"] = ' in onboard
+    assert "offer_tutorial_quest(_tutorial_steps[0])" in onboard
 
 
 def test_fresh_boot_does_not_pick_a_keep_slot() -> None:
@@ -152,38 +139,44 @@ def test_fresh_boot_does_not_pick_a_keep_slot() -> None:
     assert "load_game_state" not in else_arm
 
 
-def test_z_new_wipes_title_f_does_not() -> None:
+def test_z_new_and_title_f_preserve_keep_slots() -> None:
     menu = _read("UI/Overlays/EscapeMenu.gd")
-    start = menu.split("func _start_new_scenario")[1].split("func ")[0]
-    assert "request_fresh_restart(true" in start
+    start = menu.split("func _do_start_new_scenario")[1].split("\nfunc ")[0]
+    assert "request_fresh_restart(false, scenario_id)" in start
     title = _read("scenes/AppRoot.gd")
-    assert "request_fresh_restart(false, SaveStore.DEFAULT_SCENARIO_ID)" in title
+    fresh_demo = title.split("func _start_fresh_demo")[1].split("\nfunc ")[0]
+    assert "request_fresh_restart(false, SaveStore.DEFAULT_SCENARIO_ID)" in fresh_demo
     life = _read("Core/GameState/SessionLifecycle.gd")
     fresh = life.split("func request_fresh_restart")[1].split("\nfunc ")[0]
-    assert "SaveStore.wipe_play_state" in fresh
-    assert "restart_into(-1)" in fresh
+    wipe = fresh.split("if reset_progress:")[1].split("\n\n")[0]
+    assert "\n\t\tvar n: int = SaveStore.wipe_play_state()" in wipe
+    assert "await restart_into(-1)" in fresh
 
 
 def test_welcome_ghost_pop_does_not_onboard() -> None:
-    """Packed Demos + empty saves still looked stuck because welcome opened
-    then died next frame. Deferred close_all from session reset raced the
-    splash; deactivate then fired tutorial_seen."""
     om = _read("UI/Managers/OverlayManager.gd")
-    assert "_close_all_gen" in om
-    close_all = om.split("func close_all_overlays")[1].split("func _close_all_overlays_now")[0]
-    assert "_close_all_gen += 1" in close_all
-    now = om.split("func _close_all_overlays_now")[1].split("func reset")[0]
-    assert "gen != _close_all_gen" in now
-    open_fn = om.split("func open_overlay(_name: String)")[1].split("func _announce_contract_scope")[0]
-    assert "_close_all_gen += 1" in open_fn
+    close_all = om.split("func close_all_overlays")[1].split("\nfunc ")[0]
+    assert "overlay_stack.pop_overlay(overlay)" in close_all
+    assert "call_deferred" not in close_all
+    assert "await " not in close_all
+
     stack = _read("UI/Managers/OverlayStackManager.gd")
-    route = stack.split("func route_input")[1].split("func handle_escape")[0]
-    assert 'overlay_name")) == "welcome"' in route or 'overlay_name") == "welcome"' in route
+    route = stack.split("func route_input")[1].split("\nfunc ")[0]
+    assert "var top = get_top()" in route
+    assert "return top.handle_input(event)" in route
+
     root = _read("scenes/GameRoot.gd")
-    welcome = root.split("func _maybe_show_welcome")[1].split("func _show_boot_recap")[0]
-    assert "await tree.process_frame" in welcome
-    start = root.split("func start(request")[1].split("func _maybe_show_welcome")[0]
-    assert "await _maybe_show_welcome" in start
+    start = root.split("func start(request")[1].split("\nfunc ")[0]
+    assert "await boot_mgr.boot_runtime(" in start
+    assert "_maybe_show_welcome(farm, player_shell)" in start
+    assert start.index("await boot_mgr.boot_runtime(") < start.index("_maybe_show_welcome(")
+    welcome = root.split("func _maybe_show_welcome")[1].split("\nfunc ")[0]
+    assert 'if farm.story_flags_fired.has("tutorial_seen"):' in welcome
+    assert 'om.open_overlay("welcome")' in welcome
+
+    overlay = _read("UI/Overlays/WelcomeOverlay.gd")
+    deactivate = overlay.split("func _on_deactivated")[1].split("\nfunc ")[0]
+    assert "qm.maybe_start_tutorial(" in deactivate
 
 
 def test_scenario_load_ignores_resource_cache() -> None:
@@ -193,3 +186,28 @@ def test_scenario_load_ignores_resource_cache() -> None:
     assert "duplicate(true)" in load_sc
     load_state = store.split("static func load_state(slot: int)")[1].split("static func ")[0]
     assert "CACHE_MODE_IGNORE" in load_state
+
+
+def test_save_floor_smoke(tmp_path: Path) -> None:
+    godot = shutil.which("godot")
+    if godot is None:
+        pytest.skip("godot not available on PATH")
+    env = {
+        **os.environ,
+        "APPDATA": str(tmp_path),
+        "XDG_DATA_HOME": str(tmp_path),
+        "XDG_CONFIG_HOME": str(tmp_path),
+    }
+    result = subprocess.run(
+        [godot, "--headless", "--audio-driver", "Dummy", "--script", "tests/save_floor_smoke.gd"],
+        cwd=ROOT,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stdout
+    assert "SCRIPT ERROR" not in result.stdout and "Parse Error" not in result.stdout, result.stdout
+    assert "second scenario has pristine quest state" in result.stdout, result.stdout

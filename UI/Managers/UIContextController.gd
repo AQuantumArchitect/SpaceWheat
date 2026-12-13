@@ -59,6 +59,10 @@ func _process(delta: float) -> void:
 	_heartbeat_accum += delta
 	if multi_changed or _heartbeat_accum >= HEARTBEAT_S:
 		_heartbeat_accum = 0.0
+		# The 3D field glows its checked dials while multi-select is live. This is the one
+		# place that asks (stuck-Shift guard above); the field never reads Input itself.
+		# The heartbeat re-pushes so a field mounted after the change still hears it.
+		get_tree().call_group("quantum_field_3d", "set_multi_live", _multi_live)
 		refresh()
 
 

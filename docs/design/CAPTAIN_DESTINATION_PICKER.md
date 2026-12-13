@@ -34,173 +34,173 @@ The following calculations cover all 163 exportable records in the canonical dat
 
 | Biome | Capped hops | Unfamiliar atoms | Quantity calculation | Example payment |
 |---|---:|---:|---|---:|
-| AbandonedQuarter | 2 | 4/4 | 1 + 4 + 5 | 🏚×10 |
-| AntimatterFoundry | 2 | 6/6 | 1 + 4 + 5 | ⚫×10 |
-| Apiary | 1 | 3/4 | 1 + 1 + 4 | 🐝×6 |
-| Archives | 2 | 6/6 | 1 + 4 + 5 | 📒×10 |
-| Archivists | 5 | 4/4 | 1 + 25 + 5 | 📕×31 |
-| AshPatch | 1 | 3/4 | 1 + 1 + 4 | 🔥×6 |
-| Battlefield | 1 | 5/6 | 1 + 1 + 5 | ⚔×7 |
-| BindingCircle | 2 | 4/4 | 1 + 4 + 5 | 🪢×10 |
-| BioticFlux | 1 | 1/6 | 1 + 1 + 1 | ☀×3 |
-| Black Horizon | 2 | 5/5 | 1 + 4 + 5 | 🕳×10 |
-| BloodLedger | 1 | 5/8 | 1 + 1 + 4 | 👥×6 |
-| Bone Merchants | 1 | 3/4 | 1 + 1 + 4 | 🦴×6 |
-| BrittleDawn | 5 | 2/2 | 1 + 25 + 5 | 🌕×31 |
-| BroadcastTower | 2 | 6/6 | 1 + 4 + 5 | 📡×10 |
-| Brotherhood of Ash | 2 | 4/4 | 1 + 4 + 5 | ⚔×10 |
-| BureaucraticAbyss | 1 | 9/11 | 1 + 1 + 5 | 📜×7 |
-| Carrion Throne | 1 | 4/5 | 1 + 1 + 4 | 🦅×6 |
-| Cartographers | 2 | 4/4 | 1 + 4 + 5 | 🧭×10 |
-| Cartographers of the Impossible | 2 | 4/4 | 1 + 4 + 5 | 🗺×10 |
-| Celestial Archons | 1 | 0/2 | 1 + 1 + 0 | ☀×2 |
-| Children of the Ember | 2 | 2/2 | 1 + 4 + 5 | ✊×10 |
-| Chop Docs | 1 | 3/4 | 1 + 1 + 4 | 💉×6 |
-| Chorus of Oblivion | 3 | 2/2 | 1 + 9 + 5 | 🎶×15 |
-| Chronicle Keepers | 2 | 2/2 | 1 + 4 + 5 | 🕰×10 |
-| Clan of the Hidden Root | 1 | 3/4 | 1 + 1 + 4 | 🌱×6 |
-| Clinic | 2 | 6/6 | 1 + 4 + 5 | 💉×10 |
-| ColdLab | 1 | 2/4 | 1 + 1 + 3 | ❄×5 |
-| Cult of the Drowned Star | 2 | 4/4 | 1 + 4 + 5 | ⭐×10 |
-| CyberDebtMegacity | 1 | 8/12 | 1 + 1 + 4 | ⛓×6 |
-| CycleKeepers | 5 | 3/3 | 1 + 25 + 5 | 🦋×31 |
-| Debt Wardens | 1 | 2/3 | 1 + 1 + 4 | 💸×6 |
-| DemolitionSite | 1 | 3/4 | 1 + 1 + 4 | 🧨×6 |
-| EchoingChasm | 2 | 10/10 | 1 + 4 + 5 | 🎶×10 |
-| EnforcementPost | 2 | 4/4 | 1 + 4 + 5 | 🚔×10 |
-| Engram Freighters | 2 | 2/2 | 1 + 4 + 5 | 📡×10 |
-| EukaryoticEucharist | 1 | 11/14 | 1 + 1 + 4 | 🌿×6 |
-| Fencebreakers | 1 | 1/2 | 1 + 1 + 3 | 🪓×5 |
-| Flesh Architects | 2 | 4/4 | 1 + 4 + 5 | 🫀×10 |
-| Forgewright Union | 1 | 4/6 | 1 + 1 + 4 | ⚙×6 |
-| ForgottenCastle | 1 | 3/4 | 1 + 1 + 4 | 🏰×6 |
-| FreshwaterSpring | 1 | 4/6 | 1 + 1 + 4 | 🧊×6 |
-| FungalNetworks | 1 | 5/10 | 1 + 1 + 3 | 🦗×5 |
-| Gearwright Circle | 1 | 5/6 | 1 + 1 + 5 | ⚙×7 |
-| GildedRot | 1 | 9/10 | 1 + 1 + 5 | 👑×7 |
-| Granary Guilds | 1 | 0/2 | 1 + 1 + 0 | 🧺×2 |
-| Harbor | 2 | 8/8 | 1 + 4 + 5 | 🛶×10 |
-| Hearth Keepers | 1 | 0/2 | 1 + 1 + 0 | 🔥×2 |
-| Hearth Witches | 2 | 4/4 | 1 + 4 + 5 | 🫖×10 |
-| HearthKeepers | 1 | 3/8 | 1 + 1 + 2 | 🔥×4 |
-| Helix Conservatory | 2 | 4/4 | 1 + 4 + 5 | 🧬×10 |
-| HorizonFracture | 2 | 10/10 | 1 + 4 + 5 | 🕳×10 |
-| House of Thorns | 2 | 2/2 | 1 + 4 + 5 | 🍷×10 |
-| Ink Wardens | 2 | 2/2 | 1 + 4 + 5 | 📜×10 |
-| Iron Confessors | 2 | 2/2 | 1 + 4 + 5 | 🧘×10 |
-| Iron Shepherds | 2 | 4/4 | 1 + 4 + 5 | ⚔×10 |
-| Irrigation Jury | 1 | 3/4 | 1 + 1 + 4 | 💧×6 |
-| IrrigationJury | 1 | 5/6 | 1 + 1 + 5 | ⚖×7 |
-| Keepers of Silence | 2 | 4/4 | 1 + 4 + 5 | 🔇×10 |
-| Kilowatt Collective | 1 | 3/4 | 1 + 1 + 4 | ⚡×6 |
-| Knot-Shriners | 2 | 2/2 | 1 + 4 + 5 | 🪢×10 |
-| Lamplighters | 4 | 4/4 | 1 + 16 + 5 | 🌉×22 |
-| Lantern Cant | 2 | 3/3 | 1 + 4 + 5 | 🏮×10 |
-| Lanternfall | 3 | 6/6 | 1 + 9 + 5 | 🌉×15 |
-| LaserGlint | 2 | 4/4 | 1 + 4 + 5 | 💥×10 |
-| Laughing Court | 2 | 2/2 | 1 + 4 + 5 | 🎭×10 |
-| Ledger Bailiffs | 1 | 3/4 | 1 + 1 + 4 | 💰×6 |
-| Locusts | 2 | 2/2 | 1 + 4 + 5 | 🦗×10 |
-| Loom Priests | 3 | 2/2 | 1 + 9 + 5 | 🪢×15 |
-| MagneticAnomaly | 2 | 4/4 | 1 + 4 + 5 | 🧲×10 |
-| Market Spirits | 2 | 2/2 | 1 + 4 + 5 | 🐂×10 |
-| MarketDistrict | 1 | 7/8 | 1 + 1 + 5 | 💰×7 |
-| Measure Scribes | 3 | 2/2 | 1 + 9 + 5 | 📘×15 |
-| MeditationGarden | 2 | 4/4 | 1 + 4 + 5 | 🧘×10 |
-| Memory Merchants | 3 | 2/2 | 1 + 9 + 5 | 📼×15 |
-| Memory Weavers | 2 | 2/2 | 1 + 4 + 5 | 🫥×10 |
-| Millwright's Union | 1 | 0/2 | 1 + 1 + 0 | 👥×2 |
-| MirrorChamber | 2 | 4/4 | 1 + 4 + 5 | 🪞×10 |
-| MnemonicHive | 5 | 4/4 | 1 + 25 + 5 | 📕×31 |
-| Monolith Masons | 2 | 4/4 | 1 + 4 + 5 | 🧱×10 |
-| Mossline Brokers | 1 | 3/4 | 1 + 1 + 4 | 🌿×6 |
-| MothGarden | 5 | 4/4 | 1 + 25 + 5 | 🦋×31 |
-| Mycelial Web | 1 | 0/3 | 1 + 1 + 0 | 🍂×2 |
-| Nexus Wardens | 2 | 4/4 | 1 + 4 + 5 | 🚪×10 |
-| NullingChamber | 2 | 4/4 | 1 + 4 + 5 | 🗺×10 |
-| Obsidian Will | 2 | 4/4 | 1 + 4 + 5 | ⛓×10 |
-| OccultSanctum | 2 | 4/4 | 1 + 4 + 5 | 🧿×10 |
-| OrbitalStrike | 2 | 4/4 | 1 + 4 + 5 | 🛸×10 |
-| Order of the Crimson Scale | 2 | 4/4 | 1 + 4 + 5 | ⚔×10 |
-| Pack Lords | 1 | 0/4 | 1 + 1 + 0 | 🐺×2 |
-| PastoralCommons | 1 | 6/8 | 1 + 1 + 4 | 🐑×6 |
-| Phase Keepers | 5 | 2/2 | 1 + 25 + 5 | 🌕×31 |
-| Plague Vectors | 1 | 2/4 | 1 + 1 + 3 | 🦠×5 |
-| Pollinator Guild | 1 | 1/2 | 1 + 1 + 3 | 🌿×5 |
-| PowerStation | 1 | 3/4 | 1 + 1 + 4 | 🔌×6 |
-| Prismatic Cascade | 3 | 2/2 | 1 + 9 + 5 | 🌟×15 |
-| Quarantine Sealwrights | 3 | 2/2 | 1 + 9 + 5 | 🩺×15 |
-| Quay Rooks | 2 | 2/2 | 1 + 4 + 5 | ⚓×10 |
-| QuayRooks | 1 | 5/6 | 1 + 1 + 5 | 🚢×7 |
-| Reality Midwives | 2 | 4/4 | 1 + 4 + 5 | 🍼×10 |
-| Relay Lattice | 2 | 4/4 | 1 + 4 + 5 | 📡×10 |
-| Resonance Dancers | 2 | 2/2 | 1 + 4 + 5 | 💃×10 |
-| ResonanceHall | 2 | 6/6 | 1 + 4 + 5 | 💃×10 |
-| RevolutionSquare | 1 | 5/6 | 1 + 1 + 5 | ✊×7 |
-| Rocketwright Institute | 1 | 3/4 | 1 + 1 + 4 | 🚀×6 |
-| Rose Wardens | 2 | 4/4 | 1 + 4 + 5 | 🌹×10 |
-| Sacred Flame Keepers | 1 | 3/4 | 1 + 1 + 4 | 🕯×6 |
-| Salt Scribes | 3 | 2/2 | 1 + 9 + 5 | 🐚×15 |
-| Salt-Runners | 2 | 4/4 | 1 + 4 + 5 | 🛶×10 |
-| SaltRunners | 2 | 6/6 | 1 + 4 + 5 | 🧂×10 |
-| SatelliteGraveyard | 3 | 4/4 | 1 + 9 + 5 | 🛰×15 |
-| ScrapYard | 2 | 6/6 | 1 + 4 + 5 | ♻×10 |
-| Scythe Provosts | 2 | 2/2 | 1 + 4 + 5 | ⚔×10 |
-| Seamstress Syndicate | 3 | 2/2 | 1 + 9 + 5 | 🧵×15 |
-| Seedvault Curators | 2 | 2/2 | 1 + 4 + 5 | 🧪×10 |
-| ShrineOfAshes | 1 | 3/4 | 1 + 1 + 4 | ⚱×6 |
-| SporeLibrary | 2 | 4/4 | 1 + 4 + 5 | 🪸×10 |
-| Star-Charter Enclave | 2 | 4/4 | 1 + 4 + 5 | 🔭×10 |
-| Starforge Reliquary | 1 | 1/4 | 1 + 1 + 2 | ☀×4 |
-| StarterForest | 0 | 0/12 | 1 + 0 + 0 | ☀×1 |
-| Station Lords | 1 | 3/4 | 1 + 1 + 4 | 🚀×6 |
-| StellarForges | 1 | 5/6 | 1 + 1 + 5 | ⚡×7 |
-| StellarSeed | 2 | 4/4 | 1 + 4 + 5 | 🌠×10 |
-| Swift Herd | 1 | 0/3 | 1 + 1 + 0 | 🦌×2 |
-| Symphony Smiths | 1 | 4/6 | 1 + 1 + 4 | 🎵×6 |
-| Syndicate of Glass | 2 | 4/4 | 1 + 4 + 5 | 🪞×10 |
-| Terrarium Collective | 1 | 3/4 | 1 + 1 + 4 | 🫙×6 |
-| The Gilded Legacy | 2 | 2/2 | 1 + 4 + 5 | 💎×10 |
-| The Indelible Precept | 2 | 4/4 | 1 + 4 + 5 | 📜×10 |
-| The Liminal Osmosis | 2 | 4/4 | 1 + 4 + 5 | 📻×10 |
-| The Liminal Taper | 2 | 2/2 | 1 + 4 + 5 | 🕯×10 |
-| The Opalescent Hegemon | 2 | 4/4 | 1 + 4 + 5 | 🔭×10 |
-| The Scavenged Psithurism | 1 | 2/3 | 1 + 1 + 4 | 🧤×6 |
-| The Sovereign Ukase | 2 | 4/4 | 1 + 4 + 5 | 💊×10 |
-| The Submersed | 2 | 4/4 | 1 + 4 + 5 | 🪸×10 |
-| The Vitreous Scrutiny | 2 | 4/4 | 1 + 4 + 5 | 📐×10 |
-| TheDemos | 1 | 1/2 | 1 + 1 + 3 | 👥×5 |
-| ThePrecession | 2 | 6/6 | 1 + 4 + 5 | ⚫×10 |
-| TidalPools | 2 | 13/13 | 1 + 4 + 5 | 🌊×10 |
-| Timekeepers | 3 | 2/2 | 1 + 9 + 5 | ⌛×15 |
-| Tinker Team | 2 | 4/4 | 1 + 4 + 5 | 🪛×10 |
-| TradingFloor | 2 | 4/4 | 1 + 4 + 5 | 🐂×10 |
-| TrappersCamp | 1 | 3/6 | 1 + 1 + 3 | 🪤×5 |
-| TwofacedTide | 5 | 2/2 | 1 + 25 + 5 | 🌕×31 |
-| Umbra Exchange | 1 | 2/4 | 1 + 1 + 3 | 🗝×5 |
-| Veiled Sisters | 3 | 2/2 | 1 + 9 + 5 | 🪞×15 |
-| Verdant Pulse | 1 | 0/4 | 1 + 1 + 0 | 🌱×2 |
-| Village | 0 | 0/8 | 1 + 0 + 0 | 🔥×1 |
-| Void Emperors | 2 | 4/4 | 1 + 4 + 5 | ⚫×10 |
-| Void Serfs | 1 | 2/4 | 1 + 1 + 3 | 👥×5 |
-| Void Troubadours | 3 | 4/4 | 1 + 9 + 5 | 🎸×15 |
-| Volcanic Foundry | 2 | 2/2 | 1 + 4 + 5 | 🌫×10 |
-| VolcanicFoundry | 1 | 7/8 | 1 + 1 + 5 | 🌋×7 |
-| VolcanicWorlds | 1 | 5/6 | 1 + 1 + 5 | 🔥×7 |
-| Vortex Readers | 2 | 4/4 | 1 + 4 + 5 | 🌀×10 |
-| WeaversCant | 2 | 6/6 | 1 + 4 + 5 | 🧿×10 |
-| WeaversLoft | 3 | 6/6 | 1 + 9 + 5 | 🧵×15 |
-| WheelOfHours | 2 | 4/4 | 1 + 4 + 5 | ⌛×10 |
-| Wildfire | 1 | 0/4 | 1 + 1 + 0 | 🔥×2 |
-| Wildwood | 1 | 0/12 | 1 + 1 + 0 | ☀×2 |
-| Woodlot | 1 | 2/6 | 1 + 1 + 2 | 🌲×4 |
-| Workshop | 2 | 6/6 | 1 + 4 + 5 | 🔧×10 |
-| Yeast Prophets | 1 | 2/4 | 1 + 1 + 3 | 🍞×5 |
-| ZenoLatch | 4 | 2/2 | 1 + 16 + 5 | 🪔×22 |
+| AbandonedQuarter | 2 | 4/4 | 1 + 4 + 5 | 10🏚 |
+| AntimatterFoundry | 2 | 6/6 | 1 + 4 + 5 | 10⚫ |
+| Apiary | 1 | 3/4 | 1 + 1 + 4 | 6🐝 |
+| Archives | 2 | 6/6 | 1 + 4 + 5 | 10📒 |
+| Archivists | 5 | 4/4 | 1 + 25 + 5 | 31📕 |
+| AshPatch | 1 | 3/4 | 1 + 1 + 4 | 6🔥 |
+| Battlefield | 1 | 5/6 | 1 + 1 + 5 | 7⚔ |
+| BindingCircle | 2 | 4/4 | 1 + 4 + 5 | 10🪢 |
+| BioticFlux | 1 | 1/6 | 1 + 1 + 1 | 3☀ |
+| Black Horizon | 2 | 5/5 | 1 + 4 + 5 | 10🕳 |
+| BloodLedger | 1 | 5/8 | 1 + 1 + 4 | 6👥 |
+| Bone Merchants | 1 | 3/4 | 1 + 1 + 4 | 6🦴 |
+| BrittleDawn | 5 | 2/2 | 1 + 25 + 5 | 31🌕 |
+| BroadcastTower | 2 | 6/6 | 1 + 4 + 5 | 10📡 |
+| Brotherhood of Ash | 2 | 4/4 | 1 + 4 + 5 | 10⚔ |
+| BureaucraticAbyss | 1 | 9/11 | 1 + 1 + 5 | 7📜 |
+| Carrion Throne | 1 | 4/5 | 1 + 1 + 4 | 6🦅 |
+| Cartographers | 2 | 4/4 | 1 + 4 + 5 | 10🧭 |
+| Cartographers of the Impossible | 2 | 4/4 | 1 + 4 + 5 | 10🗺 |
+| Celestial Archons | 1 | 0/2 | 1 + 1 + 0 | 2☀ |
+| Children of the Ember | 2 | 2/2 | 1 + 4 + 5 | 10✊ |
+| Chop Docs | 1 | 3/4 | 1 + 1 + 4 | 6💉 |
+| Chorus of Oblivion | 3 | 2/2 | 1 + 9 + 5 | 15🎶 |
+| Chronicle Keepers | 2 | 2/2 | 1 + 4 + 5 | 10🕰 |
+| Clan of the Hidden Root | 1 | 3/4 | 1 + 1 + 4 | 6🌱 |
+| Clinic | 2 | 6/6 | 1 + 4 + 5 | 10💉 |
+| ColdLab | 1 | 2/4 | 1 + 1 + 3 | 5❄ |
+| Cult of the Drowned Star | 2 | 4/4 | 1 + 4 + 5 | 10⭐ |
+| CyberDebtMegacity | 1 | 8/12 | 1 + 1 + 4 | 6⛓ |
+| CycleKeepers | 5 | 3/3 | 1 + 25 + 5 | 31🦋 |
+| Debt Wardens | 1 | 2/3 | 1 + 1 + 4 | 6💸 |
+| DemolitionSite | 1 | 3/4 | 1 + 1 + 4 | 6🧨 |
+| EchoingChasm | 2 | 10/10 | 1 + 4 + 5 | 10🎶 |
+| EnforcementPost | 2 | 4/4 | 1 + 4 + 5 | 10🚔 |
+| Engram Freighters | 2 | 2/2 | 1 + 4 + 5 | 10📡 |
+| EukaryoticEucharist | 1 | 11/14 | 1 + 1 + 4 | 6🌿 |
+| Fencebreakers | 1 | 1/2 | 1 + 1 + 3 | 5🪓 |
+| Flesh Architects | 2 | 4/4 | 1 + 4 + 5 | 10🫀 |
+| Forgewright Union | 1 | 4/6 | 1 + 1 + 4 | 6⚙ |
+| ForgottenCastle | 1 | 3/4 | 1 + 1 + 4 | 6🏰 |
+| FreshwaterSpring | 1 | 4/6 | 1 + 1 + 4 | 6🧊 |
+| FungalNetworks | 1 | 5/10 | 1 + 1 + 3 | 5🦗 |
+| Gearwright Circle | 1 | 5/6 | 1 + 1 + 5 | 7⚙ |
+| GildedRot | 1 | 9/10 | 1 + 1 + 5 | 7👑 |
+| Granary Guilds | 1 | 0/2 | 1 + 1 + 0 | 2🧺 |
+| Harbor | 2 | 8/8 | 1 + 4 + 5 | 10🛶 |
+| Hearth Keepers | 1 | 0/2 | 1 + 1 + 0 | 2🔥 |
+| Hearth Witches | 2 | 4/4 | 1 + 4 + 5 | 10🫖 |
+| HearthKeepers | 1 | 3/8 | 1 + 1 + 2 | 4🔥 |
+| Helix Conservatory | 2 | 4/4 | 1 + 4 + 5 | 10🧬 |
+| HorizonFracture | 2 | 10/10 | 1 + 4 + 5 | 10🕳 |
+| House of Thorns | 2 | 2/2 | 1 + 4 + 5 | 10🍷 |
+| Ink Wardens | 2 | 2/2 | 1 + 4 + 5 | 10📜 |
+| Iron Confessors | 2 | 2/2 | 1 + 4 + 5 | 10🧘 |
+| Iron Shepherds | 2 | 4/4 | 1 + 4 + 5 | 10⚔ |
+| Irrigation Jury | 1 | 3/4 | 1 + 1 + 4 | 6💧 |
+| IrrigationJury | 1 | 5/6 | 1 + 1 + 5 | 7⚖ |
+| Keepers of Silence | 2 | 4/4 | 1 + 4 + 5 | 10🔇 |
+| Kilowatt Collective | 1 | 3/4 | 1 + 1 + 4 | 6⚡ |
+| Knot-Shriners | 2 | 2/2 | 1 + 4 + 5 | 10🪢 |
+| Lamplighters | 4 | 4/4 | 1 + 16 + 5 | 22🌉 |
+| Lantern Cant | 2 | 3/3 | 1 + 4 + 5 | 10🏮 |
+| Lanternfall | 3 | 6/6 | 1 + 9 + 5 | 15🌉 |
+| LaserGlint | 2 | 4/4 | 1 + 4 + 5 | 10💥 |
+| Laughing Court | 2 | 2/2 | 1 + 4 + 5 | 10🎭 |
+| Ledger Bailiffs | 1 | 3/4 | 1 + 1 + 4 | 6💰 |
+| Locusts | 2 | 2/2 | 1 + 4 + 5 | 10🦗 |
+| Loom Priests | 3 | 2/2 | 1 + 9 + 5 | 15🪢 |
+| MagneticAnomaly | 2 | 4/4 | 1 + 4 + 5 | 10🧲 |
+| Market Spirits | 2 | 2/2 | 1 + 4 + 5 | 10🐂 |
+| MarketDistrict | 1 | 7/8 | 1 + 1 + 5 | 7💰 |
+| Measure Scribes | 3 | 2/2 | 1 + 9 + 5 | 15📘 |
+| MeditationGarden | 2 | 4/4 | 1 + 4 + 5 | 10🧘 |
+| Memory Merchants | 3 | 2/2 | 1 + 9 + 5 | 15📼 |
+| Memory Weavers | 2 | 2/2 | 1 + 4 + 5 | 10🫥 |
+| Millwright's Union | 1 | 0/2 | 1 + 1 + 0 | 2👥 |
+| MirrorChamber | 2 | 4/4 | 1 + 4 + 5 | 10🪞 |
+| MnemonicHive | 5 | 4/4 | 1 + 25 + 5 | 31📕 |
+| Monolith Masons | 2 | 4/4 | 1 + 4 + 5 | 10🧱 |
+| Mossline Brokers | 1 | 3/4 | 1 + 1 + 4 | 6🌿 |
+| MothGarden | 5 | 4/4 | 1 + 25 + 5 | 31🦋 |
+| Mycelial Web | 1 | 0/3 | 1 + 1 + 0 | 2🍂 |
+| Nexus Wardens | 2 | 4/4 | 1 + 4 + 5 | 10🚪 |
+| NullingChamber | 2 | 4/4 | 1 + 4 + 5 | 10🗺 |
+| Obsidian Will | 2 | 4/4 | 1 + 4 + 5 | 10⛓ |
+| OccultSanctum | 2 | 4/4 | 1 + 4 + 5 | 10🧿 |
+| OrbitalStrike | 2 | 4/4 | 1 + 4 + 5 | 10🛸 |
+| Order of the Crimson Scale | 2 | 4/4 | 1 + 4 + 5 | 10⚔ |
+| Pack Lords | 1 | 0/4 | 1 + 1 + 0 | 2🐺 |
+| PastoralCommons | 1 | 6/8 | 1 + 1 + 4 | 6🐑 |
+| Phase Keepers | 5 | 2/2 | 1 + 25 + 5 | 31🌕 |
+| Plague Vectors | 1 | 2/4 | 1 + 1 + 3 | 5🦠 |
+| Pollinator Guild | 1 | 1/2 | 1 + 1 + 3 | 5🌿 |
+| PowerStation | 1 | 3/4 | 1 + 1 + 4 | 6🔌 |
+| Prismatic Cascade | 3 | 2/2 | 1 + 9 + 5 | 15🌟 |
+| Quarantine Sealwrights | 3 | 2/2 | 1 + 9 + 5 | 15🩺 |
+| Quay Rooks | 2 | 2/2 | 1 + 4 + 5 | 10⚓ |
+| QuayRooks | 1 | 5/6 | 1 + 1 + 5 | 7🚢 |
+| Reality Midwives | 2 | 4/4 | 1 + 4 + 5 | 10🍼 |
+| Relay Lattice | 2 | 4/4 | 1 + 4 + 5 | 10📡 |
+| Resonance Dancers | 2 | 2/2 | 1 + 4 + 5 | 10💃 |
+| ResonanceHall | 2 | 6/6 | 1 + 4 + 5 | 10💃 |
+| RevolutionSquare | 1 | 5/6 | 1 + 1 + 5 | 7✊ |
+| Rocketwright Institute | 1 | 3/4 | 1 + 1 + 4 | 6🚀 |
+| Rose Wardens | 2 | 4/4 | 1 + 4 + 5 | 10🌹 |
+| Sacred Flame Keepers | 1 | 3/4 | 1 + 1 + 4 | 6🕯 |
+| Salt Scribes | 3 | 2/2 | 1 + 9 + 5 | 15🐚 |
+| Salt-Runners | 2 | 4/4 | 1 + 4 + 5 | 10🛶 |
+| SaltRunners | 2 | 6/6 | 1 + 4 + 5 | 10🧂 |
+| SatelliteGraveyard | 3 | 4/4 | 1 + 9 + 5 | 15🛰 |
+| ScrapYard | 2 | 6/6 | 1 + 4 + 5 | 10♻ |
+| Scythe Provosts | 2 | 2/2 | 1 + 4 + 5 | 10⚔ |
+| Seamstress Syndicate | 3 | 2/2 | 1 + 9 + 5 | 15🧵 |
+| Seedvault Curators | 2 | 2/2 | 1 + 4 + 5 | 10🧪 |
+| ShrineOfAshes | 1 | 3/4 | 1 + 1 + 4 | 6⚱ |
+| SporeLibrary | 2 | 4/4 | 1 + 4 + 5 | 10🪸 |
+| Star-Charter Enclave | 2 | 4/4 | 1 + 4 + 5 | 10🔭 |
+| Starforge Reliquary | 1 | 1/4 | 1 + 1 + 2 | 4☀ |
+| StarterForest | 0 | 0/12 | 1 + 0 + 0 | 1☀ |
+| Station Lords | 1 | 3/4 | 1 + 1 + 4 | 6🚀 |
+| StellarForges | 1 | 5/6 | 1 + 1 + 5 | 7⚡ |
+| StellarSeed | 2 | 4/4 | 1 + 4 + 5 | 10🌠 |
+| Swift Herd | 1 | 0/3 | 1 + 1 + 0 | 2🦌 |
+| Symphony Smiths | 1 | 4/6 | 1 + 1 + 4 | 6🎵 |
+| Syndicate of Glass | 2 | 4/4 | 1 + 4 + 5 | 10🪞 |
+| Terrarium Collective | 1 | 3/4 | 1 + 1 + 4 | 6🫙 |
+| The Gilded Legacy | 2 | 2/2 | 1 + 4 + 5 | 10💎 |
+| The Indelible Precept | 2 | 4/4 | 1 + 4 + 5 | 10📜 |
+| The Liminal Osmosis | 2 | 4/4 | 1 + 4 + 5 | 10📻 |
+| The Liminal Taper | 2 | 2/2 | 1 + 4 + 5 | 10🕯 |
+| The Opalescent Hegemon | 2 | 4/4 | 1 + 4 + 5 | 10🔭 |
+| The Scavenged Psithurism | 1 | 2/3 | 1 + 1 + 4 | 6🧤 |
+| The Sovereign Ukase | 2 | 4/4 | 1 + 4 + 5 | 10💊 |
+| The Submersed | 2 | 4/4 | 1 + 4 + 5 | 10🪸 |
+| The Vitreous Scrutiny | 2 | 4/4 | 1 + 4 + 5 | 10📐 |
+| TheDemos | 1 | 1/2 | 1 + 1 + 3 | 5👥 |
+| ThePrecession | 2 | 6/6 | 1 + 4 + 5 | 10⚫ |
+| TidalPools | 2 | 13/13 | 1 + 4 + 5 | 10🌊 |
+| Timekeepers | 3 | 2/2 | 1 + 9 + 5 | 15⌛ |
+| Tinker Team | 2 | 4/4 | 1 + 4 + 5 | 10🪛 |
+| TradingFloor | 2 | 4/4 | 1 + 4 + 5 | 10🐂 |
+| TrappersCamp | 1 | 3/6 | 1 + 1 + 3 | 5🪤 |
+| TwofacedTide | 5 | 2/2 | 1 + 25 + 5 | 31🌕 |
+| Umbra Exchange | 1 | 2/4 | 1 + 1 + 3 | 5🗝 |
+| Veiled Sisters | 3 | 2/2 | 1 + 9 + 5 | 15🪞 |
+| Verdant Pulse | 1 | 0/4 | 1 + 1 + 0 | 2🌱 |
+| Village | 0 | 0/8 | 1 + 0 + 0 | 1🔥 |
+| Void Emperors | 2 | 4/4 | 1 + 4 + 5 | 10⚫ |
+| Void Serfs | 1 | 2/4 | 1 + 1 + 3 | 5👥 |
+| Void Troubadours | 3 | 4/4 | 1 + 9 + 5 | 15🎸 |
+| Volcanic Foundry | 2 | 2/2 | 1 + 4 + 5 | 10🌫 |
+| VolcanicFoundry | 1 | 7/8 | 1 + 1 + 5 | 7🌋 |
+| VolcanicWorlds | 1 | 5/6 | 1 + 1 + 5 | 7🔥 |
+| Vortex Readers | 2 | 4/4 | 1 + 4 + 5 | 10🌀 |
+| WeaversCant | 2 | 6/6 | 1 + 4 + 5 | 10🧿 |
+| WeaversLoft | 3 | 6/6 | 1 + 9 + 5 | 15🧵 |
+| WheelOfHours | 2 | 4/4 | 1 + 4 + 5 | 10⌛ |
+| Wildfire | 1 | 0/4 | 1 + 1 + 0 | 2🔥 |
+| Wildwood | 1 | 0/12 | 1 + 1 + 0 | 2☀ |
+| Woodlot | 1 | 2/6 | 1 + 1 + 2 | 4🌲 |
+| Workshop | 2 | 6/6 | 1 + 4 + 5 | 10🔧 |
+| Yeast Prophets | 1 | 2/4 | 1 + 1 + 3 | 5🍞 |
+| ZenoLatch | 4 | 2/2 | 1 + 16 + 5 | 22🪔 |
 
 ## Cost board and charge
 
-The current cost board fixes `action_costs.discover_biome.📜` at 5. Ordinary discovery resolves that action via `ActionCostRuntime`. Story Chart takes its separate `CampaignRuntime.chart_cost()` quote (also 📜×5) through `preflight_cost` and `commit_cost`. `FarmEconomy` resolves fixed overrides ahead of formulas, so leaving the fixed discovery action row in force could mask a context-dependent quote. The board already distinguishes fixed costs from dynamic formulas. [Cost board](../../Core/Config/FarmVariableGraph/default.jsonl) · [Economy overrides](../../Core/GameMechanics/FarmEconomy.gd) · [Action cost runtime](../../Core/GameMechanics/ActionCostRuntime.gd) · [Campaign source](../../Core/Campaign/campaign.json)
+The current cost board fixes `action_costs.discover_biome.📜` at 5. Ordinary discovery resolves that action via `ActionCostRuntime`. Story Chart takes its separate `CampaignRuntime.chart_cost()` quote (also 5📜) through `preflight_cost` and `commit_cost`. `FarmEconomy` resolves fixed overrides ahead of formulas, so leaving the fixed discovery action row in force could mask a context-dependent quote. The board already distinguishes fixed costs from dynamic formulas. [Cost board](../../Core/Config/FarmVariableGraph/default.jsonl) · [Economy overrides](../../Core/GameMechanics/FarmEconomy.gd) · [Action cost runtime](../../Core/GameMechanics/ActionCostRuntime.gd) · [Campaign source](../../Core/Campaign/campaign.json)
 
 When implementing the design:
 

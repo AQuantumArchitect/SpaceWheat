@@ -5,6 +5,7 @@ extends RefCounted
 const VerboseConfig = preload("res://Core/Config/VerboseConfig.gd")
 const UIProgression = preload("res://UI/Core/UIProgression.gd")
 const _BalanceConfig = preload("res://Core/GameMechanics/BalanceConfig.gd")
+const GlyphLanguage = preload("res://Core/Story/GlyphLanguage.gd")
 
 ## Batched Bubble Renderer — STATION coordinator (Mini-Metro pass, 2026-07-07)
 ##
@@ -100,7 +101,7 @@ func draw_sun_qubit(graph: Node2D, ctx: Dictionary) -> void:
 	_bubble_atlas_batcher.begin(graph.get_canvas_item())
 	_bubble_atlas_batcher.draw_station(
 		sun_qubit_node.position, sun_qubit_node.radius, anim_scale, anim_alpha,
-		theme, VisualizationConstants.ripeness(p0, p1),
+		theme, GlyphLanguage.ask_probability(p0 / maxf(p0 + p1, 1e-9)),
 		sun_qubit_node.phi_raw, clampf(sun_qubit_node.coherence * 2.0, 0.0, 1.0),
 		false, true, ctx.get("time_accumulator", 0.0))
 	_bubble_atlas_batcher.flush()
@@ -225,7 +226,7 @@ func _draw_with_atlas(graph: Node2D, ctx: Dictionary) -> void:
 
 		_bubble_atlas_batcher.draw_station(
 			node.position, station_radius, anim_scale, anim_alpha,
-			theme, VisualizationConstants.ripeness(p0, p1),
+			theme, GlyphLanguage.ask_probability(p0 / maxf(p0 + p1, 1e-9)),
 			node.phi_vis, coherence, is_measured, false, time_accumulator, frame_chi,
 			fiber_gamma, fiber_closed, stay_home, node.r_bloch_vis)
 

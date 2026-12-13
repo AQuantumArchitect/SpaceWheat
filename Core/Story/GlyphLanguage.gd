@@ -49,8 +49,7 @@ const PRODUCT := "⊗"
 const TIE := "⌢"
 const EPS := 1e-6
 const CLAUSE_SEP := "  "
-## The block forms (docs/GLYPH_LANGUAGE.md §12 to §16).
-const TIMES := "×"          # count: emoji×n
+## The block forms (docs/GLYPH_LANGUAGE.md §12 to §16). A count is number then unit: `4🍞`.
 const GE := "≥"
 const LE := "≤"
 const FORECAST := "~"
@@ -346,16 +345,18 @@ static func compose_between(scope: String, verb: String, readings: Array) -> Dic
 
 # --- the block: up to three qubits read together (docs §12 to §16) ----------------
 
-## A count: `🍓×3`. n is a whole number of things, never a probability. A count
-## that nobody has tallied is dark, `🍓×?` (n = null); a forecast count is `🍓×3~`.
+## A count, number then unit: `3🍓`. n is a whole number of things, never a
+## probability. A count that nobody has tallied is dark, `?🍓` (n = null); a
+## forecast count is `3~🍓`. The one function that spells a count: nothing else
+## writes the form by hand.
 static func count(emoji: String, n, forecast: bool = false) -> String:
 	var g := canonical(emoji)
 	if not (n is int or n is float) or not _is_number(n) or float(n) < 0.0:
-		return g + TIMES + DARK
-	return g + TIMES + str(int(round(float(n)))) + (FORECAST if forecast else "")
+		return DARK + g
+	return str(int(round(float(n)))) + (FORECAST if forecast else "") + g
 
 
-## {emoji: n} as space-joined counts, in the dict's order: `🌾×3 🧺×1`.
+## {emoji: n} as space-joined counts, in the dict's order: `3🌾 1🧺`.
 static func counts(items: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	for g in items:
@@ -395,7 +396,7 @@ static func _operator_side(side) -> String:
 
 ## An edge of a block, or a deal: ask on the right, result on the left.
 ##   operator("🍞", "🌾")                           |🍞⟩⟨🌾|
-##   operator({"🍞": 4}, {"🌾": 3, "🧺": 1})        |🍞×4⟩⟨🌾×3 🧺×1|
+##   operator({"🍞": 4}, {"🌾": 3, "🧺": 1})        |4🍞⟩⟨3🌾 1🧺|
 ## A verb is an operator with a cost: operator("👥", "👥") + CLAUSE_SEP + counts({"👥": 1}).
 static func operator(result, ask) -> String:
 	return KET_OPEN + _operator_side(result) + KET_CLOSE + BRA_OPEN + _operator_side(ask) + BRA_CLOSE
@@ -422,7 +423,7 @@ static func threshold(bra_emoji: String, op: String, value: float, now = null, k
 	return "%s%snow [%s%s]" % [head, CLAUSE_SEP, fmt_number(float(now)), mark]
 
 
-## A comparison of two counts, for the ledger scope: `🍓×3 ≥ 🍓×8`.
+## A comparison of two counts, for the ledger scope: `3🍓 ≥ 8🍓`.
 static func compare(lhs: String, op: String, rhs: String) -> String:
 	var cmp := GE if op == ">=" else (LE if op == "<=" else op)
 	if cmp != GE and cmp != LE:

@@ -57,7 +57,7 @@ func _init() -> void:
 		{"scope": "", "lines": [
 			GlyphLanguage.operator("🍞", "🌾"),
 			GlyphLanguage.operator({"🍞": 4}, {"🌾": 3, "🧺": 1}),
-			"🌾×3 ▲ 🍞×4 ▼",
+			"3🌾 ▲ 4🍞 ▼",
 		]},
 	]
 
@@ -103,7 +103,7 @@ func _init() -> void:
 				kinds[t["kind"]] = true
 	for k in ["scope", "text", "emoji", "count", "bracket", "light", "arrow", "sub"]:
 		_check(kinds.has(k), "the pages exercise a %s token" % k)
-	for t in GlyphLine.tokens_from_text("|🍞×4⟩⟨🌾×3 🧺×1|"):
+	for t in GlyphLine.tokens_from_text("|4🍞⟩⟨3🌾 1🧺|"):
 		if t["kind"] == "count":
 			_check(t["n"] in ["4", "3", "1"], "a count token carries its number")
 
@@ -120,8 +120,27 @@ func _init() -> void:
 	var plain = GlyphLine.new()
 	plain.set_line("|🍞⟩⟨🌾|")
 	var counted = GlyphLine.new()
-	counted.set_line("|🍞×4⟩⟨🌾×3 🧺×1|")
-	_check(counted.get_combined_minimum_size().y > plain.get_combined_minimum_size().y, "a count reserves a band above its emoji for the number")
+	counted.set_line("|4🍞⟩⟨3🌾 1🧺|")
+	_check(is_equal_approx(counted.get_combined_minimum_size().y, plain.get_combined_minimum_size().y), "a count is drawn inline, so it adds no height: the number sits before its emoji on the one baseline")
+	_check(counted.get_combined_minimum_size().x > plain.get_combined_minimum_size().x, "a count is wider than a bare glyph: its number stands in front")
+	# number then unit parses uniquely: counts, populations, darks, the old form
+	var kinds_of := func(line: String) -> Array:
+		var ks: Array = []
+		for t in GlyphLine.tokens_from_text(line):
+			ks.append(str(t["kind"]))
+		return ks
+	var cs: Array = GlyphLine.tokens_from_text("3🌾 1🧺")
+	_check(cs.size() == 3 and cs[0]["kind"] == "count" and cs[0]["n"] == "3" and cs[0]["emoji"] == "🌾" and cs[2]["kind"] == "count" and cs[2]["n"] == "1", "`3🌾 1🧺` is two counts, never 31", str(cs))
+	cs = GlyphLine.tokens_from_text("3~🌾 ?🌾")
+	_check(cs[0]["kind"] == "count" and cs[0]["n"] == "3~" and cs[2]["kind"] == "count" and cs[2]["n"] == "?", "forecast `3~🌾` and dark `?🌾` are counts", str(cs))
+	_check(not ("count" in kinds_of.call("spacewheat/Village@4ed9  [.76]🌾 [.31]☀₂")), "a population's digits are never a count")
+	_check(not ("count" in kinds_of.call("🌾🍄? 🐺🦌?")) and not ("count" in kinds_of.call("now 💨?")), "a dark pole `🌾?` is not a count")
+	_check(not ("count" in kinds_of.call("🍞×4")) and not ("count" in kinds_of.call("🍞×?")), "the old form emoji×n is no count")
+	_check(GlyphLine.tokens_from_text("3🚦")[0]["kind"] == "text", "a number before the light is not a count")
+	for line in ["|4🍞⟩⟨3🌾 1🧺|", "|👥⟩⟨👥|  1👥", "3~🍓 ≥ ?🍓", "ledger/StarterForest@6fc8  3🍓 ≥ 8🍓  🚦"]:
+		var rt := GlyphLine.new()
+		rt.set_line(line)
+		_check(rt.text() == line, "a count line round-trips through the tokens", line)
 	var small = GlyphLine.new()
 	small.font_size_override = 12
 	small.set_line("⟨💨| ≥ [.12]")
@@ -158,7 +177,7 @@ func _init() -> void:
 	# --- activation: the API, a mouse click, the keyboard ----------------------------
 	var line = GlyphLine.new()
 	root.add_child(line)
-	var toks := GlyphLine.tokens_from_text("|🍞×4⟩⟨🌾×3 🧺×1|  🚦")
+	var toks := GlyphLine.tokens_from_text("|4🍞⟩⟨3🌾 1🧺|  🚦")
 	var gold_idx := -1
 	for i in range(toks.size()):
 		if toks[i]["kind"] == "count" and toks[i]["emoji"] == "🍞":
@@ -170,7 +189,7 @@ func _init() -> void:
 	await process_frame
 	var seen: Array = []
 	line.token_activated.connect(func(i: int) -> void: seen.append(i))
-	_check(line.text() == "|🍞×4⟩⟨🌾×3 🧺×1|  🚦", "tokens with callables still say the same sentence")
+	_check(line.text() == "|4🍞⟩⟨3🌾 1🧺|  🚦", "tokens with callables still say the same sentence")
 	line.activate_token(gold_idx)
 	_check(fired == ["bread"] and seen == [gold_idx], "activate_token fires the callable and the signal")
 	var hit = line.hit_for(gold_idx)
@@ -199,7 +218,7 @@ func _init() -> void:
 		hit.gui_input.emit(key)
 		_check(fired == ["bread"], "Enter on the focused token fires it")
 	var gen_line = GlyphLine.new()
-	gen_line.set_line("🍞×4")
+	gen_line.set_line("4🍞")
 	_check(gen_line.hit_for(0) == null, "tokens_from_text alone makes nothing clickable")
 
 	# --- the page: rows, paging, selection, signals -------------------------------------
@@ -226,9 +245,9 @@ func _init() -> void:
 	page.select_row(0)
 	# a token activated inside a row selects that row and signals both
 	page.set_sections([{"scope": village, "lines": [
-		GlyphLine.tokens_from_text("🌾×3"),
+		GlyphLine.tokens_from_text("3🌾"),
 		(func() -> Array:
-			var tt := GlyphLine.tokens_from_text("🍞×4")
+			var tt := GlyphLine.tokens_from_text("4🍞")
 			tt[0]["activate"] = func() -> void: fired.append("deal")
 			return tt).call(),
 	]}])

@@ -95,13 +95,13 @@ func _run() -> void:
 	await _press(KEY_C, 5)
 	await _press(KEY_Y, 5)
 	var board = get_root().get_tree().get_first_node_in_group("quest_board")
-	if board == null or not board.visible or board.frame_id != "market":
-		_fail("the board did not open on Market")
+	if board == null or not board.visible or board.frame_id != "deals":
+		_fail("the board did not open on Deals")
 		return
 	board._refresh_pool()
 	board._render_all()
 	var offers: Array = []
-	for row in board._market_rows():
+	for row in board._deal_rows():
 		var d = row.get("data", {})
 		if d is Dictionary and bool(d.get("channel_offer", false)):
 			offers.append(d)
@@ -156,8 +156,8 @@ func _run() -> void:
 		_fail("R did not sign the channel")
 		return
 
-	# flow: on Commitments, credited climbs as the channel drains north.
-	await _press(KEY_U, 5)
+	# flow: a held channel is a lit line on the Deals page; credited climbs as it drains north.
+	await _press(KEY_Y, 5)
 	var credited: Array = []
 	var statuses: Array = []
 	var wallet_n0 := int(farm.economy.get_resource(north))
@@ -174,7 +174,7 @@ func _run() -> void:
 	_trace({"phase": "flow", "on_commitments": not _channel_row(board, ch.id).is_empty(),
 		"credited": credited, "statuses": statuses,
 		"wallet_north_gain": int(farm.economy.get_resource(north)) - wallet_n0,
-		"takes_no_hand": board._held_count() == 0})
+		"takes_no_hand": board.quest_manager.hands_held() == 0})
 
 	# hat: Merchant R on another register — the same contract record.
 	var reg2 := -1
@@ -264,7 +264,7 @@ func _run() -> void:
 	board._refresh_pool()
 	board._render_all()
 	var sealed_offers := 0
-	for row in board._market_rows():
+	for row in board._deal_rows():
 		var d = row.get("data", {})
 		if d is Dictionary and bool(d.get("channel_offer", false)):
 			sealed_offers += 1
@@ -299,7 +299,7 @@ func _channel_row(board, cid) -> Dictionary:
 
 
 func _select_row(board, offer_id) -> void:
-	var rows: Array = board._market_rows()
+	var rows: Array = board._deal_rows()
 	for i in range(rows.size()):
 		var d = rows[i].get("data", {})
 		if d is Dictionary and d.get("id", null) == offer_id:
@@ -308,9 +308,10 @@ func _select_row(board, offer_id) -> void:
 
 
 func _select_channel_row(board, cid) -> void:
-	var rows: Array = board._commitments_rows()
+	var rows: Array = board._deal_rows()
 	for i in range(rows.size()):
-		if rows[i] is Dictionary and rows[i].get("id", null) == cid:
+		var d = rows[i].get("data", {})
+		if d is Dictionary and d.get("id", null) == cid:
 			board._select(i)
 			return
 

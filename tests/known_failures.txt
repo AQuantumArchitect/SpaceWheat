@@ -27,14 +27,8 @@ tests/test_discover_biome_confirm.py::test_woodlot_door_names_timber_country_and
 # The Woodlot cue no longer routes through the old Add Biome helper.
 tests/test_discover_biome_confirm.py::test_woodlot_off_rail_mills_captain_add_biome
 
-# The multi-Druid path bypasses the single-action cost preflight.
-tests/test_druid_chip_costs.py::test_multi_druid_batch_charges_the_board
-
 # Druid E no longer uses the asserted Shift or batch routing branch.
 tests/test_druid_chip_costs.py::test_multi_e_superpose_batches_and_applies_now
-
-# The multi-Druid path does not record the expected Hadamard projection event.
-tests/test_druid_chip_costs.py::test_multi_superpose_records_hadamard
 
 # Learning a word lacks the proposed helper for seating it at home.
 tests/test_mill_plant_honesty.py::test_first_learn_seats_the_word_in_demos
@@ -65,18 +59,3 @@ tests/test_mill_plant_honesty.py::test_walk_names_hammer_cost_before_q_plant
 
 # MarketLattice lacks the proposed planted-word offer helper.
 tests/test_plant_shows_and_opens_board.py::test_planted_word_opens_that_faction_board
-
-# Act 0 derives its step from quest progression.
-tests/test_save_load_adversarial.py::test_packed_new_game_is_act0_until_tutorial_seen
-
-# Packed scenario loading does not bypass the resource cache as asserted.
-tests/test_save_load_adversarial.py::test_scenario_load_ignores_resource_cache
-
-# Welcome routing lacks the proposed close-generation guard.
-tests/test_save_load_adversarial.py::test_welcome_ghost_pop_does_not_onboard
-
-# The Z New path no longer requests the asserted wipe-first restart.
-tests/test_save_load_adversarial.py::test_z_new_wipes_title_f_does_not
-
-# Contracts is signed and requires manual acceptance after Core Loop.
-tests/test_title_boot_path.py::test_title_menu_restart_path_reaches_arc_handover

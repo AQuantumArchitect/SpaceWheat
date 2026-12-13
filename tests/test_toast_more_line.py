@@ -48,9 +48,9 @@ def test_more_path_never_accepts():
             fn), fn
 
 
-def test_held_lesson_line_reads_u_then_e_after_charge_attended():
+def test_held_lesson_line_reads_y_then_e_after_arc_attended():
     hint = _func(PROG, "objective_more_hint")
-    assert '"[%s] then [E] for more" % SurfaceRooms.KEY_HELD' in hint
+    assert '"[%s] then [E] for more" % SurfaceRooms.KEY_OFFERS' in hint
     assert '"[E] more about this"' in hint
     assert "charge_attended" in hint and "is_charge_hold" in hint
     assert '!= "ready"' in hint  # a claimable lesson keeps the plain line

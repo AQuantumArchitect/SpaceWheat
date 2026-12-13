@@ -119,10 +119,10 @@ def test_every_chip_string_parses_with_the_reference_parser(smoke):
 def test_a_cost_follows_its_operator_and_a_free_verb_has_none(smoke):
     for r in smoke:
         if r["operator"]:
-            assert r["line"] == r["poles"] + "  🍞×1 🧺×2"
+            assert r["line"] == r["poles"] + "  1🍞 2🧺"
             assert r["line_free"] == r["poles"]
         else:
-            assert r["line"] == "🍞×1 🧺×2" and r["line_free"] == ""
+            assert r["line"] == "1🍞 2🧺" and r["line_free"] == ""
 
 
 def test_with_no_plot_selected_the_plot_verbs_read_unavailable_over_unknown_poles(smoke):
@@ -130,7 +130,7 @@ def test_with_no_plot_selected_the_plot_verbs_read_unavailable_over_unknown_pole
         assert r["unavailable_plot"] is False
         assert r["unavailable_null"] == r["plot"], r["verb"]
         if r["operator"]:
-            assert "❓" in r["null"] and "?" not in r["null"].replace("×?", ""), r
+            assert "❓" in r["null"] and "?" not in r["null"].replace("?❓", ""), r
             assert "🌾" not in r["null"] and "🐺" not in r["null"]
     for v in ("measure", "pop", "hadamard", "rotate_up", "rotate_down", "spark_north",
               "spark_south", "pump", "drain"):
@@ -145,8 +145,8 @@ def test_the_spellings(smoke):
     assert by["rotate_down"]["poles"] == "|🐺⟩⟨🌾|"           # the edge toward south
     assert by["spark_north"]["poles"] == by["pump"]["poles"] == by["rotate_up"]["poles"]
     assert by["spark_south"]["poles"] == by["drain"]["poles"] == by["rotate_down"]["poles"]
-    assert by["pop"]["poles"] == "|🌾×? 🐺×?⟩⟨🌾 🐺|"          # nothing banked: the yield is dark
-    assert by["pop"]["banked"] == "|🐺×3⟩⟨🐺|"                # banked: the yield is exact
+    assert by["pop"]["poles"] == "|?🌾 ?🐺⟩⟨🌾 🐺|"          # nothing banked: the yield is dark
+    assert by["pop"]["banked"] == "|3🐺⟩⟨🐺|"                # banked: the yield is exact
 
 
 # --- the drawn chips ---------------------------------------------------------------
@@ -190,14 +190,14 @@ def test_dynamic_cost_verbs_charge_what_the_chip_shows_in_a_live_state(probe):
         assert d["shown"] == d["quoted"] == d["spent"], (verb, d)
         assert not d["disabled"]
     # a priced operator chip draws the operator and then the spent counts
-    assert live["drain"]["glyph"].startswith("|") and "×" in live["drain"]["glyph"]
+    assert live["drain"]["glyph"].startswith("|") and re.search(r"-[0-9]", live["drain"]["glyph"])
 
 
 def test_the_F_chip_differs_between_Ace_and_Icon_and_each_names_what_it_does(probe):
     f = probe["f"]
     before, after, icon = f["ace_before"], f["ace_after"], f["icon"]
     assert before["action"] == "attend" and "Attend" in before["label"]
-    assert before["counts"] == [["🍞", "1"]] and before["glyph"] == "-🍞×1"
+    assert before["counts"] == [["🍞", "1"]] and before["glyph"] == "-1🍞"
     assert after["action"] == "fast_forward" and "Fast-Fwd" in after["label"]
     assert icon["action"] == "toggle_berry_track" and "Track" in icon["label"]
     assert icon["counts"] == [] and icon["glyph"] == ""
@@ -281,9 +281,9 @@ def test_wallet_draws_each_resource_as_a_count_token(probe):
     w = probe["wallet"]
     assert w["entries"]
     for e in w["entries"]:
-        assert e["text"] == f"{e['emoji']}×{e['units']}"
+        assert e["text"] == f"{e['units']}{e['emoji']}"
         assert e["visible"] == (e["units"] > 0)
-        assert re.match(r"^.+×[0-9]+$", e["text"])
+        assert re.match(r"^[0-9]+.+$", e["text"])
         check_form(e["text"])
     assert w["snapshot"] == {e["emoji"]: e["units"] for e in w["entries"] if e["units"] > 0}
 

@@ -1,5 +1,6 @@
 class_name QuantumInstrument
 extends RefCounted
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 ## QuantumInstrument - Single game mechanics API for all input sources.
 ##
@@ -605,7 +606,7 @@ func _open_market_commitments() -> Array:
 		return out
 	for q in qm.commitment_quests():
 		var qty := int(q.get("quantity", 1))
-		var what := "%s%s" % [("×%d " % qty) if qty > 1 else "", str(q.get("resource", ""))]
+		var what := GlyphLanguage.count(str(q.get("resource", "")), qty) if qty > 1 else str(q.get("resource", ""))
 		var faction := str(q.get("faction", ""))
 		if faction != "":
 			what = "%s for %s" % [what, faction]
@@ -624,7 +625,7 @@ func action_reap() -> Dictionary:
 		var result_blocked := {
 			"success": false,
 			"error": "commitments_outstanding",
-			"message": "Reap is blocked — %s still open. Fill or drop them on Commitments (C)." % ", ".join(open_holds),
+			"message": "Reap is blocked — %s still open. Fill or drop them on the Deals page (C)." % ", ".join(open_holds),
 		}
 		_emit_farm_action("reap", result_blocked)
 		return result_blocked
@@ -1270,7 +1271,10 @@ func quest_complete(quest_id: int) -> Dictionary:
 		return {"ok": false, "completed": false, "error": "complete_unavailable", "quest_id": quest_id}
 	var completed = qm.complete_quest(quest_id)
 	var result = {"ok": completed, "completed": completed, "quest_id": quest_id}
-	if completed and qm.completed_quests:
+	# A piece that is not the last leaves the deal held: its rewards come only when it is done.
+	var finished: bool = completed and not qm.active_quests.has(quest_id)
+	result["piece_only"] = completed and not finished
+	if finished and qm.completed_quests:
 		var last: Dictionary = qm.completed_quests.back()
 		result["rewards"] = last.get("reward_payload", {})
 	action_performed.emit("complete_quest", result)

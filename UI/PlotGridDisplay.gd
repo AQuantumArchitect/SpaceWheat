@@ -1,5 +1,6 @@
 class_name PlotGridDisplay
 extends Control
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 # Preload PlotTile to ensure it's available for instantiation
 
@@ -841,14 +842,14 @@ func _berry_rate_sample(biome_name: String, qid: int, phase_abs: float) -> Dicti
 	return {"rate": rate, "eta_s": eta}
 
 
-## "🌾×3 🧺×2": what a strike has banked on this plot, waiting for Q.
+## "3🌾 2🧺": what a strike has banked on this plot, waiting for Q.
 func _bank_text(terminal) -> String:
 	if terminal == null or not terminal.has_method("banked_totals"):
 		return ""
 	var parts: PackedStringArray = []
 	var totals: Dictionary = terminal.banked_totals()
 	for emoji in totals:
-		parts.append("%s×%d" % [emoji, int(totals[emoji])])
+		parts.append(GlyphLanguage.count(str(emoji), int(totals[emoji])))
 	return " ".join(parts)
 
 

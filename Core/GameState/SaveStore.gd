@@ -208,9 +208,10 @@ static func _atomic_save(state: GameState, path: String) -> int:
 	return OK
 
 
-# v10 changed persisted plot action keys. Reject older saves before loading
-# their resources, leaving the files available to their original game version.
-const MIN_COMPATIBLE_SAVE_VERSION = 10
+# v11 changed the persisted shape of a deal (ask/pay/pieces_done on quests and market
+# locks). Reject older saves before loading their resources, leaving the files
+# available to their original game version.
+const MIN_COMPATIBLE_SAVE_VERSION = 11
 
 
 ## Cheap text scan for the declared save_version — no resource load (the
@@ -364,10 +365,11 @@ static func load_scenario(scenario_id: String) -> GameState:
 	if id == "":
 		id = DEFAULT_SCENARIO_ID
 	var scenario_path = SCENARIO_DIR + id + ".tres"
-	if ResourceLoader.exists(scenario_path):
-		return ResourceLoader.load(scenario_path).duplicate()
-	push_error("Scenario not found: %s" % scenario_path)
-	return null
+	if not ResourceLoader.exists(scenario_path):
+		push_error("Scenario not found: %s" % scenario_path)
+		return null
+	var scenario := ResourceLoader.load(scenario_path, "", ResourceLoader.CACHE_MODE_IGNORE) as GameState
+	return scenario.duplicate(true) if scenario != null else null
 
 
 static func _write_save_artifacts(state: GameState, slot: int, canonical_path: String) -> void:

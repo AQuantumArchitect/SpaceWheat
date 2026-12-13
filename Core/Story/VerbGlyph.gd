@@ -15,9 +15,9 @@ extends RefCounted
 ##   measure (Strike)   |N S⟩⟨N S|      the projector family: the outcome is Born-drawn,
 ##                                      so it is not known before the act. Both poles
 ##                                      stand on both sides: one of |N⟩⟨N| or |S⟩⟨S|.
-##   pop (Gather)       |🌾×3⟩⟨🌾|      the banked pole goes in, what the bank pays comes
+##   pop (Gather)       |3🌾⟩⟨🌾|      the banked pole goes in, what the bank pays comes
 ##                                      out, count exact (the bank is credited as is).
-##                                      Nothing banked: |N×? S×?⟩⟨N S|, count dark.
+##                                      Nothing banked: |?N ?S⟩⟨N S|, count dark.
 ##   hadamard           |N S⟩⟨N|        a pole goes in, a superposition of both comes out.
 ##                                      The grammar has no superposition form, so the
 ##                                      result lists both poles.
