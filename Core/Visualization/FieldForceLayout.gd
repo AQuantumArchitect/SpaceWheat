@@ -23,9 +23,18 @@ extends RefCounted
 ##   {id: int, size: float 0..1 (ball scale = p * r), centre: float 0..1 (target share),
 ##    ties: {partner_id: bits}, news: float 0..1, phase: float (Bloch phi, radians)}.
 
-## Fixed step of the force integrator, in sim seconds. The field accumulates its own clock and
-## steps this many times, never by the frame's dt.
-const STEP_S := 1.0 / 30.0
+## The layout's clock is the simulation's: one phrame is PHRAME_SIM_DT sim seconds and the layout
+## takes STEPS_PER_PHRAME fixed steps of it. The field feeds it from the biome's evolution count,
+## so pause, fast-forward and a time skip move the layout by exactly the sim time they moved the
+## simulation by; never by the frame's dt.
+const _PC = preload("res://Core/Config/PhysicsConfig.gd")
+const STEPS_PER_PHRAME := 3
+const STEP_S := _PC.PHRAME_SIM_DT / float(STEPS_PER_PHRAME)
+
+## The body never shrinks below this fraction of R (its ball scale). The state dot lies inside the
+## cage's unit ball (radius R, |bloch| = r <= 1), so a floor of half the cage keeps the body the
+## same object as its cage; body size is p * r, monotone, clamped to [BODY_FLOOR, 1].
+const BODY_FLOOR := 0.5
 
 ## Mutual information that ties two registers fully, bits: one bit is a full tie (a Bell pair,
 ## two bits, is past it and sits together too).
@@ -166,6 +175,20 @@ static func settle(nodes: Array, pos: Dictionary, radius: float, seed_name: Stri
 		if step(nodes, pos, radius, seed_name) < REST_EPS:
 			return k + 1
 	return steps
+
+
+## Body size (ball scale) from p and r: monotone in both, clamped to [BODY_FLOOR, 1].
+static func body_size(p: float, r: float) -> float:
+	return clampf(p * r, BODY_FLOOR, 1.0)
+
+
+## How many whole steps are due after `sim_s` more sim seconds are added to the carried `acc`,
+## at most `max_steps`; the unspent time is carried forward, never dropped. Returns
+## [steps, acc_left]. A split time skip spends exactly what one skip does.
+static func steps_due(acc: float, sim_s: float, max_steps: int) -> Array:
+	acc += sim_s
+	var n := mini(int(acc / STEP_S + 1e-9), max_steps)
+	return [n, acc - float(n) * STEP_S]
 
 
 ## Smallest gap between two balls' surfaces, in world units (negative = overlap). For the tests

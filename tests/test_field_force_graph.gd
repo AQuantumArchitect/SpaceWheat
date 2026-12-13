@@ -109,4 +109,39 @@ func _init() -> void:
 	_check(FFL.shelf_position(0, 6) != FFL.shelf_position(1, 6), "shelf slots differ")
 	_check(is_equal_approx(FFL.shelf_position(2, 6).y, FFL.SHELF_Y), "the shelf is one row")
 	_check(FFL.shelf_position(2, 6).y < -2.0, "the shelf is below the graph")
+
+	# Body size is p * r, monotone, clamped to [BODY_FLOOR, 1]: never a different object from its cage.
+	_check(FFL.body_size(0.5, 0.1) == FFL.BODY_FLOOR, "a faint, mixed register keeps the body floor")
+	_check(FFL.body_size(1.0, 1.0) == 1.0, "a pure, decided register fills its cage")
+	_check(FFL.body_size(0.9, 0.9) > FFL.body_size(0.8, 0.9) and FFL.body_size(0.9, 0.9) > FFL.body_size(0.9, 0.8),
+		"body size rises with p and with r")
+	_check(FFL.BODY_FLOOR > 0.0 and FFL.BODY_FLOOR < 1.0, "the floor is a fraction of R")
+
+	# The clock: sim time in, whole steps out, the remainder carried. A skip taken whole and a
+	# skip taken in halves spend exactly the same steps (nothing is dropped by the per-frame cap).
+	var whole := 0
+	var acc := 0.0
+	var left := 7 * FFL.STEP_S * 40.0
+	var one_skip := FFL.steps_due(0.0, left, 1000000)
+	var halves := 0
+	var carry := 0.0
+	for _h in range(2):
+		var d := FFL.steps_due(carry, left * 0.5, 1000000)
+		halves += int(d[0])
+		carry = d[1]
+	_check(int(one_skip[0]) == halves, "a time skip in two halves spends the same steps as one", "%d vs %d" % [one_skip[0], halves])
+	# capped per frame, then drained over frames: same total, nothing dropped
+	var capped := 0
+	var dcap := FFL.steps_due(0.0, left, 24)
+	capped += int(dcap[0])
+	var pend: float = dcap[1]
+	for _f in range(100000):
+		if pend < FFL.STEP_S - 1e-9:
+			break
+		dcap = FFL.steps_due(pend, 0.0, 24)
+		capped += int(dcap[0])
+		pend = dcap[1]
+	_check(capped == int(one_skip[0]), "the per-frame cap carries the unspent steps", "%d vs %d" % [capped, one_skip[0]])
+	_check(FFL.steps_due(0.3, 0.0, 0)[0] == 0 and is_equal_approx(FFL.steps_due(0.3, 0.0, 0)[1], 0.3), "paused time spends none and keeps its carry")
+	_check(is_equal_approx(FFL.STEP_S * FFL.STEPS_PER_PHRAME, 0.02), "three steps make one phrame of sim time")
 	_finish("field force graph")

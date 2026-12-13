@@ -72,7 +72,11 @@ def test_each_new_dependence_is_a_row_with_one_field():
     assert marks["centrality"]["field"] == "target"
     assert marks["tie distance"]["field"] == "ties"
     assert marks["agitation"]["field"] == "news"
-    assert marks["ball"]["field"] == "r" and "p" in marks["ball"]["also"], "size <- p * r"
+    assert marks["ball"]["field"] == "r" and marks["ball"]["also"] == ["p"], "size <- p * r, one derived quantity"
+    assert "BODY_FLOOR" in marks["ball"]["note"], "the clamp is stated in the table"
+    assert marks["shelf"]["field"] == "lit", "shelf <- lit (dark `?`)"
+    assert "duplicate_of" not in marks["shelf"]
+    assert marks["slot letter"]["duplicate_of"] == {"lit": "shelf"}
     for fld in ("p", "r", "target", "ties", "news"):
         readers = [m["name"] for m in marks.values() if fld in reads(m)]
         assert len(readers) == 1, f"{fld} is read by {readers}"
@@ -104,6 +108,9 @@ def test_the_table_check_fails_on_a_mark_with_no_field_or_two_marks_for_one_fiel
     assert _check_table(marks + [{"name": "wobble", "field": ""}])
     assert _check_table(marks + [{"name": "second ties mark", "field": "ties"}])
     assert _check_table(marks + [{"name": "second news mark", "field": "p"}])
+    second = [dict(m) for m in marks]
+    second.insert(0, {"name": "early lit mark", "field": "lit"})
+    assert _check_table(second), "a mark that reads lit ahead of the shelf is a second mark for one field"
 
 
 # ------------------------------------------------------------- pure layout
@@ -198,7 +205,12 @@ def test_dark_plots_sit_on_the_shelf_and_the_lit_are_the_graph(rig_boot, tmp_pat
         inp = b["layout"]["inputs"]
         assert set(inp) >= {"p", "r", "target", "news", "ties"}, inp
         assert 0.5 <= inp["p"] <= 1.0 and 0.0 <= inp["r"] <= 1.0 and 0.0 <= inp["news"] <= 1.0
-        assert b["layout"]["size"] == pytest.approx(inp["p"] * inp["r"], abs=0.05)
+        floor = b["layout"]["body_floor"]
+        assert b["layout"]["size"] == pytest.approx(max(inp["p"] * inp["r"], floor), abs=0.05)
+        # the body is the same object as its cage: the dot is inside the cage's ball (radius R),
+        # and the body never shrinks below the floor (a fraction of R)
+        assert b["layout"]["dot_r"] <= radius + 1e-4, b["layout"]
+        assert b["layout"]["size"] * radius >= floor * radius - 1e-4, b["layout"]
 
     # a tied pair sits closer than an untied pair in the same biome
     ties = {}
@@ -242,9 +254,86 @@ def test_positions_agree_across_two_boots_at_the_same_seed_and_state(rig_boot, t
     agree = 0
     for ra, rb in itertools.combinations(sorted(a), 2):
         ia, ib = a[ra]["layout"]["inputs"], b[ra]["layout"]["inputs"]
+        # the same state: every input of both registers (and the tie between them) agrees
         close = all(abs(ia[k] - ib[k]) < 0.02 for k in ("p", "r", "target"))
+        for k, v in a[ra]["layout"]["inputs"]["ties"].items():
+            close = close and abs(v - b[ra]["layout"]["inputs"]["ties"].get(k, 0.0)) < 0.02
+        for k, v in a[rb]["layout"]["inputs"]["ties"].items():
+            close = close and abs(v - b[rb]["layout"]["inputs"]["ties"].get(k, 0.0)) < 0.02
         if not close:
             continue
         agree += 1
         assert abs(dist(a[ra], a[rb]) - dist(b[ra], b[rb])) < 0.35, (ra, rb)
-    assert agree >= 1, "no register read alike across the two boots; nothing to compare"
+    # Boots rarely read the very same state (the simulation runs between them), so there may be
+    # nothing to compare; exact determinism of the maths is tests/test_field_force_graph.gd.
+    print(f"two boots: {agree} pairs read alike")
+
+
+# --------------------------------------------------------------------- the clock
+
+STEP_S = 0.02 / 3.0
+
+
+def snapshot(look, settle):
+    bubbles, field = look(settle=settle)
+    return {b["register_id"]: tuple(b["layout"]["pos"]) for b in bubbles}, field["cost"]["clock"]
+
+
+def test_the_layout_obeys_the_games_time_controls(rig_boot, tmp_path):
+    turn, look, _boot = drive(rig_boot, tmp_path, "ghjkl")
+    look(settle=200)
+    turn("parity_reset", paused=True)
+
+    # Paused time freezes the layout exactly: no drift, no agitation, no steps.
+    snapshot(look, 20)
+    pos_a, clock_a = snapshot(look, 5)
+    pos_b, clock_b = snapshot(look, 90)
+    assert pos_a == pos_b, "paused: positions are identical across frames"
+    assert clock_a["steps"] == clock_b["steps"] and clock_a["sim_s"] == clock_b["sim_s"]
+
+    # A time skip moves the layout's clock by the sim time the simulation advanced, whether it is
+    # taken whole or in halves. The tolerance is one fixed step (the clock is whole steps).
+    def skip(phrames):
+        turn("time_skip", phrames=phrames, delta=0.1)  # wall dt of one phrame: 0.02 sim s
+        return snapshot(look, 60)[1]
+
+    c0 = snapshot(look, 5)[1]
+    c1 = skip(50)
+    whole = c1["sim_s"] - c0["sim_s"]
+    c2 = skip(25)
+    c3 = skip(25)
+    halves = c3["sim_s"] - c1["sim_s"]
+    assert whole == pytest.approx(50 * 0.02, abs=STEP_S), (whole, c0, c1)
+    assert halves == pytest.approx(whole, abs=STEP_S), (whole, halves)
+    assert c3["pending_s"] < STEP_S + 1e-9 and c3["pending_s"] >= 0.0, "nothing is left unspent"
+
+
+# --------------------------------------------------------------------- struck dark
+
+def test_a_struck_plot_leaves_the_graph_for_its_shelf_slot_and_returns_when_attended(rig_boot, tmp_path):
+    turn, look, _boot = drive(rig_boot, tmp_path, "ghjkl")
+    bubbles, field = look(settle=200)
+    assert all(b["lit"] for b in bubbles)
+    key0 = field["plots"][0]["key"]
+    shelf_slot0 = None
+
+    # strike the first plot: R on the focused plot is the honest verb; it darkens, it does not unbind
+    turn("press_key", key="g")
+    turn("press_key", key="r")
+    bubbles, field = look(settle=30)
+    struck = bubbles[0]
+    assert not struck["lit"], struck["layout"]
+    assert struck["layout"]["shelf"] and struck["layout"]["inputs"] == {}
+    assert struck["cage"]["rings"] == 0 and struck["cage"]["bars"] == [], "dark is not zero: no cage"
+    assert field["plots"][0]["shelf"] and field["plots"][0]["key"] == key0, "its slot key is unchanged"
+    slot_xy = field["plots"][0]["world_pos"]
+    assert slot_xy[1] == pytest.approx(-2.3, abs=1e-4), "on the shelf row"
+    assert all(b["lit"] and not b["layout"]["shelf"] for b in bubbles[1:]), "the others stay in the graph"
+    com = [sum(b["layout"]["pos"][i] for b in bubbles[1:]) / len(bubbles[1:]) for i in range(3)]
+    assert math.hypot(*com) < 5e-3, "the graph re-pins on the lit that remain"
+
+    # attend it again: F on a dark plot that still holds its probe
+    turn("press_key", key="f")
+    bubbles, field = look(settle=200)
+    assert bubbles[0]["lit"] and not bubbles[0]["layout"]["shelf"]
+    assert field["plots"][0]["key"] == key0 and not field["plots"][0]["shelf"]

@@ -88,8 +88,8 @@ const DRAIN_COLOR := Color(0.95, 0.40, 0.32)  # population flowing OUT at the so
 # time (never by the frame's dt), and samples the slow inputs (ties, attractor) every
 # SAMPLE_STEPS steps: a half second of sim time at the 30 Hz step.
 const SAMPLE_STEPS := 15
-const MAX_STEPS_PER_FRAME := 4      # a long hitch catches up in a few steps, never a spiral
-const NEWS_MEMORY_S := 1.0          # sim seconds the field takes to catch up with what it last showed
+const MAX_STEPS_PER_FRAME := 24     # a time skip is spent over several frames; the unspent time is carried, never dropped
+const NEWS_MEMORY_S := 0.2          # sim seconds the field takes to catch up with what it last showed (a second of play at 1x)
 const MOVE_EPS := 0.0001           # a step that moves nothing by more than this repositions no node
 const CENTRE_UNKNOWN := 0.5        # no attractor forecast: neither pole is favoured, so half the pull
 # Unattended ground (owner ruling 2026-08-11): a register the player has not attended still
@@ -185,7 +185,9 @@ var _cost_us := {"frames": 0, "tick": 0, "force": 0, "samples": 0, "sample_us": 
 var _mi_frame := 0                # MI stride counter (recompute correlations every MI_STRIDE)
 var _mi_segs: Array = []          # cached correlation segments: [posA, posB, color]
 var _mi_dirty := true             # force an MI recompute after a rebuild
-var _sim_acc := 0.0               # sim-clock seconds not yet spent on a force step
+var _sim_acc := 0.0               # sim-clock seconds not yet spent on a force step (carried, never dropped)
+var _sim_clock_s := 0.0           # sim seconds the layout has taken in total (rig read)
+var _evo_seen := -1.0             # the biome's sim seconds when last read; -1 = not yet
 var _sim_steps := 0               # force steps taken since the last rebuild
 var _sample_due := true           # re-read ties and the attractor on the next tick
 var _ties_by_reg: Dictionary = {} # reg -> {partner reg: mutual information, bits} (stride cache)
@@ -737,6 +739,7 @@ func _rebuild(biome, preserve_positions: bool = false) -> void:
 			_reposition_bubble_visuals(bubble)
 		_plots.append(bubble)
 	_sim_acc = 0.0
+	_evo_seen = -1.0
 	_sample_due = true
 
 
@@ -1683,7 +1686,7 @@ func _smooth_bloch(b: Dictionary, th: float, ph: float, rb: float, dt: float) ->
 		b["p_s"] = p_now
 	else:
 		b["p_s"] = lerpf(float(b.p_s), p_now, k)
-	b["size_s"] = clampf(float(b.p_s), 0.0, 1.0) * r_s
+	b["size_s"] = FFL.body_size(clampf(float(b.p_s), 0.0, 1.0), r_s)
 	var s_th := sin(float(b.th_s))
 	var phs: float = float(b.ph_s)
 	b["bloch_vis"] = Vector3(s_th * cos(phs), cos(float(b.th_s)), s_th * sin(phs)) * r_s
@@ -1806,6 +1809,22 @@ func _sample_inputs(biome, vc) -> void:
 	_cost_us["sample_us"] += Time.get_ticks_usec() - t_sample
 
 
+## Sim seconds the simulation has advanced since the last call: the batcher's per-biome sim
+## clock, summed where each step is taken (play, fast-forward and time skips alike). Paused time
+## advances no evolution, so it adds nothing. A field with no simulation under it (the standalone cognifold) has only its own
+## frame time, scaled by the flow scale.
+func _sim_seconds(biome, dt: float) -> float:
+	var batcher = farm_ref.get("biome_evolution_batcher") if farm_ref != null else null
+	if batcher == null or not batcher.has_method("get_biome_sim_seconds"):
+		return dt * clampf(_time_scale, 0.0, 1.0)
+	var now: float = batcher.get_biome_sim_seconds(_last_biome)
+	var seen := _evo_seen
+	_evo_seen = now
+	if seen < 0.0:
+		return 0.0
+	return maxf(now - seen, 0.0)
+
+
 ## The force graph (FieldForceLayout.gd; docs/design/FIELD_AS_PROJECTION.md section 5).
 ## Lit registers are the graph's nodes and are placed by the force step; every other plot, dark
 ## or empty, sits on the shelf at its own slot, drawn as the fog ball it is and nowhere near a
@@ -1823,7 +1842,7 @@ func _apply_force_layout(biome, vc, dt: float) -> void:
 			b["trail"] = []
 			var rec: Dictionary = b.reading
 			b["p_s"] = float(rec.get("p", 1.0))
-			b["size_s"] = float(rec.get("p", 1.0)) * float(rec.get("r", 1.0))
+			b["size_s"] = FFL.body_size(float(rec.get("p", 1.0)), float(rec.get("r", 1.0)))
 			b.pos = FFL.seed_position(seed_name, int(b.reg), R)
 			joined = true
 		elif was and not want:
@@ -1847,10 +1866,13 @@ func _apply_force_layout(biome, vc, dt: float) -> void:
 			if not lbl.position.is_equal_approx(shelf2):
 				lbl.position = shelf2
 
-	# the field's clock: whole fixed steps only, never the frame's dt
-	_sim_acc += dt * clampf(_time_scale, 0.0, 1.0)
-	var steps := mini(int(_sim_acc / FFL.STEP_S), MAX_STEPS_PER_FRAME)
-	_sim_acc = minf(_sim_acc - float(steps) * FFL.STEP_S, FFL.STEP_S)
+	# the simulation's clock: whole fixed steps only, never the frame's dt. Paused time advances no
+	# evolution, so it adds none and the graph holds still; a time skip taken while paused still counts.
+	var sim_s := _sim_seconds(biome, dt)
+	var due := FFL.steps_due(_sim_acc, sim_s, MAX_STEPS_PER_FRAME)
+	var steps: int = due[0]
+	_sim_acc = due[1]
+	_sim_clock_s += float(steps) * FFL.STEP_S
 	_sim_steps += steps
 	if joined or left or (steps > 0 and (_sim_steps % SAMPLE_STEPS) < steps):
 		_sample_due = true
@@ -2778,6 +2800,8 @@ func _rig_layout(b: Dictionary) -> Dictionary:
 		"shelf": not bool(b.get("in_graph", false)),
 		"slot": int(b.get("slot", -1)),
 		"radius": R,
+		"dot_r": ((b.dot.position - b.pos).length() if is_instance_valid(b.get("dot")) else 0.0),
+		"body_floor": FFL.BODY_FLOOR,
 		"inputs": {
 			"p": rec.get("p", null), "r": rec.get("r", null), "target": rec.get("target", null),
 			"news": rec.get("news", null), "ties": ties, "phi": rec.get("phi", null),
@@ -2933,6 +2957,7 @@ func rig_field_status() -> Dictionary:
 			"tick_us_mean": float(_cost_us["tick"]) / float(maxi(int(_cost_us["frames"]), 1)),
 			"layout_us_mean": float(_cost_us["force"]) / float(maxi(int(_cost_us["frames"]), 1)),
 			"samples": int(_cost_us["samples"]),
+			"clock": {"sim_s": _sim_clock_s, "steps": _sim_steps, "pending_s": _sim_acc},
 			"sample_us_mean": float(_cost_us["sample_us"]) / float(maxi(int(_cost_us["samples"]), 1)),
 		},
 	}
