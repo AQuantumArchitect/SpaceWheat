@@ -59,7 +59,7 @@ All in `Core/Visualization/QuantumField3D.gd`.
 | Gold ripeness ring | worth popping | `ripeness(p0,p1)` = ask | `_spawn` ring | folded into cage (brightness) |
 | Slot label | which key picks it | plot index | `_spawn_slot_label` | moves to chip |
 | Bank badge | banked pops, "x N" | bank count | `_update_bank_badge` | moves to chip |
-| Struck-dark dimming | collapsed plot | attention | `_update_attention_visual` | kept |
+| Attention | a bound probe (struck or not) | attention | `_update_attention_visual` | kept; one state, a struck plot does not dim |
 | Selection circle | the focus | focused plot | `_paint_camera_reticle` | kept, becomes the focused dial |
 | Check circle (cyan) | multi-select member | checked plots | same | kept, becomes the checked dial |
 | Empty-plot ring | plot without a register | none | same | retired, replaced by the shelf (section 5) |
@@ -236,7 +236,7 @@ Tuned: `k_c`, `k_r`, `k_mi`, drag. Derived: rest length from MI bits, the dark-p
 
 Determinism: seed from the biome name and register ids. Same state and same seed give the same positions. The pytest check reads positions twice under a fixed seed.
 
-Shelf: dark and empty plots do not enter the graph. They sit in a fixed row at the side, "like bowling balls on a shelf", one slot per plot index, so each stays a click target. This touches the 2026-08-11 ruling that the ball always draws and the biome shape is constant. Flag it for the owner (question 5). The shelf slot stays drawn as a fog ball; only its place changes.
+Shelf: unattended and empty plots do not enter the graph. They sit in a fixed row at the side, "like bowling balls on a shelf", one slot per plot index, so each stays a click target. This touches the 2026-08-11 ruling that the ball always draws and the biome shape is constant. Flag it for the owner (question 5). The shelf slot stays drawn as a fog ball; only its place changes.
 
 MI cache: `get_mutual_information` returns 0.0 when `_mi_values` is empty, which is the rig's case (lookahead off, so the batcher never fills it, ~2516 of `BiomeEvolutionBatcher.gd`). Call `QuantumComputer.refresh_cached_mi()` on `FORCE_STRIDE` when the cache is empty. It is pinned in `tests/test_lane_minimalism.py` (~834). How it behaves per call at stride: not measured.
 
@@ -244,7 +244,22 @@ Attractor throttle: `get_attractor_state` runs an eigendecomposition per call (f
 
 Test change: `tests/test_empty_plot_slots.py` asserts that after `inject_icon` every plot's `screen_pos` equals its old value for all six plots. A graph moves occupied plots. Change it to: shelf slots are stable per slot index; graph nodes are not compared. Also keep: all `screen_pos` inside the viewport, spacing above zero, plain `h` focuses, a second `h` checks.
 
-Rig checks: tied pairs sit closer than untied; dark plots are on the shelf; positions are stable under a fixed seed.
+Rig checks: tied pairs sit closer than untied; unattended plots are on the shelf, a struck plot is not; positions are stable under a fixed seed.
+
+### As built (force graph, 12 Dec 2026)
+
+Built as `Core/Visualization/FieldForceLayout.gd` (pure maths, tested on synthetic readings in `tests/test_field_force_graph.gd`) and driven from `QuantumField3D._apply_force_layout`. It is not the section's equation table: the form is simpler and the deviations are these.
+
+- **Four dependences, one mark each** (rows in `ProjectionTable`): body size is `p * r` (the ball, `_smooth_bloch`); centrality is `target` (a pull to the middle, `K_CENTRE * target`; no forecast reads as one half, `CENTRE_UNKNOWN`); distance is `ties` (a spring per tie, rest length falling from `TIE_SPAN_R` radii to touching as the tie's bits rise to `MI_FULL`, strength `K_TIE * share`); agitation is `news` (a force `K_AGITATE * news` turning with the Bloch phase). Plus a `K_REPEL / d^2` repulsion, a hard no-overlap floor, and the centre of mass pinned (the mean force is taken out of every step).
+- **Overdamped, not drag-and-smooth.** Each step moves a node by `force * MOBILITY` (at most `MAX_MOVE`); there is no velocity, no `DRAG` and no `DRIFT_SMOOTH`. The motion is the glide.
+- **Clock.** The field accumulates its own time (`dt * time flow`, capped at 1) and takes whole `STEP_S` (1/30 s) steps, at most `MAX_STEPS_PER_FRAME` a frame. It is not the phrame clock: the field does not know phrames. A lit register that joins the graph is placed at once (`settle`, to rest or `SETTLE_STEPS`); after that only fixed steps move it.
+- **Seed.** A new node starts `1.5` radii from the middle along a direction hashed from the biome name and register id (`seed_dir`). No RNG.
+- **News.** The field keeps `shown_p0` per register, the north marginal it last showed; it catches up with the reading over `NEWS_MEMORY_S` of field time. First sight shows the reading as it is (news 0), so only a change moves a register. This is the field's own "last shown" for `GlyphReading.of`.
+- **Inputs are sampled, not read per frame.** Every `SAMPLE_STEPS` steps (half a second) and whenever the set of lit registers changes, `_sample_inputs` re-reads ties and the attractor into per-register caches. The batcher's MI cache is the source; with lookahead off it is empty, so the sample scores the live state once (`refresh_cached_mi`, the call a gate makes). The attractor is one eigendecomposition per sample; it is not re-run on a gate or a measurement except through the change in who is lit.
+- **Units.** `MI_FULL` is one bit: a full tie. A Bell pair (two bits) is past it and sits together too.
+- **Shelf.** Unattended and empty plots are not nodes; a struck plot is still attended and stays a node, and a gathered plot is released and goes to the shelf. Each sits at `shelf_position(slot, count)`: one row at `SHELF_Y`, one slot per plot index, whoever is lit. A plot on the shelf is a fog ball at full size, with no dot and no cage; MI web, metro lines, vectors and flow arrows (`_in_graph`) join graph nodes only. Pointing and keys are unchanged: they read the node's live position.
+- **Retired.** `_layout_pos` and `SHELL`, `DRIFT_MAX`, `DRIFT_SMOOTH`, `REPEL_MARGIN`, `_apply_force_dynamics`, `_recompute_attraction`, the bubble `anchor`, and the Hamiltonian-coupling term in the attraction (the metro lines keep drawing that wiring as their own channel). The orbit pivot needs no offset any more: a lone register sits on it.
+- **Not verified.** Nobody has looked at this on a screen. The constants are tuned on one biome by number (`tests/test_field_force_graph.py`), not by eye. The dot lies on the cage's unit ball (radius `R`) while the body shrinks to `p * r`, so at `p = .5, r = 1` the dot sits outside the body, on the cage.
 
 ## 6. Plot chips, then all biomes at once
 
@@ -298,7 +313,7 @@ Floor for every PR: `SW_SKIP_LONG=1 python3 -m pytest tests/ -q`. Godot tests ne
 | 2 | Should hat NULL also exist, beside plot NULL? | no; the hat stays Ace |
 | 3 | `'` is in `PLOT_ROW_KEYCODES` as the 7th plot key and is also NULL. Which wins, and what is the 7th plot's key? | `'` is NULL; the 7th plot has no key until named |
 | 4 | Are miniatures fogged when unattended? | yes |
-| 5 | May dark plots leave the biome shape for the shelf (touches the 2026-08-11 ruling)? | yes, as a fixed row |
+| 5 | May unattended plots leave the biome shape for the shelf (touches the 2026-08-11 ruling)? | yes, as a fixed row |
 | 6 | Adopt the non-Ace rows of the section 3 table (from the #197 design doc)? | inherit Ace until adopted |
 | 7 | Druid drag to rotate ("click and drag for druid rotations", #197): per step or per drag pricing, and live or release-time spin? | per step, resolved on release (the doc's first proposal) |
 | 8 | Do other hats get a `hold` verb? | no; only Ace |

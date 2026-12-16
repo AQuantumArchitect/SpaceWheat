@@ -18,6 +18,8 @@ state has been.
   word literally adds a term to H.
 - **The lines between orbs** are mutual information — plots that genuinely know something about
   each other. They brighten and fade as the joint state evolves. Product states draw nothing.
+  Since the field became a force graph (FIELD_AS_PROJECTION.md section 5) the same information
+  also sets distance: plots that know more about each other sit nearer.
 - **Gates** (the swipe across plots) apply real 2-qubit unitaries — the bell/cluster gates from
   the standard toolkit, applied to the live field.
 - **Measuring** collapses the state (genuine Born-rule sampling — the outcome is not scripted),
