@@ -128,13 +128,15 @@ def test_the_layout_maths_headless():
 
 # ------------------------------------------------------------------- the drive
 
-def drive(rig_boot, tmp_path, attend):
-    rig, _ = rig_boot(
+def drive(rig_boot, tmp_path, attend, listeners=None):
+    rig, proc = rig_boot(
         scenario_id="new_game_easy",
         allow_resource_injection=False,
         listener_log_path=tmp_path / "rig.log",
         extra_env={"RIG_UNLOCK_ALL": "0", "RIG_MOUNT_FIELD": "1"},
     )
+    if listeners is not None:
+        listeners.append((type(rig), proc))
     turns = count(1)
 
     def turn(action, **kwargs):
@@ -236,12 +238,33 @@ def test_dark_plots_sit_on_the_shelf_and_the_lit_are_the_graph(rig_boot, tmp_pat
     assert focus_turn["field"]["plots"][0]["dial"] == "focus"
 
 
+TIED_BITS = 0.1  # mutual information, in bits, from which a tie holds two marks a distance apart
+
+
+def reads_alike(x, y):
+    """Two registers read the same state when p, r and target agree to 0.02 and every tie agrees to
+    five percent of itself with the same partners. Ties are small (a hundredth of a bit up to a
+    few tenths), so an absolute 0.02 on a tie is no test at all: a tie of 0.012 against 0.016 moved
+    one pair by 0.6 and still passed it."""
+    if not all(abs(x[k] - y[k]) < 0.02 for k in ("p", "r", "target")):
+        return False
+    if set(x["ties"]) != set(y["ties"]):
+        return False
+    return all(abs(v - y["ties"][k]) <= 0.05 * max(v, y["ties"][k]) for k, v in x["ties"].items())
+
+
 def test_positions_agree_across_two_boots_at_the_same_seed_and_state(rig_boot, tmp_path):
     reads_ = []
     for run in range(2):
-        _turn, look, _boot = drive(rig_boot, tmp_path, "ghjkl")
+        listeners = []
+        _turn, look, _boot = drive(rig_boot, tmp_path, "ghjkl", listeners)
         bubbles, field = look(settle=300)
         reads_.append(({b["register_id"]: b for b in bubbles}, field))
+        # One listener at a time: a boot that is read and left running keeps ticking the whole
+        # field beside the next boot, and on a loaded box the two starve each other until the
+        # rig's heartbeat goes stale (the CI timeout on turn 12 of the second boot).
+        for rig_cls, proc in listeners:
+            rig_cls.terminate_listener(proc, timeout_s=5.0)
     (a, fa), (b, fb) = reads_
     assert set(a) == set(b)
     # the shelf is a function of the plot index alone: identical
@@ -253,17 +276,18 @@ def test_positions_agree_across_two_boots_at_the_same_seed_and_state(rig_boot, t
     # distances that follow from readings that agree.
     agree = 0
     for ra, rb in itertools.combinations(sorted(a), 2):
-        ia, ib = a[ra]["layout"]["inputs"], b[ra]["layout"]["inputs"]
-        # the same state: every input of both registers (and the tie between them) agrees
-        close = all(abs(ia[k] - ib[k]) < 0.02 for k in ("p", "r", "target"))
-        for k, v in a[ra]["layout"]["inputs"]["ties"].items():
-            close = close and abs(v - b[ra]["layout"]["inputs"]["ties"].get(k, 0.0)) < 0.02
-        for k, v in a[rb]["layout"]["inputs"]["ties"].items():
-            close = close and abs(v - b[rb]["layout"]["inputs"]["ties"].get(k, 0.0)) < 0.02
-        if not close:
+        close = all(reads_alike(a[r]["layout"]["inputs"], b[r]["layout"]["inputs"]) for r in (ra, rb))
+        # only a pair the readings tie together is held to a distance; a pair with no tie, or a
+        # hair of one, has nothing but the graph's soft modes between it and wherever its history
+        # left it, so two boots a few steps apart place it differently and both are right
+        tied = min(a[ra]["layout"]["inputs"]["ties"].get(str(rb), 0.0),
+                   b[ra]["layout"]["inputs"]["ties"].get(str(rb), 0.0)) >= TIED_BITS
+        if not (close and tied):
             continue
         agree += 1
-        assert abs(dist(a[ra], a[rb]) - dist(b[ra], b[rb])) < 0.35, (ra, rb)
+        assert abs(dist(a[ra], a[rb]) - dist(b[ra], b[rb])) < 0.35, (
+            ra, rb, dist(a[ra], a[rb]), dist(b[ra], b[rb]), fa["cost"]["clock"], fb["cost"]["clock"],
+            a[ra]["layout"]["inputs"], b[ra]["layout"]["inputs"], a[rb]["layout"]["inputs"], b[rb]["layout"]["inputs"])
     # Boots rarely read the very same state (the simulation runs between them), so there may be
     # nothing to compare; exact determinism of the maths is tests/test_field_force_graph.gd.
     print(f"two boots: {agree} pairs read alike")
