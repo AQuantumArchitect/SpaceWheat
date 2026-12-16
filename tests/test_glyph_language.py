@@ -724,3 +724,55 @@ def test_in_game_chatter_speaks_the_glyph_language(tmp_path):
     assert "orphaned_icons" not in speakers
     assert any(ev.get("story") for ev in lines), "the Story room heard nobody"
     assert re.search(r"^GLYPH_B \S+ [1-9]", result.stdout, re.M), "B found no connected faction's line"
+
+
+# --- the quoted faction name -------------------------------------------------
+#   fname := Name " '" glyph glyph "'"     south pole first, then north pole
+# Inside the quotes the order is south then north; every bare pole pair elsewhere
+# stays north first. Name is the faction's stored English name.
+FNAME_RE = re.compile(r"^(.+?) '(.+)'$")
+FACTION_NAME_PROBE = "tests/faction_name_probe.gd"
+
+
+def parse_faction_name(text: str) -> dict:
+    m = FNAME_RE.match(text)
+    if not m:
+        raise ValueError(f"not a quoted faction name: {text!r}")
+    pair = glyphs_of(m.group(2))
+    if len(pair) != 2:
+        raise ValueError(f"a faction's naming pair is two glyphs, got {len(pair)}: {text!r}")
+    return {"name": m.group(1), "south": pair[0], "north": pair[1]}
+
+
+def render_faction_name(p: dict) -> str:
+    return f"{p['name']} '{p['south']}{p['north']}'"
+
+
+def test_the_reference_parser_reads_the_quoted_faction_name():
+    p = parse_faction_name("Debt Wardens '\u26d3\U0001F4B8'")
+    assert p == {"name": "Debt Wardens", "south": "\u26d3", "north": "\U0001F4B8"}
+    assert render_faction_name(p) == "Debt Wardens '\u26d3\U0001F4B8'"
+    for bad in ["Debt Wardens", "Debt Wardens ''", "Debt Wardens '\u26d3'",
+                "Debt Wardens '\u26d3\U0001F4B8\U0001F4B8'", "Debt Wardens \u26d3\U0001F4B8",
+                "Debt Wardens 'ab'"]:
+        with pytest.raises(ValueError):
+            parse_faction_name(bad)
+
+
+def test_every_faction_is_written_with_its_naming_pair_south_then_north():
+    result = _godot(FACTION_NAME_PROBE)
+    tail = (result.stdout + result.stderr)[-3000:]
+    assert result.returncode == 0, f"faction name probe failed:\n{tail}"
+    assert "SCRIPT ERROR" not in result.stdout + result.stderr, tail
+    rows = _rows(result.stdout, "FACTION_NAME")
+    data = json.loads((ROOT / "Core/Factions/data/factions.json").read_text(encoding="utf-8"))
+    real = [f for f in data if f["name"] != "orphaned_icons"]
+    by_name = {r["name"]: r["written"] for r in rows}
+    for f in real:
+        written = by_name[f["name"]]
+        p = parse_faction_name(written)
+        assert render_faction_name(p) == written
+        assert p["name"] == f["name"]
+        assert p["south"] == f["name_icon"]["pole_1"], f["name"]
+        assert p["north"] == f["name_icon"]["pole_0"], f["name"]
+    assert by_name["orphaned_icons"] == "orphaned_icons"

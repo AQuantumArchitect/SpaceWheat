@@ -545,7 +545,7 @@ func _build_affinity_body() -> void:
 		var speakers_arr: Array = row.speakers
 		if not speakers_arr.is_empty():
 			var sp_lbl := Label.new()
-			sp_lbl.text = " · " + ", ".join(speakers_arr)
+			sp_lbl.text = " · " + ", ".join(speakers_arr.map(func(n): return FactionRegistry.display_name(str(n))))
 			sp_lbl.add_theme_font_size_override("font_size", 10)
 			sp_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
 			sp_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -782,7 +782,7 @@ func _render_selected_icon_card() -> void:
 	var speakers: Array = card.get("faction_speakers", [])
 	if not speakers.is_empty():
 		var sp_lbl := Label.new()
-		sp_lbl.text = "spoken by  " + ", ".join(speakers)
+		sp_lbl.text = "spoken by  " + ", ".join(speakers.map(func(n): return FactionRegistry.display_name(str(n))))
 		sp_lbl.add_theme_font_size_override("font_size", 11)
 		sp_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
 		_detail_box.add_child(sp_lbl)
@@ -904,7 +904,7 @@ func get_inspect_text() -> String:
 	])
 	var speakers: Array = card.get("faction_speakers", [])
 	if not speakers.is_empty():
-		lines.append("spoken by " + ", ".join(speakers))
+		lines.append("spoken by " + ", ".join(speakers.map(func(n): return FactionRegistry.display_name(str(n)))))
 	var biomes: Array = card.get("biomes_present", [])
 	if not biomes.is_empty():
 		lines.append("biomes: " + ", ".join(biomes))

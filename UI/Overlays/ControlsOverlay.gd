@@ -434,7 +434,7 @@ func _build_felt_weather(farm) -> void:
 	_body_box.add_child(line)
 	var pinned: String = farm.get_pinned_faction_name() if farm.has_method("get_pinned_faction_name") else ""
 	if pinned != "":
-		_body_box.add_child(_make_muted_label("you are %s" % pinned, 13))
+		_body_box.add_child(_make_muted_label("you are %s" % FactionRegistry.display_name(pinned), 13))
 	_add_standing_ledger(farm, standings)
 
 
@@ -538,7 +538,7 @@ func _render_faction_attachment_panel(farm) -> void:
 		tag.custom_minimum_size = Vector2(56, 0)
 		hbox.add_child(tag)
 		var name_lbl := Label.new()
-		name_lbl.text = String(row.name)
+		name_lbl.text = FactionRegistry.display_name(String(row.name))
 		name_lbl.add_theme_font_size_override("font_size", 12)
 		name_lbl.custom_minimum_size = Vector2(140, 0)
 		hbox.add_child(name_lbl)
@@ -602,7 +602,7 @@ func _build_lexicon_section(farm) -> void:
 		var factions: Array = lex.get_factions_for_pair(p0, p1)
 		var label_text := "%s↔%s  %s" % [p0, p1, icon_name]
 		if not factions.is_empty():
-			label_text += "  · %s" % ", ".join(factions)
+			label_text += "  · %s" % ", ".join(factions.map(func(n): return FactionRegistry.display_name(str(n))))
 		var row := Label.new()
 		row.text = label_text
 		row.add_theme_font_size_override("font_size", 11)
@@ -1119,7 +1119,7 @@ func _make_story_inspect_panel() -> Control:
 
 	var faction: String = str(ev.get("faction", ""))
 	if faction != "":
-		box.add_child(_make_kv_row("speaker", faction))
+		box.add_child(_make_kv_row("speaker", FactionRegistry.display_name(faction)))
 		var farm = InstrumentLocator.resolve_active_farm(self)
 		if farm and "faction_standings" in farm:
 			var standings: Dictionary = farm.faction_standings
@@ -1609,7 +1609,7 @@ func _make_chatter_bubble(ev: Dictionary, selected: bool, key_str: String) -> Pa
 	header.add_child(key_label)
 
 	var speaker_label := Label.new()
-	speaker_label.text = "%s %s" % [str(ev.get("speaker", "")), str(ev.get("faction", ""))]
+	speaker_label.text = "%s %s" % [str(ev.get("speaker", "")), FactionRegistry.display_name(str(ev.get("faction", "")))]
 	speaker_label.add_theme_font_size_override("font_size", 13)
 	speaker_label.add_theme_color_override("font_color",
 		UIStyleFactory.COLOR_TAB_ACTIVE if selected else UIStyleFactory.COLOR_VALUE)
@@ -1742,7 +1742,7 @@ func _self_inspect_text() -> String:
 	if spot != "":
 		var s = standings[spot]
 		var sc: float = s.scalar() if (s != null and s.has_method("scalar")) else 0.0
-		lines.append("%s · standing %+.2f" % [spot, sc])
+		lines.append("%s · standing %+.2f" % [FactionRegistry.display_name(spot), sc])
 		if s != null:
 			lines.append("trst %+.2f  dbt %+.2f  attn %+.2f  acc %+.2f  leg %+.2f  ent %+.2f" % [
 				float(s.trust), float(s.debt), float(s.attention),
@@ -1780,7 +1780,7 @@ func _self_inspect_text() -> String:
 					continue
 				var ov: float = float(player_ag.overlap(f.alignment))
 				var tag := "[pinned] " if str(f.name) == pinned_name else ""
-				lines.append("%s%s overlap %.2f" % [tag, str(f.name), ov])
+				lines.append("%s%s overlap %.2f" % [tag, FactionRegistry.display_name(str(f.name)), ov])
 	return "\n".join(lines)
 
 

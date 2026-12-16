@@ -61,7 +61,11 @@
         "pole_0": "☀",
         "pole_1": "⚡"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🕳",
+      "pole_1": "🪐"
+    }
   },
   {
     "alignment_couplings": {
@@ -115,7 +119,11 @@
         "pole_0": "🔧",
         "pole_1": "💉"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🦴",
+      "pole_1": "💰"
+    }
   },
   {
     "alignment_couplings": {
@@ -179,7 +187,11 @@
         "pole_0": "🩹",
         "pole_1": "🔥"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "⚔",
+      "pole_1": "🧯"
+    }
   },
   {
     "alignment_couplings": {
@@ -262,7 +274,11 @@
         "pole_0": "⚖",
         "pole_1": "💰"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🦅",
+      "pole_1": "🩸"
+    }
   },
   {
     "alignment_couplings": {
@@ -320,7 +336,11 @@
         "pole_0": "🗺",
         "pole_1": "🔭"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🧭",
+      "pole_1": "📍"
+    }
   },
   {
     "name": "Cartographers of the Impossible",
@@ -378,7 +398,11 @@
         "pole_0": "🔭",
         "pole_1": "📍"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🗺",
+      "pole_1": "🧭"
+    }
   },
   {
     "description": "The eternal substrate. Sun and moon, the four elements. The abiotic foundation.",
@@ -431,7 +455,11 @@
         "pole_0": "⛰",
         "pole_1": "🌬"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "☀",
+      "pole_1": "🌙"
+    }
   },
   {
     "alignment_couplings": {
@@ -496,7 +524,11 @@
         "pole_0": "⚔",
         "pole_1": "🩸"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "✊",
+      "pole_1": "🚩"
+    }
   },
   {
     "name": "Chop Docs",
@@ -542,7 +574,11 @@
         "pole_0": "⚙️",
         "pole_1": "🔧"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "💉",
+      "pole_1": "🦴"
+    }
   },
   {
     "name": "Chorus of Oblivion",
@@ -596,7 +632,11 @@
         "pole_0": "🫥",
         "pole_1": "🕯"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🎶",
+      "pole_1": "🔔"
+    }
   },
   {
     "name": "Chronicle Keepers",
@@ -642,7 +682,11 @@
         "pole_0": "🗃",
         "pole_1": "📖"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🕰",
+      "pole_1": "🪦"
+    }
   },
   {
     "alignment_couplings": {
@@ -700,7 +744,11 @@
         "pole_0": "🪨",
         "pole_1": "🪤"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🌱",
+      "pole_1": "⛏"
+    }
   },
   {
     "alignment_couplings": {
@@ -758,7 +806,11 @@
         "pole_0": "🫧",
         "pole_1": "⚱"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "⭐",
+      "pole_1": "🕳"
+    }
   },
   {
     "name": "Debt Wardens",
@@ -812,7 +864,11 @@
         "pole_0": "👥",
         "pole_1": "💀"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "💸",
+      "pole_1": "⛓"
+    }
   },
   {
     "alignment_couplings": {
@@ -867,7 +923,11 @@
         "pole_0": "💾",
         "pole_1": "🧩"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "💾",
+      "pole_1": "🧩"
+    }
   },
   {
     "alignment_couplings": {
@@ -939,7 +999,11 @@
         "pole_0": "✊",
         "pole_1": "🌾"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🪓",
+      "pole_1": "🔥"
+    }
   },
   {
     "alignment_couplings": {
@@ -1008,7 +1072,11 @@
         "pole_0": "🩸",
         "pole_1": "🧵"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🫀",
+      "pole_1": "🧬"
+    }
   },
   {
     "alignment_couplings": {
@@ -1076,7 +1144,11 @@
         "pole_0": "🪨",
         "pole_1": "🏷️"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🛠",
+      "pole_1": "🧰"
+    }
   },
   {
     "alignment_couplings": {
@@ -1138,7 +1210,11 @@
         "pole_0": "🏛",
         "pole_1": "🏚"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🌱",
+      "pole_1": "💰"
+    }
   },
   {
     "description": "The tenders of flame and dough. Where wheat becomes bread.",
@@ -1204,7 +1280,11 @@
         "pole_0": "🔨",
         "pole_1": "🧺"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🔥",
+      "pole_1": "❄️"
+    }
   },
   {
     "alignment_couplings": {
@@ -1273,7 +1353,11 @@
         "pole_0": "🌿",
         "pole_1": "🌾"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🫖",
+      "pole_1": "🥣"
+    }
   },
   {
     "alignment_couplings": {
@@ -1337,7 +1421,11 @@
         "pole_0": "🧪",
         "pole_1": "⚗️"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🧬",
+      "pole_1": "🧫"
+    }
   },
   {
     "alignment_couplings": {
@@ -1397,7 +1485,11 @@
         "pole_0": "🪞",
         "pole_1": "⚖"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🍷",
+      "pole_1": "🌹"
+    }
   },
   {
     "name": "Ink Wardens",
@@ -1451,7 +1543,11 @@
         "pole_0": "🗃",
         "pole_1": "⛓"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "📜",
+      "pole_1": "🖋"
+    }
   },
   {
     "alignment_couplings": {
@@ -1515,7 +1611,11 @@
         "pole_0": "⛪",
         "pole_1": "🗝"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🧘",
+      "pole_1": "📿"
+    }
   },
   {
     "alignment_couplings": {
@@ -1580,7 +1680,11 @@
         "pole_0": "🧭",
         "pole_1": "🌾"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🐑",
+      "pole_1": "🛸"
+    }
   },
   {
     "alignment_couplings": {
@@ -1653,7 +1757,11 @@
         "pole_0": "🪣",
         "pole_1": "🌾"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "💧",
+      "pole_1": "⚖"
+    }
   },
   {
     "alignment_couplings": {
@@ -1720,7 +1828,11 @@
         "pole_0": "🧘",
         "pole_1": "🕯"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🔇",
+      "pole_1": "🤫"
+    }
   },
   {
     "alignment_couplings": {
@@ -1789,7 +1901,11 @@
         "pole_0": "🔥",
         "pole_1": "🌫"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🔋",
+      "pole_1": "⚙"
+    }
   },
   {
     "alignment_couplings": {
@@ -1854,7 +1970,11 @@
         "pole_0": "🔔",
         "pole_1": "🗝"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🪢",
+      "pole_1": "📿"
+    }
   },
   {
     "alignment_couplings": {
@@ -1916,7 +2036,11 @@
         "pole_0": "🧿",
         "pole_1": "🔦"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🏮",
+      "pole_1": "🕯"
+    }
   },
   {
     "name": "Laughing Court",
@@ -1970,7 +2094,11 @@
         "pole_0": "🍷",
         "pole_1": "😂"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🎭",
+      "pole_1": "💃"
+    }
   },
   {
     "alignment_couplings": {
@@ -2032,7 +2160,11 @@
         "pole_0": "📘",
         "pole_1": "💸"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "💰",
+      "pole_1": "⚖"
+    }
   },
   {
     "alignment_couplings": {
@@ -2103,7 +2235,11 @@
         "pole_0": "🦠",
         "pole_1": "🌾"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🦗",
+      "pole_1": "🐜"
+    }
   },
   {
     "alignment_couplings": {
@@ -2159,7 +2295,11 @@
         "pole_0": "🧵",
         "pole_1": "👘"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🪢",
+      "pole_1": "🪡"
+    }
   },
   {
     "description": "The invisible hands that push and pull. Greed and fear dance eternal.",
@@ -2210,7 +2350,11 @@
         "pole_0": "📦",
         "pole_1": "🏚️"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🐂",
+      "pole_1": "🐻"
+    }
   },
   {
     "alignment_couplings": {
@@ -2275,7 +2419,11 @@
         "pole_0": "🧮",
         "pole_1": "📊"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "📘",
+      "pole_1": "📐"
+    }
   },
   {
     "alignment_couplings": {
@@ -2336,7 +2484,11 @@
         "pole_0": "💰",
         "pole_1": "🔮"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "📼",
+      "pole_1": "🧩"
+    }
   },
   {
     "name": "Memory Weavers",
@@ -2390,7 +2542,11 @@
         "pole_0": "🕸",
         "pole_1": "🌑"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🫥",
+      "pole_1": "🪦"
+    }
   },
   {
     "alignment_couplings": {
@@ -2457,7 +2613,11 @@
         "pole_0": "🪓",
         "pole_1": "🪵"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "👥",
+      "pole_1": "🍞"
+    }
   },
   {
     "alignment_couplings": {
@@ -2515,7 +2675,11 @@
         "pole_0": "📐",
         "pole_1": "🏺"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🧱",
+      "pole_1": "🏛"
+    }
   },
   {
     "alignment_couplings": {
@@ -2572,7 +2736,11 @@
         "pole_0": "🧫",
         "pole_1": "🧿"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🌿",
+      "pole_1": "🦠"
+    }
   },
   {
     "alignment_couplings": {
@@ -2636,7 +2804,11 @@
         "pole_0": "🌱",
         "pole_1": "💧"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🌙",
+      "pole_1": "🍄"
+    }
   },
   {
     "alignment_couplings": {
@@ -2701,7 +2873,11 @@
         "pole_0": "🚧",
         "pole_1": "🔐"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🚪",
+      "pole_1": "🗝"
+    }
   },
   {
     "alignment_couplings": {
@@ -2773,7 +2949,11 @@
         "pole_0": "📘",
         "pole_1": "⚡"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "⛓",
+      "pole_1": "🪨"
+    }
   },
   {
     "alignment_couplings": {
@@ -2838,7 +3018,11 @@
         "pole_0": "🛡",
         "pole_1": "👑"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "⚔",
+      "pole_1": "💱"
+    }
   },
   {
     "description": "The hunters. They cull the weak and shepherd death.",
@@ -2897,7 +3081,11 @@
         "pole_0": "🌾",
         "pole_1": "🐑"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🐺",
+      "pole_1": "🦌"
+    }
   },
   {
     "alignment_couplings": {
@@ -2966,7 +3154,11 @@
         "pole_0": "🐝",
         "pole_1": "🐇"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🦠",
+      "pole_1": "🩸"
+    }
   },
   {
     "alignment_couplings": {
@@ -3017,7 +3209,11 @@
         "pole_0": "🌾",
         "pole_1": "🌱"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🐝",
+      "pole_1": "🌿"
+    }
   },
   {
     "alignment_couplings": {
@@ -3082,7 +3278,11 @@
         "pole_0": "🧪",
         "pole_1": "🧫"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🩺",
+      "pole_1": "🚫"
+    }
   },
   {
     "alignment_couplings": {
@@ -3151,7 +3351,11 @@
         "pole_0": "🛶",
         "pole_1": "📋"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "⚓",
+      "pole_1": "🪝"
+    }
   },
   {
     "alignment_couplings": {
@@ -3217,7 +3421,11 @@
         "pole_0": "🌠",
         "pole_1": "⚡"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🍼",
+      "pole_1": "✨"
+    }
   },
   {
     "alignment_couplings": {
@@ -3279,7 +3487,11 @@
         "pole_0": "🧭",
         "pole_1": "🔗"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🧩",
+      "pole_1": "🗺"
+    }
   },
   {
     "alignment_couplings": {
@@ -3343,7 +3555,11 @@
         "pole_0": "📡",
         "pole_1": "🔊"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "💃",
+      "pole_1": "🎼"
+    }
   },
   {
     "alignment_couplings": {
@@ -3404,7 +3620,11 @@
         "pole_0": "💎",
         "pole_1": "🌫"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🚀",
+      "pole_1": "⚙"
+    }
   },
   {
     "name": "Rose Wardens",
@@ -3459,7 +3679,11 @@
         "pole_0": "🌺",
         "pole_1": "⚔"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🌹",
+      "pole_1": "🥀"
+    }
   },
   {
     "alignment_couplings": {
@@ -3524,7 +3748,11 @@
         "pole_0": "⛪",
         "pole_1": "🍂"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🕯",
+      "pole_1": "🔥"
+    }
   },
   {
     "name": "Salt Scribes",
@@ -3579,7 +3807,11 @@
         "pole_0": "🪨",
         "pole_1": "📜"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🐚",
+      "pole_1": "🧂"
+    }
   },
   {
     "alignment_couplings": {
@@ -3646,7 +3878,11 @@
         "pole_0": "🕵️",
         "pole_1": "⛓"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🛶",
+      "pole_1": "💧"
+    }
   },
   {
     "alignment_couplings": {
@@ -3704,7 +3940,11 @@
         "pole_0": "🏇",
         "pole_1": "🌱"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🏇",
+      "pole_1": "🌱"
+    }
   },
   {
     "alignment_couplings": {
@@ -3765,7 +4005,11 @@
         "pole_0": "📡",
         "pole_1": "👘"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🧵",
+      "pole_1": "🧶"
+    }
   },
   {
     "alignment_couplings": {
@@ -3829,7 +4073,11 @@
         "pole_0": "🧫",
         "pole_1": "🔬"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🧪",
+      "pole_1": "🧬"
+    }
   },
   {
     "alignment_couplings": {
@@ -3886,7 +4134,11 @@
         "pole_0": "🌠",
         "pole_1": "🛰"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🔭",
+      "pole_1": "📡"
+    }
   },
   {
     "alignment_couplings": {
@@ -3950,7 +4202,11 @@
         "pole_0": "🚀",
         "pole_1": "⚡"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "☀",
+      "pole_1": "⚙"
+    }
   },
   {
     "name": "Station Lords",
@@ -3996,7 +4252,11 @@
         "pole_0": "🏢",
         "pole_1": "🛂"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🚀",
+      "pole_1": "💰"
+    }
   },
   {
     "description": "The gentle grazers. They eat the green and feed the strong.",
@@ -4050,7 +4310,11 @@
         "pole_0": "🐇",
         "pole_1": "🌿"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🐇",
+      "pole_1": "🦌"
+    }
   },
   {
     "alignment_couplings": {
@@ -4118,7 +4382,11 @@
         "pole_0": "💎",
         "pole_1": "📡"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🎵",
+      "pole_1": "🔊"
+    }
   },
   {
     "alignment_couplings": {
@@ -4183,7 +4451,11 @@
         "pole_0": "💰",
         "pole_1": "🫧"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🪞",
+      "pole_1": "🔍"
+    }
   },
   {
     "alignment_couplings": {
@@ -4240,7 +4512,11 @@
         "pole_0": "🌿",
         "pole_1": "💧"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🫙",
+      "pole_1": "♻️"
+    }
   },
   {
     "alignment_couplings": {
@@ -4302,7 +4578,11 @@
         "pole_0": "📜",
         "pole_1": "🪙"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "💎",
+      "pole_1": "💍"
+    }
   },
   {
     "alignment_couplings": {
@@ -4357,7 +4637,11 @@
         "pole_0": "📋",
         "pole_1": "💳"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "📜",
+      "pole_1": "⚖"
+    }
   },
   {
     "alignment_couplings": {
@@ -4411,7 +4695,11 @@
         "pole_0": "📡",
         "pole_1": "🗣"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "📻",
+      "pole_1": "📶"
+    }
   },
   {
     "alignment_couplings": {
@@ -4470,7 +4758,11 @@
         "pole_0": "🪡",
         "pole_1": "🏮"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🕯",
+      "pole_1": "🧵"
+    }
   },
   {
     "alignment_couplings": {
@@ -4527,7 +4819,11 @@
         "pole_0": "🌠",
         "pole_1": "⚖"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🔭",
+      "pole_1": "⚫"
+    }
   },
   {
     "alignment_couplings": {
@@ -4588,7 +4884,11 @@
         "pole_0": "🧤",
         "pole_1": "🗑"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🧤",
+      "pole_1": "🌾"
+    }
   },
   {
     "alignment_couplings": {
@@ -4644,7 +4944,11 @@
         "pole_0": "🧪",
         "pole_1": "🚛"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "💊",
+      "pole_1": "📦"
+    }
   },
   {
     "name": "The Submersed",
@@ -4705,7 +5009,11 @@
         "pole_0": "💧",
         "pole_1": "🌙"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🌊",
+      "pole_1": "🐠"
+    }
   },
   {
     "alignment_couplings": {
@@ -4770,7 +5078,11 @@
         "pole_0": "🧲",
         "pole_1": "🔍"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "📐",
+      "pole_1": "🧮"
+    }
   },
   {
     "alignment_couplings": {
@@ -4831,7 +5143,11 @@
         "pole_0": "🚐",
         "pole_1": "⚙"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🪛",
+      "pole_1": "🧰"
+    }
   },
   {
     "name": "Umbra Exchange",
@@ -4886,7 +5202,11 @@
         "pole_0": "🕵️",
         "pole_1": "💀"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🗝",
+      "pole_1": "💰"
+    }
   },
   {
     "alignment_couplings": {
@@ -4951,7 +5271,11 @@
         "pole_0": "🧷",
         "pole_1": "🧿"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🪞",
+      "pole_1": "👤"
+    }
   },
   {
     "alignment_couplings": {
@@ -5034,7 +5358,11 @@
         "pole_0": "🌲",
         "pole_1": "🪵"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🌱",
+      "pole_1": "🌿"
+    }
   },
   {
     "alignment_couplings": {
@@ -5091,7 +5419,11 @@
         "pole_0": "♟",
         "pole_1": "🕰"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "⚫",
+      "pole_1": "⚜"
+    }
   },
   {
     "name": "Void Serfs",
@@ -5137,7 +5469,11 @@
         "pole_0": "💸",
         "pole_1": "💀"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "👥",
+      "pole_1": "⛓"
+    }
   },
   {
     "name": "Void Troubadours",
@@ -5188,7 +5524,11 @@
         "pole_0": "💫",
         "pole_1": "🏮"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🎸",
+      "pole_1": "🎼"
+    }
   },
   {
     "alignment_couplings": {
@@ -5282,7 +5622,11 @@
         "pole_0": "💎",
         "pole_1": "⛏"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🌋",
+      "pole_1": "🔥"
+    }
   },
   {
     "name": "Vortex Readers",
@@ -5346,7 +5690,11 @@
         "pole_0": "🌋",
         "pole_1": "🌊"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🌀",
+      "pole_1": "🐙"
+    }
   },
   {
     "alignment_couplings": {
@@ -5405,7 +5753,11 @@
         "pole_0": "🌿",
         "pole_1": "🌱"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🔥",
+      "pole_1": "🍂"
+    }
   },
   {
     "alignment_couplings": {
@@ -5471,7 +5823,11 @@
         "pole_0": "🥖",
         "pole_1": "⛪"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🍞",
+      "pole_1": "💨"
+    }
   },
   {
     "name": "Forgewright Union",
@@ -5523,7 +5879,11 @@
         "pole_0": "🔧",
         "pole_1": "🔨"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🔥",
+      "pole_1": "🪨"
+    }
   },
   {
     "name": "Lamplighters",
@@ -5581,7 +5941,11 @@
         "pole_0": "🌉",
         "pole_1": "🪔"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🌉",
+      "pole_1": "🔥"
+    }
   },
   {
     "name": "Timekeepers",
@@ -5627,7 +5991,11 @@
         "pole_0": "⏰",
         "pole_1": "⚙"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "⌛",
+      "pole_1": "⏳"
+    }
   },
   {
     "name": "Prismatic Cascade",
@@ -5673,7 +6041,11 @@
         "pole_0": "💥",
         "pole_1": "❄️"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🌟",
+      "pole_1": "🌈"
+    }
   },
   {
     "name": "Phase Keepers",
@@ -5718,7 +6090,11 @@
         "pole_0": "🌙",
         "pole_1": "🍂"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🌕",
+      "pole_1": "🌘"
+    }
   },
   {
     "name": "Archivists",
@@ -5771,7 +6147,11 @@
         "pole_0": "📜",
         "pole_1": "💰"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "📕",
+      "pole_1": "🔑"
+    }
   },
   {
     "name": "CycleKeepers",
@@ -5821,7 +6201,11 @@
         "pole_0": "🦋",
         "pole_1": "🕷"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🐛",
+      "pole_1": "🦋"
+    }
   },
   {
     "name": "The Demos",
@@ -5895,7 +6279,11 @@
           }
         ]
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "👥",
+      "pole_1": "🌾"
+    }
   },
   {
     "name": "orphaned_icons",
@@ -6474,7 +6862,11 @@
         "pole_0": "🔓",
         "pole_1": "🔍"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🧂",
+      "pole_1": "🛶"
+    }
   },
   {
     "name": "Sunlit Canopy",
@@ -6519,7 +6911,11 @@
         "pole_0": "🟡",
         "pole_1": "🔻"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🌿",
+      "pole_1": "🍂"
+    }
   },
   {
     "name": "Twilight Recyclers",
@@ -6564,7 +6960,11 @@
         "pole_0": "🧱",
         "pole_1": "🌊"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "🧱",
+      "pole_1": "🌊"
+    }
   },
   {
     "name": "Toxic Abyss",
@@ -6616,6 +7016,10 @@
         "pole_0": "🪼",
         "pole_1": "⚫"
       }
-    ]
+    ],
+    "name_icon": {
+      "pole_0": "☠",
+      "pole_1": "🧪"
+    }
   }
 ]

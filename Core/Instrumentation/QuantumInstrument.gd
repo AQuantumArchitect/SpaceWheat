@@ -609,7 +609,7 @@ func _open_market_commitments() -> Array:
 		var what := GlyphLanguage.count(str(q.get("resource", "")), qty) if qty > 1 else str(q.get("resource", ""))
 		var faction := str(q.get("faction", ""))
 		if faction != "":
-			what = "%s for %s" % [what, faction]
+			what = "%s for %s" % [what, FactionRegistry.display_name(faction)]
 		what = what.strip_edges()
 		out.append(what if what != "" else str(q.get("display_name", "a commitment")))
 	return out
