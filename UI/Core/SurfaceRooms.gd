@@ -3,8 +3,8 @@ extends Object
 
 ## One grammar for C and X.
 ##   T  identity of the surface (Manifold / Self)
-##   Y  the board of offers (Deals / Arc)
-##   U  what you have taken on (Charge; on C the held deals sit on Deals, lit)
+##   Y  the board of offers (Deals / Arc; Arc also holds what you took on)
+##   U  unused on both surfaces (held deals sit on Deals, lit; held charges sit on Arc)
 ##   I  information (Guide, on X)
 ##   O  the world's chatter (Story, on X)
 ##
@@ -14,7 +14,7 @@ extends Object
 ## to get there asks SurfaceGraph.path().
 ##
 ## C has two tabs: Manifold, and Deals (offers and the deals you hold, one page of glyph
-## lines). Charge holds signed teachings.
+## lines). Arc holds offered and signed teachings on one page, grouped by arc.
 ## The item noun is Contract on C, Teaching on X — toasts, tabs, and
 ## Accept/Claim gold compose from this file.
 
@@ -28,14 +28,12 @@ const ROOM_MANIFOLD := "manifold"
 const ROOM_DEALS := "deals"
 const ROOM_SELF := "self"
 const ROOM_ARC := "arc"
-const ROOM_CHARGE := "charge"
 const ROOM_GUIDE := "guide"
 
 const NAME_MANIFOLD := "Manifold"
 const NAME_DEALS := "Deals"
 const NAME_SELF := "Self"
 const NAME_ARC := "Arc"
-const NAME_CHARGE := "Charge"
 const NAME_GUIDE := "Guide"
 const NAME_STORY := "Story"
 
@@ -54,7 +52,6 @@ static func x_tabs() -> Array:
 	return [
 		{"key": KEY_IDENTITY, "frame": ROOM_SELF, "name": NAME_SELF},
 		{"key": KEY_OFFERS, "frame": ROOM_ARC, "name": NAME_ARC},
-		{"key": KEY_HELD, "frame": ROOM_CHARGE, "name": NAME_CHARGE},
 		{"key": KEY_INFO, "frame": ROOM_GUIDE, "name": NAME_GUIDE},
 	]
 
@@ -86,7 +83,7 @@ static func offers_cue(surface: String) -> String:
 static func held_cue(surface: String) -> String:
 	if str(surface) == "C":
 		return tab_cue(KEY_OFFERS, NAME_DEALS)   # held deals are lit lines on the same page
-	return tab_cue(KEY_HELD, NAME_CHARGE)
+	return tab_cue(KEY_OFFERS, NAME_ARC)
 
 
 static func walk_open_offers(surface: String) -> String:
@@ -98,7 +95,7 @@ static func walk_open_offers(surface: String) -> String:
 static func walk_open_held(surface: String) -> String:
 	if str(surface) == "C":
 		return "▸ [C]ontracts then %s" % held_cue("C")
-	return "▸ [X] then Charge [%s]" % KEY_HELD
+	return "▸ [X] then Arc [%s]" % KEY_OFFERS
 
 
 static func self_pointer_with_doors() -> String:

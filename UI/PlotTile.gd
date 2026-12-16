@@ -39,7 +39,7 @@ var growth_bar: ProgressBar
 var selection_border: ColorRect
 var territory_border: ColorRect  # Shows Icon control
 var number_label: Label
-var bank_label: Label   # what a struck plot has banked for Q: "🌾×3 🧺×2"
+var bank_label: Label   # what a struck plot has banked for Q: "3🌾 2🧺"
 var checkbox_label: Label  # NEW: Multi-select checkbox (☐/☑)
 var lindblad_indicator: Label  # Persistent Lindblad pump/drain indicator
 var entanglement_indicator: Control  # Visual ring showing entanglement status

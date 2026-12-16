@@ -53,7 +53,7 @@ Two details matter. The wallet delivery is `resource × quantity`; `cost_emoji` 
 Market row (`_make_offer_row`), one line plus a provenance line:
 
 ```
-[G] Hearth Keepers   🌾 × 3 ▲   → pays 🍞×4 ⭐+6%   ▮▮▮▯▯
+[G] Hearth Keepers   3🌾 ▲   → pays 4🍞 ⭐+6%   ▮▮▮▯▯
     from Village ⊗ HearthKeepers · τ=0.12  ·  🔒 held 42s · now 4▲
 ```
 
@@ -241,8 +241,8 @@ In Commitments the numbers are measured (the ask was frozen at accept). A leg th
 
 | Today | Now |
 |---|---|
-| `🌾 × 3 ▲` text | the ask tile, with `~` and the arrow |
-| `→ pays 🍞×4 ⭐+6%` text | the pay tiles. The `⭐+n%` stays as one trailing mark on the row, because the reputation loop was made legible on purpose. |
+| `3🌾 ▲` text | the ask tile, with `~` and the arrow |
+| `→ pays 4🍞 ⭐+6%` text | the pay tiles. The `⭐+n%` stays as one trailing mark on the row, because the reputation loop was made legible on purpose. |
 | faction label column on every row | the scope line above its rows (it appears once per issuer) |
 | comfort bar `▮▮▮▯▯` and its tooltip (share, depth, comfort) | dropped from the face. `MarketView` still computes them for sorting, and the numbers move to E. |
 | `from X ⊗ Y · τ=0.12` provenance line | to E |

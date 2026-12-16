@@ -1,4 +1,5 @@
 extends RefCounted
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 ## The one cost-dictionary → display-string authority (slop knot #13).
 ##
@@ -9,10 +10,10 @@ extends RefCounted
 ## body, per-site params, zero visible change — parity-probed 2026-08-03).
 ##
 ## opts:
-##   pair:   "emoji_times"     → "🌾×5"        (ProbeActions refusal messages)
+##   pair:   "emoji_times"     → "5🌾"        (ProbeActions refusal messages)
 ##           "amount_emoji"    → "5 🌾"        (FarmEconomy messages)
 ##           "neg_tight"       → "−5🌾"        (chip badges; ROUNDS floats)
-##           "neg_emoji_times" → "−🌾×5"/"−🌾" (submenu chips; bare emoji at ≤1)
+##           "neg_emoji_times" → "−5🌾"/"−🌾" (submenu chips; bare emoji at ≤1)
 ##           "emoji_neg"       → "🌾−5"        (EscapeMenu dev-inspector row)
 ##   sorted: sort emoji keys (default false — insertion order)
 ##   joiner: separator (default " ")
@@ -33,7 +34,7 @@ static func format_cost(cost: Dictionary, opts: Dictionary = {}) -> String:
 		var raw = cost[emoji]
 		match pair:
 			"emoji_times":
-				parts.append("%s×%d" % [str(emoji), int(raw)])
+				parts.append(GlyphLanguage.count(str(emoji), int(raw)))
 			"amount_emoji":
 				parts.append("%d %s" % [int(raw), str(emoji)])
 			"neg_tight":
@@ -42,7 +43,7 @@ static func format_cost(cost: Dictionary, opts: Dictionary = {}) -> String:
 				parts.append("−%d%s" % [int(round(float(raw))), str(emoji)])
 			"neg_emoji_times":
 				if float(raw) > 1.0:
-					parts.append("−%s×%d" % [str(emoji), int(raw)])
+					parts.append("−" + GlyphLanguage.count(str(emoji), int(raw)))
 				else:
 					parts.append("−%s" % str(emoji))
 			"emoji_neg":

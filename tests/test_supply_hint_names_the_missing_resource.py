@@ -2,7 +2,7 @@
 
 Playtest 2026-10-29: out of 🦅 (then the Captain chart price), the banner
 and toasts sent the player to the Village for baskets. The chart price has
-its own Village trade (since #103: 🍞×13 → 📜×5) that costs no gather at
+its own Village trade (since #103: 13🍞 → 5📜) that costs no gather at
 all; baskets only matter when the missing resource has to be gathered and
 the gather fee can't be paid.
 Source-contract pins on UI/Core/UIProgression.gd.

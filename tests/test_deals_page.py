@@ -47,20 +47,20 @@ def test_a_live_ask_is_a_forecast_and_a_settled_one_is_not(probe):
     live = [l for l in lines if "~" in l]
     settled = [l for l in lines if "~" not in l]
     assert live and settled
-    assert any("🌾×6~" in l for l in live)
-    assert any(re.search(r"⟨🌾×3\|", l) for l in settled), "a table trade's ask is settled, no ~"
+    assert any("6~🌾" in l for l in live)
+    assert any(re.search(r"⟨3🌾\|", l) for l in settled), "a table trade's ask is settled, no ~"
 
 
 def test_a_moved_quote_carries_its_arrow_and_where_it_stood(probe):
     moved = [l for l in probe["lines"] if "▲" in l or "▼" in l]
     assert moved, "an offer whose marginal moved since it was last looked at carries an arrow"
-    assert any(l.rstrip().endswith("🌾×5 ▲") for l in moved), moved
+    assert any(l.rstrip().endswith("5🌾 ▲") for l in moved), moved
 
 
 def test_a_held_deal_shows_what_it_still_owes_and_a_light(probe):
     held = [l for l in probe["lines"] if "🚦" in l]
     assert len(held) == 2
-    part = [l for l in held if "🧺×1  🚦" in l and "⟨🌾×3 🧺×1|" in l]
+    part = [l for l in held if "1🧺  🚦" in l and "⟨3🌾 1🧺|" in l]
     assert part, "the part-delivered trade names the piece still owed, then the light"
 
 

@@ -8,15 +8,16 @@ extends Control
 ## be added). So those marks are STROKES (draw_line, draw_polyline, draw_arc) or
 ## polygons, never a font lookup. Emoji are drawn from the EmojiRegistry textures
 ## (the bundled Twemoji set), falling back to the bundled Twemoji font. Everything
-## else (digits, `[` `]` `.` `~` `?` `×`, names) is ASCII/Latin-1, which the default
+## else (digits, `[` `]` `.` `~` `?`, names) is ASCII/Latin-1, which the default
 ## font has.
 ##
 ## A token is a Dictionary with a `kind`:
 ##   scope    {text}               `spacewheat/Village@4ed9` (⊗ inside it is a stroke)
 ##   text     {text}               plain run: digits, brackets of a population, spaces, words
 ##   emoji    {emoji}              one glyph
-##   count    {emoji, n}           an emoji with a small number ABOVE it; n is the text of
-##                                 the number ("3", "3~" forecast, "?" dark): `🍓×3`
+##   count    {emoji, n}           a number then its emoji, inline on one baseline, tight; n is
+##                                 the text of the number ("3", "3~" forecast, "?" dark):
+##                                 `3🍓`, `3~🍓`, `?🍓`
 ##   bracket  {sym}                one of ⟨ ⟩ | ⊗ ⌢ › ≥ ≤, drawn as strokes
 ##   light    {state}              🚦 lamp: "green" (🚦✅), "red" (🚦❌), "dark" (🚦)
 ##   arrow    {dir}                "up" ▲ or "down" ▼
@@ -47,7 +48,6 @@ const ARROW_DOWN := "▼"
 const LIGHT_TEXT := "🚦"
 const LIGHT_GREEN_TEXT := "🚦✅"
 const LIGHT_RED_TEXT := "🚦❌"
-const TIMES := "×"
 
 const COLOR_TEXT := Color(0.9, 0.95, 1.0)
 const COLOR_SCOPE := Color(0.5, 0.6, 0.7)
@@ -69,7 +69,6 @@ var tokens: Array = []
 
 var _cells: Array = []        # [{token_index, kind, x, w, ...}] in draw order
 var _content_size := Vector2.ZERO
-var _band := 0.0              # height reserved above the row for count numbers
 var _row_h := 0.0
 var _hits: Array[Control] = []
 var _spans: Array = []       # [x0, x1] of each token, for its hit target
@@ -104,7 +103,7 @@ static func token_text(t: Dictionary) -> String:
 		KIND_EMOJI:
 			return str(t.get("emoji", ""))
 		KIND_COUNT:
-			return "%s%s%s" % [str(t.get("emoji", "")), TIMES, str(t.get("n", "?"))]
+			return "%s%s" % [str(t.get("n", "?")), str(t.get("emoji", ""))]
 		KIND_BRACKET:
 			return str(t.get("sym", ""))
 		KIND_LIGHT:
@@ -150,7 +149,9 @@ func emoji_runs() -> Array[String]:
 ## Split one sentence into tokens (the inverse of text()). Pure.
 ##   a leading `spacewheat/…@xxxx`, `faction/…@xxxx` or `ledger/…@xxxx` is a scope token
 ##   ⟨ ⟩ | ⊗ ⌢ › ≥ ≤ are bracket tokens        ▲ ▼ are arrows
-##   🚦 (with an optional ✅ or ❌) is a light      emoji×n is a count; other emoji are emoji
+##   🚦 (with an optional ✅ or ❌) is a light      n🍓 (`3🍓`, `3~🍓`, `?🍓`) is a count; other emoji are emoji
+##   a count starts at the beginning of the line, after a space or after a stroke symbol,
+##   so a population's digits (`[.76]🌾`) never read as one
 ##   everything else (spaces, [.76], ~, ?) is a text run
 static func tokens_from_text(line: String) -> Array:
 	var out: Array = []
@@ -193,21 +194,17 @@ static func tokens_from_text(line: String) -> Array:
 				state = "red"
 				i += 1
 			out.append({"kind": KIND_LIGHT, "state": state})
+		elif _count_at(rest, i) > 0:
+			run = _flush(out, run)
+			var num_end := _count_at(rest, i)
+			var gend := _cluster_end(rest, num_end)
+			out.append({"kind": KIND_COUNT, "emoji": rest.substr(num_end, gend - num_end), "n": rest.substr(i, num_end - i)})
+			i = gend
 		elif _is_emoji_start(cp):
 			run = _flush(out, run)
 			var end := _cluster_end(rest, i)
-			var glyph := rest.substr(i, end - i)
+			out.append({"kind": KIND_EMOJI, "emoji": rest.substr(i, end - i)})
 			i = end
-			if i < n and rest.substr(i, 1) == TIMES and i + 1 < n and _is_count_char(rest.substr(i + 1, 1)):
-				var j := i + 1
-				var num := ""
-				while j < n and _is_count_char(rest.substr(j, 1)):
-					num += rest.substr(j, 1)
-					j += 1
-				out.append({"kind": KIND_COUNT, "emoji": glyph, "n": num})
-				i = j
-			else:
-				out.append({"kind": KIND_EMOJI, "emoji": glyph})
 		else:
 			run += ch
 			i += 1
@@ -221,8 +218,30 @@ static func _flush(out: Array, run: String) -> String:
 	return ""
 
 
-static func _is_count_char(ch: String) -> bool:
-	return (ch >= "0" and ch <= "9") or ch == "?" or ch == "~"
+## If a count (`3🍓`, `3~🍓`, `?🍓`) starts at index i of s, the index where its
+## number ends (where the emoji starts); else 0. A count follows the start of the
+## line, a space or a stroke symbol (never a `.` or `[`, so `[.76]🌾` is a population
+## and an emoji), and its number is `digits` `~`? or a lone `?`, glued to an emoji
+## that is not the light (🚦 takes ✅ ❌, not a number).
+static func _count_at(s: String, i: int) -> int:
+	var n := s.length()
+	if i > 0:
+		var prev := s.substr(i - 1, 1)
+		if prev != " " and not (prev in STROKE_SYMBOLS):
+			return 0
+	var j := i
+	if j < n and s.substr(j, 1) == "?":
+		j += 1
+	else:
+		while j < n and s.substr(j, 1) >= "0" and s.substr(j, 1) <= "9":
+			j += 1
+		if j == i:
+			return 0
+		if j < n and s.substr(j, 1) == "~":
+			j += 1
+	if j >= n or s.substr(j, 1) == LIGHT_TEXT or not _is_emoji_start(s.unicode_at(j)):
+		return 0
+	return j
 
 
 ## Codepoints that start an emoji glyph. Arrows, ∇ Δ and the like stay text.
@@ -320,11 +339,6 @@ func _build_cells() -> void:
 	var small := _small_px()
 	var pad_x := 2.0
 	var x := pad_x
-	var has_count := false
-	for t in tokens:
-		if str(t.get("kind", "")) == KIND_COUNT:
-			has_count = true
-	_band = float(font.get_height(small)) if has_count else 0.0
 	var text_h := float(font.get_height(fs))
 	_row_h = maxf(text_h, _emoji_px() + 2.0)
 	for ti in range(tokens.size()):
@@ -349,11 +363,11 @@ func _build_cells() -> void:
 				x += w
 			KIND_COUNT:
 				var num := str(t.get("n", "?"))
-				var nw := font.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x
-				var w := maxf(_emoji_px() + 2.0, nw + 2.0)
-				_cells.append({"token": ti, "draw": "count_emoji", "emoji": str(t.get("emoji", "")), "x": x, "w": w})
-				_cells.append({"token": ti, "draw": "count_number", "number": num, "x": x, "w": w})
-				x += w
+				var nw := font.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				var ew := _emoji_px() + 2.0
+				_cells.append({"token": ti, "draw": "count_number", "number": num, "x": x, "w": nw})
+				_cells.append({"token": ti, "draw": "count_emoji", "emoji": str(t.get("emoji", "")), "x": x + nw, "w": ew})
+				x += nw + ew
 			KIND_BRACKET:
 				var sym := str(t.get("sym", ""))
 				var w := _symbol_width(sym)
@@ -373,7 +387,7 @@ func _build_cells() -> void:
 				_cells.append({"token": ti, "draw": "arrow", "dir": str(t.get("dir", "up")), "x": x, "w": w})
 				x += w
 		_spans.append([x0, x])
-	_content_size = Vector2(x + pad_x, _band + _row_h + 2.0)
+	_content_size = Vector2(x + pad_x, _row_h + 2.0)
 
 
 func _split_strokes(s: String) -> Array:
@@ -407,7 +421,7 @@ func _draw() -> void:
 	var font := _font()
 	var fs := font_px()
 	var small := _small_px()
-	var row_top := _band + maxf(0.0, (size.y - _content_size.y) * 0.5)
+	var row_top := maxf(0.0, (size.y - _content_size.y) * 0.5)
 	var cy := row_top + _row_h * 0.5
 	var baseline := cy + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5
 	for c in _cells:
@@ -421,10 +435,7 @@ func _draw() -> void:
 			"emoji", "count_emoji":
 				_draw_emoji(str(c["emoji"]), Vector2(x + w * 0.5, cy), fs, font)
 			"count_number":
-				var num := str(c["number"])
-				var nw := font.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x
-				var ny := row_top - _band + font.get_ascent(small)
-				draw_string(font, Vector2(x + (w - nw) * 0.5, ny), num, HORIZONTAL_ALIGNMENT_LEFT, -1, small, COLOR_NUMBER)
+				draw_string(font, Vector2(x, baseline), str(c["number"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, COLOR_NUMBER)
 			"sub":
 				draw_string(font, Vector2(x, baseline + font_px() * 0.22), str(c["number"]), HORIZONTAL_ALIGNMENT_LEFT, -1, small, COLOR_TEXT)
 			"light":

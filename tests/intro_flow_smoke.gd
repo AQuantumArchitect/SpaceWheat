@@ -20,6 +20,9 @@ class ArcQMStub:
 	func get_story_offers() -> Array:
 		return story_offers.values()
 
+	func charge_quests() -> Array:
+		return active_quests.values()
+
 	func get_all_story_flags() -> Array:
 		return [{
 			"id": "first_harvest",
@@ -245,23 +248,19 @@ func _check_arc_postcard() -> void:
 	overlay._show_tab(ControlsOverlay.Tab.ARC)
 	await process_frame
 
-	var rows: Array = overlay._arc_rows()
+	var rows: Array = overlay._arc_charges()
 	_check(rows.size() >= 1, "Arc has the live lesson")
-	_check(str(rows[0].get("kind", "")) == "live_tutorial",
-			"live tutorial leads the Arc", str(rows[0].get("kind", "")))
-	var kinds: Array = []
+	_check(bool(rows[0].get("held", false)),
+			"the held lesson leads the Arc", str(rows[0].get("held", "")))
 	var titles: Array = []
 	for r in rows:
-		kinds.append(str(r.get("kind", "")))
-		var beat: Dictionary = r.get("beat", {})
-		titles.append(str(beat.get("title", r.get("flag", {}).get("display_name", ""))))
+		titles.append(str(r.get("title", "")))
 	_check(not titles.has("First Harvest"),
 			"First Harvest is a toast, not an Arc door", ",".join(titles))
 	_check(not titles.has("Timber Country — The Door"),
 			"Woodlot does not peek during the strike lesson", ",".join(titles))
 
 	var face := _collect_label_text(overlay)
-	_check(face.contains("NOW"), "Arc wears NOW on the live lesson", face)
 	_check(face.contains("The Demos sleeps"), "Arc postcard speaks the lesson", face)
 	_check(not face.contains("act 0"), "Arc face has no act 0", face)
 	_check(not face.contains("soft_gate"), "Arc face has no soft_gate", face)
@@ -270,9 +269,9 @@ func _check_arc_postcard() -> void:
 	_check(overlay.get_action_info("E").get("label", "") == "Inspect", "E is Inspect")
 
 	# Inspect the live lesson — physics stays on E, not the face.
-	overlay._select_arc_row(0)
+	overlay._select_item_in_tab(0)
 	await process_frame
-	var inspect := overlay._arc_inspect_text()
+	var inspect := overlay._arc_inspect_text(overlay._selected_arc_charge())
 	_check(inspect.contains("structural count") or inspect.contains("Strike") or inspect.contains("measure"),
 			"E-inspect still has the physics", inspect)
 

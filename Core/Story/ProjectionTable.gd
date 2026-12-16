@@ -70,12 +70,34 @@ const SURFACES := {
 	},
 	# The menus surface (docs/GLYPH_LANGUAGE.md §12 to §16, UI/Widgets/GlyphLine.gd): a menu
 	# line is one sentence of the glyph language, and the same rule holds (a mark names one
-	# field of the record, and no two marks read one field on this surface). The Deals page
-	# (UI/Overlays/QuestBoard.gd, drawn by GlyphPage) registers its marks here.
+	# field of the record, and no two marks read one field on this surface). Registered so
+	# far: the Arc page (Core/Story/ArcPage.gd, Core/Story/ChargeGlyph.gd), the standings
+	# lines on Self, and the Deals page (UI/Overlays/QuestBoard.gd, drawn by GlyphPage).
 	"menus": {
 		"file": "UI/Widgets/GlyphPage.gd",
 		"gate": "lit",
 		"marks": [
+			{"name": "arc scope", "field": "",
+				"source": "the arc's title and the glyphs its charges name (CampaignRuntime.arc), as a ledger scope line",
+				"note": "ArcPage.build: the section header; indented with a bracket for each parent arc"},
+			{"name": "step position", "field": "",
+				"source": "the open step over the arc's steps (CampaignRuntime.arc_of / arc), written n/N",
+				"note": "ArcPage.build: the note beside the section header"},
+			{"name": "predicate bra", "field": "ask",
+				"note": "ChargeGlyph.line: the threshold a quantum predicate asks of a biome, as a bra clause"},
+			{"name": "predicate reading", "field": "p",
+				"note": "ChargeGlyph.line: the live population the bra is read against, a forecast when the predicate asks for one"},
+			{"name": "dark reading", "field": "lit",
+				"note": "ChargeGlyph.line: an unmeasured reading is a dark ? in the number's place, never a zero"},
+			{"name": "ledger count", "field": "",
+				"source": "the quest manager's own tallies (berries, atoms, gates, standing, ...) in hundredths where fractional",
+				"note": "ChargeGlyph.line: a scalar the world keeps as a count, one glyph x n against the count asked"},
+			{"name": "charge light", "field": "",
+				"source": "the predicate's verdict (met / not met / unread) and the quest's status (held, ready)",
+				"note": "the traffic light closing a line; a click on it accepts, claims or goes to the work"},
+			{"name": "standing count", "field": "",
+				"source": "farm.faction_standings: the six channels of a faction's FactionStanding, in hundredths",
+				"note": "ChargeGlyph.standing_line: the Self tab's ledger lines"},
 			{"name": "issuer scope", "field": "",
 				"source": "the offering faction and the pole pairs of its stalls (GlyphLanguage.faction_scope): a ledger name, not a register reading",
 				"note": "QuestBoard._issuer_scope, one section per issuer"},
@@ -96,6 +118,40 @@ const SURFACES := {
 			{"name": "lit row tint", "field": "",
 				"source": "the row is a held deal; a locked quote is tinted cool (GlyphPage row marks)",
 				"note": "GlyphPage._draw"},
+		],
+	},
+	# The action chips (Q E R F): each verb as a bra-ket operator over the selected plot's
+	# poles, its cost as counts with the number above the emoji (Core/Story/VerbGlyph.gd,
+	# UI/Widgets/ActionPreviewRow.gd). The gate is `poles`: with no plot selected the
+	# operator is written over ❓ and reads dim.
+	"action_chips": {
+		"file": "UI/Widgets/ActionPreviewRow.gd",
+		"gate": "poles",
+		"marks": [
+			{"name": "key", "field": "",
+				"source": "the chip's fixed slot (Q, E, R or F); no data",
+				"note": "_create_action_button: the [Q] in the label"},
+			{"name": "operator poles", "field": "poles",
+				"note": "glyph_tokens: the selected plot's north and south emoji, written into the operator by VerbGlyph.operator_text"},
+			{"name": "operator verb", "field": "",
+				"source": "VerbGlyph.TABLE: the shape (projector, gather, superposition, edge) of the verb the chip's action names in ToolConfig",
+				"note": "VerbGlyph.operator_text; a non-operator verb draws no operator"},
+			{"name": "gather yield", "field": "",
+				"source": "the selected plot's terminal bank (terminal.banked_totals()): what Gather would credit",
+				"note": "UIContextController._chip_bank, written as counts on the result side"},
+			{"name": "cost counts", "field": "",
+				"source": "the cost the chip projection carries, annotated from ActionCostRuntime (ChipResolverRegistry.annotate_cost): the price the action charges",
+				"note": "VerbGlyph.cost_text; number above the emoji"},
+		],
+	},
+	# The wallet (ResourcePanel): each resource one count token, number above its emoji.
+	"wallet": {
+		"file": "UI/Widgets/ResourcePanel.gd",
+		"gate": "lit",
+		"marks": [
+			{"name": "balance count", "field": "",
+				"source": "the economy's emoji_credits balance, via resource_changed (a tally, not a reading of any register)",
+				"note": "_update_display: one GlyphLine count token per positive balance"},
 		],
 	},
 }

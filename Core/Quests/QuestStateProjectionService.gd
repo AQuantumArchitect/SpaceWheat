@@ -125,7 +125,7 @@ func record_action(action_name: String, payload: Dictionary = {}) -> void:
 	# A refused action never happened. Instruments report every attempt (the
 	# reap path records unconditionally and Shift+F bypasses the validator), so
 	# the filter lives here: an explicit success:false must not satisfy a quest
-	# predicate — a broke player mashing Shift+F was getting "Need 🍼×1" toasts
+	# predicate — a broke player mashing Shift+F was getting "Need 1🍼" toasts
 	# while silently completing the reap step. Payloads that carry no success
 	# key (accept/offer/travel bookkeeping) still count, as before.
 	if payload.has("success") and not bool(payload.get("success", false)):

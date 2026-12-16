@@ -335,7 +335,7 @@ func _on_unhandled_key(keycode: int, event: InputEvent) -> bool:
 ## The first absolute row the six-key ring addresses right now: the page being shown.
 func _page_first_row() -> int:
 	if frame_id == FRAME_DEALS and _deals_page != null and is_instance_valid(_deals_page):
-		return _deals_page.page_first_row()
+		return _deals_page.first_row_of_page()
 	return _item_page * MAX_VISIBLE_ITEMS
 
 
@@ -1151,13 +1151,13 @@ func _emoji_marginals_with_qubit(qc) -> Dictionary:
 # One page, built on GlyphPage. A section is a scope, `faction/<issuer>@tag`
 # (GlyphLanguage.faction_scope); under it each deal is a line of the language:
 #
-#   an offer   |🍞×4⟩⟨🌾×3~|            the ask carries ~ while its quote is live
-#              |🍞×4⟩⟨🌾×3~|  🌾×2 ▲     ▲ ▼ say it moved since you last looked (the
+#   an offer   |4🍞⟩⟨3~🌾|            the ask carries ~ while its quote is live
+#              |4🍞⟩⟨3~🌾|  2🌾 ▲     ▲ ▼ say it moved since you last looked (the
 #                                        count is where it stood then)
-#   a trade    |🍞×4⟩⟨🌾×3 🧺×1|         a table price: nothing moves, no ~
-#   a held deal|🍞×4⟩⟨🌾×3 🧺×1|  🧺×1  🚦✅   lit; the count after it is what is still
+#   a trade    |4🍞⟩⟨3🌾 1🧺|         a table price: nothing moves, no ~
+#   a held deal|4🍞⟩⟨3🌾 1🧺|  1🧺  🚦✅   lit; the count after it is what is still
 #                                        owed, the light says whether the next piece is covered
-#   a channel  |🌊⟩⟨🌾|  🌾×2            an edge, its cost after it
+#   a channel  |🌊⟩⟨🌾|  2🌾            an edge, its cost after it
 #
 # A held deal holds one hand per undelivered piece (QuestManager.HANDS_MAX).
 
@@ -1485,7 +1485,7 @@ func _build_deals_body() -> void:
 		page.select_row(_selected_index)
 		_syncing_page = false
 	_body_box.add_child(page)
-	for slot in range(page.page_row_count()):
+	for slot in range(page.rows_on_page()):
 		var line_node = page.visible_line(slot)
 		if line_node != null and slot < ITEM_KEYS.size():
 			ObjectiveTargets.register(ObjectiveTargets.row_id(ITEM_KEYS[slot]), line_node)
@@ -1605,7 +1605,7 @@ func _channel_flow_words(q: Dictionary) -> String:
 	if p >= 0.0:
 		parts.append("p(%s) %.2f" % [str(q.get("resource", "")), p])
 	if str(q.get("direction", "")) == "export" and str(q.get("channel_kind", "")) != "dephase":
-		parts.append("credited %s×%d" % [str(q.get("north", "")), credited])
+		parts.append("credited %s" % GlyphLanguage.count(str(q.get("north", "")), credited))
 	var stake := int(q.get("live_stake", -1))
 	if stake >= 0:
 		parts.append("signing now %d%s" % [stake, str(q.get("resource", ""))])
@@ -1627,7 +1627,7 @@ func _reanchor_selection(rows: Array) -> void:
 
 ## The page re-sorts live (by what you hold; supply trades move between the urgent and
 ## calm groups as staples change), so an index can point at a different offer a moment
-## later: wave 26's distractible pressed L then R and took a 👥×231 contract that was not
+## later: wave 26's distractible pressed L then R and took a 231👥 contract that was not
 ## the row on screen. The pick pins the offer's id; rendering and the verbs re-find it
 ## before acting.
 var _pinned_market_id = null
@@ -2265,7 +2265,7 @@ func _format_reward_summary(rewards) -> String:
 	var resource_rewards = rewards.get("resource_rewards", {})
 	if resource_rewards is Dictionary:
 		for k in resource_rewards:
-			parts.append("%s×%d" % [str(k), int(resource_rewards[k])])
+			parts.append(GlyphLanguage.count(str(k), int(resource_rewards[k])))
 	var learned_pairs = rewards.get("learned_pairs", [])
 	if learned_pairs is Array:
 		for p in learned_pairs:
@@ -2706,7 +2706,7 @@ func _get_visible_offers() -> Array:
 			sorted.append(o)
 	supply = _order_supply(supply)
 	# Live mill stall first so [G] is the advertised faction, not a random
-	# Fencebreaker. Unkeepable 👥×200 stalls go to the back (wave 15).
+	# Fencebreaker. Unkeepable 200👥 stalls go to the back (wave 15).
 	# Does not accept for them.
 	var want := _live_board_faction()
 	if want == "":
@@ -2729,20 +2729,20 @@ func _get_visible_offers() -> Array:
 	return keepable
 
 
-## "👥×6 → 🧺×4" for a supply-trade quest dict.
+## "6👥 → 4🧺" for a supply-trade quest dict.
 static func _supply_deal_words(q: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	var give = q.get("give", {})
 	if give is Dictionary and not give.is_empty():
 		for k in give:
-			parts.append("%s×%d" % [str(k), int(give[k])])
+			parts.append(GlyphLanguage.count(str(k), int(give[k])))
 	else:
-		parts.append("%s×%d" % [str(q.get("resource", "?")), int(q.get("quantity", 0))])
+		parts.append(GlyphLanguage.count(str(q.get("resource", "?")), int(q.get("quantity", 0))))
 	var got: PackedStringArray = []
 	var rr = q.get("reward_resources", {})
 	if rr is Dictionary:
 		for k in rr:
-			got.append("%s×%d" % [str(k), int(rr[k])])
+			got.append(GlyphLanguage.count(str(k), int(rr[k])))
 	return "%s → %s" % [" + ".join(parts), " + ".join(got)]
 
 
@@ -2922,8 +2922,8 @@ func _complete_selected() -> void:
 				break
 		if not covered and not pending.is_empty():
 			var need := str(pending[0])
-			_toast_feedback("• deliver needs %s×%d — you hold %d" % [
-					need, int(ask[need]), int(econ.get_resource(need)) if econ != null else 0])
+			_toast_feedback("• deliver needs %s — you hold %d" % [
+					GlyphLanguage.count(need, int(ask[need])), int(econ.get_resource(need)) if econ != null else 0])
 			# Same shunt as a not-ready claim: the puzzle is gathering, not
 			# staring at a stall you cannot fill. A masher clicking through
 			# C lands on the field (pick the tool, tap).
@@ -3085,7 +3085,7 @@ func _step_item_page(step: int) -> void:
 		# The page decides its own slices (a section never straddles a line budget).
 		_disarm_abandon(true)
 		_deals_page.step_page(step)
-		_selected_index = clampi(_deals_page.page_first_row(), 0, maxi(0, total - 1))
+		_selected_index = clampi(_deals_page.first_row_of_page(), 0, maxi(0, total - 1))
 		_pin_selection()
 		_render_all()
 		return

@@ -268,11 +268,11 @@ static func route_accept() -> String:
 	return "tap 📖 [X], %s [%s], its row, then Accept [R]" % [SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS]
 
 
-## Signed story beats are claimed on X → Charge; market contracts on C.
+## Signed story beats are claimed on X → Arc; market contracts on C.
 static func route_claim(q: Dictionary = {}) -> String:
 	var qm = _quest_manager()
 	if not q.is_empty() and qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q)):
-		return "tap 📖 [X], %s [%s], its row, then Claim [R]" % [SurfaceRooms.NAME_CHARGE, SurfaceRooms.KEY_HELD]
+		return "tap 📖 [X], %s [%s], its row, then Claim [R]" % [SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS]
 	return "tap 📋 [C], its row for details, then Claim [R]"
 
 
@@ -334,7 +334,7 @@ static func puzzle_home(q: Dictionary) -> String:
 	var qm = _quest_manager()
 	var signed: bool = qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q))
 	if str(q.get("status", "")) == "ready":
-		return "charge" if signed else "commitments"
+		return "arc" if signed else "commitments"
 	if _is_board_ask(q) and not signed:
 		return "commitments"
 	return "field"
@@ -383,7 +383,7 @@ static func objective_more() -> String:
 	var how := objective_detail()
 	if how != "" and how != body:
 		parts.append(how)
-	# Claiming on Charge always has something to say: where the held lesson
+	# Claiming on the Arc always has something to say: where the held lesson
 	# is claimed. The dim line shows there too, never an empty card.
 	if parts.is_empty() and _is_charge_ready(best):
 		parts.append(_charge_route(best))
@@ -400,9 +400,9 @@ static func _charge_route(q: Dictionary) -> String:
 	return route_claim(q)
 
 
-## The dim under-line's wording. Once the player has attended to Charge it is
+## The dim under-line's wording. Once the player has attended to the Arc it is
 ## optional, so a held (accepted, not yet claimable) lesson reads
-## "[U] then [E] for more": go to Charge, then E for the held lesson's detail.
+## "[Y] then [E] for more": go to the Arc, then E for the held lesson's detail.
 ## Otherwise the plain "[E] more about this". Info only either way.
 static func objective_more_hint() -> String:
 	var best := _banner_quest()
@@ -410,7 +410,7 @@ static func objective_more_hint() -> String:
 	if not best.is_empty() and qm != null and qm.has_method("is_charge_hold") \
 			and bool(qm.is_charge_hold(best)) and str(best.get("status", "")) != "ready" \
 			and qm.has_method("charge_attended") and bool(qm.charge_attended(_active_farm())):
-		return "[%s] then [E] for more" % SurfaceRooms.KEY_HELD
+		return "[%s] then [E] for more" % SurfaceRooms.KEY_OFFERS
 	return "[E] more about this"
 
 
@@ -788,7 +788,7 @@ static func objective_target() -> Dictionary:
 		return {"key": k.to_upper() if k.length() == 1 else k}
 	var best := _banner_quest()
 	# Wave 23: plant-short pulses Forest, not Icon 5 and not C. PredicateGloss
-	# target() for gate=plant is the Icon hat — true only after 🌱×5.
+	# target() for gate=plant is the Icon hat — true only after 5🌱.
 	if _is_plant_ask(best) and _sprout_short():
 		if _basket_short():
 			var bt := _basket_pay_target()
@@ -936,7 +936,7 @@ static func _hat_key_for_frame(frame_name: String) -> String:
 ## already teaching.
 static func _decorate_objective(q: Dictionary) -> String:
 	var status := str(q.get("status", ""))
-	# Wave 19 earnest: Arc Accept while 🌱×3/5. Gather is the live beat;
+	# Wave 19 earnest: Arc Accept while 3🌱/5. Gather is the live beat;
 	# signing the Arc does not grow sprouts. Do not plant for them.
 	if _is_plant_ask(q) and _sprout_short():
 		return _plant_walk_line()
@@ -2368,7 +2368,7 @@ static func _live_atom_plant_line() -> String:
 	return ""
 
 
-## Whether the wallet covers planting `atom` into `biome` (🌱×5 + 13 of the
+## Whether the wallet covers planting `atom` into `biome` (5🌱 + 13 of the
 ## south pole), read from the same injection submenu the player will open.
 static func _plant_affordable(farm, biome_name: String, atom: String) -> bool:
 	if farm == null or farm.grid == null or not farm.grid.has_method("get_biome"):
@@ -2836,7 +2836,7 @@ static func _board_open() -> bool:
 
 
 ## The whole route, live rail key included:
-##   "Village [Y] → [C] board → Market → the 🧺 trade (👥×6 → 🧺×4)"
+##   "Village [Y] → [C] board → Market → the 🧺 trade (6👥 → 4🧺)"
 static func supply_route_line(emoji: String) -> String:
 	var t := _supply_step(emoji)
 	if t.is_empty():
@@ -2962,7 +2962,7 @@ static func _supply_need_now(q: Dictionary) -> String:
 ## Which resource to walk when `emoji` is short. Playtest 2026-10-29: out of
 ## 🦅, the banner sent the player for 🧺 — it always walked baskets (the
 ## gather fee) even when the missing resource has its OWN market trade the
-## player can pay for (📜: 🍞×13 → 📜×5 at the Village). The direct trade is the
+## player can pay for (📜: 13🍞 → 5📜 at the Village). The direct trade is the
 ## honest route; baskets are named only when there is no payable trade for
 ## `emoji` and the gather that would mint it can't be paid. "" = callers keep
 ## their own gather walk.
@@ -3157,7 +3157,7 @@ static func _chart_target_biome() -> String:
 
 
 static func _discover_walk_line() -> String:
-	# Captain R charts the open door's biome (deterministic, 📜×5); with no
+	# Captain R charts the open door's biome (deterministic, 5📜); with no
 	# open door it is the random Add Biome. Hint F=compass was a lie (Captain
 	# E is Compass, F is Play). Buy the 📜 first. Do not chart for them.
 	# lantern_door: slots full made ▸ still [R] with no named cull.
@@ -3675,7 +3675,7 @@ static func redirect_locked(what: String = "") -> void:
 	elif status == "ready":
 		var qm_r = _quest_manager()
 		var best_r := _best_objective()
-		route = "charge" if qm_r != null and qm_r.has_method("is_charge_hold") and bool(qm_r.is_charge_hold(best_r)) else "commitments"
+		route = "arc" if qm_r != null and qm_r.has_method("is_charge_hold") and bool(qm_r.is_charge_hold(best_r)) else "commitments"
 	# Wave 20 distractible: the Spark hat still said "further down Act 0" in Act 4.
 	var when := "further down Act 0" if current_tutorial_step() != NO_TUTORIAL_SENTINEL else "later in the story"
 	var line := ("🔒 %s unlocks %s — now: %s" % [what, when, obj]) if what != "" \

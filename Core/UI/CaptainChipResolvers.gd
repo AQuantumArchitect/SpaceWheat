@@ -1,4 +1,5 @@
 extends Object
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 ## Contextual patches for the Captain frame's chips.
 ##
@@ -24,7 +25,7 @@ static func chart_patch(farm) -> Dictionary:
 	var cost: Dictionary = CampaignRuntime.chart_cost()
 	var price := ""
 	for emoji in cost:
-		price += "%s×%d" % [emoji, int(cost[emoji])]
+		price += GlyphLanguage.count(str(emoji), int(cost[emoji]))
 	return {
 		"label": chart_label(biome),
 		"hint": "Chart %s — the open story door's biome, loaded deliberately (not a random draw). Costs %s." % [biome, price],

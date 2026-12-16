@@ -86,7 +86,7 @@ def test_commitments_and_standing_are_rooms_not_plots():
 
 def test_arc_and_story_consume_the_spine():
     arc = src(ARC)
-    assert "IntroVoice.doors_ahead" in arc
+    assert "ArcPage.build(" in arc   # the Arc page reads the compiled arcs, not doors_ahead
     assert "IntroVoice.memoir" in arc
     assert "IntroVoice.chapter_line" in arc
     assert "leaning toward" in arc

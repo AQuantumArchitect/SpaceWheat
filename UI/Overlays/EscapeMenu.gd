@@ -1,5 +1,6 @@
 class_name EscapeMenu
 extends "res://UI/Core/Surface.gd"
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 const UIProgression = preload("res://UI/Core/UIProgression.gd")
 
@@ -781,7 +782,7 @@ func _make_scenario_peek_panel(idx: int) -> Control:
 		for emoji in state.all_emoji_credits:
 			var amt = int(state.all_emoji_credits[emoji])
 			if amt > 0:
-				top.append("%s×%d" % [emoji, amt])
+				top.append(GlyphLanguage.count(str(emoji), amt))
 			if top.size() >= 6:
 				break
 		credits_text = "  ".join(top)

@@ -105,7 +105,7 @@ EXPECTED = json.loads(r"""{
   "case": "market_short",
   "completed": false,
   "completed_n": 0,
-  "error": "deliver needs 🌾×3 — you hold 1",
+  "error": "deliver needs 3🌾 — you hold 1",
   "lattice_calls": [],
   "offer": {
    "biome": "Village",
@@ -196,7 +196,7 @@ EXPECTED = json.loads(r"""{
   "case": "supply_short",
   "completed": false,
   "completed_n": 0,
-  "error": "deliver needs 🌾×3 — you hold 1",
+  "error": "deliver needs 3🌾 — you hold 1",
   "lattice_calls": [],
   "offer": {
    "faction": "Hearth Keepers",

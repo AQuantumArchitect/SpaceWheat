@@ -1,5 +1,6 @@
 class_name Guide
 extends RefCounted
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 ## The guidance resolver: the live campaign beat + the game and UI state →
 ## the next press. The banner (UIProgression.objective_text), the key
@@ -22,6 +23,7 @@ const SATISFIED := 0.85
 const BERRY_ROWS := 6
 const QuestPlanting = preload("res://Core/Campaign/QuestPlanting.gd")
 const UIP = preload("res://UI/Core/UIProgression.gd")
+const ArcPage = preload("res://Core/Story/ArcPage.gd")
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const GranularityController = preload("res://Core/Utilities/GranularityController.gd")
 
@@ -56,7 +58,7 @@ static func _row_key(i: int) -> String:
 
 
 ## A chord part that picks row `idx` (absolute) — or just its label, keyless,
-## when that row is ALREADY the selection here. "▸ Millwright's Union 👥×8 [G]
+## when that row is ALREADY the selection here. "▸ Millwright's Union 8👥 [G]
 ## → Accept [R]" on a selected row made G a no-op the banner kept naming
 ## first: a memoryless player pressed G nine times (lost-lamb, wave 9; also
 ## waves 5 and 7).
@@ -81,8 +83,6 @@ static func _row_selected(idx: int) -> bool:
 		var top = om.get_active_overlay() if om != null and bool(om.is_overlay_active()) else null
 		if top == null:
 			return false
-		if here == "X/charge" and "_charge_selected_idx" in top:
-			return int(top.get("_charge_selected_idx")) == idx
 		if "_arc_selected_idx" in top and "_arc_inspect_open" in top:
 			return int(top.get("_arc_selected_idx")) == idx and bool(top.get("_arc_inspect_open"))
 	return false
@@ -528,7 +528,7 @@ static func _tutorial_step() -> Dictionary:
 	if q.is_empty():
 		return {}
 	# A signed lesson runs the whole handshake: Accept on the Arc, do the work,
-	# Claim on Charge — the same door every story beat uses.
+	# Claim on the Arc page — the same door every story beat uses.
 	if bool(q.get("signed", false)):
 		if str(q.get("status", "")) == Quest.STATUS_STORY:
 			return _door_accept(q)
@@ -680,13 +680,13 @@ static func _door_accept(q: Dictionary) -> Dictionary:
 	return _chord(_go("X/arc") + row + [["Accept", _verb("accept")]], q, "accept")
 
 
-## Claimed where it is held: a signed story beat on X's Charge tab, a
-## contract (Act 0's lesson included) on C's Commitments.
+## Claimed where it is held: a signed story beat on X's Arc tab, a
+## contract (Act 0's lesson included) on C's Deals page.
 static func _door_claim(q: Dictionary) -> Dictionary:
 	var qm = UIP._quest_manager()
 	var signed: bool = qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q))
-	var node := "X/charge" if signed else "C/deals"
-	var idx := _charge_index(q) if signed else _commitment_index(q)
+	var node := "X/arc" if signed else "C/deals"
+	var idx := _arc_row_index(q) if signed else _commitment_index(q)
 	var row: Array = []
 	if idx >= 0:
 		row = _page_to(idx) + _row(_title(q), idx)
@@ -719,24 +719,9 @@ static func _board_row_chord(surface: String, idx: int, label: String, verb_labe
 	return _chord(parts, q, why)
 
 
-static func _charge_index(q: Dictionary) -> int:
-	var qm = UIP._quest_manager()
-	if qm == null or not qm.has_method("charge_quests"):
-		return -1
-	var rows: Array = qm.charge_quests()
-	for i in range(rows.size()):
-		if rows[i] is Dictionary and int(rows[i].get("id", -1)) == int(q.get("id", -2)):
-			return i
-	return -1
-
-
+## The row of `q` on the Arc page (offered or held), absolute; -1 when it is not on it.
 static func _arc_row_index(q: Dictionary) -> int:
-	var rows: Array = IntroVoice.doors_ahead(BERRY_ROWS)
-	for i in range(rows.size()):
-		var data = rows[i].get("data", {})
-		if data is Dictionary and int(data.get("id", -1)) == int(q.get("id", -2)):
-			return i
-	return -1
+	return ArcPage.row_of(UIP._quest_manager(), q)
 
 
 static func _title(q: Dictionary) -> String:
@@ -1044,8 +1029,8 @@ static func _deliver_to(faction: String, q: Dictionary, home_override: String = 
 	if best >= 0 and (best_short <= int(_km().get("reach", 12)) or stretch):
 		_refreshes[faction] = 0
 		var d: Dictionary = rows[best].get("data", {})
-		return _chord(_page_to(best) + _row("%s %s×%d" % [faction, str(d.get("resource", "")),
-				int(d.get("quantity", 0))], best) + [["Accept", _verb("accept")]],
+		return _chord(_page_to(best) + _row("%s %s" % [faction, GlyphLanguage.count(str(d.get("resource", "")),
+				int(d.get("quantity", 0)))], best) + [["Accept", _verb("accept")]],
 				q, "take contract")
 	# Count each deal once: the ring's offer ids change when Refresh lands.
 	var sig := ""
@@ -1112,8 +1097,8 @@ static func _market_held_chord(c: Dictionary, _home: String, verb: Array, q: Dic
 	if not tail.is_empty() and "_abandon_arm_qid" in board \
 			and int(board._abandon_arm_qid) >= 0 and int(board._abandon_arm_qid) == int(c.get("id", -2)):
 		return _chord([tail], q, why)
-	var parts: Array = _active_view_first() + _page_to(i) + _row("%s %s×%d" % [str(c.get("faction", "")), str(c.get("resource", "")),
-			int(c.get("quantity", 0))], i) + [verb]
+	var parts: Array = _active_view_first() + _page_to(i) + _row("%s %s" % [str(c.get("faction", "")), GlyphLanguage.count(str(c.get("resource", "")),
+			int(c.get("quantity", 0)))], i) + [verb]
 	if not tail.is_empty():
 		parts.append(tail)
 	return _chord(parts, q, why)
@@ -1708,18 +1693,18 @@ static func known_word_col(farm, rm, cols: int) -> Dictionary:
 
 
 ## A lesson that is a delivery (resource × quantity): gather it, then claim.
-## Right after the first Accept the lesson sits on Charge, and nothing has
-## yet sent the player there. Guidance, not a gate: once Charge has been opened
+## Right after the first Accept the lesson sits on the Arc page, and nothing has
+## yet sent the player there. Guidance, not a gate: once the Arc has been opened
 ## (or the lesson is claimable, which skips this step) the walk moves on.
 static func _attend_charge(q: Dictionary) -> Dictionary:
 	var qm = UIP._quest_manager()
 	if qm == null or not qm.has_method("charge_attended") or bool(qm.charge_attended(UIP._active_farm())):
 		return {}
-	var keys: Array = _go("X/charge")
+	var keys: Array = _go("X/arc")
 	if keys.is_empty():
 		return {}
 	var c := _chord(keys, q, "attend charge")
-	c["text"] = "%s ❔ attend to your Charge" % c["text"]
+	c["text"] = "%s ❔ look at what you hold" % c["text"]
 	return c
 
 
