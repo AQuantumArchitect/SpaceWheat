@@ -60,3 +60,56 @@ def test_fresh_boot_plays_the_opening_at_player_parity(rig_boot):
     missing = [s for s in REQUIRED if s not in rep["reached"]]
     assert not missing, "honest drive stopped at %s: %s (reached %s)" % (
         rep.get("stopped_at"), rep.get("why"), rep["reached"])
+    pr = rep["presses"]
+    assert pr["total"] == pr["sent"] > 0
+    assert set(pr["by_class"]) == {"menu", "farm", "nav"}
+    for act in ("act0", "act1"):
+        assert pr["by_act"][act]["total"] > 0, act
+
+
+class _CountingRig:
+    """Answers the reads the named presses make; records every key sent."""
+
+    def __init__(self):
+        self.keys = []
+
+    def run_turn(self, n, action, timeout_s=60, **kw):
+        if action == "press_key":
+            self.keys.append((kw["key"], kw.get("shift", False)))
+            return {}
+        if action == "confirm_state":
+            return {"current_frame": "ace"}
+        if action == "hat_table":
+            return {"hats": [{"hat": "ace", "hat_key": "H", "modes": [{"mode": "probe"}]}]}
+        if action == "hat_keys":
+            return {"ok": True, "verb_key": "Q", "mode_index": 0, "mode_key": "1", "chord": "",
+                    "presses": [{"mode_index": 0, "mode_key": "1", "key": "Q", "chord": ""}]}
+        raise AssertionError(action)
+
+
+def test_presses_are_counted_by_class_and_act_and_add_up_to_the_total_sent():
+    import honest_opening as H
+    rig = _CountingRig()
+    d = H.HonestDrive(rig, log=lambda *_: None)
+    d.act = "act0"
+    d.menu.open_arc()                     # menu
+    d.menu.close()                        # menu
+    d.go_biome("b")                       # nav
+    d.wear_ace()                          # nav
+    d.select_plot("g")                    # farm
+    d.attend()                            # farm
+    d.act = "act1"
+    d.go_biome("b")                       # nav
+    d.strike()                            # farm
+    rep = d.press_report()
+    assert rep["by_act"]["act0"] == {"menu": 2, "farm": 2, "nav": 2, "total": 6}
+    assert rep["by_act"]["act1"] == {"menu": 0, "farm": 1, "nav": 1, "total": 2}
+    assert rep["by_class"] == {"menu": 2, "farm": 3, "nav": 3}
+    assert rep["total"] == rep["sent"] == len(rig.keys) == 8
+
+
+def test_every_press_the_drive_sends_has_a_class():
+    import honest_opening as H
+    d = H.HonestDrive(_CountingRig(), log=lambda *_: None)
+    with pytest.raises(AssertionError):
+        d.press("x", kind="other")

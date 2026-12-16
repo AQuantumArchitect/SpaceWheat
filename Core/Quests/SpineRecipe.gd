@@ -8,18 +8,36 @@ extends RefCounted
 ## Hive `🍄/🧪/hive/spine_recipe.py` is the same compiler for dump/pytest.
 
 const PredicateGloss = preload("res://Core/Quests/PredicateGloss.gd")
+const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 
 const BOOT_BIOMES := ["TheDemos", "Village", "StarterForest"]
 const UNSIGNED_KEYS := ["X", "Y", "R", "G"]
 const MARKET_KEYS := ["C", "Y", "U", "R", "G"]
-const ACE_KEYS := ["8", "Q", "R", "F"]
 const PLOT_KEYS := ["G", "H", "J", "K", "L", ";"]
-const DISCOVER_KEYS := ["7", "R"]
 const STRICT_IDS := [
 	"arc_handover", "village_stirs", "new_voices", "woodlot_door",
 	"woodlot_wakes", "lumber_flows", "spring_door", "mill_wakes",
 	"timber_rhythm",
 ]
+
+
+## Hat and verb keys are ToolConfig's, asked by hat and verb name: no key is
+## spelled here. Menu keys (UNSIGNED_KEYS, MARKET_KEYS) are not hats.
+static func hat(frame: String) -> String:
+	return ToolConfig.hat_key(frame)
+
+
+static func verb(frame: String, action: String, chord: String = "") -> String:
+	return ToolConfig.verb_key(frame, action, chord)
+
+
+static func ace_keys() -> PackedStringArray:
+	return PackedStringArray([hat(ToolConfig.FRAME_ACE), verb(ToolConfig.FRAME_ACE, "pop"),
+		verb(ToolConfig.FRAME_ACE, "measure"), verb(ToolConfig.FRAME_ACE, "fast_forward")])
+
+
+static func discover_keys() -> PackedStringArray:
+	return PackedStringArray([hat(ToolConfig.FRAME_CAPTAIN), verb(ToolConfig.FRAME_CAPTAIN, "discover_biome")])
 
 
 static func taught_pair(quest: Dictionary) -> PackedStringArray:
@@ -118,7 +136,7 @@ static func work_keys(quest: Dictionary, ctx: Dictionary = {}) -> PackedStringAr
 	var unlocked: Array = ctx.get("unlocked_biomes", BOOT_BIOMES)
 	if is_delivery(quest) or kind(quest) == "standing":
 		_append_all(keys, MARKET_KEYS)
-		_append_all(keys, ACE_KEYS)
+		_append_all(keys, ace_keys())
 		_append_all(keys, PLOT_KEYS)
 	if not auto_accept_of(quest) and not is_delivery(quest):
 		_append_all(keys, UNSIGNED_KEYS)
@@ -137,8 +155,8 @@ static func _append_pred_keys(keys: PackedStringArray, pred: Dictionary, unlocke
 	if t == "biome_evolving":
 		var b := str(pred.get("biome", ""))
 		if b != "" and b not in unlocked and b not in BOOT_BIOMES:
-			_append_all(keys, DISCOVER_KEYS)
-			_append_all(keys, ACE_KEYS)
+			_append_all(keys, discover_keys())
+			_append_all(keys, ace_keys())
 			return
 	var tgt := PredicateGloss.target(pred)
 	var k := str(tgt.get("key", ""))
@@ -149,28 +167,28 @@ static func _append_pred_keys(keys: PackedStringArray, pred: Dictionary, unlocke
 			var g := str(pred.get("gate", "")).to_lower()
 			var rec := str(pred.get("receipt", ""))
 			if g == "attend" or g == "batch_attend":
-				_append(keys, "F")
+				_append(keys, verb(ToolConfig.FRAME_ACE, "fast_forward"))
 			elif g == "measure" or g == "bell_collapse" or rec == "superpose_warmth":
-				_append(keys, "R")
-				_append(keys, "Q")
+				_append(keys, verb(ToolConfig.FRAME_ACE, "measure"))
+				_append(keys, verb(ToolConfig.FRAME_ACE, "pop"))
 			elif g == "pop" or rec == "superpose_warmth":
-				_append(keys, "Q")
+				_append(keys, verb(ToolConfig.FRAME_ACE, "pop"))
 			elif g == "hadamard":
-				_append(keys, "E")
+				_append(keys, verb(ToolConfig.FRAME_DRUID, "hadamard"))
 			elif g == "reap":
-				_append(keys, "8")
-			_append_all(keys, ACE_KEYS if g in ["attend", "measure", "pop", "reap", "batch_attend", "bell_collapse"] else PackedStringArray())
+				_append(keys, hat(ToolConfig.FRAME_ACE))
+			_append_all(keys, ace_keys() if g in ["attend", "measure", "pop", "reap", "batch_attend", "bell_collapse"] else PackedStringArray())
 		"atom_in_biome", "atom_count_gte":
-			_append(keys, "5")
-			_append(keys, "R")
+			_append(keys, hat(ToolConfig.FRAME_ICON))
+			_append(keys, verb(ToolConfig.FRAME_ICON, "inject_icon"))
 		"standing_gte":
 			_append_all(keys, MARKET_KEYS)
 		"berry_consumed_count_gte", "berry_total_phase_gte":
-			_append(keys, "5")
-			_append(keys, "F")
-			_append(keys, "R")
+			_append(keys, hat(ToolConfig.FRAME_ICON))
+			_append(keys, verb(ToolConfig.FRAME_ICON, "toggle_berry_track"))
+			_append(keys, verb(ToolConfig.FRAME_ICON, "inject_icon"))
 		"active_biome_is", "biome_explored", "biome_state_gte", "biome_attractor_emoji_gte", "biome_evolving":
-			_append_all(keys, ACE_KEYS)
+			_append_all(keys, ace_keys())
 
 
 static func _append(keys: PackedStringArray, k: String) -> void:

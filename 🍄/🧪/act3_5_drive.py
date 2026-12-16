@@ -56,6 +56,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
+from hat_keys import MenuKeys, hats_from  # noqa: E402
 
 os.environ.setdefault("RIG_DISABLE_LOOKAHEAD", "0")
 PLOT = ["G", "H", "J", "K", "L", "SEMICOLON"]
@@ -127,9 +128,19 @@ def main():
         parts = [f"{ps['score']:.2f}" for ps in fp.get("predicates", [])]
         return f"{fid} fired={fp.get('fired')} comb={fp.get('combined', 0):.2f} [{','.join(parts)}]"
 
+    hats = hats_from(go, press)
+    menu = MenuKeys(lambda k, settle=6: press(k, settle))
+
     def ensure_hat(h):
-        other = "7" if h != "7" else "8"
-        press(other, 2); press(h, 2)
+        """Don hat `h` (a hat NAME: the key comes from ToolConfig via the rig). Pressing
+        a different hat first makes this work whether or not `h` is already worn."""
+        other = "captain" if h != "captain" else "ace"
+        hats.wear(other, settle=2, force=True)
+        hats.wear(h, settle=2, force=True)
+
+    def hv(hat, verb, settle=3):
+        """Press `verb` on the worn hat: the key comes from ToolConfig via the rig."""
+        hats.verb(hat, verb, settle=settle, wear=False)
 
     def biome_key(name):
         for s in go("biome_slots").get("slots", []):
@@ -170,17 +181,17 @@ def main():
         bn = bn or active_biome()
         qs = qstate(bn)
         plots = PLOT[:len(qs)] if qs else PLOT
-        ensure_hat("0")  # Druid: excite registers
+        ensure_hat("druid")  # Druid: excite registers
         for pk in plots:
-            press(pk, 3); press("E", 3)
-        ensure_hat("5")  # Icon: track only untracked
+            press(pk, 3); hv("druid", "hadamard", 3)
+        ensure_hat("icon")  # Icon: track only untracked
         trk = [bool(q.get("tracked")) for q in qstate(bn)]
         for i, pk in enumerate(plots):
             if i < len(trk) and not trk[i]:
-                press(pk, 3); press("F", 3)
+                press(pk, 3); hv("icon", "toggle_berry_track", 3)
         go("time_skip", phrames=ripen)
         for pk in plots:  # Icon R = incorporate_icon when ripe
-            press(pk, 3); press("R", 4)
+            press(pk, 3); hv("icon", "inject_icon", 4)
 
     def farm_berries(target_biome, want, fid, rounds=12):
         # ONE SITE PER ROUND: rigid-H biomes (the SSH chain, the empire monolith)
@@ -193,13 +204,13 @@ def main():
         for rnd in range(1, rounds + 1):
             idx = (rnd - 1) % min(n, len(PLOT))
             pk = PLOT[idx]
-            ensure_hat("0"); press(pk, 3); press("E", 3)
-            ensure_hat("5"); press(pk, 3)
+            ensure_hat("druid"); press(pk, 3); hv("druid", "hadamard", 3)
+            ensure_hat("icon"); press(pk, 3)
             trk = [bool(q.get("tracked")) for q in qstate(target_biome)]
             if idx >= len(trk) or not trk[idx]:
-                press("F", 3)
+                hv("icon", "toggle_berry_track", 3)
             go("time_skip", phrames=900)
-            press(pk, 3); press("R", 4)
+            press(pk, 3); hv("icon", "inject_icon", 4)
             b = berry(target_biome)
             print(f"  [{target_biome} {rnd}] berry={b} | {fprog(fid)}")
             if isinstance(b, int) and b >= want and fid in flags():
@@ -207,13 +218,13 @@ def main():
         return fid in flags()
 
     def harvest():
-        ensure_hat("0")
+        ensure_hat("druid")
         for pk in PLOT:
-            press(pk, 2); press("E", 2)
+            press(pk, 2); hv("druid", "hadamard", 2)
         go("time_skip", phrames=60)
-        ensure_hat("8")  # Ace
+        ensure_hat("ace")  # Ace
         for pk in PLOT:
-            press(pk, 2); press("R", 4); press("Q", 3)
+            press(pk, 2); hv("ace", "measure", 4); hv("ace", "pop", 3)
         go("time_skip", phrames=30)
 
     def _clear_toasts(pk):
@@ -244,10 +255,10 @@ def main():
         bridge(south, 18); bridge("🌱", 10)  # inject = 5×🌱 + 13×south
         goto_key(bk)
         nq = len(qstate(active_biome()))
-        ensure_hat("5")  # Icon hat ON
+        ensure_hat("icon")  # Icon hat ON
         for pk in (PLOT[nq:] + PLOT):  # empties first, then any
             _clear_toasts(pk)          # so an E-slot icon isn't eaten by a live toast
-            press(pk, 3); press("R", 4)
+            press(pk, 3); hv("icon", "inject_icon", 4)
             if not go("submenu_state").get("in_submenu"):
                 continue
             slots = go("submenu_state").get("slots", {})
@@ -256,7 +267,7 @@ def main():
             if hit and _select_slot(hit):
                 print(f"    planted {north}/{south} {label} → plot {pk} slot {hit} (qubits now {len(qstate(active_biome()))})")
                 return True
-            press("ESCAPE", 2)
+            menu.close(2)
         print(f"    ✗ could not plant {north}/{south} {label}")
         return False
 
@@ -265,13 +276,13 @@ def main():
         the Q slot (never toast-intercepted), then R, then E."""
         goto_key(bk)
         nq = len(qstate(active_biome()))
-        ensure_hat("5")
+        ensure_hat("icon")
         opened = 0
         raw_dump = None
         for pk in (PLOT[nq:] + PLOT):
             # No toast-clear needed: we prefer the Q slot, which PlayerShell never
             # intercepts (only E/F are eaten by the toast grammar).
-            press(pk, 3); press("R", 4)
+            press(pk, 3); hv("icon", "inject_icon", 4)
             sm = go("submenu_state")
             if not sm.get("in_submenu"):
                 continue
@@ -280,14 +291,14 @@ def main():
             raw_dump = slots
             real = {k: v for k, v in slots.items() if v.get("north") and v.get("south")}
             if not real:
-                press("ESCAPE", 2); continue
+                menu.close(2); continue
             order = [k for k in ("Q", "R") if k in real] or list(real.keys())
             k = order[0]; v = real[k]
             bridge(str(v.get("south", "")), 18); bridge("🌱", 10)  # inject = 5×🌱 + 13×south
             if _select_slot(k):
                 print(f"    planted {v.get('north')}/{v.get('south')} via slot {k} → qubits now {len(qstate(active_biome()))}")
                 return True
-            press("ESCAPE", 2)
+            menu.close(2)
         # DIAGNOSTIC: why empty? dump active biome, its emojis, known icons, raw submenu.
         kn = [f"{i.get('north')}/{i.get('south')}" for i in known()]
         rd = go("realization_debug", biome=active_biome())
@@ -303,11 +314,11 @@ def main():
         for cyc in range(1, max_cycles + 1):
             press(["ESCAPE", "ESCAPE"], 2)
             press(kb)
-            press("C"); press("Y", 3)
+            menu.open_market(); menu.pick_tab("y", 3)
             pick = None
             seen = []
             for _r in range(4):
-                press("E", 3)
+                menu.refresh(3)
                 vis = go("board_visible").get("visible", []) or []
                 seen = [f"{o.get('faction','?')[:8]}:{o.get('resource')}x{o.get('quantity')}{'✓' if o.get('affordable') else '✗'}" for o in vis]
                 for o in vis:
@@ -318,14 +329,14 @@ def main():
             if not pick:
                 bs = go("board_state")
                 print(f"    [{faction[:10]} c{cyc}] NO PICK (active={active_biome()} cur={bs.get('current_biome')} nb={bs.get('nb_name')!r}) saw={seen}")
-                press("ESCAPE", 3)
+                menu.close(3)
                 continue
-            press(PLOT[pick["index"]], 2); press("R", 3); press("ESCAPE", 3)
+            menu.pick_row(PLOT[pick["index"]], 2); menu.accept_row(3); menu.close(3)
             go("time_skip", phrames=40)
-            press("C"); press("U", 3)
+            menu.open_market(); menu.pick_tab("u", 3)
             for pk in PLOT:
-                press(pk, 2); press("R", 4)
-            press("ESCAPE", 3)
+                menu.pick_row(pk, 2); menu.accept_row(4)
+            menu.close(3)
             print(f"    [{faction[:10]} c{cyc}] PICK {pick['resource']}x{pick['quantity']} | {fprog(target_fid)}")
             fp = go("flag_progress", id=target_fid)
             for ps in fp.get("predicates", []):
@@ -373,8 +384,8 @@ def main():
         if not bk2:
             return False
         bridge("💀", 50)
-        press(bk2); ensure_hat("7")
-        press("Q", 3)              # arm (shows a hint toast)
+        press(bk2); ensure_hat("captain")
+        hv("captain", "remove_biome", 3)              # arm (shows a hint toast)
         for _ in range(4):
             press("F", 3)          # 1st F flattens the toast; a later F confirms
             if name not in grid():
@@ -426,11 +437,11 @@ def main():
 
         def accept_arc():
             # Keyboard first: the row may be on the visible Arc tab.
-            press("X"); press("I", 4)
+            menu.open_arc(); menu.pick_tab("i", 4)
             row = _arc_row_key_for(accept_snippet)
             if row:
-                press(row, 3); press("R", 4)
-            press("ESCAPE", 3)
+                menu.pick_row(row, 3); menu.accept_row(4)
+            menu.close(3)
             if arc_commitment()[0] >= 0:
                 return True
             # Beyond the Arc tab's 6-row render cap → accept through the SAME
@@ -454,9 +465,9 @@ def main():
             print(f"  [claim {north}/{south} #{attempt}] arc idx={idx} status={st} berry={berry(work_biome)}")
             if st == "ready":
                 if 0 <= idx < len(PLOT):
-                    press("C"); press("U", 4)      # COMMITMENTS tab
-                    press(PLOT[idx], 3); press("R", 4)  # select arc's exact row + claim
-                    press("ESCAPE", 3)
+                    menu.open_market(); menu.pick_tab("u", 4)      # COMMITMENTS tab
+                    menu.pick_row(PLOT[idx], 3); menu.accept_row(4)  # select arc's exact row + claim
+                    menu.close(3)
                 if not word_known(north, south) and qid >= 0:
                     # Row beyond the 6-row cap — claim through the SAME
                     # QuestManager seam by id. NOTE: a claim that "succeeds"
@@ -497,7 +508,7 @@ def main():
         shot("01_welcome")
         # The user's bug: a non-F key was eaten by the welcome modal. Prove ANY key dismisses
         # it now — press a frame key (5). Then the farm is live and playable.
-        press("5", 6)
+        hats.wear("icon", settle=6, force=True)  # ANY key dismisses the welcome (a hat key is the check)
         shot("02_after_dismiss_play")
         return bool(info.get("farm"))
 
@@ -508,11 +519,10 @@ def main():
         press(["ESCAPE", "ESCAPE"], 2)
         goto_biome("Village"); press("G", 2)  # a populated plot so panels have content
         # Hats — action bar per frame.
-        for k, nm in [("4", "hat4_spark"), ("5", "hat5_icon"), ("6", "hat6_merchant"),
-                      ("7", "hat7_captain"), ("8", "hat8_ace"), ("9", "hat9_operator"),
-                      ("0", "hat0_druid")]:
-            press(k, 3); shot("g_%s" % nm)
-        press("8", 2)  # back to Ace
+        for h in hats.table():
+            hats.wear(h["hat"], settle=3, force=True)
+            shot("g_hat%s_%s" % (h["hat_key"], h["hat"]))
+        hats.wear("ace", settle=2, force=True)  # back to Ace
         # Surfaces + their tabs (TYUIOP). ESC after each surface.
         surfaces = [
             ("Z", "sys_system", []),
@@ -530,7 +540,7 @@ def main():
             shot("g_%s" % sname)
             for tkey, tname in tabs:
                 press(tkey, 5); shot("g_%s_%s" % (sname, tname))
-            press("ESCAPE", 3)
+            menu.close(3)
         press(["ESCAPE", "ESCAPE"], 2)
         print("  gallery complete")
 
@@ -641,8 +651,8 @@ def main():
             for d in range(1, 9):
                 if "Woodlot" in grid():
                     break
-                ensure_hat("7")
-                press("R", 6)
+                ensure_hat("captain")
+                hv("captain", "discover_biome", 6)
                 print(f"  discover #{d}: grid={grid()} 📜={res().get('📜', 0)}")
 
             # Beats 2+3 (contact → teaching): Millwright contracts at Village. The door
@@ -704,8 +714,8 @@ def main():
                     if cullable:
                         cull(cullable[0])
                 bridge("📜", 20)
-                ensure_hat("7")
-                press("R", 6)
+                ensure_hat("captain")
+                hv("captain", "discover_biome", 6)
                 print(f"  discover spring #{d}: grid={grid()} 📜={res().get('📜', 0)}")
 
             # Beats 2+3 (contact → teaching gate): Hearth deliveries. Their channel
@@ -758,9 +768,9 @@ def main():
             mill_measure("at-plant")
             for rnd in range(1, 8):
                 press(vk)
-                ensure_hat("0")
+                ensure_hat("druid")
                 for pk in PLOT:
-                    press(pk, 2); press("E", 2)
+                    press(pk, 2); hv("druid", "hadamard", 2)
                 go("time_skip", phrames=250)
                 print(f"  [mw-evolve {rnd}] {fprog('mill_wakes')}")
                 mill_measure(f"evolve-{rnd}")
@@ -804,7 +814,7 @@ def main():
                     if cullable:
                         cull(cullable[0])
                 bridge("📜", 20)
-                ensure_hat("7"); press("R", 6)
+                ensure_hat("captain"); hv("captain", "discover_biome", 6)
                 print(f"  discover lantern #{d}: grid={grid()} 📜={res().get('📜', 0)}")
 
             if "Lanternfall" in grid():
@@ -822,9 +832,9 @@ def main():
                 # the claim is accepted.
                 def lamp_hold():
                     goto_biome("Lanternfall")
-                    ensure_hat("0")
+                    ensure_hat("druid")
                     for _ in range(3):
-                        press("G", 3); press("E", 3)  # excite the beacon (site 0)
+                        press("G", 3); hv("druid", "hadamard", 3)  # excite the beacon (site 0)
                         go("time_skip", phrames=900)
                         p = biome_pops("Lanternfall")
                         print(f"    [lamp] 🪔={float(p.get('🪔', 0)):.3f} "
@@ -971,11 +981,11 @@ def main():
                     print(f"    ✗ trim: too few registers (qubits={before})")
                     return False
                 bridge("🐺", 30); bridge("💨", 6); bridge("🔨", 6)
-                ensure_hat("5")
+                ensure_hat("icon")
                 press(PLOT[before - 1], 3)
-                press("Q", 3)
+                hv("icon", "remove_icon", 3)
                 for _ in range(4):
-                    press("F", 3)
+                    press("F", 3)   # the destructive-confirm key, not a verb
                     if len(qstate("Village")) < before:
                         break
                 ok = len(qstate("Village")) < before
@@ -1012,7 +1022,7 @@ def main():
                 if cullable:
                     cull(cullable[0])
                 bridge("📜", 20)
-                ensure_hat("7"); press("R", 6)  # discover (BloodLedger pressured)
+                ensure_hat("captain"); hv("captain", "discover_biome", 6)  # discover (BloodLedger pressured)
                 print(f"  discover BL #{d}: grid={grid()} 📜={res().get('📜', 0)}")
             if "BloodLedger" in grid():
                 farm_berries("BloodLedger", 2, "ledger_opens", rounds=12)
@@ -1052,7 +1062,7 @@ def main():
                 # rigid empire vs the plural island) + the Arc spine in its fired end state.
                 goto_biome("BloodLedger"); press("G", 3); press("B", 5); shot("b_bloodledger_rigid"); press("B", 3)
                 goto_biome("Village"); press("G", 3); press("B", 5); shot("b_village_plural"); press("B", 3)
-                press("C", 4); press("I", 3); shot("arc_final"); press("C", 3)
+                menu.open_market(4); menu.pick_tab("i", 3); shot("arc_final"); menu.open_market(3)
             else:
                 print("  (BloodLedger/ledger_opens not reached — ending skipped)")
 
@@ -1100,7 +1110,7 @@ def main():
                         if cull(cand):
                             break
                     bridge("📜", 20)
-                    ensure_hat("7"); press("R", 6)
+                    ensure_hat("captain"); hv("captain", "discover_biome", 6)
                     print(f"  discover {target} #{d}: grid={grid()}")
                 return target in grid()
 
@@ -1128,22 +1138,22 @@ def main():
                 # ~0.87·width past it (QuestMath.fire_value). So OVERSHOOT everything:
                 # 2 spans (built_gte 1, w .75), 6 braids (braids_gte 4, w 1.0),
                 # 2 fusions (fused_gte 1, w .75).
-                ensure_hat("4"); press("2", 3)
-                goto_biome("StarterForest"); press("G", 3); press("R", 5)   # span 1 near
-                goto_biome("GildedRot"); press("G", 3); press("R", 5)       # span 1 far
-                goto_biome("StarterForest"); press("G", 3); press("R", 5)   # span 2 near
-                goto_biome("Village"); press("G", 3); press("R", 5)         # span 2 far
+                ensure_hat("spark"); hats.select_mode("spark", "bridge")
+                goto_biome("StarterForest"); press("G", 3); hv("spark", "bridge_anchor", 5)   # span 1 near
+                goto_biome("GildedRot"); press("G", 3); hv("spark", "bridge_anchor", 5)       # span 1 far
+                goto_biome("StarterForest"); press("G", 3); hv("spark", "bridge_anchor", 5)   # span 2 near
+                goto_biome("Village"); press("G", 3); hv("spark", "bridge_anchor", 5)         # span 2 far
                 bl = go("bridge_list")
                 print(f"  [span] built={bl.get('built_total')} | {fprog('the_span')}")
                 for _ in range(6):
-                    press("F", 4)                       # braid (braids_total += 1 each)
+                    hv("spark", "bridge_braid", 4)      # braid (braids_total += 1 each)
                 print(f"  {fprog('braid_alphabet')}")
                 # Fuse targets bridges anchored at the CURRENT biome — one fuse per shore.
-                goto_biome("Village"); press("Q", 4); press("F", 5)        # fuse span 2
-                goto_biome("GildedRot"); press("Q", 4); press("F", 5)      # fuse span 1
+                goto_biome("Village"); hv("spark", "bridge_fuse", 4); press("F", 5)        # fuse span 2 (F confirms)
+                goto_biome("GildedRot"); hv("spark", "bridge_fuse", 4); press("F", 5)      # fuse span 1 (F confirms)
                 bl = go("bridge_list")
                 print(f"  [span] braids={bl.get('braids_total')} fused={bl.get('fused_total')}")
-                press("1", 3)                           # back to shift mode
+                hats.select_mode("spark", "shift")      # back to shift mode
                 print(f"  {fprog('the_fusion')}")
 
             # Bank the act-7 fixture the moment its 3 required beats are all live.
@@ -1168,9 +1178,9 @@ def main():
                 gr_axis = (qstate("GildedRot") or [{}])[0]
                 north_e = str(gr_axis.get("north", "🌹"))
                 bridge(north_e, 60)
-                ensure_hat("4"); press("1", 3)
+                ensure_hat("spark"); hats.select_mode("spark", "shift")
                 for _ in range(3):
-                    press("G", 3); press("R", 5)         # spark north (open ground)
+                    press("G", 3); hv("spark", "spark_north", 5)         # spark north (open ground)
                 print(f"  {fprog('the_first_contract')}")
 
             # watching_keeps -> the_basin -> hiding_in_the_light: the wet landmarks
