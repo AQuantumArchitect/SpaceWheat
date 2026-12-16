@@ -59,7 +59,7 @@ var current_submenu_data: Dictionary = {}
 var submenu_page: int = 0
 
 ## Active archetype frame (hat row 4-0). Empty string (FRAME_NULL) = no hat.
-var current_frame: String = ToolConfig.FRAME_ACE
+var current_frame: String = ToolConfig.DEFAULT_FRAME
 var _timescale_objective: Dictionary = DEFAULT_TIMESCALE_OBJECTIVE.duplicate(true)
 
 ## Cached autoload references

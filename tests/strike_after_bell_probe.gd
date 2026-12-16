@@ -4,8 +4,8 @@ extends SceneTree
 ##
 ## Boots the real game headless (AppRoot path), all by hardware-style keys:
 ##   U (its slot)     Starter Forest
-##   Ace (8) G F      attend plot G
-##   E                pause the world (the player's pause; the banner's "more")
+##   Captain (7) G F  attend plot G
+##   Ace (8) E        pause the world (the player's pause; the banner's "more")
 ##   (prep)           project registers 0 and 1 onto |0⟩, so H + CNOT makes Φ+
 ##   9 ⇧G ⇧H R Q      Operator: mark G and H, Gate, Bell
 ##   8 G R            Ace: strike G
@@ -89,8 +89,8 @@ func _run() -> void:
 	var forest = farm.grid.get_biome(BIOME)
 	var qc = forest.quantum_computer
 
-	# Ace: attend G (F also resumes play — attend before pausing).
-	await _press(KEY_8)
+	# Captain: attend G (attend before pausing).
+	await _press(KEY_7)
 	await _press(KEY_G)
 	await _press(KEY_F, 8)
 	var gp: Vector2i = farm.grid.get_plot_positions_for_biome(BIOME)[0]
@@ -101,7 +101,8 @@ func _run() -> void:
 	var reg_a: int = int(plot.terminal.bound_register_id)
 	var reg_b: int = reg_a + 1
 
-	# Pause, the player's way.
+	# Pause, the player's way: the Ace's E.
+	await _press(KEY_8)
 	await _press(KEY_E, 4)
 	if not bool(shell.paused):
 		_fail("E did not pause the world")

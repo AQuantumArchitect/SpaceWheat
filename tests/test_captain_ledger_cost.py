@@ -95,9 +95,11 @@ def test_ledger_is_sold_on_the_village_board_from_day_one():
 
 def test_captain_is_taught_by_a_chart_beat_the_validator_accepts():
     spec = S.load()
-    teach = [b for _, _, _, b in S.iter_beats(spec)
-             if "captain" in b.get("on_open", {}).get("unlock", {}).get("hats", [])]
-    assert teach and all(b.get("chart") for b in teach)
+    # Stage 1b: the Captain is a start hat; Chart, Compass and Cull unlock at the flags of the
+    # two beats that teach the chart (woodlot_door, spring_door).
+    teach = [b for _, _, _, b in S.iter_beats(spec) if b.get("id") in ("woodlot_door", "spring_door")]
+    assert len(teach) == 2 and all(b.get("chart") for b in teach)
+    assert "captain" in spec["hat_gates"]["start"]
     report = V.validate(spec)
     assert report.errors == [], report.errors
 

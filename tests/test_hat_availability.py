@@ -12,11 +12,11 @@ RUNTIME = ROOT / "Core" / "Quests" / "data" / "campaign_runtime.json"
 TOOLS = ROOT / "Core" / "GameState" / "ToolConfig.gd"
 
 
-def test_only_ace_is_ungated():
+def test_only_the_captain_and_the_ace_are_ungated():
     hats = json.loads(RUNTIME.read_text(encoding="utf-8"))["unlocks"]["hats"]
-    for h in ("spark", "icon", "merchant", "captain", "operator", "druid"):
+    for h in ("spark", "icon", "merchant", "operator", "druid"):
         assert h in hats, f"{h} hat must be gated by a beat"
-    assert "ace" not in hats
+    assert "ace" not in hats and "captain" not in hats
 
 
 def test_keyboard_availability_reads_the_progression_table():

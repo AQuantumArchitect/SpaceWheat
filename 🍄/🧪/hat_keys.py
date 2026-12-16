@@ -85,6 +85,15 @@ class Hats:
         self.press(self.hat_key(hat), settle=settle, kind="nav")
         return True
 
+    def carrier(self, verb: str) -> str:
+        """The hat that carries verb `verb` on a plain key (the first one in the table's
+        order). A drive that needs "the hat that attends" asks here and names no hat."""
+        for h in self.table():
+            for m in h["modes"]:
+                if any(v["verb"] == verb for v in m["verbs"]):
+                    return h["hat"]
+        raise KeyError("no hat carries verb %r" % verb)
+
     def modes(self, hat: str) -> int:
         for h in self.table():
             if h["hat"] == hat:
@@ -92,8 +101,9 @@ class Hats:
         raise KeyError("rig has no hat %r" % hat)
 
     def key_for_label(self, hat: str, label: str) -> str:
-        """The key of the verb chip labelled `label` (for a chip that has no verb id,
-        such as the Ace's Pause, which the table declares with an empty action)."""
+        """The key of the verb chip labelled `label`, for a caller that knows the chip by its
+        text rather than its verb id (the Ace's Pause is declared with action "pause" and is
+        better pressed by that name: Hats.verb(hat, "pause"))."""
         for h in self.table():
             if h["hat"] == hat:
                 for m in h["modes"]:

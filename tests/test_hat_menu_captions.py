@@ -22,16 +22,16 @@ def test_druid_e_is_superpose_not_h_gate() -> None:
 
 def test_ace_e_is_always_pause_never_superpose() -> None:
     cfg = _read("Core/GameState/ToolConfig.gd")
-    ace = _read("Core/UI/AceChipResolvers.gd")
+    ace_chips = _read("Core/UI/ToastChipResolvers.gd") + _read("Core/UI/CaptainChipResolvers.gd")
     qii = _read("UI/Core/QuantumInstrumentInput.gd")
     registry = _read("Core/UI/ChipResolverRegistry.gd")
     assert '"label": "Pause"' in cfg
     assert "ace.e_superpose" not in cfg
     assert "ace.e_superpose" not in registry
-    assert "func resolve_e" not in ace
+    assert "func resolve_e" not in ace_chips
     assert "_maybe_wear_live_hat" not in qii
     ctx = _read("UI/Managers/UIContextController.gd")
-    assert "AceChipResolvers.resolve_e" not in ctx
+    assert "resolve_e" not in ctx
 
 
 def test_operator_r_is_gate_not_weave() -> None:
@@ -44,7 +44,7 @@ def test_operator_r_is_gate_not_weave() -> None:
     assert '"submenu": "gate_selection"' in op
     qii = _read("UI/Core/QuantumInstrumentInput.gd")
     assert "_maybe_wear_live_hat" not in qii
-    ace = _read("Core/UI/AceChipResolvers.gd")
+    ace = cfg.split("FRAME_ACE: {")[1].split("FRAME_OPERATOR:")[0]
     assert "weave" not in ace.lower()
     assert "bell" not in ace.lower()
 

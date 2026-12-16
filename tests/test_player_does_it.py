@@ -8,7 +8,7 @@ Playtest 2026-10-23:
     Druid and the Operator act on what the player can see
   * F attends, R strikes as often as you like (each strike banks its
     harvest on the plot), Q gathers the bank and returns the plot to fog
-  * Reap is Ctrl+Shift+F; Shift+F is mass attend
+  * Reap is Ctrl+Shift+Q on the Captain; Shift+F is mass attend
 """
 import json
 from pathlib import Path
@@ -72,11 +72,12 @@ def test_strike_banks_and_gather_pays_the_bank():
     assert "_pay_bank(" in pop
 
 
-def test_reap_is_ctrl_shift_f_and_shift_f_is_mass_attend():
-    assert 'REAP_CHORD := "Ctrl+Shift+F"' in src("UI/Core/VerbGrammar.gd")
+def test_reap_is_ctrl_shift_q_and_shift_f_is_mass_attend():
+    # The chord is spelled from the hat table, not stored as a string.
+    assert "func reap_chord" in src("UI/Core/VerbGrammar.gd")
     qii = src("UI/Core/QuantumInstrumentInput.gd")
-    assert "_mass_attend()" in qii and "elif shift and ctrl" in qii
-    assert '"ctrl+shift+F"' in src("Core/Campaign/Guide.gd")
+    assert "CHORD_CTRL_SHIFT:" in qii and "CHORD_SHIFT:" in qii and "_mass_attend" not in qii
+    assert '"ctrl+shift+" + ToolConfig.verb_key(_carrier("reap"), "reap"' in src("Core/Campaign/Guide.gd")
 
 
 def test_reap_is_blocked_while_a_market_commitment_is_open():

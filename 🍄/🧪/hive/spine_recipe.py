@@ -105,9 +105,30 @@ def hat_key(frame: str) -> str:
     return HAT_FRAME_TO_KEY.get(frame, "")
 
 
-ACE_KEYS = (hat_key("ace"), verb_key("ace", "pop"), verb_key("ace", "measure"),
-            verb_key("ace", "fast_forward"))
-DISCOVER_KEYS = (hat_key("captain"), verb_key("captain", "discover_biome"))
+def hat_for_verb(verb: str) -> str:
+    """The hat that carries `verb` (ToolConfig.hat_for_action): plain slots first,
+    then Shift, then Ctrl+Shift, in the table's hat order."""
+    for chord in ("", "shift", "ctrl+shift"):
+        for (frame, v, c) in VERB_KEYS:
+            if v == verb and c == chord:
+                return frame
+    return ""
+
+
+def key_of(verb: str) -> str:
+    """The Q/E/R/F key `verb` sits on (ToolConfig.verb_slot), whatever its chord."""
+    frame = hat_for_verb(verb)
+    for chord in ("", "shift", "ctrl+shift"):
+        k = verb_key(frame, verb, chord)
+        if k:
+            return k
+    return ""
+
+
+# The farm loop: attend and gather on one hat, strike on another; both hat keys and the three verb keys.
+FARM_KEYS = (hat_key(hat_for_verb("attend")), hat_key(hat_for_verb("measure")), hat_key(hat_for_verb("pop")),
+             key_of("attend"), key_of("measure"), key_of("pop"))
+DISCOVER_KEYS = (hat_key(hat_for_verb("discover_biome")), key_of("discover_biome"))
 
 
 def load_targets() -> dict[str, dict]:
@@ -226,7 +247,7 @@ def pred_keys(pred: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
         b = str(pred.get("biome") or "")
         if b and b not in unlocked and b not in BOOT_BIOMES:
             keys.extend(DISCOVER_KEYS)
-            keys.extend(ACE_KEYS)
+            keys.extend(FARM_KEYS)
             return _uniq(keys)
     spec = TARGETS.get(t) or {}
     knd = str(spec.get("kind") or "")
@@ -244,7 +265,7 @@ def pred_keys(pred: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
             gates = pred.get("gates") or []
             if gates:
                 gname = str(gates[0]).strip().lower()
-        frame = GATE_FRAMES.get(gname, "")
+        frame = GATE_FRAMES.get(gname) or hat_for_verb(gname)
         hk = _hat_key(frame)
         if hk:
             keys.append(hk)
@@ -252,15 +273,15 @@ def pred_keys(pred: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
         g = str(pred.get("gate") or "").lower()
         rec = str(pred.get("receipt") or "")
         if g in ("attend", "batch_attend"):
-            keys.append(verb_key("ace", "fast_forward"))
+            keys.append(key_of("attend"))
         if g in ("measure", "bell_collapse") or rec == "superpose_warmth":
-            keys.extend((verb_key("ace", "measure"), verb_key("ace", "pop")))
+            keys.extend((key_of("measure"), key_of("pop")))
         if g == "pop":
-            keys.append(verb_key("ace", "pop"))
+            keys.append(key_of("pop"))
         if g == "hadamard":
-            keys.append(verb_key("druid", "hadamard"))
+            keys.append(key_of("hadamard"))
         if g in ("attend", "measure", "pop", "reap", "batch_attend", "bell_collapse"):
-            keys.extend(ACE_KEYS)
+            keys.extend(FARM_KEYS)
     if t in ("atom_in_biome", "atom_count_gte"):
         keys.extend((hat_key("icon"), verb_key("icon", "inject_icon")))
     # UIProgression._is_board_ask routes gear objectives to Market.
@@ -274,7 +295,7 @@ def pred_keys(pred: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
         keys.extend((hat_key("icon"), verb_key("icon", "toggle_berry_track"),
                      verb_key("icon", "inject_icon")))
     if t in ("active_biome_is", "biome_explored", "biome_state_gte", "biome_attractor_emoji_gte", "biome_evolving"):
-        keys.extend(ACE_KEYS)
+        keys.extend(FARM_KEYS)
     return _uniq(keys)
 
 
@@ -292,7 +313,7 @@ def allowed_keys(quest: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[s
     k = kind(quest)
     if is_delivery(quest) or k == "standing":
         keys.extend(MARKET_KEYS)
-        keys.extend(ACE_KEYS)
+        keys.extend(FARM_KEYS)
         keys.extend(PLOT_KEYS)
     if not auto_accept_of(quest) and not is_delivery(quest):
         keys.extend(UNSIGNED_KEYS)

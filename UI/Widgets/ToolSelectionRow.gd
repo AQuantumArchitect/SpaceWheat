@@ -12,20 +12,10 @@ const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const UIProgression = preload("res://UI/Core/UIProgression.gd")
 
 ## Hat-row left → right: Spark, Icon, Merchant, Captain, Ace, Operator, Druid.
-const FRAME_ORDER: Array = [
-	ToolConfig.FRAME_SPARK,
-	ToolConfig.FRAME_ICON,
-	ToolConfig.FRAME_MERCHANT,
-	ToolConfig.FRAME_CAPTAIN,
-	ToolConfig.FRAME_ACE,
-	ToolConfig.FRAME_OPERATOR,
-	ToolConfig.FRAME_DRUID,
-]
+const FRAME_ORDER: Array = ToolConfig.FRAME_IDS
 
-const HAT_KEYS: Array = ["4", "5", "6", "7", "8", "9", "0"]
-
-## Active archetype frame name. Empty string = Ace (no hat).
-var current_frame: String = ToolConfig.FRAME_ACE
+## Active archetype frame name. Empty string = no hat.
+var current_frame: String = ToolConfig.DEFAULT_FRAME
 
 signal frame_selected(frame_name: String)
 
@@ -63,7 +53,7 @@ func _rebuild_buttons() -> void:
 		var label_name := str(def.get("name", frame_name))
 		var emoji := str(def.get("emoji", ""))
 		var icon_path := str(def.get("icon", ""))
-		var hat_key: String = HAT_KEYS[FRAME_ORDER.find(frame_name)]
+		var hat_key: String = ToolConfig.hat_key(frame_name)
 		var desc: String = str(def.get("description", ""))
 		# Every hat is always selectable — openness is a place, so the Lindblad
 		# verbs grey per-plot on sealed ground (ActionValidator), never the hat.
@@ -147,10 +137,9 @@ func set_hat_dim_mask(passing_hats: Dictionary) -> void:
 ## ObjectiveSpotlight to pulse "press me next" — reuses the SAME id-mapping
 ## select_frame()/_frame_for_index() already do, not a second lookup table.
 func get_button_pulse_target(hat_key: String) -> Control:
-	var frame_idx := HAT_KEYS.find(hat_key)
-	if frame_idx < 0:
+	var frame_name: String = str(ToolConfig.HAT_KEY_TO_FRAME.get(hat_key, ""))
+	if frame_name == "":
 		return null
-	var frame_name: String = FRAME_ORDER[frame_idx]
 	var idx := _visible_frames.find(frame_name)
 	if idx < 0 or idx >= buttons.size():
 		return null
@@ -164,7 +153,7 @@ func debug_layout() -> String:
 	debug_text += "  Position: (%.0f, %.0f)\n" % [position.x, position.y]
 	debug_text += "  Actual size: %.0f × %.0f\n" % [size.x, size.y]
 	debug_text += "  Custom min size: %s\n" % custom_minimum_size
-	debug_text += "  Active frame: %s\n" % (current_frame if current_frame != "" else "Ace")
+	debug_text += "  Active frame: %s\n" % (current_frame if current_frame != "" else "none")
 	debug_text += "  Buttons: %d total\n" % buttons.size()
 
 	var button_widths = []

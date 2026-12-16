@@ -2312,7 +2312,7 @@ func _gui_input(ev: InputEvent) -> void:
 	elif ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed:
 		_try_pick(ev.position, ev.button_index, ev.shift_pressed)
 	elif ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_MIDDLE and ev.pressed:
-		# Middle click = the E key (Pause); FarmView routes it. No plot involved.
+		# Middle click = the Pause verb; FarmView dispatches it by action id. No plot involved.
 		node_clicked.emit(GridSentinel.INVALID_POSITION, ev.button_index, false)
 	elif ev is InputEventMouseMotion and ev.button_mask == 0:
 		# Plain hover (no button held): the rail answers with a lift + hand cursor.

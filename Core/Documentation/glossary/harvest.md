@@ -21,6 +21,6 @@ biome. A known word pays **×4**. A plot that only shares an emoji pays **×2**.
 Other plots pay **×1**. Your payout vocabulary includes your home biome's words
 and the words you've taken through [incorporation](incorporation.md).
 
-`Reap` (Ace hat, `Shift+F`) is harvest at scale: it fast-forwards the biome, then
+`Reap` (Captain hat, `Ctrl+Shift+Q`) is harvest at scale: it fast-forwards the biome, then
 Born-samples and collapses every live register at once for a seasonal payout, priced by
 the same law.

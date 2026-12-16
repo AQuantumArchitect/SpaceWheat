@@ -50,8 +50,11 @@ def test_instrument_short_circuits_noops():
 
 def test_mass_attend_with_nothing_fresh_is_silent():
     u = src("UI/Core/QuantumInstrumentInput.gd")
-    mass = _fn(u, "func _mass_attend(")
-    assert "_toast_player" not in mass.split("positions.is_empty():")[-1].split("_run_shift_batch")[0]
+    # Mass Attend is the Shift chord of an F entry: _perform_shift_key_action sweeps.
+    mass = _fn(u, "func _perform_shift_key_action(")
+    sweep = mass.split("_sweep_positions(sweep_kind)", 1)[1].split("# Destructive bulk", 1)[0]
+    silent = sweep.split("if positions.is_empty():", 1)[1].split("if positions.is_empty():", 1)[0]
+    assert "_toast_player" not in silent and "already done" in silent
 
 
 def test_noop_logs_detail_not_toast():
@@ -66,8 +69,8 @@ def test_shift_verbs_act_on_the_selection_not_the_field():
     u = src("UI/Core/QuantumInstrumentInput.gd")
     sel = _fn(u, "func _selection_here(")
     assert "_tap_armed_pos" in sel and "checked_plots" in sel
-    assert "_selection_here()" in _fn(u, "func _mass_attend(")
-    assert "_selection_here()" in _fn(u, "func _perform_shift_key_action(")
-    # the whole-biome fallback sits behind the empty-selection check
-    mass = _fn(u, "func _mass_attend(")
-    assert mass.index("_selection_here()") < mass.index("if positions.is_empty() and farm")
+    shift = _fn(u, "func _perform_shift_key_action(")
+    assert "_selection_here()" in shift
+    # the whole-biome fallback (the entry's shift_sweep) sits behind the empty-selection check
+    sweep = shift.split("shift_sweep", 1)[1]
+    assert "_sweep_positions(" in sweep and shift.index("_selection_here()") < shift.index("_sweep_positions(")

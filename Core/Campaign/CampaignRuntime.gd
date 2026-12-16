@@ -51,6 +51,14 @@ static func menu_steps() -> Dictionary:
 	return m if m is Dictionary else {}
 
 
+## Verb unlock table: action id -> {"step": min tutorial step, "flags": [any-of
+## story flags]}; either key may be absent. An action absent from the table is
+## always live. UIProgression.verb_unlocked is the one reader.
+static func verb_unlocks() -> Dictionary:
+	var v = data().get("verb_unlocks", {})
+	return v if v is Dictionary else {}
+
+
 ## beat id -> biome the Captain may chart while that beat is open.
 static func charts() -> Dictionary:
 	var c = data().get("charts", {})

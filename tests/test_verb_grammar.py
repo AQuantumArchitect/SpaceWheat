@@ -1,7 +1,7 @@
 """VerbGrammar is the one table for QERF / MULTI / Reap.
 
 MULTI (or Shift) swaps the dock to batch verbs. Reap is the season
-chord (Ctrl+Shift+F), not a QERF shift. Toasts, chips, unlock
+chord (Ctrl+Shift+Q on the Captain), not a QERF shift. Toasts, chips, unlock
 keys, and tests read this file.
 """
 import json
@@ -19,30 +19,31 @@ def src(rel: str) -> str:
 
 def test_verb_grammar_is_the_qerf_table() -> None:
     g = src("UI/Core/VerbGrammar.gd")
-    assert 'MASS_ATTEND_TOAST := "SHIFT [F] to multi attend"' in g
-    assert 'REAP_CHORD := "Ctrl+Shift+F"' in g
-    assert 'REAP_PULSE := "REAP"' in g
-    assert 'REAP_UNLOCK_KEY := "reap"' in g
+    # The chord is spelled from the hat table, never written down: no REAP_CHORD
+    # string, no single-chord test (is_reap_chord), no per-verb toast table.
+    assert "func reap_chord" in g and 'REAP_CHORD :=' not in g
+    assert "is_reap_chord" not in g and "MASS_ATTEND_TOAST" not in g
     assert "func project_chip" in g
-    assert "func is_reap_chord" in g
     assert "func is_multi_live" in g
-    assert "func mass_attend_toast" in g
+    assert "func is_ctrl_live" in g and "func live_chord" in g
 
 
-def test_ace_q_shift_is_mass_gather_not_reap() -> None:
+def test_the_shift_and_reap_chords_sit_on_the_captain_and_the_ace() -> None:
     tools = src("Core/GameState/ToolConfig.gd")
+    cap = tools.split("FRAME_CAPTAIN: {")[1].split("FRAME_ACE:")[0]
+    tending = cap.split('"shaping": {')[0]
+    q_chip = tending.split('"Q":')[1].split('"E":')[0]
+    f_chip = tending.split('"F":')[1]
+    assert '"shift_action": "pop"' in q_chip and '"shift_label": "Mass Gather"' in q_chip
+    assert '"ctrl_shift_action": "reap"' in q_chip
+    assert '"shift_action": "attend"' in f_chip and '"shift_label": "Mass Attend"' in f_chip
+    assert '"ctrl_shift_action"' not in f_chip
     ace = tools.split("FRAME_ACE: {")[1].split("FRAME_OPERATOR:")[0]
-    q_chip = ace.split('"Q":')[1].split('"E":')[0]
     r_chip = ace.split('"R":')[1].split('"F":')[0]
-    f_chip = ace.split('"F":')[1]
-    assert '"shift_action": "pop"' in q_chip
-    assert '"shift_label": "Mass Gather"' in q_chip
-    assert '"shift_action": "reap"' not in q_chip
-    assert '"shift_action": "measure"' in r_chip
-    assert '"shift_label": "Mass Strike"' in r_chip
-    assert '"shift_action": "attend"' in f_chip
-    assert '"shift_label": "Mass Attend"' in f_chip
-    assert '"ctrl_shift_action": "reap"' in f_chip
+    ace_f = ace.split('"F":')[1]
+    assert '"shift_action": "measure"' in r_chip and '"shift_label": "Mass Strike"' in r_chip
+    assert '"attend"' not in ace and '"pop"' not in ace and '"reap"' not in ace
+    assert '"shift_action"' not in ace_f and '"ctrl_shift_action"' not in ace_f
 
 
 def test_multi_click_arms_batch_and_explains_plot_taps() -> None:
@@ -80,57 +81,58 @@ def test_qerf_swaps_instead_of_cramming() -> None:
     frame = ctx.split("func _build_frame_actions(", 1)[1].split("\nfunc ", 1)[0]
     assert "VerbGrammar.is_multi_live(" in process
     assert ctx.count("VerbGrammar.is_multi_live(") == 1
-    assert "VerbGrammar.project_chip(action_info, batch_chip)" in frame
+    assert "VerbGrammar.project_chip(action_info, chord)" in frame
+    assert "VerbGrammar.live_chord(" in process or "_chord_live" in process
     assert frame.index("VerbGrammar.project_chip(") < frame.index("_project_action_info(action_info, chip_ctx)")  # cost is annotated inside the projection
 
 
 def test_shift_and_ctrl_shift_f_have_separate_actions() -> None:
     qii = src("UI/Core/QuantumInstrumentInput.gd")
     dispatch = qii.split("func _dispatch_action_key(", 1)[1].split("\nfunc ", 1)[0]
-    assert 'if shift and not ctrl' in dispatch
-    assert '_mass_attend()' in dispatch
-    assert 'elif shift and ctrl' in dispatch
-    assert 'f_action["ctrl_shift_action"]' in dispatch
+    assert "match ToolConfig.chord_of(shift, ctrl)" in dispatch
+    assert "_perform_ctrl_shift_key_action(key)" in dispatch and "_perform_shift_key_action(key)" in dispatch
+    assert "_mass_attend" not in qii
+    ctrl = qii.split("func _perform_ctrl_shift_key_action(", 1)[1].split("\nfunc ", 1)[0]
+    assert "ToolConfig.chord_verb(" in ctrl and "ToolConfig.CHORD_CTRL_SHIFT" in ctrl
     assert 'event.echo or event.keycode == KEY_SHIFT' in qii
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="The in-game Guide advertises a season button that the action bar never mounts.",
-)
-def test_reap_is_the_season_button() -> None:
-    """The Guide's advertised season button must be available to pointer players."""
+def test_reap_has_no_season_button_and_its_chip_is_the_chord() -> None:
+    """Reap's pointer door is its chip under the chord (Ctrl+Shift, or Multi latched and Ctrl held), not a
+    separate button: ReapButton is gone, and the guide names no season button."""
+    assert not (ROOT / "UI" / "Widgets" / "ReapButton.gd").exists()
     overlay = src("UI/Overlays/ControlsOverlay.gd")
-    guide = overlay.split("func _guide_core_loop(", 1)[1].split("\nfunc ", 1)[0]
-    if "or the season button" in guide:
-        bars = src("UI/Managers/ActionBarManager.gd")
-        assert "ReapButton" in bars and "reap_requested.connect(" in bars
+    assert "season button" not in overlay
+    grammar = src("UI/Core/VerbGrammar.gd")
+    live = grammar.split("static func live_chord(", 1)[1].split("\nstatic func ", 1)[0]
+    assert "ToolConfig.chord_of(multi_live, is_ctrl_live(window_focused))" in live
+    shell = src("UI/PlayerShell.gd")
+    route = shell.split("func _route_action_key(", 1)[1].split("\n\n\n", 1)[0]
+    assert "VerbGrammar.is_ctrl_live()" in route
 
 
 def test_unlock_keys_match_the_grammar() -> None:
     """Gate Reap at its lesson and keep the tutorial's walk and spotlight on its chord."""
     prog = src("UI/Core/UIProgression.gd")
-    assert '"ace:shift+F": 5' in prog
-    assert '"druid:E": 3' in prog
-    assert '"operator:R": 4' in prog
+    assert "VERB_UNLOCK_STEP" not in prog
+    runtime = json.loads(src("Core/Quests/data/campaign_runtime.json"))["verb_unlocks"]
+    assert runtime["reap"] == {"step": 5}
+    assert runtime["hadamard"] == {"step": 3}
+    assert runtime["build_gate"] == {"step": 4}
     qii = src("UI/Core/QuantumInstrumentInput.gd")
-    dispatch = qii.split("func _dispatch_action_key(", 1)[1].split("\nfunc ", 1)[0]
-    reap = dispatch.split("elif shift and ctrl", 1)[1].split("elif not f_action", 1)[0]
-    assert reap.index('is_verb_active(ToolConfig.get_current_frame(), "shift+F")') < reap.index(
-        '_run_action(str(f_action["ctrl_shift_action"])'
-    )
+    reap = qii.split("func _perform_ctrl_shift_key_action(", 1)[1].split("\nfunc ", 1)[0]
+    assert reap.index("is_verb_active(") < reap.index("_run_action(")
     config = src("Core/Quests/data/tutorial_arc.json")
     lessons = [lesson["tutorial_teaches"] for lesson in json.loads(config)["steps"]]
     assert lessons[3:6] == ["superposition", "entanglement", "reap_season"]
     guide = src("Core/Campaign/Guide.gd")
     season = guide.split("static func _reap(", 1)[1].split("\nstatic func ", 1)[0]
-    assert 'parts.append(["Reap the season", "ctrl+shift+F"])' in season
+    assert 'parts.append(["Reap the season", "ctrl+shift+" + ToolConfig.verb_key(_carrier("reap"), "reap", ToolConfig.CHORD_CTRL_SHIFT)])' in season
     assert 'return _chord(parts, q, "reap")' in season
     verb = prog.split("static func _verb_line(", 1)[1].split("\nstatic func ", 1)[0]
-    assert 'if step == 5:\n\t\treturn "▸ Ctrl+Shift+F %s" % ask' in verb
+    assert 'if step == 5:\n\t\treturn "▸ %s %s" % [VerbGrammar.reap_chord(), ask]' in verb
     target = prog.split("static func objective_target(", 1)[1].split("\nstatic func ", 1)[0]
-    assert 'if step == 5:\n\t\t\treturn {"key": "F", "hat": _hat_key_for_frame("ace")' in target
+    assert 'if step == 5:\n\t\t\treturn {"key": _verb_key_of("reap", ToolConfig.CHORD_CTRL_SHIFT), "hat": _hat_key_carrying("reap")' in target
 
 
 def test_player_copy_uses_attend_for_the_plot_verb() -> None:

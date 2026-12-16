@@ -193,15 +193,18 @@ def test_dynamic_cost_verbs_charge_what_the_chip_shows_in_a_live_state(probe):
     assert live["drain"]["glyph"].startswith("|") and re.search(r"-[0-9]", live["drain"]["glyph"])
 
 
-def test_the_F_chip_differs_between_Ace_and_Icon_and_each_names_what_it_does(probe):
+def test_the_F_chip_is_attend_on_the_Captain_fast_forward_on_the_Ace_and_track_on_the_Icon(probe):
     f = probe["f"]
-    before, after, icon = f["ace_before"], f["ace_after"], f["icon"]
+    before, after, ace, icon = f["captain_before"], f["captain_after"], f["ace"], f["icon"]
     assert before["action"] == "attend" and "Attend" in before["label"]
     assert before["counts"] == [["🍞", "1"]] and before["glyph"] == "-1🍞"
-    assert after["action"] == "fast_forward" and "Fast-Fwd" in after["label"]
+    # An attended plot keeps the Attend chip: attending again is a free no-op, so the
+    # chip is honest; its hint says where the plot goes next.
+    assert after["action"] == "attend" and "Attend" in after["label"]
+    assert ace["action"] == "fast_forward" and "Fast-Fwd" in ace["label"]
     assert icon["action"] == "toggle_berry_track" and "Track" in icon["label"]
     assert icon["counts"] == [] and icon["glyph"] == ""
-    assert before["label"] != icon["label"] and before["glyph"] != icon["glyph"]
+    assert len({before["label"], ace["label"], icon["label"]}) == 3
 
 
 def test_null_focus_shows_the_plot_verbs_unavailable(probe):

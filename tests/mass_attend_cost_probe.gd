@@ -37,8 +37,8 @@ func _run() -> void:
 			attend_result.merge(result)
 	)
 	root.get_node("ActiveBiomeManager").set_active_biome(BIOME)
-	ToolConfig.select_frame(ToolConfig.FRAME_ACE)
-	ToolConfig.set_frame_mode(ToolConfig.FRAME_ACE, 0)
+	ToolConfig.select_frame(ToolConfig.FRAME_CAPTAIN)
+	ToolConfig.set_frame_mode(ToolConfig.FRAME_CAPTAIN, 0)
 	farm.economy.set_resource(BREAD, 100, "attend cost probe")
 	var positions: Array = farm.grid.get_plot_positions_for_biome(BIOME)
 	positions.sort_custom(func(a, b): return a.x < b.x)
@@ -88,7 +88,7 @@ func _bread(farm) -> int:
 
 
 func _f_chip(controller) -> Dictionary:
-	var chip: Dictionary = controller._build_frame_actions(ToolConfig.FRAME_ACE)["F"]
+	var chip: Dictionary = controller._build_frame_actions(ToolConfig.FRAME_CAPTAIN)["F"]
 	return {"action": chip.action, "cost": chip.cost}
 
 

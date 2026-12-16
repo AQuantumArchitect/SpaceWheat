@@ -76,21 +76,85 @@ def test_fresh_boot_plays_the_opening_at_player_parity(rig_boot):
 
 class _ScriptedRig:
     """A board that shows one Millwright offer; `cheap_after` closes-and-reopens turn it
-    into one the wallet covers. The Village clock advances 3 sim-s per quote read."""
+    into one the wallet covers. The Village clock advances 3 sim-s per quote read, but only
+    while the world runs: not paused, and one plot attended (nothing attended is dormant).
+    The hats are the real table's shape: the Captain [7] attends on F, the Ace [8] pauses on
+    E (a toggle). E and F pressed on any other hat do nothing to time. A plot key moves the
+    focus to that plot; a second press on the plot already focused only toggles its check
+    mark (UI/Core/QuantumInstrumentInput.gd), and checked plots are what mass verbs sweep.
+    Measured on the real game: the first G pressed with nothing focused enters the plot ring
+    (which focuses plot 0) and then picks it, so the plot comes up focused AND checked.
+    The apostrophe key unmarks every plot."""
 
-    def __init__(self, cheap_after=None):
+    HATS = [{"hat": "captain", "hat_key": "7", "modes": [
+                {"mode": "tending", "mode_index": 0, "mode_key": "1", "verbs": [
+                    {"key": "F", "verb": "attend", "label": "Attend"}]}]},
+            {"hat": "ace", "hat_key": "8", "modes": [
+                {"mode": "probe", "mode_index": 0, "mode_key": "1", "verbs": [
+                    {"key": "E", "verb": "pause", "label": "Pause"}]}]}]
+    VERB_KEYS = {("captain", "attend"): "F", ("ace", "pause"): "E"}
+
+    def __init__(self, cheap_after=None, paused=False, attended=True, refuse_attend=False):
         self.sim, self.keys, self.escapes, self.cheap_after = 0.0, [], 0, cheap_after
         self.wall = 0.0
+        self.paused, self.attended, self.refuse_attend = paused, attended, refuse_attend
+        self.worn = "captain"
+        self.presses = []      # (key, hat worn when it was pressed)
+        self.toasts = []
+        self.focus, self.checked = "G", set()
+        self.pause_sticks = False   # a pause verb that does not clear
 
     def run_turn(self, n, action, timeout_s=0, **kw):
         if action == "press_key":
-            self.keys.append(kw.get("key"))
-            self.escapes += kw.get("key") == "escape"
+            key = kw.get("key")
+            self.keys.append(key)
+            self.presses.append((key, self.worn))
+            self.escapes += key == "escape"
+            for h in self.HATS:
+                if key == h["hat_key"]:
+                    self.worn = h["hat"]
+            if key == "'":
+                self.checked = set()
+            if key.upper() in ("G", "H"):
+                if self.focus is None and key.upper() == "G":
+                    self.focus = "G"
+                    self.checked ^= {"G"}
+                elif key.upper() == self.focus:
+                    self.checked ^= {self.focus}
+                else:
+                    self.focus = key.upper()
+            if key == "E" or key == "e":
+                if self.worn == "ace" and not (self.paused and self.pause_sticks):
+                    self.paused = not self.paused
+            elif key in ("F", "f") and self.worn == "captain":
+                if self.refuse_attend:
+                    self.toasts.append({"text": "no bread to attend with", "importance": 2})
+                else:
+                    self.attended = True
             return {"ok": True}
         if action == "market_quote":
-            self.sim = (self.sim + 3.0) % 20.0
+            if not self.paused and self.attended:
+                self.sim = (self.sim + 3.0) % 20.0
             return {"sim_s": self.sim, "stride": 1, "offers": [
                 {"faction": "Millwright's Union", "resource": "\U0001F465", "ask": 250}]}
+        if action == "confirm_state":
+            return {"current_frame": self.worn}
+        if action == "parity_state":
+            return {"mode": 0, "paused": self.paused, "frame": self.worn}
+        if action == "plot_glance":
+            return {"plots": [{"key": "G", "biome": "Village", "attended": self.attended,
+                               "focused": self.focus == "G"},
+                              {"key": "H", "biome": "Village", "empty": True, "focused": self.focus == "H"}]}
+        if action == "instrument_state":
+            return {"checked_plots": sorted(self.checked)}
+        if action == "hat_table":
+            return {"hats": self.HATS}
+        if action == "hat_keys":
+            key = self.VERB_KEYS[(kw["hat"], kw["verb"])]
+            return {"ok": True, "verb_key": key, "mode_index": 0, "mode_key": "1", "chord": "",
+                    "presses": [{"mode_index": 0, "mode_key": "1", "key": key, "chord": ""}]}
+        if action == "hint_ledger":
+            return {"entries": list(self.toasts)}
         if action == "board_state":
             return {"deal_page": 0}
         if action == "resource_snapshot":
@@ -137,23 +201,141 @@ def test_patient_pick_that_never_comes_reports_the_price_series_and_stops(monkey
     assert d._sim_elapsed >= d.PATIENT_BUDGET_SIM_S, "it must spend its sim-time budget, not give up early"
 
 
+def test_a_paused_world_is_resumed_by_the_pause_verb_not_by_a_raw_key(monkeypatch):
+    rig = _ScriptedRig(cheap_after=None, paused=True)
+    d = _drive(monkeypatch, rig)
+    pick, _seen, why = d.patient_pick("Millwright's Union", None, "Village")
+    assert pick is None and "PRICE UNREACHABLE" in why
+    assert d._acts.get("resume") == 1 and not d._acts.get("attend")
+    # The one press that ends the pause is the pause verb's key, pressed on the hat that
+    # carries it (looked up from the hat table), and the hat worn before is worn again.
+    assert [p for p in rig.presses if p[0].lower() == "e"] == [("e", "ace")]
+    assert not any(k.lower() == "f" for k, _ in rig.presses), "no raw F: F is Attend on the Captain"
+    assert rig.worn == "captain" and rig.paused is False
+    assert d._sim_elapsed >= d.PATIENT_BUDGET_SIM_S, "once resumed the clock runs and the budget is spent"
+
+
+def test_a_dormant_world_gets_one_attend_by_the_captains_verb_and_the_record_says_so(monkeypatch):
+    rig = _ScriptedRig(cheap_after=8, attended=False)
+    d = _drive(monkeypatch, rig)
+    pick, _seen, why = d.patient_pick("Millwright's Union", None, "Village")
+    assert pick is not None and why is None
+    rec = d.report["patience"][-1]
+    assert rec["attends"] == 1 and rec["resumes"] == 0 and rec["attend_refused"] is None
+    assert any('"attends": 1' in n for n in d.report["notes"]), "the patient note carries the attend"
+    assert [p for p in rig.presses if p[0].lower() == "f"] == [("f", "captain")]
+    assert not any(k.lower() == "e" for k, _ in rig.presses), "nothing paused, nothing to resume"
+    assert rig.attended is True and rig.worn == "captain"
+
+
+def test_a_dormant_world_that_refuses_the_attend_is_tried_once_and_the_failure_line_says_so(monkeypatch):
+    rig = _ScriptedRig(cheap_after=None, attended=False, refuse_attend=True)
+    d = _drive(monkeypatch, rig)
+    pick, _seen, why = d.patient_pick("Millwright's Union", None, "Village")
+    assert pick is None and "PRICE UNREACHABLE" in why
+    assert "the wait needed an attended plot" in why and "no bread to attend with" in why
+    assert len([p for p in rig.presses if p[0].lower() == "f"]) == 1, "refused once, never retried"
+    assert d._acts.get("attend", 0) == 0
+
+
+def test_an_unstall_leaves_no_plot_checked_whether_or_not_the_plot_is_already_focused(monkeypatch):
+    # The scripted focus starts on G: pressing G again would toggle its check mark.
+    rig = _ScriptedRig(cheap_after=None, attended=False)
+    d = _drive(monkeypatch, rig)
+    assert d.unstall_clock("Village") is True
+    assert rig.attended is True and rig.checked == set()
+    assert not any(k.lower() == "g" for k, _ in rig.presses), "the focused plot's key is not pressed again"
+    # Nothing focused (as a fresh board leaves it): the first G enters the plot ring and picks
+    # plot 0 in one press, which checks it; the drive clears the mark.
+    rig = _ScriptedRig(cheap_after=None, attended=False)
+    rig.focus = None
+    d = _drive(monkeypatch, rig)
+    assert d.unstall_clock("Village") is True
+    assert rig.attended is True and rig.checked == set() and rig.focus == "G"
+    assert [k for k, _ in rig.presses if k == "'"] == ["'"], "the mark is cleared by the unmark key, once"
+    # With the focus elsewhere the plot is selected once: a move of focus, not a check.
+    rig = _ScriptedRig(cheap_after=None, attended=False)
+    rig.focus = "H"
+    d = _drive(monkeypatch, rig)
+    assert d.unstall_clock("Village") is True
+    assert rig.focus == "G" and rig.checked == set() and rig.attended is True
+
+
+def test_a_dormant_world_whose_attend_was_refused_presses_nothing_and_returns_false(monkeypatch):
+    rig = _ScriptedRig(cheap_after=None, attended=False, refuse_attend=True)
+    d = _drive(monkeypatch, rig)
+    assert d.unstall_clock("Village") is True and d._attend_refused
+    sent, escapes = len(rig.keys), rig.escapes
+    assert d.unstall_clock("Village") is False
+    assert len(rig.keys) == sent and rig.escapes == escapes, "no key, no board closed and reopened"
+    # and let_clock_run does not watch the asks a second time for nothing
+    polls, d._fast_clock = [], True   # the stride is already set: only the wait itself is counted
+    orig = d.watch_asks
+    d.watch_asks = lambda *a, **k: polls.append(1) or orig(*a, **k)
+    d.let_clock_run("Millwright's Union", "Village")
+    assert len(polls) == 1 and len(rig.keys) == sent
+
+
+def test_a_pause_that_does_not_clear_is_not_counted_as_a_resume_and_is_written_down(monkeypatch):
+    rig = _ScriptedRig(cheap_after=None, paused=True)
+    rig.pause_sticks = True
+    d = _drive(monkeypatch, rig)
+    pick, _seen, why = d.patient_pick("Millwright's Union", None, "Village")
+    assert pick is None and "PRICE UNREACHABLE" in why
+    assert not d._acts.get("resume"), "a pause that is still on is not a resume"
+    assert "pause did not clear" in why and "needed the world resumed" in why
+    assert len([p for p in rig.presses if p[0].lower() == "e"]) == 1, "refused once, never retried"
+
+
+def test_the_patient_record_carries_a_pause_that_did_not_clear(monkeypatch):
+    rig = _ScriptedRig(cheap_after=8, paused=True)
+    rig.pause_sticks = True
+    d = _drive(monkeypatch, rig)
+    d.PATIENT_BUDGET_SIM_S = 30.0
+    d.patient_pick("Millwright's Union", None, "Village")
+    assert d._resume_refused and "pause did not clear" in d._resume_refused
+
+
+def test_a_world_that_runs_is_left_alone_while_the_drive_waits(monkeypatch):
+    rig = _ScriptedRig(cheap_after=None)
+    d = _drive(monkeypatch, rig)
+    d.patient_pick("Millwright's Union", None, "Village")
+    assert not d._acts.get("resume") and not d._acts.get("attend")
+    assert not any(k.lower() in ("e", "f") for k, _ in rig.presses)
+
+
 class _CountingRig:
-    """Answers the reads the named presses make; records every key sent."""
+    """Answers the reads the named presses make (two hats, the Captain worn first);
+    records every key sent and wears the hat a hat key names."""
+
+    HATS = [{"hat": "captain", "hat_key": "7", "modes": [{"mode": "tending", "mode_index": 0, "mode_key": "1"},
+                                                          {"mode": "shaping", "mode_index": 1, "mode_key": "2"}]},
+            {"hat": "ace", "hat_key": "8", "modes": [{"mode": "probe", "mode_index": 0, "mode_key": "1"}]}]
+    VERBS = {("captain", "attend"): "F", ("captain", "pop"): "Q", ("ace", "measure"): "R",
+             ("captain", "reap"): "Q"}
 
     def __init__(self):
         self.keys = []
+        self.worn = "captain"
 
     def run_turn(self, n, action, timeout_s=60, **kw):
         if action == "press_key":
             self.keys.append((kw["key"], kw.get("shift", False)))
+            for h in self.HATS:
+                if kw["key"] == h["hat_key"]:
+                    self.worn = h["hat"]
             return {}
         if action == "confirm_state":
-            return {"current_frame": "ace"}
+            return {"current_frame": self.worn}
+        if action == "parity_state":
+            return {"mode": 0}
         if action == "hat_table":
-            return {"hats": [{"hat": "ace", "hat_key": "H", "modes": [{"mode": "probe"}]}]}
+            return {"hats": self.HATS}
         if action == "hat_keys":
-            return {"ok": True, "verb_key": "Q", "mode_index": 0, "mode_key": "1", "chord": "",
-                    "presses": [{"mode_index": 0, "mode_key": "1", "key": "Q", "chord": ""}]}
+            key = self.VERBS[(kw["hat"], kw["verb"])]
+            chord = "ctrl+shift" if kw["verb"] == "reap" else ""
+            return {"ok": True, "verb_key": key, "mode_index": 0, "mode_key": "1", "chord": chord,
+                    "presses": [{"mode_index": 0, "mode_key": "1", "key": key, "chord": chord}]}
         raise AssertionError(action)
 
 
@@ -165,17 +347,21 @@ def test_presses_are_counted_by_class_and_act_and_add_up_to_the_total_sent():
     d.menu.open_arc()                     # menu
     d.menu.close()                        # menu
     d.go_biome("b")                       # nav
-    d.wear_ace()                          # nav
     d.select_plot("g")                    # farm
-    d.attend()                            # farm
+    d.attend()                            # farm: the Captain is worn first, no hat switch
     d.act = "act1"
     d.go_biome("b")                       # nav
-    d.strike()                            # farm
+    d.strike()                            # nav (wear the Ace) + farm
+    d.gather_bank()                       # nav (back to the Captain) + farm
     rep = d.press_report()
-    assert rep["by_act"]["act0"] == {"menu": 2, "farm": 2, "nav": 2, "total": 6}
-    assert rep["by_act"]["act1"] == {"menu": 0, "farm": 1, "nav": 1, "total": 2}
-    assert rep["by_class"] == {"menu": 2, "farm": 3, "nav": 3}
-    assert rep["total"] == rep["sent"] == len(rig.keys) == 8
+    assert rep["by_act"]["act0"] == {"menu": 2, "farm": 2, "nav": 1, "total": 5}
+    assert rep["by_act"]["act1"] == {"menu": 0, "farm": 2, "nav": 3, "total": 5}
+    assert rep["by_class"] == {"menu": 2, "farm": 4, "nav": 4}
+    assert rep["total"] == rep["sent"] == len(rig.keys) == 10
+    # The keyboard loop crosses hats twice per attend, strike, gather; the report counts them.
+    assert rep["hat_switches"] == {"setup": 0, "act0": 0, "act1": 2, "act2": 0}
+    assert rep["loop_hat_switches"] == rep["hat_switches"]
+    assert rep["loop_verbs"] == {"setup": 0, "act0": 1, "act1": 2, "act2": 0}
 
 
 def test_every_press_the_drive_sends_has_a_class():

@@ -119,6 +119,12 @@ def _keys_named(blob: str) -> list:
     return re.findall(r"\[([A-Z0-9;,'\.\-\]]+)\]", blob.upper())
 
 
+def _carrier(t, verb: str) -> str:
+    """The hat that carries `verb`, from ToolConfig through the rig's hat_table."""
+    from hat_keys import Hats  # noqa: WPS433
+    return Hats(t).carrier(verb)
+
+
 def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = False) -> dict:
     seat = "dump_%s" % checkpoint
     start = ps.cmd_start(seat, fresh=True, checkpoint=checkpoint)
@@ -358,13 +364,15 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
             and "HOLD THE COMMONS" not in charge_blob:
         lies.append("banner_ledger_berry_done")
     hat = str(confirm.get("current_frame") or confirm.get("hat") or "").lower()
+    # The hat that carries the farm verbs (Attend), read from the table through the rig.
+    farm_hat = _carrier(t, "attend")
     village_empty = False
     for p in plots:
         if str(p.get("key", "")).upper() == "G" and str(p.get("biome", "")) == "Village":
             if not p.get("axis") or p.get("empty"):
                 village_empty = True
             break
-    if hat == "ace" and "[5]" in farm_blob and "ICON" in farm_blob.upper() \
+    if hat == farm_hat and "[5]" in farm_blob and "ICON" in farm_blob.upper() \
             and "GATHER" not in farm_blob.upper() and "STRIKE" not in farm_blob.upper() \
             and "🐺" not in farm_blob and "INCORPORATE" not in farm_blob.upper() \
             and not village_empty and village_berries >= 5 \
@@ -568,7 +576,7 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
     if water_known and "💧" in farm_blob and ";" in farm_keys \
             and "INCORPORATE" not in farm_blob.upper() \
             and "TRACK" not in farm_blob.upper() \
-            and hat == "ace":
+            and hat == farm_hat:
         lies.append("banner_commons_pin_water")
     if "HOLD THE COMMONS" in charge_blob and "READY" in charge_blob \
             and "TRACK" in farm_blob.upper():

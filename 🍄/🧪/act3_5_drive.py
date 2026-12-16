@@ -134,7 +134,7 @@ def main():
     def ensure_hat(h):
         """Don hat `h` (a hat NAME: the key comes from ToolConfig via the rig). Pressing
         a different hat first makes this work whether or not `h` is already worn."""
-        other = "captain" if h != "captain" else "ace"
+        other = next(x["hat"] for x in hats.table() if x["hat"] != h)
         hats.wear(other, settle=2, force=True)
         hats.wear(h, settle=2, force=True)
 
@@ -222,9 +222,12 @@ def main():
         for pk in PLOT:
             press(pk, 2); hv("druid", "hadamard", 2)
         go("time_skip", phrames=60)
-        ensure_hat("ace")  # Ace
+        ensure_hat("ace")  # strike on the Ace
         for pk in PLOT:
-            press(pk, 2); hv("ace", "measure", 4); hv("ace", "pop", 3)
+            press(pk, 2); hv("ace", "measure", 4)
+        ensure_hat("captain")  # gather on the Captain
+        for pk in PLOT:
+            press(pk, 2); hv("captain", "pop", 3)
         go("time_skip", phrames=30)
 
     def _clear_toasts(pk):
@@ -522,7 +525,7 @@ def main():
         for h in hats.table():
             hats.wear(h["hat"], settle=3, force=True)
             shot("g_hat%s_%s" % (h["hat_key"], h["hat"]))
-        hats.wear("ace", settle=2, force=True)  # back to Ace
+        hats.wear("captain", settle=2, force=True)  # back to the default hat
         # Surfaces + their tabs (TYUIOP). ESC after each surface.
         surfaces = [
             ("Z", "sys_system", []),

@@ -111,13 +111,19 @@ def test_cull_is_the_players_choice():
     assert "farm.cullable_biomes()" in cull
 
 
-def test_ace_f_on_a_struck_plot_is_fast_forward_not_attend():
-    ace = _read("Core/UI/AceChipResolvers.gd")
-    f = ace.split("static func resolve_f(", 1)[1].split("\nstatic func ", 1)[0]
-    # A struck plot stays attended: ctx.register_bound is true, so F is not Attend.
+def test_captain_f_on_an_attended_plot_stays_attend_and_says_where_the_plot_goes_next():
+    # Stage 1b: F is Attend on the Captain and fast-forward alone on the Ace. A struck plot stays
+    # attended, and attending an attended plot is a free no-op, so the chip keeps the verb
+    # (it is true) and the hint names the strike and gather keys, read off the table.
+    cap = _read("Core/UI/CaptainChipResolvers.gd")
+    f = cap.split("static func resolve_f(", 1)[1].split("\nstatic func ", 1)[0]
     assert "_plot_measured(" not in f and "register_lit" not in f
-    assert "if ctx.register_bound:" in f
-    assert '"shift_label": "Mass Attend · Ctrl+⇧ Reap Season"' in f
+    assert "not ctx.register_bound" in f
+    assert '"label"' not in f and '"hint"' in f
+    assert 'hat_for_action("measure")' in f and 'hat_for_action("pop")' in f
+    ace = _read("Core/GameState/ToolConfig.gd").split("FRAME_ACE: {")[1].split("FRAME_OPERATOR:")[0]
+    ace_f = ace.split('"F":')[1]
+    assert '"action": "fast_forward"' in ace_f and '"attend"' not in ace_f
 
 
 def test_lamp_oil_has_a_resources_entry():

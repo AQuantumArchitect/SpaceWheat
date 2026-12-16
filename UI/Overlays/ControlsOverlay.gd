@@ -1352,31 +1352,58 @@ func _guide_core_loop() -> void:
 	var gather_cost: Dictionary = ActionCostRuntime.get_action_cost(economy, "pop", {})
 	var gather_baskets := int(round(float(gather_cost.get("🧺", 1))))
 
-	_body_box.add_child(_make_section_header("the core loop: F · R · Q (tap · tap · tap)"))
-	_body_box.add_child(_make_body("Ace is your starting frame — tap its hat chip (or press 8) to return any time. Then:"))
-	_body_box.add_child(_make_action_row("F", "Attend", "Mount an expedition to an unattended plot — costs %d🍞 (breaking bread opens doors). Binds the register so it can be struck. A tap on an unattended plot does the same." % attend_bread))
-	_body_box.add_child(_make_action_row("R", "Strike", "Collapse the qubit (Born rule) — the game's one irreversible act; a social encounter, flat %d👥. The answer is banked on the plot and the plot stays attended: strike again once the state has spread back out. When nothing is attended the world sleeps: no music, no evolution. Reward = surprisal −kT·log p: rare pays more, a certain outcome pays the floor. A tap on a live bubble does the same." % strike_people))
-	_body_box.add_child(_make_action_row("Q", "Gather", "Gather everything banked on the plot — one flat %d🧺 for the whole bank, however many strikes. Gather never disturbs the state: no measurement, and an empty bank charges nothing. Gather always lets the probe go: the plot goes back to fog, and you attend it again for the next strike. Holding a banked bubble, or right-clicking it, does the same." % gather_baskets))
-	_body_box.add_child(_make_action_row("E", "Pause", "Stop time and look — E is the universal \"tell me more\" on every surface."))
+	# Which hat carries each verb, and its key, from the hat table (ToolConfig).
+	var tend: String = ToolConfig.hat_for_action("attend")
+	var tend_name: String = ToolConfig.get_frame_name_label(tend)
+	var tend_hat: String = ToolConfig.hat_key(tend)
+	var strike: String = ToolConfig.hat_for_action("measure")
+	var strike_name: String = ToolConfig.get_frame_name_label(strike)
+	var strike_hat: String = ToolConfig.hat_key(strike)
+	var k_attend: String = ToolConfig.verb_key(tend, "attend")
+	var k_gather: String = ToolConfig.verb_key(ToolConfig.hat_for_action("pop"), "pop")
+	var k_strike: String = ToolConfig.verb_key(strike, "measure")
+	var k_reap: String = ToolConfig.verb_key(ToolConfig.hat_for_action("reap"), "reap", ToolConfig.CHORD_CTRL_SHIFT)
+	var k_ff: String = ToolConfig.verb_key(ToolConfig.hat_for_action("fast_forward"), "fast_forward")
+	var k_pause: String = ToolConfig.verb_key(ToolConfig.hat_for_action("pause"), "pause")
+
+	_body_box.add_child(_make_section_header("the core loop: attend · strike · gather"))
+	_body_box.add_child(_make_body("The %s is your starting hat (press %s, or tap its hat chip, to return to it any time). On the %s press %s to attend, wear the %s (%s) and press %s to strike, return to the %s and press %s to gather:" % [tend_name, tend_hat, tend_name, k_attend, strike_name, strike_hat, k_strike, tend_name, k_gather]))
+	_body_box.add_child(_make_action_row(k_attend, "Attend (%s)" % tend_name, "Mount an expedition to an unattended plot — costs %d🍞 (breaking bread opens doors). Binds the register so it can be struck. A tap on an unattended plot does the same, on any hat." % attend_bread))
+	_body_box.add_child(_make_action_row(k_strike, "Strike (%s)" % strike_name, "Collapse the qubit (Born rule) — the game's one irreversible act; a social encounter, flat %d👥. The answer is banked on the plot and the plot stays attended: strike again once the state has spread back out. When nothing is attended the world sleeps: no music, no evolution. Reward = surprisal −kT·log p: rare pays more, a certain outcome pays the floor. A tap on a live bubble does the same, on any hat." % strike_people))
+	_body_box.add_child(_make_action_row(k_gather, "Gather (%s)" % tend_name, "Gather everything banked on the plot — one flat %d🧺 for the whole bank, however many strikes. Gather never disturbs the state: no measurement, and an empty bank charges nothing. Gather always lets the probe go: the plot goes back to fog, and you attend it again for the next strike. Holding a banked bubble, or right-clicking it, does the same, on any hat." % gather_baskets))
+	_body_box.add_child(_make_action_row(k_pause, "Pause (%s)" % strike_name, "Stop time and look — press again to play on. On the %s, %s fast-forwards." % [strike_name, k_ff]))
 	_body_box.add_child(_make_body(
-		"F attends, R strikes, Q gathers — that's the farming heartbeat, and tapping a plot walks Attend and Strike; hold it or right-click to Gather. "
-		+ "On an attended plot F returns to its other meaning: play on / fast-forward (double down and let the odds spin). "
-		+ "Ctrl+Shift+F — or the season button — reaps the whole season: every plot settles and pays at once, the quantum state is spent, and the round ends. It costs 🍼, which only the loom (a Bell weave) leaves you."))
+		"Attend, strike, gather — that's the farming heartbeat. On the pointer it needs no hat: tap a plot to select it, tap it again to Attend, again to Strike; hold it or right-click to Gather. "
+		+ "Ctrl+Shift+%s on the %s reaps the whole season: every plot settles and pays at once, the quantum state is spent, and the round ends. It costs 🍼, which only the loom (a Bell weave) leaves you. On a pointer, latch Multi and Ctrl-click the %s chip." % [k_reap, tend_name, tend_name]))
 
 func _guide_four_tools() -> void:
 	_body_box.add_child(_make_section_header("the seven archetype frames (4-0)"))
 	_body_box.add_child(_make_action_row("4", "Spark",     "One-shot Lindblad jolt — fires only on open (wet) ground; on closed ground the chips grey (openness is a place). The dissipative kick that re-purifies. E reads the gauge. Mode 2 (🌉): Majorana bridges — R spans, F braids, Q fuses, E reads the card — never sealed, any regime."))
 	_body_box.add_child(_make_action_row("5", "Icon",      "Inject a dual-emoji qubit from the neighborhood's installed signature."))
 	_body_box.add_child(_make_action_row("6", "Merchant", "Channels with the country you stand in (wet ground only), issued by its native faction; held ones show on the C board. 1/2/3 picks the channel: thermal ~ (keeps the field warm) · dephase . (sells phase for heat; no buying it back) · damp | (pins and pays). Q=Export, E=order book, R=Import, F=Settle. Price = −kT·log p."))
-	_body_box.add_child(_make_action_row("7", "Captain",   "Biome lifecycle: Q=cull, E=compass, R=discover."))
-	_body_box.add_child(_make_action_row("8", "Ace", "Measurement vantage: Q=gather the bank (🧺), E=pause+inspect, R=strike (collapse, banks), F=attend / fast-forward, Shift+F=attend all, Ctrl+Shift+F=reap the season."))
+	_body_box.add_child(_make_action_row("7", "Captain",   "The default hat. Mode 1 tends: Q=gather the bank (🧺), E=compass, R=chart a biome, F=attend a plot (🍞); Shift+Q=gather all marked, Shift+F=attend every unattended plot, Ctrl+Shift+Q=reap the season. Mode 2 shapes: Q=cull a biome."))
+	_body_box.add_child(_make_action_row("8", "Ace", "Time and strike: E=pause (again to play on), R=strike (collapse, banks), F=fast-forward; Shift+R=strike all marked."))
 	_body_box.add_child(_make_action_row("9", "Operator",  "Gate building: Q=break, E=inspect, R=gate."))
 	_body_box.add_child(_make_action_row("0", "Druid",     "Unitary rotations + Hadamard. 1/2/3 = X / Y / Z."))
 	_body_box.add_child(_make_spacer(4))
 	_body_box.add_child(_make_body(
-		"Re-press (or re-tap) the active hat to toggle back to Ace (default toolkit). "
-		+ "Mouse: click a plot to select it, click again to Attend, again to Strike, again to Attend. Hold the button (half a second) or right click = Q, gather the bank. Middle click = E, pause. "
-		+ "Hold Shift+Q/E/R — or Shift+click the chip — to apply the verb to every valid plot at once; Shift+F attends every plot in the country."))
+		"Re-press (or re-tap) the active hat to toggle back to the Captain (default toolkit). "
+		+ "Mouse, on any hat: click a plot to select it, click again to Attend, again to Strike. Hold the button (half a second) or right click = gather the bank. Middle click = pause. "
+		+ _mass_chord_line()))
+
+## The Shift line, read from the table for the hat worn right now: only the keys
+## of this hat (and mode) that have a Shift form are named, with that form's label.
+func _mass_chord_line() -> String:
+	var worn: String = ToolConfig.get_current_frame()
+	var forms: Array = []
+	for key in ["Q", "E", "R", "F"]:
+		var mass: Dictionary = ToolConfig.chord_verb(worn, key, ToolConfig.CHORD_SHIFT)
+		if not mass.is_empty():
+			forms.append("Shift+%s %s" % [key, mass["label"]])
+	var hat_name: String = ToolConfig.get_frame_name_label(worn)
+	if forms.is_empty():
+		return "On the %s no key has a Shift form: wear another hat to see which keys do." % hat_name
+	return "On the %s, %s — the same verb over the marked plots (or every plot a verb sweeps when none is marked). Other hats have their own Shift keys." % [hat_name, ", ".join(forms)]
 
 func _guide_biomes_economy() -> void:
 	_body_box.add_child(_make_section_header("biomes"))
@@ -1420,7 +1447,7 @@ func _guide_quick_reference() -> void:
 	_body_box.add_child(_make_action_row("F ↑", "Flatten",      "Collapses whatever E opened. No-op if nothing is open."))
 	_body_box.add_child(_make_action_row("Tab", "Cycle hat",   "Advance the archetype frame (4-0)"))
 	_body_box.add_child(_make_action_row("1/2/3", "Pick sub-mode", "Direct sub-mode select within current frame"))
-	_body_box.add_child(_make_action_row("4-0", "Frame hat",    "Pick archetype frame; re-press toggles to Ace"))
+	_body_box.add_child(_make_action_row("4-0", "Frame hat",    "Pick archetype frame; re-press toggles to the Captain"))
 	_body_box.add_child(_make_action_row("WASD", "Spin cylinder", "W/S rotate between rings (frame/biome/plot/surface), A/D step around the active ring"))
 	_body_box.add_child(_make_action_row("F12", "Postcard",    "Capture the view with the physics watermark in the pixels + a certificate. The toast names the folder."))
 	_body_box.add_child(_make_spacer(4))
@@ -1431,14 +1458,12 @@ func _guide_quick_reference() -> void:
 	_body_box.add_child(_make_action_row("Z-X-C-V-B-N-M", "Surfaces", "Top-level menus (system / self / quests / atlas / biome / network / map)"))
 	_body_box.add_child(_make_action_row("'",            "Null",    "Let go: no plot focused, checks cleared, multi-select off. G or a tap brings the selection circle back"))
 	_body_box.add_child(_make_action_row("Shift+'",      "Bulk plots","Toggle: check all plots in active biome, or clear if any are checked"))
-	_body_box.add_child(_make_action_row("Shift+QER",    "Bulk",    "apply to all valid plots — Shift+click the chip does the same"))
+	_body_box.add_child(_make_action_row("Shift+key",    "Bulk",    "the key's mass form, on keys that have one (the Guide page names them for the hat you wear) — Shift+click the chip does the same"))
 
 # Verbs reference — moved here from EscapeMenu's old Verbs tab. Reads the
 # 7-hat × QERF table out of ToolConfig so it stays in sync with whatever the
 # active toolkit actually does.
-const _VERBS_HAT_KEYS := ["4", "5", "6", "7", "8", "9", "0"]
 const _CaptainChipResolvers = preload("res://Core/UI/CaptainChipResolvers.gd")
-const _VERBS_FRAME_ORDER := ["spark", "icon", "merchant", "captain", "ace", "operator", "druid"]
 
 func _guide_verbs_table() -> void:
 	_body_box.add_child(_make_section_header("hats and verbs"))
@@ -1447,9 +1472,8 @@ func _guide_verbs_table() -> void:
 		+ "surface, not here. 1/2/3 sub-modes (where shown) remap Q/R."))
 	_body_box.add_child(_make_spacer(4))
 
-	for i in range(_VERBS_FRAME_ORDER.size()):
-		var frame_name: String = _VERBS_FRAME_ORDER[i]
-		var hat_key: String = _VERBS_HAT_KEYS[i]
+	for frame_name in ToolConfig.FRAME_IDS:
+		var hat_key: String = ToolConfig.hat_key(frame_name)
 		var frame_def: Dictionary = ToolConfig.get_frame(frame_name)
 		var label_name: String = str(frame_def.get("name", frame_name))
 		_body_box.add_child(_make_section_header("[%s] %s" % [hat_key, label_name]))

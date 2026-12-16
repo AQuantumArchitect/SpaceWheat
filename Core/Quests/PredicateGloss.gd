@@ -67,9 +67,8 @@ const GATE_FRAMES := {
 	"gauge_flip": "operator", "wilson_inspect": "operator",
 	"gauge_fix": "operator", "gauge_scramble": "operator",
 	"mark_reference": "icon", "interfere": "icon",
-	# Farm verbs — Ace's Q/R/F. Without these, summary() printed "REAP ×1"
-	# with no hat home, and the Arc face taught a gate name instead of a tap.
-	"measure": "ace", "reap": "ace", "pop": "ace", "attend": "ace",
+	# Farm verbs (measure, reap, pop, attend) are not listed: gate_frame() asks the
+	# hat table which hat carries them, so a verb that moves hats moves here.
 	# Wave 22: PLANT ×1 named no hat, so literalist read Ace QERF instead.
 	"plant": "icon", "inject_icon": "icon",
 }
@@ -91,7 +90,7 @@ static func target(pred: Dictionary) -> Dictionary:
 		"menu":
 			return {"key": str(spec.get("key", "")), "biome": biome, "atom": atom}
 		"gate":
-			var frame := str(GATE_FRAMES.get(str(pred.get("gate", "")).strip_edges().to_lower(), ""))
+			var frame := gate_frame(str(pred.get("gate", "")).strip_edges().to_lower())
 			if frame == "":
 				return {}
 			var ghk := hat_key_for_frame(frame)
@@ -99,6 +98,22 @@ static func target(pred: Dictionary) -> Dictionary:
 		"biome":
 			return {} if biome == "" else {"key": "", "biome": biome, "atom": atom}
 	return {}
+
+
+## The hat a gate or farm verb is performed on: the gate table above, else the hat
+## table's own answer (a verb that moves hats moves here, with no edit).
+static func gate_frame(gate: String) -> String:
+	return str(GATE_FRAMES.get(gate, ToolConfig.hat_for_action(gate)))
+
+
+## "Captain hat (7)" for the hat that carries `action`, from the hat table.
+static func _home_of(action: String) -> String:
+	return verb_home(ToolConfig.hat_for_action(action))
+
+
+## The Q/E/R/F key `action` sits on (plain, Shift or Ctrl+Shift slot), from the hat table.
+static func _key_of(action: String) -> String:
+	return str(ToolConfig.verb_slot(action).get("key", ""))
 
 
 ## "Icon hat (5)" — the prose name summary() interpolates, derived from the
@@ -181,7 +196,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 				return "%s awake — %s, then Captain [7] [R] Chart %s" % [evb, price, evb]
 			return "%s awake — %s, then Captain [7] [R] Add Biome" % [evb, price]
 		"biome_explored":
-			return "attend every plot in %s — Ace hat [8]: select a bubble, tap it again (or F)" % str(pred.get("biome", "?"))
+			return "attend every plot in %s — %s: select a bubble, tap it again (or %s)" % [str(pred.get("biome", "?")), _home_of("attend"), _key_of("attend")]
 		"active_biome_is":
 			# The wayfinding gate: arrival is the whole ask. The objective banner's
 			# travel line already names the orb + key while you're elsewhere; this
@@ -264,13 +279,13 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			# same digit target() returns.
 			match gname:
 				"measure":
-					return "Strike ×%d — %s: select a live bubble, tap it again (or R); strike again when it has spread" % [gcount, verb_home("ace")]
+					return "Strike ×%d — %s: select a live bubble, tap it again (or %s); strike again when it has spread" % [gcount, _home_of("measure"), _key_of("measure")]
 				"reap":
-					return "Reap the season ×%d — %s: the season button (or Ctrl+Shift+F)" % [gcount, verb_home("ace")]
+					return "Reap the season ×%d — %s: Ctrl+Shift+%s" % [gcount, _home_of("reap"), _key_of("reap")]
 				"pop":
-					return "Gather ×%d — %s: select a struck bubble, hold it or right-click it (or Q)" % [gcount, verb_home("ace")]
+					return "Gather ×%d — %s: select a struck bubble, hold it or right-click it (or %s)" % [gcount, _home_of("pop"), _key_of("pop")]
 				"attend":
-					return "Attend ×%d — %s: select a sleeping plot, tap it again (or F)" % [gcount, verb_home("ace")]
+					return "Attend ×%d — %s: select a sleeping plot, tap it again (or %s)" % [gcount, _home_of("attend"), _key_of("attend")]
 				"orbit":
 					return "Look around — click and drag the empty dark to turn the 3D graph"
 				"batch_strike":
@@ -281,7 +296,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 					return "Plant ×%d — %s: empty plot, R (need 5🌱 from Forest + 13 of the south pole)" % [gcount, verb_home("icon")]
 				"hadamard":
 					return "Superpose ×%d — %s: tap E" % [gcount, verb_home("druid")]
-			var gframe := str(GATE_FRAMES.get(gname, ""))
+			var gframe := gate_frame(gname)
 			var ghome := (" — %s: gate a focused plot" % verb_home(gframe)) if gframe != "" else ""
 			return "%s ×%d%s" % [gate_glyph(str(pred.get("gate", "?"))), gcount, ghome]
 		"gate_order":

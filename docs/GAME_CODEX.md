@@ -214,22 +214,22 @@ back to the last-focused qubit — see the #9 fix in git history.)*
 
 ### 5.2 The archetype frames (the hats)
 Hat row `4–0` selects a tool; `1/2/3` pick a sub-mode; `Q/E/R/F` are the verbs.
-Re-pressing the active hat returns to Ace. No hat = **Ace** (default).
+Re-pressing the active hat returns to the Captain. No hat = **Captain** (default, worn on the first frame).
 
 | Key | Hat | Q / E / R / F | Notes |
 |----:|-----|---------------|-------|
 | 4 | **Spark** ⚡ | pole shift (Lindblad jolt) | unlocks in Act 5 (`edge_of_the_enclave`); fires only on open ground |
 | 5 | **Icon** 📖 | Trim / Inspect / **Add-or-Incorporate** / **Track** (Berry) | the progression tool |
 | 6 | **Merchant** 🤝 | Export / Price (order book) / Import / Settle — channels, wet ground only | unlocks in Act 1 (`village_stirs`) |
-| 7 | **Captain** ✳ | Cull / Compass / Add Biome (**Chart** a story door's biome, 5📜 bought on the Village board) / — | biome lifecycle |
-| 8 | **Ace** ○ | Gather (🧺, never measures) / Pause / **Strike (measure, 👥; plot stays attended)** / Attend (🍞) · Fast-Fwd | player vantage; works in every mode |
+| 7 | **Captain** ✳ | Mode 1 (tending): **Gather** (🧺, never measures; Shift+Q mass, Ctrl+Shift+Q **Reap**) / **Compass** / **Chart** (a story door's biome, 5📜 bought on the Village board) / **Attend** (🍞; Shift+F mass). Mode 2 (shaping): **Cull** / — / — / — | tends the field; biome lifecycle |
+| 8 | **Ace** ○ | — (stage 3) / **Pause** / **Strike (measure, 👥; plot stays attended; Shift+R mass)** / **Fast-Fwd** (🍞) | the vantage over time; works in every mode |
 | 9 | **Operator** ⚙ | Break / Inspect / Build gate / — | entangling gates |
 | 0 | **Druid** V | rot− / **Hadamard** / rot+ / — | single-qubit unitary; `1/2/3` = X/Y/Z axis |
 
 **Hats unlock with the story.** The unlock table is compiled from
 `Core/Campaign/campaign.json` (`on_open.unlock.hats`) into
-`campaign_runtime.json`; a new game starts with Ace, Icon and Druid and earns the
-rest. A hat that is still locked on a fresh save is the campaign, not a bug.
+`campaign_runtime.json`; a new game starts with Captain, Ace, Icon and Druid and earns the
+rest. Verbs unlock separately (`verb_unlocks`, by action id): Chart, Compass and Cull wait on the first story door (`woodlot_door` or `spring_door`), Reap on tutorial step 5. A hat that is still locked on a fresh save is the campaign, not a bug.
 
 ### 5.3 The QERF cross (ACTION)
 ```
@@ -281,11 +281,11 @@ override, e.g. Icon-R "Add" vs "Incorporate") → `_run_action` →
   G H J K L ; or a tap brings the circle back, and `'` returns to NULL (clears
   checks and multi-select too; Shift+`'` is the bulk-check).
   **Taps are two-step:** the first tap focuses the plot. Further taps on that
-  focus walk the hat's `tap_cycle` (Ace: Attend, Strike, Attend...) on an occupied
+  focus walk the pointer's `tap_cycle` (Attend, Strike, Attend...) on an occupied
   plot. On empty ground a second tap toggles the check, like a second key press.
   Holding the button for half a second, or a right click, fires the hat's `hold`
-  verb (Ace: Gather); middle click is the E key (Pause). Both lists live in
-  `ToolConfig.POINTER_GRAMMAR`; a hat with no row inherits Ace's. Shift-tap or
+  verb (Gather); middle click is the E key (Pause). Both lists live in
+  `ToolConfig.POINTER_GRAMMAR` and are the same on every hat: the tap dispatches each verb by its action id, so the pointer loop needs no hat switch. Shift-tap or
   MULTI can toggle a check in one tap. Moving focus by key or switching biomes
   disarms the second tap.
   Authority: `UI/Core/QuantumInstrumentInput.gd`, `_tap_armed_pos`.
@@ -308,23 +308,23 @@ override, e.g. Icon-R "Add" vs "Incorporate") → `_run_action` →
 
 ## 6. The core loop (minute to minute)
 
-**The immediate verb triad (Ace, on a plot) is an attention loop.** A plot is
+**The immediate verb triad (Attend and Gather on the Captain, Strike on the Ace, on a plot) is an attention loop.** A plot is
 either *attended* (a probe is bound to it) or *unattended*; unattended is the resting
 state and reads dark (`?`). The bank (what strikes have collected) is separate from
 attention, and there is no third state.
-1. **F = Attend** — point a terminal at a qubit; a bubble
-   appears showing its icon-pair. F on an attended plot is Fast-Fwd, not Attend.
-2. **R = Measure (Strike)** — Born-sample the qubit; it collapses to one emoji;
+1. **F = Attend** (Captain) — point a terminal at a qubit; a bubble
+   appears showing its icon-pair. Attending an attended plot is a free no-op. On the Ace, F is Fast-Fwd.
+2. **R = Measure (Strike)** (Ace) — Born-sample the qubit; it collapses to one emoji;
    the probability bar shows how rare that outcome was. Closed mode projects
    (purity stays 1). The yield is **banked on the plot** and the plot **stays
    attended**: strike again to bank another, or gather.
-3. **Q = Gather (`pop`)** — pay the bank out; reward is the surprisal
+3. **Q = Gather (`pop`)** (Captain) — pay the bank out; reward is the surprisal
    `−kT·log p`, scaled by the vocabulary tier described below.
    Gather **never touches ρ**: no
    measurement, no projection. Gather on an attended plot with a bank pays
    the bank for 1🧺 and **releases the probe**; with an empty bank it releases the
    probe and charges nothing. Gather never leaves the probe bound, so the plot returns
-   to fog. Reap pays every bank, runs its rite, then releases every probe.
+   to fog. Reap (Captain, Ctrl+Shift+Q) pays every bank, runs its rite, then releases every probe. The keyboard loop crosses hats twice (attend on the Captain, strike on the Ace, gather on the Captain); the pointer loop crosses none.
 
 **Nothing attended = dormant.** When no plot anywhere is attended, the batcher stops stepping
 ρ (`BiomeEvolutionBatcher.is_attention_dormant`), so the world parks exactly

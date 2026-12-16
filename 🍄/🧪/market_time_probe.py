@@ -69,9 +69,7 @@ def arrive(rig):
 
 
 def open_deals(d):
-    d.press(d.biome_key("Village"), settle=10)
-    d.press("c", settle=8)
-    d.press("y", settle=8)
+    d.open_deals("Village")
 
 
 def sample(d, tag=""):
@@ -103,7 +101,7 @@ def watch(d, secs, tag, every=2.0):
 
 def clock_max(d, presses=5):
     for _ in range(presses):
-        d.press("=", settle=4)
+        d.menu.clock_faster(4)
 
 
 VK = None
@@ -114,53 +112,59 @@ def village_plots(d):
             if p.get("biome") == "Village" and not p.get("empty")]
 
 
+def pause_verb(d):
+    """Press the pause verb as a player does: close the board (its keys are not the
+    field's), wear the hat that carries `pause` (looked up, not named), press it, wear
+    the hat worn before, reopen the board. No bare E or F pauses or resumes anything."""
+    worn = d.hats.worn()
+    d.menu.close()
+    d.hats.verb(d.hats.carrier("pause"), "pause", settle=6)
+    if worn and d.hats.worn() != worn:
+        d.hats.wear(worn)
+    open_deals(d)
+
+
 def act(d, name):
-    """One honest action alone. Keys only."""
-    d.press("escape", settle=8)           # the board is open: its keys are not the field's
-    vk = d.biome_key("Village")
-    d.press(vk, settle=10)
+    """One honest action alone. Keys only, each pressed by hat and verb name."""
+    d.menu.close()                        # the board is open: its keys are not the field's
+    d.go_biome(d.biome_key("Village"), settle=10)
     plots = village_plots(d)
-    if name == "strike":          # Ace: attend then strike each Village plot
-        d.press("8", settle=4)
+    if name == "strike":          # attend then strike each Village plot
         for k in plots:
-            d.press(k, settle=4); d.press("f", settle=8); d.press("r", settle=10)
+            d.select_plot(k); d.attend(); d.strike()
     elif name == "strikegather":  # the drive's own gather: attend, strike, gather on each plot
-        d.press("8", settle=4)
         for k in plots:
-            d.press(k, settle=4); d.press("f", settle=8); d.press("r", settle=10); d.press("q", settle=8)
-    elif name == "massstrike":    # Ace: shift-select all Village plots, strike
-        d.press("8", settle=4)
+            d.select_plot(k); d.attend(); d.strike(); d.gather_bank()
+    elif name == "massstrike":    # shift-select all Village plots, strike
         d.clear_marks()
         for k in plots:
-            d.press(k, settle=6, shift=True)
-        d.press("r", settle=10, shift=True)
+            d.select_plot(k, settle=6, mark=True)
+        d.strike(settle=10, mass=True)
     elif name == "attend":
-        d.press("8", settle=4)
         for k in plots:
-            d.press(k, settle=4); d.press("f", settle=8)
+            d.select_plot(k); d.attend()
     elif name == "gather":
-        d.press("8", settle=4)
         for k in plots:
-            d.press(k, settle=4); d.press("q", settle=8)
-    elif name in ("spin_up", "spin_down"):   # Druid on the people register (Village plot G)
-        d.press("0", settle=6)
-        d.press("1", settle=4)               # X axis
-        d.press("g", settle=4)
-        d.press("r" if name == "spin_up" else "q", settle=10)
+            d.select_plot(k); d.gather_bank()
+    elif name in ("spin_up", "spin_down"):   # Druid on the people register (Village plot G), X axis
+        d.hats.wear("druid", settle=6)
+        d.hats.select_mode("druid", "X")
+        d.select_plot("g")
+        d.hats.verb("druid", "rotate_up" if name == "spin_up" else "rotate_down", settle=10, wear=False)
     elif name == "plant":                    # Icon: Add Icon word on an empty Village plot
-        d.press("5", settle=6)
+        d.hats.wear("icon", settle=6)
         empty = [p["key"] for p in d.t("plot_glance").get("plots", [])
                  if p.get("biome") == "Village" and p.get("empty")]
         if empty:
-            d.press(empty[0].lower(), settle=6)
-            d.press("r", settle=10)
+            d.select_plot(empty[0].lower(), settle=6)
+            d.hats.verb("icon", "inject_icon", settle=10, wear=False)
             sm = d.t("submenu_state")
             print("PLANT picker", json.dumps(sm, ensure_ascii=False)[:600], flush=True)
             sm = d.t("submenu_state")
             if sm.get("in_submenu") and (sm.get("slots") or {}):
-                d.press(sorted(sm["slots"])[0].lower(), settle=12)   # the first word the picker offers
+                d.menu.pick_word(sorted(sm["slots"])[0], settle=12)   # the first word the picker offers
     elif name == "deliver":                  # a kept Millwright delivery (standing moves)
-        d.press("escape", settle=8)
+        d.menu.close()
         d._free = True
         why = d.millwright_delivery()
         d._free = False
@@ -182,50 +186,42 @@ def main(argv):
         print("ARRIVED wall %.0fs" % d.arrival_wall_s, flush=True)
         open_deals(d)
         sample(d, "arrival")
-        if mode == "watch":          # passive: normal clock, then max, then E refreshes
+        if mode == "watch":          # passive: normal clock, then max, then the board's Refresh
             secs = float(argv[2]) if len(argv) > 2 else 60
             watch(d, secs, "normal")
             clock_max(d, int(argv[3]) if len(argv) > 3 else 3)
             watch(d, secs, "max", every=1.0)
             for i in range(3):
-                d.press("e", settle=8)
-                sample(d, "E-refresh%d" % i)
+                d.menu.refresh(8)         # the board's own Refresh chip (a menu press)
+                sample(d, "refresh%d" % i)
         elif mode == "act":          # one action alone, at the normal clock
             name = argv[2]
             watch(d, 16, "before")
             act(d, name)
             sample(d, "after+0")
             watch(d, float(argv[3]) if len(argv) > 3 else 40, "after")
-        elif mode == "fine":         # fine passive sampling at the normal clock, then E and reopen tests
+        elif mode == "fine":         # fine passive sampling at the normal clock, then Refresh and reopen tests
             watch(d, float(argv[2]) if len(argv) > 2 else 60, "fine", every=0.0)
             for i in range(3):
-                d.press("e", settle=8)
-                watch(d, 4, "after-E%d" % i, every=1.0)
-            d.press("escape", settle=8)
+                d.menu.refresh(8)
+                watch(d, 4, "after-refresh%d" % i, every=1.0)
+            d.menu.close()
             watch(d, 3, "closed", every=1.5)
             open_deals(d)
             watch(d, 4, "reopened", every=1.0)
-        elif mode == "pause":        # does E on the Deals page pause the world? what resumes it?
-            for step in ("E", "E", "E", "close+ace+E", "close+ace+E"):
-                if step == "E":
-                    d.press("e", settle=8)
-                else:
-                    d.press("escape", settle=8)
-                    d.press("8", settle=6)
-                    d.press("e", settle=8)
-                    open_deals(d)
+        elif mode == "pause":        # the pause verb: does it freeze the sim clock, and does the next press play on?
+            for step in ("pause", "play on", "pause", "play on"):
+                pause_verb(d)
                 watch(d, 3, "after " + step, every=1.0)
         elif mode == "reroll":       # reopen the board N times: the pool is re-dealt each time
             n = int(argv[2]) if len(argv) > 2 else 15
             for i in range(n):
-                d.press("escape", settle=8)
+                d.menu.close()
                 open_deals(d)
                 time.sleep(1.2)
                 sample(d, "reopen%d" % i)
-            d.press("e", settle=8)
-            watch(d, 2, "E", every=1.0)
-            d.press("f", settle=8)
-            watch(d, 3, "F", every=1.0)
+            d.menu.refresh(8)
+            watch(d, 2, "refresh", every=1.0)
         elif mode == "long":         # passive, stride 8, sampled finely: the slow envelope
             clock_max(d, 3)
             watch(d, float(argv[2]) if len(argv) > 2 else 180, "long", every=0.0)

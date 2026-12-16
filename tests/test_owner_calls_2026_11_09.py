@@ -86,7 +86,7 @@ def test_banner_fades_on_a_no_progress_timer():
 def test_druid_tips_toward_the_resource_before_the_first_strike():
     g = src("Core/Campaign/Guide.gd")
     gather = g.split("static func _gather(")[1].split("\nstatic func ")[0]
-    assert gather.index("_tip_toward(res, q)") < gather.index('_hat("ace", q)')
+    assert gather.index("_tip_toward(res, q)") < gather.index('_wear_for("pop")')
     tip = g.split("static func _tip_toward(")[1].split("\nstatic func ")[0]
     assert "NO_TUTORIAL_SENTINEL" in tip and "strikes.size() > 0" in tip
     assert re.search(r"0\.5 if in_druid else 0\.4", tip) and "TIP_MS" in tip
@@ -120,8 +120,8 @@ def test_focus_biome_follows_the_active_biome_after_a_load():
     qii = src("UI/Core/QuantumInstrumentInput.gd")
     keys = qii.split("func _unhandled_key_input(")[1].split("\nfunc ")[0]
     assert "_sync_focus_biome()" in keys
-    mass = qii.split("func _mass_attend(")[1].split("\nfunc ")[0]
-    assert "not farm.is_plot_revealed(pos)" in mass
+    sweep = qii.split("func _sweep_positions(")[1].split("\nfunc ")[0]
+    assert "not farm.is_plot_revealed(pos)" in sweep
 
 
 def test_attend_heals_a_held_but_fogged_plot():
@@ -148,11 +148,12 @@ def test_weaves_refuse_an_empty_mark_before_the_hadamard():
 
 def test_tracked_unbound_plot_names_the_way_out():
     # Wave 19 keeper: a gathered plot whose loop was still tracked kept Ace F
-    # on Fast-Fwd, so it could never be attended and Strike/Gather refused
-    # with "R incorporates there" only. The refusal now names untracking.
+    # on Fast-Fwd. Stage 1b: Attend is the Captain's F and never touches tracking, so the
+    # refusal now fires only for a plot that is attended and tracked, and names the Icon hat.
     qii = src("UI/Core/QuantumInstrumentInput.gd")
     hint = qii.split("func _tracked_elsewhere_hint(")[1].split("\nfunc ")[0]
-    assert "plot.terminal == null" in hint and "F stops tracking; then Ace F attends it again" in hint
+    assert "plot.terminal != null" in hint and "switch to Icon hat (5), R incorporates there" in hint
+    assert "Ace F attends" not in hint
     block = qii.split("func _block_reason_for_player(")[1].split("\nfunc ")[0]
     pop = block.split('"pop", "reap":')[1]
     assert pop.index("_tracked_elsewhere_hint()") < pop.index("nothing measured to gather here")
@@ -181,8 +182,8 @@ def test_route_toast_does_not_steal_another_hats_f_verb():
     # Wave 20 distractible: Icon chip "[F] Track", but a route toast took F
     # and opened the Story memoir (twice). Only Ace relabels for a toast.
     owns = src("UI/Widgets/HintToast.gd").split("func owns_f(")[1].split("\nfunc ")[0]
-    assert "frame != ToolConfig.FRAME_ACE" in owns
-    assert owns.index("frame != ToolConfig.FRAME_ACE") < owns.index("ace_f_would_attend")
+    assert 'frame != ToolConfig.hat_for_action("fast_forward")' in owns
+    assert "attend_key_would_attend" not in owns   # F on the Ace is Fast-Fwd alone
 
 
 def test_every_tool_config_user_preloads_it():
@@ -254,7 +255,7 @@ def test_steer_tips_before_the_ace_hat_and_pays_before_the_trip():
     g = src("Core/Campaign/Guide.gd")
     st = g.split("static func _steer(")[1].split("\nstatic func ")[0]
     assert st.index("_supply(spend, q, 1)") < st.index("_travel(biome, q)")
-    assert st.index("_tip_toward(emoji, q)") < st.index('_hat("ace", q)')
+    assert st.index("_tip_toward(emoji, q)") < st.index('_wear_for("pop")')
     assert '_cost_or(["strike", "👥"]' in st
     tip = g.split("static func _tip_toward(")[1].split("\nstatic func ")[0]
     assert "TIP_STALL_MS" in tip  # a pinned pole gives up early

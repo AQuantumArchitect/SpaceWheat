@@ -95,7 +95,7 @@ def main():
     def ensure_hat(h):
         """Don hat `h` (a hat NAME: the key comes from ToolConfig via the rig). Pressing
         a different hat first makes this work whether or not `h` is already worn."""
-        other = "captain" if h != "captain" else "ace"
+        other = next(x["hat"] for x in hats.table() if x["hat"] != h)
         hats.wear(other, settle=2, force=True)
         hats.wear(h, settle=2, force=True)
 

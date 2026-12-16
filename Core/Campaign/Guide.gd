@@ -40,12 +40,51 @@ static func _walks() -> Dictionary:
 	return w if w is Dictionary else {}
 
 
+## The keymap's verb names for the farm loop, as the ToolConfig action ids they run.
+## The hat and mode that carry each come from the hat table (_wear_for).
+const VERB_ACTION := {"attend": "attend", "strike": "measure", "gather": "pop"}
+
+
 static func _verb(name: String) -> String:
 	return str(_km().get("verbs", {}).get(name, ""))
 
 
 static func _hat_key(hat: String) -> String:
 	return str(_km().get("hats", {}).get(hat, ""))
+
+
+## The hat that carries verb `action` (ToolConfig's table; no hat is named here).
+static func _carrier(action: String) -> String:
+	return ToolConfig.hat_for_action(action)
+
+
+## The chord part that puts on the hat carrying `action`: ["Captain hat", "7"].
+static func _wear(action: String) -> Array:
+	var hat := _carrier(action)
+	return [_hat_name(hat) + " hat", _hat_key(hat)]
+
+
+## The Q/E/R/F key `action` sits on, on the hat that carries it.
+static func _verb_key_of(action: String) -> String:
+	return ToolConfig.verb_key(_carrier(action), action)
+
+
+## The chord parts that put on the hat carrying `action` AND select the mode of
+## that hat which offers it (the Captain tends in mode 1, culls in mode 2). Empty
+## when both already hold.
+static func _wear_for(action: String) -> Array:
+	var slot := ToolConfig.verb_slot(action)
+	var hat := str(slot.get("hat", ""))
+	var parts: Array = []
+	if hat == "":
+		return parts
+	if str(ToolConfig.get_current_frame()) != hat:
+		parts.append([_hat_name(hat) + " hat", _hat_key(hat)])
+	var modes: Array = ToolConfig.get_frame(hat).get("modes", [])
+	var want: int = modes.find(str(slot.get("mode", "")))
+	if want >= 0 and modes.size() > 1 and (str(ToolConfig.get_current_frame()) != hat or int(ToolConfig.get_frame_mode_index(hat)) != want):
+		parts.append([_hat_name(hat) + " " + str(ToolConfig.get_frame(hat).get("mode_labels", [])[want]) + " mode", str(want + 1)])
+	return parts
 
 
 static func _hat_name(hat: String) -> String:
@@ -804,9 +843,9 @@ static func _hat(hat: String, q: Dictionary) -> Dictionary:
 	# Every step the guide gives is a hat's first mode (Icon: inject, not
 	# mirror; Operator: gate, not compass). A hat left in another mode makes
 	# the same key do another verb, so the mode is part of "wearing the hat".
-	# The Druid's verbs are the same in all three of its axes.
+	# A hat whose modes carry the same verbs (the Druid's three axes) has no wrong mode.
 	var worn: bool = str(ToolConfig.get_current_frame()) == hat
-	var wrong_mode: bool = hat != "druid" and int(ToolConfig.get_frame_mode_index(hat)) != 0
+	var wrong_mode: bool = not ToolConfig.modes_share_verbs(hat) and int(ToolConfig.get_frame_mode_index(hat)) != 0
 	if worn and not wrong_mode:
 		return {}
 	var parts: Array = _close_first()
@@ -887,7 +926,7 @@ static func _berry(q: Dictionary, only: Array = []) -> Dictionary:
 		parts.append(["Track", _verb("track")])
 		return _chord(parts, q, "track")
 	if UIP._sim_paused():
-		return _chord(_close_first() + [["Ace hat", _hat_key("ace")], ["resume", "E"]], q, "resume")
+		return _chord(_close_first() + [_wear("pause"), ["resume", _verb_key_of("pause")]], q, "resume")
 	var stride := int(GranularityController.get_current_stride([farm.grid.get_biome(biome)]))
 	if stride < int(_km().get("clock_max_stride", 32)) and _clock_room():
 		return _chord(_close_first() + ["loops ripening", ["faster clock", _verb("faster")]], q, "clock")
@@ -1105,8 +1144,8 @@ static func _market_held_chord(c: Dictionary, _home: String, verb: Array, q: Dic
 
 
 ## Gather `res` up to `need` on a biome whose registers carry it (the spec's
-## resources table): Ace hat, a plot showing the glyph, Attend → Strike →
-## Gather. Each press is one step, read from the focused plot's state.
+## resources table): a plot showing the glyph, the Captain's Attend, the
+## Ace's Strike, the Captain's Gather. Each press is one step, read from the focused plot's state.
 ## Strikes that came up the other pole, per resource. After MISS_CAP misses
 ## in a row the land is leaning away from it, so the market trade is the route.
 static var _misses := {}
@@ -1157,7 +1196,7 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 			if can:
 				return _supply_via(tr, res, q, depth)
 	# Decide the route before the trip: a target plot that is tracking a loop
-	# can't be attended (Ace F fast-forwards there), so the trade is the way —
+	# is left alone (the Guide keeps off tracked plots), so the trade is the way —
 	# checked here, not on arrival, or the trade's trip and this one cancel.
 	if _tracked_in(where, _qubit_in(where, res)):
 		var sup2 := _supply(res, q, depth)
@@ -1195,9 +1234,6 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 	var tip := _tip_toward(res, q)
 	if not tip.is_empty():
 		return tip
-	var h := _hat("ace", q)
-	if not h.is_empty():
-		return _lap(h)
 	var col := _live_col()
 	var label := "gather %s %d of %d" % [res, need, int(UIP._wallet(res))]
 	if col >= 0 and UIP._plot_measured(col):
@@ -1215,7 +1251,7 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 			# every memoryless sensor (lost-lamb w14, w31; masher). Then Q gathers.
 			var lap := "strike %d of %d, then Gather" % [term.strikes.size() + 1, STRIKE_TRIES]
 			# A strike leaves the plot attended: R again.
-			return _lap(_chord(_close_first() + [label, lap, ["Strike again", _verb("strike")]], q, "strike again"))
+			return _lap(_chord(_close_first() + _wear_for("measure") + [label, lap, ["Strike again", _verb("strike")]], q, "strike again"))
 		var got := UIP._measured_glyph(col)
 		# Judge the bank: a strict follower looped Attend → Strike ×6 → Gather
 		# on "gather 🦅 17/21" forever, the bank all 🐇 (misses0 in the Guide
@@ -1227,10 +1263,10 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 		elif got != "" and not _counted.get(res, false):
 			_misses[res] = int(_misses.get(res, 0)) + 1
 		_counted[res] = true
-		return _cost_or(["gather", "🧺"], _chord(_close_first() + [label, ["Gather", _verb("gather")]], q, "gather"), q, depth)
+		return _cost_or(["gather", "🧺"], _chord(_close_first() + _wear_for("pop") + [label, ["Gather", _verb("gather")]], q, "gather"), q, depth)
 	_counted[res] = false
 	if col >= 0 and UIP._plot_bound(col):
-		return _cost_or(["strike", "👥"], _lap(_chord(_close_first() + [label, ["Strike", _verb("strike")]], q, "strike")), q, depth)
+		return _cost_or(["strike", "👥"], _lap(_chord(_close_first() + _wear_for("measure") + [label, ["Strike", _verb("strike")]], q, "strike")), q, depth)
 	var fr := _free_terminal(q)
 	if not fr.is_empty():
 		return fr
@@ -1246,6 +1282,7 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 	var parts: Array = _close_first() + [label]
 	if col < 0 or _plot_key(col) != key:
 		parts.append(["plot", key])
+	parts.append_array(_wear_for("attend"))
 	parts.append(["Attend", _verb("attend")])
 	return _cost_or(["attend", "🍞"], _lap(_chord(parts, q, "attend")), q, depth)
 
@@ -1388,8 +1425,7 @@ static func _chart(biome: String, q: Dictionary) -> Dictionary:
 	if UIP._slots_full():
 		return _cull(q)
 	var parts: Array = _close_first()
-	if str(ToolConfig.get_current_frame()) != "captain":
-		parts.append([_hat_name("captain") + " hat", _hat_key("captain")])
+	parts.append_array(_wear_for("discover_biome"))
 	parts.append(["Chart " + biome_label(biome), _verb("chart")])
 	return _chord(parts, q, "chart")
 
@@ -1522,9 +1558,9 @@ static func _learn_word(q: Dictionary) -> Dictionary:
 			var t := _travel(str(b), q)
 			if not t.is_empty():
 				return t
-			# A fogged word needs the Ace's attend before the Icon can track
+			# A fogged word needs the Captain's Attend before the Icon can track
 			# it: putting the Icon hat on first made _berry's reveal ask for the
-			# Ace hat again — "Icon hat [5]" ⇄ "attend it first → Ace hat [8]"
+			# Captain hat again — "Icon hat [5]" ⇄ "attend it first → Captain hat [7]"
 			# forever (keeper sitting 1 and a strict follower, Master of the Mill).
 			var cols := _unknown_cols(str(b))
 			_t("learn %s cols %s" % [str(b), str(cols)])
@@ -1601,30 +1637,23 @@ static func _take_any_door(ids: Array, q: Dictionary) -> Dictionary:
 
 # ---------------------------------------------------------------- Act 0 steps
 
-## One measurement in `biome`: Ace, a plot, Attend, Strike.
+## One measurement in `biome`: a plot, Attend, Strike (each on the hat that carries it).
 static func _strike_once(biome: String, q: Dictionary) -> Dictionary:
 	var t := _travel(biome, q)
 	if not t.is_empty():
 		return _lap(t)
-	var h := _hat("ace", q)
-	if not h.is_empty():
-		return _lap(h)
 	var col := _live_col()
 	# Nothing focused: name the plot we are about to pick, and judge THAT plot.
-	# (Ace F on an attended plot fast-forwards and drops the focus, so "plot
-	# [G], Attend [F]" for a plot already attended repeated for ever.)
 	var pick := col if col >= 0 else _strike_pick(biome)
 	var pre: Array = [] if col >= 0 else _pick_plot(pick)
 	if UIP._plot_measured(pick):
-		return _chord(_close_first() + pre + [["Gather", _verb("gather")]], q, "gather")
+		return _chord(_close_first() + pre + _wear_for("pop") + [["Gather", _verb("gather")]], q, "gather")
 	if UIP._plot_bound(pick):
-		return _lap(_chord(_close_first() + pre + [["Strike", _verb("strike")]], q, "strike"))
-	var stop := _release_tracking(pick, q)
-	if not stop.is_empty():
-		return stop
+		return _lap(_chord(_close_first() + pre + _wear_for("measure") + [["Strike", _verb("strike")]], q, "strike"))
 	var parts: Array = _close_first()
 	if col < 0:
 		parts.append_array(_pick_plot(pick))
+	parts.append_array(_wear_for("attend"))
 	parts.append(["Attend", _verb("attend")])
 	return _lap(_chord(parts, q, "attend"))
 
@@ -1655,14 +1684,12 @@ static func _strike_known(q: Dictionary) -> Dictionary:
 	var col := int(hit.get("col", -1))
 	if col < 0:
 		return {}
-	var h := _hat("ace", q)
-	if not h.is_empty():
-		return h
 	if not _is_revealed(biome, col):
 		return _reveal(col, q, [col])
 	var parts: Array = _close_first()
 	if _live_col() != col:
 		parts.append_array(_pick_plot(col))
+	parts.append_array(_wear_for("measure"))
 	parts.append(["Strike the glowing %s/%s" % [str(hit.get("north", "")), str(hit.get("south", ""))], _verb("strike")])
 	return _chord(parts, q, "strike known")
 
@@ -2011,7 +2038,7 @@ static func _spinor(q: Dictionary) -> Dictionary:
 		return _chord(parts, q, "spinor track")
 	if reg == null or not reg.has_method("is_ripe") or not bool(reg.is_ripe(trav)):
 		if UIP._sim_paused():
-			return _chord(parts + [["Ace hat", _hat_key("ace")], ["resume", "E"]], q, "resume")
+			return _chord(parts + [_wear("pause"), ["resume", _verb_key_of("pause")]], q, "resume")
 		var farm = UIP._active_farm()
 		var stride := int(GranularityController.get_current_stride([farm.grid.get_biome(biome)])) if farm != null else 0
 		if stride < int(_km().get("clock_max_stride", 32)) and _clock_room():
@@ -2124,8 +2151,7 @@ static func _attend_each(pred: Dictionary, q: Dictionary) -> Dictionary:
 		if _is_revealed(biome, c):
 			continue
 		var parts: Array = _close_first()
-		if str(ToolConfig.get_current_frame()) != "ace":
-			parts.append([_hat_name("ace") + " hat", _hat_key("ace")])
+		parts.append_array(_wear_for("attend"))
 		parts.append_array(_pick_plot(c))
 		parts.append(["attend", _verb("attend")])
 		return _cost_or(["attend", "🍞"], _chord(parts, q, "attend each"), q, 0)
@@ -2155,8 +2181,7 @@ static func _mass(pred: Dictionary, q: Dictionary, gate: String, label: String, 
 	var inst = UIP._instrument()
 	var marks: Array = inst.checked_plots if inst != null and "checked_plots" in inst else []
 	var parts: Array = _close_first()
-	if str(ToolConfig.get_current_frame()) != "ace":
-		parts.append([_hat_name("ace") + " hat", _hat_key("ace")])
+	parts.append_array(_wear_for(str(VERB_ACTION.get(verb, verb))))
 	var have := {}
 	if not marks.is_empty() and not _marks_here(marks):
 		parts.append(["clear marks", str(_km().get("clear_marks", "'"))])
@@ -2171,7 +2196,7 @@ static func _mass(pred: Dictionary, q: Dictionary, gate: String, label: String, 
 	return _chord(parts, q, "mass " + label)
 
 
-## Attend every unattended plot of the biome you stand in: Ace, Shift+F.
+## Attend every unattended plot of the biome you stand in: the Captain, Shift+F.
 ## {} when nothing here is still fog.
 static func _survey(q: Dictionary) -> Dictionary:
 	var biome := UIP._active_biome_name()
@@ -2183,8 +2208,7 @@ static func _survey(q: Dictionary) -> Dictionary:
 	if not fog:
 		return {}
 	var parts: Array = _close_first() + ["attend the whole field, so you can see what you work on"]
-	if str(ToolConfig.get_current_frame()) != "ace":
-		parts.append([_hat_name("ace") + " hat", _hat_key("ace")])
+	parts.append_array(_wear_for("attend"))
 	var inst = UIP._instrument()
 	if inst != null and "checked_plots" in inst and _any_mark_here(inst.checked_plots):
 		parts.append(["clear marks", str(_km().get("clear_marks", "'"))])
@@ -2216,12 +2240,12 @@ static func _marks_here(marks: Array) -> bool:
 	return true
 
 
-## Reap the season in `biome`: Ace hat, then SHIFT+F.
+## Reap the season in `biome`: wear the hat that carries Reap, then its Ctrl+Shift key.
 static func _reap(biome: String, q: Dictionary) -> Dictionary:
 	var t := _travel(biome, q)
 	if not t.is_empty():
 		return t
-	var h := _hat("ace", q)
+	var h := _hat(_carrier("reap"), q)
 	if not h.is_empty():
 		return h
 	# The season pays only what is attended and in play. A player who gathered
@@ -2250,7 +2274,7 @@ static func _reap(biome: String, q: Dictionary) -> Dictionary:
 	var parts: Array = _close_first()
 	if _live_col() < 0:
 		parts.append_array(_pick_plot(0))
-	parts.append(["Reap the season", "ctrl+shift+F"])
+	parts.append(["Reap the season", "ctrl+shift+" + ToolConfig.verb_key(_carrier("reap"), "reap", ToolConfig.CHORD_CTRL_SHIFT)])
 	return _chord(parts, q, "reap")
 
 
@@ -2391,13 +2415,11 @@ static func _steer(biome: String, emoji: String, q: Dictionary) -> Dictionary:
 		var tip0 := _tip_toward(emoji, q)
 		if not tip0.is_empty():
 			return tip0
-	var h := _hat("ace", q)
-	if not h.is_empty():
-		return h
 	var parts: Array = _close_first()
 	if _live_col() != col:
 		parts.append_array(_pick_plot(col))
 	if UIP._plot_measured(col):
+		parts.append_array(_wear_for("pop"))
 		parts.append(["release", _verb("gather")])
 		return _cost_or(["gather", "🧺"], _chord(parts, q, "release"), q, 0)
 	if UIP._plot_bound(col):
@@ -2405,13 +2427,13 @@ static func _steer(biome: String, emoji: String, q: Dictionary) -> Dictionary:
 		# landed 💀 and the follower spent its 👥 to 0 on "Strike for ⚱", then
 		# repeated a refused strike. Tip toward the pole first (bounded, as in
 		# the gather), and the strike pays 👥 — route a supply when out.
+		parts.append_array(_wear_for("measure"))
 		parts.append(["Strike for " + emoji, _verb("strike")])
 		return _cost_or(["strike", "👥"], _chord(parts, q, "steer"), q, 0)
-	if _tracked(col):
-		return _evolve(biome, q)  # Ace F fast-forwards on a tracked plot; let time steer it
 	var fr := _free_terminal(q)
 	if not fr.is_empty():
 		return fr
+	parts.append_array(_wear_for("attend"))
 	parts.append(["Attend", _verb("attend")])
 	return _chord(parts, q, "attend")
 
@@ -2459,15 +2481,14 @@ static func _free_terminal(q: Dictionary, protect: Array = []) -> Dictionary:
 	var tr := _travel(biome, q)
 	if not tr.is_empty():
 		return tr
-	var h := _hat("ace", q)
-	if not h.is_empty():
-		return h
 	var parts: Array = _close_first() + ["all probes are out"]
 	if _live_col() != col:
 		parts.append_array(_pick_plot(col))
 	if best.has_banked():
+		parts.append_array(_wear_for("pop"))
 		parts.append(["Gather", _verb("gather")])
 		return _chord(parts, q, "free probe")
+	parts.append_array(_wear_for("measure"))
 	parts.append(["Strike", _verb("strike")])
 	return _chord(parts, q, "free probe")
 
@@ -2582,9 +2603,8 @@ static func _cull(q: Dictionary) -> Dictionary:
 	if not t.is_empty():
 		return t
 	var parts: Array = _close_first() + ["biome slots full"]
-	if str(ToolConfig.get_current_frame()) != "captain":
-		parts.append([_hat_name("captain") + " hat", _hat_key("captain")])
-	parts.append(["Cull " + want, "Q"])
+	parts.append_array(_wear_for("remove_biome"))
+	parts.append(["Cull " + want, ToolConfig.verb_key(_carrier("remove_biome"), "remove_biome")])
 	parts.append(["confirm", "F"])
 	return _chord(parts, q, "cull")
 
@@ -2768,8 +2788,7 @@ static func _first_revealed(biome: String, start: int = 0) -> int:
 	return -1
 
 
-## The first column the Ace can attend: not tracking a loop (Ace F there
-## fast-forwards instead), else 0.
+## The first column the Guide sends the player to attend: not tracking a loop, else 0.
 static func _first_live_col(biome: String) -> int:
 	for c in range(_live_cols(biome)):
 		if not _tracked(c):
@@ -2806,7 +2825,7 @@ static func _take_in_loop(biome: String, col: int, res: String, q: Dictionary) -
 		parts.append(["Incorporate", _verb("incorporate")])
 		return _chord(parts, q, "take in loop")
 	if UIP._sim_paused():
-		return _chord(_close_first() + [label, ["Ace hat", _hat_key("ace")], ["resume", "E"]], q, "resume")
+		return _chord(_close_first() + [label, _wear("pause"), ["resume", _verb_key_of("pause")]], q, "resume")
 	if b != null and int(GranularityController.get_current_stride([b])) < int(_km().get("clock_max_stride", 32)) and _clock_room():
 		return _chord(_close_first() + [label, ["faster clock", _verb("faster")]], q, "clock")
 	return _wait(label + " — wait for it to ripen, then Incorporate [R]", q, "tracked")
@@ -2841,41 +2860,16 @@ static func _live_cols(biome: String) -> int:
 	return mini(int(b.quantum_computer.register_map.num_qubits), BERRY_ROWS)
 
 
-## A tracked loop on the plot about to be attended: Ace F on a tracked plot
-## stays Fast-Fwd, so Attend cannot fire. Incorporate it if it is ripe, else
-## stop tracking it (Icon F toggles). {} when `col` is not tracked.
-static func _release_tracking(col: int, q: Dictionary) -> Dictionary:
-	var reg = UIP._berry_register()
-	if reg == null or col < 0 or not bool(reg.is_tracked(col)):
-		return {}
-	var parts: Array = _close_first()
-	if str(ToolConfig.get_current_frame()) != "icon":
-		parts.append([_hat_name("icon") + " hat", _hat_key("icon")])
-	if UIP._focused_col() != col:
-		parts.append_array(_pick_plot(col))
-	if bool(reg.is_ripe(col)):
-		parts.append(["Incorporate", _verb("incorporate")])
-		return _chord(parts, q, "incorporate before attending")
-	parts.append(["stop tracking", _verb("track")])
-	return _chord(parts, q, "release the loop")
-
-
 ## Attend `col` on the active biome so the next verb has something to show:
-## Ace hat, the plot, Attend — fetching a probe or bread first if needed.
+## The hat that attends, the plot, Attend — fetching a probe or bread first if needed.
 ## One chord, hat included: a walk that puts on another hat before this step
-## would otherwise take the Ace hat straight back off.
+## would otherwise take that hat straight back off.
 static func _reveal(col: int, q: Dictionary, protect: Array = []) -> Dictionary:
 	var fr := _free_terminal(q, protect)
 	if not fr.is_empty():
 		return fr
-	# While a loop is tracked, Ace F stays Fast-Fwd (it carries the ripening),
-	# so Attend cannot fire: finish the loop, or let it go, first.
-	var stop := _release_tracking(col, q)
-	if not stop.is_empty():
-		return stop
 	var parts: Array = _close_first() + ["attend it first, so you can see it"]
-	if str(ToolConfig.get_current_frame()) != "ace":
-		parts.append([_hat_name("ace") + " hat", _hat_key("ace")])
+	parts.append_array(_wear_for("attend"))
 	if _live_col() != col:
 		parts.append_array(_pick_plot(col))
 	parts.append(["Attend", _verb("attend")])

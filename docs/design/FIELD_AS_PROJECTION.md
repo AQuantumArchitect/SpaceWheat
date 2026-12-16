@@ -186,7 +186,7 @@ Tests affected:
 | `tests/test_harvest_balloons.py` | gather semantics | must still pass. Current pass status: not verified |
 | `tests/test_two_step_tap.py` | as above | as above |
 
-Whether `ActionValidator` allows attend on a struck plot with an unpopped bank: not verified. The Ace description says F attends again after a strike, so the cycle should work. Read the validator before the work order.
+Whether `ActionValidator` allows attend on a struck plot with an unpopped bank: not verified. The Captain's Attend verb attends again after a strike (the Ace strikes, the Captain attends), so the cycle should work. Read the validator before the work order.
 
 ## 4. The cage
 

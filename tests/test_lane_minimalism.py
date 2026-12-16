@@ -222,17 +222,13 @@ def test_ready_claim_outranks_leftover_arc_accept():
     assert "the urn" in coast
     assert "_bloch_known" in coast
     assert coast.index("[E] Superpose") < coast.index("the urn fills")
-    keep_ff = src(PROG).split("static func ace_f_keeps_fast_fwd")[1].split("static func ")[0]
-    assert "the_basin" in keep_ff
-    assert "ShrineOfAshes" in keep_ff
-    assert "_berry_tracking" in keep_ff
-    assert "the_chain_tested" in keep_ff
-    assert "Lanternfall" in keep_ff
-    ace_chip = src(ROOT / "Core" / "UI" / "AceChipResolvers.gd")
-    assert "ace_f_keeps_fast_fwd" in ace_chip
+    # Stage 1b: Attend is the Captain's F and Fast-Fwd the Ace's, so the keep-Fast-Fwd rules
+    # (the basin, the shrine, the berry, the chain) have nothing to decide and are gone.
+    assert "fast_fwd_key_keeps_fast_fwd" not in src(PROG)
+    assert "fast_fwd_key_keeps_fast_fwd" not in src(ROOT / "Core" / "UI" / "ChipResolverRegistry.gd")
     toast = src(ROOT / "UI" / "Widgets" / "HintToast.gd")
     owns = toast.split("func owns_f()")[1].split("\nfunc ")[0]
-    assert "ace_f_keeps_fast_fwd" in owns
+    assert "fast_fwd_key_keeps_fast_fwd" not in owns and "attend_key_would_attend" not in owns
     qc = src(ROOT / "Core" / "QuantumSubstrate" / "QuantumComputer.gd")
     assert "@export var regime_override" in qc
     story = src(ROOT / "Core" / "Story" / "StoryEngine.gd")
@@ -257,7 +253,7 @@ def test_ready_claim_outranks_leftover_arc_accept():
     assert "keys[1]" in grind
     assert "accept_row_key(blob)" in grind
     assert "Fast-Fwd" in fade
-    assert "[8] Ace" in fade
+    assert '_wear_prompt("fast_forward"' in fade  # the hat is named from the table, not typed
     assert "STATUS_STORY" in fade_walk
     assert fade_walk.index("STATUS_STORY") < fade_walk.index("ESC closes")
     assert fade_walk.index("_named_atom_plant_line") < fade_walk.index("ESC closes")
@@ -504,7 +500,7 @@ def test_chart_short_names_the_village_walk():
     gather = prog.split("static func _chart_supply_target()")[1].split("\nstatic func ")[0]
     assert "_supply_target(CampaignRuntime.chart_resource())" in gather
     assert "_chart_trade_short()" in gather
-    assert 'hat_key_for_frame("ace")' in gather
+    assert '_hat_key_carrying("attend")' in gather
     assert "StarterForest" not in gather
     detail = prog.split("static func objective_detail()")[1].split("static func ")[0]
     assert "_chart_short()" in detail
@@ -642,7 +638,7 @@ def test_after_strike_the_plot_stays_attended_and_f_does_not_attend():
     "Already measured — Q harvests it" refusals and the measured-terminal
     lookups are gone with the state they guarded."""
     prog = src(PROG)
-    ace = prog.split("static func ace_f_would_attend()")[1].split("\nstatic func ")[0]
+    ace = prog.split("static func attend_key_would_attend()")[1].split("\nstatic func ")[0]
     assert "_plot_bound(col)" in ace and "_plot_measured" not in ace
     term = prog.split("static func _plot_terminal(")[1].split("\nstatic func ")[0]
     assert "get_terminal_at_grid_pos" in term
@@ -955,7 +951,7 @@ def test_paid_eagles_name_lanternfall_and_the_chart_key():
     assert "_chart_target_biome()" in disc
     assert "[7] Captain, then [R] Chart %s" in disc
     assert "[R] Chart %s" in disc
-    assert "[R] Add Biome —" in disc  # no open door: random draw
+    assert "[R] Chart —" in disc  # no open door: random draw
     named = prog.split("static func _named_discover_target()")[1].split("\nstatic func ")[0]
     assert "biome_evolving" in named
     assert "biome_state_gte" in named
@@ -1042,13 +1038,13 @@ def test_plant_walk_names_the_icon_hat_key():
     assert "StarterForest" in prog
     assert "never call that a" in prog or "🐺" in prog
     assert "[8] Ace" in prog
-    assert "[Q] gather" in prog
+    assert '] gather" % _verb_key_of("pop")' in prog   # the key is read off the table
     assert "_sprout_short" in prog
-    assert "ace_f_would_attend" in prog
+    assert "attend_key_would_attend" in prog
     assert "_plot_bound" in prog
     toast = src(ROOT / "UI" / "Widgets" / "HintToast.gd")
     owns = toast.split("func owns_f")[1].split("\nfunc ")[0]
-    assert "ace_f_would_attend" in owns
+    assert "attend_key_would_attend" not in owns   # F on the Ace is Fast-Fwd alone: nothing to lend or keep
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     disabled = qii.split("if not action_data.get(\"enabled\"")[1].split("\nfunc ")[0]
     assert "can_afford" in disabled
@@ -1068,7 +1064,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "_is_plant_ask(best)" in home
     gather = prog.split("static func _sprout_gather_line()")[1].split("\nstatic func ")[0]
     assert "_measured_glyph" in gather
-    assert '[Q] take %s' in gather
+    assert '] take %s" % [_verb_key_of("pop")' in gather
     chip = src(ROOT / "UI" / "Widgets" / "ContractChip.gd")
     assert "Board does not plant" in chip
     assert "func _row_is_plant" in chip
@@ -1095,7 +1091,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert '_notify_quest_projection("inject_icon"' in inject
     assert "Ace Rabi is also named" in inject
     gather = prog.split("static func _sprout_gather_line()")[1].split("\nstatic func ")[0]
-    assert "ace_f_would_attend()" in gather
+    assert "attend_key_would_attend()" in gather
     assert "[0] Druid" in gather
     assert "_already_superposed" in gather
     assert "FRAME_DRUID" in gather
@@ -1107,7 +1103,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "[7] Captain" in prog
     disc = prog.split("static func _discover_walk_line()")[1].split("\nstatic func ")[0]
     assert "_chart_short" in disc
-    assert "[R] Add Biome" in disc
+    assert "[R] Chart" in disc
     wood = next(f for f in flags if f.get("id") == "woodlot_door")
     whint = str(wood.get("arc_quest", {}).get("hint", ""))
     assert "📜" in whint
@@ -1129,12 +1125,12 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "if _is_plant_ask(best):" in obj
     assert "return _plant_walk_line()" in obj
     shell = src(ROOT / "UI" / "PlayerShell.gd")
-    peek = shell.split("func _time_peek(")[1].split("elif keycode == KEY_F:")[0]
-    assert "hat_e_is_verb" in peek
-    assert "not hat_e_is_verb" in peek
+    # The raw-key peek is retired: pause is the Pause verb's (Ace E), nothing else.
+    assert "_time_peek" not in shell and "hat_e_is_verb" not in shell
+    assert "func pause_verb(" in shell
     gather = prog.split("static func _sprout_gather_line()")[1].split("\nstatic func ")[0]
     assert "_sim_paused" in gather
-    assert "[F] Play" in gather
+    assert '"[%s] Play" % _verb_key_of("fast_forward")' in gather   # the key is read off the table
 
 
 def test_arc_row_never_accepts_it_shunts_to_the_puzzle():

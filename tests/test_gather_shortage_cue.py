@@ -49,7 +49,9 @@ def test_every_guide_step_is_checked_against_the_wallet():
 
 def test_a_lap_counts_the_basket_from_its_first_key():
     strike = _fn(GUIDE, "_strike_once")
-    assert strike.count("_lap(") >= 4  # travel, hat, strike, attend
+    # Counted in a run of the source: travel, strike, attend. The hat is no longer a step of
+    # its own; each chord wears its hat first, so the wear is inside the strike and the attend.
+    assert strike.count("_lap(") >= 3
 
 
 def test_a_guaranteed_staple_rescue_is_never_ruled_out():

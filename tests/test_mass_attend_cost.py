@@ -1,4 +1,4 @@
-"""Compare resolved Ace chip quotes with actual bread spent by F and Shift+F."""
+"""Compare resolved Captain chip quotes with actual bread spent by F and Shift+F."""
 import json
 import os
 import shutil
@@ -44,7 +44,7 @@ def test_mass_attend_spends_the_sum_of_fresh_plot_quotes(attend_rows):
 
 
 def test_shift_f_on_held_fogged_plot_heals_for_free(attend_rows):
-    # Shift+F on Ace is mass attend, so the quote that matters is attend's.
+    # Shift+F on the Captain is mass attend, so the quote that matters is attend's.
     row = attend_rows["heal"]
     assert row["revealed"]
     assert row["healed"]
@@ -52,12 +52,9 @@ def test_shift_f_on_held_fogged_plot_heals_for_free(attend_rows):
     assert row["attend_quote"] == {}
 
 
-def test_plain_f_chip_on_held_fogged_plot_is_honest_fast_forward(attend_rows):
-    # Plain F there is Fast-Fwd, which honestly quotes 1 bread (#207).
+def test_plain_f_chip_on_held_fogged_plot_is_attend_and_free(attend_rows):
+    # Stage 1b: plain F on the Captain is Attend, and attending a plot that is already attended
+    # is a free no-op, so the chip quotes nothing. (Measured: chip cost {} on that plot.)
     chip = attend_rows["heal"]["chip"]
-    assert chip["action"] == "fast_forward"
-    assert chip["cost"] == {"🍞": 1}
-
-
-# There is no dark held plot to re-attend any more: an attended plot is bound, and
-# plain F on it is Fast-Fwd (covered above), never a free "relight".
+    assert chip["action"] == "attend"
+    assert chip["cost"] == {}
