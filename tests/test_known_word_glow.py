@@ -74,9 +74,9 @@ def test_the_glow_is_derived_from_the_vocabulary_in_every_loaded_biome(phases):
     assert led["lit"]["Village"] and led["lit"]["StarterForest"]
 
 
-def test_the_tiers_pay_exactly_1_2_and_6(phases):
+def test_the_tiers_pay_exactly_1_2_and_4(phases):
     led = phases["ledger"]
-    want = {"none": 1.0, "emoji": 2.0, "icon": 6.0}
+    want = {"none": 1.0, "emoji": 2.0, "icon": 4.0}
     seen = set()
     for biome, ts in led["tiers"].items():
         lit = set(led["lit"][biome])
@@ -104,7 +104,7 @@ def test_a_strike_on_a_glowing_plot_shows_the_bonus_it_paid(phases):
     s = phases["strike"]
     known = [r for r in s["strikes"] if r["register_id"] == s["known_reg"]]
     stranger = [r for r in s["strikes"] if r["register_id"] != s["known_reg"]]
-    assert known and known[0]["known"] and known[0]["known_multiplier"] == 6.0, s
+    assert known and known[0]["known"] and known[0]["known_multiplier"] == 4.0, s
     assert stranger and not stranger[0]["known"], s
     assert stranger[0]["known_multiplier"] in (1.0, 2.0), s   # ×2 when it shares an emoji
     assert s["has_layer"], s
