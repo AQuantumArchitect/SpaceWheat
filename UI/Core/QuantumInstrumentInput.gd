@@ -418,20 +418,10 @@ func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) 
 			# No hat back doors. The player wears the hat (banner names [0]
 			# Druid) then presses the verb. Never silently swap frames and fire
 			# the other hat's gate.
-			if ToolConfig.get_action(ToolConfig.get_current_frame(), key).is_empty() and key == "F":
-				_refuse_empty_f()
-			else:
-				_perform_action(key)
-
-
-## F on a hat with nothing on F: point at the live objective's key, or say so.
-func _refuse_empty_f() -> void:
-	var tgt: Dictionary = UIProgression.objective_target()
-	if str(tgt.get("key", "")).strip_edges() != "" \
-			or str(tgt.get("hat", "")).strip_edges() != "":
-		UIProgression.redirect_locked("F")
-	else:
-		RefusalVoice.note("nothing on F in this hat")
+			# One path for all four keys: an empty slot reaches the refusal
+			# voice inside _perform_action ("nothing on X in this hat"), a
+			# locked verb names what unlocks it. F is no exception.
+			_perform_action(key)
 
 
 # The biome/plot/subspace selection rows used to live in a SECOND input callback

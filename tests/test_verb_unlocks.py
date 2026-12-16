@@ -101,8 +101,9 @@ def test_reap_waits_on_the_capstone_step_and_the_rest_of_the_table_is_data(probe
 
 
 def test_a_flag_gated_verb_is_live_only_after_one_of_its_flags(probe):
-    # The shipped table gates by step only (until the story stage); the rule runs
-    # in the probe on a synthetic row, and the compiler carries flags through.
+    # The shipped table carries flag rows too (Chart, Compass and Cull wait on the first
+    # story door); this test runs the rule in the probe on a synthetic row for a verb
+    # the shipped table gates by step, and checks the compiler carries flags through.
     sp = copy.deepcopy(S.load())
     sp["verb_unlocks"]["pop"] = {"flags": ["woodlot_door"]}
     assert build.compile_verb_unlocks(sp)["pop"] == {"flags": ["woodlot_door"]}

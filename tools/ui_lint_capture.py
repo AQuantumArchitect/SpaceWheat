@@ -56,10 +56,13 @@ def main(out: Path) -> int:
         snap("empty_farm")
         hats.wear("icon", settle=5, force=True)
         snap("hat_icon")
-        for hat, name in [("merchant", "hat_merchant"), ("captain", "hat_captain"), ("ace", "hat_ace"),
-                          ("operator", "hat_operator"), ("druid", "hat_druid")]:
+        # Every other hat, in the table's order (the Spark and the Icon were shot above).
+        for entry in hats.table():
+            hat = entry["hat"]
+            if hat in ("spark", "icon"):
+                continue
             hats.wear(hat, settle=4, force=True)
-            snap(name)
+            snap("hat_" + hat)
         for key, name in [("Z", "surf_z"), ("X", "surf_x"), ("C", "surf_c"), ("V", "surf_v"),
                           ("B", "surf_b"), ("N", "surf_n"), ("M", "surf_m")]:
             press(key, 5)

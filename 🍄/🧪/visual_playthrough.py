@@ -21,6 +21,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))  # 🍄/🎛️
+sys.path.insert(0, str(HERE))
+from hat_keys import Hats  # noqa: E402
 from rig_client import RigClient  # noqa: E402
 
 SHOTS = HERE / "playthrough_shots"
@@ -79,6 +81,7 @@ def snap(c, label, action, **kw):
 
 def main():
     c = RigClient()
+    hats = Hats(lambda action, **kw: c.run_turn(step(c), action, timeout_s=30, **kw))
     c.clear_rig_files(preserve_live_sentinel=False)
     log_path = c.runner_root / "logs" / "rig_listener.log"
     try:
@@ -140,9 +143,8 @@ def main():
         # cycle hats via Tab, then direct-select, verifying disabled Spark(4)/Merchant(6)
         for i in range(7):
             keys(c, f"tab_hat_{i}", ["TAB"], shot=(i in (0, 3, 6)))
-        for hatkey, hatname in [("8", "ace"), ("0", "druid"), ("9", "operator"),
-                                ("7", "captain"), ("5", "icon")]:
-            keys(c, f"hat_{hatname}", [hatkey])
+        for entry in hats.table():
+            keys(c, "hat_" + entry["hat"], [entry["hat_key"]])
         # Lindblad hats — always selectable; their verbs grey on closed ground
         keys(c, "hat_spark_sealed_ground", ["4"])
         snap(c, "spark_policy", "policy_snapshot")
@@ -153,9 +155,10 @@ def main():
         # ============ PHASE 3: gameplay actions ============
         keys(c, "select_biome_T", ["T"], shot=False)
         keys(c, "select_plot_G", ["G"], shot=False)
-        keys(c, "ace_hat", ["8"], shot=False)
-        # E = Measure (projective collapse + pause)
-        keys(c, "ace_measure_E", ["E"])
+        # The hat that strikes and the key of the Strike verb come from the table.
+        strike_hat = hats.carrier("measure")
+        keys(c, "strike_hat", [hats.hat_key(strike_hat)], shot=False)
+        keys(c, "strike", [hats.keys(strike_hat, "measure")["verb_key"]])
         snap(c, "after_measure_grid", "grid_snapshot")
         snap(c, "after_measure_resources", "resource_snapshot")
         # F = resume

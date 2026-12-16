@@ -1389,7 +1389,21 @@ func _guide_four_tools() -> void:
 	_body_box.add_child(_make_body(
 		"Re-press (or re-tap) the active hat to toggle back to the Captain (default toolkit). "
 		+ "Mouse, on any hat: click a plot to select it, click again to Attend, again to Strike. Hold the button (half a second) or right click = gather the bank. Middle click = pause. "
-		+ "Hold Shift+Q/E/R — or Shift+click the chip — to apply the verb to every valid plot at once; the Captain's Shift+F attends every unattended plot in the country."))
+		+ _mass_chord_line()))
+
+## The Shift line, read from the table for the hat worn right now: only the keys
+## of this hat (and mode) that have a Shift form are named, with that form's label.
+func _mass_chord_line() -> String:
+	var worn: String = ToolConfig.get_current_frame()
+	var forms: Array = []
+	for key in ["Q", "E", "R", "F"]:
+		var mass: Dictionary = ToolConfig.chord_verb(worn, key, ToolConfig.CHORD_SHIFT)
+		if not mass.is_empty():
+			forms.append("Shift+%s %s" % [key, mass["label"]])
+	var hat_name: String = ToolConfig.get_frame_name_label(worn)
+	if forms.is_empty():
+		return "On the %s no key has a Shift form: wear another hat to see which keys do." % hat_name
+	return "On the %s, %s — the same verb over the marked plots (or every plot a verb sweeps when none is marked). Other hats have their own Shift keys." % [hat_name, ", ".join(forms)]
 
 func _guide_biomes_economy() -> void:
 	_body_box.add_child(_make_section_header("biomes"))
@@ -1444,7 +1458,7 @@ func _guide_quick_reference() -> void:
 	_body_box.add_child(_make_action_row("Z-X-C-V-B-N-M", "Surfaces", "Top-level menus (system / self / quests / atlas / biome / network / map)"))
 	_body_box.add_child(_make_action_row("'",            "Null",    "Let go: no plot focused, checks cleared, multi-select off. G or a tap brings the selection circle back"))
 	_body_box.add_child(_make_action_row("Shift+'",      "Bulk plots","Toggle: check all plots in active biome, or clear if any are checked"))
-	_body_box.add_child(_make_action_row("Shift+QER",    "Bulk",    "apply to all valid plots — Shift+click the chip does the same"))
+	_body_box.add_child(_make_action_row("Shift+key",    "Bulk",    "the key's mass form, on keys that have one (the Guide page names them for the hat you wear) — Shift+click the chip does the same"))
 
 # Verbs reference — moved here from EscapeMenu's old Verbs tab. Reads the
 # 7-hat × QERF table out of ToolConfig so it stays in sync with whatever the

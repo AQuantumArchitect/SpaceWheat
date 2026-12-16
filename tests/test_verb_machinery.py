@@ -103,6 +103,21 @@ def test_no_other_hat_touches_the_pause_flag(live):
         assert untouched is True, f"{what} changed the pause flag"
 
 
+def test_real_e_and_f_key_events_pause_only_on_the_hat_that_carries_pause(live, tables):
+    p = live["pause"][0]
+    carrier = p["raw_carrier"]
+    assert carrier == tables["lookups"][0]["carrier_pause"], "the carrier is read from the table"
+    raw = p["raw_keys"]
+    others = {k: v for k, v in raw.items() if not k.startswith(carrier + " ")}
+    assert len(others) == 6 * 2 * 2, others  # six other hats, E and F, both start states
+    for what, paused in others.items():
+        start = what.endswith("start=true")
+        assert paused is start, f"{what}: a real key event changed the pause flag on a hat without the verb"
+    # On the carrier: E toggles, F resumes (a real key event, both ways).
+    assert p["raw_carrier_E_pauses"] is True and p["raw_carrier_E_toggles_back"] is False
+    assert p["raw_carrier_F_resumes"] is False
+
+
 def test_the_raw_key_peek_is_gone_and_pauses_sim_is_deleted():
     shell = read_source("UI/PlayerShell.gd")
     assert "_time_peek" not in shell and "hat_e_is_verb" not in shell

@@ -2746,7 +2746,7 @@ static func _wallet(emoji: String) -> float:
 	return float(farm.economy.get_resource(emoji))
 
 
-## Ace Q gather price in 🧺 (flat; the action-cost table is the authority).
+## Captain Q (Gather) price in 🧺 (flat; the action-cost table is the authority).
 ## 0 while the fee is waived for a stranded wallet (StapleRescue, #87).
 static func gather_price() -> int:
 	var farm = _active_farm()
@@ -3063,7 +3063,7 @@ static func _supply_cost(emoji: String) -> int:
 	return 1
 
 
-# ── 🧺: gather (Ace Q) pays a flat basket. The Village has no 🧺 register;
+# ── 🧺: gather (Captain Q) pays a flat basket. The Village has no 🧺 register;
 # its board's standing 🧺 trade is the restock and the rescue. ──
 
 static func _basket_short() -> bool:

@@ -14,10 +14,6 @@ const UIProgression = preload("res://UI/Core/UIProgression.gd")
 ## Hat-row left → right: Spark, Icon, Merchant, Captain, Ace, Operator, Druid.
 const FRAME_ORDER: Array = ToolConfig.FRAME_IDS
 
-## The hat keys in the same order (HAT_KEY_TO_FRAME lists them left to right).
-static func hat_keys() -> Array:
-	return ToolConfig.HAT_KEY_TO_FRAME.keys()
-
 ## Active archetype frame name. Empty string = no hat.
 var current_frame: String = ToolConfig.DEFAULT_FRAME
 
@@ -57,7 +53,7 @@ func _rebuild_buttons() -> void:
 		var label_name := str(def.get("name", frame_name))
 		var emoji := str(def.get("emoji", ""))
 		var icon_path := str(def.get("icon", ""))
-		var hat_key: String = hat_keys()[FRAME_ORDER.find(frame_name)]
+		var hat_key: String = ToolConfig.hat_key(frame_name)
 		var desc: String = str(def.get("description", ""))
 		# Every hat is always selectable — openness is a place, so the Lindblad
 		# verbs grey per-plot on sealed ground (ActionValidator), never the hat.
@@ -141,10 +137,9 @@ func set_hat_dim_mask(passing_hats: Dictionary) -> void:
 ## ObjectiveSpotlight to pulse "press me next" — reuses the SAME id-mapping
 ## select_frame()/_frame_for_index() already do, not a second lookup table.
 func get_button_pulse_target(hat_key: String) -> Control:
-	var frame_idx := hat_keys().find(hat_key)
-	if frame_idx < 0:
+	var frame_name: String = str(ToolConfig.HAT_KEY_TO_FRAME.get(hat_key, ""))
+	if frame_name == "":
 		return null
-	var frame_name: String = FRAME_ORDER[frame_idx]
 	var idx := _visible_frames.find(frame_name)
 	if idx < 0 or idx >= buttons.size():
 		return null

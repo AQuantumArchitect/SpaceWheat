@@ -34,6 +34,29 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
+func _set_paused(on: bool) -> void:
+	if on:
+		shell._set_global_paused(true)
+	else:
+		shell.play_on()
+
+
+## A real key press and release, pushed through the viewport the way the keyboard is.
+func _press(keycode: int) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = keycode
+	ev.physical_keycode = keycode
+	ev.pressed = true
+	get_root().push_input(ev)
+	await _frames(2)
+	var up := InputEventKey.new()
+	up.keycode = keycode
+	up.physical_keycode = keycode
+	up.pressed = false
+	get_root().push_input(up)
+	await _frames(1)
+
+
 func _run() -> void:
 	var prefix := OS.get_environment("SW_PROBE_USER_DIR_PREFIX").replace("\\", "/").to_lower()
 	var user_dir := OS.get_user_data_dir().replace("\\", "/").to_lower()
@@ -155,7 +178,34 @@ func _run() -> void:
 				other["%s %s start=%s" % [hat, key, str(start)]] = shell.paused == start
 	shell.play_on()
 	rows["other_hats_leave_it"] = other
-	# The raw key no longer pauses: a bare E key event on a hat with a different E verb.
+	# The raw key no longer pauses by itself. A real E and a real F key event go
+	# through the entry the player's keyboard uses (the viewport's input: PlayerShell._input,
+	# then the instrument's _unhandled_key_input). On every hat that does not carry the
+	# pause verb the flag is left as found, from both start states; on the hat that does
+	# (ToolConfig.hat_for_action("pause")) E toggles it and F resumes.
+	var carrier: String = ToolConfig.hat_for_action("pause")
+	var raw := {}
+	for hat in ToolConfig.FRAME_IDS:
+		ToolConfig.select_frame(hat)
+		for start in [false, true]:
+			for keycode in [KEY_E, KEY_F]:
+				_set_paused(start)
+				await _frames(1)
+				await _press(keycode)
+				raw["%s %s start=%s" % [hat, OS.get_keycode_string(keycode), str(start)]] = shell.paused
+	rows["raw_keys"] = raw
+	rows["raw_carrier"] = carrier
+	ToolConfig.select_frame(carrier)
+	_set_paused(false)
+	await _frames(1)
+	await _press(KEY_E)
+	rows["raw_carrier_E_pauses"] = shell.paused
+	await _press(KEY_E)
+	rows["raw_carrier_E_toggles_back"] = shell.paused
+	await _press(KEY_E)
+	await _press(KEY_F)
+	rows["raw_carrier_F_resumes"] = shell.paused
+	shell.play_on()
 	ToolConfig.select_frame(ToolConfig.default_frame())
 	_emit("pause", rows)
 

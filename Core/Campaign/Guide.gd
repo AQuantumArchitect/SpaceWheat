@@ -1144,8 +1144,8 @@ static func _market_held_chord(c: Dictionary, _home: String, verb: Array, q: Dic
 
 
 ## Gather `res` up to `need` on a biome whose registers carry it (the spec's
-## resources table): Ace hat, a plot showing the glyph, Attend → Strike →
-## Gather. Each press is one step, read from the focused plot's state.
+## resources table): a plot showing the glyph, the Captain's Attend, the
+## Ace's Strike, the Captain's Gather. Each press is one step, read from the focused plot's state.
 ## Strikes that came up the other pole, per resource. After MISS_CAP misses
 ## in a row the land is leaning away from it, so the market trade is the route.
 static var _misses := {}
@@ -1558,9 +1558,9 @@ static func _learn_word(q: Dictionary) -> Dictionary:
 			var t := _travel(str(b), q)
 			if not t.is_empty():
 				return t
-			# A fogged word needs the Ace's attend before the Icon can track
+			# A fogged word needs the Captain's Attend before the Icon can track
 			# it: putting the Icon hat on first made _berry's reveal ask for the
-			# Ace hat again — "Icon hat [5]" ⇄ "attend it first → Ace hat [8]"
+			# Captain hat again — "Icon hat [5]" ⇄ "attend it first → Captain hat [7]"
 			# forever (keeper sitting 1 and a strict follower, Master of the Mill).
 			var cols := _unknown_cols(str(b))
 			_t("learn %s cols %s" % [str(b), str(cols)])
@@ -2196,7 +2196,7 @@ static func _mass(pred: Dictionary, q: Dictionary, gate: String, label: String, 
 	return _chord(parts, q, "mass " + label)
 
 
-## Attend every unattended plot of the biome you stand in: Ace, Shift+F.
+## Attend every unattended plot of the biome you stand in: the Captain, Shift+F.
 ## {} when nothing here is still fog.
 static func _survey(q: Dictionary) -> Dictionary:
 	var biome := UIP._active_biome_name()
