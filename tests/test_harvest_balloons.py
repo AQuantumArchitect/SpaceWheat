@@ -49,7 +49,7 @@ def test_gather_does_not_collapse_or_blank() -> None:
 
 def test_gather_cashes_focused_plot_only() -> None:
     dispatch = body(INPUT, "_dispatch_action_key")
-    assert re.search(r"elif shift:\s+_perform_shift_key_action\(key\)\s+else:", dispatch)
+    assert re.search(r"CHORD_SHIFT:\s+_perform_shift_key_action\(key\)\s+_:", dispatch)
     targets = body(INPUT, "_get_selected_positions")
     assert "positions.append(_get_grid_position())" in targets
     assert "checked_plots" not in targets

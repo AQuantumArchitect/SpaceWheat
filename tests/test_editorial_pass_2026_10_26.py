@@ -112,7 +112,7 @@ def test_strike_known_is_the_glow_check():
 
 
 def test_mass_attend_ignores_marks_from_another_country():
-    qii = src("UI/Core/QuantumInstrumentInput.gd").split("func _mass_attend(")[1].split("\nfunc ")[0]
+    qii = src("UI/Core/QuantumInstrumentInput.gd").split("func _perform_shift_key_action(")[1].split("\nfunc ")[0]
     assert "_selection_here()" in qii
     sel = src("UI/Core/QuantumInstrumentInput.gd").split("func _selection_here(")[1].split("\nfunc ")[0]
     assert ".filter(" in sel and "== here" in sel
@@ -168,7 +168,7 @@ def test_coast_fast_fwd_rules_apply_only_on_the_coast():
     Ace F in the Starter Forest kept Fast-Fwd, so "gather 🦅, Attend [F]" never
     attended. The coast's keep-Fast-Fwd rules are scoped to the active biome."""
     prog = (ROOT / "UI" / "Core" / "UIProgression.gd").read_text(encoding="utf-8")
-    keep = prog.split("static func ace_f_keeps_fast_fwd")[1].split("static func ")[0]
+    keep = prog.split("static func fast_fwd_key_keeps_fast_fwd")[1].split("static func ")[0]
     assert 'here == "Lanternfall"' in keep
     assert 'here == "ShrineOfAshes"' in keep
     assert keep.count('here == "Lanternfall"') >= 2

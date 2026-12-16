@@ -244,7 +244,7 @@ def test_action_chip_click_threads_shift_state_for_reap_season() -> None:
 
     shell_src = _read("UI/PlayerShell.gd")
     assert "func _route_action_key(action_key: String, shift: bool = false) -> void:" in shell_src
-    assert "instrument_input.invoke_action(action_key, shift)" in shell_src
+    assert "instrument_input.invoke_action(action_key, shift, shift and VerbGrammar.is_ctrl_live())" in shell_src
 
     qii_src = _read("UI/Core/QuantumInstrumentInput.gd")
     assert "func invoke_action(action_key: String, shift: bool = false, ctrl: bool = false) -> void:" in qii_src

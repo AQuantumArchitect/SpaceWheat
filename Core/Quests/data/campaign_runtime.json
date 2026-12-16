@@ -285,6 +285,68 @@
   "menu_steps": {
     "quests": 1
   },
+  "verb_unlocks": {
+    "fast_forward": {
+      "step": 0
+    },
+    "measure": {
+      "step": 0
+    },
+    "pop": {
+      "step": 0
+    },
+    "attend": {
+      "step": 0
+    },
+    "reap": {
+      "step": 5
+    },
+    "hadamard": {
+      "step": 3
+    },
+    "build_gate": {
+      "step": 4
+    },
+    "gauge_flip": {
+      "step": 4
+    },
+    "rotate_down": {
+      "step": 6
+    },
+    "rotate_up": {
+      "step": 6
+    },
+    "remove_gates": {
+      "step": 6
+    },
+    "gauge_fix": {
+      "step": 6
+    },
+    "remove_icon": {
+      "step": 6
+    },
+    "inspect_qubit": {
+      "step": 6
+    },
+    "inject_icon": {
+      "step": 6
+    },
+    "toggle_berry_track": {
+      "step": 6
+    },
+    "unmark_reference": {
+      "step": 6
+    },
+    "interfere": {
+      "step": 6
+    },
+    "mark_reference": {
+      "step": 6
+    },
+    "mirror_noop": {
+      "step": 6
+    }
+  },
   "charts": {
     "woodlot_door": "Woodlot",
     "spring_door": "FreshwaterSpring",

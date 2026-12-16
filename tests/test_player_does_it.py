@@ -73,9 +73,10 @@ def test_strike_banks_and_gather_pays_the_bank():
 
 
 def test_reap_is_ctrl_shift_f_and_shift_f_is_mass_attend():
-    assert 'REAP_CHORD := "Ctrl+Shift+F"' in src("UI/Core/VerbGrammar.gd")
+    # The chord is spelled from the hat table, not stored as a string.
+    assert "func reap_chord" in src("UI/Core/VerbGrammar.gd")
     qii = src("UI/Core/QuantumInstrumentInput.gd")
-    assert "_mass_attend()" in qii and "elif shift and ctrl" in qii
+    assert "CHORD_CTRL_SHIFT:" in qii and "CHORD_SHIFT:" in qii and "_mass_attend" not in qii
     assert '"ctrl+shift+F"' in src("Core/Campaign/Guide.gd")
 
 

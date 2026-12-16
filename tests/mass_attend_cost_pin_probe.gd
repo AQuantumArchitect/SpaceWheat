@@ -69,7 +69,7 @@ func _run() -> void:
 	var b1 := int(farm.economy.get_resource("🍞"))
 	inst.current_plot_idx = 1
 	inst.set_checked_plots([Vector2i(1, row), Vector2i(2, row), Vector2i(3, row)])
-	qii._mass_attend()
+	qii._dispatch_action_key("F", true)
 	for _f in range(3): await process_frame
 	var b2 := int(farm.economy.get_resource("🍞"))
 	var bound := 0
@@ -88,7 +88,7 @@ func _run() -> void:
 	b1 = int(farm.economy.get_resource("🍞"))
 	inst.current_plot_idx = 1
 	inst.set_checked_plots([Vector2i(1, row), Vector2i(2, row), Vector2i(3, row)])
-	qii._mass_attend()
+	qii._dispatch_action_key("F", true)
 	for _f in range(3): await process_frame
 	b2 = int(farm.economy.get_resource("🍞"))
 	print("MASS_COST " + JSON.stringify({"case": "held", "single_delta": b0 - b1, "mass_targets": 3, "mass_delta": b1 - b2}))

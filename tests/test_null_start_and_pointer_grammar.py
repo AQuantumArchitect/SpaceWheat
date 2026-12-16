@@ -41,8 +41,8 @@ def test_the_grammar_is_data_and_every_hat_inherits_ace():
     assert '"tap_cycle": ["attend", "measure"]' in TOOL
     assert '"hold": "pop"' in TOOL
     assert "static func get_tap_cycle" in TOOL and "static func get_hold_verb" in TOOL
-    # one shared default, no per-hat branches in the input code
-    assert "POINTER_GRAMMAR.get(f, POINTER_GRAMMAR_DEFAULT)" in TOOL
+    # one grammar for every hat: it is a single table, read with no hat key
+    assert "POINTER_GRAMMAR.get(" not in TOOL and 'POINTER_GRAMMAR["tap_cycle"]' in TOOL
     for fn in ("predict_tap_verb", "handle_bubble_tap", "handle_bubble_hold"):
         body = _body(QII, fn)
         assert "FRAME_" not in body and "get_current_frame" not in body, fn

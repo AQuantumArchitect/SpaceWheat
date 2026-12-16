@@ -25,7 +25,7 @@ static func resolve_f(ctx) -> Dictionary:
 	# Fill the Urn / berry ripen: mill names Fast-Fwd. Unbound leftover
 	# 💀 would remap F to Attend and the gated basin never ticks.
 	var UIProgression = load("res://UI/Core/UIProgression.gd")
-	if UIProgression != null and UIProgression.ace_f_keeps_fast_fwd():
+	if UIProgression != null and UIProgression.fast_fwd_key_keeps_fast_fwd():
 		return {}
 	return {
 		"action": "attend",

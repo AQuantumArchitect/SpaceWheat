@@ -82,7 +82,7 @@ def test_refresh_keeps_the_lock_and_pause_stops_its_clock(phases):
     assert refresh["present"] and refresh["locked"], "E re-deals unlocked rows only"
     assert refresh["ask"] == phases["locked"]["ask"]
     paused = phases["paused"]
-    assert paused["was_paused"], "E pauses the sim (PlayerShell side-effect peek)"
+    assert paused["was_paused"], "the Pause verb pauses the sim"
     assert paused["seconds_after"] == paused["seconds_before"], (
         "a paused world holds every lock: %s" % paused)
 

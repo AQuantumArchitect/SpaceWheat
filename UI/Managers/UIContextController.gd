@@ -27,6 +27,9 @@ const ACTION_KEYS = ["Q", "E", "R", "F"]
 const HEARTBEAT_S := 0.5
 var _heartbeat_accum: float = 0.0
 var _multi_live: bool = false
+## The chord the chips show (ToolConfig.CHORD_*): "" plain, "shift" while multi-select
+## is live, "ctrl+shift" while both modifiers are held. One rule for every key.
+var _chord_live: String = ToolConfig.CHORD_PLAIN
 var _window_focused: bool = true
 var _awaiting_shift_event: bool = false
 
@@ -48,8 +51,10 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	var allow_shift := _window_focused and not _awaiting_shift_event
 	var multi_live := is_instance_valid(quantum_input) and VerbGrammar.is_multi_live(quantum_input, allow_shift)
-	var multi_changed := multi_live != _multi_live
+	var chord_live := VerbGrammar.live_chord(multi_live, allow_shift) if multi_live or allow_shift else ToolConfig.CHORD_PLAIN
+	var multi_changed := multi_live != _multi_live or chord_live != _chord_live
 	_multi_live = multi_live
+	_chord_live = chord_live
 	if action_bar_manager:
 		var multi_row = action_bar_manager.get_multi_select_row()
 		if multi_row:
@@ -395,21 +400,16 @@ func _build_frame_actions(frame_name: String) -> Dictionary:
 			}, chip_ctx)
 			continue
 		var action_info = ToolConfig.get_action(frame_name, action_key)
-		# Q/E/R batch the frame verb directly. F needs an explicit Shift binding,
-		# since some hats give F a contextual single action or just resume time.
-		var batch_chip: bool = _multi_live and (action_key != "F" or action_info.has("shift_action"))
-		if chip_ctx != null and not batch_chip:
+		# One chord rule for all four keys: the chip shows the entry's verb for the
+		# chord held (plain, Shift, Ctrl+Shift); a key with no verb for it shows none.
+		var chord := _chord_live
+		var chip_action := str(ToolConfig.chord_verb(frame_name, action_key, chord).get("action", ""))
+		if chip_ctx != null and chord == ToolConfig.CHORD_PLAIN:
 			action_info = ChipResolverRegistry.resolve(action_info, chip_ctx)
-		action_info = VerbGrammar.project_chip(action_info, batch_chip)
-		# Honest chips for the E/F side-effect peek (PlayerShell._input): in
-		# frames with no E/F verb the keys STILL pause/resume the sim, so a
-		# dash chip is a lie ("[F] - but F resumes play" — fleet playtest).
+		action_info = VerbGrammar.project_chip(action_info, chord)
 		if action_info.is_empty():
-			if action_key == "F":
-				action_info = {"action": "", "label": "▶ Play", "emoji": ""}
-			elif action_key == "E":
-				action_info = {"action": "", "label": "⏸ Pause", "emoji": ""}
-		elif not UIProgression.is_verb_active(frame_name, action_key):
+			pass  # a key with no verb shows no chip and does nothing
+		elif not UIProgression.is_verb_active(chip_action):
 			# Progressive disclosure (phase-3 funnel, Act-0 only): a verb this hat
 			# HAS but the tutorial hasn't taught yet renders locked — same visual
 			# language the closed-mode DLC teaser uses below (🔒 prefix + disabled
@@ -420,7 +420,7 @@ func _build_frame_actions(frame_name: String) -> Dictionary:
 				action_info.label = "🔒 " + str(action_info.get("label", ""))
 		actions[action_key] = _project_action_info(action_info, chip_ctx)
 
-	if not _multi_live and frame_name == ToolConfig.FRAME_ACE and ToolConfig.get_frame_mode_name(frame_name) == "probe":
+	if not _multi_live:
 		_apply_probe_preview(actions)
 		_apply_tap_preview_highlight(actions)
 
@@ -622,11 +622,14 @@ func _apply_probe_preview(actions: Dictionary) -> void:
 	if not biome:
 		return
 
-	# R = Strike: preview the live odds you're about to collapse (top QC probability).
+	# The chip that runs Strike previews the live odds you're about to collapse
+	# (top QC probability), on whichever hat and key carries it.
 	var attend_preview = ProbeActions.get_attend_preview(farm.terminal_pool, biome)
-	if attend_preview.can_attend and not attend_preview.top_probabilities.is_empty() and actions.has("R"):
+	if attend_preview.can_attend and not attend_preview.top_probabilities.is_empty():
 		var top = attend_preview.top_probabilities[0]
-		actions["R"].label = "Strike (%s %.0f%%)" % [top.get("emoji", "?"), top.get("probability", 0.0) * 100.0]
+		for key in actions:
+			if str(actions[key].get("action", "")) == "measure":
+				actions[key].label = "Strike (%s %.0f%%)" % [top.get("emoji", "?"), top.get("probability", 0.0) * 100.0]
 
 
 ## Which chip would a tap on the FOCUSED plot fire right now? Deliberately

@@ -1436,9 +1436,7 @@ func _guide_quick_reference() -> void:
 # Verbs reference — moved here from EscapeMenu's old Verbs tab. Reads the
 # 7-hat × QERF table out of ToolConfig so it stays in sync with whatever the
 # active toolkit actually does.
-const _VERBS_HAT_KEYS := ["4", "5", "6", "7", "8", "9", "0"]
 const _CaptainChipResolvers = preload("res://Core/UI/CaptainChipResolvers.gd")
-const _VERBS_FRAME_ORDER := ["spark", "icon", "merchant", "captain", "ace", "operator", "druid"]
 
 func _guide_verbs_table() -> void:
 	_body_box.add_child(_make_section_header("hats and verbs"))
@@ -1447,9 +1445,8 @@ func _guide_verbs_table() -> void:
 		+ "surface, not here. 1/2/3 sub-modes (where shown) remap Q/R."))
 	_body_box.add_child(_make_spacer(4))
 
-	for i in range(_VERBS_FRAME_ORDER.size()):
-		var frame_name: String = _VERBS_FRAME_ORDER[i]
-		var hat_key: String = _VERBS_HAT_KEYS[i]
+	for frame_name in ToolConfig.FRAME_IDS:
+		var hat_key: String = ToolConfig.hat_key(frame_name)
 		var frame_def: Dictionary = ToolConfig.get_frame(frame_name)
 		var label_name: String = str(frame_def.get("name", frame_name))
 		_body_box.add_child(_make_section_header("[%s] %s" % [hat_key, label_name]))

@@ -56,8 +56,9 @@ var overlay_stack: OverlayStackManager = null
 ## Permanent bottom-of-stack sentinel. Makes gameplay a navigable surface-ring position.
 var play_base: PlayBaseOverlay = null  # stack sentinel — NOT the farm container (UI/FarmView.gd)
 
-## Global pause flag — driven by E (pause) / F (resume) peek in _input.
-## See UI/Core/KEYBOARD_GRAMMAR.md "Mechanics — side-effect peek".
+## Global pause flag — written by the pause verb and the verbs that play time on
+## (pause_verb / play_on), the time-flow chip (toggle_paused), the gold banner's
+## detail card, and overlays/menus that hold the world while they are up.
 ## Read by Farm._physics_process to short-circuit sim evolution.
 var paused: bool = false
 signal paused_changed(is_paused: bool)
@@ -82,25 +83,19 @@ var _farm_attached: bool = false
 func _input(event: InputEvent) -> void:
 	# Layer 1: High-priority input routing (overlays + shell actions).
 
-	# Before the exclusive consume-or-fall-through chain runs, we peek at
-	# E and F as side-effects (pause / resume). The peek does NOT consume
-	# the event — primary verbs still fire through normal dispatch. See
-	# UI/Core/KEYBOARD_GRAMMAR.md "Mechanics — side-effect peek".
+	# Time is not a raw-key side effect: the pause verb and the verbs that play
+	# time on (the hat table's `pause` and `resumes_play` entries) own the pause
+	# flag, through pause_verb() / play_on(). Overlays and menus write it by
+	# their own calls (toggle_objective_more, EscapeMenu, EndingOverlay).
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 
-	# Side-effect peek: E pauses, F resumes. No set_input_as_handled,
-	# no return — fall through to normal dispatch so tools/menus still
-	# receive their primary E/F verb.
 	if event.keycode == KEY_ESCAPE and (overlay_stack == null or overlay_stack.is_empty()):
 		var open_banner = _objective_banner()
 		if open_banner != null and open_banner.is_expanded():
 			toggle_objective_more()
 			_mark_input_handled()
 			return
-
-	if _time_peek(event.keycode):
-		return
 
 	# Live toast owns F only when it advertises a home ([F] opens …).
 	# Refusal / mark toasts have no home — Ace F is still Attend.
@@ -185,51 +180,39 @@ func _input(event: InputEvent) -> void:
 	# LAYER 3: Fall through to Farm._unhandled_input()
 
 
-## Side-effect peek: E pauses, F resumes (UI/Core/KEYBOARD_GRAMMAR.md,
-## "Mechanics — side-effect peek"). Never marks input handled. The ONE home of
-## that rule for both input paths: the key (_input) and the Q/E/R/F chip click
-## (_route_action_key) both call it, so the "⏸ Pause" chip pauses and says so
-## exactly like E does (#241: the chip used to say "nothing on E in this hat").
-## Returns true when the peek used the press up (E closing the open banner
-## detail): the caller stops there.
-func _time_peek(keycode: int) -> bool:
-	if keycode == KEY_E:
-		# Re-pressing E while already paused on the bare field is silent —
-		# blind round-1 testers read it as "stuck in pause". Re-show the way
-		# out. Only when no overlay is up AND no QII submenu/confirm owns E/F:
-		# there E is a real verb (Refresh/Inspect/picker select) and this
-		# would toast noise over it (sweep_main hit it mid plant-picker).
-		var qii_owns_ef: bool = instrument_input != null \
-				and instrument_input.has_method("owns_ef_keys") and bool(instrument_input.owns_ef_keys())
-		# Wave 24 lost-lamb: Druid E is Superpose. Peek still paused the sim,
-		# so E did two jobs. Ace E action is empty (Pause). A hat that names
-		# a verb on E must only do that verb.
-		var e_spec: Dictionary = ToolConfig.get_action(ToolConfig.get_current_frame(), "E")
-		var hat_e_is_verb: bool = not e_spec.is_empty() \
-				and str(e_spec.get("action", "")).strip_edges() != ""
-		# The gold banner's "[E] more about this": on the bare field E opens
-		# the detail (pausing); E again closes it and plays on.
-		var banner = _objective_banner()
-		if banner != null and (overlay_stack == null or overlay_stack.is_empty()) \
-				and not qii_owns_ef and not hat_e_is_verb:
-			if banner.is_expanded():
-				toggle_objective_more()
-				return true
-			if banner.has_more():
-				toggle_objective_more()
-		if paused and (overlay_stack == null or overlay_stack.is_empty()) \
-				and not qii_owns_ef and not hat_e_is_verb:
-			show_hint("⏸ time paused — F plays on", 2)
-		# The hint above was already suppressed when a submenu/confirm owns E/F
-		# (E is a real picker verb there, not pause) — but the actual pause
-		# side-effect below fired unconditionally regardless, silently
-		# stepping on the submenu's own E-slot interaction (sweep_main,
-		# first-arc pass). Gate it on the same check.
-		if not qii_owns_ef and not hat_e_is_verb:
-			_set_global_paused(true)
-	elif keycode == KEY_F:
+## The pause verb (the hat table's `pause`): toggles time. The gold banner's
+## "[E] more about this" rides it: with the detail open the verb closes it and
+## plays on; on the bare field with detail to read it opens the detail (which
+## pauses); else it flips the flag. Pointer chip and key reach it the same way
+## (QuantumInstrumentInput._execute_action("pause")).
+func pause_verb() -> void:
+	var banner = _objective_banner()
+	var field_bare: bool = overlay_stack == null or overlay_stack.is_empty()
+	if banner != null and field_bare and banner.is_expanded():
+		toggle_objective_more()
+	elif paused:
 		_set_global_paused(false)
-	return false
+	elif banner != null and field_bare and banner.has_more():
+		toggle_objective_more()
+	else:
+		_set_global_paused(true)
+
+
+## A verb that plays time on (the hat table's `resumes_play`) resumes a paused
+## world. Idempotent.
+func play_on() -> void:
+	_set_global_paused(false)
+
+
+## "E or F plays on": the keys of the verbs that end a pause, read from the hat
+## table (pause toggles, fast-forward resumes), for the paused-world hints.
+func _plays_on_words() -> String:
+	var keys: Array = []
+	for verb in ["pause", "fast_forward"]:
+		var k := ToolConfig.verb_key(ToolConfig.hat_for_action(verb), verb)
+		if k != "" and not keys.has(k):
+			keys.append(k)
+	return "%s plays on" % " or ".join(keys) if not keys.is_empty() else "time is held"
 
 
 ## E with no verb on this hat, while a toast is live, holds that toast's decay
@@ -555,7 +538,7 @@ func _set_global_paused(value: bool) -> void:
 	paused_changed.emit(paused)
 	_verbose.info("input", "⏸" if value else "▶", "Sim %s" % ("paused" if value else "resumed"))
 	# State change is player-visible in text too (fleet: "unclear if paused").
-	show_hint("⏸ time paused — F plays on" if value else "▶ time flows", 2)
+	show_hint(("⏸ time paused — %s" % _plays_on_words()) if value else "▶ time flows", 2)
 
 
 func _handle_shell_action(event: InputEvent) -> bool:
@@ -644,9 +627,6 @@ func _pin_cursor_surface() -> void:
 ## Route a tapped/clicked action key (Q/E/R/F) to the same handler as the keyboard path.
 ## Connected to ActionPreviewRow.action_pressed for touch/mouse parity.
 func _route_action_key(action_key: String, shift: bool = false) -> void:
-	# The key's E-pause / F-resume peek runs first, exactly as in _input.
-	if _time_peek(KEY_E if action_key == "E" else (KEY_F if action_key == "F" else KEY_NONE)):
-		return
 	if action_key == "F" and not shift and _flatten_surface():
 		return
 	# Overlay first — mirrors the keyboard fallthrough order.
@@ -661,7 +641,9 @@ func _route_action_key(action_key: String, shift: bool = false) -> void:
 	# No overlay — route to instrument actions (gameplay Q/E/R/F).
 	if instrument_input and instrument_input.has_method("invoke_action"):
 		shift = shift or instrument_input.multi_select_mode
-		instrument_input.invoke_action(action_key, shift)
+		# The pointer's chord: Ctrl held at the click (the chips show the Ctrl+Shift
+		# verbs while both are held, VerbGrammar.live_chord) rides with the click.
+		instrument_input.invoke_action(action_key, shift, shift and VerbGrammar.is_ctrl_live())
 
 
 ## Cursor-layer paint hook. The amber active-ring border died with the WASD
@@ -943,7 +925,7 @@ func _ready() -> void:
 			ov.action_labels_changed.connect(_refresh_flatten_label))
 	overlay_stack.overlay_popped.connect(func(_ov):
 		if paused and overlay_stack.is_empty():
-			show_hint("⏸ time paused — F plays on", 2))
+			show_hint("⏸ time paused — %s" % _plays_on_words(), 2))
 
 	# Push the play sentinel as the permanent bottom of the stack. Makes
 	# gameplay a navigable surface-ring position. Never popped; never

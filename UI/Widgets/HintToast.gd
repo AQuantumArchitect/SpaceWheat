@@ -289,19 +289,20 @@ func owns_f() -> bool:
 	if _overlay_is_open():
 		return false
 	# Wave 20 (distractible, Act 4): in the Icon hat the chip read "[F] Track"
-	# while a route toast took F and opened the Story memoir. Only the Ace chip
-	# relabels for a toast, so another hat's real F verb wins over the toast.
+	# while a route toast took F and opened the Story memoir. Only the chip of
+	# the hat that carries Fast-Fwd relabels for a toast, so another hat's real F
+	# verb wins over the toast.
 	var frame := str(ToolConfig.get_current_frame())
-	if frame != ToolConfig.FRAME_ACE and frame != ToolConfig.FRAME_NULL and str(ToolConfig.get_action(frame, "F").get("action", "")) != "":
+	if frame != ToolConfig.hat_for_action("fast_forward") and frame != ToolConfig.FRAME_NULL and str(ToolConfig.get_action(frame, "F").get("action", "")) != "":
 		return false
 	# Wave 19: Arc toast [F] vs Ace [F] Attend on an unbound 🌱 plot.
 	# Field Attend wins; follow can wait. Do not steal the expedition.
 	var UIProgression = load("res://UI/Core/UIProgression.gd")
-	if UIProgression != null and UIProgression.ace_f_would_attend():
+	if UIProgression != null and UIProgression.attend_key_would_attend():
 		return false
 	# Fill the Urn: leftover Arc toasts still own F. Mill names Fast-Fwd
 	# so the gated 💀→⚱ basin can tick; follow can wait.
-	if UIProgression != null and UIProgression.ace_f_keeps_fast_fwd():
+	if UIProgression != null and UIProgression.fast_fwd_key_keeps_fast_fwd():
 		return false
 	return _ladder.has_home and _ladder.rung != ClickLadder.Rung.HOME
 

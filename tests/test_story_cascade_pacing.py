@@ -178,7 +178,7 @@ def test_empty_arc_copy_is_player_voice():
 def test_superposition_spotlight_is_e_not_the_druid_hat():
     target = src(PROG).split("static func objective_target()")[1].split("static func _hat_key_for_frame")[0]
     assert 'step == 3' in target
-    assert '"E"' in target
+    assert '_verb_key_of("hadamard")' in target  # E, read from the hat table (never the pause key)
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     assert "_maybe_wear_live_hat" not in qii
     verb = src(PROG).split("static func _verb_line(")[1].split("static func ")[0]

@@ -218,6 +218,100 @@
  "menu_steps": {
   "quests": 1
  },
+ "verb_unlocks": {
+  "_doc": "Which verb is live when, by action id (ToolConfig verbs carry their lock to whichever hat and key they sit on). A row names `step` (a tutorial step: live from that step on; \"after_tutorial\" = live once the tutorial is over) and/or `flags` (story flags: any one fired). A verb with no row is always live. Locks hold only while their step or flag is unmet, so a late-game verb never gates once Act 0 ends. Reap waits on the capstone step: it is once-affordable early (the wallet starts with one 🍼) and reaps every biome at once, so an early mash must not spend it on an undeveloped field. Icon and ledger verbs are mid-game vocabulary the tutorial does not teach; the destructive Druid, Operator and Icon verbs stay locked through Act 0 on purpose.",
+  "fast_forward": {
+   "step": 0
+  },
+  "measure": {
+   "step": 0
+  },
+  "pop": {
+   "step": 0
+  },
+  "attend": {
+   "step": 0
+  },
+  "reap": {
+   "step": 5
+  },
+  "hadamard": {
+   "step": 3
+  },
+  "build_gate": {
+   "step": 4
+  },
+  "gauge_flip": {
+   "step": 4
+  },
+  "rotate_down": {
+   "step": "after_tutorial"
+  },
+  "rotate_up": {
+   "step": "after_tutorial"
+  },
+  "remove_gates": {
+   "step": "after_tutorial"
+  },
+  "gauge_fix": {
+   "step": "after_tutorial"
+  },
+  "remove_icon": {
+   "step": "after_tutorial"
+  },
+  "inspect_qubit": {
+   "step": "after_tutorial"
+  },
+  "inject_icon": {
+   "step": "after_tutorial"
+  },
+  "toggle_berry_track": {
+   "step": "after_tutorial"
+  },
+  "unmark_reference": {
+   "step": "after_tutorial"
+  },
+  "interfere": {
+   "step": "after_tutorial"
+  },
+  "mark_reference": {
+   "step": "after_tutorial"
+  },
+  "mirror_noop": {
+   "step": "after_tutorial"
+  }
+ },
+ "hat_gates": {
+  "_doc": "What the validator assumes about hats. `start`: hats a player wears before any beat opens a hat. `gate_hat`: the hat whose verb performs each gate a gate objective names. `predicate_hat`: the hat a predicate type needs. Hat ids are ToolConfig frame ids; tests/test_verb_unlocks.py checks them against the verb table.",
+  "start": [
+   "ace",
+   "icon",
+   "druid"
+  ],
+  "gate_hat": {
+   "measure": "ace",
+   "reap": "ace",
+   "hadamard": "druid",
+   "bell": "operator",
+   "cnot": "operator",
+   "swap": "operator",
+   "inject_icon": "icon",
+   "spark": "spark",
+   "drain": "merchant",
+   "settle": "merchant",
+   "gauge_flip": "operator"
+  },
+  "predicate_hat": {
+   "bridge_built_gte": "spark",
+   "bridge_braids_gte": "spark",
+   "bridge_fused_gte": "spark",
+   "biome_frozen_loops_gte": "icon",
+   "spinor_read": "icon",
+   "berry_consumed_count_gte": "icon",
+   "berry_total_phase_gte": "icon",
+   "icon_incorporated": "icon"
+  }
+ },
  "legacy_unlocks": {
   "_doc": "Old saves fired these before the reorders; a hat or menu never disappears on load.",
   "hats": {

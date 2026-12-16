@@ -123,30 +123,54 @@ def scenario_start(path: Path) -> dict:
 
 # ---------------------------------------------------------------- verbs
 
-START_HATS = {"ace", "icon", "druid"}
-GATE_HAT = {
-    "measure": "ace", "reap": "ace", "hadamard": "druid", "bell": "operator", "cnot": "operator",
-    "swap": "operator", "inject_icon": "icon", "spark": "spark", "drain": "merchant",
-    "settle": "merchant", "gauge_flip": "operator",
-}
-PRED_HAT = {
-    "bridge_built_gte": "spark", "bridge_braids_gte": "spark", "bridge_fused_gte": "spark",
-    "biome_frozen_loops_gte": "icon", "spinor_read": "icon",
-}
+def hat_gates(spec: dict) -> tuple:
+    """(start hats, gate -> hat, predicate type -> hat), all from the spec's hat_gates block."""
+    g = spec.get("hat_gates", {})
+    return set(g.get("start", [])), g.get("gate_hat", {}), g.get("predicate_hat", {})
+
+
+TOOL_CONFIG = ROOT / "Core" / "GameState" / "ToolConfig.gd"
+
+
+def tool_config_actions() -> set:
+    """Every verb id the hat table runs (plain, Shift and Ctrl+Shift slots)."""
+    txt = TOOL_CONFIG.read_text(encoding="utf-8")
+    return set(re.findall(r'"(?:action|shift_action|ctrl_shift_action)": "([a-z_]+)"', txt))
+
+
+def check_verb_unlocks(spec: dict, R: "Report", index: dict) -> None:
+    """Every verb unlock names a verb the hat table has, a tutorial step that
+    exists (or "after_tutorial") and story flags that are beats."""
+    actions = tool_config_actions()
+    steps = {int(s["tutorial_step"]) for s in S.tutorial_steps(spec)}
+    for action, row in spec.get("verb_unlocks", {}).items():
+        if action.startswith("_"):
+            continue
+        if action not in actions:
+            R.err(f"verb_unlocks.{action}", "names a verb no hat in ToolConfig carries")
+        if not isinstance(row, dict) or not (row.keys() & {"step", "flags"}) or row.keys() - {"step", "flags"}:
+            R.err(f"verb_unlocks.{action}", "a row is {step?, flags?} and names at least one")
+            continue
+        if "step" in row and row["step"] != "after_tutorial" and row["step"] not in steps:
+            R.err(f"verb_unlocks.{action}", f"step {row['step']!r} is not a tutorial step")
+        for f in row.get("flags", []):
+            if f not in index:
+                R.err(f"verb_unlocks.{action}", f"flag {f!r} is not a story flag (beat id)")
+
+
+
 BERRY_TYPES = {"berry_consumed_count_gte", "berry_total_phase_gte", "icon_incorporated"}
 
 
-def hats_needed(pred: dict) -> set:
+def hats_needed(pred: dict, gate_hat: dict, predicate_hat: dict) -> set:
     t = pred.get("type", "")
     if t == "gate_sequence_contains":
-        h = GATE_HAT.get(str(pred.get("gate", "")))
+        h = gate_hat.get(str(pred.get("gate", "")))
         return {h} if h else set()
     if t == "gate_order":
-        return {GATE_HAT[g] for g in pred.get("gates", []) if g in GATE_HAT}
-    if t in PRED_HAT:
-        return {PRED_HAT[t]}
-    if t in BERRY_TYPES:
-        return {"icon"}
+        return {gate_hat[g] for g in pred.get("gates", []) if g in gate_hat}
+    if t in predicate_hat:
+        return {predicate_hat[t]}
     return set()
 
 
@@ -187,6 +211,8 @@ def validate(spec: dict, report_table: bool = False) -> Report:
     ladder = params.get("ladder", {})
     max_deliv = int(ladder.get("max_deliveries", 4))
     index = S.beats_by_id(spec)
+    start_hats, gate_hat, predicate_hat = hat_gates(spec)
+    check_verb_unlocks(spec, R, index)
     resources = {k: v for k, v in spec.get("resources", {}).items() if not k.startswith("_")}
 
     # ---------------- structure
@@ -289,7 +315,7 @@ def validate(spec: dict, report_table: bool = False) -> Report:
         biomes = set(start_biomes)
         known = [tuple(p) for p in start["icons"]]
         plants = []
-        hats = set(START_HATS)
+        hats = set(start_hats)
         stand = dict(tut_standing)
         for x in anc:
             con = contributions(x)
@@ -371,7 +397,7 @@ def validate(spec: dict, report_table: bool = False) -> Report:
         for p in preds:
             t = p.get("type", "")
             # verbs
-            for h in hats_needed(p):
+            for h in hats_needed(p, gate_hat, predicate_hat):
                 if h not in hats:
                     R.err(bid, f"objective needs the {h} hat, not unlocked by then")
             if t == "biome_evolving" and p["biome"] not in start_biomes:

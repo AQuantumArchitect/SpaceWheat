@@ -48,6 +48,22 @@ static func _hat_key(hat: String) -> String:
 	return str(_km().get("hats", {}).get(hat, ""))
 
 
+## The hat that carries verb `action` (ToolConfig's table; no hat is named here).
+static func _carrier(action: String) -> String:
+	return ToolConfig.hat_for_action(action)
+
+
+## The chord part that puts on the hat carrying `action`: ["Ace hat", "8"].
+static func _wear(action: String) -> Array:
+	var hat := _carrier(action)
+	return [_hat_name(hat) + " hat", _hat_key(hat)]
+
+
+## The Q/E/R/F key `action` sits on, on the hat that carries it.
+static func _verb_key_of(action: String) -> String:
+	return ToolConfig.verb_key(_carrier(action), action)
+
+
 static func _hat_name(hat: String) -> String:
 	return str(_km().get("hat_names", {}).get(hat, hat.capitalize()))
 
@@ -804,9 +820,9 @@ static func _hat(hat: String, q: Dictionary) -> Dictionary:
 	# Every step the guide gives is a hat's first mode (Icon: inject, not
 	# mirror; Operator: gate, not compass). A hat left in another mode makes
 	# the same key do another verb, so the mode is part of "wearing the hat".
-	# The Druid's verbs are the same in all three of its axes.
+	# A hat whose modes carry the same verbs (the Druid's three axes) has no wrong mode.
 	var worn: bool = str(ToolConfig.get_current_frame()) == hat
-	var wrong_mode: bool = hat != "druid" and int(ToolConfig.get_frame_mode_index(hat)) != 0
+	var wrong_mode: bool = not ToolConfig.modes_share_verbs(hat) and int(ToolConfig.get_frame_mode_index(hat)) != 0
 	if worn and not wrong_mode:
 		return {}
 	var parts: Array = _close_first()
@@ -887,7 +903,7 @@ static func _berry(q: Dictionary, only: Array = []) -> Dictionary:
 		parts.append(["Track", _verb("track")])
 		return _chord(parts, q, "track")
 	if UIP._sim_paused():
-		return _chord(_close_first() + [["Ace hat", _hat_key("ace")], ["resume", "E"]], q, "resume")
+		return _chord(_close_first() + [_wear("pause"), ["resume", _verb_key_of("pause")]], q, "resume")
 	var stride := int(GranularityController.get_current_stride([farm.grid.get_biome(biome)]))
 	if stride < int(_km().get("clock_max_stride", 32)) and _clock_room():
 		return _chord(_close_first() + ["loops ripening", ["faster clock", _verb("faster")]], q, "clock")
@@ -1195,7 +1211,7 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 	var tip := _tip_toward(res, q)
 	if not tip.is_empty():
 		return tip
-	var h := _hat("ace", q)
+	var h := _hat(_carrier("pop"), q)
 	if not h.is_empty():
 		return _lap(h)
 	var col := _live_col()
@@ -1606,7 +1622,7 @@ static func _strike_once(biome: String, q: Dictionary) -> Dictionary:
 	var t := _travel(biome, q)
 	if not t.is_empty():
 		return _lap(t)
-	var h := _hat("ace", q)
+	var h := _hat(_carrier("pop"), q)
 	if not h.is_empty():
 		return _lap(h)
 	var col := _live_col()
@@ -1655,7 +1671,7 @@ static func _strike_known(q: Dictionary) -> Dictionary:
 	var col := int(hit.get("col", -1))
 	if col < 0:
 		return {}
-	var h := _hat("ace", q)
+	var h := _hat(_carrier("measure"), q)
 	if not h.is_empty():
 		return h
 	if not _is_revealed(biome, col):
@@ -2011,7 +2027,7 @@ static func _spinor(q: Dictionary) -> Dictionary:
 		return _chord(parts, q, "spinor track")
 	if reg == null or not reg.has_method("is_ripe") or not bool(reg.is_ripe(trav)):
 		if UIP._sim_paused():
-			return _chord(parts + [["Ace hat", _hat_key("ace")], ["resume", "E"]], q, "resume")
+			return _chord(parts + [_wear("pause"), ["resume", _verb_key_of("pause")]], q, "resume")
 		var farm = UIP._active_farm()
 		var stride := int(GranularityController.get_current_stride([farm.grid.get_biome(biome)])) if farm != null else 0
 		if stride < int(_km().get("clock_max_stride", 32)) and _clock_room():
@@ -2124,8 +2140,8 @@ static func _attend_each(pred: Dictionary, q: Dictionary) -> Dictionary:
 		if _is_revealed(biome, c):
 			continue
 		var parts: Array = _close_first()
-		if str(ToolConfig.get_current_frame()) != "ace":
-			parts.append([_hat_name("ace") + " hat", _hat_key("ace")])
+		if str(ToolConfig.get_current_frame()) != _carrier("attend"):
+			parts.append(_wear("attend"))
 		parts.append_array(_pick_plot(c))
 		parts.append(["attend", _verb("attend")])
 		return _cost_or(["attend", "🍞"], _chord(parts, q, "attend each"), q, 0)
@@ -2155,8 +2171,8 @@ static func _mass(pred: Dictionary, q: Dictionary, gate: String, label: String, 
 	var inst = UIP._instrument()
 	var marks: Array = inst.checked_plots if inst != null and "checked_plots" in inst else []
 	var parts: Array = _close_first()
-	if str(ToolConfig.get_current_frame()) != "ace":
-		parts.append([_hat_name("ace") + " hat", _hat_key("ace")])
+	if str(ToolConfig.get_current_frame()) != _carrier("attend"):
+		parts.append(_wear("attend"))
 	var have := {}
 	if not marks.is_empty() and not _marks_here(marks):
 		parts.append(["clear marks", str(_km().get("clear_marks", "'"))])
@@ -2183,8 +2199,8 @@ static func _survey(q: Dictionary) -> Dictionary:
 	if not fog:
 		return {}
 	var parts: Array = _close_first() + ["attend the whole field, so you can see what you work on"]
-	if str(ToolConfig.get_current_frame()) != "ace":
-		parts.append([_hat_name("ace") + " hat", _hat_key("ace")])
+	if str(ToolConfig.get_current_frame()) != _carrier("attend"):
+		parts.append(_wear("attend"))
 	var inst = UIP._instrument()
 	if inst != null and "checked_plots" in inst and _any_mark_here(inst.checked_plots):
 		parts.append(["clear marks", str(_km().get("clear_marks", "'"))])
@@ -2221,7 +2237,7 @@ static func _reap(biome: String, q: Dictionary) -> Dictionary:
 	var t := _travel(biome, q)
 	if not t.is_empty():
 		return t
-	var h := _hat("ace", q)
+	var h := _hat(_carrier("reap"), q)
 	if not h.is_empty():
 		return h
 	# The season pays only what is attended and in play. A player who gathered
@@ -2391,7 +2407,7 @@ static func _steer(biome: String, emoji: String, q: Dictionary) -> Dictionary:
 		var tip0 := _tip_toward(emoji, q)
 		if not tip0.is_empty():
 			return tip0
-	var h := _hat("ace", q)
+	var h := _hat(_carrier("pop"), q)
 	if not h.is_empty():
 		return h
 	var parts: Array = _close_first()
@@ -2459,7 +2475,7 @@ static func _free_terminal(q: Dictionary, protect: Array = []) -> Dictionary:
 	var tr := _travel(biome, q)
 	if not tr.is_empty():
 		return tr
-	var h := _hat("ace", q)
+	var h := _hat(_carrier("pop"), q)
 	if not h.is_empty():
 		return h
 	var parts: Array = _close_first() + ["all probes are out"]
@@ -2806,7 +2822,7 @@ static func _take_in_loop(biome: String, col: int, res: String, q: Dictionary) -
 		parts.append(["Incorporate", _verb("incorporate")])
 		return _chord(parts, q, "take in loop")
 	if UIP._sim_paused():
-		return _chord(_close_first() + [label, ["Ace hat", _hat_key("ace")], ["resume", "E"]], q, "resume")
+		return _chord(_close_first() + [label, _wear("pause"), ["resume", _verb_key_of("pause")]], q, "resume")
 	if b != null and int(GranularityController.get_current_stride([b])) < int(_km().get("clock_max_stride", 32)) and _clock_room():
 		return _chord(_close_first() + [label, ["faster clock", _verb("faster")]], q, "clock")
 	return _wait(label + " — wait for it to ripen, then Incorporate [R]", q, "tracked")
@@ -2874,8 +2890,8 @@ static func _reveal(col: int, q: Dictionary, protect: Array = []) -> Dictionary:
 	if not stop.is_empty():
 		return stop
 	var parts: Array = _close_first() + ["attend it first, so you can see it"]
-	if str(ToolConfig.get_current_frame()) != "ace":
-		parts.append([_hat_name("ace") + " hat", _hat_key("ace")])
+	if str(ToolConfig.get_current_frame()) != _carrier("attend"):
+		parts.append(_wear("attend"))
 	if _live_col() != col:
 		parts.append_array(_pick_plot(col))
 	parts.append(["Attend", _verb("attend")])

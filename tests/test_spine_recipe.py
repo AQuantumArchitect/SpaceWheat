@@ -38,7 +38,8 @@ def test_targets_parse_matches_gloss_kinds():
         assert spec.get("kind") in ("hat", "menu", "gate", "biome")
     assert sr.TARGETS["gate_sequence_contains"]["kind"] == "gate"
     assert sr.TARGETS["biome_evolving"]["kind"] == "biome"
-    assert sr.GATE_FRAMES["attend"] == "ace"
+    # Farm verbs are not in the gate table: the hat table says which hat carries them.
+    assert "attend" not in sr.GATE_FRAMES and sr.hat_for_verb("attend") == "ace"
     assert sr.GATE_FRAMES["bell"] == "operator"
 
 
@@ -175,5 +176,5 @@ def test_mermaid_names_the_village_band():
 
 def test_the_table_parse_names_every_hat_and_the_ace_verbs():
     assert set(sr.HAT_FRAME_TO_KEY) == {"spark", "icon", "merchant", "captain", "ace", "operator", "druid"}
-    assert all(sr.ACE_KEYS) and all(sr.DISCOVER_KEYS)
+    assert all(sr.FARM_KEYS) and all(sr.DISCOVER_KEYS)
     assert sr.verb_key("ace", "attend", "shift") and sr.verb_key("ace", "reap", "ctrl+shift")

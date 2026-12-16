@@ -56,7 +56,7 @@ def test_ace_f_attends_a_dark_lanternfall_plot():
     # but six never-revealed Lanternfall plots then had no way to be seen: the
     # banner said "attend it first → Attend [F]" for 300 presses (to_pg2_end).
     uip = _read("UI/Core/UIProgression.gd")
-    keep = uip.split("static func ace_f_keeps_fast_fwd(", 1)[1].split("\nstatic func ", 1)[0]
+    keep = uip.split("static func fast_fwd_key_keeps_fast_fwd(", 1)[1].split("\nstatic func ", 1)[0]
     assert "var dark := not Guide._is_revealed(here, _focused_col())" in keep
     assert keep.count('here == "Lanternfall" and not dark') == 2
 

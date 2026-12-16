@@ -146,13 +146,16 @@ func _run() -> void:
 	print("MARKET_TRACE " + JSON.stringify({"phase": "locked", "ask": locked_ask, "asks": l_asks,
 		"live_asks": live_asks, "seconds": seconds}))
 
-	# refresh: E re-deals the board (and pauses time). The locked row stays.
+	# refresh: E re-deals the board. The locked row stays. (E no longer pauses: pause
+	# belongs to the Pause verb, which the next step performs.)
 	await _press(KEY_E, 3)
 	var after := _row(board, oid)
 	print("MARKET_TRACE " + JSON.stringify({"phase": "refresh", "present": not after.is_empty(),
 		"ask": int(after.get("quantity", -1)), "locked": bool(after.get("locked", false))}))
 
-	# paused: E paused the sim, so the lock clock holds.
+	# paused: the Pause verb (PlayerShell.pause_verb, what Ace E runs) pauses the sim,
+	# so the lock clock holds.
+	shell.pause_verb()
 	var s_before := float(lattice.get_contract(int(pick["market_offer_id"])).lock_seconds_left)
 	for _f in range(40):
 		await physics_frame

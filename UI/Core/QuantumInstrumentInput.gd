@@ -13,7 +13,7 @@ extends Node
 ## Key Layout (Archetype Frames grammar — see docs/design/ARCHETYPE_FRAMES.md):
 ##   4 5 6 7 8 9 0 = Archetype hat row (Spark/Icon/Merchant/Captain/
 ##                   Ace/Operator/Druid). Re-press the active hat
-##                   toggles back to Ace (no frame).
+##                   toggles back to the default hat.
 ##   1 2 3         = Sub-mode within the active frame
 ##
 ##   T Y U I O P   = Biome selection (6 spindle slots — direct-pick)
@@ -262,16 +262,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_close_submenu()
 
 	# Archetype hat row: 4, 5, 6, 7, 8, 9, 0 → frame.
-	# Re-pressing the active hat falls back to ACE — the documented default
-	# toolkit. It used to target FRAME_NULL, a dead state with no verbs and a
-	# blank action bar (fleet: "re-press doesn't return to Ace").
+	# Re-pressing the active hat falls back to the default hat (ToolConfig.DEFAULT_FRAME).
+	# It used to target FRAME_NULL, a dead state with no verbs and a blank action
+	# bar (fleet: "re-press doesn't return to the default hat").
 	if ToolConfig.HAT_KEY_TO_FRAME.has(key):
 		var hat_frame: String = ToolConfig.HAT_KEY_TO_FRAME[key]
-		var target_frame: String = ToolConfig.FRAME_ACE if ToolConfig.get_current_frame() == hat_frame else hat_frame
+		var target_frame: String = ToolConfig.default_frame() if ToolConfig.get_current_frame() == hat_frame else hat_frame
 		# Progressive disclosure: a locked hat is not selectable and is hidden
 		# from the tab row, but its key says why (#254), in the same voice and
-		# cooldown as the mouse path. Only Ace never locks (starter kit); the
-		# fall-back-to-Ace re-press path always passes.
+		# cooldown as the mouse path. The default hat never locks (starter kit); the
+		# fall-back-to-default re-press path always passes.
 		if not UIProgression.is_hat_active(target_frame):
 			if _verbose:
 				_verbose.debug("input", "~", "hat key %s refused: %s hat locked" % [key, target_frame])
@@ -287,8 +287,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		var slot_idx := int(key) - 1
 		var current_frame_name: String = ToolConfig.get_current_frame()
 		if current_frame_name == ToolConfig.FRAME_NULL:
-			# No active frame → default to Ace so sub-mode keys are never silent.
-			current_frame_name = ToolConfig.FRAME_ACE
+			# No active frame → the default hat so sub-mode keys are never silent.
+			current_frame_name = ToolConfig.default_frame()
 			_select_frame_hat(current_frame_name)
 		var applied = ToolConfig.set_frame_mode(current_frame_name, slot_idx)
 		if applied >= 0:
@@ -373,83 +373,65 @@ func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) 
 	# wave 15).
 	if key != "F":
 		_cancel_pending_confirm()
-	match key:
-		"Q", "E", "R":
-			if _instrument and _instrument.is_in_submenu():
-				_handle_submenu_action(key)
-			elif shift:
-				_perform_shift_key_action(key)
+	if key == "F":
+		# F first confirms a pending destructive action, or pages/closes a submenu.
+		if not _confirm_pending.is_empty():
+			var pending := _confirm_pending.duplicate()
+			_confirm_pending = {}
+			var cshell := _resolve_player_shell()
+			if cshell and cshell.has_method("dismiss_toasts_with_home"):
+				cshell.dismiss_toasts_with_home("cancel_confirm")
+			if bool(pending.get("shift_batch", false)):
+				_run_shift_batch(
+					str(pending.get("shift_action_name", "")),
+					pending.get("shift_positions", []),
+					str(pending.get("shift_symbol", "")),
+					str(pending.get("shift_log_label", "")))
 			else:
-				ObjectiveTargets.note_use(farm, key)
-				# No hat back doors. Ace E pauses. Druid E Superposes. The
-				# player wears the hat (banner names [0] Druid) then presses
-				# the verb. Never silently swap frames and fire the other
-				# hat's gate.
+				_run_action(pending["action"], pending.get("emoji", ""), pending.get("label", ""))
+			return
+		if _instrument and _instrument.is_in_submenu():
+			# F pages a multi-page submenu — the picker's documented F-cycling.
+			# It used to close instead, which stranded every option past the
+			# first three: with >3 known icons the plant picker could never
+			# offer the rest (sensor leg L2b: 🪵/🪓 unreachable on a 9-icon
+			# save). ESC remains the close key (grammar: F does not unwind).
+			if _instrument.current_submenu_data.get("max_pages", 1) > 1:
+				_cycle_submenu_page()
+			else:
+				_close_submenu()
+			return
+	elif _instrument and _instrument.is_in_submenu():
+		# Q/E/R pick from the open submenu (the picker owns the quartet).
+		_handle_submenu_action(key)
+		return
+	# One chord rule for all four keys (ToolConfig.chord_of / chord_verb): the
+	# plain key runs the entry's action, Shift its shift_action, Ctrl+Shift its
+	# ctrl_shift_action. A key whose entry lacks the chord's verb does nothing.
+	match ToolConfig.chord_of(shift, ctrl):
+		ToolConfig.CHORD_CTRL_SHIFT:
+			_perform_ctrl_shift_key_action(key)
+		ToolConfig.CHORD_SHIFT:
+			_perform_shift_key_action(key)
+		_:
+			ObjectiveTargets.note_use(farm, key)
+			# No hat back doors. The player wears the hat (banner names [0]
+			# Druid) then presses the verb. Never silently swap frames and fire
+			# the other hat's gate.
+			if ToolConfig.get_action(ToolConfig.get_current_frame(), key).is_empty() and key == "F":
+				_refuse_empty_f()
+			else:
 				_perform_action(key)
-		"F":
-			# F = confirm a pending QF destructive action, or page/close a
-			# submenu, or dispatch a frame-defined F verb if one exists.
-			if not _confirm_pending.is_empty():
-				var pending := _confirm_pending.duplicate()
-				_confirm_pending = {}
-				var cshell := _resolve_player_shell()
-				if cshell and cshell.has_method("dismiss_toasts_with_home"):
-					cshell.dismiss_toasts_with_home("cancel_confirm")
-				if bool(pending.get("shift_batch", false)):
-					_run_shift_batch(
-						str(pending.get("shift_action_name", "")),
-						pending.get("shift_positions", []),
-						str(pending.get("shift_symbol", "")),
-						str(pending.get("shift_log_label", "")))
-				else:
-					_run_action(pending["action"], pending.get("emoji", ""), pending.get("label", ""))
-			elif _instrument and _instrument.is_in_submenu():
-				# F pages a multi-page submenu — the picker's documented F-cycling.
-				# It used to close instead, which stranded every option past the
-				# first three: with >3 known icons the plant picker could never
-				# offer the rest (sensor leg L2b: 🪵/🪓 unreachable on a 9-icon
-				# save). ESC remains the close key (grammar: F does not unwind).
-				if _instrument.current_submenu_data.get("max_pages", 1) > 1:
-					_cycle_submenu_page()
-				else:
-					_close_submenu()
-			else:
-				# Reap is Ace Ctrl+Shift+F; Shift+F alone is mass attend (the
-				# checked plots, or every unattended plot of this biome). Do not
-				# swap hats or remap F for them.
-				var f_action = ToolConfig.get_action(ToolConfig.get_current_frame(), "F")
-				if shift and not ctrl and str(ToolConfig.get_current_frame()) == "ace":
-					_mass_attend()
-				elif shift and ctrl and str(f_action.get("ctrl_shift_action", "")) != "":
-					# This branch bypasses _perform_action/ActionValidator entirely
-					# (today only Ace's Shift+F reap), so the verb-level funnel has
-					# to be checked here too — gated on the BASE key (F), same as
-					# the plain-F dispatch below.
-					if not UIProgression.is_verb_active(ToolConfig.get_current_frame(), "F"):
-						UIProgression.redirect_locked(str(f_action.get("label", "")))
-						return
-					# The shifted verb carries its OWN funnel gate on top of the base
-					# key's: Ace Shift+F (reap) unlocks at the Act-0 capstone step,
-					# because reap is once-affordable early (Fibonacci 🍼 costs) and
-					# reaps every biome at once — an early mash must not spend the
-					# only bottle on an undeveloped field. Redirect names the live
-					# objective, per the funnel law.
-					if not UIProgression.is_verb_active(ToolConfig.get_current_frame(), "shift+F"):
-						UIProgression.redirect_locked(str(f_action.get("ctrl_shift_label", "")))
-						return
-					# Shift+F = the season-scale time verb (Ace: Reap Season).
-					# Biome-wide — no checked-plot batch, dispatch directly.
-					_run_action(str(f_action["ctrl_shift_action"]), str(f_action.get("emoji", "")),
-						str(f_action.get("ctrl_shift_label", f_action.get("label", ""))))
-				elif not f_action.is_empty():
-					_perform_action("F")
-				else:
-					var tgt: Dictionary = UIProgression.objective_target()
-					if str(tgt.get("key", "")).strip_edges() != "" \
-							or str(tgt.get("hat", "")).strip_edges() != "":
-						UIProgression.redirect_locked("F")
-					else:
-						RefusalVoice.note("nothing on F in this hat")
+
+
+## F on a hat with nothing on F: point at the live objective's key, or say so.
+func _refuse_empty_f() -> void:
+	var tgt: Dictionary = UIProgression.objective_target()
+	if str(tgt.get("key", "")).strip_edges() != "" \
+			or str(tgt.get("hat", "")).strip_edges() != "":
+		UIProgression.redirect_locked("F")
+	else:
+		RefusalVoice.note("nothing on F in this hat")
 
 
 # The biome/plot/subspace selection rows used to live in a SECOND input callback
@@ -510,7 +492,7 @@ func _mark_key_handled() -> void:
 
 
 func _select_frame_hat(frame_name: String) -> void:
-	# Select an archetype frame (hat row 4-0). Empty string = Ace.
+	# Select an archetype frame (hat row 4-0). Empty string = no hat.
 	if not ToolConfig.select_frame(frame_name):
 		_verbose.warn("input", "⚠️", "Ignored invalid frame selection '%s'" % frame_name)
 		return
@@ -543,7 +525,7 @@ func _select_frame_hat(frame_name: String) -> void:
 	# _on_mode_changed when the player actually enters inject (mode 1).
 
 	if frame_name == ToolConfig.FRAME_NULL:
-		_verbose.info("input", "~", "Frame: Ace (default toolkit)")
+		_verbose.info("input", "~", "Frame: none")
 		return
 	var label = ToolConfig.get_frame_name_label(frame_name)
 	var mode_label = ToolConfig.get_frame_mode_label(frame_name)
@@ -1671,7 +1653,7 @@ func cycle_frame_hat(delta: int) -> void:
 	ToolConfig.cycle_frame(delta)
 	# Progressive disclosure (phase-2 funnel): the cycle SKIPS locked hats —
 	# a silent skip, not a toast (a wheel gesture must not flood). Bounded:
-	# Ace is always active, so this terminates within one lap.
+	# The default hat is always active, so this terminates within one lap.
 	var guard := 0
 	while guard < ToolConfig.FRAME_IDS.size() \
 			and not UIProgression.is_hat_active(ToolConfig.get_current_frame()):
@@ -1931,15 +1913,15 @@ func _selection_here() -> Array:
 	return []
 
 
-## Shift+F (Ace): attend every checked plot, or — none checked — every
-## unattended plot of the biome you stand in. One press opens a whole field.
-func _mass_attend() -> void:
-	if not UIProgression.is_verb_active(ToolConfig.get_current_frame(), "F"):
-		UIProgression.redirect_locked(VerbGrammar.MASS_ATTEND_LABEL)
-		return
-	var positions: Array = _selection_here()
+## The plots a Shift verb sweeps when nothing is marked: the entry's `shift_sweep`
+## names the rule ("unattended": every plot of the biome you stand in that holds no
+## probe, or holds one still in fog; Attend's one press opens a whole field).
+func _sweep_positions(kind: String) -> Array:
+	var positions: Array = []
+	if kind != "unattended":
+		return positions
 	var here := str(_instrument.current_biome) if _instrument else ""
-	if positions.is_empty() and farm and farm.grid and farm.grid.has_method("get_plot_biome_assignments"):
+	if farm and farm.grid and farm.grid.has_method("get_plot_biome_assignments"):
 		var a: Dictionary = farm.grid.get_plot_biome_assignments()
 		var keys: Array = a.keys()
 		keys.sort_custom(func(x, y): return x.x < y.x if x.y == y.y else x.y < y.y)
@@ -1957,11 +1939,7 @@ func _mass_attend() -> void:
 		var nq := _biome_register_count(here)
 		if nq > 0:
 			positions = positions.filter(func(p): return int(p.x) < nq)
-	if positions.is_empty():
-		# Everything here is already attended: nothing to do, nothing to say.
-		_verbose.info("input", "•", "Mass Attend: every plot here is already attended")
-		return
-	_run_shift_batch("attend", positions, "⇧F", VerbGrammar.MASS_ATTEND_LABEL)
+	return positions
 
 
 ## The Focus biome follows the biome under the player's feet. A load restores
@@ -2272,15 +2250,21 @@ func _perform_action(action_key: String) -> void:
 	# Args:
 	# action_key: "Q" (DOWN), "E" (NEUTRAL), or "R" (UP)
 	var current_frame_name: String = ToolConfig.get_current_frame()
+	var slot_entry: Dictionary = ToolConfig.get_action(current_frame_name, action_key)
 	# Progressive disclosure (phase-3 funnel): a verb not yet unlocked within
 	# an already-unlocked hat redirects instead of acting — same shape as the
-	# hat-select guard in _unhandled_key_input. Act-0-only; every other verb
-	# and every verb once Act 0 ends compares true here.
-	if not UIProgression.is_verb_active(current_frame_name, action_key):
-		UIProgression.redirect_locked(
-				str(ToolConfig.get_action(current_frame_name, action_key).get("label", "")))
+	# hat-select guard in _unhandled_key_input. Gated on the verb the slot
+	# declares (a chip resolver may swap the action later, never the lock).
+	if not UIProgression.is_verb_active(str(slot_entry.get("action", ""))):
+		UIProgression.redirect_locked(str(slot_entry.get("label", "")))
 		return
-	var action_info = ToolConfig.get_action(current_frame_name, action_key)
+	# A verb that plays time on (Fast-Fwd) resumes a paused world, whatever the
+	# plot says: the pause belongs to the verbs, not to the raw key.
+	if bool(slot_entry.get("resumes_play", false)):
+		var play_shell := _resolve_player_shell()
+		if play_shell and play_shell.has_method("play_on"):
+			play_shell.play_on()
+	var action_info = slot_entry
 	# Apply contextual chip resolver so dispatch matches what the chip displayed.
 	# Resolvers may override `action` (and strip `submenu`) based on sim state.
 	action_info = ChipResolverRegistry.resolve(action_info, _build_chip_context())
@@ -2583,35 +2567,38 @@ func _cost_shortfall_words(action_name: String) -> String:
 
 
 func _perform_shift_key_action(action_key: String) -> void:
-	# Apply the Q/E/R action across all checked plots (multi-select batch operation).
+	# Shift on a key: the entry's shift verb (ToolConfig.chord_verb) over the marked
+	# plots; an entry may sweep instead (`shift_sweep`) when nothing is marked.
 
 	# Druid gates are applied in the order plots were checked.
 	var current_frame_name: String = ToolConfig.get_current_frame()
-	# Progressive disclosure (phase-3 funnel): structurally separate dispatch
-	# path from _perform_action (Shift+Q/E/R bulk-apply), so it needs its own
-	# verb-lock guard — same table, same redirect.
-	if not UIProgression.is_verb_active(current_frame_name, action_key):
-		UIProgression.redirect_locked(
-				str(ToolConfig.get_action(current_frame_name, action_key).get("shift_label", "")))
-		return
 	var action_info = ToolConfig.get_action(current_frame_name, action_key)
-	if action_info.is_empty():
+	var verb: Dictionary = ToolConfig.chord_verb(current_frame_name, action_key, ToolConfig.CHORD_SHIFT)
+	if verb.is_empty():
 		RefusalVoice.note("nothing on Shift+%s in this hat" % action_key)
 		return
-
-	# Use shift_action if defined, otherwise use normal action
-	var action_name = action_info.get("shift_action", action_info.get("action", ""))
-	if action_name == "":
-		RefusalVoice.note("nothing on Shift+%s in this mode" % action_key)
+	var action_name: String = str(verb["action"])
+	# Progressive disclosure (phase-3 funnel): structurally separate dispatch
+	# path from _perform_action (Shift+key bulk-apply), so it needs its own
+	# verb-lock guard — same table, same redirect.
+	if not UIProgression.is_verb_active(action_name):
+		UIProgression.redirect_locked(str(verb["label"]))
 		return
 
 	var symbol = "⇧%s" % action_key
-	var log_label = action_info.get("shift_label", action_info.get("label", action_name))
+	var log_label = str(verb["label"])
 
 	# Use checked plots instead of entire homerow (ORDER PRESERVED from selection)
-	var positions = _instrument.checked_plots.duplicate()
-	if positions.is_empty():
+	var sweep_kind := str(action_info.get("shift_sweep", ""))
+	var positions: Array = _selection_here() if sweep_kind != "" else _instrument.checked_plots.duplicate()
+	if positions.is_empty() and sweep_kind == "":
 		positions = _selection_here()  # the tapped plot is the selection
+	if positions.is_empty() and sweep_kind != "":
+		positions = _sweep_positions(sweep_kind)
+		if positions.is_empty():
+			# Everything here is already done: nothing to do, nothing to say.
+			_verbose.info("input", "•", "%s: every plot here is already done" % log_label)
+			return
 	if positions.is_empty():
 		# Honest refusal (anti-gating law): a silent mass-op reads as a dead key.
 		_toast_player("%s needs checked plots — Shift+click plots (or Shift+G H J K L ;) to mark them first." % log_label)
@@ -2639,6 +2626,26 @@ func _perform_shift_key_action(action_key: String) -> void:
 		return
 
 	_run_shift_batch(action_name, positions, symbol, log_label)
+
+
+## Ctrl+Shift on a key: the entry's ctrl_shift_action, biome-wide, dispatched at
+## once (no checked-plot batch). Nothing on the entry for that chord: nothing runs.
+func _perform_ctrl_shift_key_action(action_key: String) -> void:
+	var frame_name: String = ToolConfig.get_current_frame()
+	var verb: Dictionary = ToolConfig.chord_verb(frame_name, action_key, ToolConfig.CHORD_CTRL_SHIFT)
+	if verb.is_empty():
+		RefusalVoice.note("nothing on Ctrl+Shift+%s in this hat" % action_key)
+		return
+	# This path bypasses _perform_action/ActionValidator, so the verb-level funnel
+	# is checked here: the chord's verb carries its OWN lock (Reap unlocks at the
+	# Act-0 capstone step: once-affordable early, it reaps every biome at once, so
+	# an early mash must not spend the only bottle on an undeveloped field). The
+	# redirect names the live objective, per the funnel law.
+	if not UIProgression.is_verb_active(str(verb["action"])):
+		UIProgression.redirect_locked(str(verb["label"]))
+		return
+	_run_action(str(verb["action"]), str(ToolConfig.get_action(frame_name, action_key).get("emoji", "")),
+		str(verb["label"]))
 
 
 ## The actual batch-apply body (gate path + non-gate path), shared by the
@@ -2978,6 +2985,12 @@ func _execute_action(action_name: String) -> Dictionary:
 		"measure":
 			result = _instrument.action_measure(grid_pos)
 			_maybe_toast_measure_whisper(result)
+		"pause":
+			var pause_shell := _resolve_player_shell()
+			if pause_shell == null or not pause_shell.has_method("pause_verb"):
+				return {"success": false, "error": "no_shell", "message": "no time to pause"}
+			pause_shell.pause_verb()
+			result = {"success": true}
 		"fast_forward":
 			var gate := ActionCostRuntime.preflight_action(farm, action_name)
 			if not gate.get("ok", false) or not ActionCostRuntime.commit_cost(farm, gate.get("cost", {}), action_name):
@@ -3037,7 +3050,7 @@ func _execute_action(action_name: String) -> Dictionary:
 		"discover_biome":
 			result = MacroActions.dispatch(_instrument, MacroActions.KIND_DISCOVER_BIOME)
 			if result.get("success", false):
-				_select_frame_hat(ToolConfig.FRAME_ACE)
+				_select_frame_hat(ToolConfig.default_frame())
 		"cycle_biome", "toggle_view":
 			result = _instrument.action_cycle_biome()
 		"remove_icon":
@@ -3457,7 +3470,7 @@ func can_execute_action(action_key: String) -> bool:
 
 
 func get_current_frame() -> String:
-	# Get the active archetype frame name. Empty string = Ace.
+	# Get the active archetype frame name. Empty string = no hat.
 	return ToolConfig.get_current_frame()
 
 

@@ -101,6 +101,25 @@ def compile_arcs(spec: dict) -> dict:
     return {"arcs": arcs, "beat_arcs": S.beat_arc_index(spec)}
 
 
+def compile_verb_unlocks(spec: dict) -> dict:
+    """campaign.json `verb_unlocks` -> {action: {"step": int, "flags": [...]}}.
+    "after_tutorial" compiles to the last tutorial step plus one: out of reach
+    while any tutorial quest is live, behind the no-tutorial sentinel after."""
+    steps = [int(s["tutorial_step"]) for s in S.tutorial_steps(spec)]
+    after = (max(steps) + 1) if steps else 0
+    out = {}
+    for action, row in spec.get("verb_unlocks", {}).items():
+        if action.startswith("_"):
+            continue
+        comp = {}
+        if "step" in row:
+            comp["step"] = after if row["step"] == "after_tutorial" else int(row["step"])
+        if "flags" in row:
+            comp["flags"] = list(row["flags"])
+        out[action] = comp
+    return out
+
+
 def compile_runtime(spec: dict) -> dict:
     unlocks = {"hats": {}, "menus": {}, "viz": {}}
     charts = {}
@@ -137,6 +156,7 @@ def compile_runtime(spec: dict) -> dict:
         "campaigns": campaigns,
         "unlocks": unlocks,
         "menu_steps": spec.get("menu_steps", {}),
+        "verb_unlocks": compile_verb_unlocks(spec),
         "charts": charts,
         "chart_cost": spec.get("chart_cost", {}),
         "resources": res,
