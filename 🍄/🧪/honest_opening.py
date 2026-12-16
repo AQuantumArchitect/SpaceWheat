@@ -39,6 +39,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hat_keys import Hats, MenuKeys  # noqa: E402
+
 _RUNNER_ROOT = Path(__file__).resolve().parents[1] / "\U0001F39B️"  # 🍄/🎛️
 SEL_KEYS = ["g", "h", "j", "k", "l", ";"]
 ACT0 = ["core_loop", "contracts", "wayfinding", "superposition", "entanglement", "reap_season"]
@@ -48,14 +51,29 @@ ACT0 = ["core_loop", "contracts", "wayfinding", "superposition", "entanglement",
 READ_VERBS = {"story_flags", "story_offers", "active_quests", "resource_snapshot",
               "overlay_text", "biome_slots", "board_state", "instrument_state",
               "confirm_state", "ui_unlocks", "berry_state", "plot_glance",
-              "submenu_state", "quest_projection", "market_quote"}
+              "submenu_state", "quest_projection", "market_quote",
+              "hat_keys", "hat_table", "parity_state"}
 INPUT_VERBS = {"press_key"}
+
+
+# Every key the drive sends is counted in one of three classes, per act:
+#   menu  the quest board, market, deal rows, pages, the clock, escape
+#   farm  verbs and plot selection (the work on the plots)
+#   nav   hat changes and biome changes (moving the instrument, not working it)
+PRESS_CLASSES = ("menu", "farm", "nav")
+ACTS = ("setup", "act0", "act1", "act2")
 
 
 class HonestDrive:
     def __init__(self, rig, log=print):
         self.rig = rig
         self.n = 0
+        self.sent = 0          # every press_key sent, whatever its class
+        self.act = "setup"
+        self.counts = {a: {k: 0 for k in PRESS_CLASSES} for a in ACTS}
+        # Hats and verbs are pressed by name: the keys come from ToolConfig via the rig.
+        self.hats = Hats(self.t, press=self._hat_press)
+        self.menu = MenuKeys(lambda k, settle=6: self.press(k, settle=settle, kind="menu"))
         self.log = log
         self.report = {"reached": [], "stopped_at": None, "why": None, "notes": [],
                        "deliveries": 0}
@@ -64,10 +82,53 @@ class HonestDrive:
     def t(self, action, timeout=60, **kw):
         assert action in READ_VERBS | INPUT_VERBS, "honest drive refused verb %s" % action
         self.n += 1
+        if action == "press_key":
+            self.sent += 1
         return self.rig.run_turn(self.n, action, timeout_s=timeout, **kw)
 
-    def press(self, k, settle=8, shift=False):
-        return self.t("press_key", key=k, shift=shift, settle_frames=settle)
+    def press(self, k, settle=8, shift=False, ctrl=False, kind="menu"):
+        """The one place a key is sent. `kind` classifies it: menu, farm or nav."""
+        assert kind in PRESS_CLASSES, "unclassified press %r" % kind
+        self.counts[self.act][kind] += 1
+        return self.t("press_key", key=("ctrl+" + k) if ctrl else k, shift=shift, settle_frames=settle)
+
+    def _hat_press(self, key, settle=8, shift=False, ctrl=False, kind="farm"):
+        return self.press(key, settle=settle, shift=shift, ctrl=ctrl, kind=kind)
+
+    def press_report(self):
+        """Presses by act and class, with the totals; `total` equals every key sent."""
+        per_act = {a: dict(c, total=sum(c.values())) for a, c in self.counts.items()}
+        by_class = {k: sum(c[k] for c in self.counts.values()) for k in PRESS_CLASSES}
+        return {"by_act": per_act, "by_class": by_class,
+                "total": sum(by_class.values()), "sent": self.sent}
+
+    # ---- named presses (one place per kind of key) -------------------------
+    def go_biome(self, key, settle=6):
+        return self.press(key, settle=settle, kind="nav")
+
+    def select_plot(self, key, settle=4, mark=False):
+        return self.press(key, settle=settle, shift=mark, kind="farm")
+
+    def unmark_plots(self):
+        return self.press("'", settle=6, kind="farm")
+
+    def attend(self, settle=8):
+        # On a dark plot the Ace fast-forward key attends it. Stage 1b moves
+        # Attend to the Captain; this is the one place the drive names it.
+        return self.hats.verb("ace", "fast_forward", settle=settle, wear=False)
+
+    def strike(self, settle=10, mass=False):
+        return self.hats.verb("ace", "measure", settle=settle, wear=False, chord="shift" if mass else None)
+
+    def gather_bank(self, settle=8, mass=False):
+        return self.hats.verb("ace", "pop", settle=settle, wear=False, chord="shift" if mass else None)
+
+    def reap_season(self, settle=12):
+        return self.hats.verb("ace", "reap", settle=settle, wear=False)
+
+    def wear_ace(self, settle=4):
+        # The drive has always pressed the Ace key without asking; kept as it was.
+        return self.hats.wear("ace", settle=settle, force=True)
 
     def wait(self, seconds=1.0):
         # Real time passing — the game runs on while nobody touches it.
@@ -173,13 +234,13 @@ class HonestDrive:
         return self.choose_story_row("y", self.snippet(quest))
 
     def choose_story_row(self, tab, snippet):
-        self.press("x", settle=6)
-        self.press(tab, settle=6)
+        self.menu.open_arc()
+        self.menu.pick_tab(tab)
         row = self.row_key_for(snippet)
         if row is not None:
-            self.press(row.lower(), settle=6)
-            self.press("r", settle=12)
-        self.press("escape", settle=6)
+            self.menu.pick_row(row.lower())
+            self.menu.accept_row(12)
+        self.menu.close()
         return row is not None
 
     def deal_row(self, qid):
@@ -192,30 +253,30 @@ class HonestDrive:
 
     def claim_on_commitments(self, qid):
         # C opens on the Deals page, held deals lit among the offers.
-        self.press("c", settle=6)
+        self.menu.open_market(6)
         bs = self.t("board_state")
         if str(bs.get("deals_view", "")) == "history":
-            self.press("4", settle=6)
+            self.menu.leave_history()
         row = self.deal_row(qid)
         if row is None:
-            self.press("escape", settle=6)
+            self.menu.close()
             return False
         here = int(self.t("board_state").get("deal_page", 0))
         for _ in range(abs(int(row["page"]) - here)):
-            self.press("d" if int(row["page"]) > here else "a", settle=6)
-        self.press(SEL_KEYS[int(row["slot"])], settle=6)
-        self.press("r", settle=12)
-        self.press("escape", settle=6)
+            self.menu.page(int(row["page"]) > here)
+        self.menu.pick_row(SEL_KEYS[int(row["slot"])])
+        self.menu.accept_row(12)
+        self.menu.close()
         return True
 
     # ---- verbs -------------------------------------------------------------
     def strike_gather(self, biome_key, plot):
-        self.press(biome_key, settle=6)
-        self.press("8", settle=4)
-        self.press(plot, settle=4)
-        self.press("f", settle=8)
-        self.press("r", settle=10)
-        self.press("q", settle=8)
+        self.go_biome(biome_key)
+        self.wear_ace()
+        self.select_plot(plot)
+        self.attend()
+        self.strike()
+        self.gather_bank()
 
     def gather(self, resource, quantity, biome_names=("TheDemos", "Village"), rounds=24):
         for rnd in range(rounds):
@@ -268,7 +329,7 @@ class HonestDrive:
 
     def clear_marks(self):
         if self.t("instrument_state").get("checked_plots"):
-            self.press("'", settle=6)
+            self.unmark_plots()
 
     def field_plots(self, biome):
         return [p for p in self.t("plot_glance").get("plots", [])
@@ -282,14 +343,14 @@ class HonestDrive:
             if not plot.get("revealed"):
                 key = plot["key"]
                 if key != focused:
-                    self.press(key.lower(), settle=4)
+                    self.select_plot(key.lower())
                     focused = key
-                self.press("f", settle=8)
+                self.attend()
         return [p["key"] for p in self.field_plots(biome) if not p.get("revealed")]
 
     def wayfinding(self, forest_key):
-        self.press(forest_key, settle=10)
-        self.press("8", settle=4)
+        self.go_biome(forest_key, settle=10)
+        self.wear_ace()
         plots = self.field_plots("StarterForest")
         if len(plots) < 2:
             return "StarterForest has fewer than two selectable plots"
@@ -301,15 +362,16 @@ class HonestDrive:
         self.wait(30)
         self.clear_marks()
         for plot in plots:
-            self.press(plot["key"].lower(), settle=6, shift=True)
-        self.press("r", settle=10, shift=True)
-        self.press("q", settle=12, shift=True)
+            self.select_plot(plot["key"].lower(), settle=6, mark=True)
+        self.strike(settle=10, mass=True)
+        self.gather_bank(settle=12, mass=True)
         # Mass Strike restores the fog. Reveal the forest again for Charge.
         dark = self.attend_field("StarterForest")
         if dark:
             return f"StarterForest plots still dark after Mass Gather: {dark}"
 
     def act0(self):
+        self.act = "act0"
         dk, fk = self.biome_key("TheDemos"), self.biome_key("StarterForest")
 
         def core_loop(rnd):
@@ -318,9 +380,9 @@ class HonestDrive:
         def contracts(rnd):
             if rnd == 0:
                 # Attend to the Arc page before leaving for the lesson's Market.
-                self.press("x", settle=6)
-                self.press("y", settle=6)
-                self.press("escape", settle=6)
+                self.menu.open_arc()
+                self.menu.pick_tab("y")
+                self.menu.close()
                 return self.millwright_delivery(pays="🍞", biome="TheDemos")
 
         def wayfinding(rnd):
@@ -328,32 +390,32 @@ class HonestDrive:
                 return self.wayfinding(fk)
 
         def superposition(rnd):
-            self.press(fk, settle=8)
-            self.press("8", settle=4)
-            self.press(SEL_KEYS[rnd % len(SEL_KEYS)], settle=4)
-            self.press("f", settle=8)
-            self.press("0", settle=4)
-            self.press("e", settle=8)
+            self.go_biome(fk, settle=8)
+            self.wear_ace()
+            self.select_plot(SEL_KEYS[rnd % len(SEL_KEYS)])
+            self.attend()
+            self.hats.wear("druid", settle=4, force=True)
+            self.hats.verb("druid", "hadamard", settle=8, wear=False)
 
         def entanglement(_rnd):
-            self.press(fk, settle=8)
-            self.press("9", settle=4)
+            self.go_biome(fk, settle=8)
+            self.hats.wear("operator", settle=4, force=True)
             self.clear_marks()
-            self.press("g", settle=6, shift=True)
-            self.press("h", settle=6, shift=True)
-            self.press("r", settle=10)
-            self.press("q", settle=12)
+            self.select_plot("g", settle=6, mark=True)
+            self.select_plot("h", settle=6, mark=True)
+            self.hats.verb("operator", "build_gate", settle=10, wear=False)
+            self.hats.verb("operator", "remove_gates", settle=12, wear=False)
             self.wait(1.0)
 
         def reap_season(rnd):
             if rnd == 0:
-                self.press("8", settle=4)
+                self.wear_ace()
                 for biome, key in (("StarterForest", fk), ("TheDemos", dk)):
-                    self.press(key, settle=8)
+                    self.go_biome(key, settle=8)
                     dark = self.attend_field(biome)
                     if dark:
                         return f"{biome} plots still dark before the reap: {dark}"
-                self.press("ctrl+f", settle=12, shift=True)
+                self.reap_season(settle=12)
 
         for lesson, work in zip(ACT0, (core_loop, contracts, wayfinding,
                                        superposition, entanglement, reap_season)):
@@ -435,9 +497,9 @@ class HonestDrive:
         return q
 
     def open_deals(self, biome):
-        self.press(self.biome_key(biome), settle=10)
-        self.press("c", settle=8)
-        self.press("y", settle=8)  # the Deals tab
+        self.go_biome(self.biome_key(biome), settle=10)
+        self.menu.open_market(8)
+        self.menu.pick_tab("y", settle=8)  # the Deals tab
 
     def scan_deals(self, faction, pays):
         """One look at the board: (best, seen) where best = (short, key, {resource, quantity}, page)
@@ -448,7 +510,7 @@ class HonestDrive:
         for _ in range(8):
             if int(self.t("board_state").get("deal_page", 0)) == 0:
                 break
-            self.press("a", settle=6)
+            self.menu.page(False)
         for pg in range(8):
             if not self.screen_deals():
                 self.wait(0.6)  # the page paints a frame or two after it opens or turns
@@ -471,7 +533,7 @@ class HonestDrive:
             if best is not None and best[0] <= self.NEAR:
                 break
             before_pg = int(self.t("board_state").get("deal_page", 0))
-            self.press("d", settle=6)
+            self.menu.page(True)
             if int(self.t("board_state").get("deal_page", 0)) == before_pg:
                 break
         return best, seen
@@ -486,7 +548,7 @@ class HonestDrive:
         Returns True the moment some ask is within NEAR of its resource in the wallet."""
         if not getattr(self, "_fast_clock", False):
             for _ in range(3):
-                self.press("=", settle=4)   # stride 8: one swing is ~2 s of wall time
+                self.menu.clock_faster(4)   # stride 8: one swing is ~2 s of wall time
             self._fast_clock = True
         sim0 = getattr(self, "_sim_elapsed", 0.0)
         end = time.time() + seconds
@@ -498,7 +560,7 @@ class HonestDrive:
                 return True
             time.sleep(0.25)
         if getattr(self, "_sim_elapsed", 0.0) - sim0 < 0.5:
-            self.press("f", settle=6)   # time is paused ("F plays on"): resume it
+            self.press("f", settle=6, kind="menu")   # time is paused ("F plays on"): resume it
             self._acts["resume"] = self._acts.get("resume", 0) + 1
         return False
 
@@ -537,16 +599,16 @@ class HonestDrive:
             if redeals < self.REDEALS_PER_WAIT:
                 redeals += 1
                 self._acts["redeal"] = self._acts.get("redeal", 0) + 1
-                self.press("escape", settle=6)
+                self.menu.close()
                 self.open_deals(biome)
             else:
                 redeals = 0
                 self._acts["wait"] = self._acts.get("wait", 0) + 1
                 self.let_clock_run(faction)
-                self.press("escape", settle=6)
+                self.menu.close()
                 self.open_deals(biome)
         self.report["notes"].append("deals page at failure: " + " | ".join(s[:70] for s in self.lines() if s.startswith(("|", "[", "faction")) or "page" in s))
-        self.press("escape", settle=6)
+        self.menu.close()
         w = self.wallet()
         series = "; ".join("t=%s %s" % (t, ",".join(a) or "-") for t, a in self._series[-14:])
         why = "%sPRICE UNREACHABLE in %.0f sim-s (%d looks; actions %s; wall %.0f s): saw %s; series [%s]; wallet %s" % (
@@ -565,11 +627,11 @@ class HonestDrive:
         i, o, pg = pick
         cur = int(self.t("board_state").get("deal_page", 0))
         for _ in range(abs(pg - cur)):
-            self.press("d" if pg > cur else "a", settle=6)
+            self.menu.page(pg > cur)
         before = {int(a.get("id", -1)) for a in self.actives()}
-        self.press(SEL_KEYS[i], settle=6)
-        self.press("r", settle=10)  # accept
-        self.press("escape", settle=6)
+        self.menu.pick_row(SEL_KEYS[i])
+        self.menu.accept_row(10)  # accept
+        self.menu.close()
         new = [a for a in self.actives() if int(a.get("id", -1)) not in before]
         if not new:
             return "accepting the %s offer added no commitment" % faction
@@ -587,6 +649,7 @@ class HonestDrive:
         return None
 
     def act1(self, deliveries=4):
+        self.act = "act1"
         if not self.wait_flag("first_harvest"):
             return self.stop("first_harvest", "did not fire after the capstone reap")
         self.reached("first_harvest")
@@ -637,12 +700,11 @@ class HonestDrive:
                 if p.get("biome") == biome and p.get("axis") == axis
                 and p.get("key", "").lower() in SEL_KEYS]
 
-    def wear(self, hat, key):
+    def wear(self, hat):
         """Don a hat only if it is not already worn: a hat key pressed while
-        wearing that hat does not re-don it (the player reads the hat off the
-        chip row; confirm_state is that read)."""
-        if self.t("confirm_state").get("current_frame") != hat:
-            self.press(key, settle=6)
+        wearing that hat does not re-don it (the player reads the hat off the chip
+        row; confirm_state is that read). The key comes from ToolConfig."""
+        return self.hats.wear(hat, settle=6)
 
     def reveal_for_track(self, biome, i):
         """Icon hat F tracks only a plot you can see. A plot gone dark (a strike
@@ -651,10 +713,10 @@ class HonestDrive:
         row = next((p for p in self.field_plots(biome) if p["key"].lower() == SEL_KEYS[i]), None)
         if row is None or row.get("revealed"):
             return
-        self.wear("ace", "8")
-        self.press(SEL_KEYS[i], settle=4)
-        self.press("f", settle=8)
-        self.wear("icon", "5")
+        self.wear("ace")
+        self.select_plot(SEL_KEYS[i])
+        self.attend()
+        self.wear("icon")
 
     def berry_ritual(self, biome, target, rounds=40, axis=None):
         """Icon hat: F tracks a plot, the clock runs fast, R incorporates
@@ -662,10 +724,10 @@ class HonestDrive:
         With `axis`, the ritual works only the plot wearing that word (the
         beat names it: "[F] tracks the 🦅/🐇 plot"); any other berry would
         satisfy the count and miss the word."""
-        self.press(self.biome_key(biome), settle=10)
-        self.wear("icon", "5")
+        self.go_biome(self.biome_key(biome), settle=10)
+        self.wear("icon")
         for _ in range(5):
-            self.press("=", settle=4)  # clock to max
+            self.menu.clock_faster()  # clock to max
         only = None
         for rnd in range(rounds):
             bs = self.t("berry_state", biome=biome)
@@ -677,9 +739,9 @@ class HonestDrive:
                 if not only:
                     # A word is read off a plot you can see: attend the field
                     # first (Ace hat F), as the banner says, then read again.
-                    self.wear("ace", "8")
+                    self.wear("ace")
                     self.attend_field(biome)
-                    self.wear("icon", "5")
+                    self.wear("icon")
                     only = self.axis_keys(biome, axis)
                 if not only:
                     self.log("  no revealed plot wears %s yet" % axis)
@@ -690,12 +752,12 @@ class HonestDrive:
                 if axis is not None and i not in only:
                     continue
                 if q.get("ripe"):
-                    self.press(SEL_KEYS[i], settle=4)
-                    self.press("r", settle=8)
+                    self.select_plot(SEL_KEYS[i])
+                    self.hats.verb("icon", "inject_icon", settle=8, wear=False)
                 elif not q.get("tracked"):
                     self.reveal_for_track(biome, i)
-                    self.press(SEL_KEYS[i], settle=4)
-                    self.press("f", settle=4)
+                    self.select_plot(SEL_KEYS[i])
+                    self.hats.verb("icon", "toggle_berry_track", settle=4, wear=False)
             self.wait(3.0)
         return int(self.t("berry_state", biome=biome).get("consumed_count", 0)) >= target
 
@@ -736,14 +798,14 @@ class HonestDrive:
             if why:
                 return "could not buy 🌱×5 for the plant: " + why
         vk = self.biome_key("Village")
-        self.press(vk, settle=10)
-        self.wear("icon", "5")
+        self.go_biome(vk, settle=10)
+        self.wear("icon")
         empty = [p["key"] for p in self.t("plot_glance").get("plots", [])
                  if p.get("biome") == "Village" and p.get("empty")]
         if not empty:
             return "no empty Village plot to plant a word in"
-        self.press(empty[0].lower(), settle=6)
-        self.press("r", settle=10)   # Add Icon → word picker
+        self.select_plot(empty[0].lower(), settle=6)
+        self.hats.verb("icon", "inject_icon", settle=10, wear=False)   # Add Icon → word picker
         # A player reads the picker's words and their price (🌱×5 plus 13 of
         # the south emoji) and takes one the wallet covers. The word in the
         # E slot is whichever sorts second by affinity, so it is not fixed.
@@ -769,14 +831,14 @@ class HonestDrive:
                     picked_page = page
             if picked is not None:
                 break
-            self.press("f", settle=8)   # next page of words
+            self.menu.next_words()   # next page of words
         self.log("  plant: picker %s; wallet 🌱=%s; taking %s" % (seen, self.wallet().get("🌱", 0), picked))
         if picked is None:
             return "no word in the picker is affordable: %s" % "; ".join(seen)
         if picked != "E" or picked_page:
             self.report["notes"].append("plant: E slot not the pick, took p%d/%s (%s)" % (
                 picked_page, picked, seen))
-        self.press(picked.lower(), settle=12)
+        self.menu.pick_word(picked, settle=12)
         qp = self.t("quest_projection")
         self.log("  plant: gate_counters %s" % json.dumps(qp.get("gate_counters", {}), ensure_ascii=False))
         return None
@@ -794,13 +856,14 @@ class HonestDrive:
                 if why or float(self.wallet().get("📜", 0)) < 5:
                     return "could not buy 📜×5 to chart (%s; wallet %s)" % (
                         why or "trade kept, still short", json.dumps(self.wallet(), ensure_ascii=False))
-            self.press("7", settle=6)
-            self.press("r", settle=30)
+            self.wear("captain")
+            self.hats.verb("captain", "discover_biome", settle=30, wear=False)
         have = {s.get("biome") for s in self.t("biome_slots").get("slots", [])}
         missing = [b for b in wanted if b not in have]
         return ("still missing %s after %d draws" % (missing, tries)) if missing else None
 
     def act2_doors(self, through="act2"):
+        self.act = "act2"
         if self.take_beat("first_breath", lambda: None if self.berry_ritual("StarterForest", 1, axis="🦅🐇")
                           else "no berry ripened in StarterForest"):
             return self.report
@@ -874,6 +937,13 @@ class HonestDrive:
         return self.report
 
     def drive(self, through="act2"):
+        try:
+            return self._drive(through)
+        finally:
+            self.report["presses"] = self.press_report()
+            self.log("  presses: " + json.dumps(self.report["presses"], ensure_ascii=False))
+
+    def _drive(self, through="act2"):
         why = self.act0()
         if why:
             stage = next((s for s in ACT0 if "act0:" + s not in self.report["reached"]), "act0")

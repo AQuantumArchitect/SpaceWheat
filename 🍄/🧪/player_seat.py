@@ -26,6 +26,9 @@ Usage:
   player_seat.py start <seat>            boot a fresh game (headed, welcome ON)
   player_seat.py look <seat>             everything the player can currently read
   player_seat.py press <seat> <key> [--shift] [--ctrl]
+  player_seat.py hat <seat> <hat> [verb] [--chord shift|ctrl+shift]
+                                         wear a hat, and press a verb on it, by NAME
+                                         (the keys come from ToolConfig via the rig)
   player_seat.py tap <seat> <gx> <gy>    tap the bubble/plot at grid pos
   player_seat.py wait <seat> <seconds>   real time passes (no skip)
   player_seat.py forecast <seat> [secs]  what will the Witness believe in N s
@@ -48,6 +51,7 @@ from pathlib import Path
 
 RUNNER = Path(__file__).resolve().parent.parent / "\U0001F39B️"
 sys.path.insert(0, str(RUNNER))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rig_client import RigClient  # noqa: E402
 
 SEAT_ROOT = Path("/tmp/sw_player_seats")
@@ -256,6 +260,36 @@ def cmd_press(seat: str, key: str, shift: bool, ctrl: bool = False) -> dict:
     return out
 
 
+def cmd_hat(seat: str, hat: str, verb: str = "", chord: str = "") -> dict:
+    """Wear `hat` (and press `verb`) by name: the keys are ToolConfig's, read
+    through the rig's hat_keys / hat_table, so no key is spelled here. The
+    presses are the same keys a player presses, so parity holds."""
+    from hat_keys import Hats
+    st = _load_state(seat)
+    c = _client(seat)
+
+    def run(action, **kw):
+        return _turn(seat, st, c, action, **kw)
+
+    def press(key, settle=10, shift=False, ctrl=False, kind="farm"):
+        kw = {"key": key, "settle_frames": settle}
+        if shift:
+            kw["shift"] = True
+        if ctrl:
+            kw["ctrl"] = True
+        return run("press_key", **kw)
+
+    hats = Hats(run, press=press)
+    try:
+        if verb:
+            hats.verb(hat, verb, settle=10, chord=chord or None)
+        else:
+            hats.wear(hat, settle=10)
+    except KeyError as exc:
+        return {"ok": False, "error": "unknown_hat_or_verb", "detail": str(exc)[:200]}
+    return {"ok": True, "hat": hat, "verb": verb, "chord": chord}
+
+
 def cmd_tap(seat: str, _gx: int, _gy: int) -> dict:
     return {"ok": False, "error": "headless_no_tap",
             "hint": "this run is headless — keyboard only (mouse parity is a headed lane)"}
@@ -356,6 +390,9 @@ def main() -> int:
             out = cmd_look(seat, graph="--no-graph" not in args)
         elif cmd == "press":
             out = cmd_press(seat, args[2], "--shift" in args, "--ctrl" in args)
+        elif cmd == "hat":
+            out = cmd_hat(seat, args[2], args[3] if len(args) > 3 and not args[3].startswith("--") else "",
+                          args[args.index("--chord") + 1] if "--chord" in args else "")
         elif cmd == "tap":
             out = cmd_tap(seat, int(args[2]), int(args[3]))
         elif cmd == "wait":
@@ -370,7 +407,7 @@ def main() -> int:
             out = cmd_stop(seat)
         else:
             out = {"ok": False, "error": "unknown_command",
-                   "allowed": ["start", "look", "press", "tap", "wait",
+                   "allowed": ["start", "look", "press", "hat", "tap", "wait",
                                "screenshot", "bank", "forecast", "stop"]}
     except Exception as exc:  # honest failure beats a hung agent
         out = {"ok": False, "error": "seat_exception", "detail": str(exc)[:300]}

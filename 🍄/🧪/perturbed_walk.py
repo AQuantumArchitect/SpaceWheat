@@ -37,48 +37,60 @@ from banner_follow import Follower, RUNNER, parse_keys, check_surface  # noqa: E
 
 sys.path.insert(0, str(RUNNER))
 from rig_client import RigClient  # noqa: E402
+from hat_keys import Hats  # noqa: E402
 
 PLOTS = list("ghjkl;")
-HATS = list("45678890")  # spark icon merchant captain ace operator druid (digits as the keymap has them)
+# Menu keys by action (not hats): one place to change when the menu moves.
+MENU = {"arc": "x", "market": "c", "accept": "r", "row": "g", "history": "u", "deals_tab": "y",
+        "tabs": "tyuio", "boards": "tyu", "clock_faster": "=", "clock_slower": "-",
+        "clear_marks": "'", "close": "escape", "abandon": "q", "confirm": "f"}
 
 # Each deviation is a name and a list of (key, shift) presses.
-def deviations(rng: random.Random) -> list[tuple[str, list[tuple[str, bool]]]]:
+def deviations(rng: random.Random, hats: Hats) -> list[tuple[str, list[tuple[str, bool]]]]:
+    """Hat keys, verb keys and mode keys are read from ToolConfig through the rig
+    (`hats`); menu keys come from MENU."""
     p = lambda: rng.choice(PLOTS)
-    h = lambda: rng.choice(list("456789") + ["0"])
+    hk = lambda hat: hats.hat_key(hat)
+    vk = lambda hat, verb, chord=None: hats.press_for(hat, verb, chord)
+    all_hats = [x["hat"] for x in hats.table()]
+    h = lambda: hk(rng.choice(all_hats))
+    row = hats.verb_row_keys()
+    pause = hats.key_for_label("ace", "Pause").lower()
+    druid_verbs = ["rotate_down", "hadamard", "rotate_up"]
     return [
-        ("attend_a_plot", [("8", False), (p(), False), ("f", False)]),
-        ("strike_a_plot", [("8", False), (p(), False), ("r", False)]),
-        ("gather_a_plot", [("8", False), (p(), False), ("q", False)]),
-        ("mass_attend", [("8", False), ("f", True)]),
-        ("pause_time", [("8", False), ("e", False)]),
-        ("faster_clock", [("=", False)]),
-        ("slower_clock", [("-", False)]),
-        ("track_early", [("5", False), (p(), False), ("f", False)]),
-        ("incorporate_try", [("5", False), (p(), False), ("r", False)]),
-        ("druid_poke", [("0", False), (p(), False), (rng.choice(["e", "q", "r"]), False)]),
+        ("attend_a_plot", [(hk("ace"), False), (p(), False), vk("ace", "fast_forward")]),
+        ("strike_a_plot", [(hk("ace"), False), (p(), False), vk("ace", "measure")]),
+        ("gather_a_plot", [(hk("ace"), False), (p(), False), vk("ace", "pop")]),
+        ("mass_attend", [(hk("ace"), False), vk("ace", "attend", "shift")]),
+        ("pause_time", [(hk("ace"), False), (pause, False)]),
+        ("faster_clock", [(MENU["clock_faster"], False)]),
+        ("slower_clock", [(MENU["clock_slower"], False)]),
+        ("track_early", [(hk("icon"), False), (p(), False), vk("icon", "toggle_berry_track")]),
+        ("incorporate_try", [(hk("icon"), False), (p(), False), vk("icon", "inject_icon")]),
+        ("druid_poke", [(hk("druid"), False), (p(), False), vk("druid", rng.choice(druid_verbs))]),
         ("wear_a_hat", [(h(), False)]),
         ("select_a_plot", [(p(), False)]),
         ("mark_two_plots", [(p(), True), (p(), True)]),
-        ("clear_marks", [("'", False)]),
-        ("open_x_menu", [("x", False), (rng.choice(list("tyuio")), False)]),
-        ("open_board", [("c", False), (rng.choice(list("tyu")), False)]),
-        ("board_accept_first", [("c", False), ("y", False), ("g", False), ("r", False)]),
-        ("board_abandon_first", [("c", False), ("u", False), ("g", False), ("q", False), ("f", False)]),
-        ("arc_accept_first", [("x", False), ("y", False), ("g", False), ("r", False)]),
-        ("reap_season", [("8", False), ("ctrl+f", True)]),
-        ("travel_a_biome", [(rng.choice(list("tyu")), False)]),
-        ("random_keys", [(rng.choice(list("qerf") + PLOTS + list("456789")), False) for _ in range(3)]),
-        ("escape", [("escape", False)]),
+        ("clear_marks", [(MENU["clear_marks"], False)]),
+        ("open_x_menu", [(MENU["arc"], False), (rng.choice(list(MENU["tabs"])), False)]),
+        ("open_board", [(MENU["market"], False), (rng.choice(list(MENU["boards"])), False)]),
+        ("board_accept_first", [(MENU["market"], False), (MENU["deals_tab"], False), (MENU["row"], False), (MENU["accept"], False)]),
+        ("board_abandon_first", [(MENU["market"], False), (MENU["history"], False), (MENU["row"], False), (MENU["abandon"], False), (MENU["confirm"], False)]),
+        ("arc_accept_first", [(MENU["arc"], False), (MENU["deals_tab"], False), (MENU["row"], False), (MENU["accept"], False)]),
+        ("reap_season", [(hk("ace"), False), vk("ace", "reap")]),
+        ("travel_a_biome", [(rng.choice(list(MENU["boards"])), False)]),
+        ("random_keys", [(rng.choice(row + PLOTS + [hk(x) for x in all_hats if x != "druid"]), False) for _ in range(3)]),
+        ("escape", [(MENU["close"], False)]),
         # Anything a hat can do, sometimes with the confirm chord: Cull Biome,
         # Trim Icon, Break, Add Biome, Import/Export, gauge verbs.
-        ("hat_verb_roulette", [(h(), False), (p(), False), (rng.choice(list("qerf")), False)]
-                              + ([("f", False)] if rng.random() < 0.5 else [])),
-        ("hat_verb_roulette", [(h(), False), (p(), False), (rng.choice(list("qerf")), False),
-                               (rng.choice(list("qer")), False)]),
-        ("mode_switch", [(h(), False), (rng.choice(list("123")), False)]),
-        ("arc_dismiss_first", [("x", False), ("y", False), ("g", False), ("q", False)]),
-        ("arc_dismiss_row", [("x", False), ("y", False), (p(), False), ("q", False), ("f", False)]),
-        ("charge_claim_row", [("x", False), ("u", False), (p(), False), ("r", False)]),
+        ("hat_verb_roulette", [(h(), False), (p(), False), (rng.choice(row), False)]
+                              + ([(MENU["confirm"], False)] if rng.random() < 0.5 else [])),
+        ("hat_verb_roulette", [(h(), False), (p(), False), (rng.choice(row), False),
+                               (rng.choice(row), False)]),
+        ("mode_switch", [(h(), False), (rng.choice(hats.mode_keys()), False)]),
+        ("arc_dismiss_first", [(MENU["arc"], False), (MENU["deals_tab"], False), (MENU["row"], False), (MENU["abandon"], False)]),
+        ("arc_dismiss_row", [(MENU["arc"], False), (MENU["deals_tab"], False), (p(), False), (MENU["abandon"], False), (MENU["confirm"], False)]),
+        ("charge_claim_row", [(MENU["arc"], False), (MENU["history"], False), (p(), False), (MENU["accept"], False)]),
     ]
 
 
@@ -131,6 +143,7 @@ def reads_wrong_check(f: Follower, line: str, ks: list, rep: dict) -> int:
 def walk(rig, seed: int, minutes: float, rate: float, until: str, start: str, save_dir: str = "") -> dict:
     rng = random.Random(seed)
     f = Follower(rig)
+    hats = Hats(f.t)
     rep = {"seed": seed, "rate": rate, "fired": [], "presses": 0, "deviations": [], "stopped": None,
            "why": None, "n_dev": 0}
     if start != "fresh":
@@ -212,7 +225,7 @@ def walk(rig, seed: int, minutes: float, rate: float, until: str, start: str, sa
             break
         # a deviation, sometimes, before obeying the banner
         if rng.random() < rate:
-            name, keys = rng.choice(deviations(rng))
+            name, keys = rng.choice(deviations(rng, hats))
             rep["deviations"].append({"press": rep["presses"], "t": round(time.time() - t0),
                                       "name": name, "keys": " ".join(("shift+" if s else "") + k for k, s in keys),
                                       "banner": line[:90]})

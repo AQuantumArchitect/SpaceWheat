@@ -17,7 +17,7 @@ The payout is the surprisal of the outcome you collapsed to:
 `kT` is the biome's market temperature.
 
 The vocabulary tier (`ProbeActions.vocabulary_tier`) scales the payout in every
-biome. A known word pays **×6**. A plot that only shares an emoji pays **×2**.
+biome. A known word pays **×4**. A plot that only shares an emoji pays **×2**.
 Other plots pay **×1**. Your payout vocabulary includes your home biome's words
 and the words you've taken through [incorporation](incorporation.md).
 

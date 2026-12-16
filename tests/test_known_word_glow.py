@@ -74,9 +74,9 @@ def test_the_glow_is_derived_from_the_vocabulary_in_every_loaded_biome(phases):
     assert led["lit"]["Village"] and led["lit"]["StarterForest"]
 
 
-def test_the_tiers_pay_exactly_1_2_and_6(phases):
+def test_the_tiers_pay_exactly_1_2_and_4(phases):
     led = phases["ledger"]
-    want = {"none": 1.0, "emoji": 2.0, "icon": 6.0}
+    want = {"none": 1.0, "emoji": 2.0, "icon": 4.0}
     seen = set()
     for biome, ts in led["tiers"].items():
         lit = set(led["lit"][biome])
@@ -84,7 +84,7 @@ def test_the_tiers_pay_exactly_1_2_and_6(phases):
             seen.add(t)
             assert led["mult"][biome][q] == want[t], (biome, q, t, led["mult"][biome][q])
             assert (q in lit) == (t == "icon"), (biome, q, t)
-    assert {"emoji", "icon"} <= seen, seen   # the world has a ×2 and a ×6 plot
+    assert {"emoji", "icon"} <= seen, seen   # the world has a ×2 and a ×4 plot
 
 
 def test_the_3d_field_draws_a_halo_on_every_known_plot(phases):
@@ -104,13 +104,13 @@ def test_a_strike_on_a_glowing_plot_shows_the_bonus_it_paid(phases):
     s = phases["strike"]
     known = [r for r in s["strikes"] if r["register_id"] == s["known_reg"]]
     stranger = [r for r in s["strikes"] if r["register_id"] != s["known_reg"]]
-    assert known and known[0]["known"] and known[0]["known_multiplier"] == 6.0, s
+    assert known and known[0]["known"] and known[0]["known_multiplier"] == 4.0, s
     assert stranger and not stranger[0]["known"], s
     assert stranger[0]["known_multiplier"] in (1.0, 2.0), s   # ×2 when it shares an emoji
     assert s["has_layer"], s
-    want = "+%d  ×6 known word" % known[0]["amount"]
+    want = "+%d  ×4 known word" % known[0]["amount"]
     assert want in s["layer_text"], (want, s)
-    assert s["sample_text"] == "+12  ×6 known word", s
+    assert s["sample_text"] == "+12  ×4 known word", s
     assert s["sample_emoji_text"] == "+12  ×2 shared emoji", s
 
 
@@ -139,8 +139,8 @@ def test_the_glow_is_taught_on_the_beat_after_the_millwright_vocabulary():
     assert fb["requires"] == ["village_stirs"]
     for text in (fb["beat"], fb["offer"]["body"]):  # body + hint are the E-inspect text
         assert "glow" in text, text
-    assert "×6" in fb["beat"] and "×2" in fb["beat"]
-    assert "×6" in fb["offer"]["body"] and "×2" in fb["offer"]["body"]
+    assert "×4" in fb["beat"] and "×2" in fb["beat"]
+    assert "×4" in fb["offer"]["body"] and "×2" in fb["offer"]["body"]
     assert "glows" in fb["done"]
 
 
@@ -167,7 +167,7 @@ def test_one_check_feeds_the_glow_the_payout_and_the_strike_ledger():
 
 def test_the_tier_rule_is_one_function_with_exact_numbers():
     probe = read_source("Core/Actions/ProbeActions.gd")
-    assert "const MULT_EMOJI := 2.0" in probe and "const MULT_ICON_ON_TOP := 3.0" in probe
+    assert "const MULT_EMOJI := 2.0" in probe and "const MULT_ICON_ON_TOP := 2.0" in probe
     tier = probe.split("static func vocabulary_tier(")[1].split("\nstatic func ")[0]
     assert "MULT_EMOJI * MULT_ICON_ON_TOP" in tier and "bloch" not in tier
     vocab = probe.split("static func vocabulary_words(")[1].split("\nstatic func ")[0]

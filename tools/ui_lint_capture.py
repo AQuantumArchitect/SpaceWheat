@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "\U0001F344" / "\U0001F39B️"))
 sys.path.insert(0, str(ROOT / "\U0001F344" / "\U0001F9EA"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 _driver = TurnDriver(start=0)
 
@@ -30,6 +31,7 @@ def main(out: Path) -> int:
                                        "RIG_RENDERING_DRIVER": "opengl3"})
     go = _driver.make_go(c, timeout_s=120)
     press = _driver.make_press(c, settle_frames=5, timeout_s=30)
+    hats = hats_from(go, press)
     states = []
 
     def snap(name, profile="desktop"):
@@ -47,16 +49,16 @@ def main(out: Path) -> int:
         c.wait_for_ready(proc, timeout_s=300)
         snap("title")
         go("start_from_title", keys=["F"], settle_frames=10)
-        press("5", 8)  # dismiss anything modal, selects Icon hat
+        hats.wear("icon", settle=8, force=True)  # dismiss anything modal, selects Icon hat
         press("ESCAPE", 4)
         go("presentation", toasts=False, banner=False)
-        press("4", 5)
+        hats.wear("spark", settle=5, force=True)
         snap("empty_farm")
-        press("5", 5)
+        hats.wear("icon", settle=5, force=True)
         snap("hat_icon")
-        for key, name in [("6", "hat_merchant"), ("7", "hat_captain"), ("8", "hat_ace"),
-                          ("9", "hat_operator"), ("0", "hat_druid")]:
-            press(key, 4)
+        for hat, name in [("merchant", "hat_merchant"), ("captain", "hat_captain"), ("ace", "hat_ace"),
+                          ("operator", "hat_operator"), ("druid", "hat_druid")]:
+            hats.wear(hat, settle=4, force=True)
             snap(name)
         for key, name in [("Z", "surf_z"), ("X", "surf_x"), ("C", "surf_c"), ("V", "surf_v"),
                           ("B", "surf_b"), ("N", "surf_n"), ("M", "surf_m")]:

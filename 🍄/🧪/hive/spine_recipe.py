@@ -22,19 +22,15 @@ TOOLCONFIG = ROOT / "Core" / "GameState" / "ToolConfig.gd"
 BOOT_BIOMES = ("TheDemos", "Village", "StarterForest")
 UNSIGNED_KEYS = ("X", "Y", "R", "G")
 MARKET_KEYS = ("C", "Y", "U", "R", "G")
-ACE_KEYS = ("8", "Q", "R", "F")
 PLOT_KEYS = ("G", "H", "J", "K", "L", ";")
-DISCOVER_KEYS = ("7", "R")
 # Dump fails gold_off_spine only on this band until mill consumes the compiler.
 STRICT_IDS = frozenset({
     "arc_handover", "village_stirs", "new_voices", "woodlot_door",
     "woodlot_wakes", "lumber_flows", "spring_door", "mill_wakes",
     "timber_rhythm",
 })
-HAT_FRAME_TO_KEY = {
-    "spark": "4", "icon": "5", "merchant": "6", "captain": "7",
-    "ace": "8", "operator": "9", "druid": "0",
-}
+
+
 
 
 def _load_json(path: Path):
@@ -52,7 +48,7 @@ def load_tutorial() -> list[dict]:
 
 
 def _block(src: str, const_name: str) -> str:
-    m = re.search(r"const %s\s*:?=\s*\{" % const_name, src)
+    m = re.search(r"const %s\s*(?::\s*\w+\s*)?:?=\s*\{" % const_name, src)
     if not m:
         return ""
     i = m.end() - 1
@@ -65,6 +61,53 @@ def _block(src: str, const_name: str) -> str:
             if depth == 0:
                 return src[i : j + 1]
     return ""
+
+
+def load_hat_keys() -> dict[str, str]:
+    """frame id -> hat key, read from ToolConfig.gd (the one table)."""
+    src = TOOLCONFIG.read_text(encoding="utf-8")
+    names = dict(re.findall(r'const (FRAME_[A-Z]+)\s*:=\s*"([a-z]+)"', src))
+    body = _block(src, "HAT_KEY_TO_FRAME")
+    return {names[f]: k for k, f in re.findall(r'"(\d)"\s*:\s*(FRAME_[A-Z]+)', body)}
+
+
+def load_verb_keys() -> dict[tuple[str, str, str], str]:
+    """(frame id, verb id, chord) -> Q/E/R/F key, from ToolConfig.gd's
+    ARCHETYPE_FRAMES: the first mode that offers the verb wins. chord is "",
+    "shift" or "ctrl+shift"."""
+    src = TOOLCONFIG.read_text(encoding="utf-8")
+    names = dict(re.findall(r'const (FRAME_[A-Z]+)\s*:=\s*"([a-z]+)"', src))
+    body = _block(src, "ARCHETYPE_FRAMES")
+    out: dict[tuple[str, str, str], str] = {}
+    frames = list(re.finditer(r'^\t(FRAME_[A-Z]+): \{', body, re.M))
+    for i, fm in enumerate(frames):
+        seg = body[fm.end(): frames[i + 1].start() if i + 1 < len(frames) else len(body)]
+        keys = list(re.finditer(r'"([QERF])": \{', seg))
+        for j, km in enumerate(keys):
+            kseg = seg[km.end(): keys[j + 1].start() if j + 1 < len(keys) else len(seg)]
+            for slot, chord in (("action", ""), ("shift_action", "shift"), ("ctrl_shift_action", "ctrl+shift")):
+                am = re.search(r'"%s":\s*"([a-z_]+)"' % slot, kseg)
+                if am:
+                    out.setdefault((names[fm.group(1)], am.group(1), chord), km.group(1))
+    return out
+
+
+HAT_FRAME_TO_KEY = load_hat_keys()
+VERB_KEYS = load_verb_keys()
+
+
+def verb_key(frame: str, verb: str, chord: str = "") -> str:
+    """The Q/E/R/F key that presses `verb` on `frame` (ToolConfig.verb_key)."""
+    return VERB_KEYS.get((frame, verb, chord), "")
+
+
+def hat_key(frame: str) -> str:
+    return HAT_FRAME_TO_KEY.get(frame, "")
+
+
+ACE_KEYS = (hat_key("ace"), verb_key("ace", "pop"), verb_key("ace", "measure"),
+            verb_key("ace", "fast_forward"))
+DISCOVER_KEYS = (hat_key("captain"), verb_key("captain", "discover_biome"))
 
 
 def load_targets() -> dict[str, dict]:
@@ -209,17 +252,17 @@ def pred_keys(pred: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
         g = str(pred.get("gate") or "").lower()
         rec = str(pred.get("receipt") or "")
         if g in ("attend", "batch_attend"):
-            keys.append("F")
+            keys.append(verb_key("ace", "fast_forward"))
         if g in ("measure", "bell_collapse") or rec == "superpose_warmth":
-            keys.extend(("R", "Q"))
+            keys.extend((verb_key("ace", "measure"), verb_key("ace", "pop")))
         if g == "pop":
-            keys.append("Q")
+            keys.append(verb_key("ace", "pop"))
         if g == "hadamard":
-            keys.append("E")
+            keys.append(verb_key("druid", "hadamard"))
         if g in ("attend", "measure", "pop", "reap", "batch_attend", "bell_collapse"):
             keys.extend(ACE_KEYS)
     if t in ("atom_in_biome", "atom_count_gte"):
-        keys.extend(("5", "R"))
+        keys.extend((hat_key("icon"), verb_key("icon", "inject_icon")))
     # UIProgression._is_board_ask routes gear objectives to Market.
     gear_market = (
         (t == "biome_attractor_emoji_gte" and pred.get("emoji") == "⚙")
@@ -228,7 +271,8 @@ def pred_keys(pred: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
     if t in ("standing_gte", "contracts_kept_gte") or gear_market:
         keys.extend(MARKET_KEYS)
     if t in ("berry_consumed_count_gte", "berry_total_phase_gte", "icon_incorporated"):
-        keys.extend(("5", "F", "R"))
+        keys.extend((hat_key("icon"), verb_key("icon", "toggle_berry_track"),
+                     verb_key("icon", "inject_icon")))
     if t in ("active_biome_is", "biome_explored", "biome_state_gte", "biome_attractor_emoji_gte", "biome_evolving"):
         keys.extend(ACE_KEYS)
     return _uniq(keys)

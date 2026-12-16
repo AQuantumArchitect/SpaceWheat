@@ -2166,6 +2166,110 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			result["viz"] = uu_viz
 			result["tutorial_step"] = int(uu_prog.current_tutorial_step())
 
+		"hat_keys":
+			# Read-only: the keys that wear a hat and press a verb, straight from
+			# ToolConfig (the one table the game reads). {hat, verb} where verb is
+			# the action id ("measure", "pop", ...). Reports hat_key, verb_key, mode
+			# (name, index, the 1/2/3 key that selects it) and chord ("" | "shift" |
+			# "ctrl+shift"), plus every press that reaches the verb in "presses".
+			var hk_hat := str(cmd.get("hat", ""))
+			var hk_verb := str(cmd.get("verb", ""))
+			var hk_hat_key := ""
+			for hk_k in ToolConfig.HAT_KEY_TO_FRAME:
+				if str(ToolConfig.HAT_KEY_TO_FRAME[hk_k]) == hk_hat:
+					hk_hat_key = str(hk_k)
+			if hk_hat_key == "" or not ToolConfig.ARCHETYPE_FRAMES.has(hk_hat):
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "unknown_hat", "hat": hk_hat}
+			else:
+				result["hat"] = hk_hat
+				result["hat_key"] = hk_hat_key
+				var hk_def: Dictionary = ToolConfig.get_frame(hk_hat)
+				var hk_modes: Array = hk_def.get("modes", [])
+				var hk_presses: Array = []
+				for hk_mi in range(hk_modes.size()):
+					var hk_acts: Dictionary = hk_def.get("actions", {}).get(str(hk_modes[hk_mi]), {})
+					for hk_key in ["Q", "E", "R", "F"]:
+						var hk_a: Dictionary = hk_acts.get(hk_key, {})
+						for hk_slot in [["action", ""], ["shift_action", "shift"], ["ctrl_shift_action", "ctrl+shift"]]:
+							if str(hk_a.get(hk_slot[0], "")) == hk_verb and hk_verb != "":
+								hk_presses.append({"mode": str(hk_modes[hk_mi]), "mode_index": hk_mi,
+									"mode_key": str(hk_mi + 1), "key": hk_key, "chord": hk_slot[1]})
+				if hk_verb == "" or hk_presses.is_empty():
+					result = {"ok": false, "turn": turn_id, "action": action, "error": "unknown_verb",
+						"hat": hk_hat, "verb": hk_verb}
+				else:
+					# Prefer a plain press, then shift, then ctrl+shift.
+					var hk_rank := {"": 0, "shift": 1, "ctrl+shift": 2}
+					hk_presses.sort_custom(func(a, b): return int(hk_rank[a["chord"]]) < int(hk_rank[b["chord"]]))
+					var hk_first: Dictionary = hk_presses[0]
+					result["verb"] = hk_verb
+					result["verb_key"] = hk_first["key"]
+					result["mode"] = hk_first["mode"]
+					result["mode_index"] = hk_first["mode_index"]
+					result["mode_key"] = hk_first["mode_key"]
+					result["chord"] = hk_first["chord"]
+					result["presses"] = hk_presses
+
+		"terminal_state":
+			# Read-only: what each plot's terminal holds, straight from Terminal.gd
+			# (bound, lit, is_measured, the banked strikes, the measured_* snapshot).
+			# The save fixtures (tests/fixtures) are asserted through this read.
+			var ts_gsm = get_root().get_node_or_null("GameStateManager")
+			var ts_farm = ts_gsm.get_active_farm() if (ts_gsm and ts_gsm.has_method("get_active_farm")) else _farm
+			var ts_grid = ts_farm.grid if ts_farm else null
+			if ts_grid == null:
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_grid"}
+			else:
+				var ts_rows: Array = []
+				var ts_pos: Array = ts_grid.get_plot_biome_assignments().keys()
+				ts_pos.sort()
+				for ts_p in ts_pos:
+					var ts_plot = ts_grid.get_plot(ts_p)
+					var ts_t = ts_plot.terminal if ts_plot else null
+					if ts_t == null:
+						continue
+					ts_rows.append({
+						"pos": [int(ts_p.x), int(ts_p.y)],
+						"biome": str(ts_grid.get_plot_biome_assignments()[ts_p]),
+						"bound": bool(ts_t.is_bound),
+						"lit": bool(ts_t.lit),
+						"is_measured": bool(ts_t.is_measured),
+						"measured_outcome": str(ts_t.measured_outcome),
+						"measured_probability": float(ts_t.measured_probability),
+						"strikes": ts_t.strikes.duplicate(true),
+						"north_emoji": str(ts_t.north_emoji),
+						"south_emoji": str(ts_t.south_emoji),
+					})
+				result["terminals"] = ts_rows
+
+		"hat_table":
+			# Read-only: every hat with its key, its modes and the verbs each mode
+			# offers (id, key, label, chord ids), from ToolConfig.
+			var ht_hats: Array = []
+			for ht_id in ToolConfig.FRAME_IDS:
+				var ht_key := ""
+				for ht_k in ToolConfig.HAT_KEY_TO_FRAME:
+					if str(ToolConfig.HAT_KEY_TO_FRAME[ht_k]) == str(ht_id):
+						ht_key = str(ht_k)
+				var ht_def: Dictionary = ToolConfig.get_frame(str(ht_id))
+				var ht_modes_out: Array = []
+				var ht_modes: Array = ht_def.get("modes", [])
+				for ht_mi in range(ht_modes.size()):
+					var ht_acts: Dictionary = ht_def.get("actions", {}).get(str(ht_modes[ht_mi]), {})
+					var ht_verbs: Array = []
+					for ht_vk in ["Q", "E", "R", "F"]:
+						if not ht_acts.has(ht_vk):
+							continue
+						var ht_a: Dictionary = ht_acts[ht_vk]
+						ht_verbs.append({"key": ht_vk, "verb": str(ht_a.get("action", "")),
+							"label": str(ht_a.get("label", "")),
+							"shift_verb": str(ht_a.get("shift_action", "")),
+							"ctrl_shift_verb": str(ht_a.get("ctrl_shift_action", ""))})
+					ht_modes_out.append({"mode": str(ht_modes[ht_mi]), "mode_index": ht_mi,
+						"mode_key": str(ht_mi + 1), "verbs": ht_verbs})
+				ht_hats.append({"hat": str(ht_id), "hat_key": ht_key, "modes": ht_modes_out})
+			result["hats"] = ht_hats
+
 		"berry_track":
 			# Start Berry-phase tracking on qubit(s) of a biome (test harness for the
 			# incorporation loop, bypassing the Icon-hat keypress ritual).

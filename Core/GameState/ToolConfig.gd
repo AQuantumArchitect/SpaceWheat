@@ -625,6 +625,33 @@ static func get_action(frame: String, key: String) -> Dictionary:
 	return mode_actions.get(key, {})
 
 
+## The top-row key that wears `frame_name` ("" if no hat key does).
+static func hat_key(frame_name: String) -> String:
+	for k in HAT_KEY_TO_FRAME:
+		if HAT_KEY_TO_FRAME[k] == frame_name:
+			return str(k)
+	return ""
+
+
+## The Q/E/R/F key that presses verb `action` on `frame_name`, in the first mode
+## that offers it. `chord` "" reads the plain slot, "shift" the shift_action,
+## "ctrl+shift" the ctrl_shift_action. "" if the hat has no such verb. The table
+## above is the only place a verb's key is written; callers ask here.
+static func verb_key(frame_name: String, action: String, chord: String = "") -> String:
+	var slot := "action"
+	if chord == "shift":
+		slot = "shift_action"
+	elif chord == "ctrl+shift":
+		slot = "ctrl_shift_action"
+	var def := get_frame(frame_name)
+	for mode_name in def.get("modes", []):
+		var acts: Dictionary = def.get("actions", {}).get(str(mode_name), {})
+		for key in ["Q", "E", "R", "F"]:
+			if str(acts.get(key, {}).get(slot, "")) == action and action != "":
+				return key
+	return ""
+
+
 static func get_action_label(frame: String, key: String) -> String:
 	return get_action(frame, key).get("label", "")
 

@@ -33,6 +33,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
+from hat_keys import MenuKeys, hats_from  # noqa: E402
 
 os.environ.setdefault("RIG_DISABLE_LOOKAHEAD", "0")
 PLOT = ["G", "H", "J", "K", "L", "SEMICOLON"]
@@ -88,9 +89,19 @@ def main():
         parts = [f"{ps['score']:.2f}" for ps in fp.get("predicates", [])]
         return f"{fid} fired={fp.get('fired')} comb={fp.get('combined', 0):.2f} [{','.join(parts)}]"
 
+    hats = hats_from(go, press)
+    menu = MenuKeys(lambda k, settle=6: press(k, settle))
+
     def ensure_hat(h):
-        other = "7" if h != "7" else "8"
-        press(other, 2); press(h, 2)
+        """Don hat `h` (a hat NAME: the key comes from ToolConfig via the rig). Pressing
+        a different hat first makes this work whether or not `h` is already worn."""
+        other = "captain" if h != "captain" else "ace"
+        hats.wear(other, settle=2, force=True)
+        hats.wear(h, settle=2, force=True)
+
+    def hv(hat, verb, settle=3):
+        """Press `verb` on the worn hat: the key comes from ToolConfig via the rig."""
+        hats.verb(hat, verb, settle=settle, wear=False)
 
     def biome_key(name):
         # Use the TRUE slot→key map (grid_snapshot is sorted differently).
@@ -117,17 +128,17 @@ def main():
         bn = bn or active_biome()
         qs = qstate(bn)
         plots = PLOT[:len(qs)] if qs else PLOT
-        ensure_hat("0")  # Druid: excite the real registers
+        ensure_hat("druid")  # Druid: excite the real registers
         for pk in plots:
-            press(pk, 3); press("E", 3)
-        ensure_hat("5")  # Icon: track only the untracked ones
+            press(pk, 3); hv("druid", "hadamard", 3)
+        ensure_hat("icon")  # Icon: track only the untracked ones
         trk = [bool(q.get("tracked")) for q in qstate(bn)]
         for i, pk in enumerate(plots):
             if i < len(trk) and not trk[i]:
-                press(pk, 3); press("F", 3)
+                press(pk, 3); hv("icon", "toggle_berry_track", 3)
         go("time_skip", phrames=ripen)
         for pk in plots:  # Icon R resolves to incorporate_icon only when ripe
-            press(pk, 3); press("R", 4)
+            press(pk, 3); hv("icon", "inject_icon", 4)
 
     def _arc_row_key_for(snippet):
         """Find the Arc-tab row key ([G]/[H]/…) whose body contains `snippet`.
@@ -160,11 +171,11 @@ def main():
 
         def accept_arc():
             # Keyboard first: the row may be on the visible Arc tab.
-            press("X"); press("I", 4)
+            menu.open_arc(); menu.pick_tab("i", 4)
             row = _arc_row_key_for(accept_snippet)
             if row:
-                press(row, 3); press("R", 4)
-            press("ESCAPE", 3)
+                menu.pick_row(row, 3); menu.accept_row(4)
+            menu.close(3)
             if arc_commitment()[0] >= 0:
                 return True
             # Beyond the Arc tab's 6-row render cap → accept through the SAME
@@ -188,9 +199,9 @@ def main():
             print(f"  [claim {north}/{south} #{attempt}] arc idx={idx} status={st} berry={berry(work_biome)}")
             if st == "ready":
                 if 0 <= idx < len(PLOT):
-                    press("C"); press("U", 4)      # COMMITMENTS tab
-                    press(PLOT[idx], 3); press("R", 4)
-                    press("ESCAPE", 3)
+                    menu.open_market(); menu.pick_tab("u", 4)      # COMMITMENTS tab
+                    menu.pick_row(PLOT[idx], 3); menu.accept_row(4)
+                    menu.close(3)
                 if not word_known(north, south) and qid >= 0:
                     # Keyboard claim didn't take (board row mismatch / beyond the
                     # 6-row cap) — claim through the SAME QuestManager seam by id.
@@ -219,12 +230,12 @@ def main():
         for cyc in range(1, max_cycles + 1):
             press(["ESCAPE", "ESCAPE"], 2)  # clear any stale overlay before opening fresh
             press(kb)                       # active = the biome where this faction speaks
-            press("C"); press("Y", 3)
+            menu.open_market(); menu.pick_tab("y", 3)
             bstate = go("board_state")
             pick = None
             seen = []
             for _r in range(4):
-                press("E", 3)
+                menu.refresh(3)
                 vis = go("board_visible").get("visible", []) or []
                 seen = [f"{o.get('faction','?')[:8]}:{o.get('resource')}x{o.get('quantity')}{'✓' if o.get('affordable') else '✗'}" for o in vis]
                 for o in vis:
@@ -235,14 +246,14 @@ def main():
             if not pick:
                 bs2 = go("board_state")
                 print(f"    [{faction[:10]} c{cyc}] NO PICK (active={go('biome_slots').get('active')} cur_biome={bs2.get('current_biome')} nb={bs2.get('nb_name')!r} note={bs2.get('market_status_note')!r}) saw={seen}")
-                press("ESCAPE", 3)
+                menu.close(3)
                 continue
-            press(PLOT[pick["index"]], 2); press("R", 3); press("ESCAPE", 3)
+            menu.pick_row(PLOT[pick["index"]], 2); menu.accept_row(3); menu.close(3)
             go("time_skip", phrames=40)
-            press("C"); press("U", 3)
+            menu.open_market(); menu.pick_tab("u", 3)
             for pk in PLOT:
-                press(pk, 2); press("R", 4)
-            press("ESCAPE", 3)
+                menu.pick_row(pk, 2); menu.accept_row(4)
+            menu.close(3)
             print(f"    [{faction[:10]} c{cyc}] PICK {pick['resource']}x{pick['quantity']} | {fprog(target_fid)}")
             fp = go("flag_progress", id=target_fid)
             # the standing predicate is the one with faction set; stop when it's high
@@ -295,8 +306,8 @@ def main():
         for d in range(1, 9):
             if "Woodlot" in grid():
                 break
-            ensure_hat("7")  # re-select Captain each time
-            press("R", 6)    # discover (pressure-biased)
+            ensure_hat("captain")  # re-select Captain each time
+            hv("captain", "discover_biome", 6)    # discover (pressure-biased)
             print(f"  discover #{d}: grid={grid()} 📜={res().get('📜', 0)}")
 
         # ---- D: Millwright contracts → woodlot_contact → lumber_flows ----
@@ -337,8 +348,8 @@ def main():
         for d in range(1, 9):
             if "FreshwaterSpring" in grid():
                 break
-            ensure_hat("7")
-            press("R", 6)
+            ensure_hat("captain")
+            hv("captain", "discover_biome", 6)
             print(f"  discover #{d}: grid={grid()} 📜={res().get('📜', 0)}")
 
         # Beats 2+3 (contact → teaching gate): Hearth deliveries at Village. Their
