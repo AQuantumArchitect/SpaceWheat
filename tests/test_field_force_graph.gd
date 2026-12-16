@@ -144,4 +144,43 @@ func _init() -> void:
 	_check(capped == int(one_skip[0]), "the per-frame cap carries the unspent steps", "%d vs %d" % [capped, one_skip[0]])
 	_check(FFL.steps_due(0.3, 0.0, 0)[0] == 0 and is_equal_approx(FFL.steps_due(0.3, 0.0, 0)[1], 0.3), "paused time spends none and keeps its carry")
 	_check(is_equal_approx(FFL.STEP_S * FFL.STEPS_PER_PHRAME, 0.02), "three steps make one phrame of sim time")
+
+	# The carried remainder is float time, never owed backwards: a residue of ~1e-15 below a whole
+	# step must not come out negative. Walk the clock over long, irregular accumulations; for every
+	# uncapped call 0 <= remainder < STEP_S + 1e-9, and time added == time spent + remainder.
+	var ph := FFL.STEP_S * float(FFL.STEPS_PER_PHRAME)
+	var feeds: Array = []
+	var f1: Array = []
+	f1.resize(300000)
+	f1.fill(0.02)
+	feeds.append(f1)
+	feeds.append([ph * 50.0, ph * 25.0, ph * 25.0, 0.02, 0.02, 0.02])
+	var f3: Array = []
+	for k in range(200000):
+		f3.append(0.001 * float(1 + (k * 7919) % 97))
+	feeds.append(f3)
+	var f4: Array = []
+	for k in range(100000):
+		f4.append(FFL.STEP_S * float(1 + k % 5))
+	feeds.append(f4)
+	var bad := 0
+	var worst := 0.0
+	var worst_drift := 0.0
+	var calls := 0
+	for feed in feeds:
+		var carry2 := 0.0
+		var added := 0.0
+		var spent := 0
+		for dt in feed:
+			var due2 := FFL.steps_due(carry2, dt, 1000000)
+			carry2 = due2[1]
+			spent += int(due2[0])
+			added += dt
+			calls += 1
+			if carry2 < 0.0 or carry2 >= FFL.STEP_S + 1e-9:
+				bad += 1
+				worst = minf(worst, carry2)
+		worst_drift = maxf(worst_drift, absf(float(spent) * FFL.STEP_S + carry2 - added))
+	_check(bad == 0, "the clock's remainder is never negative nor a whole step over", "%d of %d calls bad, worst %s" % [bad, calls, str(worst)])
+	_check(worst_drift < 1e-6, "time added equals time spent plus the remainder", "drift %s" % str(worst_drift))
 	_finish("field force graph")
