@@ -79,6 +79,11 @@ class HonestDrive:
         self.loop_verbs = {a: 0 for a in ACTS}         # attend / strike / gather / reap presses
         self._in_loop = False
         self._hat_key_set = None
+        # What the patient wait keeps (patient_pick starts it afresh for each purchase); here so
+        # let_clock_run can be called on its own.
+        self._sim_elapsed, self._sim_last = 0.0, None
+        self._series, self._acts = [], {}
+        self._attend_refused = self._resume_refused = None
         self.log = log
         self.report = {"reached": [], "stopped_at": None, "why": None, "notes": [],
                        "deliveries": 0}
@@ -588,22 +593,36 @@ class HonestDrive:
         by reading the world: PAUSED -> the pause verb (looked up on the hat that carries it)
         plays on; DORMANT -> the Captain's Attend on one plot; neither -> nothing. The board
         is closed for the keys (hat and plot keys do not reach the field through a menu) and
-        reopened after; the hat worn before is worn again. Returns True if a key was pressed."""
+        reopened after; the hat worn before is worn again. Returns True if a key was pressed.
+        Each remedy is tried once: a pause that did not clear, or an attend that was refused,
+        is written down and not pressed again, and a world whose only fault is such a remedy
+        already refused is left alone (nothing pressed, False)."""
         paused, dormant = self.attention_state()
-        if not (paused or dormant):
+        resume = paused and self._resume_refused is None
+        attend = dormant and self._attend_refused is None
+        if not (resume or attend):
             return False
         worn = self.hats.worn()
         self.menu.close()
-        if paused:
+        if resume:
             self.hats.verb(self.hats.carrier("pause"), "pause", settle=6)
-            self._acts["resume"] = self._acts.get("resume", 0) + 1
-        if dormant and self._attend_refused is None:
+            if self.attention_state()[0]:
+                self._resume_refused = "pause did not clear (parity_state.paused still true)"
+            else:
+                self._acts["resume"] = self._acts.get("resume", 0) + 1
+        if attend:
             plots = self.field_plots(biome)
             seen0 = len(self.t("hint_ledger").get("entries", []))
             if plots:
                 plot = next((p for p in plots if p.get("focused")), plots[0])
-                self.select_plot(plot["key"].lower())
+                # A second press on the focused plot's key only toggles its check mark.
+                if not plot.get("focused"):
+                    self.select_plot(plot["key"].lower())
                 self.attend()
+                # Pressing G with nothing focused enters the plot ring (which focuses plot 0) and
+                # then picks it: the plot is focused and checked. Checked plots are what Shift
+                # and the mass verbs sweep, so a mark left by the pick is cleared.
+                self.clear_marks()
             if any(p.get("attended") for p in self.t("plot_glance").get("plots", [])):
                 self._acts["attend"] = self._acts.get("attend", 0) + 1
             else:
@@ -639,7 +658,7 @@ class HonestDrive:
         `why` the report line (price series, actions, wallet) when the budget runs out."""
         self.open_deals(biome)
         self._sim_elapsed, self._sim_last = 0.0, None
-        self._series, self._acts, self._attend_refused = [], {}, None
+        self._series, self._acts, self._attend_refused, self._resume_refused = [], {}, None, None
         self.sim_poll()
         wall0 = time.time()
         looks, redeals, seen_all, dear = 0, 0, [], False
@@ -654,7 +673,7 @@ class HonestDrive:
                        "waits": self._acts.get("wait", 0), "sim_s": round(self._sim_elapsed, 1),
                        "wall_s": round(time.time() - wall0, 1), "dear_on_arrival": dear,
                        "attends": self._acts.get("attend", 0), "resumes": self._acts.get("resume", 0),
-                       "attend_refused": self._attend_refused,
+                       "attend_refused": self._attend_refused, "resume_refused": self._resume_refused,
                        "took": "%d%s" % (best[2]["quantity"], best[2]["resource"])}
                 self.report.setdefault("patience", []).append(rec)
                 if dear:
@@ -683,6 +702,9 @@ class HonestDrive:
         if self._acts.get("attend") or self._attend_refused:
             needed = " [the wait needed an attended plot: attended %d%s]" % (
                 self._acts.get("attend", 0), "; attend refused: " + self._attend_refused if self._attend_refused else "")
+        if self._acts.get("resume") or self._resume_refused:
+            needed += " [the wait needed the world resumed: resumed %d%s]" % (
+                self._acts.get("resume", 0), "; " + self._resume_refused if self._resume_refused else "")
         series = "; ".join("t=%s %s" % (t, ",".join(a) or "-") for t, a in self._series[-14:])
         why = "%sPRICE UNREACHABLE in %.0f sim-s (%d looks; actions %s%s; wall %.0f s): saw %s; series [%s]; wallet %s" % (
             "MILLWRIGHT-UNLOCKABLE (issue 315): " if "Millwright" in faction else "",

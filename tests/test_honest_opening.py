@@ -79,7 +79,12 @@ class _ScriptedRig:
     into one the wallet covers. The Village clock advances 3 sim-s per quote read, but only
     while the world runs: not paused, and one plot attended (nothing attended is dormant).
     The hats are the real table's shape: the Captain [7] attends on F, the Ace [8] pauses on
-    E (a toggle). E and F pressed on any other hat do nothing to time."""
+    E (a toggle). E and F pressed on any other hat do nothing to time. A plot key moves the
+    focus to that plot; a second press on the plot already focused only toggles its check
+    mark (UI/Core/QuantumInstrumentInput.gd), and checked plots are what mass verbs sweep.
+    Measured on the real game: the first G pressed with nothing focused enters the plot ring
+    (which focuses plot 0) and then picks it, so the plot comes up focused AND checked.
+    The apostrophe key unmarks every plot."""
 
     HATS = [{"hat": "captain", "hat_key": "7", "modes": [
                 {"mode": "tending", "mode_index": 0, "mode_key": "1", "verbs": [
@@ -96,6 +101,8 @@ class _ScriptedRig:
         self.worn = "captain"
         self.presses = []      # (key, hat worn when it was pressed)
         self.toasts = []
+        self.focus, self.checked = "G", set()
+        self.pause_sticks = False   # a pause verb that does not clear
 
     def run_turn(self, n, action, timeout_s=0, **kw):
         if action == "press_key":
@@ -106,8 +113,18 @@ class _ScriptedRig:
             for h in self.HATS:
                 if key == h["hat_key"]:
                     self.worn = h["hat"]
+            if key == "'":
+                self.checked = set()
+            if key.upper() in ("G", "H"):
+                if self.focus is None and key.upper() == "G":
+                    self.focus = "G"
+                    self.checked ^= {"G"}
+                elif key.upper() == self.focus:
+                    self.checked ^= {self.focus}
+                else:
+                    self.focus = key.upper()
             if key == "E" or key == "e":
-                if self.worn == "ace":
+                if self.worn == "ace" and not (self.paused and self.pause_sticks):
                     self.paused = not self.paused
             elif key in ("F", "f") and self.worn == "captain":
                 if self.refuse_attend:
@@ -125,8 +142,11 @@ class _ScriptedRig:
         if action == "parity_state":
             return {"mode": 0, "paused": self.paused, "frame": self.worn}
         if action == "plot_glance":
-            return {"plots": [{"key": "G", "biome": "Village", "attended": self.attended, "focused": True},
-                              {"key": "H", "biome": "Village", "empty": True}]}
+            return {"plots": [{"key": "G", "biome": "Village", "attended": self.attended,
+                               "focused": self.focus == "G"},
+                              {"key": "H", "biome": "Village", "empty": True, "focused": self.focus == "H"}]}
+        if action == "instrument_state":
+            return {"checked_plots": sorted(self.checked)}
         if action == "hat_table":
             return {"hats": self.HATS}
         if action == "hat_keys":
@@ -216,6 +236,64 @@ def test_a_dormant_world_that_refuses_the_attend_is_tried_once_and_the_failure_l
     assert "the wait needed an attended plot" in why and "no bread to attend with" in why
     assert len([p for p in rig.presses if p[0].lower() == "f"]) == 1, "refused once, never retried"
     assert d._acts.get("attend", 0) == 0
+
+
+def test_an_unstall_leaves_no_plot_checked_whether_or_not_the_plot_is_already_focused(monkeypatch):
+    # The scripted focus starts on G: pressing G again would toggle its check mark.
+    rig = _ScriptedRig(cheap_after=None, attended=False)
+    d = _drive(monkeypatch, rig)
+    assert d.unstall_clock("Village") is True
+    assert rig.attended is True and rig.checked == set()
+    assert not any(k.lower() == "g" for k, _ in rig.presses), "the focused plot's key is not pressed again"
+    # Nothing focused (as a fresh board leaves it): the first G enters the plot ring and picks
+    # plot 0 in one press, which checks it; the drive clears the mark.
+    rig = _ScriptedRig(cheap_after=None, attended=False)
+    rig.focus = None
+    d = _drive(monkeypatch, rig)
+    assert d.unstall_clock("Village") is True
+    assert rig.attended is True and rig.checked == set() and rig.focus == "G"
+    assert [k for k, _ in rig.presses if k == "'"] == ["'"], "the mark is cleared by the unmark key, once"
+    # With the focus elsewhere the plot is selected once: a move of focus, not a check.
+    rig = _ScriptedRig(cheap_after=None, attended=False)
+    rig.focus = "H"
+    d = _drive(monkeypatch, rig)
+    assert d.unstall_clock("Village") is True
+    assert rig.focus == "G" and rig.checked == set() and rig.attended is True
+
+
+def test_a_dormant_world_whose_attend_was_refused_presses_nothing_and_returns_false(monkeypatch):
+    rig = _ScriptedRig(cheap_after=None, attended=False, refuse_attend=True)
+    d = _drive(monkeypatch, rig)
+    assert d.unstall_clock("Village") is True and d._attend_refused
+    sent, escapes = len(rig.keys), rig.escapes
+    assert d.unstall_clock("Village") is False
+    assert len(rig.keys) == sent and rig.escapes == escapes, "no key, no board closed and reopened"
+    # and let_clock_run does not watch the asks a second time for nothing
+    polls, d._fast_clock = [], True   # the stride is already set: only the wait itself is counted
+    orig = d.watch_asks
+    d.watch_asks = lambda *a, **k: polls.append(1) or orig(*a, **k)
+    d.let_clock_run("Millwright's Union", "Village")
+    assert len(polls) == 1 and len(rig.keys) == sent
+
+
+def test_a_pause_that_does_not_clear_is_not_counted_as_a_resume_and_is_written_down(monkeypatch):
+    rig = _ScriptedRig(cheap_after=None, paused=True)
+    rig.pause_sticks = True
+    d = _drive(monkeypatch, rig)
+    pick, _seen, why = d.patient_pick("Millwright's Union", None, "Village")
+    assert pick is None and "PRICE UNREACHABLE" in why
+    assert not d._acts.get("resume"), "a pause that is still on is not a resume"
+    assert "pause did not clear" in why and "needed the world resumed" in why
+    assert len([p for p in rig.presses if p[0].lower() == "e"]) == 1, "refused once, never retried"
+
+
+def test_the_patient_record_carries_a_pause_that_did_not_clear(monkeypatch):
+    rig = _ScriptedRig(cheap_after=8, paused=True)
+    rig.pause_sticks = True
+    d = _drive(monkeypatch, rig)
+    d.PATIENT_BUDGET_SIM_S = 30.0
+    d.patient_pick("Millwright's Union", None, "Village")
+    assert d._resume_refused and "pause did not clear" in d._resume_refused
 
 
 def test_a_world_that_runs_is_left_alone_while_the_drive_waits(monkeypatch):
