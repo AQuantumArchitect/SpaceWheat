@@ -196,7 +196,7 @@ func _measure_terminal(instrument, quantum_viz, plot_pos: Vector2i) -> bool:
 		return false
 	for _i in range(120):
 		var bubble = quantum_viz.quantum_nodes_by_grid_pos.get(plot_pos, null) if quantum_viz else null
-		if bubble and bubble.terminal and bubble.terminal.is_measured:
+		if bubble and bubble.terminal and bubble.terminal.has_banked():
 			return true
 		await process_frame
 	return false

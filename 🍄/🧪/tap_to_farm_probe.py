@@ -98,7 +98,7 @@ def main():
         if b0 is None:
             return 1
         pos = b0["pos"]
-        check(not b0.get("measured", True), "bubble starts LIVE (no terminal)")
+        check(not b0.get("attended", True), "bubble starts LIVE (no terminal)")
         shot("tap_live")
 
         # TAP 0 → SELECT only (taps are two-step: the first tap on a plot just
@@ -109,7 +109,7 @@ def main():
         r1 = t("tap", pos=pos, settle_frames=14)
         print("tap1:", r1.get("ok"), r1.get("tapped"))
         b_after1 = bubble_at(pos)
-        check(bool(b_after1 and b_after1.get("measured")), "tap 1 attended the bubble (terminal bound)")
+        check(bool(b_after1 and b_after1.get("attended")), "tap 1 attended the bubble (terminal bound)")
         ist = t("instrument_state")
         sel = ist.get("instrument", ist)
         print("selection after tap:", {k: sel.get(k) for k in ("current_plot_idx", "current_biome") if isinstance(sel, dict)})
@@ -130,7 +130,7 @@ def main():
         gained = {k: int(w_after.get(k, 0)) - int(w_before.get(k, 0))
                   for k in set(w_before) | set(w_after)
                   if int(w_after.get(k, 0)) > int(w_before.get(k, 0))}
-        check(bool(b_after2 is not None and not b_after2.get("measured")), "right click cleared back to live")
+        check(bool(b_after2 is not None and not b_after2.get("attended")), "right click cleared back to live")
         check(bool(gained), "right click paid out (gained: %s)" % (gained,))
         shot("tap_popped")
 
@@ -139,10 +139,10 @@ def main():
         press("f", settle=10)
         press("r", settle=12)
         bk = bubble_at(pos)
-        check(bool(bk and bk.get("measured")), "keyboard R still measures")
+        check(bool(bk and bk.get("attended")), "keyboard R still measures")
         press("q", settle=12)
         bk2 = bubble_at(pos)
-        check(bool(bk2 is not None and not bk2.get("measured")), "keyboard Q still pops")
+        check(bool(bk2 is not None and not bk2.get("attended")), "keyboard Q still pops")
 
     finally:
         c.terminate_listener(proc)

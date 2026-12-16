@@ -135,7 +135,7 @@ def main():
             print("bubble tap1:", click_r.get("tapped"))
             after1 = [b for b in bubbles() if b.get("pos") == pos]
             b1 = after1[0] if after1 else None
-            check(bool(b1 and b1.get("measured")), "clicking a selected bubble attends it")
+            check(bool(b1 and b1.get("attended")), "clicking a selected bubble attends it")
             t("tap", pos=pos, settle_frames=16)             # Strike
             w_before = wallet()
             t("tap", pos=pos, button="right", settle_frames=16)   # Gather (right click)
@@ -145,7 +145,7 @@ def main():
             gained = {k: int(w_after.get(k, 0)) - int(w_before.get(k, 0))
                       for k in set(w_before) | set(w_after)
                       if int(w_after.get(k, 0)) > int(w_before.get(k, 0))}
-            check(bool(b2 is not None and not b2.get("measured")), "right click gathers (back to live)")
+            check(bool(b2 is not None and not b2.get("attended")), "right click gathers (back to live)")
             check(bool(gained), "gather paid out (gained: %s)" % (gained,))
             shot("stranger_loop")
 

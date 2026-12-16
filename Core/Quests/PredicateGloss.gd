@@ -274,7 +274,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 				"orbit":
 					return "Look around — click and drag the empty dark to turn the 3D graph"
 				"batch_strike":
-					return "Mass Strike — Shift-select the bubbles, then Shift+R (the forest goes dark)"
+					return "Mass Strike — Shift-select the bubbles, then Shift+R (the forest collapses)"
 				"batch_gather":
 					return "Mass Gather — with them still selected, Shift+Q pulls what they banked"
 				"plant", "inject_icon":

@@ -960,7 +960,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 						if bs_vis:
 							bs_visible += 1
 						bs_bubbles.append({
-							"pos": [bs_pos.x, bs_pos.y], "visible": bs_vis, "measured": bs_node.terminal != null,
+							"pos": [bs_pos.x, bs_pos.y], "visible": bs_vis, "attended": bs_node.terminal != null,
 							"biome": str(bs_node.biome_name), "register_id": int(bs_node.register_id),
 							"axis": "%s%s" % [str(bs_node.emoji_north), str(bs_node.emoji_south)],
 							"screen_pos": [int(bs_node.position.x), int(bs_node.position.y)],
@@ -1264,7 +1264,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 						"pos": [int(pg_pos.x), int(pg_pos.y)],
 						"biome": pg_bname,
 						"revealed": pg_is_revealed,
-						"measured": (pg_plot.terminal != null and bool(pg_plot.terminal.is_measured)) if pg_plot else false,
+						"attended": (pg_plot.terminal != null and bool(pg_plot.terminal.is_bound)) if pg_plot else false,
 						"focused": pg_col == pg_focus_col and pg_bname == pg_focus_biome,
 						"checked": pg_checked.has(pg_pos),
 					}
@@ -2150,7 +2150,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 
 		"terminal_state":
 			# Read-only: what each plot's terminal holds, straight from Terminal.gd
-			# (bound, lit, is_measured, the banked strikes, the measured_* snapshot).
+			# (bound, the banked strikes: attended is bound).
 			# The save fixtures (tests/fixtures) are asserted through this read.
 			var ts_gsm = get_root().get_node_or_null("GameStateManager")
 			var ts_farm = ts_gsm.get_active_farm() if (ts_gsm and ts_gsm.has_method("get_active_farm")) else _farm
@@ -2170,10 +2170,6 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 						"pos": [int(ts_p.x), int(ts_p.y)],
 						"biome": str(ts_grid.get_plot_biome_assignments()[ts_p]),
 						"bound": bool(ts_t.is_bound),
-						"lit": bool(ts_t.lit),
-						"is_measured": bool(ts_t.is_measured),
-						"measured_outcome": str(ts_t.measured_outcome),
-						"measured_probability": float(ts_t.measured_probability),
 						"strikes": ts_t.strikes.duplicate(true),
 						"north_emoji": str(ts_t.north_emoji),
 						"south_emoji": str(ts_t.south_emoji),
@@ -3835,8 +3831,8 @@ func _find_plot_index_for_state(biome_name: String, desired_state: String) -> in
 			continue
 		var terminal = plot.get("terminal")
 		match desired_state:
-			"measured":
-				if terminal and bool(terminal.is_measured):
+			"banked":
+				if terminal and terminal.has_method("has_banked") and terminal.has_banked():
 					return int(pos.x)
 			"measurable":
 				if terminal and terminal.has_method("can_measure") and terminal.can_measure():

@@ -47,7 +47,6 @@ var entanglement_counter: Label  # Shows number of entangled connections
 
 # Colors (backgrounds at 60% transparency = 0.4 alpha, text stays opaque)
 const COLOR_EMPTY = Color(0.15, 0.15, 0.15, 0.4)
-const COLOR_MEMORY = Color(0.22, 0.2, 0.18, 0.28)
 const COLOR_SELECTED = Color(0.3, 0.6, 0.8, 0.5)  # Slightly more visible when selected
 const COLOR_HOVER = Color(0.25, 0.25, 0.25, 0.4)
 const COLOR_NATURAL = Color(0.2, 0.8, 0.2, 0.4)  # Green (🌾)
@@ -259,10 +258,7 @@ func _update_visuals():
 		return
 
 	if not plot_ui_data.get("is_planted", false):
-		if plot_ui_data.get("memory_visible", false):
-			_show_memory_state()
-		else:
-			_show_empty_state()
+		_show_empty_state()
 	else:
 		# Quantum-only mechanics: plants are instant full size
 		# Always show mature state when planted
@@ -310,22 +306,6 @@ func _show_empty_state():
 
 	if lindblad_indicator:
 		lindblad_indicator.text = ""
-
-
-func _show_memory_state():
-	# Mini-Metro pass: the STATION bubble owns all emoji identity — tiles are
-	# quiet anchor chips (key letter + selection ring + territory border). A
-	# memory ghost here would also leak the axis of an unrevealed plot.
-	emoji_label_north.emoji = ""
-	emoji_label_south.emoji = ""
-	emoji_label_north.modulate.a = 0.0
-	emoji_label_south.modulate.a = 0.0
-	growth_bar.visible = false
-	background.color = COLOR_MEMORY if not is_selected else COLOR_SELECTED.darkened(0.15)
-
-	if lindblad_indicator:
-		lindblad_indicator.text = "·"
-		lindblad_indicator.modulate = Color(0.8, 0.7, 0.5, 0.55)
 
 
 func _show_growing_state():
@@ -699,10 +679,6 @@ func _structural_same(cur: Dictionary, nxt) -> bool:
 	if nxt == null or not (nxt is Dictionary):
 		return false
 	if bool(cur.get("is_planted", false)) != bool(nxt.get("is_planted", false)):
-		return false
-	if bool(cur.get("memory_visible", false)) != bool(nxt.get("memory_visible", false)):
-		return false
-	if bool(cur.get("has_been_measured", false)) != bool(nxt.get("has_been_measured", false)):
 		return false
 	if str(cur.get("bank_text", "")) != str(nxt.get("bank_text", "")):
 		return false

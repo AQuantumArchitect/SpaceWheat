@@ -53,8 +53,7 @@ static func get_target_action_cost(farm, action_name: String, target: Dictionary
 			var pool = farm.terminal_pool
 			if not biome or not pool or pos == GridSentinel.INVALID_POSITION:
 				return {}
-			if not pool.get_unbound_terminal() or pool.is_register_bound(pos.x, name) \
-					or pool.get_measured_terminal_for_register(pos.x, name) != null:
+			if not pool.get_unbound_terminal() or pool.is_register_bound(pos.x, name):
 				return {}
 			if biome.quantum_computer and biome.quantum_computer.register_map \
 					and pos.x >= biome.quantum_computer.register_map.num_qubits:
@@ -64,7 +63,7 @@ static func get_target_action_cost(farm, action_name: String, target: Dictionary
 			var terminal = plot.terminal if plot else null
 			if not terminal:
 				return {}
-			if action_name == "pop" and not (terminal.has_banked() or terminal.is_measured):
+			if action_name == "pop" and not terminal.has_banked():
 				return {}
 			if action_name == "measure" and not terminal.can_measure():
 				return {}

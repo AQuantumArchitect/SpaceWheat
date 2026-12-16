@@ -79,7 +79,7 @@ def export(results_path: Path, out_dir: Path, turn_s: float = 20.0) -> dict:
                 entry = per_biome.setdefault(biome, {"measured": 0, "visible": 0})
                 if bubble.get("visible"):
                     entry["visible"] += 1
-                if bubble.get("measured"):
+                if bubble.get("attended"):
                     entry["measured"] += 1
             for biome, entry in sorted(per_biome.items()):
                 bname = biome.lower()

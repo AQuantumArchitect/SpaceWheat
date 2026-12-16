@@ -117,24 +117,23 @@ func _run() -> void:
 	# --- Outer biome: still evolves (no regression). ---
 	var outer_name := str(abm.get_active_biome())
 	var outer_qc = farm.grid.get_biome(outer_name).quantum_computer
-	# Attention rule (#75): a world with no lit plot is dormant. Light one
+	# Attention rule (#75): a world with no attended plot is dormant. Attend one
 	# outer plot so the outer biome is attended while we measure it.
 	var outer_pos: Array = farm.grid.get_plot_positions_for_biome(outer_name)
 	var outer_ex: Dictionary = {}
 	if not outer_pos.is_empty():
-		# A fresh demos_normal Demos has one axis (register 0, column 0); light it.
-		# It is darkened again before the inner world is entered from it.
+		# A fresh demos_normal Demos has one axis (register 0, column 0); attend it.
+		# It is gathered (released) again before the inner world is entered from it.
 		outer_ex = inst.action_attend(outer_name, outer_pos[0])
 	var o0 := _diag(outer_qc)
 	for _f in range(FRAMES):
 		await process_frame
 	_emit("OUTER_EVO", {"biome": outer_name, "drift": _drift(o0, _diag(outer_qc)),
-		"purity": outer_qc.get_purity(), "lit": farm.terminal_pool.get_lit_count(),
+		"purity": outer_qc.get_purity(), "attended_count": farm.terminal_pool.get_attended_count(),
 		"attended": bool(outer_ex.get("success", false))})
-	# Back to all-dark before descending, so the inner world starts unattended.
-	for t in farm.terminal_pool.terminals:
-		if t.is_bound and bool(t.lit):
-			t.darken()
+	# Gather (release) the outer plot before descending, so the inner world starts unattended.
+	if not outer_pos.is_empty():
+		inst.action_pop(outer_pos[0])
 
 	# --- Open the 🦅/🐇 inner world through the fractal service. ---
 	var north := "🦅"
@@ -160,19 +159,19 @@ func _run() -> void:
 	hs["active"] = str(abm.get_active_biome()) == inner_name
 	_emit("INNER_H", hs)
 
-	# All dark = dormant: the inner world takes no steps and ρ does not move.
+	# Nothing attended = dormant: the inner world takes no steps and ρ does not move.
 	var d0 := _diag(qc)
 	var dsteps0: int = int(batcher.get_biome_evolution_count(inner_name))
 	for _f in range(FRAMES):
 		await process_frame
 	_emit("INNER_DORMANT", {
-		"lit": farm.terminal_pool.get_lit_count(),
+		"attended_count": farm.terminal_pool.get_attended_count(),
 		"dormant": batcher.is_attention_dormant(),
 		"steps": int(batcher.get_biome_evolution_count(inner_name)) - dsteps0,
 		"drift": _drift(d0, _diag(qc)),
 	})
 
-	# Attend to the inner world: light a plot in it, then measure.
+	# Attend to the inner world: attend a plot in it, then measure.
 	var inner_pos: Array = farm.grid.get_plot_positions_for_biome(inner_name)
 	var inner_ex: Dictionary = inst.action_attend(inner_name,
 		inner_pos[0] if not inner_pos.is_empty() else GridSentinel.INVALID_POSITION)
@@ -187,7 +186,7 @@ func _run() -> void:
 		"purity": qc.get_purity(),
 		"min_purity": min_purity,
 		"steps": int(batcher.get_biome_evolution_count(inner_name)) - dsteps0,
-		"lit": farm.terminal_pool.get_lit_count(),
+		"attended_count": farm.terminal_pool.get_attended_count(),
 		"attended": bool(inner_ex.get("success", false)),
 	})
 

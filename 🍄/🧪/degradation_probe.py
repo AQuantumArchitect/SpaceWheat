@@ -96,7 +96,7 @@ def main():
             t("add_resource", emoji="👥", amount=40)
             press("g", settle=6)
             b_before = bubble([0, 0])
-            if b_before is not None and b_before.get("measured"):
+            if b_before is not None and b_before.get("attended"):
                 press("q", settle=8)  # clear to live first (pop releases the terminal)
                 b_before = bubble([0, 0])
             # F/R/Q grammar: attend AFTER the clear — pop unbinds, and F on a
@@ -107,7 +107,7 @@ def main():
                 t("dispatch_ledger", clear=True)  # arm exactly-once check
                 t("tap", screen=r_chip["center"], settle_frames=12)
                 b_after = bubble([0, 0])
-                ok = check(bool(b_after and b_after.get("measured")),
+                ok = check(bool(b_after and b_after.get("attended")),
                            "r%d: action-bar [R] click strikes (mouse gameplay verbs alive)" % round_no) and ok
                 # EXACTLY-ONCE: one click must produce exactly one verb
                 # dispatch. Two entries = the double-dispatch slop class,
@@ -125,7 +125,7 @@ def main():
             if b0 is not None:
                 t("tap", pos=[0, 0], settle_frames=10)
                 b1 = bubble([0, 0])
-                ok = check(bool(b1) and b1.get("measured") == b0.get("measured"),
+                ok = check(bool(b1) and b1.get("attended") == b0.get("attended"),
                            "r%d: bubble tap behind quest board is inert" % round_no) and ok
             press("c", settle=10)  # close board
             return ok

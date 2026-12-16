@@ -24,10 +24,10 @@ def test_first_season_refuses_unattended_field() -> None:
     assert reap.index("not_all_attended") < reap.index("_commit_cost")
 
 
-def test_attended_means_bound_or_struck_since() -> None:
+def test_attended_means_a_probe_is_bound() -> None:
     dark = fn("_unattended_plots")
     assert "is_register_bound" in dark
-    assert "get_measured_terminal_for_register" in dark
+    assert "get_measured_terminal_for_register" not in dark
 
 
 def test_reap_gathers_every_bank_before_payout() -> None:

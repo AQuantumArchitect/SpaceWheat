@@ -402,14 +402,13 @@ func _has_active_terminal_bubbles() -> bool:
 	# Check if any terminal bubbles are actively attended (not measured).
 	#
 	# Used to gate animations, particles, and music.
-	# A bubble is "active" if it has a farm_tether AND is not measured.
+	# A bubble is "active" if it has a farm_tether AND an attended terminal.
 	#
 	# Returns:
-	# true if at least one bubble is bound and not measured
+	# true if at least one bubble is attended
 	for node in quantum_nodes:
 		if node.has_farm_tether and node.terminal:
-			# Must be bound AND not measured (frozen state)
-			if node.terminal.is_bound and not node.terminal.is_measured:
+			if node.terminal.is_bound:
 				return true
 	return false
 
@@ -541,12 +540,11 @@ func rebuild_nodes():
 
 	_ensure_register_bubbles()
 
-	# Restore the measured-overlay for any terminals already measured (save / scenario
-	# restore): re-attach them to the matching register bubble so the frozen readout
-	# survives a reload.
+	# Restore the attended terminals (save / scenario restore): re-attach each to
+	# its register bubble so the attended plot survives a reload.
 	if terminal_pool and terminal_pool.has_method("get_all_terminals"):
 		for terminal in terminal_pool.get_all_terminals():
-			if terminal and terminal.is_measured and terminal.grid_position != GridSentinel.INVALID_POSITION:
+			if terminal and terminal.is_bound and terminal.grid_position != GridSentinel.INVALID_POSITION:
 				var b = quantum_nodes_by_grid_pos.get(terminal.grid_position)
 				if b:
 					b.terminal = terminal
@@ -719,9 +717,8 @@ func _on_terminal_bound(grid_pos: Vector2i, terminal_id: String, _emoji_pair: Di
 
 
 func _on_terminal_measured(grid_pos: Vector2i, terminal_id: String, outcome: String, probability: float) -> void:
-	# Flip the EXISTING register bubble at this slot into its measured overlay: attach
-	# the terminal and route it through the terminal-visual updater, which paints the
-	# frozen collapsed readout + cyan ring (apply_measured_visual). No new bubble.
+	# A strike landed: make sure the EXISTING register bubble at this slot holds
+	# its terminal. No new bubble.
 	if _verbose:
 		_verbose.debug("viz", "📏", "Terminal %s measured at %s → %s (p=%.2f)" % [terminal_id, grid_pos, outcome, probability])
 
@@ -1196,9 +1193,6 @@ func update_plot_positions(plot_positions: Dictionary, biome_name: String = "") 
 			continue
 		var anchor_pos = plot_positions[node.grid_position]
 		node.classical_anchor = anchor_pos
-		# Keep measured nodes frozen at the new anchor grid_pos
-		if node.is_terminal_measured():
-			node.position = anchor_pos
 
 	if _verbose:
 		_verbose.debug("viz", "📌", "Plot anchors updated (%d) for biome '%s'" % [
@@ -1233,8 +1227,7 @@ func _on_touch_tap(grid_pos: Vector2) -> void:
 		return
 
 	if _verbose:
-		var measured = node.is_terminal_measured() if node.has_method("is_terminal_measured") else false
-		_verbose.debug("viz", "👆", "Bubble tap at %s (measured=%s)" % [node.grid_position, measured])
+		_verbose.debug("viz", "👆", "Bubble tap at %s" % [node.grid_position])
 
 	quantum_node_selected.emit(node)
 	node_clicked.emit(node.grid_position, MOUSE_BUTTON_LEFT)
@@ -1594,8 +1587,7 @@ func _update_station_layout(delta: float) -> void:
 			# Miniature stations shrink with the turntable (renderers read this).
 			node.depth_scale = lerpf(depth_scale * 0.6, 1.0, front_blend)
 			var target: Vector2 = world_anchor
-			var is_measured: bool = node.is_terminal_measured()
-			if front_blend > 0.0 and not is_measured:
+			if front_blend > 0.0:
 				var s: float = float(node.register_id) * 2.399  # golden-angle desync seed
 				target += Vector2(
 					sin(WOBBLE_W1 * _wobble_clock + s),
@@ -1620,8 +1612,8 @@ func _update_station_layout(delta: float) -> void:
 							flex += d.normalized() * minf(mi, 1.0) * FLEX_GAIN
 					target += flex.limit_length(FLEX_MAX) * front_blend
 
-			if is_measured or front_blend <= 0.0:
-				# Frozen readouts and miniatures stay calm: critically damped.
+			if front_blend <= 0.0:
+				# Miniatures stay calm: critically damped.
 				node.velocity = Vector2.ZERO
 				node.position = node.position.lerp(target, ease_w)
 			else:

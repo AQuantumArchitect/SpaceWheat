@@ -749,7 +749,7 @@ func get_stats() -> Dictionary:
 
 func draw_station(pos: Vector2, base_radius: float, anim_scale: float, anim_alpha: float,
 				  theme: Dictionary, ripeness: float, phi: float, coherence: float,
-				  is_measured: bool, is_celestial: bool, time: float,
+				  is_celestial: bool, time: float,
 				  frame_chi: float = NAN,
 				  fiber_gamma: float = NAN,
 				  fiber_closed: bool = false,
@@ -758,15 +758,14 @@ func draw_station(pos: Vector2, base_radius: float, anim_scale: float, anim_alph
 	# Mini-Metro STATION (2026-07-07). Replaces the 10-layer bubble (glows,
 	# gloss, season wedges, spin spiral, uncertainty/purity rings, sink
 	# particles — all deleted). Max three signals per station:
-	#   disc — identity: flat paper on the zone's dark field (ink-inverted when
-	#          measured; the glyph is drawn by the emoji pass on top). Its
+	#   disc — identity: flat paper on the zone's dark field (the glyph is drawn by
+	#          the emoji pass on top). Its
 	#          radius is the Bloch radius |r| (open-system mixedness): it
 	#          grows and shrinks as dissipation acts, while the outline and
 	#          ring stay static at |r| = 1 as the "full" reference.
 	#   ring — PAYOFF / MIXEDNESS: expected pop payoff H(p)/ln2 in the global
 	#          accent gold (NOT Berry Ω — that lives on the plot-tile violet
-	#          arc). Filling clockwise from 12 o'clock; measured = pinned full
-	#          + the established cyan double ring (a bankable readout — pop me)
+	#          arc). Filling clockwise from 12 o'clock
 	#   dot  — PHASE: a small bright light riding the ring at angle phi,
 	#          brighter with coherence (r_xy ∈ [0,1]); shown everywhere
 	#   dial — GAUGE FRAME (opt-in; NAN = off): four faint tick marks rotated
@@ -782,31 +781,24 @@ func draw_station(pos: Vector2, base_radius: float, anim_scale: float, anim_alph
 	var ink: Color = theme.get("ink", Color(0.08, 0.09, 0.1))
 	var accent: Color = theme.get("accent", Color(1.0, 0.8, 0.3))
 
-	# — Disc — (measured = collapsed/pure → pinned full; else radius = |r|)
-	var fill := ink if is_measured else paper
+	# — Disc — (radius = |r|)
+	var fill := paper
 	fill.a = anim_alpha
-	var disc_r := r if is_measured else r * clampf(r_bloch, 0.05, 1.0)
+	var disc_r := r * clampf(r_bloch, 0.05, 1.0)
 	add_circle_layer("circle_100", pos, disc_r, fill)
 
 	# — Outline —
-	if is_measured:
-		add_arc_layer(pos, r * 1.08, 0, TAU, 4.0, Color(0.0, 1.0, 1.0, 0.95 * anim_alpha))
-		add_arc_layer(pos, r * 1.00, 0, TAU, 2.0, Color(1.0, 1.0, 1.0, 0.9 * anim_alpha))
+	var outline: Color
+	if is_celestial:
+		outline = Color(1.0, 0.9, 0.35, 0.95 * anim_alpha)
 	else:
-		var outline: Color
-		if is_celestial:
-			outline = Color(1.0, 0.9, 0.35, 0.95 * anim_alpha)
-		else:
-			outline = Color(ink.r, ink.g, ink.b, 0.9 * anim_alpha)
-		add_arc_layer(pos, r * 1.02, 0, TAU, 2.0, outline)
+		outline = Color(ink.r, ink.g, ink.b, 0.9 * anim_alpha)
+	add_arc_layer(pos, r * 1.02, 0, TAU, 2.0, outline)
 
 	# — Ripeness ring —
 	var f := clampf(ripeness, 0.0, 1.0)
 	var ring_r := r * 1.18
-	if is_measured:
-		add_arc_layer(pos, ring_r, 0, TAU, 3.0,
-				Color(accent.r, accent.g, accent.b, 0.95 * anim_alpha))
-	elif f > 0.02:
+	if f > 0.02:
 		add_arc_layer(pos, ring_r, 0, TAU, 1.5,
 				Color(accent.r, accent.g, accent.b, 0.15 * anim_alpha))
 		var f4 := f * f * f * f
@@ -816,15 +808,14 @@ func draw_station(pos: Vector2, base_radius: float, anim_scale: float, anim_alph
 
 	# — Phase light — a small bright dot (with a faint halo) riding the ring at φ.
 	# Always shown; coherence only modulates how bright it burns.
-	if not is_measured:
-		var lit := 0.45 + 0.55 * clampf(coherence, 0.0, 1.0)
-		var light := Color(1.0, 0.9, 0.35) if is_celestial else Color(1.0, 0.97, 0.8)
-		var light_pos := pos + Vector2.from_angle(phi) * ring_r
-		add_circle_layer("circle_100", light_pos, 5.5, Color(light.r, light.g, light.b, 0.3 * lit * anim_alpha))
-		add_circle_layer("circle_100", light_pos, 3.0, Color(light.r, light.g, light.b, lit * anim_alpha))
+	var glow := 0.45 + 0.55 * clampf(coherence, 0.0, 1.0)
+	var light := Color(1.0, 0.9, 0.35) if is_celestial else Color(1.0, 0.97, 0.8)
+	var light_pos := pos + Vector2.from_angle(phi) * ring_r
+	add_circle_layer("circle_100", light_pos, 5.5, Color(light.r, light.g, light.b, 0.3 * glow * anim_alpha))
+	add_circle_layer("circle_100", light_pos, 3.0, Color(light.r, light.g, light.b, glow * anim_alpha))
 
 	# — Gauge dial —
-	if not is_nan(frame_chi) and not is_measured:
+	if not is_nan(frame_chi):
 		var tick_r := ring_r * 0.88
 		for k in range(4):
 			var ang := frame_chi + float(k) * TAU / 4.0
@@ -839,7 +830,7 @@ func draw_station(pos: Vector2, base_radius: float, anim_scale: float, anim_alph
 	# — Fiber ticks (What Turns I): seed at 0, live end at γ = Ω/2.
 	# Only drawn for tracked / frozen stations (caller passes a real gamma).
 	# Leave the physics phase-dot (φ) alone.
-	if not is_nan(fiber_gamma) and not is_measured:
+	if not is_nan(fiber_gamma):
 		var fiber_r := ring_r * 1.30
 		var seed_ang := -PI / 2.0
 		var live_ang := seed_ang + fiber_gamma
@@ -853,6 +844,6 @@ func draw_station(pos: Vector2, base_radius: float, anim_scale: float, anim_alph
 		add_circle_layer("circle_100", pos + Vector2.from_angle(seed_ang) * fiber_r, 2.5, fiber_col)
 		add_circle_layer("circle_100", pos + Vector2.from_angle(live_ang) * fiber_r, 2.5, fiber_col)
 
-	if stay_home and not is_measured:
+	if stay_home:
 		var home_col := Color(0.2, 0.55, 0.35, 0.9 * anim_alpha)
 		add_circle_layer("circle_100", pos + Vector2(0, -ring_r * 1.48), 3.5, home_col)

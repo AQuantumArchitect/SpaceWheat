@@ -773,16 +773,7 @@ static func _apply_two_qubit_gate(farm, position_a: Vector2i, position_b: Vector
 
 	# ONE slot→qubit authority, same as the 1-qubit path and the display.
 	# (The old body had three stacked fallbacks ending in a posmod wrap that
-	# silently gated a different plot's qubit; and measured plots slid into
-	# the wrap instead of refusing.)
-	var plot_a = farm.grid.get_plot(position_a) if farm.grid else null
-	var plot_b = farm.grid.get_plot(position_b) if farm.grid else null
-	if (plot_a and plot_a.is_measured) or (plot_b and plot_b.is_measured):
-		return {
-			"success": false,
-			"error": "plot_measured",
-			"message": "A measured plot is frozen — harvest it before gating"
-		}
+	# silently gated a different plot's qubit.)
 
 	var resolved_a = _resolve_biome_register(farm, position_a)
 	var resolved_b = _resolve_biome_register(farm, position_b)

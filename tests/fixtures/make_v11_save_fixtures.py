@@ -7,6 +7,12 @@ is then struck and dark: its probe is still bound and its bank still holds the s
 
     python3 tests/fixtures/make_v11_save_fixtures.py   (godot on PATH)
 
+HISTORICAL since the one attention state (instrument rework, stage 1a): a strike no longer
+darkens the plot and the terminal row has no "lit" key, so this script cannot make a dark
+plot on today's tree. The two .tres files were made by it on the build before that change
+and are kept as they were written (they are not regenerated); tests/test_save_fixtures_v11.py
+asserts what today's loader makes of them.
+
 The legacy fixture, v11_legacy_measured.tres, is made by make_legacy_copy(): it edits a
 COPY of the saved file (see that function). It is constructed, not a save from an older build.
 """

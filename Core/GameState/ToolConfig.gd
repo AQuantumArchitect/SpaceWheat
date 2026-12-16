@@ -326,7 +326,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 		"emoji": "O",
 		"icon": "res://Assets/UI/Science/Measure.svg",
 		"time_scale": "discrete",
-		"description": "Player vantage — F attends a dark plot for 🍞 or fast-forwards a lit one, R strikes (👥, collapse; the plot goes dark), Q gathers the bank (🧺, never measures), E pauses. All dark = dormant.",
+		"description": "Player vantage — F attends an unattended plot for 🍞 or fast-forwards an attended one, R strikes (👥, collapse; the plot stays attended), Q gathers the bank and lets the probe go (🧺, never measures), E pauses. Nothing attended = dormant.",
 		"modes": ["probe"],
 		"mode_labels": ["?"],
 		"mode_emojis": ["?"],
@@ -335,7 +335,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 			"probe": {
 				"Q": {"action": "pop", "label": "Gather", "emoji": "^",
 					  "icon": "res://Assets/UI/Science/Pop-Harvest.svg",
-					  "hint": "Gather — pull every strike banked on the plot into inventory. Gather never disturbs the state: no measurement, and a plot with nothing banked pays nothing. A dark plot returns to fog; the gathering costs 🧺, flat. Reward = surprisal −kT·log p (rare collapse pays more; certain ones pay the floor).",
+					  "hint": "Gather — pull every strike banked on the plot into inventory. Gather never disturbs the state: no measurement, and an empty bank charges nothing. Gather always lets the probe go, so the plot returns to fog; the gathering costs 🧺, flat. Reward = surprisal −kT·log p (rare collapse pays more; certain ones pay the floor).",
 					  "shift_action": "pop", "shift_label": "Mass Gather"},
 				"E": {"action": "", "label": "Pause", "emoji": "⏸",
 					  "icon": "",
@@ -343,14 +343,14 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "disabled": true},
 				"R": {"action": "measure", "label": "Strike", "emoji": "!",
 					  "icon": "res://Assets/UI/Science/Measure.svg",
-					  "hint": "Strike — collapse the selected register to one classical outcome, bank what it pays on the plot, and let the plot go dark (a social encounter costs 👥). F attends it again to strike again; Q gathers the bank. Needs a lit plot — F attends first. When every plot is dark the world sleeps: no music, no evolution.",
+					  "hint": "Strike — collapse the selected register to one classical outcome, bank what it pays on the plot; the plot stays attended (a social encounter costs 👥). Strike again to bank another; Q gathers the bank. Needs an attended plot — F attends first. When nothing is attended the world sleeps: no music, no evolution.",
 					  "shift_action": "measure", "shift_label": "Mass Strike"},
 				"F": {"action": "fast_forward", "label": "Fast-Fwd", "emoji": "⏩",
 					  "icon": "",
 					  "chip_resolver": "ace.f_attend",
 					  "shift_action": "attend", "shift_label": "Mass Attend",
 					  "ctrl_shift_action": "reap", "ctrl_shift_label": "Reap Season",
-					  "hint": "Fast-forward — let the Hamiltonian spin the odds (advance time). Also resumes play. On a dark plot F attends it for 🍞. Shift+F attends every dark plot here (or the checked ones); Ctrl+Shift+F reaps the whole season (biome-wide harvest, 🍼)."}
+					  "hint": "Fast-forward — let the Hamiltonian spin the odds (advance time). Also resumes play. On an unattended plot F attends it for 🍞. Shift+F attends every unattended plot here (or the checked ones); Ctrl+Shift+F reaps the whole season (biome-wide harvest, 🍼)."}
 			}
 		}
 	},

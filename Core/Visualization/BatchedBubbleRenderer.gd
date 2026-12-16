@@ -103,7 +103,7 @@ func draw_sun_qubit(graph: Node2D, ctx: Dictionary) -> void:
 		sun_qubit_node.position, sun_qubit_node.radius, anim_scale, anim_alpha,
 		theme, GlyphLanguage.ask_probability(p0 / maxf(p0 + p1, 1e-9)),
 		sun_qubit_node.phi_raw, clampf(sun_qubit_node.coherence * 2.0, 0.0, 1.0),
-		false, true, ctx.get("time_accumulator", 0.0))
+		true, ctx.get("time_accumulator", 0.0))
 	_bubble_atlas_batcher.flush()
 
 	if _emoji_batcher:
@@ -111,7 +111,7 @@ func draw_sun_qubit(graph: Node2D, ctx: Dictionary) -> void:
 		_queue_station_glyphs_direct(
 			sun_qubit_node.position, sun_qubit_node.radius,
 			sun_qubit_node.emoji_north, sun_qubit_node.emoji_south,
-			p0, p1, false, anim_alpha)
+			p0, p1, anim_alpha)
 		_emoji_batcher.flush()
 		_emoji_batcher.flush_text_fallbacks(graph)
 
@@ -159,8 +159,6 @@ func _draw_with_atlas(graph: Node2D, ctx: Dictionary) -> void:
 		if anim_scale <= 0.0:
 			continue
 
-		var is_measured = _is_node_measured(node, terminal_pool)
-
 		# Resolve the freshest state: interpolated lookahead snapshot when the
 		# batcher has one (smooth 60fps phase rotation), else the node's own
 		# last-applied snapshot values. All reads stay inside the viz contract.
@@ -169,7 +167,7 @@ func _draw_with_atlas(graph: Node2D, ctx: Dictionary) -> void:
 		var phi: float = node.phi_raw
 		var coherence: float = clampf(node.coherence * 2.0, 0.0, 1.0)  # node stores r_xy·0.5
 		var r_bloch: float = node.r_bloch
-		if batcher and batcher.lookahead_enabled and node.register_id >= 0 and not is_measured:
+		if batcher and batcher.lookahead_enabled and node.register_id >= 0:
 			var snap = batcher.get_interpolated_snapshot(node.biome_name, node.register_id)
 			if not snap.is_empty():
 				var mass: float = maxf(float(snap.get("p0", 0.5)) + float(snap.get("p1", 0.5)), 1e-6)
@@ -227,7 +225,7 @@ func _draw_with_atlas(graph: Node2D, ctx: Dictionary) -> void:
 		_bubble_atlas_batcher.draw_station(
 			node.position, station_radius, anim_scale, anim_alpha,
 			theme, GlyphLanguage.ask_probability(p0 / maxf(p0 + p1, 1e-9)),
-			node.phi_vis, coherence, is_measured, false, time_accumulator, frame_chi,
+			node.phi_vis, coherence, false, time_accumulator, frame_chi,
 			fiber_gamma, fiber_closed, stay_home, node.r_bloch_vis)
 
 		_emoji_queue.append({
@@ -237,7 +235,6 @@ func _draw_with_atlas(graph: Node2D, ctx: Dictionary) -> void:
 			"emoji_south": node.emoji_south,
 			"p_north": p0,
 			"p_south": p1,
-			"is_measured": is_measured,
 			"anim_alpha": anim_alpha,
 		})
 
@@ -284,7 +281,7 @@ func _draw_emoji_pass(graph: Node2D) -> void:
 			emoji_data["position"], emoji_data["radius"],
 			emoji_data["emoji_north"], emoji_data["emoji_south"],
 			emoji_data["p_north"], emoji_data["p_south"],
-			emoji_data["is_measured"], emoji_data["anim_alpha"])
+			emoji_data["anim_alpha"])
 
 	_emoji_batcher.flush()
 	_emoji_batcher.flush_text_fallbacks(graph)
@@ -292,22 +289,14 @@ func _draw_emoji_pass(graph: Node2D) -> void:
 
 func _queue_station_glyphs_direct(pos: Vector2, radius: float,
 		emoji_north: String, emoji_south: String,
-		p0: float, p1: float, is_measured: bool, anim_alpha: float) -> void:
+		p0: float, p1: float, anim_alpha: float) -> void:
 	# Continuous dominance encoding (soft geometry — no thresholds, no snap):
 	#   d = p0 − p1 ∈ [−1, 1]
 	#   dominant glyph: scale 0.7→1.0, centred as |d|→1
 	#   minor glyph:    scale 0.7→0.4, fades out as |d|→1
 	# At d=0 both glyphs sit mid-size on opposite shoulders — superposition is
-	# visibly TWO things at once; a measured station shows only its outcome.
+	# visibly TWO things at once.
 	var base_size := radius * 1.2
-
-	if is_measured:
-		# Outcome glyph only (apply_measured_visual pins p to 1/0).
-		var outcome := emoji_north if p0 >= p1 else emoji_south
-		if outcome != "":
-			_emoji_batcher.add_emoji_by_name(pos, Vector2(base_size, base_size),
-					outcome, Color(1, 1, 1, anim_alpha))
-		return
 
 	var d := clampf(p0 - p1, -1.0, 1.0)
 	var ad := absf(d)
@@ -332,16 +321,6 @@ func _queue_station_glyphs_direct(pos: Vector2, radius: float,
 				var sz2 := base_size * south_scale
 				_emoji_batcher.add_emoji_by_name(pos + Vector2(offset, offset * 0.4),
 						Vector2(sz2, sz2), emoji_south, Color(1, 1, 1, south_alpha))
-
-
-func _is_node_measured(node, _terminal_pool) -> bool:
-	if not node:
-		return false
-	if node.plot != null and node.plot.is_measured:
-		return true
-	if node.terminal and node.terminal.is_measured:
-		return true
-	return false
 
 
 func get_emoji_stats() -> Dictionary:

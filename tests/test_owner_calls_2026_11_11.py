@@ -111,10 +111,12 @@ def test_cull_is_the_players_choice():
     assert "farm.cullable_biomes()" in cull
 
 
-def test_ace_f_is_gather_first_on_a_struck_plot():
+def test_ace_f_on_a_struck_plot_is_fast_forward_not_attend():
     ace = _read("Core/UI/AceChipResolvers.gd")
     f = ace.split("static func resolve_f(", 1)[1].split("\nstatic func ", 1)[0]
-    assert "_plot_measured(" in f
+    # A struck plot stays attended: ctx.register_bound is true, so F is not Attend.
+    assert "_plot_measured(" not in f and "register_lit" not in f
+    assert "if ctx.register_bound:" in f
     assert '"shift_label": "Mass Attend · Ctrl+⇧ Reap Season"' in f
 
 

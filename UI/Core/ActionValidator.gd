@@ -241,8 +241,7 @@ static func _can_execute_attend(farm, current_selection: Vector2i) -> bool:
 	if not terminal_pool:
 		return false
 
-	# Attend is always available when unbound terminals exist — re-attending a bound
-	# terminal is valid, so we don't check register availability here.
+	# Attend needs a free probe in the pool (an attended plot has its own bound probe).
 	return terminal_pool.get_unbound_count() > 0
 
 
@@ -278,8 +277,9 @@ static func _can_execute_pop(farm, selected_plots: Array[Vector2i]) -> bool:
 	if selected_plots.is_empty():
 		return false
 
-	# Gather pays a bank and never measures: available only where something
-	# is banked (or a legacy measured snapshot waits). Attended-only is grey.
+	# Gather pays a bank and never measures: available on any attended plot.
+	# With a bank it pays 1🧺 and lets the plot go; with an empty bank it lets
+	# the plot go and charges nothing.
 	var grid = farm.get("grid") if farm else null
 	for pos in selected_plots:
 		var plot = grid.get_plot(pos) if grid else null
@@ -371,19 +371,11 @@ static func _any_active_channel(farm, selected_plots: Array[Vector2i]) -> bool:
 
 
 static func has_active_terminal_at(farm, pos: Vector2i) -> bool:
-	# Check if there's an active (bound but not measured) terminal at position.
+	# Check if there's an attended terminal at position.
 	var grid = farm.get("grid") if farm else null
 	var plot = grid.get_plot(pos) if grid else null
 	var terminal = plot.terminal if plot else null
 	return terminal != null and terminal.can_measure()
-
-
-static func has_measured_terminal_at(farm, pos: Vector2i) -> bool:
-	# Check if there's a measured terminal at position.
-	var grid = farm.get("grid") if farm else null
-	var plot = grid.get_plot(pos) if grid else null
-	var terminal = plot.terminal if plot else null
-	return terminal != null and terminal.can_pop()
 
 
 static func _can_execute_inject_icon(farm, current_selection: Vector2i) -> bool:

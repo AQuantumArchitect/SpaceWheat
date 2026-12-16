@@ -66,7 +66,7 @@ func _run() -> void:
 		"revealed": targets.filter(func(p): return farm.is_plot_revealed(p)).size(),
 	})
 
-	# A lit terminal can be held in fog after load. Shift+F re-seats it for free.
+	# An attended terminal can be held in fog after load. Shift+F re-seats it for free.
 	input._set_selection_for_grid_pos(pos)
 	input._instrument.checked_plots.assign([pos])
 	farm.unreveal_plot(pos)
@@ -80,17 +80,6 @@ func _run() -> void:
 		"revealed": farm.is_plot_revealed(pos),
 	})
 
-	# Plain F resolves to Attend on a dark held register and also spends nothing.
-	farm.terminal_pool.get_terminal_for_register(pos.x, BIOME).darken()
-	farm.unreveal_plot(pos)
-	var attend_chip := _f_chip(controller)
-	before = _bread(farm)
-	input._dispatch_action_key("F")
-	_trace("attend", {
-		"chip": attend_chip, "spent": before - _bread(farm),
-		"relit": attend_result.get("relit", false),
-		"revealed": farm.is_plot_revealed(pos),
-	})
 	quit()
 
 

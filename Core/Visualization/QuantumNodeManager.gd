@@ -358,9 +358,6 @@ func _update_node_visual_batched(
 	if not node.has_farm_tether and not node.plot and node.biome_name != "":
 		biome = biomes.get(node.biome_name, null)
 		if biome and biome.viz_cache and node.register_id >= 0:
-			# Measured bubbles: frozen visuals, skip quantum state queries
-			if node.is_terminal_measured():
-				return
 			var axis: Dictionary = biome.viz_cache.get_axis(node.register_id)
 			node.emoji_north = axis.get("north", node.emoji_north)
 			node.emoji_south = axis.get("south", node.emoji_south)
@@ -394,7 +391,7 @@ func _update_node_visual_batched(
 				node.emoji_south = node.terminal.south_emoji
 			# Resolve biome from name using the biomes dictionary
 			biome = biomes.get(node.terminal.bound_biome_name, null)
-			if biome and biome.viz_cache and not node.is_terminal_measured():
+			if biome and biome.viz_cache:
 				register_id = node.terminal.bound_register_id
 				if register_id < 0 and node.emoji_north != "":
 					register_id = biome.viz_cache.get_qubit(node.emoji_north)
@@ -415,10 +412,6 @@ func _update_node_visual_batched(
 					node.visual_alpha = 1.0
 				return
 			_set_node_fallback(node)
-		return
-
-	# Measured bubbles: frozen visuals, skip quantum state queries
-	if node.is_terminal_measured():
 		return
 
 	# Guard: unplanted plot → invisible
@@ -476,14 +469,6 @@ func _update_terminal_visuals_from_buffer(
 		node.emoji_north = node.terminal.north_emoji
 	if node.terminal.south_emoji != "":
 		node.emoji_south = node.terminal.south_emoji
-
-	if node.terminal.is_measured:
-		node.apply_measured_visual(
-			node.terminal.measured_outcome,
-			node.terminal.north_emoji,
-			node.terminal.south_emoji
-		)
-		return
 
 	var biome = biomes.get(node.terminal.bound_biome_name, null)
 	if not biome or not biome.viz_cache:

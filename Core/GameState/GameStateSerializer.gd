@@ -160,66 +160,25 @@ func capture_state_from_farm(farm: Node, current_state: GameState, scenario_id: 
 			var pos = Vector2i(x, y)
 			var plot = grid.get_plot(pos)
 
-			var has_live_measurement: bool = bool(plot.get_is_measured())
-			var has_memory: bool = bool(plot.has_method("has_measurement_memory") and plot.has_measurement_memory())
-			var has_measurement: bool = has_live_measurement or has_memory
 			var has_live_register: bool = bool(plot.is_active())
-			var _persist_plot: bool = has_live_register or has_measurement
 			var plot_data = {
 				"position": pos,
 				"type_name": plot.plot_type_name,
 				"is_planted": has_live_register,
-				"has_been_measured": has_measurement,
 				"theta_frozen": plot.theta_frozen,
 				"entangled_with": plot.entangled_plots.keys()
 			}
 
-			# Persist both bound plots and measured terminals. Measured terminals may
-			# release their live register, so their identity must come from the
-			# terminal measurement snapshot rather than the current bound fields.
+			# An attended plot is a bound probe: its register, its emoji pair and
+			# the bank the strikes have built (Terminal.strikes), waiting for Q.
+			# Without the bank a save/load silently threw it away.
 			if has_live_register:
-				var register_id: int = int(plot.bound_register_id)
-				var biome_name: String = str(plot.bound_biome_name)
-				var north_emoji: String = str(plot.north_emoji)
-				var south_emoji: String = str(plot.south_emoji)
-
-				if has_live_measurement and plot.terminal:
-					register_id = int(plot.terminal.measured_register_id)
-					biome_name = str(plot.terminal.measured_biome_name)
-					north_emoji = str(plot.terminal.north_emoji)
-					south_emoji = str(plot.terminal.south_emoji)
-
-				plot_data["register_id"] = register_id
-				plot_data["biome_name"] = biome_name
-				plot_data["north_emoji"] = north_emoji
-				plot_data["south_emoji"] = south_emoji
-				if has_live_measurement:
-					plot_data["measured_outcome"] = plot.measured_outcome
-					plot_data["measured_probability"] = plot.measured_probability
-				elif has_memory and plot.has_method("get_measurement_memory"):
-					# A bound, UNmeasured terminal can still carry the ghost of an
-					# earlier collapse. Keep it under its own keys: written as
-					# has_been_measured with no outcome, the load below used to
-					# mark_measured("") the live terminal — "INVALID: measured but
-					# no outcome recorded", a plot nobody could strike or gather
-					# again (soft-lock, overnight wave 4, 2026-11-09).
-					var mem = plot.get_measurement_memory()
-					plot_data["memory_outcome"] = str(mem.get("outcome", ""))
-					plot_data["memory_probability"] = float(mem.get("probability", 0.0))
-				# Strikes banked on the plot, waiting for Q (Terminal.strikes). Without
-				# this a save/load silently threw the whole bank away.
+				plot_data["register_id"] = int(plot.bound_register_id)
+				plot_data["biome_name"] = str(plot.bound_biome_name)
+				plot_data["north_emoji"] = str(plot.north_emoji)
+				plot_data["south_emoji"] = str(plot.south_emoji)
 				if plot.terminal and "strikes" in plot.terminal and not plot.terminal.strikes.is_empty():
 					plot_data["strikes"] = plot.terminal.strikes.duplicate(true)
-				# Attention (Terminal.lit): a struck plot is dark. All dark is
-				# dormant, and a dormant world has to load dormant.
-				if plot.terminal and "lit" in plot.terminal:
-					plot_data["lit"] = bool(plot.terminal.lit)
-			elif has_memory and plot.has_method("get_measurement_memory"):
-				var memory = plot.get_measurement_memory()
-				plot_data["north_emoji"] = str(memory.get("north_emoji", ""))
-				plot_data["south_emoji"] = str(memory.get("south_emoji", ""))
-				plot_data["measured_outcome"] = str(memory.get("outcome", ""))
-				plot_data["measured_probability"] = float(memory.get("probability", 0.0))
 
 			if "persistent_gates" in plot:
 				var serialized_gates = []
@@ -534,8 +493,17 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 								var saved_strikes = plot_data.get("strikes", [])
 								if saved_strikes is Array and not saved_strikes.is_empty():
 									t.strikes = saved_strikes.duplicate(true)
-								# Pre-attention saves carry no flag: a bound probe was lit.
-								t.lit = bool(plot_data.get("lit", true))
+								# Version 11 saves written before the one attention state:
+								# a plot saved dark (a "lit": false key) still held its probe
+								# and loads attended with its bank, the key ignored. A legacy
+								# measured terminal (measured_outcome and measured_probability
+								# on a bound plot, no bank) loads attended with a one-entry
+								# bank built from that outcome and probability.
+								var legacy_outcome := str(plot_data.get("measured_outcome", ""))
+								if t.strikes.is_empty() and legacy_outcome != "":
+									t.strikes.append(ProbeActions.legacy_measured_bank_entry(
+										farm, saved_biome, saved_register, legacy_outcome,
+										float(plot_data.get("measured_probability", 0.5))))
 							else:
 								_log("warn", "save", "⚠️", "Terminal restore bind rejected at %s for register %d in %s" % [
 									str(pos), saved_register, saved_biome
@@ -544,29 +512,6 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 							_log("warn", "save", "⚠️", "No free terminal while restoring bound plot at %s" % str(pos))
 					else:
 						_log("warn", "save", "⚠️", "No terminal pool while restoring bound plot at %s" % str(pos))
-
-					# Restore measurement state if present. A live terminal is marked
-					# measured ONLY with a recorded outcome; without one it stays a
-					# valid BOUND terminal (its banked strikes still gatherable) and
-					# any ghost goes to plot memory. This also repairs saves written
-					# before the save-side fix above.
-					if plot_data.get("has_been_measured", false):
-						var outcome = str(plot_data.get("measured_outcome", ""))
-						var probability = plot_data.get("measured_probability", 0.5)
-						if outcome != "" and plot.terminal and plot.terminal.is_bound:
-							plot.terminal.mark_measured(outcome, probability)
-						elif plot.has_method("remember_measurement"):
-							var mem_outcome: String = outcome if outcome != "" else str(plot_data.get("memory_outcome", ""))
-							var mem_prob = probability if outcome != "" else plot_data.get("memory_probability", 0.5)
-							if mem_outcome != "":
-								plot.remember_measurement(mem_outcome, mem_prob, saved_north, saved_south)
-			elif plot_data.get("has_been_measured", false):
-				var memory_outcome = plot_data.get("measured_outcome", "")
-				var memory_probability = plot_data.get("measured_probability", 0.5)
-				var memory_north = plot_data.get("north_emoji", "")
-				var memory_south = plot_data.get("south_emoji", "")
-				if plot.has_method("remember_measurement"):
-					plot.remember_measurement(memory_outcome, memory_probability, memory_north, memory_south)
 
 			plot.theta_frozen = plot_data.get("theta_frozen", false)
 			plot.lindblad_pump_active = plot_data.get("lindblad_pump_active", false)

@@ -7,11 +7,15 @@ extends RefCounted
 ## Replaces coordinate-based FarmPlot with ID-based binding to Registers.
 ## Terminals are probes that bind to registers in a biome's quantum bath.
 ##
+## One attention state: a plot is attended or it is not. Attended means a probe
+## is bound to it (`is_bound`). The bank (`strikes`) is separate.
+##
 ## Lifecycle:
-##   1. UNBOUND: Terminal exists but is not probing anything
-##   2. BOUND: Terminal bound to a register via ATTEND action
-##   3. MEASURED: Terminal has been measured but not harvested (frozen bubble)
-##   4. POP → returns to UNBOUND
+##   1. UNATTENDED: Terminal exists but is not probing anything
+##   2. ATTENDED: Terminal bound to a register via ATTEND (F)
+##   3. STRIKE (R): collapses the register and banks the harvest; the plot stays
+##      attended and can be struck again
+##   4. GATHER (Q): pays the bank and releases the probe -> UNATTENDED
 ##
 ## Terminology:
 ##   Terminal = Player-facing "Plot" (generic hardware port)
@@ -20,7 +24,6 @@ extends RefCounted
 signal state_changed(terminal: Terminal)
 signal bound(register_id: int, biome_name: String)
 signal unbound()
-signal measured(outcome: String)
 
 ## Unique identifier for this terminal (e.g., "T_01", "T_02")
 var terminal_id: String = ""
@@ -38,42 +41,21 @@ var current_emoji: String = ""
 var north_emoji: String = ""
 var south_emoji: String = ""
 
-## State flags
+## Attended = bound. There is no third state.
 var is_bound: bool = false
-var is_measured: bool = false
 
 ## Grid position where this terminal's bubble is displayed
-## Set when ATTEND places the bubble, cleared when POP removes it
+## Set when ATTEND places the bubble, cleared when the probe is released
 var grid_position: Vector2i = GridSentinel.INVALID_POSITION
 
-## Result of measurement (emoji outcome)
-var measured_outcome: String = ""
-
-## Recorded probability at MEASURE time - the "claim"
-## This is what POP will convert to credits, regardless of how ρ evolves
-## Ensemble model: this represents the snapshot we took from the ensemble
-var measured_probability: float = 0.0
-
-## Purity snapshot captured when the register was measured
-var measured_purity: float = 1.0
-var measured_register_id: int = -1
-var measured_biome_name: String = ""
-var measured_snapshot: Dictionary = {}
-
 ## The harvest banked by strikes on this plot, waiting for Q: one entry per
-## strike, {resource, amount, probability}. A strike collapses the qubit,
-## banks what it paid and darkens the plot; the probe stays, so F lights it
-## again and R can strike again (the Hamiltonian re-spreads the state while
-## anything is attended; waiting pays more). Q pays the bank out without
-## touching ρ; a dark plot then returns to fog.
+## strike, {resource, amount, probability}. A strike collapses the qubit and
+## banks what it paid; the plot stays attended, so R can strike again (the
+## Hamiltonian re-spreads the state while anything is attended; waiting pays
+## more). Q pays the bank out without touching rho and releases the probe.
+## When no plot anywhere is attended the world is dormant: the batcher stops
+## stepping rho (BiomeEvolutionBatcher.is_attention_dormant).
 var strikes: Array = []
-
-## Attention (❔ attend). A lit plot is being attended: F lights it, R strikes
-## it and it goes dark again (we measured it and stopped thinking about it).
-## A dark plot keeps its probe, its register and its bank; only attention
-## left. When no plot anywhere is lit the world is dormant: the batcher stops
-## stepping ρ (BiomeEvolutionBatcher.is_attention_dormant).
-var lit: bool = false
 
 
 func _init(id: String = ""):
@@ -90,15 +72,7 @@ func bind_to_register(register_id: int, biome_name: String, emoji_pair: Dictiona
 	bound_register_id = register_id
 	bound_biome_name = biome_name  # String, not Node
 	is_bound = true
-	is_measured = false
-	measured_outcome = ""
-	measured_probability = 0.0
-	measured_purity = 1.0
-	measured_register_id = -1
-	measured_biome_name = ""
-	measured_snapshot.clear()
 	strikes.clear()
-	lit = true
 
 	# Store emoji pair if provided
 	if emoji_pair.has("north"):
@@ -123,82 +97,13 @@ func unbind() -> void:
 	bound_register_id = -1
 	bound_biome_name = ""
 	is_bound = false
-	is_measured = false
-	measured_outcome = ""
-	measured_probability = 0.0
-	measured_purity = 1.0
-	measured_register_id = -1
-	measured_biome_name = ""
-	measured_snapshot.clear()
 	strikes.clear()
-	lit = false
 	current_emoji = ""
 	north_emoji = ""
 	south_emoji = ""
 	grid_position = GridSentinel.INVALID_POSITION
 
 	unbound.emit()
-	state_changed.emit(self)
-
-
-## Mark this terminal as measured with the given outcome
-func mark_measured(outcome: String, probability: float = 0.0, purity: float = 1.0, snapshot: Dictionary = {}) -> void:
-	if not is_bound:
-		push_warning("Cannot measure unbound terminal %s" % terminal_id)
-		return
-
-	is_measured = true
-	measured_outcome = outcome
-	measured_probability = probability
-	current_emoji = outcome  # Update display to show collapsed state
-	measured_purity = purity
-	measured_register_id = bound_register_id
-	measured_biome_name = bound_biome_name
-	measured_snapshot = snapshot.duplicate() if snapshot else {}
-
-	measured.emit(outcome)
-	state_changed.emit(self)
-
-
-## Release the quantum register while keeping the measurement snapshot
-## This allows the register to be attended and measured again by another terminal
-func release_register() -> void:
-	# Free the quantum register but keep measurement data on terminal.
-
-	# After MEASURE:
-	# - Register becomes available for another terminal to bind to
-	# - This terminal keeps its measurement result (outcome + probability)
-	# - Terminal stays on the grid showing the frozen measurement
-
-	# This enables multiple measurements of the same quantum axis by chunking
-	# probability across multiple measurement cycles.
-	if not is_bound:
-		return
-
-	bound_register_id = -1
-	bound_biome_name = ""
-	is_bound = false
-	lit = false
-	# KEEP: is_measured, measured_outcome, measured_probability (the measurement snapshot)
-	# KEEP: grid_position (terminal stays visible on grid)
-	# KEEP: north_emoji, south_emoji (reference for the measurement basis)
-
-	state_changed.emit(self)
-
-
-func clear_measurement() -> void:
-	# Clear the measured state while remaining bound.
-	if not is_measured:
-		return
-
-	is_measured = false
-	measured_outcome = ""
-	measured_probability = 0.0
-	measured_purity = 1.0
-	measured_register_id = -1
-	measured_biome_name = ""
-	measured_snapshot.clear()
-	current_emoji = north_emoji if north_emoji != "" else "?"
 	state_changed.emit(self)
 
 
@@ -213,12 +118,7 @@ func get_state() -> Dictionary:
 		"terminal_id": terminal_id,
 		"is_bound": is_bound,
 		"bound_register_id": bound_register_id,
-		"is_measured": is_measured,
-		"measured_outcome": measured_outcome,
-		"measured_probability": measured_probability,
-		"measured_snapshot": measured_snapshot,
 		"strikes": strikes.duplicate(true),
-		"lit": lit,
 		"current_emoji": current_emoji,
 		"north_emoji": north_emoji,
 		"south_emoji": south_emoji,
@@ -228,12 +128,9 @@ func get_state() -> Dictionary:
 
 ## Get the emoji that should be displayed
 func get_display_emoji() -> String:
-	if is_measured:
-		return measured_outcome
-	elif is_bound:
+	if is_bound:
 		return current_emoji if current_emoji else "?"
-	else:
-		return ""
+	return ""
 
 
 ## Get the emoji pair for this terminal's bound register
@@ -248,45 +145,24 @@ func get_binding_info() -> Dictionary:
 		"register_id": bound_register_id,
 		"biome_name": bound_biome_name,
 		"grid_position": grid_position,
-		"emoji_pair": get_emoji_pair(),
-		"is_measured": is_measured,
-		"measured_outcome": measured_outcome,
-		"measured_probability": measured_probability
+		"emoji_pair": get_emoji_pair()
 	}
 
 
 ## Check if this terminal can be used for ATTEND action
 func can_attend() -> bool:
-	# Strike releases is_bound but keeps is_measured until Q. Recycle is wipe.
-	return not is_bound and not is_measured
+	return not is_bound
 
 
-## Check if this terminal can be used for MEASURE action
-## Strike needs attention: a dark plot is lit by F first.
+## Check if this terminal can be used for STRIKE (measure): any attended plot.
 func can_measure() -> bool:
-	return is_bound and not is_measured and lit
+	return is_bound
 
 
 ## Bank one strike's harvest on this plot (see `strikes`).
 func bank_strike(resource: String, amount: int, probability: float) -> void:
 	strikes.append({"resource": resource, "amount": amount, "probability": probability})
 	current_emoji = resource
-	state_changed.emit(self)
-
-
-## F on a dark plot that still holds its probe: attend to it again.
-func light() -> void:
-	if lit or not is_bound:
-		return
-	lit = true
-	state_changed.emit(self)
-
-
-## R just struck: stop attending. The register, the probe and the bank stay.
-func darken() -> void:
-	if not lit:
-		return
-	lit = false
 	state_changed.emit(self)
 
 
@@ -302,61 +178,34 @@ func banked_totals() -> Dictionary:
 	return out
 
 
-## Check if this terminal can be used for POP action
+## Q is available on any attended plot: with a bank it pays, without one it
+## only lets the plot go.
 func can_pop() -> bool:
-	return is_measured or has_banked()
+	return is_bound
 
 
 ## Validate that terminal state is internally consistent
 ## Returns error message if invalid state detected, empty string if valid
 func validate_state() -> String:
-	# Valid state combinations:
-	# UNBOUND: is_bound=false, is_measured=false
-	# BOUND: is_bound=true, is_measured=false, bound_register_id>=0
-	# MEASURED: is_bound=true, is_measured=true, measured_outcome!=""
-
 	if not is_bound:
-		# Unbound state should have no register
+		# Unattended: no register, no biome, no bank.
 		if bound_register_id != -1:
 			return "INVALID: unbound but has register_id"
 		if bound_biome_name != "":
 			return "INVALID: unbound but has biome name"
-
-		if is_measured:
-			# Allow measured snapshot even though terminal is unbound
-			if measured_outcome.is_empty():
-				return "INVALID: measured but no outcome recorded"
-			if measured_probability <= 0.0:
-				return "INVALID: measured but probability not set"
-			return ""
-
 		return ""
 
-	# Bound state (is_bound=true)
 	if bound_register_id < 0:
 		return "INVALID: bound but register_id invalid"
 	if bound_biome_name == "":
 		return "INVALID: bound but no biome name"
-
-	if is_measured:
-		# Measured state requires outcome
-		if measured_outcome.is_empty():
-			return "INVALID: measured but no outcome recorded"
-		if measured_probability <= 0.0:
-			return "INVALID: measured but probability not set"
-	else:
-		# Bound but not measured - should have emojis
-		if north_emoji.is_empty() or south_emoji.is_empty():
-			return "INVALID: bound but no emojis set"
-
+	if north_emoji.is_empty() or south_emoji.is_empty():
+		return "INVALID: bound but no emojis set"
 	return ""
 
 
 ## String representation for debugging
 func _to_string() -> String:
 	if not is_bound:
-		return "Terminal[%s]: UNBOUND" % terminal_id
-	elif is_measured:
-		return "Terminal[%s]: MEASURED(%s, p=%.2f)" % [terminal_id, measured_outcome, measured_probability]
-	else:
-		return "Terminal[%s]: BOUND(reg=%d, %s/%s)" % [terminal_id, bound_register_id, north_emoji, south_emoji]
+		return "Terminal[%s]: UNATTENDED" % terminal_id
+	return "Terminal[%s]: ATTENDED(reg=%d, %s/%s, bank=%d)" % [terminal_id, bound_register_id, north_emoji, south_emoji, strikes.size()]

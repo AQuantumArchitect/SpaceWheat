@@ -79,12 +79,11 @@ def test_middle_click_routes_like_the_e_key():
     assert "MOUSE_BUTTON_MIDDLE" in FIELD
 
 
-def test_a_refusing_tap_names_the_gather_gesture_from_the_keymap():
+def test_a_tap_on_an_attended_plot_strikes_instead_of_attending_again():
     body = _body(QII, "handle_bubble_tap")
-    assert "_gather_gesture_words()" in body and '"already_measured"' in body
-    words = _body(QII, "_gather_gesture_words")
-    assert "ToolConfig.get_hold_verb()" in words and "InputBindingRegistry.ACTION_KEYS" in words
-    assert '"Q"' not in words, "the key label comes from the keymap, not a hand-written letter"
+    assert "already_measured" not in body and "_gather_gesture_words" not in body
+    applies = _body(QII, "_tap_verb_applies")
+    assert 'if verb == "attend":' in applies and "return terminal == null" in applies
 
 
 def test_hold_reuses_the_plot_tile_constant_and_fires_before_release():
@@ -215,13 +214,14 @@ def test_tap_cycle_hold_right_click_and_middle(seat):
     st = seat.state()
     assert st["current_plot_idx"] == 0 and st["field_sel_plot"] == 0, st
     assert seat.verbs() == []
-    # further taps alternate attend / strike
+    # further taps: attend once, then strike (and strike again): a struck plot stays
+    # attended, so there is nothing to attend a second time
     seen = []
     for _ in range(4):
         seat.tap()
         seen += [a for a, ok in seat.verbs() if ok]
-    assert seen == ["attend", "measure", "attend", "measure"], seen
-    # the plot is struck: right click gathers
+    assert seen == ["attend", "measure", "measure", "measure"], seen
+    # the plot is struck and attended: right click gathers and lets it go
     seat.t("tap", pos=PLOT, button="right", settle_frames=14)
     assert seat.verbs() == [("pop", True)]
     # nothing banked now: right click and hold stay silent no-ops

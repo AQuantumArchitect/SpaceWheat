@@ -864,13 +864,11 @@ func _transform_plot_to_ui_data(pos: Vector2i, plot, terminal = null) -> Diction
 	if plot and plot.entangled_plots:
 		entangled_list = plot.entangled_plots.keys()
 
-	var terminal_active = terminal and (terminal.is_bound or terminal.is_measured)
+	var terminal_active = terminal and terminal.is_bound
 	# Live QC register (plot_idx ≡ register_id): the bubble renders straight from
 	# the quantum_computer even with NO terminal — watching the substrate is free.
-	# A terminal only overlays the collapsed outcome after a strike (Measure).
+	# A terminal marks the plot attended.
 	var live := _resolve_live_register(pos)
-	var memory = plot.get_measurement_memory() if plot and plot.has_method("get_measurement_memory") else {}
-	var memory_visible = not terminal_active and live.is_empty() and bool(memory.get("has_memory", false))
 
 	var ui_data = {
 		"position": pos,
@@ -881,13 +879,7 @@ func _transform_plot_to_ui_data(pos: Vector2i, plot, terminal = null) -> Diction
 		"south_emoji": "",
 		"north_probability": 0.0,
 		"south_probability": 0.0,
-		"has_been_measured": terminal != null and terminal.is_measured,
 		"bank_text": _bank_text(terminal),
-		"memory_visible": memory_visible,
-		"memory_outcome": str(memory.get("outcome", "")),
-		"memory_north_emoji": str(memory.get("north_emoji", "")),
-		"memory_south_emoji": str(memory.get("south_emoji", "")),
-		"memory_probability": float(memory.get("probability", 0.0)),
 		"entangled_plots": entangled_list,
 		"lindblad_pump_active": plot and plot.lindblad_pump_active,
 		"lindblad_drain_active": plot and plot.lindblad_drain_active,
@@ -928,43 +920,29 @@ func _transform_plot_to_ui_data(pos: Vector2i, plot, terminal = null) -> Diction
 			ui_data["berry_rate"] = rate_info.get("rate", 0.0)
 			ui_data["berry_eta_s"] = rate_info.get("eta_s", -1.0)
 
-	# CASE 1: Terminal-bound or measured (from ATTEND/MEASURE) - takes priority for emoji display
+	# CASE 1: Terminal-bound (attended) - takes priority for emoji display
 	if terminal_active:
 		ui_data["north_emoji"] = terminal.north_emoji
 		ui_data["south_emoji"] = terminal.south_emoji
 
-		# If measured, show the measured outcome
-		if terminal.is_measured:
-			ui_data["has_been_measured"] = true
-			# Set probability to 1.0 for measured outcome
-			if terminal.measured_outcome == terminal.north_emoji:
-				ui_data["north_probability"] = 1.0
-				ui_data["south_probability"] = 0.0
-			elif terminal.measured_outcome == terminal.south_emoji:
-				ui_data["north_probability"] = 0.0
-				ui_data["south_probability"] = 1.0
-			else:
-				ui_data["north_probability"] = 0.5
-				ui_data["south_probability"] = 0.5
-		else:
-			# Get probabilities from biome's quantum_computer (unmeasured bound state)
-			var north_prob = 0.5
-			var south_prob = 0.5
-			# Resolve biome from terminal's biome name
-			var biome = biomes.get(terminal.bound_biome_name, null)
+		# Probabilities from the biome's quantum_computer (the attended register is live)
+		var north_prob = 0.5
+		var south_prob = 0.5
+		# Resolve biome from terminal's biome name
+		var biome = biomes.get(terminal.bound_biome_name, null)
 
-			if biome and biome.quantum_computer:
-				north_prob = biome.get_emoji_probability(terminal.north_emoji)
-				south_prob = biome.get_emoji_probability(terminal.south_emoji)
+		if biome and biome.quantum_computer:
+			north_prob = biome.get_emoji_probability(terminal.north_emoji)
+			south_prob = biome.get_emoji_probability(terminal.south_emoji)
 
-				# Normalize to ensure they sum to 1.0
-				var total = north_prob + south_prob
-				if total > 0.0:
-					north_prob /= total
-					south_prob /= total
+			# Normalize to ensure they sum to 1.0
+			var total = north_prob + south_prob
+			if total > 0.0:
+				north_prob /= total
+				south_prob /= total
 
-			ui_data["north_probability"] = north_prob
-			ui_data["south_probability"] = south_prob
+		ui_data["north_probability"] = north_prob
+		ui_data["south_probability"] = south_prob
 
 	# CASE 1b: Live QC register, no terminal — the default "watch the substrate"
 	# view. Emoji axis + probabilities come straight from the biome's quantum_computer.

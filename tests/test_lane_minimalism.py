@@ -636,33 +636,32 @@ def test_unreadable_wallet_fails_toward_village_basket():
     assert "chart_short_refusal" in disc_arm
 
 
-def test_after_strike_names_q_not_attend():
-    """lantern_door: after 🧺, [R] Strike then [F] Attend; the harvest stuck,
-    [Q] not the next key. Strike releases is_bound; Ace F named Attend and
-    wiped the measure. Name [Q] until the harvest lands. Do not Attend.
-    (The chart price is 📜 since #103 — bought, not struck — so the walk
-    itself no longer strikes; the measured-plot rules below still hold.)"""
+def test_after_strike_the_plot_stays_attended_and_f_does_not_attend():
+    """A struck plot stays attended (one attention state), so Ace F on it is
+    Fast-Fwd, never Attend: an attend there would be a no-op. The old
+    "Already measured — Q harvests it" refusals and the measured-terminal
+    lookups are gone with the state they guarded."""
     prog = src(PROG)
     ace = prog.split("static func ace_f_would_attend()")[1].split("\nstatic func ")[0]
-    assert "_plot_measured(col)" in ace
+    assert "_plot_bound(col)" in ace and "_plot_measured" not in ace
     term = prog.split("static func _plot_terminal(")[1].split("\nstatic func ")[0]
     assert "get_terminal_at_grid_pos" in term
     pool = src(ROOT / "Core" / "GameMechanics" / "TerminalPool.gd")
     free = pool.split("func get_unbound_terminal()")[1].split("\nfunc ")[0]
-    assert "is_measured" in free
-    assert "func get_measured_terminal_for_register" in pool
+    assert "is_measured" not in free
+    assert "get_measured_terminal_for_register" not in pool
     probe = src(ROOT / "Core" / "Actions" / "ProbeActions.gd")
     attend = probe.split("static func action_attend")[1].split("static func _first_unbound_register")[0]
-    assert "get_measured_terminal_for_register" in attend
-    assert "Already measured — Q harvests it." in attend
+    assert "get_measured_terminal_for_register" not in attend
+    assert "Already measured" not in attend
     can = src(ROOT / "Core" / "GameMechanics" / "Terminal.gd")
     expl = can.split("func can_attend()")[1].split("\nfunc ")[0]
-    assert "is_measured" in expl
+    assert "is_measured" not in expl and "not is_bound" in expl
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     ctx = qii.split("func build_chip_context()")[1].split("\nfunc ")[0]
-    assert "is_measured" in ctx
+    assert "is_measured" not in ctx and "lit" not in ctx.replace("literal", "")
     block = qii.split("func _block_reason_for_player")[1].split("func _tracked_elsewhere_hint")[0]
-    assert "Already measured — Q harvests it." in block
+    assert "Already measured" not in block
 
 
 def test_lantern_teaching_names_one_next_key():

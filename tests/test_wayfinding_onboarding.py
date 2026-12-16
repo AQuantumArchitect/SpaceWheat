@@ -23,7 +23,7 @@ def test_wayfinding_asks_in_order_and_keeps_its_slot():
                      ("gate_sequence_contains", "batch_strike"),
                      ("gate_sequence_contains", "batch_gather")]
     assert "Shift" not in st["tutorial_hint"] and len(st["tutorial_hint"]) <= 70
-    assert st["redarken_biome"] == "StarterForest"
+    assert "redarken_biome" not in st, "a strike no longer darkens: the fog-again step is retired"
     assert "Shift+R" in st["body"] and "Shift+Q" in st["body"] and "Shift+F" not in st["body"]
 
 
@@ -41,9 +41,11 @@ def test_orbit_and_mass_verbs_are_recorded():
     assert "batch_attend" not in qii
 
 
-def test_mass_strike_darkens_and_music_is_not_wired_to_it():
+def test_orbit_is_credited_after_the_grace_and_music_is_not_wired_to_the_mass_strike():
     qm = src("Core/Quests/QuestManager.gd")
     tick = qm.split("func _tick_wayfinding_lesson")[1].split("\nfunc ")[0]
-    assert "ORBIT_GRACE_SEC" in qm and "unreveal_plot" in tick and "batch_strike" in tick
+    assert "ORBIT_GRACE_SEC" in qm and '"orbit"' in tick
+    # the mass strike leaves the forest attended: nothing is fogged again
+    assert "unreveal_plot" not in tick and "batch_strike" not in tick and "redarken" not in qm
     assert "plot_unrevealed" in src("Core/Farm.gd")
     assert "batch_strike" not in "".join(p.read_text() for p in (ROOT / "Core").rglob("*Music*.gd"))

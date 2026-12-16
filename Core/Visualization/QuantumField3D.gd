@@ -926,35 +926,11 @@ func _update_bank_badge(b: Dictionary, bname: String) -> void:
 	b["bank_nodes"] = nodes
 
 
-## Attention: a lit plot glows; a struck plot keeps its probe and its bank but
-## goes dark (Terminal.lit), so its ball dims and its pole sprites fade back.
-## Fog is still fog (_set_bubble_revealed). Written only on a change.
-func _update_attention_visual(b: Dictionary, bname: String) -> void:
-	var dark := false
-	if bool(b.get("revealed", false)) and farm_ref != null and is_instance_valid(farm_ref) \
-			and farm_ref.get("terminal_pool") != null:
-		var term = farm_ref.terminal_pool.get_terminal_for_register(int(b.reg), bname)
-		dark = term != null and bool(term.is_bound) and not bool(term.lit)
-	var revealed := bool(b.get("revealed", false))
-	# lit = the record's gate (GlyphReading `lit`): attended and not struck dark. A dark
-	# register carries no cage at all: dark is not zero.
-	b["lit"] = revealed and not dark
-	var sig := "%s:%s" % [revealed, dark]
-	if sig == str(b.get("attn_sig", "")):
-		return
-	b["attn_sig"] = sig
-	if not revealed:
-		return
-	var mesh = b.get("mesh")
-	if mesh != null and is_instance_valid(mesh) and mesh.material_override is StandardMaterial3D:
-		(mesh.material_override as StandardMaterial3D).albedo_color = (
-			Color(_glow.r * 0.4, _glow.g * 0.4, _glow.b * 0.4, 0.05) if dark
-			else Color(_glow.r, _glow.g, _glow.b, 0.12)
-		)
-	for k in ["spr", "np"]:
-		var node = b.get(k)
-		if node != null and is_instance_valid(node) and "modulate" in node:
-			node.modulate.a = 0.35 if dark else 1.0
+## The record's gate (GlyphReading `lit`): a revealed register draws its reading.
+## Attention is one state (a probe is bound), so nothing dims once it is struck.
+## Fog is still fog (_set_bubble_revealed).
+func _update_attention_visual(b: Dictionary) -> void:
+	b["lit"] = bool(b.get("revealed", false))
 
 
 func _queue_reticle_redraw() -> void:
@@ -1437,7 +1413,7 @@ func _tick_field(dt: float) -> void:
 	var t2 := Time.get_ticks_usec()
 	for b in _bubbles:
 		_update_bank_badge(b, bname)
-		_update_attention_visual(b, bname)
+		_update_attention_visual(b)
 		var snap = vc.get_snapshot(b.reg)
 		if typeof(snap) != TYPE_DICTIONARY or snap.is_empty():
 			_hide_cage(b)
@@ -2647,14 +2623,6 @@ func dev_tap_register_edge(idx: int) -> Vector2i:
 ## filters its targets on `visible` will believe it cannot click the ground it can see —
 ## which is precisely how #513 read as "unrevealed plots have no mouse target".
 ##
-## `measured` used to be hardcoded false here for the same reason — the field itself does not
-## track terminal state — and because this is the DEFAULT renderer that made every mouse-only
-## probe asserting on measured read a permanent false negative (wave 15: the stranger probe
-## failed "clicking a bubble measures it" on a tap that had demonstrably measured, since the
-## next tap harvested and paid out). A sensor that always says "no" is worse than no sensor.
-## It now reads the farm's own authority, BasePlot.is_measured — which is
-## `terminal.is_measured if terminal else _is_measured`, the same value the 2D path reports —
-## so the two renderers cannot disagree about what the player just did.
 func rig_bubble_state() -> Array:
 	var out: Array = []
 	for b in _bubbles:
@@ -2666,7 +2634,7 @@ func rig_bubble_state() -> Array:
 		out.append({
 			"pos": [int(b.grid_pos.x), int(b.grid_pos.y)],
 			"visible": _bubble_shown(b),
-			"measured": _is_plot_measured(b.grid_pos),
+			"attended": _is_plot_attended(b.grid_pos),
 			"biome": _last_biome,
 			"register_id": int(b.reg),
 			"axis": "%s%s" % [str(b.get("north_e", "")), str(b.get("south_e", ""))],
@@ -2825,17 +2793,12 @@ func _farm_is_live() -> bool:
 	return live == null or live == farm_ref
 
 
-## The farm's own measured state for a plot, or false when there is no farm to ask.
-## Deliberately NOT a field-local cache: the field renders state, it does not own it.
-func _is_plot_measured(grid_pos: Vector2i) -> bool:
-	if farm_ref == null or not is_instance_valid(farm_ref):
-		return false
-	if not farm_ref.has_method("get_plot"):
+## Attended = a probe is bound to the plot (the farm's own authority, not a field cache).
+func _is_plot_attended(grid_pos: Vector2i) -> bool:
+	if farm_ref == null or not is_instance_valid(farm_ref) or not farm_ref.has_method("get_plot"):
 		return false
 	var plot = farm_ref.get_plot(grid_pos)
-	if plot == null:
-		return false
-	return bool(plot.is_measured)
+	return plot != null and plot.terminal != null and bool(plot.terminal.is_bound)
 
 
 ## Rig tap support: the live screen position of the orb at a grid position (or (-1,-1) if it

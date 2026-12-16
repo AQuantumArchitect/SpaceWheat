@@ -21,9 +21,10 @@ def _fn(text, head):
 def test_probe_actions_already_states_are_noops():
     p = src("Core/Actions/ProbeActions.gd")
     assert 'return {"success": true, "noop": true, "already": already, "detail": detail}' in p
-    for code in ("already_bound", "already_measured"):
-        assert '_noop("%s"' % code in p
-        assert '"error": "%s"' % code not in p
+    assert '_noop("already_bound"' in p
+    assert '"error": "already_bound"' not in p
+    # one attention state: there is no "already measured" plot to refuse
+    assert "already_measured" not in p
 
 
 def test_noop_carries_no_player_message():

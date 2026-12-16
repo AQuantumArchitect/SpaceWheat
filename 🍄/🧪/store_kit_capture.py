@@ -69,7 +69,7 @@ def main():
         bs = t("bubble_state")
         target = None
         for b in bs.get("bubbles", []):
-            if b.get("measured"):
+            if b.get("attended"):
                 target = b["pos"]
                 break
         for i in range(6):

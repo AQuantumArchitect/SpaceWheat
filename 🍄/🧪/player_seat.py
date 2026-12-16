@@ -185,7 +185,7 @@ def cmd_look(seat: str, graph: bool = True) -> dict:
     # (L1e walled blind: focus decides what F/R/Q do, and text hid it.)
     if bs.get("ok"):
         field = [{"pos": b.get("pos"), "axis": b.get("axis"),
-                  "measured": bool(b.get("measured")), "biome": b.get("biome")}
+                  "attended": bool(b.get("attended")), "biome": b.get("biome")}
                  for b in bs.get("bubbles", []) if b.get("visible")]
     else:
         glance = _turn(seat, st, c, "plot_glance")

@@ -30,7 +30,6 @@ const CHANNEL_BUBBLE_PHASE_ARC := "bubble.phase_arc"
 const CHANNEL_BUBBLE_COHERENCE_SPIN := "bubble.coherence_spin"
 const CHANNEL_BUBBLE_PURITY_RING := "bubble.purity_ring"
 const CHANNEL_BUBBLE_UNCERTAINTY_RING := "bubble.uncertainty_ring"
-const CHANNEL_BUBBLE_MEASURED_MARK := "bubble.measured_mark"
 const CHANNEL_FIELD_SELF_ENERGY_CONTOUR := "field.self_energy_contour"
 const CHANNEL_FIELD_DECOHERENCE_HEAT := "field.decoherence_heat"
 const CHANNEL_FIELD_ORBIT_TRAIL := "field.orbit_trail"
@@ -92,12 +91,6 @@ const CHANNELS := {
 		"source": "2 * sqrt(p_north * p_south)",
 		"motion_policy": MotionPolicy.STATE_SMOOTH,
 		"rule": "Ring thickness belongs to measurement uncertainty.",
-	},
-	CHANNEL_BUBBLE_MEASURED_MARK: {
-		"owner": "BatchedBubbleRenderer",
-		"source": "terminal measured state",
-		"motion_policy": MotionPolicy.STATIC,
-		"rule": "Measured status is a stable mark, not a pulse.",
 	},
 	CHANNEL_FIELD_SELF_ENERGY_CONTOUR: {
 		"owner": "QuantumProjectionFieldRenderer",

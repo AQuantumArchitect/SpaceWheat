@@ -7,11 +7,13 @@ extends RefCounted
 ##   - ρ represents an ensemble of identically-prepared quantum systems
 ##   - ATTEND: Bind terminal to register (no quantum effect)
 ##   - MEASURE: Born sample + partial drain (η × purity fraction of population)
-##   - POP (gather, Q): pay the plot's bank (no quantum effect, ever: no
-##     measurement, no projection; Q on a plot with nothing banked is a no-op)
+##   - POP (gather, Q): pay the plot's bank and release the probe (no quantum
+##     effect, ever: no measurement, no projection; with an empty bank it
+##     releases and charges nothing)
 ##
-## Attention (Terminal.lit): F lights a plot, R strikes and darkens it, Q never
-## changes it. All dark = dormant: the batcher stops stepping ρ.
+## Attention: a plot is attended (a probe is bound to it) or it is not. F attends,
+## R strikes and leaves the plot attended, Q pays the bank and lets the plot go.
+## Nothing attended = dormant: the batcher stops stepping ρ.
 ##   - HARVEST: Broad multi-terminal cleanup / harvest loop
 ##
 ## Measurement Physics:
@@ -91,31 +93,8 @@ static func action_attend(terminal_pool, biome, economy = null, register_id: int
 				"blocked": true
 			}
 		if terminal_pool.is_register_bound(resolved_register, biome_name):
-			# A struck plot is dark but keeps its probe: F attends to it again,
-			# free (the probe is already there). Lit already: nothing to do.
-			var held = terminal_pool.get_terminal_for_register(resolved_register, biome_name) \
-					if terminal_pool.has_method("get_terminal_for_register") else null
-			if held != null and not bool(held.lit):
-				held.light()
-				return {
-					"success": true,
-					"relit": true,
-					"terminal": held,
-					"register_id": resolved_register,
-					"emoji_pair": held.get_emoji_pair(),
-					"probability": float(biome.get_register_probability(resolved_register)) \
-							if biome.has_method("get_register_probability") else 0.0,
-					"biome_name": biome_name
-				}
 			return _noop("already_bound",
 				"Register %d in %s is already attended." % [resolved_register, biome_name])
-		# lantern_door: Strike frees is_bound. Attend rebound the same axis
-		# and wiped the 🦅 snapshot. Q harvests; F does not.
-		if terminal_pool.has_method("get_measured_terminal_for_register"):
-			var frozen = terminal_pool.get_measured_terminal_for_register(
-				resolved_register, biome_name)
-			if frozen != null:
-				return _noop("already_measured", "Already measured — Q harvests it.")
 
 	# 3. Preflight cost (after availability gates)
 	var attend_cost_gate = _preflight_action(economy, "attend")
@@ -227,29 +206,10 @@ static func action_measure(terminal, biome, economy = null, farm = null) -> Dict
 
 	# 2. Validate terminal can be measured
 	if not terminal.can_measure():
-		# Check measured BEFORE bound: a measured terminal releases its register
-		# (is_bound→false), so the bound check would otherwise mislabel it "not bound".
-		if terminal.is_measured:
-			return _noop("already_measured", "Already measured — Q harvests it.")
-		if not terminal.is_bound:
-			return {
-				"success": false,
-				"error": "not_bound",
-				"message": "Nothing to measure — select a plot first (G H J K L ;).",
-				"blocked": true
-			}
-		# Strike needs attention: a dark plot (struck already) is lit by F first.
-		if not bool(terminal.lit):
-			return {
-				"success": false,
-				"error": "not_lit",
-				"message": "That plot is dark — F attends to it, then R strikes.",
-				"blocked": true
-			}
 		return {
 			"success": false,
-			"error": "cannot_measure",
-			"message": "Terminal cannot be measured.",
+			"error": "not_bound",
+			"message": "Nothing to measure — select a plot first (G H J K L ;).",
 			"blocked": true
 		}
 
@@ -325,16 +285,15 @@ static func action_measure(terminal, biome, economy = null, farm = null) -> Dict
 	# strike that "did nothing" (#90). Gates already do this.
 	_refresh_viz(biome)
 
-	# 5. Bank the strike and go dark. The probe stays on the plot (bound,
-	#    unmeasured) holding the bank; F lights it again and R can strike
-	#    again; Q pays the bank without touching ρ. The reward is priced NOW,
+	# 5. Bank the strike. The probe stays on the plot, which stays attended
+	#    and holds the bank; R can strike again; Q pays the bank without
+	#    touching ρ and lets the plot go. The reward is priced NOW,
 	#    from the strike-time probability (−kT·log p) — a re-strike right
 	#    after a collapse finds p≈1 and pays the floor, so letting the
 	#    Hamiltonian re-spread the qubit is what pays.
 	var bloch_r := clampf(float(snapshot.get("r", 0.5)), 0.0, 1.0)
 	var amount := _strike_reward_amount(biome, farm, outcome, recorded_probability, bloch_r, register_id)
 	terminal.bank_strike(outcome, amount, recorded_probability)
-	terminal.darken()
 	# spiral_breaks: a strike on a word you have incorporated is the lesson
 	# ("harvest what you know"); the quest ledger counts it as strike_known.
 	# `known` and `known_multiplier` are the glow's own check (word_known) and
@@ -505,15 +464,6 @@ static func _sample_born_outcome(terminal, _biome, _register_id: int, north_prob
 	}
 
 
-static func _finalize_measurement_terminal(terminal, outcome: String, recorded_probability: float, snapshot: Dictionary) -> void:
-	if not terminal:
-		return
-	var final_snapshot = snapshot.duplicate(true) if snapshot is Dictionary else {}
-	final_snapshot["purity"] = 1.0
-	terminal.mark_measured(outcome, recorded_probability, 1.0, final_snapshot)
-	terminal.release_register()
-
-
 ## THE vocabulary rule (#105). One function reads the player's vocabulary and
 ## answers for any plot axis; the glow (QuantumField3D, PlotTile), the strike
 ## receipt and every payout (strike, gather, pop) read this and nothing else.
@@ -613,6 +563,19 @@ static func same_word(ic, north: String, south: String) -> bool:
 ## What one strike of `resource` at strike-time probability `p` pays: the
 ## same price as a gather of a frozen measurement (−kT·log p × affinity ×
 ## incorporation), at least 1.
+## A legacy measured terminal (a version 11 save written before the one attention
+## state) loads as an attended plot holding a one-entry bank: its measured
+## outcome and probability, priced like a strike of that outcome at that
+## probability. The bank entry shape is Terminal.strikes'.
+static func legacy_measured_bank_entry(farm, biome_name: String, register_id: int, outcome: String, probability: float) -> Dictionary:
+	var biome = farm.grid.get_biome(biome_name) if farm and ("grid" in farm) and farm.grid and farm.grid.has_biomes() else null
+	var bloch_r := 0.5
+	if biome and biome.viz_cache and register_id >= 0:
+		bloch_r = clampf(float(biome.viz_cache.get_bloch(register_id).get("r", 0.5)), 0.0, 1.0)
+	var amount := _strike_reward_amount(biome, farm, outcome, probability, bloch_r, register_id)
+	return {"resource": outcome, "amount": amount, "probability": probability}
+
+
 static func _strike_reward_amount(biome, farm, resource: String, p: float, bloch_r: float, register_id: int) -> int:
 	var kT = EnergyPricing.biome_temperature(biome, farm)
 	var energy: float = EnergyPricing.surprisal_energy(clampf(p, 0.0, 1.0), kT)
@@ -623,66 +586,6 @@ static func _strike_reward_amount(biome, farm, resource: String, p: float, bloch
 		axis = biome.quantum_computer.register_map.axis(register_id)
 	var sig_mult = _incorporation_reward_multiplier(str(axis.get("north", "")), str(axis.get("south", "")), bloch_r, farm)
 	return maxi(int(round(energy * affinity_bonus * sig_mult)), 1)
-
-
-static func _resolve_pop_reward_context(terminal, farm = null) -> Dictionary:
-	if not terminal:
-		return {}
-	var biome = _resolve_biome_from_terminal(farm, terminal)
-	var resource = terminal.measured_outcome
-	var recorded_prob = terminal.measured_probability
-	var register_id = terminal.measured_register_id
-	var terminal_id = terminal.terminal_id
-	var biome_name = terminal.measured_biome_name
-
-	# Surprisal reward MUST use the strike-time outcome probability (recorded at
-	# MEASURE), not the live post-collapse population. After a projective collapse the
-	# measured outcome's population is ≈1 by construction, so reading it gave every
-	# pop surprisal ≈ 0 → reward floored to 1, while the concentration cost (∝ p·r)
-	# maxed out — min reward + max cost on every strike (#125). recorded_probability
-	# is exactly "how rare was this collapse"; that is the Boltzmann price basis.
-	# (Live population only as a fallback when no recorded probability exists.)
-	var p_emoji = clampf(recorded_prob, 0.0, 1.0)
-	if recorded_prob <= 0.0 and biome and biome.quantum_computer and biome.quantum_computer.has_method("get_population"):
-		p_emoji = clampf(float(biome.quantum_computer.get_population(resource)), 0.0, 1.0)
-
-	var bloch_r := 0.5
-	if terminal.measured_snapshot.has("r"):
-		bloch_r = clampf(float(terminal.measured_snapshot["r"]), 0.0, 1.0)
-	elif biome and biome.viz_cache and register_id >= 0:
-		bloch_r = clampf(float(biome.viz_cache.get_bloch(register_id).get("r", 0.5)), 0.0, 1.0)
-
-	var affinity = FactionAffinity.get_affinity(resource, farm)
-	# Boltzmann scarcity: reward = surprisal energy E = −kT·log p (EnergyPricing).
-	# Rare outcome → bigger reward, bounded and smooth (no 1/p singularity).
-	var kT = EnergyPricing.biome_temperature(biome, farm)
-	# Keep the RAW energy through the multiplier chain and round ONCE at the
-	# end — rounding the surprisal first killed small-but-real rewards before
-	# the vocab bonus could multiply them (0.4 → 0 → ×4 = 0 → floored to 1).
-	var reward_energy: float = EnergyPricing.surprisal_energy(p_emoji, kT)
-	var reward_quantum = round(reward_energy)
-	var affinity_bonus = 1.0 + HamiltonianConfig.AFFINITY_REWARD_MAX * affinity
-	# Harvest bonus rides on whether this register's ICON is in the player's signature.
-	var pop_axis: Dictionary = {}
-	if biome and biome.quantum_computer and biome.quantum_computer.register_map and register_id >= 0:
-		pop_axis = biome.quantum_computer.register_map.axis(register_id)
-	var sig_mult = _incorporation_reward_multiplier(str(pop_axis.get("north", "")), str(pop_axis.get("south", "")), bloch_r, farm)
-	var resource_amount = maxi(int(round(reward_energy * affinity_bonus * sig_mult)), 1)
-
-	return {
-		"biome": biome,
-		"biome_name": biome_name,
-		"resource": resource,
-		"recorded_probability": recorded_prob,
-		"terminal_id": terminal_id,
-		"register_id": register_id,
-		"p_emoji": p_emoji,
-		"bloch_r": bloch_r,
-		"affinity": affinity,
-		"reward_quantum": reward_quantum,
-		"credits": reward_quantum,  # kT is the anchor now; no separate QC conversion
-		"resource_amount": resource_amount
-	}
 
 
 ## Per-biome regime (What Fades seam): is this biome's dissipative generator live?
@@ -913,20 +816,11 @@ static func action_pop(terminal, terminal_pool, economy = null, farm = null) -> 
 	if not harvest_result.get("success", false) or bool(harvest_result.get("noop", false)):
 		return harvest_result
 
-	# Capture biome name before unbinding
 	var biome_name = harvest_result.get("biome_name", "")
-	if biome_name == "":
-		biome_name = terminal.measured_biome_name if terminal.measured_biome_name != "" else terminal.bound_biome_name
 	var register_id = harvest_result.get("register_id", -1)
 
-	# A dark plot returns to fog once its bank is gathered (the probe comes
-	# home; ρ is untouched). A lit plot is still being attended: Q only takes
-	# the bank, the probe stays and so does the attention.
-	if terminal.is_bound and bool(terminal.lit):
-		terminal.strikes.clear()
-		terminal.state_changed.emit(terminal)
-		harvest_result["released"] = false
-		return harvest_result
+	# Gather never leaves the probe bound: the bank is paid (or was empty) and
+	# the plot goes back to unattended. rho is untouched.
 	terminal_pool.release_terminal(terminal)
 	harvest_result["released"] = true
 	_log("info", "farm", "📤", "Register %d released in %s" % [register_id, biome_name if biome_name else "biome"])
@@ -998,6 +892,9 @@ static func action_reap(farm, economy = null) -> Dictionary:
 	var total_flux_credits = int(reap_result.get("total_flux_credits", 0))
 	var total_icon_credits = int(reap_result.get("total_icon_credits", 0))
 
+	# The season is over: every probe goes home and nothing is attended.
+	var released_probes: Array = _release_every_probe(farm)
+
 	var reap_count_after = reap_count_before + 1
 	_set_reap_count(farm, reap_count_after)
 
@@ -1018,13 +915,13 @@ static func action_reap(farm, economy = null) -> Dictionary:
 		"total_gathered": int(gathered.get("total", 0)),
 		"total_credits": total_flux_credits + total_icon_credits + int(gathered.get("total", 0)),
 		"rite_credits": int(reap_result.get("rite_credits", 0)),
-		"harvest_results": []
+		"probes_released": released_probes.size(),
+		"harvest_results": released_probes
 	}
 
 
-## A plot is attended once its register has been bound, and stays attended when a
-## strike has since darkened it (measured, or holding a bank). Mills (⚙/🏭) and
-## blank axes are not bubbles. Returns "Biome:col" for every plot still dark.
+## A plot is attended once a probe is bound to its register. Mills (⚙/🏭) and
+## blank axes are not bubbles. Returns "Biome:col" for every plot still unattended.
 static func _unattended_plots(farm, biomes: Array) -> Array:
 	var dark: Array = []
 	if not farm or not ("grid" in farm) or not farm.grid or not ("terminal_pool" in farm) or not farm.terminal_pool:
@@ -1045,10 +942,32 @@ static func _unattended_plots(farm, biomes: Array) -> Array:
 			var south := str(ax.get("south", ""))
 			if north == "" or south == "" or "⚙" in (north + south) or "🏭" in (north + south):
 				continue
-			if pool.is_register_bound(col, name) or pool.get_measured_terminal_for_register(col, name) != null:
+			if pool.is_register_bound(col, name):
 				continue
 			dark.append("%s:%d" % [name, col])
 	return dark
+
+
+## Let every probe go (the end of a season): each plot is unattended afterwards.
+## Returns one {grid_position, terminal_id, credits} per probe released (Farm turns
+## each into terminal_released, so the bubbles and fog follow).
+static func _release_every_probe(farm) -> Array:
+	var pool = farm.terminal_pool if farm and ("terminal_pool" in farm) else null
+	var released: Array = []
+	if pool == null:
+		return released
+	for terminal in pool.get_all_terminals():
+		if terminal == null or not terminal.is_bound:
+			continue
+		var gp: Vector2i = terminal.grid_position
+		var tid: String = str(terminal.terminal_id)
+		if gp != GridSentinel.INVALID_POSITION and ("grid" in farm) and farm.grid:
+			var plot = farm.grid.get_plot(gp)
+			if plot and plot.terminal == terminal:
+				plot.terminal = null
+		pool.release_terminal(terminal)
+		released.append({"grid_position": gp, "terminal_id": tid, "credits": 0})
+	return released
 
 
 ## Pay and clear every banked strike across the whole terminal pool.
@@ -1097,70 +1016,30 @@ static func _prepare_pop_result(terminal, terminal_pool, economy = null, farm = 
 			"blocked": true
 		}
 
+	if not terminal.is_bound:
+		return _noop("not_attended", "Nothing attended here — F attends, R strikes, then Q gathers.")
+
 	if terminal.has_banked():
 		return _pay_bank(terminal, economy, farm)
 
+	# Attended with an empty bank: Q lets the plot go and charges nothing.
 	# Gather never disturbs the quantum state: no measurement, no projection.
-	# Q on a plot that was only attended (nothing banked) changes nothing and
-	# pays nothing — a silent no-op, the probe stays lit. Strike banks; Q pays.
-	if not terminal.is_measured:
-		return _noop("nothing_banked", "Nothing banked here — R strikes, then Q gathers.")
-
-	var reward_ctx = _resolve_pop_reward_context(terminal, farm)
-	var resource = str(reward_ctx.get("resource", terminal.measured_outcome))
-	var recorded_prob = float(reward_ctx.get("recorded_probability", terminal.measured_probability))
-	var terminal_id = str(reward_ctx.get("terminal_id", terminal.terminal_id))
-	var register_id = int(reward_ctx.get("register_id", terminal.measured_register_id))
-	var biome_name = str(reward_ctx.get("biome_name", terminal.measured_biome_name))
-	var p_emoji = float(reward_ctx.get("p_emoji", 0.0))
-	var bloch_r = float(reward_ctx.get("bloch_r", 0.5))
-	var affinity = float(reward_ctx.get("affinity", 0.0))
-	var reward_quantum = int(reward_ctx.get("reward_quantum", 1))
-	var credits = int(reward_ctx.get("credits", 1))
-	var resource_amount = maxi(int(reward_ctx.get("resource_amount", credits)), 1)
-
-	if economy:
-		# Flat, like strike: the badge on the Q chip and the number the wallet
-		# loses have to be the same number. A concentrated yield already pays
-		# differently — through the surprisal REWARD below — so scaling the
-		# basket fee on top of that taxed the same physics twice, invisibly.
-		var pop_cost = ActionCostRuntime.get_action_cost(farm, "pop", {})
-		var pop_cost_gate = _preflight_cost(economy, pop_cost)
-		if not pop_cost_gate.get("ok", true):
-			# No register mints 🧺: the trade on the Village board
-			# (campaign resources table) is the restock and the rescue.
-			var route := CampaignRuntime.supply_route_words("🧺", _rail_key_for_trade("🧺"))
-			return {
-				"success": false,
-				"error": "insufficient_resources",
-				"message": ("Need %s to pop — %s." % [_format_cost(pop_cost), route]) if route != "" \
-						else "Need %s to pop." % _format_cost(pop_cost)
-			}
-		if not _commit_cost(economy, pop_cost, "pop"):
-			return {
-				"success": false,
-				"error": "cost_commit_failed",
-				"message": "Pop failed: unable to spend cost."
-			}
-		economy.add_resource(resource, resource_amount, "pop")
-
 	return {
 		"success": true,
-		"resource": resource,
-		"amount": resource_amount,
-		"recorded_probability": recorded_prob,
-		"p_emoji": p_emoji,
-		"bloch_r": bloch_r,
-		"affinity": affinity,
-		"reward_quantum": reward_quantum,
-		"credits": credits,
-		"terminal_id": terminal_id,
-		"register_id": register_id,
-		"biome_name": biome_name
+		"resource": "",
+		"amount": 0,
+		"banked": {},
+		"strikes": 0,
+		"empty_bank": true,
+		"recorded_probability": 0.0,
+		"terminal_id": str(terminal.terminal_id),
+		"register_id": int(terminal.bound_register_id),
+		"biome_name": str(terminal.bound_biome_name),
 	}
 
 
-## Q on a struck plot: pay the gather fee once, credit every banked strike.
+## Q on a struck plot: pay the gather fee once, credit every banked strike
+## (the caller then releases the probe).
 static func _pay_bank(terminal, economy, farm) -> Dictionary:
 	var totals: Dictionary = terminal.banked_totals()
 	var n: int = terminal.strikes.size()
@@ -1214,10 +1093,10 @@ static func action_clear_all(terminal_pool, farm = null, economy = null) -> Dict
 	var harvest_results: Array = []
 	var terminals_to_clear: Array = []
 
-	# Collect all active terminals (bound or measured)
+	# Collect every attended terminal
 	if terminal_pool.has_method("get_all_terminals"):
 		for terminal in terminal_pool.get_all_terminals():
-			if terminal and (terminal.is_bound or terminal.is_measured):
+			if terminal and terminal.is_bound:
 				terminals_to_clear.append(terminal)
 
 	# Pop each terminal and collect whatever harvest it yields.
@@ -1236,15 +1115,6 @@ static func action_clear_all(terminal_pool, farm = null, economy = null) -> Dict
 		"total_credits": total_credits,
 		"harvest_results": harvest_results
 	}
-
-
-static func _resolve_biome_from_terminal(farm, terminal):
-	if not farm or not terminal:
-		return null
-	if not ("grid" in farm) or not farm.grid or not farm.grid.has_biomes():
-		return null
-	var biome_name = terminal.measured_biome_name if terminal.measured_biome_name != "" else terminal.bound_biome_name
-	return farm.grid.get_biome(biome_name)
 
 
 static func _resolve_mass_map_for_biome(biome) -> Dictionary:
@@ -1308,15 +1178,6 @@ static func _get_active_biomes_for_reap(farm) -> Array:
 			if terminal_pool.has_method("get_terminals_in_biome"):
 				var terminals = terminal_pool.get_terminals_in_biome(biome_name_str)
 				has_terminal_context = not terminals.is_empty()
-			if not has_terminal_context and terminal_pool.has_method("get_measured_terminals"):
-				for terminal in terminal_pool.get_measured_terminals():
-					if not terminal:
-						continue
-					var measured_biome_name = str(terminal.measured_biome_name if "measured_biome_name" in terminal else "")
-					var bound_biome_name = str(terminal.bound_biome_name if "bound_biome_name" in terminal else "")
-					if measured_biome_name == biome_name_str or bound_biome_name == biome_name_str:
-						has_terminal_context = true
-						break
 			if not has_terminal_context:
 				continue
 		out.append(biome)
@@ -1392,7 +1253,7 @@ static func get_attend_preview(terminal_pool, biome) -> Dictionary:
 
 
 static func get_measure_preview(terminal, biome) -> Dictionary:
-	if not terminal or not terminal.is_bound or terminal.is_measured:
+	if not terminal or not terminal.is_bound:
 		return {
 			"can_measure": false,
 			"north_emoji": "",
@@ -1412,20 +1273,6 @@ static func get_measure_preview(terminal, biome) -> Dictionary:
 		"south_probability": south_prob
 	}
 
-
-static func get_pop_preview(terminal: RefCounted) -> Dictionary:
-	if not terminal or not terminal.is_measured:
-		return {
-			"can_pop": false,
-			"resource": "",
-			"probability": 0.0
-		}
-
-	return {
-		"can_pop": true,
-		"resource": terminal.measured_outcome,
-		"probability": terminal.measured_probability
-	}
 
 # ============================================================================
 # INTERNAL HELPERS

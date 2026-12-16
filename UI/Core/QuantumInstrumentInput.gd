@@ -871,19 +871,16 @@ func build_chip_context() -> ChipContext:
 	var ctx_pos: Vector2i = positions[0] if not positions.is_empty() else GridSentinel.INVALID_POSITION
 	var qid := ctx_pos.x
 	var bound := false
-	var lit := true
 	if farm and farm.grid and ctx_pos != GridSentinel.INVALID_POSITION:
 		var ctx_plot = farm.grid.get_plot(ctx_pos)
 		var term = ctx_plot.terminal if ctx_plot else null
 		if term == null and farm.terminal_pool \
 				and farm.terminal_pool.has_method("get_terminal_at_grid_pos"):
 			term = farm.terminal_pool.get_terminal_at_grid_pos(ctx_pos)
-		# Strike releases is_bound; the frozen measure still occupies the plot.
-		# Ace F must stay Fast-Fwd, not Attend-over-harvest.
-		bound = term != null and (bool(term.is_bound) or bool(term.is_measured))
-		# Struck plots keep their probe but go dark: F attends to them again.
-		lit = not (term != null and bool(term.is_bound) and not bool(term.lit))
-	var ctx := ChipContext.new(qc, qid, bound, farm, lit)
+		# Attended = a probe is bound. A struck plot stays attended, so Ace F
+		# stays Fast-Fwd on it.
+		bound = term != null and bool(term.is_bound)
+	var ctx := ChipContext.new(qc, qid, bound, farm)
 	ctx.cost_target = {
 		"target_position": ctx_pos,
 		"cursor_position": _get_grid_position() if _instrument else GridSentinel.INVALID_POSITION,
@@ -2118,11 +2115,6 @@ func handle_bubble_tap(grid_pos: Vector2i, shift: bool = false) -> Dictionary:
 			result = _run_action("measure", "📊", "Strike")
 		_:
 			result = _run_action(verb, "🎉", verb.capitalize())
-	if verb == "attend" and bool(result.get("noop", false)) 			and str(result.get("already", "")) == "already_measured":
-		# A struck plot cannot be attended until its bank is gathered: the tap
-		# did nothing, so say the way out (and stay on Attend in the cycle).
-		_toast_player("Already struck — %s" % _gather_gesture_words())
-		return result
 	if bool(result.get("success", false)):
 		_tap_last_verb = verb
 	return result
@@ -2192,15 +2184,13 @@ func _note_tap_selected(next_verb: String) -> void:
 ## What the next tap on an already-selected grid_pos fires: "select" on empty
 ## ground, else the next verb of the hat's tap cycle (ToolConfig.get_tap_cycle;
 ## Ace: attend, then strike, then attend...) after the one the last acting tap
-## fired. A verb whose gate does not hold (strike needs a lit, attended plot) is
-## skipped, so a plot that is already attended strikes first. Gather is never
+## fired. A verb whose gate does not hold (strike needs an attended plot; attend
+## needs an unattended one) is skipped, so a plot that is already attended
+## strikes (again). Gather is never
 ## here: it lives on hold / right click (can_gather says when it would work).
 ## Pure read, no dispatch — handle_bubble_tap's own verb comes from here, and
 ## UIContextController calls it too to preview which chip a tap would fire,
 ## so a click and its own preview can never name two different verbs.
-## MEASURE calls release_register() as part of its execution (Terminal.gd), which
-## sets is_bound=false while KEEPING is_measured=true; the terminal keeps its
-## frozen snapshot so it can still be gathered (can_pop).
 func predict_tap_verb(grid_pos: Vector2i) -> String:
 	if not farm or not farm.grid:
 		return "attend"
@@ -2227,35 +2217,22 @@ func predict_tap_verb(grid_pos: Vector2i) -> String:
 	return str(cycle[start])
 
 
-## Does this cycle verb have its ground on grid_pos right now? Strike needs a
-## live bound terminal (can_measure); the others have no state gate here (the
-## validator and the cost preflight speak for them at dispatch).
+## Does this cycle verb have its ground on grid_pos right now? Strike needs an
+## attended plot (can_measure); attend needs an unattended one; the others have
+## no state gate here (the validator and the cost preflight speak for them at
+## dispatch).
 func _tap_verb_applies(verb: String, grid_pos: Vector2i) -> bool:
-	if verb != "measure":
+	if verb != "measure" and verb != "attend":
 		return true
 	var plot = farm.grid.get_plot(grid_pos) if farm and farm.grid else null
 	var terminal = plot.terminal if plot else null
+	if verb == "attend":
+		return terminal == null
 	return terminal != null and terminal.can_measure()
 
 
-## "hold or right-click to Gather (Q)": the hat's hold verb and the key that
-## fires it, both read from ToolConfig (nothing hand-lettered).
-func _gather_gesture_words() -> String:
-	var verb := ToolConfig.get_hold_verb()
-	var label := verb
-	var key_name := ""
-	for k in InputBindingRegistry.ACTION_KEYS:
-		var a: Dictionary = ToolConfig.get_action(ToolConfig.FRAME_ACE, k)
-		if str(a.get("action", "")) == verb:
-			label = str(a.get("label", verb))
-			key_name = k
-			break
-	var tail := " (%s)" % key_name if key_name != "" else ""
-	return "hold or right-click to %s%s" % [label, tail]
-
-
-## Would a hold or right click on grid_pos gather: a struck plot with a bank
-## (terminal.can_pop). Pure read; handle_bubble_hold uses it so the gesture
+## Would a hold or right click on grid_pos gather: any attended plot
+## (terminal.can_pop; with an empty bank it only lets the plot go). Pure read; handle_bubble_hold uses it so the gesture
 ## stays honest about when gather is possible.
 func can_gather(grid_pos: Vector2i) -> bool:
 	if not farm or not farm.grid:
@@ -2482,9 +2459,6 @@ func _block_reason_for_player(action_name: String) -> String:
 			var basket_ex := UIProgression.supply_refusal("🧺", UIProgression.gather_price(), true)
 			if basket_ex != "":
 				return "Attend does not pay 🧺 — %s" % basket_ex
-			# lantern_door: after Strike, F Attend would wipe the measure.
-			if can_gather_for_focus():
-				return "Already measured — Q harvests it."
 			return "no unbound plot to attend here"
 		"measure":
 			# "F attends first" is FALSE HELP when nothing is focused — in that
