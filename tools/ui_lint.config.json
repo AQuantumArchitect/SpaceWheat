@@ -1,0 +1,40 @@
+{
+  "_comment": "Thresholds, severities, font coverage and the accepted-findings baseline for tools/ui_lint.py. Every baseline entry needs a reason and a link; entries that no longer match anything are reported as stale.",
+  "profiles": {
+    "desktop": {"min_font_px": 9, "min_touch_px": 0},
+    "phone":   {"min_font_px": 12, "min_touch_px": 44}
+  },
+  "phone_max_short_side_px": 500,
+  "overlap_min_px": 4,
+  "offscreen_tolerance_px": 1,
+  "severity": {
+    "tiny_text": "error",
+    "overlap": "error",
+    "offscreen_partial": "error",
+    "offscreen_full": "warning",
+    "touch_target": "error",
+    "empty_chip": "error",
+    "tofu": "error"
+  },
+  "chip_name_regex": "SelectBtn_|Chip",
+  "empty_label_values": ["", "-", "--", "–", "—", "…", "..."],
+  "fonts": {
+    "bundled_files": ["Assets/Fonts/TwemojiMozilla.ttf"],
+    "builtin_ranges": [
+      ["0x0020", "0x007E"], ["0x00A0", "0x017F"], ["0x0370", "0x03FF"], ["0x0400", "0x04FF"],
+      ["0x2010", "0x2027"], ["0x2030", "0x203A"], ["0x2212", "0x2212"]
+    ],
+    "builtin_note": "Approximation of Godot's built-in default font (Latin, Latin-1, Latin Ext-A, Greek, Cyrillic, common punctuation). Anything else must come from a bundled file or it is tofu on the web export, which has no OS fallback fonts.",
+    "ignore_codepoints": ["0x000A", "0x0009", "0x200D", "0xFE0E", "0xFE0F", "0x20E3"]
+  },
+  "golden": {
+    "dir": "🍄/artifacts_whitelist/ui_goldens",
+    "max_file_bytes": 204800,
+    "pixel_fuzz": 8,
+    "max_diff_percent": 1.0,
+    "states": ["empty_farm", "pause_menu", "hat_icon"],
+    "local_states": ["title"],
+    "local_note": "Over max_file_bytes (full-bleed title art), so not committed. Compared only when a local reference exists: run `tools/ui_lint.py golden DIR --update` once on this machine."
+  },
+  "baseline": []
+}

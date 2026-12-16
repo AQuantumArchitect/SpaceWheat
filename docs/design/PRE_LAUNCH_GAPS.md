@@ -139,12 +139,12 @@ MusicManager (9), BiomeEvolutionBatcher (10), ComplexMatrix (9), QuestManager (8
 None are blocking. A verified cull pass (delete cluster, boot, run suites, keep or revert) would
 trim the binary and reduce maintenance surface.
 
-### 15. BiomeGateOperations — position-based gate path unwired
+### 15. BiomeGateOperations — closed 2026-12-08 (#289)
 
-`Core/Environment/Components/BiomeGateOperations.gd:11`: "register_manager is not yet wired —
-all position-based gate methods..." The main Operator [9] gate path works (confirmed: Bell / GNOT
-/ CZ gates fire and change plot probabilities). This is a secondary route for position-based gate
-injection that doesn't block the player-facing Operator hat.
+Removed the unwired `BiomeGateOperations` component and its eight unused `BiomeBase`
+facades. The `qubit_measured` signal was removed because its only emit path was an
+unused callback in the batch measurement facade. The Operator [9] gate path runs
+through `QuantumInstrument`, `GateActionHandler`, and `QuantumComputer`.
 
 ### 16. Touch/mobile — partly closed
 
@@ -180,7 +180,7 @@ now so don't delete — refactor.
 | 12 | No butler push lane | ~~FIXED~~ | `66c9f56`: `scripts/itch-push.sh` added |
 | 13 | Windows smoke not in release checklist | ~~FIXED~~ | `66c9f56`: RELEASE_README pre-release checklist updated |
 | 14 | Dead code census | P3 deferred | ~100 items, verified cull needed |
-| 15 | BiomeGateOperations unwired | P3 deferred | Secondary gate path; Operator hat works via main path |
+| 15 | BiomeGateOperations unwired | ~~CLOSED~~ | 2026-12-08: removed component, facades, and wiring (#289) |
 | 16 | Touch drag selection | P3 deferred | Mobile port only |
 | 17 | Rig berry shim private poke | P3 deferred | Refactor to public test hook |
 

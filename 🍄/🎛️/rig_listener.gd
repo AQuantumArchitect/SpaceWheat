@@ -992,7 +992,9 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 		"tap":
 			# {pos: [x,y]} resolves a plot's live center. {screen: [x,y]} uses
 			# field-local coordinates. Optional touch=true exercises mouse emulation;
-			# drag_to=[x,y] sends a mouse move before release.
+			# drag_to=[x,y] sends a mouse move before release. button="left"|"right"|
+			# "middle" picks the mouse button (default left); hold_ms=N keeps the button
+			# down N real milliseconds before release (a hold is 500 ms or more).
 			var tap_screen := Vector2(-1, -1)
 			if cmd.has("screen"):
 				var ts: Array = cmd["screen"]
@@ -1031,6 +1033,13 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				# frame-separated press/release as a hold.
 				var tap_vp: Viewport = get_root()
 				var tap_shift := bool(cmd.get("shift", false))
+				var tap_button := MOUSE_BUTTON_LEFT
+				match str(cmd.get("button", "left")):
+					"right":
+						tap_button = MOUSE_BUTTON_RIGHT
+					"middle":
+						tap_button = MOUSE_BUTTON_MIDDLE
+				var tap_hold_ms := int(cmd.get("hold_ms", 0))
 				var drag_to: Array = cmd.get("drag_to", [])
 				var end := Vector2(float(drag_to[0]), float(drag_to[1])) if drag_to.size() == 2 else tap_screen
 				if bool(cmd.get("touch", false)):
@@ -1050,12 +1059,16 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 							motion.relative = end - tap_screen
 							tap_vp.push_input(motion, true)
 						var tap_ev := InputEventMouseButton.new()
-						tap_ev.button_index = MOUSE_BUTTON_LEFT
+						tap_ev.button_index = tap_button
 						tap_ev.pressed = tap_pressed
 						tap_ev.position = tap_screen if tap_pressed else end
 						tap_ev.global_position = tap_ev.position
 						tap_ev.shift_pressed = tap_shift
 						tap_vp.push_input(tap_ev, true)
+						if tap_pressed and tap_hold_ms > 0:
+							var hold_t0 := Time.get_ticks_msec()
+							while Time.get_ticks_msec() - hold_t0 < tap_hold_ms:
+								await process_frame
 				await _wait_settle_frames(int(cmd.get("settle_frames", 8)))
 				result["tapped"] = [int(tap_screen.x), int(tap_screen.y)]
 
@@ -1338,6 +1351,172 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				if bool(cmd.get("clear", false)):
 					dl_qii.dispatch_ledger.clear()
 
+		"hint_ledger":
+			# Read-only: every PlayerShell.show_hint call since the last clear,
+			# {text, importance}, oldest first (importance < 2 is never drawn).
+			# clear=true resets it. The key/click parity check reads this.
+			if _shell == null or not ("hint_ledger" in _shell):
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_shell"}
+			else:
+				result["entries"] = _shell.hint_ledger.duplicate(true)
+				if bool(cmd.get("clear", false)):
+					_shell.hint_ledger.clear()
+
+		"parity_state":
+			# Read-only: the UI state a key/click pair must start from — hat, mode,
+			# biome, picked plot, pause, open menu. parity_reset puts it back.
+			var ps_qii = _resolve_quantum_input()
+			var ps_inst = ps_qii._instrument if ps_qii != null and ("_instrument" in ps_qii) else null
+			var ps_abm = get_root().get_node_or_null("/root/ActiveBiomeManager")
+			var ps_frame := str(ToolConfig.get_current_frame())
+			result["frame"] = ps_frame
+			result["mode"] = int(ToolConfig.get_frame_mode_index(ps_frame))
+			result["biome"] = str(ps_abm.get_active_biome()) if ps_abm != null else ""
+			result["plot_idx"] = int(ps_inst.current_plot_idx) if ps_inst != null else -1
+			result["paused"] = bool(_shell.paused) if _shell != null and ("paused" in _shell) else false
+			result["menu_open"] = bool(_shell._any_menu_open()) if _shell != null and _shell.has_method("_any_menu_open") else false
+			# Farm-side progress a trigger can move (parity_reset cannot undo these).
+			result["tutorial_step"] = load("res://UI/Core/UIProgression.gd").current_tutorial_step()
+			var ps_gsm = get_root().get_node_or_null("GameStateManager")
+			var ps_farm = ps_gsm.get_active_farm() if ps_gsm != null and ps_gsm.has_method("get_active_farm") else _farm
+			result["flags_fired"] = ps_farm.story_flags_fired.size() if ps_farm != null and is_instance_valid(ps_farm) and "story_flags_fired" in ps_farm else 0
+
+		"parity_reset":
+			# Test support for the key/click parity check: put the UI back to a
+			# parity_state snapshot {frame, mode, biome, plot_idx, paused}, then
+			# forget everything said (toasts, ledgers, rate limits) so the next
+			# trigger is heard alone. Never touches the farm itself — the caller
+			# reloads a save when a trigger acted.
+			var pr_qii = _resolve_quantum_input()
+			var pr_inst = pr_qii._instrument if pr_qii != null and ("_instrument" in pr_qii) else null
+			if pr_qii == null or pr_inst == null:
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_quantum_input"}
+			else:
+				if _shell.has_method("_close_all_menus"):
+					_shell._close_all_menus()
+				pr_qii._confirm_pending = {}
+				pr_qii._close_submenu()
+				pr_qii.set_multi_select_mode(false)
+				pr_qii.clear_all_checks()
+				var pr_abm = get_root().get_node_or_null("/root/ActiveBiomeManager")
+				var pr_biome := str(cmd.get("biome", ""))
+				if pr_abm != null and pr_biome != "" and str(pr_abm.get_active_biome()) != pr_biome:
+					var pr_old := str(pr_abm.get_active_biome())
+					pr_abm.set_active_biome(pr_biome)
+					pr_qii._apply_biome_switch(pr_old, pr_biome, "rig")
+				# "" is a real frame here (FRAME_NULL, no hat worn), so key on presence.
+				var pr_frame := str(cmd.get("frame", ""))
+				if cmd.has("frame") and str(ToolConfig.get_current_frame()) != pr_frame:
+					pr_qii._select_frame_hat(pr_frame)
+				var pr_mode := int(cmd.get("mode", -1))
+				var pr_cur_frame := str(ToolConfig.get_current_frame())
+				if pr_mode >= 0 and int(ToolConfig.get_frame_mode_index(pr_cur_frame)) != pr_mode:
+					var pr_applied: int = ToolConfig.set_frame_mode(pr_cur_frame, pr_mode)
+					if pr_applied >= 0:
+						pr_qii._on_mode_changed(pr_cur_frame, pr_applied)
+				var pr_plot := int(cmd.get("plot_idx", -1))
+				var pr_here := str(pr_abm.get_active_biome()) if pr_abm != null else str(pr_inst.current_biome)
+				if pr_plot >= 0:
+					pr_qii._focus_plot(pr_plot, pr_here)
+				else:
+					pr_qii._tap_armed_pos = GridSentinel.INVALID_POSITION
+					pr_inst.current_plot_idx = -1
+					pr_qii.selection_changed.emit(-1, pr_here)
+				if cmd.has("paused") and _shell.has_method("_set_global_paused"):
+					_shell._set_global_paused(bool(cmd["paused"]))
+				await _wait_settle_frames(int(cmd.get("settle_frames", 4)))
+				# Last: silence. Everything above may have spoken.
+				if _shell._hint_toast_stack != null:
+					for pr_toast in _shell._hint_toast_stack.get_children():
+						_shell._hint_toast_stack.remove_child(pr_toast)
+						pr_toast.queue_free()
+					_shell._sync_toast_stack_mouse()
+				RefusalVoice.reset_rate_limit()
+				load("res://UI/Core/UIProgression.gd").reset_redirect_cooldown()
+				_shell._last_swallow_toast_ms = -10000
+				_shell.hint_ledger.clear()
+				pr_qii.dispatch_ledger.clear()
+
+		"parity_targets":
+			# Where a player clicks for each gameplay key right now, resolved fresh
+			# from the live widgets (never cached): the QERF chips, the hat chips
+			# (4-0), the mode chips (1/2/3), the biome rail orbs (TYUIOP), the plot
+			# orbs/slots (GHJKL;) and the descend satellite (]). A key with no
+			# entry has nothing on screen to click. {screen:[x,y]} for Controls
+			# and rail/satellite meshes, {pos:[x,y]} for a plot (the tap verb
+			# resolves its live centre). Mirrors mouse_seat's discovery, by data.
+			var pt: Dictionary = {}
+			var pt_abm_mgr = _shell.action_bar_manager if _shell != null and ("action_bar_manager" in _shell) else null
+			var pt_center := func(c) -> Array:
+				if c == null or not is_instance_valid(c) or not (c as Control).is_visible_in_tree():
+					return []
+				if (c as Control).mouse_filter == Control.MOUSE_FILTER_IGNORE:
+					return []
+				var r: Rect2 = (c as Control).get_global_rect()
+				if r.size.x <= 0.0 or r.size.y <= 0.0:
+					return []
+				return [int(r.position.x + r.size.x / 2.0), int(r.position.y + r.size.y / 2.0)]
+			if pt_abm_mgr != null:
+				var pt_row = pt_abm_mgr.get_action_row()
+				if pt_row != null and "action_buttons" in pt_row:
+					for pt_k in ["Q", "E", "R", "F"]:
+						var pt_b = pt_row.action_buttons.get(pt_k)
+						var pt_c: Array = pt_center.call(pt_b.container) if pt_b != null else []
+						if not pt_c.is_empty():
+							pt[pt_k] = {"screen": pt_c, "disabled": bool(pt_b.disabled),
+									"label": str(pt_b.label.text)}
+				var pt_tools = pt_abm_mgr.get_tool_row()
+				if pt_tools != null and "_visible_frames" in pt_tools:
+					for pt_i in range(pt_tools._visible_frames.size()):
+						var pt_fr: String = pt_tools._visible_frames[pt_i]
+						var pt_hat := ""
+						for pt_hk in ToolConfig.HAT_KEY_TO_FRAME:
+							if str(ToolConfig.HAT_KEY_TO_FRAME[pt_hk]) == pt_fr:
+								pt_hat = str(pt_hk)
+						if pt_hat != "" and pt_i < pt_tools.buttons.size():
+							var pt_hc: Array = pt_center.call(pt_tools.buttons[pt_i].container)
+							if not pt_hc.is_empty():
+								pt[pt_hat] = {"screen": pt_hc, "label": pt_fr}
+				var pt_modes = pt_abm_mgr.get_mode_row()
+				if pt_modes != null and pt_modes.visible:
+					for pt_m in range(pt_modes.buttons.size()):
+						var pt_mc: Array = pt_center.call(pt_modes.buttons[pt_m].container)
+						if not pt_mc.is_empty():
+							pt[str(pt_m + 1)] = {"screen": pt_mc, "label": str(pt_modes.buttons[pt_m].get("tooltip", ""))}
+			var pt_field: Node = null
+			var pt_stack: Array = [get_root()]
+			while not pt_stack.is_empty():
+				var pt_n: Node = pt_stack.pop_back()
+				for pt_ch in pt_n.get_children():
+					pt_stack.push_back(pt_ch)
+				if pt_n.has_method("rig_fractal_portals"):
+					pt_field = pt_n
+					break
+			var pt_abm = get_root().get_node_or_null("/root/ActiveBiomeManager")
+			if pt_field != null and pt_abm != null:
+				var pt_orbs: Dictionary = {}
+				for pt_p in pt_field.rig_portals():
+					pt_orbs[str(pt_p.get("name", ""))] = pt_p
+				var pt_letters: Array = ["T", "Y", "U", "I", "O", "P"]
+				for pt_s in range(pt_letters.size()):
+					var pt_bn := str(pt_abm.get_biome_for_slot(pt_s))
+					if pt_bn != "" and pt_orbs.has(pt_bn):
+						var pt_sp: Array = pt_orbs[pt_bn].get("screen_pos", [-1, -1])
+						if int(pt_sp[0]) >= 0:
+							pt[pt_letters[pt_s]] = {"screen": pt_sp, "label": pt_bn}
+				var pt_status: Dictionary = pt_field.rig_field_status()
+				var pt_plot_keys: Array = ["G", "H", "J", "K", "L", ";"]
+				for pt_pl in pt_status.get("plots", []):
+					var pt_x := int(pt_pl["pos"][0])
+					if pt_x >= 0 and pt_x < pt_plot_keys.size() and float(pt_pl["screen_pos"][0]) >= 0.0:
+						pt[pt_plot_keys[pt_x]] = {"pos": pt_pl["pos"], "label": str(pt_pl.get("key", ""))}
+				var pt_here := str(pt_abm.get_active_biome())
+				for pt_d in pt_field.rig_fractal_portals().get("descend", []):
+					if str(pt_d.get("biome", "")) == pt_here:
+						pt["]"] = {"screen": pt_d["screen_pos"], "label": "descend %d" % int(pt_d["register_id"])}
+						break
+			result["targets"] = pt
+
 		"control_rect":
 			# Mouse-probe helper: global rect + center of a named Control found
 			# anywhere in the live tree. Prefers a visible match. Lets probes
@@ -1516,6 +1695,61 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			result["clickables"] = ck_out
 			result["count"] = ck_out.size()
 
+		"ui_lint_dump":
+			# Read-only input for tools/ui_lint.py: every VISIBLE Control with its
+			# rect, drawn text, effective font size and whether a click can land on it.
+			# `clickables` only lists the clickable ones; the lint also needs plain
+			# labels (tiny text, tofu strings, overlaps), so this walks them all.
+			# Same Control-walk as `clickables`; text/size read the way the node draws.
+			var ul_out: Array = []
+			var ul_stack: Array = [get_root()]
+			while not ul_stack.is_empty():
+				var ul_n: Node = ul_stack.pop_back()
+				for ul_ch in ul_n.get_children():
+					ul_stack.push_back(ul_ch)
+				if not (ul_n is Control):
+					continue
+				var ul_c: Control = ul_n
+				if not ul_c.is_visible_in_tree():
+					continue
+				var ul_rect: Rect2 = ul_c.get_global_rect()
+				if ul_rect.size.x <= 0.0 or ul_rect.size.y <= 0.0:
+					continue
+				# What a player can actually see: intersect with every clipping ancestor
+				# (ScrollContainer etc.), so scrolled-away rows are not "off-screen".
+				var ul_vis: Rect2 = ul_rect
+				var ul_anc: Node = ul_c.get_parent()
+				while ul_anc != null and ul_vis.size.x > 0.0 and ul_vis.size.y > 0.0:
+					if ul_anc is Control and (ul_anc as Control).clip_contents:
+						ul_vis = ul_vis.intersection((ul_anc as Control).get_global_rect())
+					ul_anc = ul_anc.get_parent()
+				var ul_text := ""
+				if ul_c is RichTextLabel:
+					ul_text = str((ul_c as RichTextLabel).get_parsed_text())
+				elif ul_c is Label or ul_c is BaseButton or ul_c is LineEdit:
+					ul_text = str(ul_c.get("text"))
+				var ul_size := 0
+				if ul_text != "":
+					ul_size = ul_c.get_theme_font_size("font_size") if not (ul_c is RichTextLabel) \
+						else ul_c.get_theme_font_size("normal_font_size")
+				var ul_ck: bool = ul_c.mouse_filter != Control.MOUSE_FILTER_IGNORE \
+					and (ul_c is BaseButton or ul_c.gui_input.get_connections().size() > 0)
+				ul_out.append({
+					"path": str(ul_c.get_path()),
+					"class": ul_c.get_class(),
+					"rect": [ul_rect.position.x, ul_rect.position.y, ul_rect.size.x, ul_rect.size.y],
+					"clipped_out": ul_vis.size.x <= 0.0 or ul_vis.size.y <= 0.0,
+					"vis_rect": [ul_vis.position.x, ul_vis.position.y, maxf(ul_vis.size.x, 0.0), maxf(ul_vis.size.y, 0.0)],
+					"text": ul_text,
+					"font_size": ul_size,
+					"interactive": ul_ck,
+					"disabled": bool(ul_c.disabled) if ul_c is BaseButton else false,
+				})
+			var ul_vp := get_root().get_visible_rect().size
+			result["viewport"] = [ul_vp.x, ul_vp.y]
+			result["controls"] = ul_out
+			result["count"] = ul_out.size()
+
 		"biome_slots":
 			# Read-only: the TYUIOP slot → biome mapping. grid_snapshot lists biomes in a
 			# different (sorted) order, so a driver must use THIS to press the right biome key.
@@ -1622,20 +1856,35 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 							"supply_emoji": str(bo.get("supply_emoji", "")),
 						})
 					result["offers"] = bs_offers
-				if bs_board.has_method("_commitments_rows"):
+				if bs_board.has_method("_deal_rows"):
+					# The Deals page: held deals (lit) and offers, grouped under their issuer.
+					# `page` and `slot` say which page of the page set a row is on and which
+					# key ([G]..[;]) addresses it there.
 					var bs_rows: Array = []
-					for br in bs_board._commitments_rows():
+					var bs_all: Array = bs_board._deal_rows()
+					for bi in range(bs_all.size()):
+						var br: Dictionary = bs_all[bi].get("data", {})
+						if str(bs_all[bi].get("kind", "")) != "held":
+							continue
 						bs_rows.append({
 							"id": br.get("id", -1),
 							"faction": str(br.get("faction", "")),
 							"resource": str(br.get("resource", "")),
 							"quantity": int(br.get("quantity", 0)),
+							"ask": br.get("ask", {}),
+							"pay": br.get("pay", {}),
+							"pieces_done": br.get("pieces_done", []),
 							"status": str(br.get("status", "")),
 							"type": str(br.get("type", "")),
 							"supply_trade": bool(br.get("supply_trade", false)),
 							"supply_emoji": str(br.get("supply_emoji", "")),
+							"row": bi,
+							"page": int(bs_board.deal_page_of(bi)),
+							"slot": int(bs_board.deal_slot_of(bi)),
 						})
 					result["commitments"] = bs_rows
+					result["deal_page"] = int(bs_board.deal_page())
+					result["deals_view"] = str(bs_board._deals_view) if ("_deals_view" in bs_board) else ""
 				result["nb_name"] = (str(bs_board._nb_name) if ("_nb_name" in bs_board) else "")
 				result["pair"] = [(str(bs_board._pair_a_name) if ("_pair_a_name" in bs_board) else ""), (str(bs_board._pair_b_name) if ("_pair_b_name" in bs_board) else "")]
 				# The biome the board actually scoped to (the live current_biome it used).
@@ -2629,6 +2878,15 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 						touched.append(str(n.get_path()))
 				result["touched"] = touched
 
+		"multi_select":
+			# {on: bool} — the MULTI chip's sticky checkbox mode, set through QII like the chip does.
+			var ms_qi = _resolve_quantum_input()
+			if ms_qi == null:
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_quantum_input"}
+			else:
+				ms_qi.set_multi_select_mode(bool(cmd.get("on", true)))
+				result["multi_select_mode"] = bool(ms_qi.multi_select_mode)
+
 		"instrument_state":
 			# Diagnostic: read back the dispatch result (cursor ring + selection +
 			# modal state) so a driver can verify input routing after key presses.
@@ -2640,6 +2898,16 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				result["cursor_layer"] = int(qi.cursor_layer) if ("cursor_layer" in qi) else -1
 				result["current_plot_idx"] = int(inst.current_plot_idx) if inst else -999
 				result["current_biome"] = str(inst.current_biome) if inst else ""
+				# What the 3D field's selection circle is on (-1 = no circle, -2 = no 3D field).
+				result["field_sel_plot"] = -2
+				var is_stack: Array = [get_root()]
+				while not is_stack.is_empty():
+					var is_n: Node = is_stack.pop_back()
+					for is_ch in is_n.get_children():
+						is_stack.push_back(is_ch)
+					if is_n.has_method("rig_screen_pos_for_grid") and ("_sel_plot_idx" in is_n):
+						result["field_sel_plot"] = int(is_n._sel_plot_idx)
+						break
 				result["in_submenu"] = (inst and inst.has_method("is_in_submenu") and inst.is_in_submenu())
 				var cp = qi._confirm_pending if ("_confirm_pending" in qi) else {}
 				result["confirm_pending"] = not cp.is_empty()
@@ -2649,6 +2917,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 					for cpos in inst.checked_plots:
 						checks.append([int(cpos.x), int(cpos.y)])
 				result["checked_plots"] = checks
+				result["multi_select_mode"] = bool(qi.multi_select_mode) if ("multi_select_mode" in qi) else false
 
 		"quest_projection":
 			# Diagnostic: the QuestStateProjectionService's view — last observables
@@ -3297,6 +3566,12 @@ func _collect_visible_text(node: Node, out: Array) -> void:
 		var t := str((node as Label).text).strip_edges()
 		if t != "":
 			out.append({"node": str(node.name), "text": t})
+	elif node.has_method("set_tokens") and node.has_method("text"):   # a GlyphLine
+		# A glyph line draws its tokens itself (no Label child): its sentence is what a
+		# player reads, so a text seat reads it too.
+		var gt := str(node.text()).strip_edges()
+		if gt != "":
+			out.append({"node": str(node.name), "text": gt})
 	elif node is RichTextLabel:
 		var rt := str((node as RichTextLabel).get_parsed_text()).strip_edges()
 		if rt != "":

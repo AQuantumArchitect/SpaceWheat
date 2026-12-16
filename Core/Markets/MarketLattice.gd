@@ -180,7 +180,7 @@ func propose_faction_offers(biome, faction_name: String, n: int = 3) -> Array:
 			continue
 		var expiry: int = _current_phrame + HamiltonianConfig.CONTRACT_DEFAULT_EXPIRY_PHRAMES
 		var c = MarketContract.make(emoji, want, biome_name, pole, _current_phrame, 0.0, expiry, emoji, 0.0)
-		# Apprentice-scale: neighborhood energy can mint 👥×200 stalls
+		# Apprentice-scale: neighborhood energy can mint 200👥 stalls
 		# (wave 14–15). Cap the injected walk so a keepable Millwright
 		# delivery exists. Player still delivers it. The cap rides on the
 		# contract, so every live requote keeps it.

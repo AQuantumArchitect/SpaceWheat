@@ -70,6 +70,39 @@ const DEFAULT_FRAME_MODES := {
 static var frame_mode_indices: Dictionary = DEFAULT_FRAME_MODES.duplicate()
 
 # =============================================================================
+# POINTER GRAMMAR (data)
+# =============================================================================
+## What the pointer does on a plot, declared per hat.
+##   tap_cycle: verbs a tap on an ALREADY-SELECTED plot walks through, in order
+##              (the first tap on an unselected plot only selects it).
+##   hold:      the one verb a long press (PlotTile.LONG_PRESS_TIME), a right click, or a
+##              long left press fires.
+## A hat with no row inherits the Ace row. Today only Ace has one, so every hat
+## taps and holds the same way; a hat gets its own row by adding it here, with
+## no branch in the input code. The verbs are Ace action names (QII's tap path
+## dispatches them through the keyboard's own validator and _run_action).
+const POINTER_GRAMMAR_DEFAULT := {
+	"tap_cycle": ["attend", "measure"],
+	"hold": "pop",
+}
+const POINTER_GRAMMAR: Dictionary = {
+	FRAME_ACE: POINTER_GRAMMAR_DEFAULT,
+}
+
+static func get_pointer_grammar(frame: String = "") -> Dictionary:
+	var f := frame if frame != "" else current_frame
+	return POINTER_GRAMMAR.get(f, POINTER_GRAMMAR_DEFAULT)
+
+
+static func get_tap_cycle(frame: String = "") -> Array:
+	return get_pointer_grammar(frame).get("tap_cycle", POINTER_GRAMMAR_DEFAULT["tap_cycle"])
+
+
+static func get_hold_verb(frame: String = "") -> String:
+	return str(get_pointer_grammar(frame).get("hold", POINTER_GRAMMAR_DEFAULT["hold"]))
+
+
+# =============================================================================
 # ARCHETYPE FRAME DEFINITIONS
 # =============================================================================
 

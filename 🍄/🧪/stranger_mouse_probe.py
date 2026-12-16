@@ -120,10 +120,10 @@ def main():
         else:
             print("note: welcome overlay not visible (dismissed earlier or headless-onboarded)")
 
-        # ---- 4. The loop, one finger: click bubble → measure → pop ------
-        # Three-beat rhythm: on an untouched farm the first tap WAKES the
-        # plot (reveal), the second measures, the third harvests. Take any
-        # bubble anchor — visible or asleep — like a curious stranger would.
+        # ---- 4. The loop, one hand: click selects, click attends, click strikes, ----
+        # right click (or a hold) gathers. Taps alternate Attend and Strike;
+        # Gather lives on right click / hold. Take any bubble anchor — visible
+        # or asleep — like a curious stranger would.
         all_b = bubbles()
         vis = [b for b in all_b if b.get("visible")] or all_b
         check(bool(vis), "a bubble anchor exists to click with zero keyboard input")
@@ -131,27 +131,22 @@ def main():
             pos = vis[0]["pos"]
             # taps are two-step: the first tap on a plot only SELECTS it
             t("tap", pos=pos, settle_frames=16)
-            click_r = t("tap", pos=pos, settle_frames=16)
+            click_r = t("tap", pos=pos, settle_frames=16)   # Attend
             print("bubble tap1:", click_r.get("tapped"))
             after1 = [b for b in bubbles() if b.get("pos") == pos]
             b1 = after1[0] if after1 else None
-            if b1 is not None and not b1.get("measured"):
-                # three-beat rhythm: first tap may only WAKE an unrevealed plot
-                t("tap", pos=pos, settle_frames=16)
-                after1 = [b for b in bubbles() if b.get("pos") == pos]
-                b1 = after1[0] if after1 else None
-            check(bool(b1 and b1.get("measured")), "clicking a bubble measures it")
-
+            check(bool(b1 and b1.get("measured")), "clicking a selected bubble attends it")
+            t("tap", pos=pos, settle_frames=16)             # Strike
             w_before = wallet()
-            t("tap", pos=pos, settle_frames=16)
+            t("tap", pos=pos, button="right", settle_frames=16)   # Gather (right click)
             after2 = [b for b in bubbles() if b.get("pos") == pos]
             b2 = after2[0] if after2 else None
             w_after = wallet()
             gained = {k: int(w_after.get(k, 0)) - int(w_before.get(k, 0))
                       for k in set(w_before) | set(w_after)
                       if int(w_after.get(k, 0)) > int(w_before.get(k, 0))}
-            check(bool(b2 is not None and not b2.get("measured")), "second click harvests (back to live)")
-            check(bool(gained), "harvest paid out (gained: %s)" % (gained,))
+            check(bool(b2 is not None and not b2.get("measured")), "right click gathers (back to live)")
+            check(bool(gained), "gather paid out (gained: %s)" % (gained,))
             shot("stranger_loop")
 
         # ---- 5. Pause chip: mouse players must be able to pause ---------

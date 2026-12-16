@@ -112,7 +112,7 @@
     },
     "arc_quest": {
       "body": "Apprentice to the Mill — keep Millwright contracts until the Union counts you reliable, and they will teach you the windmill (💨/🔨).",
-      "hint": "In the Village, board [C] → Market [Y] takes a Millwright delivery.",
+      "hint": "In the Village, board [C] → Deals [Y] takes a Millwright delivery.",
       "faction": "Millwright's Union",
       "type": 1,
       "category": "ARC",
@@ -308,7 +308,7 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "Plant a New Voice — seat a known word where it has yet to grow and hear the biome change key.",
-      "hint": "Need 🌱×5 from the Forest. Then Icon [5], empty plot, [R] plants.",
+      "hint": "Need 5🌱 from the Forest. Then Icon [5], empty plot, [R] plants.",
       "faction": "Millwright's Union",
       "math_note": "Complete after a successful plant recorded in the durable ledger, or when every loaded biome already holds every word you know. A refused plant never counts.",
       "state_predicates": [
@@ -344,7 +344,7 @@
     },
     "arc_quest": {
       "body": "Find the Woodlot — follow the discovery compass upstream until timber country turns under your feet.",
-      "hint": "Need 📜×5 (Village board). Then Captain [7], [R] Chart Woodlot.",
+      "hint": "Need 5📜 (Village board). Then Captain [7], [R] Chart Woodlot.",
       "faction": "Millwright's Union",
       "math_note": "Structural predicate: fires the instant the Woodlot biome is loaded and has a live QuantumComputer (1.0), no soft gate.",
       "state_predicates": [
@@ -380,7 +380,7 @@
     },
     "arc_quest": {
       "body": "Prove Reliable — keep Millwright deliveries until the Union counts you reliable.",
-      "hint": "[C] board, [Y] Market: accept a Millwright row, deliver, claim [U].",
+      "hint": "[C] [Y] Deals: accept a Millwright row, deliver, claim on Arc.",
       "faction": "Millwright's Union",
       "math_note": "Soft gate on Millwright's Union access standing, center 0.05, width 0.01 — fires at access ≈0.059 (a hair past 0.05).",
       "state_predicates": [
@@ -417,7 +417,7 @@
     },
     "arc_quest": {
       "body": "The Timber Teaching — keep the Union's timber contracts moving and they will teach you timber itself (🪵/🪓).",
-      "hint": "Arc [X] [I] [R] accept. Then [C] board, [Y] Market, keep deliveries.",
+      "hint": "Arc [X] [Y] [R] accept. Then [C] board, [Y] Deals, keep deliveries.",
       "faction": "Millwright's Union",
       "type": 1,
       "category": "ARC",
@@ -461,7 +461,7 @@
     },
     "arc_quest": {
       "body": "Couple the Countries — plant 🪵 into the Village so woodlot and village share one rhythm.",
-      "hint": "Village [Y], Icon [5], empty plot, [R], pick 🪵 (🌱×5 + 13🪓).",
+      "hint": "Village [Y], Icon [5], empty plot, [R], pick 🪵 (5🌱 + 13🪓).",
       "faction": "Millwright's Union",
       "type": "DELIVER",
       "math_note": "Structural predicate: fires the instant 🪵 appears as a register in the Village biome (1.0), no soft gate.",
@@ -498,7 +498,7 @@
     },
     "arc_quest": {
       "body": "The Gear-Bench — keep timber country's contracts turning and the Union will teach you its deep word: the factory axis (🏭/⚙).",
-      "hint": "Arc [X] [I] [R] accept. Then keep Millwright deliveries until READY; claim on the Arc row.",
+      "hint": "Arc [X] [Y] [R] accept. Then keep Millwright deliveries until READY; claim on the Arc row.",
       "faction": "Millwright's Union",
       "type": 1,
       "category": "ARC",
@@ -541,7 +541,7 @@
     },
     "arc_quest": {
       "body": "Find the Spring — follow the discovery compass upstream to the cold water.",
-      "hint": "Need 📜×5 (Village board). Then Captain [7], [R] Chart the Spring.",
+      "hint": "Need 5📜 (Village board). Then Captain [7], [R] Chart the Spring.",
       "faction": "Hearth Keepers",
       "math_note": "Structural predicate: fires the instant the FreshwaterSpring biome is loaded and has a live QuantumComputer (1.0), no soft gate.",
       "state_predicates": [
@@ -576,7 +576,7 @@
     },
     "arc_quest": {
       "body": "Carry Water — keep Hearth Keeper deliveries until the kitchen trusts you.",
-      "hint": "[C] board, [Y] Market: accept a Hearth Keeper row, deliver, claim [U].",
+      "hint": "[C] [Y] Deals: accept a Hearth Keeper row, deliver, claim on Arc.",
       "faction": "Hearth Keepers",
       "math_note": "Soft gate on Hearth Keepers trust standing, center 0.42, width 0.02 — fires at trust ≈0.437.",
       "state_predicates": [
@@ -613,7 +613,7 @@
     },
     "arc_quest": {
       "body": "The Water Teaching — keep carrying water for the Hearth Keepers, and they will teach you water itself (💧/🌊).",
-      "hint": "Arc [X] [I] [R] accept. Then keep Hearth Keeper deliveries until READY; claim on the Arc row.",
+      "hint": "Arc [X] [Y] [R] accept. Then keep Hearth Keeper deliveries until READY; claim on the Arc row.",
       "faction": "Hearth Keepers",
       "type": 1,
       "category": "ARC",
@@ -657,7 +657,7 @@
     },
     "arc_quest": {
       "body": "Couple the Spring — plant 💧 into the Village so the spring's rhythm phase-locks with the hearth.",
-      "hint": "Village [Y], Icon [5], empty plot, [R], pick 💧 (🌱×5 + 13🌊).",
+      "hint": "Village [Y], Icon [5], empty plot, [R], pick 💧 (5🌱 + 13🌊).",
       "faction": "Hearth Keepers",
       "type": "DELIVER",
       "math_note": "Structural predicate: fires the instant 💧 appears as a register in the Village biome (1.0), no soft gate.",
@@ -950,7 +950,7 @@
     },
     "arc_quest": {
       "body": "Hold Commerce — put wind 💨 in the Village, incorporate two Village words, and hold the mill attractor ⚙.",
-      "hint": "Plant 💨, two Village words. [C] board, Market [Y] 👥 deepens ⚙.",
+      "hint": "Plant 💨, two Village words. [C] board, Deals [Y] 👥 deepens ⚙.",
       "faction": "Millwright's Union",
       "type": "MAINTAIN_COHERENCE",
       "state_predicates": [
@@ -1133,7 +1133,7 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "Five Keys — 💧 Commons · 🔨 Artisan · 🏭 Manufactory (after Timber Rhythm) · 🦅 Eagle (after The Eagle Overhead) · 💀 Cemetery (after The Serfs' Ledger). Any key seated in the Village ring opens its path.",
-      "hint": "Icon [5], empty plot, [R] plants a key (🌱×5 + 13 of its south pole). Six seats in the ring; if all are taken, [Q] unseats a word you can spare (13🐺 + 3 of each pole; Q arms, F confirms).",
+      "hint": "Icon [5], empty plot, [R] plants a key (5🌱 + 13 of its south pole). Six seats in the ring; if all are taken, [Q] unseats a word you can spare (13🐺 + 3 of each pole; Q arms, F confirms).",
       "state_predicates": [
         {
           "type": "story_flag_any",
@@ -1171,7 +1171,7 @@
     },
     "arc_quest": {
       "body": "The Eagle's Word — watch your own village long enough and the Throne's axis resolves: blood under the eagle (🩸/🦅).",
-      "hint": "Arc [X] [I] [R] accept. Then one more Village word: Icon [5], track, ripen, [R]. Claim when READY.",
+      "hint": "Arc [X] [Y] [R] accept. Then one more Village word: Icon [5], track, ripen, [R]. Claim when READY.",
       "faction": "Carrion Throne",
       "type": 1,
       "category": "ARC",
@@ -1211,7 +1211,7 @@
     },
     "arc_quest": {
       "body": "The Serfs' Word — walk the shared forest one more season and the tally resolves: debt over the dead (💸/💀).",
-      "hint": "Arc [X] [I] [R] accept. Then one more Starter Forest word: Icon [5], track, ripen, [R]. Claim when READY.",
+      "hint": "Arc [X] [Y] [R] accept. Then one more Starter Forest word: Icon [5], track, ripen, [R]. Claim when READY.",
       "faction": "Void Serfs",
       "type": 1,
       "category": "ARC",
@@ -1508,7 +1508,7 @@
     },
     "arc_quest": {
       "body": "Read the Ledger's Monolith — find the Blood Ledger and take two of its words.",
-      "hint": "Need 📜×5 (Village board). Captain [7], [R] Chart the Ledger. Then Icon [5]: track and incorporate two Ledger loops (any Ledger plot counts).",
+      "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Ledger. Then Icon [5]: track and incorporate two Ledger loops (any Ledger plot counts).",
       "faction": "Carrion Throne",
       "type": "DELIVER",
       "state_predicates": [
@@ -1659,7 +1659,7 @@
     },
     "arc_quest": {
       "body": "Find Lanternfall — follow the discovery compass to the coast where five lights stand in a row.",
-      "hint": "Need 📜×5 (Village board). Then Captain [7], [R] Chart Lanternfall.",
+      "hint": "Need 5📜 (Village board). Then Captain [7], [R] Chart Lanternfall.",
       "faction": "Lamplighters",
       "state_predicates": [
         {
@@ -2025,7 +2025,7 @@
     },
     "arc_quest": {
       "body": "Bring Light In — carry something coherent into the gilded rot: superpose a qubit there and hold its coherence.",
-      "hint": "Need 📜×5 (Village board). Captain [7], [R] Chart the Gilded Rot. Then Druid [0]: rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson.",
+      "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Gilded Rot. Then Druid [0]: rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson.",
       "state_predicates": [
         {
           "type": "biome_evolving",
@@ -2104,7 +2104,7 @@
     },
     "arc_quest": {
       "body": "Keep the Horn — the Lamplighters' horn is dying into the open air. Watch it alive: measure it over and over, and keep 📯 burning.",
-      "hint": "Need 📜×5 (Village board). Captain [7], [R] Chart the Zeno Latch. Then Ace [8]: strike 📯 again and again — stop watching and the drain wins. Six glances is a start; a vigil is better.",
+      "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Zeno Latch. Then Ace [8]: strike 📯 again and again — stop watching and the drain wins. Six glances is a start; a vigil is better.",
       "state_predicates": [
         {
           "type": "biome_evolving",

@@ -250,9 +250,9 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
     farm_after, chips_after = farm, chips
     if not farm_only:
         t("press_key", key="x", settle_frames=10)
-        t("press_key", key="i", settle_frames=10)
+        t("press_key", key="y", settle_frames=10)
         arc = _lines(t("overlay_text", under="ControlsOverlay"))
-        t("press_key", key="u", settle_frames=10)
+        t("press_key", key="y", settle_frames=10)   # one Arc page now holds what Charge held
         charge = _lines(t("overlay_text", under="ControlsOverlay"))
         t("press_key", key="t", settle_frames=10)
         self_tab = _lines(t("overlay_text", under="ControlsOverlay"))
@@ -634,7 +634,11 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
         if str(HERE) not in sys.path:
             sys.path.insert(0, str(HERE))
         from spine_recipe import compile_live_from_dump, gold_off_spine
+        completed = t("quest_ledger").get("completed")
         spine = compile_live_from_dump({
+            "completed_flags": [
+                q["source_flag"] for q in completed if q.get("source_flag")
+            ] if completed is not None else None,
             "flags_fired": flag_names,
             "known_icons": known,
             "village_axes": village_axes,

@@ -101,14 +101,13 @@ def test_c_surface_stays_on_contract_board_pages() -> None:
     src = _read("UI/Overlays/QuestBoard.gd")
     _assert_in_order(
         src,
-        ["FRAME_MANIFOLD", "FRAME_MARKET", "FRAME_COMMITMENTS"],
+        ["FRAME_MANIFOLD", "FRAME_DEALS"],
         "C frame_ids",
     )
     for token in [
-        "Manifold",
-        "Market",
-        "History",
-        "Commitments",
+        "SurfaceRooms.NAME_MANIFOLD",
+        "SurfaceRooms.NAME_DEALS",
+        "history",
         "scope_mode",
         "scope_source",
         "scope_counterparty",

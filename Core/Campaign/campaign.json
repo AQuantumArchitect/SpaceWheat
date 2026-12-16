@@ -213,7 +213,7 @@
  },
  "chart_cost": {
   "📜": 5,
-  "_doc": "Captain [7] Chart: the deliberate, non-random way to reach a story biome while its door beat is open. Same price as a random Add Biome pull (action_costs.discover_biome). Paid in 📜: the Carrion Throne's paperwork commissions the Captain; 🦅 stays the Throne's emblem. One Village 📜 trade (🍞×13 → 📜×5) is one commission."
+  "_doc": "Captain [7] Chart: the deliberate, non-random way to reach a story biome while its door beat is open. Same price as a random Add Biome pull (action_costs.discover_biome). Paid in 📜: the Carrion Throne's paperwork commissions the Captain; 🦅 stays the Throne's emblem. One Village 📜 trade (13🍞 → 5📜) is one commission."
  },
  "menu_steps": {
   "quests": 1
@@ -252,7 +252,7 @@
        "id": "tutorial",
        "title": "Six Lessons",
        "kind": "tutorial",
-       "_doc": "Act-0 onboarding chain. A linear sequence of lessons; the loader links each step to unlock the next (chain_unlocks). Each step teaches ONE mechanic and the player does it: lessons are `signed` — accepted on the Arc, held on Charge, claimed there when the gate holds (QuestManager.is_charge_hold). Step 0 (core_loop) is the one exception: it is live from the first frame so the first banner is a verb, not a menu. Hints ARE the ask (≤70 chars, first sentence stands alone); the how lives in the world (banner + spotlight), inspect is physics, Guide is the book. display_name is the Arc row title and the banner's name for the lesson. Act 0 teaches the farm verbs: loop, contracts, travel, superposition, entanglement, reap last. Vocabulary is mid-game (act-3); early words come from faction teachings on the road (story_flags.json).",
+       "_doc": "Act-0 onboarding chain. A linear sequence of lessons; the loader links each step to unlock the next (chain_unlocks). Each step teaches ONE mechanic and the player does it: lessons are `signed` — accepted on the Arc, held on the Arc page, claimed there when the gate holds (QuestManager.is_charge_hold). Step 0 (core_loop) is the one exception: it is live from the first frame so the first banner is a verb, not a menu. Hints ARE the ask (≤70 chars, first sentence stands alone); the how lives in the world (banner + spotlight), inspect is physics, Guide is the book. display_name is the Arc row title and the banner's name for the lesson. Act 0 teaches the farm verbs: loop, contracts, travel, superposition, entanglement, reap last. Vocabulary is mid-game (act-3); early words come from faction teachings on the road (story_flags.json).",
        "steps": [
         {
          "tutorial_step": 0,
@@ -281,9 +281,9 @@
          "tutorial_teaches": "contracts",
          "faction": "Millwright's Union",
          "biome": "TheDemos",
-         "body": "The Millwright's Union is buying wheat. Accept here, take one of their contracts from the Market, deliver it on Commitments, then claim the lesson on Charge. Kept contracts are how a small country eats — and how factions learn your name.",
-         "tutorial_hint": "Attend to your Charge [U]. Then Market: keep a Millwright contract.",
-         "math_note": "Signed lesson (not auto-accepted, not auto-claimed): Accept on the Arc puts it on Charge. contracts_kept_gte counts market contracts kept for the faction; one Millwright 🌾 contract is guaranteed on the board while the lesson is open (lesson_offer: a standing deal on the lesson's own board, 🌾×2 for 🍞×3, held from Accept until the lesson closes). Claim on Charge.",
+         "body": "The Millwright's Union is buying wheat. Accept here, take one of their contracts on the Deals page, deliver it there, then claim the lesson on the Arc. Kept contracts are how a small country eats — and how factions learn your name.",
+         "tutorial_hint": "Check the Arc [Y]. Then Deals: keep a Millwright contract.",
+         "math_note": "Signed lesson (not auto-accepted, not auto-claimed): Accept on the Arc keeps it on the Arc page, lit. contracts_kept_gte counts market contracts kept for the faction; one Millwright 🌾 contract is guaranteed on the board while the lesson is open (lesson_offer: a standing deal on the lesson's own board, 2🌾 for 3🍞, held from Accept until the lesson closes). Claim on the Arc.",
          "signed": true,
          "lesson_offer": {
           "faction": "Millwright's Union",
@@ -308,7 +308,7 @@
          "tutorial_teaches": "wayfinding",
          "faction": "Hearth Keepers",
          "biome": "StarterForest",
-         "body": "The Demos is one country on a wider island. Past the hedge, the Starter Forest keeps older words in fog. Go and stand under its canopy. Attend every bubble by hand: tap one to select it, tap again to open it (F does the same; R strikes, Q gathers). Then drag the empty dark to turn the graph and see it from every side. Last, hold Shift and tap bubbles to select many, then Shift+R strikes them all (the whole forest goes dark again) and Shift+Q gathers what they banked. Then to the Charge, claim it, and take the Arc (Y).",
+         "body": "The Demos is one country on a wider island. Past the hedge, the Starter Forest keeps older words in fog. Go and stand under its canopy. Attend every bubble by hand: tap one to select it, tap again to open it (F does the same; R strikes, Q gathers). Then drag the empty dark to turn the graph and see it from every side. Last, hold Shift and tap bubbles to select many, then Shift+R strikes them all (the whole forest goes dark again) and Shift+Q gathers what they banked. Then back to the Arc (Y): claim it there, and take the next door.",
          "tutorial_hint": "Attend every bubble in the Starter Forest, one by one.",
          "redarken_biome": "StarterForest",
          "math_note": "Five structural predicates (smooth_and), met in order of play. active_biome_is scores 1.0 the instant StarterForest is under your feet; biome_explored scores 1.0 once every plot of the forest is out of the fog (select each plot, then tap again or press F). The 'orbit' gate is recorded by the first meaningful click-drag on the 3D graph (QuantumField3D) — or, after QuestManager.ORBIT_GRACE_SEC with the field attended, by the lesson itself, so a keyboard-only player is never stuck. The .batch_strike. gate is recorded by one Mass Strike (Shift+R over two or more marked plots) and fogs the forest (redarken_biome; cosmetic reveal state only); the .batch_gather. gate is recorded by one Mass Gather (Shift+Q) after it. Mass Attend (Shift+F) is not taught here. biome_explored may therefore end false at completion. Step ids and indices are unchanged: this stays the one wayfinding step.",
@@ -533,7 +533,7 @@
          ],
          "offer": {
           "body": "Apprentice to the Mill — keep Millwright contracts until the Union counts you reliable, and they will teach you the windmill (💨/🔨).",
-          "hint": "In the Village, board [C] → Market [Y] takes a Millwright delivery.",
+          "hint": "In the Village, board [C] → Deals [Y] takes a Millwright delivery.",
           "faction": "Millwright's Union",
           "type": 1,
           "category": "ARC",
@@ -699,7 +699,7 @@
          ],
          "offer": {
           "body": "Plant a New Voice — seat a known word where it has yet to grow and hear the biome change key.",
-          "hint": "Need 🌱×5 from the Forest. Then Icon [5], empty plot, [R] plants.",
+          "hint": "Need 5🌱 from the Forest. Then Icon [5], empty plot, [R] plants.",
           "faction": "Millwright's Union",
           "math_note": "Complete after a successful plant recorded in the durable ledger, or when every loaded biome already holds every word you know. A refused plant never counts."
          }
@@ -735,7 +735,7 @@
          ],
          "offer": {
           "body": "Find the Woodlot — follow the discovery compass upstream until timber country turns under your feet.",
-          "hint": "Need 📜×5 (Village board). Then Captain [7], [R] Chart Woodlot.",
+          "hint": "Need 5📜 (Village board). Then Captain [7], [R] Chart Woodlot.",
           "faction": "Millwright's Union",
           "math_note": "Structural predicate: fires the instant the Woodlot biome is loaded and has a live QuantumComputer (1.0), no soft gate."
          },
@@ -772,7 +772,7 @@
          ],
          "offer": {
           "body": "Prove Reliable — keep Millwright deliveries until the Union counts you reliable.",
-          "hint": "[C] board, [Y] Market: accept a Millwright row, deliver, claim [U].",
+          "hint": "[C] [Y] Deals: accept a Millwright row, deliver, claim on Arc.",
           "faction": "Millwright's Union",
           "math_note": "Soft gate on Millwright's Union access standing, center 0.05, width 0.01 — fires at access ≈0.059 (a hair past 0.05)."
          },
@@ -803,7 +803,7 @@
          ],
          "offer": {
           "body": "The Timber Teaching — keep the Union's timber contracts moving and they will teach you timber itself (🪵/🪓).",
-          "hint": "Arc [X] [I] [R] accept. Then [C] board, [Y] Market, keep deliveries.",
+          "hint": "Arc [X] [Y] [R] accept. Then [C] board, [Y] Deals, keep deliveries.",
           "faction": "Millwright's Union",
           "type": 1,
           "category": "ARC",
@@ -837,7 +837,7 @@
          ],
          "offer": {
           "body": "Couple the Countries — plant 🪵 into the Village so woodlot and village share one rhythm.",
-          "hint": "Village [Y], Icon [5], empty plot, [R], pick 🪵 (🌱×5 + 13🪓).",
+          "hint": "Village [Y], Icon [5], empty plot, [R], pick 🪵 (5🌱 + 13🪓).",
           "faction": "Millwright's Union",
           "type": "DELIVER",
           "math_note": "Structural predicate: fires the instant 🪵 appears as a register in the Village biome (1.0), no soft gate."
@@ -869,7 +869,7 @@
          ],
          "offer": {
           "body": "The Gear-Bench — keep timber country's contracts turning and the Union will teach you its deep word: the factory axis (🏭/⚙).",
-          "hint": "Arc [X] [I] [R] accept. Then keep Millwright deliveries until READY; claim on the Arc row.",
+          "hint": "Arc [X] [Y] [R] accept. Then keep Millwright deliveries until READY; claim on the Arc row.",
           "faction": "Millwright's Union",
           "type": 1,
           "category": "ARC",
@@ -913,7 +913,7 @@
          ],
          "offer": {
           "body": "Find the Spring — follow the discovery compass upstream to the cold water.",
-          "hint": "Need 📜×5 (Village board). Then Captain [7], [R] Chart the Spring.",
+          "hint": "Need 5📜 (Village board). Then Captain [7], [R] Chart the Spring.",
           "faction": "Hearth Keepers",
           "math_note": "Structural predicate: fires the instant the FreshwaterSpring biome is loaded and has a live QuantumComputer (1.0), no soft gate."
          },
@@ -949,7 +949,7 @@
          ],
          "offer": {
           "body": "Carry Water — keep Hearth Keeper deliveries until the kitchen trusts you.",
-          "hint": "[C] board, [Y] Market: accept a Hearth Keeper row, deliver, claim [U].",
+          "hint": "[C] [Y] Deals: accept a Hearth Keeper row, deliver, claim on Arc.",
           "faction": "Hearth Keepers",
           "math_note": "Soft gate on Hearth Keepers trust standing, center 0.42, width 0.02 — fires at trust ≈0.437."
          },
@@ -979,7 +979,7 @@
          ],
          "offer": {
           "body": "The Water Teaching — keep carrying water for the Hearth Keepers, and they will teach you water itself (💧/🌊).",
-          "hint": "Arc [X] [I] [R] accept. Then keep Hearth Keeper deliveries until READY; claim on the Arc row.",
+          "hint": "Arc [X] [Y] [R] accept. Then keep Hearth Keeper deliveries until READY; claim on the Arc row.",
           "faction": "Hearth Keepers",
           "type": 1,
           "category": "ARC",
@@ -1013,7 +1013,7 @@
          ],
          "offer": {
           "body": "Couple the Spring — plant 💧 into the Village so the spring's rhythm phase-locks with the hearth.",
-          "hint": "Village [Y], Icon [5], empty plot, [R], pick 💧 (🌱×5 + 13🌊).",
+          "hint": "Village [Y], Icon [5], empty plot, [R], pick 💧 (5🌱 + 13🌊).",
           "faction": "Hearth Keepers",
           "type": "DELIVER",
           "math_note": "Structural predicate: fires the instant 💧 appears as a register in the Village biome (1.0), no soft gate."
@@ -1272,7 +1272,7 @@
          ],
          "offer": {
           "body": "Hold Commerce — put wind 💨 in the Village, incorporate two Village words, and hold the mill attractor ⚙.",
-          "hint": "Plant 💨, two Village words. [C] board, Market [Y] 👥 deepens ⚙.",
+          "hint": "Plant 💨, two Village words. [C] board, Deals [Y] 👥 deepens ⚙.",
           "faction": "Millwright's Union",
           "type": "MAINTAIN_COHERENCE"
          },
@@ -1430,7 +1430,7 @@
          ],
          "offer": {
           "body": "Five Keys — 💧 Commons · 🔨 Artisan · 🏭 Manufactory (after Timber Rhythm) · 🦅 Eagle (after The Eagle Overhead) · 💀 Cemetery (after The Serfs' Ledger). Any key seated in the Village ring opens its path.",
-          "hint": "Icon [5], empty plot, [R] plants a key (🌱×5 + 13 of its south pole). Six seats in the ring; if all are taken, [Q] unseats a word you can spare (13🐺 + 3 of each pole; Q arms, F confirms)."
+          "hint": "Icon [5], empty plot, [R] plants a key (5🌱 + 13 of its south pole). Six seats in the ring; if all are taken, [Q] unseats a word you can spare (13🐺 + 3 of each pole; Q arms, F confirms)."
          }
         }
        ]
@@ -1455,7 +1455,7 @@
          ],
          "offer": {
           "body": "The Eagle's Word — watch your own village long enough and the Throne's axis resolves: blood under the eagle (🩸/🦅).",
-          "hint": "Arc [X] [I] [R] accept. Then one more Village word: Icon [5], track, ripen, [R]. Claim when READY.",
+          "hint": "Arc [X] [Y] [R] accept. Then one more Village word: Icon [5], track, ripen, [R]. Claim when READY.",
           "faction": "Carrion Throne",
           "type": 1,
           "category": "ARC",
@@ -1488,7 +1488,7 @@
          ],
          "offer": {
           "body": "The Serfs' Word — walk the shared forest one more season and the tally resolves: debt over the dead (💸/💀).",
-          "hint": "Arc [X] [I] [R] accept. Then one more Starter Forest word: Icon [5], track, ripen, [R]. Claim when READY.",
+          "hint": "Arc [X] [Y] [R] accept. Then one more Starter Forest word: Icon [5], track, ripen, [R]. Claim when READY.",
           "faction": "Void Serfs",
           "type": 1,
           "category": "ARC",
@@ -1756,7 +1756,7 @@
          ],
          "offer": {
           "body": "Read the Ledger's Monolith — find the Blood Ledger and take two of its words.",
-          "hint": "Need 📜×5 (Village board). Captain [7], [R] Chart the Ledger. Then Icon [5]: track and incorporate two Ledger loops (any Ledger plot counts).",
+          "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Ledger. Then Icon [5]: track and incorporate two Ledger loops (any Ledger plot counts).",
           "faction": "Carrion Throne",
           "type": "DELIVER",
           "teaches": [
@@ -1873,6 +1873,536 @@
       }
      ]
     }
+   ],
+   "arcs": [
+    {
+     "id": "first_harvest",
+     "title": "First Harvest",
+     "act": 0,
+     "steps": [
+      [
+       {
+        "beat": "first_harvest"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "loom_opens",
+     "title": "The Loom Opens",
+     "act": 0,
+     "steps": [
+      [
+       {
+        "beat": "loom_opens"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "druid_opens",
+     "title": "The Druid Answers",
+     "act": 0,
+     "steps": [
+      [
+       {
+        "beat": "druid_opens"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "arc_handover",
+     "title": "The Wheel Is Yours",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "arc_handover"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "village_stirs",
+     "title": "The Village Stirs",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "village_stirs"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "first_breath",
+     "title": "First Breath",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "first_breath"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "spiral_breaks",
+     "title": "The Spiral Breaks",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "spiral_breaks"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "milk_runs_out",
+     "title": "The Milk Runs Out",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "milk_runs_out"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "find_the_milk",
+     "title": "Find the Milk",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "find_the_milk"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "milk_at_home",
+     "title": "Milk at Home",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "milk_at_home"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "new_voices",
+     "title": "New Voices",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "new_voices"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "woodlot_door",
+     "title": "Timber Country — The Door",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "woodlot_door"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "woodlot_contact",
+     "title": "Timber Country — First Contact",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "woodlot_contact"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "lumber_flows",
+     "title": "Timber Country — The Teaching",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "lumber_flows"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "woodlot_wakes",
+     "title": "Timber Country — The Woodlot Wakes",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "woodlot_wakes"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "timber_rhythm",
+     "title": "Timber Country — The Timber Rhythm",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "timber_rhythm"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "spring_door",
+     "title": "Spring Country — The Door",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "spring_door"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "spring_contact",
+     "title": "Spring Country — First Contact",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "spring_contact"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "spring_connects",
+     "title": "Spring Country — The Teaching",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "spring_connects"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "spring_wakes",
+     "title": "Spring Country — The Mill Pond",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "spring_wakes"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "pond_depths",
+     "title": "What Survives — The Pond Holds Its Depths",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "pond_depths"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "pond_breathes",
+     "title": "What Survives — Make It Breathe",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "pond_breathes"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "two_tables",
+     "title": "Two Tables",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "two_tables"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "forest_evolving",
+     "title": "The Forest Stirs",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "beat": "forest_evolving"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "forest_listener",
+     "title": "The Forest Listens Back",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "beat": "forest_listener"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "forest_communion",
+     "title": "The Druid's Loop",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "beat": "forest_communion"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "loop_remembers",
+     "title": "What Survives — The Loop Remembers",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "beat": "loop_remembers"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "mill_wakes",
+     "title": "The Mill Runs",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "beat": "mill_wakes"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "mill_master",
+     "title": "Master of the Mill",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "beat": "mill_master"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "island_lives",
+     "title": "Your Village — The Island Wakes",
+     "act": 4,
+     "steps": [
+      [
+       {
+        "beat": "island_lives"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "village_identity",
+     "title": "Your Village — A Character",
+     "act": 4,
+     "steps": [
+      [
+       {
+        "beat": "village_identity"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "five_doors",
+     "title": "Your Village — Five Keys",
+     "act": 4,
+     "steps": [
+      [
+       {
+        "beat": "five_doors"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "eagle_overhead",
+     "title": "The Eagle Overhead",
+     "act": 4,
+     "steps": [
+      [
+       {
+        "beat": "eagle_overhead"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "serfs_ledger",
+     "title": "The Serfs' Ledger",
+     "act": 4,
+     "steps": [
+      [
+       {
+        "beat": "serfs_ledger"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "island_stops_asking",
+     "title": "The Island Stops Asking",
+     "act": 4,
+     "steps": [
+      [
+       {
+        "beat": "island_stops_asking"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "village_path_commons",
+     "title": "Village Path — The Blessed Commons",
+     "act": 5,
+     "steps": [
+      [
+       {
+        "beat": "village_path_commons"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "village_path_industrial",
+     "title": "Village Path — The Manufactory",
+     "act": 5,
+     "steps": [
+      [
+       {
+        "beat": "village_path_industrial"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "village_path_artisan",
+     "title": "Village Path — The Artisan Guild",
+     "act": 5,
+     "steps": [
+      [
+       {
+        "beat": "village_path_artisan"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "village_path_watched",
+     "title": "Village Path — The Eagle's Gaze",
+     "act": 5,
+     "steps": [
+      [
+       {
+        "beat": "village_path_watched"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "village_path_cemetery",
+     "title": "Village Path — The Cemetery",
+     "act": 5,
+     "steps": [
+      [
+       {
+        "beat": "village_path_cemetery"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "ledger_opens",
+     "title": "The Ledger Opens",
+     "act": 5,
+     "steps": [
+      [
+       {
+        "beat": "ledger_opens"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "edge_of_the_enclave",
+     "title": "The Edge of the Enclave",
+     "act": 5,
+     "steps": [
+      [
+       {
+        "beat": "edge_of_the_enclave"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "empire_imposes",
+     "title": "The Ledger Imposes One Shape",
+     "act": 6,
+     "steps": [
+      [
+       {
+        "beat": "empire_imposes"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "island_free",
+     "title": "The Demos — Free",
+     "act": 6,
+     "steps": [
+      [
+       {
+        "beat": "island_free"
+       }
+      ]
+     ]
+    }
    ]
   },
   {
@@ -1906,7 +2436,7 @@
          ],
          "offer": {
           "body": "Find Lanternfall — follow the discovery compass to the coast where five lights stand in a row.",
-          "hint": "Need 📜×5 (Village board). Then Captain [7], [R] Chart Lanternfall.",
+          "hint": "Need 5📜 (Village board). Then Captain [7], [R] Chart Lanternfall.",
           "faction": "Lamplighters"
          },
          "chart": "Lanternfall",
@@ -2075,7 +2605,7 @@
          ],
          "offer": {
           "body": "Bring Light In — carry something coherent into the gilded rot: superpose a qubit there and hold its coherence.",
-          "hint": "Need 📜×5 (Village board). Captain [7], [R] Chart the Gilded Rot. Then Druid [0]: rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson."
+          "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Gilded Rot. Then Druid [0]: rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson."
          },
          "chart": "GildedRot",
          "on_open": {
@@ -2147,7 +2677,7 @@
          ],
          "offer": {
           "body": "Keep the Horn — the Lamplighters' horn is dying into the open air. Watch it alive: measure it over and over, and keep 📯 burning.",
-          "hint": "Need 📜×5 (Village board). Captain [7], [R] Chart the Zeno Latch. Then Ace [8]: strike 📯 again and again — stop watching and the drain wins. Six glances is a start; a vigil is better."
+          "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Zeno Latch. Then Ace [8]: strike 📯 again and again — stop watching and the drain wins. Six glances is a start; a vigil is better."
          },
          "chart": "ZenoLatch",
          "on_open": {
@@ -2403,6 +2933,188 @@
         }
        ]
       }
+     ]
+    }
+   ],
+   "arcs": [
+    {
+     "id": "lantern_door",
+     "title": "Lantern Country — The Door",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "lantern_door"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "chain_ends",
+     "title": "What Survives — The Chain Protects Its Ends",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "chain_ends"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "lantern_teaching",
+     "title": "Lantern Country — The Teaching",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "lantern_teaching"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "lantern_wakes",
+     "title": "Lantern Country — The Bridge Lights",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "lantern_wakes"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "chain_flipped",
+     "title": "What Survives — The Middle Cannot Hold",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "chain_flipped"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "the_crossing",
+     "title": "What Fades — The Crossing",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "the_crossing"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "the_gray",
+     "title": "What Fades I — The Gray",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "the_gray"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "watching_keeps",
+     "title": "What Fades II — Watching Keeps",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "watching_keeps"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "the_verbs_come_home",
+     "title": "What Fades — The Verbs Come Home",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "beat": "the_verbs_come_home"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "the_first_contract",
+     "title": "What Fades — The First Contract",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "beat": "the_first_contract"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "the_basin",
+     "title": "What Fades III — The Basin",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "beat": "the_basin"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "the_chain_tested",
+     "title": "What Fades III — The Chain, Tested",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "beat": "the_chain_tested"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "hiding_in_the_light",
+     "title": "What Fades IV — Hiding in the Light",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "beat": "hiding_in_the_light"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "the_rite",
+     "title": "What Fades V — The Rite",
+     "act": 4,
+     "steps": [
+      [
+       {
+        "beat": "the_rite"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "the_door_stays_open",
+     "title": "What Fades — The Door Stays Open",
+     "act": 4,
+     "steps": [
+      [
+       {
+        "beat": "the_door_stays_open"
+       }
+      ]
      ]
     }
    ]
@@ -2803,6 +3515,152 @@
       }
      ]
     }
+   ],
+   "arcs": [
+    {
+     "id": "braid_order",
+     "title": "What Survives IV — The Braid Cares About Order",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "braid_order"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "braid_word",
+     "title": "What Survives IV — The Long Braid",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "braid_word"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "second_loop",
+     "title": "What Connects I — The Second Loop",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "second_loop"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "the_knot",
+     "title": "What Connects II — The Knot",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "the_knot"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "loop_came_home",
+     "title": "What Turns I — The Loop Came Home",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "beat": "loop_came_home"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "the_span",
+     "title": "What Connects III — The Span",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "the_span"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "turned_compass",
+     "title": "What Turns II — Turn the Compass",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "turned_compass"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "braid_alphabet",
+     "title": "What Connects IV — The Braid Alphabet",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "beat": "braid_alphabet"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "the_fusion",
+     "title": "What Connects V — The Fusion",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "beat": "the_fusion"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "fence_remembers",
+     "title": "What Turns III — The Fence Remembers",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "beat": "fence_remembers"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "the_number_lied",
+     "title": "What Turns IV — The Number That Lied",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "beat": "the_number_lied"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "close_it_upstairs",
+     "title": "What Turns V — Close It Upstairs",
+     "act": 4,
+     "steps": [
+      [
+       {
+        "beat": "close_it_upstairs"
+       }
+      ]
+     ]
+    }
    ]
   }
  ],
@@ -2856,11 +3714,6 @@
        "name": "Arc"
       },
       {
-       "id": "charge",
-       "key": "U",
-       "name": "Charge"
-      },
-      {
        "id": "guide",
        "key": "I",
        "name": "Guide"
@@ -2875,7 +3728,7 @@
     "C": {
      "open": "C",
      "name": "board",
-     "reopens": "commitments",
+     "reopens": "deals",
      "tabs": [
       {
        "id": "manifold",
@@ -2883,14 +3736,9 @@
        "name": "Manifold"
       },
       {
-       "id": "market",
+       "id": "deals",
        "key": "Y",
-       "name": "Market"
-      },
-      {
-       "id": "commitments",
-       "key": "U",
-       "name": "Commitments"
+       "name": "Deals"
       }
      ]
     }
@@ -2925,6 +3773,7 @@
     "chart": "R",
     "accept": "R",
     "claim": "R",
+    "dismiss": "Q",
     "deliver": "R",
     "refresh": "E",
     "faster": "="

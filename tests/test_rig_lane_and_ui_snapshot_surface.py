@@ -1,3 +1,5 @@
+import ast
+
 from conftest import ROOT, read_source as _read
 
 
@@ -12,12 +14,13 @@ def test_milk_hunt_paths_allocates_private_lane_root() -> None:
 
 def test_run_executor_is_shared_lane_aware_execution_core() -> None:
     src = _read("🍄/🎛️/run_executor.py")
-    assert "class RigLane" in src
-    assert "def ensure_lane(" in src
-    assert "def run_cli(" in src
-    assert "def run_runner(" in src
-    assert "def run_seed(" in src
-    assert "def run_batch(" in src
+    public_definitions = {
+        node.name
+        for node in ast.parse(src).body
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+        and not node.name.startswith("_")
+    }
+    assert public_definitions == {"RigLane", "ensure_lane", "run_cli"}
 
 
 def test_snapshot_service_owns_ui_snapshot_registry() -> None:

@@ -76,8 +76,8 @@ def test_offer_toast_is_title_only():
 
 def test_commitments_and_standing_are_rooms_not_plots():
     board = src(BOARD)
-    assert "math:" not in board.split("func _make_commitment_row")[1].split("func ")[0]
-    assert "tutorial_hint" in board.split("func _commitments_inspect_text_for")[1].split("func ")[0]
+    assert "math:" not in board.split("func _deal_line_text")[1].split("func ")[0]
+    assert "tutorial_hint" in board.split("func _held_inspect_text")[1].split("func ")[0]
     bridge = src(BRIDGE)
     standing = bridge.split("func _on_standing_changed")[1].split("func ")[0]
     assert "felt_standing" in standing
@@ -86,7 +86,7 @@ def test_commitments_and_standing_are_rooms_not_plots():
 
 def test_arc_and_story_consume_the_spine():
     arc = src(ARC)
-    assert "IntroVoice.doors_ahead" in arc
+    assert "ArcPage.build(" in arc   # the Arc page reads the compiled arcs, not doors_ahead
     assert "IntroVoice.memoir" in arc
     assert "IntroVoice.chapter_line" in arc
     assert "leaning toward" in arc

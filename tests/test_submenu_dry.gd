@@ -123,11 +123,11 @@ func test_cost_formatting():
 	# reward; "−🍼" is honest — what the wallet loses.
 	assert_eq(BaseSubmenu.format_cost({}), "", "Empty cost")
 	assert_eq(BaseSubmenu.format_cost({"🍼": 1}), "−🍼", "Single item, qty 1")
-	assert_eq(BaseSubmenu.format_cost({"🍼": 3}), "−🍼×3", "Single item, qty 3")
+	assert_eq(BaseSubmenu.format_cost({"🍼": 3}), "−3🍼", "Single item, qty 3")
 
 	var multi = BaseSubmenu.format_cost({"🍼": 2, "🌾": 5})
-	assert_true(multi.contains("−🍼×2"), "Multi: has milk")
-	assert_true(multi.contains("−🌾×5"), "Multi: has wheat")
+	assert_true(multi.contains("−2🍼"), "Multi: has milk")
+	assert_true(multi.contains("−5🌾"), "Multi: has wheat")
 
 
 func test_affordability():

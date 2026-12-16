@@ -312,6 +312,15 @@ func _update_actions() -> void:
 			_act_nodes[aid].label.visible = false
 
 
+## Action captions share the portal-label base and the text-scale hook (#256).
+func set_text_scale(s: float) -> void:
+	super.set_text_scale(s)
+	for aid in _act_nodes:
+		var rec = _act_nodes[aid]
+		if rec.label != null and is_instance_valid(rec.label):
+			FieldLabelStyle.apply(rec.label, text_scale)
+
+
 func _make_action_node() -> Dictionary:
 	var marker := MeshInstance3D.new()
 	var bx := BoxMesh.new()
@@ -325,8 +334,7 @@ func _make_action_node() -> Dictionary:
 	var label := Label3D.new()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
-	label.font_size = 44
-	label.pixel_size = 0.0022
+	FieldLabelStyle.apply(label, text_scale)
 	label.outline_size = 10
 	label.modulate = Color(1.0, 0.72, 0.4, 1.0)
 	if _pivot != null and is_instance_valid(_pivot):

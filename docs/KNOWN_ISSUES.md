@@ -19,16 +19,22 @@ doc for full context.
   (act 7), druid.F (act 8). Not yet confirmed real vs. a phantom (see the
   project's own precedent for that diagnosis in `docs/design/PRE_LAUNCH_GAPS.md`) —
   `docs/design/MOUSE_PARITY_AUDIT.md`, Wave 15.
-- **Mouse-vs-keyboard refusal/toast text parity** has never been fully
-  confirmed, open since Wave 2 of the mouse-parity audit —
-  `docs/design/MOUSE_PARITY_AUDIT.md`.
-- **The Act-7 gate `Tr(ρ²) ≥ 0.54` has no legible player-facing lever** —
-  `docs/history/2026-08-10_PLAYTEST_SWEEP.md`.
+- **Mouse-vs-keyboard refusal/toast text parity** is now one automated check,
+  `tests/test_key_click_refusal_parity.py`: every gameplay action key at the
+  Act 0 opening and the Act 4 hub, by key and by a real click on its chip.
+  Three click paths that spoke differently from their keys were fixed at the
+  shared authority (disabled verb chips, the ⏸ Pause / ▶ Play chips, the
+  fractal descend/ascend portals). The first live run of the check was not
+  possible on the machine that wrote it, so its verdict comes from CI —
+  `docs/design/MOUSE_PARITY_AUDIT.md`, "Key/click words".
 - **Arc-offer queueing at the Act-4 fork** buries 4 quest offers behind one
   banner line, 12 pages deep — `docs/history/2026-08-10_PLAYTEST_SWEEP.md`.
 - **Hat-key toggles (number row) have no visual affordance** for which hat
   is currently worn — a deliberate, still-open design question, not a bug —
   `docs/history/2026-08-10_PLAYTEST_SWEEP.md`.
+
+Closed 2026-08-13. The Act-7 purity gate gained a live gloss, an objective banner, and an Icon spotlight.
+[Playtest sweep, Closed after this sweep](history/2026-08-10_PLAYTEST_SWEEP.md#closed-after-this-sweep-do-not-rebuild)
 
 ## Performance
 
@@ -56,22 +62,16 @@ doc for full context.
   twins) have zero gameplay callers — gates are currently honestly free.
   Whether they should cost anything is a balance decision, not a bug —
   `docs/history/2026-07-29_SLOP_PATROL.md` knot #38.
-- **Standing's "inert" status is repeatedly re-flagged as ambiguous** across
-  audit passes even though it already feeds `PriceModel` pricing. This is an
-  intentional, owner-accepted half-state; the ambiguity keeps resurfacing
-  purely because nothing documents it as deliberate — one-line doc fix, not
-  a code fix — `docs/history/2026-08-04_CAMPAIGN_STATE.md` §5 item 12.
 - **`docs/design/STATE_VECTOR_PLAN.md`** (replacing the closed-system density matrix
   ρ with a pure state `|ψ⟩` behind a `QuantumState` interface) is fully
   scoped, five-stage migration planned, zero code written. No player-facing
   payoff on its own — owner call on whether/when to start it.
 
+Closed 2026-08-17. The Game Codex documents how Standing affects prices through `PriceModel`.
+[Game Codex, Elegance / architecture item 6](GAME_CODEX.md#8-open-questions-for-a-fresh-reviewer-elegance--fun)
+
 ## Technical debt (dev-facing, low live risk)
 
-- **`run_executor.py`'s command-builder API is dead** and duplicates (stale)
-  what `milk_hunt_batch.py` hand-rolls inline — either delete it or bring it
-  to flag parity and switch callers over — `docs/history/2026-07-29_SLOP_PATROL.md`
-  knot #27.
 - **Four dead, unreferenced GDScript test harnesses** (`SimplifiedQuestBoardTest.gd`
   and siblings) reimplement the same "quest completion nukes the pool" check.
   Safe to delete once the live-coverage question is confirmed —
@@ -80,12 +80,10 @@ doc for full context.
   redefine the same math (`AxialField`/`FactionField`/`IconEdge`) two
   incompatible ways. Unbuilt, not live — flagged for whoever picks either
   seed up — `docs/history/2026-07-29_SLOP_PATROL.md` knot #36.
-- **`QuantumInstrumentInput._focus_plot` writes selection state directly**
-  instead of through `QuantumInstrument.select_plot()` — a parallel-authority
-  smell, behavior-identical today — `docs/history/2026-07-29_SLOP_PATROL.md` knot #39.
-- **`QuantumField3D.rig_bubble_state` reports `measured:false` unconditionally**
-  (known, noted in-code) — the rig reads authoritative measured state from
-  the farm separately — `docs/history/2026-07-29_SLOP_PATROL.md` knot #40.
+
+Closed 2026-12-07. The unused executor API was removed (knot #27), and
+`rig_bubble_state` reads the plot's measured state (knot #40).
+[Slop Patrol, 2026-07-29](history/2026-07-29_SLOP_PATROL.md)
 
 ## Test-suite gap found during this pass
 

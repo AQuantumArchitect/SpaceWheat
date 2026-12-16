@@ -441,6 +441,10 @@ stack, shell actions, then `Farm._unhandled_input` →
 handle E (a menu's `_on_action_e`, or the live tool's
 `_perform_action("E")`) still gets it.
 
+The peek lives in `PlayerShell._time_peek`, and the E and F chip clicks
+(`PlayerShell._route_action_key`) call it too, so the "⏸ Pause" chip pauses
+and speaks exactly like the E key (#241).
+
 ```
 PlayerShell._input(event):
     # 1. Side-effect peek — observe E / F without consuming.
@@ -495,7 +499,10 @@ playtesters get stuck.
   (bulk). `Shift + Q` is the canonical "Mass Gather."
 - **`Shift + GHJKL;`** toggles a plot's checkbox without moving the
   cursor highlight (multi-select gesture).
-- **`'`** (apostrophe) toggles bulk select / clear all on the active
+- **`'`** (apostrophe) returns to NULL: no plot focused, all checks
+  cleared, multi-select off, the selection circle gone. The game boots
+  there; G H J K L ; or a tap on a plot brings the circle back.
+- **`Shift + '`** toggles bulk select / clear all on the active
   biome's plots. Empty selection → check every register. Non-empty →
   clear all checks.
 - **`-` / `=`** = simulation time scale. These WORK. QuantumInstrumentInput

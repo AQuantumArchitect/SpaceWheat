@@ -123,12 +123,16 @@ def test_supply_trades_flow_through_the_canonical_quest_path():
     assert "QuestPipeline.supply_offer" in supply
     assert "active_quests.has" in supply  # an accepted trade is not re-offered
     qm = (ROOT / "Core/Quests/QuestManager.gd").read_text(encoding="utf-8")
+    # Restated for Deals: ONE settlement path. complete_quest picks the piece and hands it to
+    # _settle_piece; the old _complete_supply_trade branch is data on the deal (`pay_born`).
     complete = qm.split("func complete_quest(")[1].split("\nfunc ")[0]
-    assert complete.index("_complete_supply_trade") < complete.index("synthesize_and_exercise")
-    settle = qm.split("func _complete_supply_trade(")[1].split("\nfunc ")[0]
-    assert "_standing_deltas_for_quest(quest, true)" in settle
+    assert "_settle_piece(" in complete
+    assert "func _complete_supply_trade" not in qm
+    settle = qm.split("func _settle_piece(")[1].split("\nfunc ")[0]
+    assert "Deal.pay_born(quest)" in settle
+    assert settle.index("Deal.pay_born(quest)") < settle.index("synthesize_and_exercise")
+    assert "QuestRewards._standing_deltas_for_quest(quest, true)" in settle
     assert "_finalize_quest_completion" in settle
-    assert "synthesize_and_exercise" not in settle
 
 
 @pytest.fixture(scope="module")
@@ -153,7 +157,9 @@ def test_broke_player_climbs_out_at_the_village_market(rescue):
 def test_the_walk_names_one_next_key_at_each_step(rescue):
     assert "Village" in rescue["refusal"] and "🧺 trade" in rescue["refusal"]
     assert "[C] opens the board" in rescue["walk_village"]
-    assert rescue["walk_board"].startswith("▸ Market [Y]")
+    # The board opens on the Deals page, so with it open there is no tab step: the walk names
+    # the row key (or R) toward the trade.
+    assert "Accept" in rescue["walk_board"] and "Market" not in rescue["walk_board"]
     assert "Accept" in rescue["walk_market"]
     assert rescue["cue_held"].startswith("▸ [R] Deliver")
 
@@ -187,6 +193,15 @@ def test_critical_supply_warning_follows_wallet_across_surfaces(rescue, emoji):
     for stage in ("warning_drained", "warning_village", "warning_market"):
         assert emoji in rescue[stage], (stage, rescue[stage])
     assert emoji not in rescue["warning_recovered"]
+
+
+@pytest.mark.parametrize("emoji,verb", [("🧺", "Gather"), ("🔥", "Superpose")])
+def test_critical_strip_shows_amount_mark_and_what_it_blocks(rescue, emoji, verb):
+    mark = int(_resources()[emoji]["low_water"])
+    line = next(l for l in rescue["warning_drained"].splitlines() if l.startswith(emoji))
+    assert re.fullmatch(rf"{emoji} \d+/{mark} blocks .*", line), line
+    assert verb in line, line
+    assert not any(l.startswith(emoji) for l in rescue["warning_recovered"].splitlines())
 
 
 def test_restocking_one_resource_keeps_other_critical_warnings_visible(rescue):

@@ -38,6 +38,14 @@ Quick Start (keyboard rig)
      python3 🍄/🧪/screenshot_probe.py
      python3 🍄/🧪/ui_health_probe.py
 
+UI lint + goldens (#250)
+-----------------------
+  nice xvfb-run -a -s "-screen 0 1280x720x24" python3 tools/ui_lint_capture.py /tmp/ui
+  python3 tools/ui_lint.py lint   /tmp/ui     # lint.json + lint.txt, exit 1 on error
+  python3 tools/ui_lint.py golden /tmp/ui     # --update to (re)store references
+Thresholds and the accepted-findings baseline: tools/ui_lint.config.json. Goldens live in
+🍄/artifacts_whitelist/ui_goldens/ and are valid only for this renderer (xvfb + llvmpipe + opengl3).
+
 Start at any story beat
 -----------------------
   c.run_turn(1, "start_at_beat", id="woodlot_contact")

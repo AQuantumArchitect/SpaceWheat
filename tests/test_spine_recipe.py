@@ -1,7 +1,6 @@
 """SpineRecipe: walks compile from quest fields, not from hint prose."""
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
@@ -30,22 +29,24 @@ def test_targets_parse_matches_gloss_kinds():
     assert sr.GATE_FRAMES["bell"] == "operator"
 
 
-def test_tutorial_clocks_are_authored():
-    steps = _tutorial()
-    loop = sr.compile_quest({**steps["core_loop"], "category": "TUTORIAL"})
+def test_tutorial_clocks_follow_signed_lessons():
+    recipes = {
+        name: sr.compile_quest({**step, "category": "TUTORIAL"})
+        for name, step in _tutorial().items()
+    }
+    loop = recipes.pop("core_loop")
     assert loop["auto_accept"] is True and loop["auto_claim"] is True
     assert loop["kind"] == "gate"
-    assert "F" in loop["keys"] and "Q" in loop["keys"] and "R" in loop["keys"]
-    mill = sr.compile_quest({**steps["contracts"], "category": "TUTORIAL"})
-    assert mill["auto_accept"] is False and mill["auto_claim"] is False
-    assert mill["kind"] == "delivery"
-    assert "C" in mill["keys"] and "U" in mill["keys"]
-    assert "X" not in mill["keys"]
-    way = sr.compile_quest({**steps["wayfinding"], "category": "TUTORIAL"})
-    assert way["kind"] == "travel"
-    superpose = sr.compile_quest({**steps["superposition"], "category": "TUTORIAL"})
-    assert "0" in superpose["keys"] and "E" in superpose["keys"]
-    assert "Q" in superpose["keys"]  # warmth receipt is Gather
+    assert set(loop["keys"]) >= {"F", "Q", "R"}
+    for name, recipe in recipes.items():
+        assert recipe["auto_accept"] is False, name
+        assert recipe["auto_claim"] is False, name
+        assert set(recipe["keys"]) >= {"X", "Y", "U", "R"}, name
+    contracts = recipes["contracts"]
+    assert contracts["kind"] == "contracts_kept_gte"
+    assert set(contracts["keys"]) >= {"C", "Y", "U"}
+    assert recipes["wayfinding"]["kind"] == "mixed"
+    assert set(recipes["superposition"]["keys"]) >= {"0", "E"}
 
 
 def test_village_to_mill_kinds():
@@ -58,23 +59,25 @@ def test_village_to_mill_kinds():
     assert stirs["kind"] == "standing"
     assert "C" in stirs["keys"] and "💨" in stirs["teaches"]
     voices = sr.compile_flag(flags["new_voices"])
-    assert voices["kind"] == "plant"
+    breath = sr.compile_flag(flags["first_breath"])
+    assert breath["kind"] == "berry"
+    assert set(breath["keys"]) >= {"5", "F", "R"}
+    assert voices["kind"] == "gate"
     assert "5" in voices["keys"] and "R" in voices["keys"]
     door = sr.compile_flag(flags["woodlot_door"])
     assert door["kind"] == "discover"
     assert "7" in door["keys"] and "R" in door["keys"]
     mill = sr.compile_flag(flags["mill_wakes"])
-    assert mill["kind"] == "steer"
-    assert mill["teaches"] == ["🧺", "💰"]
-    assert "5" not in mill["keys"], "Hold Commerce does not mill Icon for an untaught glyph"
-    assert "X" in mill["keys"] and "R" in mill["keys"]
+    assert mill["kind"] == "mixed"
+    assert mill["teaches"] == []
+    assert set(mill["keys"]) >= {"5", "F", "R", "8", "X", "U", "C", "Y"}
 
 
 def test_hint_keys_subset_of_recipe():
     flags = _flags()
-    for fid in ("village_stirs", "new_voices", "woodlot_door", "mill_wakes", "arc_handover"):
+    for fid in ("village_stirs", "new_voices", "woodlot_door", "mill_wakes", "arc_handover", "first_breath"):
         aq = flags[fid]["arc_quest"]
-        stray = sr.hint_off_recipe(aq, aq.get("hint") or "")
+        stray = sr.hint_off_recipe({**aq, "source": "story"}, aq.get("hint") or "")
         assert stray == [], "%s hint names %s outside the compiled keys" % (fid, stray)
     steps = _tutorial()
     for name, step in steps.items():
@@ -96,36 +99,53 @@ def test_every_arc_quest_compiles_keys():
 
 
 def test_live_recipe_pair_missing_outranks_children():
-    rec = sr.live_recipe(["village_stirs", "new_voices"], known_icons=[])
+    fired = ["first_harvest", "loom_opens", "arc_handover", "village_stirs", "first_breath"]
+    rec = sr.live_recipe(fired, known_icons=[])
     assert rec is not None
     assert rec["id"] == "village_stirs"
     assert rec["clock"] == "unsigned_or_language"
+
+    tracked = sr.live_recipe(fired, completed_flags=[])
+    assert tracked is not None
+    assert tracked["id"] == "first_breath"
+
     known = [{"north": "💨", "south": "🔨"}]
-    rec2 = sr.live_recipe(["village_stirs", "new_voices"], known_icons=known)
-    assert rec2 is not None
-    assert rec2["id"] == "new_voices"
-    planted = sr.live_recipe(
-        ["village_stirs", "new_voices"],
-        known_icons=known,
-        village_axes=["💰⚙", "💨🔨"],
-    )
-    assert planted is not None
-    assert planted["id"] == "woodlot_door"
+    breath = sr.live_recipe(fired, known_icons=known)
+    assert breath is not None
+    assert breath["id"] == "first_breath"
+
+    # A ledger claim opens the next quest even before its flag fires.
+    after_breath = sr.compile_live_from_dump({
+        "flags_fired": fired,
+        "known_icons": known,
+        "completed_flags": ["first_breath"],
+    })
+    assert after_breath is not None
+    assert after_breath["id"] == "spiral_breaks"
+
+    # Older dumps can use a fired child as evidence of a passed door.
+    woodlot = sr.live_recipe(fired + ["new_voices", "woodlot_door"], known_icons=known)
+    assert woodlot is not None
+    assert woodlot["id"] == "woodlot_door"
 
 
-def test_gold_off_spine_catches_icon_on_granary():
+def test_gold_off_spine_follows_current_mill_objectives():
     rec = sr.live_recipe(["loop_remembers", "mill_wakes"], known_icons=[])
     assert rec is not None
-    assert rec["id"] == "mill_wakes"
-    assert sr.gold_off_spine(rec, ["5"]) is True
-    assert sr.gold_off_spine(rec, ["X"]) is False
-    assert sr.gold_off_spine(rec, ["R"]) is False
+    assert rec["id"] == "loop_remembers"
+    mill = sr.live_recipe(
+        ["loop_remembers", "mill_wakes"], completed_flags=["loop_remembers"],
+    )
+    assert mill is not None
+    assert mill["id"] == "mill_wakes"
+    assert sr.gold_off_spine(mill, ["5"]) is False
+    assert sr.gold_off_spine(mill, ["C"]) is False
+    assert sr.gold_off_spine(mill, ["9"]) is True
+
     gear = sr.compile_flag(_flags()["timber_rhythm"])
-    assert "5" not in gear["keys"]
-    assert "L" in gear["keys"]
-    assert sr.gold_off_spine({**gear, "id": "timber_rhythm"}, ["5"]) is True
-    assert sr.gold_off_spine({**gear, "id": "timber_rhythm"}, ["L"]) is False
-    assert sr.gold_off_spine({**gear, "id": "timber_rhythm"}, ["C"]) is False
+    assert sr.gold_off_spine(gear, ["5"]) is True
+    assert sr.gold_off_spine(gear, ["L"]) is False
+    assert sr.gold_off_spine(gear, ["C"]) is False
 
 
 def test_mermaid_names_the_village_band():
@@ -133,20 +153,8 @@ def test_mermaid_names_the_village_band():
     assert "village_stirs --> first_breath" in text
     assert "first_breath --> new_voices" in text
     assert "new_voices --> woodlot_door" in text
-    assert "T6 --> arc_handover" in text
-
-
-def test_quest_schema_and_manager_read_authored_clocks():
-    quest = (ROOT / "Core" / "Quests" / "Quest.gd").read_text(encoding="utf-8")
-    assert '"auto_accept": null' in quest
-    assert '"auto_claim": null' in quest
-    qm = (ROOT / "Core" / "Quests" / "QuestManager.gd").read_text(encoding="utf-8")
-    accepts = qm.split("func _tutorial_auto_accepts")[1].split("\nfunc ")[0]
-    assert 'quest.get("auto_accept") is bool' in accepts
-    claims = qm.split("func _tutorial_auto_advances")[1].split("\nfunc ")[0]
-    assert 'quest.get("auto_claim") is bool' in claims
-    hand = qm.split("func _handshake_auto_claims")[1].split("\nfunc ")[0]
-    assert 'quest.get("auto_claim") is bool' in hand
-    gd = (ROOT / "Core" / "Quests" / "SpineRecipe.gd").read_text(encoding="utf-8")
-    assert "static func kind(" in gd
-    assert "static func allowed_keys(" in gd
+    assert "T2 --> druid_opens" in text
+    assert "T3 --> loom_opens" in text
+    assert "T4 --> T5" in text
+    assert "first_harvest --> arc_handover" in text
+    assert "loom_opens --> arc_handover" in text

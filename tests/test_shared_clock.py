@@ -53,7 +53,7 @@ def _env(tmp, lane):
 
 
 def _parse(out):
-    rows = {"biome": {}, "series": {}, "packets": [], "summary": None}
+    rows = {"biome": {}, "series": {}, "packets": [], "summary": None, "starvation": None}
     for line in out.splitlines():
         if line.startswith("CLOCK_BIOME "):
             r = json.loads(line[len("CLOCK_BIOME "):]); rows["biome"][r["biome"]] = r
@@ -63,6 +63,8 @@ def _parse(out):
             rows["packets"].append(json.loads(line[len("CLOCK_PACKET "):]))
         elif line.startswith("CLOCK_SUMMARY "):
             rows["summary"] = json.loads(line[len("CLOCK_SUMMARY "):])
+        elif line.startswith("CLOCK_STARVATION "):
+            rows["starvation"] = json.loads(line[len("CLOCK_STARVATION "):])
     return rows
 
 
@@ -143,14 +145,14 @@ def test_both_lanes_run_one_clock(lanes):
 
 
 def test_refills_never_replay_frames(lanes):
-    """A refill continues the buffer from its last frame. Seeded from the live rho
-    instead, it replayed the frames still waiting: a one-tick step backwards every
-    refill (~every 21 ticks)."""
-    for biome, xs in lanes["lookahead"]["series"].items():
-        d = [xs[i + 1] - xs[i] for i in range(len(xs) - 1)]
-        back = [i for i in range(1, len(d) - 1)
-                if d[i] * d[i - 1] < 0 and d[i] * d[i + 1] < 0 and abs(d[i]) > 1e-6]
-        assert not back, f"{biome} stepped backwards at ticks {back} (a refill replayed frames)"
+    """Every appended forecast starts from the last queued density matrix."""
+    lookahead = lanes["lookahead"]
+    assert lookahead["starvation"] == {"rescue": [True], "cooldown": [False]}, (
+        f"expected one emergency packet or one adaptive fallback: {lookahead['starvation']}"
+    )
+    summary = lookahead["summary"]
+    assert summary["append_seams"].get("Village", 0), "no Village append seams were sampled"
+    assert not summary["replay_seams"], f"refills seeded before the buffer tail: {summary['replay_seams']}"
 
 
 # ---------------------------------------------------------------------------

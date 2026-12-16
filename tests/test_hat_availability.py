@@ -1,4 +1,4 @@
-"""Locked hats are hidden and their keys do nothing; keyboard and tabs share one
+"""Locked hats are hidden and their keys don't switch (they toast why, #254); keyboard and tabs share one
 availability (ToolConfig.is_frame_available -> UIProgression.is_hat_active)."""
 import json
 import shutil

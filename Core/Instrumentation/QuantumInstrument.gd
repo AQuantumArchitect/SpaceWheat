@@ -1,5 +1,6 @@
 class_name QuantumInstrument
 extends RefCounted
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 ## QuantumInstrument - Single game mechanics API for all input sources.
 ##
@@ -46,7 +47,8 @@ var terminal_pool = null
 
 ## Selection state (absorbed from QuantumInstrumentState)
 var current_biome: String = ""
-var current_plot_idx: int = 0
+## -1 = NULL: no plot focused (the boot state; `'` returns here). G or a tap picks one.
+var current_plot_idx: int = -1
 var last_plot_idx: int = -1  # persists across leave_plot_ring; read by BiomeInspectorOverlay
 var last_selected_position: Vector2i = GridSentinel.INVALID_POSITION
 var checked_plots: Array[Vector2i] = []
@@ -103,21 +105,34 @@ func setup(farm_ref: Node) -> void:
 # SELECTION MANAGEMENT
 # ============================================================================
 
-func select_plot(plot_idx: int, biome_name: String, position: Vector2i) -> Dictionary:
-	var old_idx = current_plot_idx
-	var old_biome = current_biome
+## Remember a deliberate Focus move.
+func select_plot(plot_idx: int, biome_name: String, position: Vector2i) -> void:
+	set_current_plot(plot_idx)
+	last_plot_idx = plot_idx
+	select_biome(biome_name)
+	set_last_selected_position(position)
+
+
+## Redirect action targeting while preserving the remembered focus.
+func set_active_plot(plot_idx: int, biome_name: String) -> void:
+	set_current_plot(plot_idx)
+	select_biome(biome_name)
+
+
+func set_current_plot(plot_idx: int) -> void:
 	current_plot_idx = plot_idx
+
+
+func clear_plot() -> void:
+	set_current_plot(-1)
+
+
+func select_biome(biome_name: String) -> void:
 	current_biome = biome_name
+
+
+func set_last_selected_position(position: Vector2i) -> void:
 	last_selected_position = position
-	var changed = old_idx != plot_idx or old_biome != biome_name
-	return {
-		"selection_changed": changed,
-		"old_idx": old_idx,
-		"new_idx": plot_idx,
-		"old_biome": old_biome,
-		"new_biome": biome_name,
-		"position": position
-	}
 
 
 func toggle_plot_check(position: Vector2i) -> Dictionary:
@@ -591,7 +606,7 @@ func _open_market_commitments() -> Array:
 		return out
 	for q in qm.commitment_quests():
 		var qty := int(q.get("quantity", 1))
-		var what := "%s%s" % [("×%d " % qty) if qty > 1 else "", str(q.get("resource", ""))]
+		var what := GlyphLanguage.count(str(q.get("resource", "")), qty) if qty > 1 else str(q.get("resource", ""))
 		var faction := str(q.get("faction", ""))
 		if faction != "":
 			what = "%s for %s" % [what, faction]
@@ -610,7 +625,7 @@ func action_reap() -> Dictionary:
 		var result_blocked := {
 			"success": false,
 			"error": "commitments_outstanding",
-			"message": "Reap is blocked — %s still open. Fill or drop them on Commitments (C)." % ", ".join(open_holds),
+			"message": "Reap is blocked — %s still open. Fill or drop them on the Deals page (C)." % ", ".join(open_holds),
 		}
 		_emit_farm_action("reap", result_blocked)
 		return result_blocked
@@ -805,6 +820,10 @@ func action_inject_icon_pair(biome_name: String, icon: Dictionary) -> Dictionary
 		# new_voices counts. Do not plant for them.
 		_notify_quest_projection("inject_icon", result)
 		_reveal_injected_register(biome_name, _qid)
+		# The word is now in the signature too: views of what the player knows
+		# (the atlas, the Demos page) read it, and the expand's own signal
+		# fired before discover_icon ran.
+		biome.notify_icons_changed()
 
 	action_performed.emit("inject_icon", result)
 	return result
@@ -1252,7 +1271,10 @@ func quest_complete(quest_id: int) -> Dictionary:
 		return {"ok": false, "completed": false, "error": "complete_unavailable", "quest_id": quest_id}
 	var completed = qm.complete_quest(quest_id)
 	var result = {"ok": completed, "completed": completed, "quest_id": quest_id}
-	if completed and qm.completed_quests:
+	# A piece that is not the last leaves the deal held: its rewards come only when it is done.
+	var finished: bool = completed and not qm.active_quests.has(quest_id)
+	result["piece_only"] = completed and not finished
+	if finished and qm.completed_quests:
 		var last: Dictionary = qm.completed_quests.back()
 		result["rewards"] = last.get("reward_payload", {})
 	action_performed.emit("complete_quest", result)
@@ -2372,6 +2394,7 @@ func _shrink_quantum_system(biome, qubit_to_remove: int, icon: Dictionary) -> Di
 	if biome.viz_cache:
 		biome.viz_cache.clear_metadata()
 	biome._seed_viz_metadata()
+	biome.notify_icons_changed()
 
 	return {
 		"success": true,

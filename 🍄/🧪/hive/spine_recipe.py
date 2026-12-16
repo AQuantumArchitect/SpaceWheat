@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Compile a spine walk from quest/flag fields.
 
-The answer is a function of auto_accept / auto_claim, state_predicates,
-reward pair, and PredicateGloss TARGETS — not of a second authored walk
-table and not of hint prose.
+Derive the walk from signed lessons, quest predicates, reward pairs,
+and PredicateGloss TARGETS.
 
   from spine_recipe import compile_flag, live_recipe, gold_off_spine
 """
@@ -120,38 +119,35 @@ def is_delivery(quest: dict) -> bool:
 
 
 def auto_accept_of(quest: dict) -> bool:
-    if isinstance(quest.get("auto_accept"), bool):
-        return bool(quest["auto_accept"])
-    if is_delivery(quest):
-        return False
-    return str(quest.get("source") or "") == "tutorial" or str(quest.get("category") or "") == "TUTORIAL"
+    return quest.get("category") == "TUTORIAL" and not quest.get("signed", False)
 
 
 def auto_claim_of(quest: dict) -> bool:
-    if isinstance(quest.get("auto_claim"), bool):
-        return bool(quest["auto_claim"])
-    if is_delivery(quest):
-        return False
     preds = quest.get("state_predicates") or []
-    if str(quest.get("category") or "") == "TUTORIAL":
+    if auto_accept_of(quest):
         return isinstance(preds, list) and bool(preds)
-    return False
+    return (
+        (quest.get("source") == "story" or quest.get("category") == "ARC")
+        and not str(quest.get("resource") or "").strip()
+        and not taught_pair(quest)
+        and not preds
+    )
 
 
 def _kind_for_pred(pred: dict) -> str:
     t = str(pred.get("type") or "")
     if t == "standing_gte":
         return "standing"
-    if t in ("atom_in_biome", "atom_count_gte"):
+    if t in ("atom_in_biome", "atom_count_gte", "home_biome_has_emoji"):
         return "plant"
     if t == "biome_evolving":
         b = str(pred.get("biome") or "")
         return "discover" if b and b not in BOOT_BIOMES else "travel"
     if t == "active_biome_is":
         return "travel"
-    if t in ("gate_sequence_contains", "gate_order", "lesson_receipt"):
+    if t in ("gate_sequence_contains", "gate_order", "lesson_receipt", "biome_explored"):
         return "gate"
-    if t in ("berry_consumed_count_gte", "berry_total_phase_gte"):
+    if t in ("berry_consumed_count_gte", "berry_total_phase_gte", "icon_incorporated"):
         return "berry"
     if t in ("biome_state_gte", "biome_attractor_emoji_gte", "coherence_at_least"):
         return "steer"
@@ -224,11 +220,16 @@ def pred_keys(pred: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
             keys.extend(ACE_KEYS)
     if t in ("atom_in_biome", "atom_count_gte"):
         keys.extend(("5", "R"))
-    if t == "standing_gte":
+    # UIProgression._is_board_ask routes gear objectives to Market.
+    gear_market = (
+        (t == "biome_attractor_emoji_gte" and pred.get("emoji") == "⚙")
+        or (t == "biome_state_gte" and pred.get("atom") == "⚙")
+    )
+    if t in ("standing_gte", "contracts_kept_gte") or gear_market:
         keys.extend(MARKET_KEYS)
-    if t in ("berry_consumed_count_gte", "berry_total_phase_gte"):
+    if t in ("berry_consumed_count_gte", "berry_total_phase_gte", "icon_incorporated"):
         keys.extend(("5", "F", "R"))
-    if t in ("active_biome_is", "biome_state_gte", "biome_attractor_emoji_gte", "biome_evolving"):
+    if t in ("active_biome_is", "biome_explored", "biome_state_gte", "biome_attractor_emoji_gte", "biome_evolving"):
         keys.extend(ACE_KEYS)
     return _uniq(keys)
 
@@ -251,8 +252,8 @@ def allowed_keys(quest: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[s
         keys.extend(PLOT_KEYS)
     if not auto_accept_of(quest) and not is_delivery(quest):
         keys.extend(UNSIGNED_KEYS)
-    if k == "handshake":
-        keys.extend(UNSIGNED_KEYS)
+        if not auto_claim_of(quest):
+            keys.append("U")
     for p in quest.get("state_predicates") or []:
         if isinstance(p, dict):
             keys.extend(pred_keys(p, unlocked))
@@ -277,7 +278,7 @@ def compile_quest(quest: dict, **ctx) -> dict:
 
 def compile_flag(flag: dict, **ctx) -> dict:
     aq = flag.get("arc_quest") if isinstance(flag.get("arc_quest"), dict) else {}
-    rec = compile_quest(aq or {}, **ctx)
+    rec = compile_quest({**aq, "source": "story"} if aq else {}, **ctx)
     rec["id"] = str(flag.get("id") or "")
     rec["display_name"] = str(flag.get("display_name") or rec["id"])
     rec["act"] = int(flag.get("act") or 0)
@@ -378,39 +379,46 @@ def _frontier_rec(flag: dict, poles: set[str], ctx: dict) -> dict:
 
 
 def live_recipe(flags_fired, known_icons=None, **ctx) -> dict | None:
-    """Earliest arc_quest whose work is not yet visible as complete.
+    """Choose an open quest, preferring a fired teaching with missing language.
 
-    Untaught reward pairs on a fired FLAG outrank earlier field work —
-    Granary standing without 🧺 in language is mill_wakes, not a leftover
-    berry door. Flag-only beats (null arc_quest) belong to the tutorial.
+    A fired child is evidence of a passed door on dumps without its claim
+    record. Keep the existing teaching and field observations for old dumps.
     """
     fired = {str(x) for x in (flags_fired or [])}
     poles = poles_of(known_icons)
     flags = load_flags()
-    owed: dict | None = None
-    field: dict | None = None
+    claims = ctx.get("completed_flags")
+    completed = set(claims or [])
+    passed = {parent for flag in flags if flag["id"] in fired for parent in prereq_ids(flag)}
+    resolved = completed | passed
     for flag in flags:
-        fid = str(flag.get("id") or "")
-        if not fid:
-            continue
-        parents = prereq_ids(flag)
-        if fid not in fired and any(p not in fired for p in parents):
-            continue
-        aq = flag.get("arc_quest") if isinstance(flag.get("arc_quest"), dict) else None
-        if not aq:
+        if flag["id"] not in fired:
             continue
         rec = compile_flag(flag, **ctx)
-        if quest_complete(rec, flag, fired, poles, ctx):
+        if rec["kind"] == "flag_only":
+            resolved.add(flag["id"])
+        elif claims is None and quest_complete(rec, flag, fired, poles, ctx):
+            resolved.add(flag["id"])
+
+    field: dict | None = None
+    upcoming: dict | None = None
+    for flag in flags:
+        fid = flag["id"]
+        if fid in completed or not flag.get("arc_quest"):
             continue
-        pair = taught_pair(aq)
-        built = _frontier_rec(flag, poles, ctx)
-        if pair and not set(pair).issubset(poles):
-            if owed is None:
-                owed = built
+        if claims is not None and fid in passed:
             continue
-        if field is None:
-            field = built
-    return owed or field
+        rec = _frontier_rec(flag, poles, ctx)
+        if fid in fired and rec["clock"] == "unsigned_or_language":
+            return rec
+        if fid in resolved:
+            continue
+        if fid in fired:
+            if field is None:
+                field = rec
+        elif upcoming is None and set(rec["parents"]).issubset(fired & resolved):
+            upcoming = rec
+    return field or upcoming
 
 
 def gold_off_spine(recipe: dict | None, farm_keys: list[str]) -> bool:
@@ -443,11 +451,16 @@ def hint_off_recipe(quest: dict, hint: str, **ctx) -> list[str]:
 
 def to_mermaid(limit: int | None = None) -> str:
     flags = load_flags()
-    lines = ["flowchart TD", "  T0[T0 core_loop] --> T1[T1 contracts]",
-             "  T1 --> T2[T2 wayfinding]", "  T2 --> T3[T3 mass_attend]",
-             "  T3 --> T4[T4 superposition / loom_opens]",
-             "  T4 --> T5[T5 entanglement]", "  T5 --> T6[T6 reap / first_harvest]",
-             "  T6 --> arc_handover"]
+    lines = ["flowchart TD"]
+    previous = None
+    for step in load_tutorial():
+        node = "T%s" % step["tutorial_step"]
+        lines.append("  %s[%s]" % (node, step["tutorial_teaches"]))
+        if previous is not None:
+            lines.append("  %s --> %s" % (previous, node))
+        for flag_id in step.get("unlock_flags", []):
+            lines.append("  %s --> %s" % (node, flag_id))
+        previous = node
     n = 0
     for flag in flags:
         fid = str(flag.get("id") or "")
@@ -463,7 +476,7 @@ def to_mermaid(limit: int | None = None) -> str:
         safe = fid
         for p in rec["parents"]:
             lines.append("  %s --> %s" % (p, safe))
-        if not rec["parents"] and fid not in ("first_harvest", "loom_opens", "arc_handover"):
+        if not rec["parents"]:
             lines.append("  %s[%s]" % (safe, label.replace('"', "'")))
     return "\n".join(lines) + "\n"
 
@@ -474,6 +487,7 @@ def compile_live_from_dump(dump: dict) -> dict | None:
         dump.get("known_icons") or [],
         village_axes=dump.get("village_axes") or [],
         biome_tabs=dump.get("biome_tabs") or [],
+        completed_flags=dump.get("completed_flags"),
     )
 
 

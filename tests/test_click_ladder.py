@@ -118,27 +118,30 @@ def test_f_follows_a_live_toast_into_its_menu():
 
 
 def test_arc_row_is_inspect_then_shunt_never_accept():
-    """Arc: first tap inspects; R accepts an offer; a confirm tap only flashes it, or shunts any other row to its puzzle. Selecting never accepts."""
+    """Arc: a tap on a row picks it and unfolds its detail; R accepts an offer; the light is the one place a tap acts (accept an offer, claim a ready charge, go to the work of a held one). Picking never accepts."""
     arc = src(ROOT / "UI" / "Overlays" / "ControlsOverlay.gd")
-    select = arc.split("func _select_arc_row")[1].split("\nfunc ")[0]
-    assert "_tunnel_from_arc" in select
-    assert "accept_quest" not in select
+    select = arc.split("func _on_arc_row_selected")[1].split("\nfunc ")[0]
+    assert "_arc_inspect_open = true" in select
+    assert "accept_quest" not in select and "_accept_selected_arc" not in select
     assert "_on_action_r()" not in select
+    act = arc.split("func _act_on_row")[1].split("\nfunc ")[0]
+    assert "_go_to_the_work" in act
     ladder = src(LADDER)
     assert "confirm tap accepts" not in ladder
 
 
 def test_market_is_one_board_with_stalls():
+    # Restated for Deals: ONE page holds the offers and the held deals (lit); the hands
+    # cap is QuestManager's now (the board keeps no HANDS_MAX of its own).
     text = src(BOARD)
-    assert "HANDS_MAX" in text
-    assert "func _market_rows" in text
-    assert '"History"' in text
+    assert "HANDS_MAX" not in text.replace("QuestManager.HANDS_MAX", "")
+    assert "func _deal_rows" in text
+    assert '"history"' in text
     assert "held" in text and "offer" in text
-    # Fill tab is Commitments (U). Market (Y) is the stall board. History is
-    # a Commitments chord, not a top-level tab.
-    tab_row = text.split("const TAB_ROW")[1].split("const HANDS_MAX")[0]
-    assert 'SurfaceRooms.NAME_COMMITMENTS' in tab_row  # one table: UI/Core/SurfaceRooms.gd
-    assert 'SurfaceRooms.NAME_MARKET' in tab_row
+    # C has two tabs, Manifold and Deals; history is a chord ([4]), not a tab.
+    tab_row = text.split("const TAB_ROW")[1].split("]\n")[0]
+    assert 'SurfaceRooms.NAME_DEALS' in tab_row  # one table: UI/Core/SurfaceRooms.gd
+    assert 'NAME_COMMITMENTS' not in tab_row and 'NAME_MARKET' not in tab_row
 
 
 def test_click_ladder_smoke():

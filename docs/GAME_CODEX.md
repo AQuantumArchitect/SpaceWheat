@@ -221,7 +221,7 @@ Re-pressing the active hat returns to Ace. No hat = **Ace** (default).
 | 4 | **Spark** ⚡ | pole shift (Lindblad jolt) | unlocks in Act 5 (`edge_of_the_enclave`); fires only on open ground |
 | 5 | **Icon** 📖 | Trim / Inspect / **Add-or-Incorporate** / **Track** (Berry) | the progression tool |
 | 6 | **Merchant** 🤝 | Export / Price (order book) / Import / Settle — channels, wet ground only | unlocks in Act 1 (`village_stirs`) |
-| 7 | **Captain** ✳ | Cull / Compass / Add Biome (**Chart** a story door's biome, 📜×5 bought on the Village board) / — | biome lifecycle |
+| 7 | **Captain** ✳ | Cull / Compass / Add Biome (**Chart** a story door's biome, 5📜 bought on the Village board) / — | biome lifecycle |
 | 8 | **Ace** ○ | Gather (🧺, never measures) / Pause / **Strike (measure, 👥; plot goes dark)** / Attend (🍞) · Fast-Fwd | player vantage; works in every mode |
 | 9 | **Operator** ⚙ | Break / Inspect / Build gate / — | entangling gates |
 | 0 | **Druid** V | rot− / **Hadamard** / rot+ / — | single-qubit unitary; `1/2/3` = X/Y/Z axis |
@@ -277,10 +277,17 @@ override, e.g. Icon-R "Add" vs "Incorporate") → `_run_action` →
   `SW_CLASSIC_2D` (an explicit 2D request wins over an explicit 3D one). Each
   assigned plot has a place on the 3D shell. Occupied plots draw orbs and empty
   plots draw labeled rings. Both tap through `handle_bubble_tap`.
-  **Taps are two-step:** the first tap focuses the plot. A second tap on that
-  focus runs Attend, Strike, or Gather on an occupied plot. On empty ground it
-  toggles the check, like a second key press. Shift-tap or MULTI can toggle a
-  check in one tap. Moving focus by key or switching biomes disarms the second tap.
+  **The game starts at NULL** (`current_plot_idx = -1`, no selection circle);
+  G H J K L ; or a tap brings the circle back, and `'` returns to NULL (clears
+  checks and multi-select too; Shift+`'` is the bulk-check).
+  **Taps are two-step:** the first tap focuses the plot. Further taps on that
+  focus walk the hat's `tap_cycle` (Ace: Attend, Strike, Attend...) on an occupied
+  plot. On empty ground a second tap toggles the check, like a second key press.
+  Holding the button for half a second, or a right click, fires the hat's `hold`
+  verb (Ace: Gather); middle click is the E key (Pause). Both lists live in
+  `ToolConfig.POINTER_GRAMMAR`; a hat with no row inherits Ace's. Shift-tap or
+  MULTI can toggle a check in one tap. Moving focus by key or switching biomes
+  disarms the second tap.
   Authority: `UI/Core/QuantumInstrumentInput.gd`, `_tap_armed_pos`.
 - **The Witness organ** (`Core/Witness/WitnessOrgan.gd`, autoload) is an
   advisory belief field: one small density-matrix cluster per discovered biome

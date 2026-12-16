@@ -105,6 +105,8 @@ if exist "%USERDIR%\saves" (
   rmdir /s /q "%USERDIR%\saves"
   echo  wiped saves\
 )
+for /d %%D in ("%USERDIR%\saves_backup*") do rmdir /s /q "%%~fD"
+for %%F in ("%USERDIR%\save_slot_*" "%USERDIR%\autosave_*") do del /f /q "%%~fF"
 if exist "%USERDIR%\fractal_atlas.json" del /f /q "%USERDIR%\fractal_atlas.json"
 if exist "%USERDIR%\operator_cache" rmdir /s /q "%USERDIR%\operator_cache"
 if not exist "%USERDIR%\saves" mkdir "%USERDIR%\saves"

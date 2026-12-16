@@ -33,7 +33,7 @@ per-system rewind code, no special cases per biome or quest.
 | Act log | `GameState.story_flags_fired`, `story_log` | Flag id to phrame index; ordered log. Already a time-indexed record of story. |
 | Inputs | `QuantumInstrumentInput.dispatch_ledger`, gate ledger | In memory only, not saved, not keyed to phrame. |
 | Clock | `PhysicsConfig.PHRAME_SIM_DT`, `tests/test_shared_clock.py` | One `PHRAME_SIM_DT` per phrame, in both lanes. Sim time is a function of phrames run. |
-| Determinism | `ENGINE_FRONTIER.md` | Measurement seeds are deterministic: save-load replays the same universe. |
+| Determinism | `Core/Actions/ProbeActions.gd`, `Core/QuantumSubstrate/QuantumComputer.gd` | Measurement draws from Godot's global RNG. Replaying the same outcomes requires a seeded source whose state can be restored first. |
 | Replay | `CampaignFixture.replaying` | Re-plays ancestors to start at a beat. |
 | Staleness guard | `QuantumComputer.state_epoch` | Bumped on every ρ write; the batcher drops buffered frames older than it. |
 
@@ -51,7 +51,7 @@ task of Stage 1 is to measure them.
 | **Observables over time** for the cascade view. | M | Sample per-biome scalars (e.g. purity, populations of the shown registers) every K phrames into the keyframe's sidecar. The clock probe (`lookahead_clock_probe.gd`) already samples offline. For the preview of a *future* branch this is only available after replay (see Stage 2). |
 | **Quest and faction state in the snapshot.** | S–M | `QuestManager` and faction standings must serialise through `GameStateSerializer`; audit what is missing today. |
 | **Story-flag reversal rule.** | S (rule), M (audit) | See below. |
-| **Replay equals original.** | M | Any `randf`/`randi` outside seeded paths breaks it. A first grep finds 55 call sites across `Core/` (many cosmetic: visualization, chatter); each must be classified as sim-affecting (seed it) or cosmetic (leave it). |
+| **Replay equals original.** | M | The [global RNG inventory](../../tests/test_rng_call_sites.py) classifies callers under `Core/`. Move sim-affecting draws to a seeded source isolated from cosmetic draws and restore its state with the keyframe. |
 | **Two lanes agree.** | S | Rig and player lanes agree on the clock only since PR #68, so every replay claim is tested against both. |
 | **New disk writer.** | S | `test_every_write_site_is_whitelisted` fails on any new `FileAccess.open(... WRITE)` outside `WRITE_WHITELIST`. Keyframes persisted to disk go through `SaveStore` if possible; otherwise `TimelineStore` is added to the whitelist consciously, with its write frequency stated. |
 
@@ -96,6 +96,9 @@ whitelist test passes.
 
 ## Stage 2: branch here (size L)
 
+Before replaying inputs, give simulation draws a seeded RNG source and store its
+state in each keyframe so replay can resume from the same point in the sequence.
+
 "Branch here" at phrame N:
 
 1. Load the nearest keyframe at or before N.
@@ -118,8 +121,8 @@ every biome's ρ (within the engine's tolerance), in both lanes.
 - **New** save/restore/replay-equals-original probe: run A phrames, keyframe at
   B, continue to C and record ρ; restore at B, replay the log to C, assert
   equal. Run on the rig lane and the player lane.
-- A static test that every `randf`/`randi` under `Core/` that affects sim state
-  draws from a seeded source (sibling of the whitelist test).
+- `tests/test_rng_call_sites.py`: tracks which `Core/` files draw from the global
+  RNG. For Stage 2, require all sim-affecting draws to use the restorable source.
 - `test_every_write_site_is_whitelisted`: stays green.
 
 ## Risks

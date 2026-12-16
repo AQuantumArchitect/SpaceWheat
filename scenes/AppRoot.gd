@@ -313,8 +313,8 @@ func _build_title() -> void:
 	# they're on (bug reports quote it; itch builds carry the same string).
 	var version_lbl := Label.new()
 	version_lbl.text = BuildInfo.display()
-	version_lbl.add_theme_font_size_override("font_size", 13)
-	version_lbl.add_theme_color_override("font_color", Color(0.85, 0.9, 0.8, 0.55))
+	version_lbl.add_theme_font_size_override("font_size", 16)
+	version_lbl.add_theme_color_override("font_color", Color(0.85, 0.9, 0.8, 0.9))
 	version_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	version_lbl.add_theme_constant_override("outline_size", 4)
 	version_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE

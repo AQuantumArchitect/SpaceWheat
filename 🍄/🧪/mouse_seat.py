@@ -25,7 +25,11 @@ Usage:
   mouse_seat.py tap <seat> <gx> <gy> [--shift]
                                          click the bubble/plot at grid pos.
                                          TWO-STEP: the first tap on a plot only
-                                         selects it; tap the same pos again to act
+                                         selects it; tap the same pos again to act.
+                                         Taps alternate Attend, Strike, Attend...
+  mouse_seat.py hold <seat> <gx> <gy>    press and hold the plot (0.65 s): Gather
+  mouse_seat.py rclick <seat> <gx> <gy>  right click the plot: Gather (same as hold)
+  mouse_seat.py mclick <seat> <x> <y>    middle click a raw screen point: Pause (the E key)
   mouse_seat.py click <seat> <Name> [--under Parent] [--shift]
                                          click a named button's centre
   mouse_seat.py click_at <seat> <x> <y> [--shift]
@@ -209,7 +213,8 @@ def cmd_look(seat: str) -> dict:
 def cmd_press(*_a, **_k) -> dict:
     return {"ok": False, "error": "no_keyboard",
             "hint": "this seat is MOUSE ONLY by construction. Use `tap` (a "
-                    "bubble by grid pos), `click` (a named button from look's "
+                    "bubble by grid pos; taps alternate Attend and Strike), "
+                    "`hold` or `rclick` (Gather), `mclick` (Pause), `click` (a named button from look's "
                     "`buttons`), or `click_at` (a raw point — e.g. a biome's "
                     "`orb_center` from look's `biome_tabs` to switch biomes "
                     "via its orb on the left rail). If a thing can only be "
@@ -223,6 +228,27 @@ def cmd_tap(seat: str, gx: int, gy: int, shift: bool = False) -> dict:
     if not r.get("ok", False):
         return {"ok": False, "error": r.get("error", "tap_failed"), "pos": [gx, gy]}
     return {"ok": True, "tapped_grid": [gx, gy], "at_screen": r.get("tapped")}
+
+
+def cmd_hold(seat: str, gx: int, gy: int) -> dict:
+    st = _load_state(seat)
+    c = _client(seat)
+    r = _turn(seat, st, c, "tap", pos=[gx, gy], hold_ms=650, settle_frames=10)
+    return {"ok": bool(r.get("ok", False)), "held_grid": [gx, gy], "at_screen": r.get("tapped")}
+
+
+def cmd_rclick(seat: str, gx: int, gy: int) -> dict:
+    st = _load_state(seat)
+    c = _client(seat)
+    r = _turn(seat, st, c, "tap", pos=[gx, gy], button="right", settle_frames=10)
+    return {"ok": bool(r.get("ok", False)), "right_clicked_grid": [gx, gy], "at_screen": r.get("tapped")}
+
+
+def cmd_mclick(seat: str, x: int, y: int) -> dict:
+    st = _load_state(seat)
+    c = _client(seat)
+    r = _turn(seat, st, c, "tap", screen=[x, y], button="middle", settle_frames=10)
+    return {"ok": bool(r.get("ok", False)), "middle_clicked_screen": [x, y]}
 
 
 def cmd_click(seat: str, name: str, under: str = "", shift: bool = False) -> dict:
@@ -331,6 +357,12 @@ def main() -> int:
             out = cmd_press()
         elif cmd == "tap":
             out = cmd_tap(seat, int(args[2]), int(args[3]), "--shift" in args)
+        elif cmd == "hold":
+            out = cmd_hold(seat, int(args[2]), int(args[3]))
+        elif cmd == "rclick":
+            out = cmd_rclick(seat, int(args[2]), int(args[3]))
+        elif cmd == "mclick":
+            out = cmd_mclick(seat, int(args[2]), int(args[3]))
         elif cmd == "click":
             out = cmd_click(seat, args[2], _arg_after(args, "--under"), "--shift" in args)
         elif cmd == "click_at":
@@ -345,7 +377,7 @@ def main() -> int:
             out = cmd_stop(seat)
         else:
             out = {"ok": False, "error": "unknown_command",
-                   "allowed": ["start", "look", "tap", "click", "click_at",
+                   "allowed": ["start", "look", "tap", "hold", "rclick", "mclick", "click", "click_at",
                                "wait", "screenshot", "bank", "stop"]}
     except Exception as exc:  # honest failure beats a hung agent
         out = {"ok": False, "error": "seat_exception", "detail": str(exc)[:300]}

@@ -267,7 +267,7 @@ def main():
             if "forest_communion" in fl and "loop_remembers" in fl:
                 break
         # Bridge the labor/chart supply: POP genuinely costs 👥 (labor) and discovery costs
-        # 📜×5 (bought on the Village board, #103) — both intended grinds. Bridge them to verify the Act-2
+        # 5📜 (bought on the Village board, #103) — both intended grinds. Bridge them to verify the Act-2
         # FLAGS fire; discovery/incorporation/standings below stay genuine keyboard play.
         go("add_resource", emoji="📜", amount=45)
         go("add_resource", emoji="👥", amount=200)

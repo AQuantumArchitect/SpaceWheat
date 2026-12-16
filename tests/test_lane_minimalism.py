@@ -86,7 +86,7 @@ def test_act0_hints_are_the_ask_not_a_keymap():
     steps = json.loads(TUTORIAL.read_text(encoding="utf-8"))["steps"]
     by_teach = {s["tutorial_teaches"]: s for s in steps}
     assert "gather" in by_teach["core_loop"]["tutorial_hint"]
-    assert "Market" in by_teach["contracts"]["tutorial_hint"] and "Charge" in by_teach["contracts"]["tutorial_hint"]
+    assert "Deals" in by_teach["contracts"]["tutorial_hint"] and "Arc" in by_teach["contracts"]["tutorial_hint"]
     assert "Starter Forest" in by_teach["wayfinding"]["tutorial_hint"]
     for s in steps:
         hint = s["tutorial_hint"]
@@ -412,7 +412,7 @@ def test_ready_claim_outranks_leftover_arc_accept():
 
 def test_mill_apprentice_names_the_board_key():
     """Wave 8/9b: first post-intro door said 'Keep mill deliveries' with no
-    key. Name [C] and Market [Y]. Do not accept or fill for them."""
+    key. Name [C] and Deals [Y]. Do not accept or fill for them."""
     flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
     mill = next(f for f in flags if f.get("id") == "village_stirs")
     hint = str(mill.get("arc_quest", {}).get("hint", ""))
@@ -438,9 +438,10 @@ def test_mill_apprentice_names_the_board_key():
     board = src(BOARD)
     assert "func _is_fill_stall" in board
     assert "func board_walk_cue" in board
-    market = board.split("func _market_rows")[1].split("\nfunc ")[0]
-    # Accepted contracts live on Commitments only; the Market ring is offers.
-    assert '"held"' not in market
+    deals = board.split("func _deal_entries")[1].split("\nfunc ")[0]
+    # Restated for Deals: accepted contracts are lit lines on the same page, grouped under
+    # their issuer ("held" rows first, then the offers).
+    assert '"held"' in deals and '"offer"' in deals
     assert "[E] Refresh" in board
     cue = board.split("func board_walk_cue")[1].split("\nfunc ")[0]
     assert "_held_walk_cue" in cue
@@ -486,7 +487,7 @@ def test_commerce_walk_names_the_market_key():
     assert len(hint) <= 70
     assert "Millwright" in str(aq.get("faction", ""))
     walk = prog.split("func _board_walk_line")[1].split("\nstatic func ")[0]
-    assert "Market [Y]" in walk
+    assert "Deals [Y]" in walk
 
 
 def test_chart_short_names_the_village_walk():
@@ -570,9 +571,9 @@ def test_basket_short_walks_the_village_trade_not_a_plot():
     assert "supply_refusal(\"🧺\", gather_price(), true)" in chart_ref
     # The board answers the walk with one next key.
     board = src(BOARD)
-    cue = board.split("func supply_walk_cue(")[1].split("\nfunc _market_rows")[0]
-    assert "Market [Y]" in cue
-    assert "[R] %s" in cue
+    cue = board.split("func supply_walk_cue(")[1].split("\nfunc _supply_row_cue")[0]
+    assert "Deals [Y]" in cue
+    assert "[R] %s" in board.split("func _supply_row_cue")[1].split("\nfunc ")[0]
     # Refusals: strict (a low wallet is not why Strike failed).
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     block = qii.split("func _block_reason_for_player")[1].split("func _tracked_elsewhere_hint")[0]
@@ -1057,8 +1058,8 @@ def test_plant_walk_names_the_icon_hat_key():
 
 
 def test_plant_short_does_not_advertise_c_or_icon_first():
-    """Wave 18-22: PLANT ×1 + [C] opens the board + Icon 5 while 🌱×3.
-    Forest is the live beat until 🌱×5. Do not plant for them."""
+    """Wave 18-22: PLANT ×1 + [C] opens the board + Icon 5 while 3🌱.
+    Forest is the live beat until 5🌱. Do not plant for them."""
     prog = src(PROG)
     target = prog.split("static func objective_target()")[1].split("static func ")[0]
     assert '_is_plant_ask(best) and _sprout_short()' in target
@@ -1086,7 +1087,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "GHJKL" not in hint
     assert len(hint) <= 70
     gloss = src(ROOT / "Core" / "Quests" / "PredicateGloss.gd")
-    assert "need 🌱×5 from Forest" in gloss
+    assert "need 5🌱 from Forest" in gloss
     assert '"plant": "icon"' in gloss
     voices_pred = voices.get("arc_quest", {}).get("state_predicates", [{}])[0]
     assert voices_pred.get("gate") == "inject_icon"
@@ -1129,7 +1130,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "if _is_plant_ask(best):" in obj
     assert "return _plant_walk_line()" in obj
     shell = src(ROOT / "UI" / "PlayerShell.gd")
-    peek = shell.split("if event.keycode == KEY_E:")[1].split("elif event.keycode == KEY_F:")[0]
+    peek = shell.split("func _time_peek(")[1].split("elif keycode == KEY_F:")[0]
     assert "hat_e_is_verb" in peek
     assert "not hat_e_is_verb" in peek
     gather = prog.split("static func _sprout_gather_line()")[1].split("\nstatic func ")[0]
@@ -1142,18 +1143,17 @@ def test_arc_row_never_accepts_it_shunts_to_the_puzzle():
     the same _accept_selected_arc as R); every other row tunnels to C or the
     field. The first tap never accepts."""
     arc = src(ARC)
-    select = arc.split("func _select_arc_row")[1].split("\nfunc ")[0]
+    select = arc.split("func _on_arc_row_selected")[1].split("\nfunc ")[0]
     assert "_on_action_r()" not in select
     assert "accept_quest" not in select
-    assert "_tunnel_from_arc" in select
-    tunnel = arc.split("func _tunnel_from_arc")[1].split("\nfunc ")[0]
+    assert "_arc_inspect_open = true" in select
+    tunnel = arc.split("func _go_to_the_work")[1].split("\nfunc ")[0]
     assert "accept_quest" not in tunnel
     assert "_accept_selected_arc" not in tunnel
     assert "open_board_on_commitments" in tunnel
-    assert "_scoot_from_arc" in tunnel
-    shunt = arc.split("func _arc_shunt_kind")[1].split("\nfunc ")[0]
-    assert 'kind == "arc_quest"' in shunt
-    assert 'return ""' in shunt
+    assert "scoot_toward" in tunnel
+    kinds = arc.split("func _selected_arc_kind")[1].split("\nfunc ")[0]
+    assert '"offered"' in kinds and 'return ""' in kinds
     prog = src(PROG)
     home = prog.split("static func puzzle_home")[1].split("static func ")[0]
     assert '"commitments"' in home

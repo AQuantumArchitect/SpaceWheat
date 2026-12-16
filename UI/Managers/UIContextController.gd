@@ -59,6 +59,10 @@ func _process(delta: float) -> void:
 	_heartbeat_accum += delta
 	if multi_changed or _heartbeat_accum >= HEARTBEAT_S:
 		_heartbeat_accum = 0.0
+		# The 3D field glows its checked dials while multi-select is live. This is the one
+		# place that asks (stuck-Shift guard above); the field never reads Input itself.
+		# The heartbeat re-pushes so a field mounted after the change still hears it.
+		get_tree().call_group("quantum_field_3d", "set_multi_live", _multi_live)
 		refresh()
 
 
@@ -496,7 +500,35 @@ func _project_action_info(action_info: Dictionary, chip_ctx: ChipContext) -> Dic
 		# "+2 new atoms · gap 0.61→0.54 ▼") — dropped here for years since no
 		# consumer read it, silently defeating every submenu that computed one.
 		"hint": str(action_info.get("hint", "")),
+		# What the chip's operator is written over (VerbGlyph): the selected plot's two
+		# poles ([] with none selected) and what the plot has banked.
+		"poles": _chip_poles(chip_ctx),
+		"bank": _chip_bank(chip_ctx),
 	}
+
+
+## [north, south] emoji of the selected plot's register, [] when none is selected.
+func _chip_poles(chip_ctx: ChipContext) -> Array:
+	if chip_ctx == null:
+		return []
+	var axis: Dictionary = chip_ctx.focused_axis()
+	if axis.is_empty():
+		return []
+	return [str(axis.get("north", "")), str(axis.get("south", ""))]
+
+
+## {emoji: n} banked on the selected plot (what Gather would pay), {} when unknown.
+func _chip_bank(chip_ctx: ChipContext) -> Dictionary:
+	if chip_ctx == null or chip_ctx.farm == null or chip_ctx.farm.grid == null:
+		return {}
+	var pos = chip_ctx.cost_target.get("cursor_position", GridSentinel.INVALID_POSITION)
+	if not (pos is Vector2i) or pos == GridSentinel.INVALID_POSITION:
+		return {}
+	var plot = chip_ctx.farm.grid.get_plot(pos)
+	var terminal = plot.terminal if plot else null
+	if terminal == null or not terminal.has_method("has_banked") or not terminal.has_banked():
+		return {}
+	return terminal.banked_totals()
 
 
 ## Verbs that are pure Lindblad drive — meaningless where the regime is closed

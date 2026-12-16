@@ -180,6 +180,38 @@ func _process(_delta: float) -> bool:
 		_run_voices(icon_registry)
 		_run_bell_pair(icon_registry)
 		_run_lifts(icon_registry)
+	# --- the block forms (doc sections 12 to 16): printed for tests/test_glyph_language.py ---
+	var forms := {
+		"count": GlyphLanguage.count("🍓", 3),
+		"count_forecast": GlyphLanguage.count("🍓", 3, true),
+		"count_dark": GlyphLanguage.count("🍓", null),
+		"counts": GlyphLanguage.counts({"🌾": 3, "🧺": 1}),
+		"corner3": GlyphLanguage.corner(["🌾", "🐺", "☀"]),
+		"corner2": GlyphLanguage.corner(["🌾", "🐺"]),
+		"corner1": GlyphLanguage.corner(["🌾"]),
+		"corner4": GlyphLanguage.corner(["🌾", "🐺", "☀", "💧"]),
+		"corner_pop": GlyphLanguage.corner_population(["🌾", "🐺", "☀"], 0.41),
+		"corner_pop_forecast": GlyphLanguage.corner_population(["🌾", "🐺", "☀"], 0.41, true),
+		"edge": GlyphLanguage.operator("🍞", "🌾"),
+		"deal": GlyphLanguage.operator({"🍞": 4}, {"🌾": 3, "🧺": 1}),
+		"verb": GlyphLanguage.operator("👥", "👥") + GlyphLanguage.CLAUSE_SEP + GlyphLanguage.counts({"👥": 1}),
+		"threshold": GlyphLanguage.threshold("💨", "≥", 0.12, 0.08, "measured"),
+		"threshold_forecast": GlyphLanguage.threshold("⚙", "≥", 0.4, 0.1, "forecast"),
+		"threshold_dark": GlyphLanguage.threshold("📯", "≤", 0.25, null, "dark"),
+		"threshold_ascii": GlyphLanguage.threshold("💨", ">=", 0.12, 0.08),
+		"threshold_bad_op": GlyphLanguage.threshold("💨", "==", 0.12, 0.08),
+		"light_none": GlyphLanguage.light(),
+		"light_green": GlyphLanguage.light(true),
+		"light_red": GlyphLanguage.light(false),
+		"compare": GlyphLanguage.compare(GlyphLanguage.count("🍓", 3), "≥", GlyphLanguage.count("🍓", 8)),
+		"ledger_scope": GlyphLanguage.ledger_scope("StarterForest", ["🍓"]),
+		"ledger_line": GlyphLanguage.ledger_scope("StarterForest", ["🍓"]) + GlyphLanguage.CLAUSE_SEP + GlyphLanguage.compare(GlyphLanguage.count("🍓", 3), "≥", GlyphLanguage.count("🍓", 8)) + GlyphLanguage.CLAUSE_SEP + GlyphLanguage.light(),
+	}
+	for k in forms:
+		print("GLYPH_FORM " + JSON.stringify({"name": k, "out": forms[k]}))
+	_check(forms["corner4"] == "", "four poles is not a corner")
+	_check(forms["threshold_bad_op"] == "", "a comparison other than >= or <= is refused")
+
 	_finish("Glyph language smoke")
 	return false
 

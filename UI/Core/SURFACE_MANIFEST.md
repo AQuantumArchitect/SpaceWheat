@@ -104,8 +104,8 @@ See `UI/Core/KEYBOARD_GRAMMAR.md` for the full keyboard grammar.
   paginate within a single frame may override `cycle_frame()` to
   repurpose `[/]` to that paginator.
 - **Top-level menu cycling is `,` / `.`** (PlayerShell `_cycle_menu_overlay`).
-- **`'` is select / clear all.** Reserved for surfaces that expose a
-  bulk-select affordance.
+- **`Shift+'` is select / clear all** (plain `'` is NULL in gameplay: no plot
+  focused). Reserved for surfaces that expose a bulk-select affordance.
 - **Macro/structural actions route through `MacroActions.dispatch()`**
   (`Core/GameState/MacroActions.gd`). No caller should invoke
   `action_discover_biome` etc. directly.

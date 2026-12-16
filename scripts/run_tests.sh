@@ -42,6 +42,7 @@ SMOKE_TESTS=(
     chatter_liveliness_smoke
     ending_overlay_smoke
     escape_menu_run_smoke
+    escape_menu_new_discard_smoke
     quest_board_paging_smoke
     test_glossary_registry
     objective_blackout_smoke

@@ -1,4 +1,5 @@
 extends Node
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 ## PlayerEventBridge — translates game signals into PlayerEventLog entries.
 ## Autoloaded. Wakes on GameStateManager.farm_ready and chains to the relevant
@@ -68,8 +69,8 @@ func _announce_live_beat() -> void:
 		_push("📜 [b]%s[/b]\na new door on the %s" % [title, SurfaceRooms.NAME_ARC], 3, "📜", "quest",
 				"X" + SurfaceRooms.KEY_OFFERS, "arc")
 	else:
-		_push("📜 [b]%s[/b]\nsigned — it's on %s" % [title, SurfaceRooms.NAME_CHARGE], 2, "📜", "quest",
-				"X" + SurfaceRooms.KEY_HELD, "charge")
+		_push("📜 [b]%s[/b]\nsigned — it's on %s" % [title, SurfaceRooms.NAME_ARC], 2, "📜", "quest",
+				"X" + SurfaceRooms.KEY_OFFERS, "arc")
 
 
 func _on_farm_ready(farm: Node, _state) -> void:
@@ -253,7 +254,7 @@ func _quest_name(qid: int) -> String:
 		var res := str(q.get("resource", "")).strip_edges()
 		var qty := int(q.get("quantity", 0))
 		if fac != "" and res != "" and qty > 0:
-			return "%s contract (%s×%d)" % [fac, res, qty]
+			return "%s contract (%s)" % [fac, GlyphLanguage.count(str(res), qty)]
 		if fac != "":
 			return "%s quest" % fac
 	return "Quest %d" % qid
@@ -381,7 +382,7 @@ func _announce_incorporation(result: Dictionary) -> void:
 func _format_rewards(rewards: Dictionary) -> String:
 	var parts: Array[String] = []
 	for k in rewards.get("resource_rewards", {}):
-		parts.append("%s×%d" % [k, int(rewards["resource_rewards"][k])])
+		parts.append(GlyphLanguage.count(str(k), int(rewards["resource_rewards"][k])))
 	for p in rewards.get("learned_pairs", []):
 		parts.append("%s/%s" % [str(p.get("north", "?")), str(p.get("south", "?"))])
 	return ", ".join(parts) if not parts.is_empty() else "none"

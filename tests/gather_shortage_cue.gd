@@ -137,7 +137,7 @@ func _run() -> void:
 	await _frames(2)
 	var g4 := _cue("restored")
 	if Guide.shortage != "":
-		_fail("🧺×4 in hand and the cue still walks to baskets: %s" % str(g4.get("text", "")))
+		_fail("4🧺 in hand and the cue still walks to baskets: %s" % str(g4.get("text", "")))
 
 	# --- 4. stranded: no trade payable, the fee is waived -----------------------
 	_put(econ, "🧺", 0)

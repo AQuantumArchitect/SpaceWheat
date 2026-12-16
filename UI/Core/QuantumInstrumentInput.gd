@@ -106,6 +106,10 @@ var multi_select_mode: bool = false
 ## it, so the stale-arm case — tap a plot, wander off by keyboard, come back —
 ## still takes one selecting tap first. INVALID_POSITION = nothing armed.
 var _tap_armed_pos: Vector2i = GridSentinel.INVALID_POSITION
+## The verb the last acting tap fired on the armed plot ("" = none yet). The
+## tap cycle (ToolConfig.get_tap_cycle) advances from it, so repeated taps
+## alternate attend / strike. Any focus move forgets it (_focus_plot).
+var _tap_last_verb: String = ""
 ## How many more times the select-only tap may say what a second tap will do.
 ## It teaches the rule a few times per run, then goes quiet (halo + the lit Ace
 ## chip, UIContextController._apply_tap_preview_highlight, carry it from there).
@@ -264,12 +268,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if ToolConfig.HAT_KEY_TO_FRAME.has(key):
 		var hat_frame: String = ToolConfig.HAT_KEY_TO_FRAME[key]
 		var target_frame: String = ToolConfig.FRAME_ACE if ToolConfig.get_current_frame() == hat_frame else hat_frame
-		# Progressive disclosure: a locked hat is not a thing the player can
-		# press, so its key does nothing (no toast). Only Ace never locks
-		# (starter kit); the fall-back-to-Ace re-press path always passes.
+		# Progressive disclosure: a locked hat is not selectable and is hidden
+		# from the tab row, but its key says why (#254), in the same voice and
+		# cooldown as the mouse path. Only Ace never locks (starter kit); the
+		# fall-back-to-Ace re-press path always passes.
 		if not UIProgression.is_hat_active(target_frame):
 			if _verbose:
-				_verbose.debug("input", "~", "hat key %s ignored: %s hat locked" % [key, target_frame])
+				_verbose.debug("input", "~", "hat key %s refused: %s hat locked" % [key, target_frame])
+			UIProgression.redirect_locked("%s hat" % ToolConfig.get_frame_name_label(target_frame))
 			_mark_key_handled()
 			return
 		_select_frame_hat(target_frame)
@@ -321,10 +327,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 
-	# Apostrophe: bulk select / clear toggle on the active biome's plots.
-	# Empty selection → check every register; non-empty → clear all checks.
+	# Apostrophe returns to NULL: nothing focused, nothing checked, multi-select
+	# off, and the selection circle gone (G or a tap brings it back).
+	# Shift+' is the bulk-check toggle on the active biome's plots (empty
+	# selection → check every register; non-empty → clear all checks).
 	if key == "'":
-		_toggle_bulk_check_active_biome()
+		if event.is_shift_pressed():
+			_toggle_bulk_check_active_biome()
+		else:
+			return_to_null()
 		get_viewport().set_input_as_handled()
 		return
 
@@ -568,7 +579,7 @@ func _on_mode_changed(frame_name: String, mode_index: int) -> void:
 	# eagle_overhead: do not wipe last_selected — Village G is still the
 	# workpiece F tracks / R incorporates. Empty-plot plant still picks J.
 	if frame_name == ToolConfig.FRAME_ICON and mode_index == 0 and _instrument:
-		_instrument.current_plot_idx = -1
+		_instrument.clear_plot()
 
 
 ## ============================================================================
@@ -751,7 +762,7 @@ func _handle_submenu_action(action_key: String) -> void:
 			var cost_s := str(action_data.get("cost_display", "")).strip_edges()
 			why = cost_s if cost_s != "" else "can't afford"
 			# Name where the short resource comes from (orchestrator earn4: "✗
-			# 💨/🔨 — −🌱×5" holding 1🌱, and nothing said sprouts are gathered
+			# 💨/🔨 — −5🌱" holding 1🌱, and nothing said sprouts are gathered
 			# in the forest). The campaign resources table is the one source.
 			var src := _short_resource_sources(action_data.get("cost", {}))
 			if src != "":
@@ -1170,28 +1181,40 @@ func _execute_gauge_verb(action_name: String) -> Dictionary:
 ## FRACTAL DEPTH — keyboard twin of the 3D portal satellites
 ## ============================================================================
 
-## ] — descend into the focused register's icon world. Routes through the SAME
-## instrument action the 3D descend portal taps (QuantumField3D._try_pick), so
-## the cost, the incorporation gate and the depth cap stay one authority.
+## ] — descend into the focused register's icon world.
 func _descend_into_focused_register() -> void:
 	if _instrument == null or _active_biome_mgr == null:
 		RefusalVoice.note("no live instrument — nothing to descend into")
 		return
-	var bname: String = str(_active_biome_mgr.get_active_biome())
 	var qid: int = int(_instrument.current_plot_idx)
 	if qid < 0:
 		RefusalVoice.note("pick a register first (G-;) — ] descends into the one you're holding")
+		return
+	descend_into_register(str(_active_biome_mgr.get_active_biome()), qid)
+
+
+## The one descend authority: ] (above) and a tap on the 3D descend satellite
+## (QuantumField3D.descend_requested → FarmView) both land here, so the cost,
+## the incorporation gate, the depth cap AND the words stay one (#241: the
+## satellite used to descend in silence and speak refusals in its own voice).
+func descend_into_register(bname: String, qid: int) -> void:
+	if _instrument == null:
+		RefusalVoice.note("no live instrument — nothing to descend into")
 		return
 	var result: Dictionary = _instrument.action_enter_icon(bname, qid)
 	if bool(result.get("success", false)):
 		_toast_note("🌀 descended into %s" % str(result.get("biome_name", "the icon")))
 	else:
-		# Server-side refusals (depth cap, unaffordable, ungated) must speak —
-		# the 3D path already toasts them; the keyboard path must not be quieter.
+		# Server-side refusals (depth cap, unaffordable, ungated) must speak.
 		RefusalVoice.note(str(result.get("message", "the depths end here — this world descends no further")))
 
 
-## Shift+] — ascend one fractal level (free; only descent charges).
+## Shift+] — ascend one fractal level (free; only descent charges). Also the
+## 3D ascend portal's tap (QuantumField3D.ascend_requested → FarmView).
+func ascend_fractal_level() -> void:
+	_ascend_fractal_level()
+
+
 func _ascend_fractal_level() -> void:
 	if _instrument == null:
 		RefusalVoice.note("no live instrument — nothing to ascend from")
@@ -1398,21 +1421,30 @@ func _apply_biome_switch(old_biome: String, new_biome: String, key: String) -> v
 	# count. Keeps the multi-select checkboxes and fires NO action — selection is a
 	# free, transient cursor move. Shared by the TYUIOP direct-pick and the WASD
 	# biome-ring crawl, so the Focus never goes stale on a switch.
-	_instrument.current_biome = new_biome
+	_instrument.select_biome(new_biome)
 	var reg_count := _get_active_biome_register_count()
 	if reg_count > 0:
 		var slot := int(_instrument.current_plot_idx)
+		if slot < 0 and _instrument.last_selected_position == GridSentinel.INVALID_POSITION:
+			# NULL stays NULL across a biome switch: a switch is not a pick.
+			_instrument.clear_plot()
+			selection_changed.emit(-1, new_biome)
+			if _chain_tracker:
+				_chain_tracker.record_observation(key, -1, new_biome, 0)
+			biome_switched.emit(old_biome, new_biome)
+			_verbose.info("input", "~", "Biome: %s → %s (NULL)" % [old_biome, new_biome])
+			return
 		if slot < 0:
 			slot = 0
 		slot = clampi(slot, 0, reg_count - 1)
-		_instrument.current_plot_idx = slot
+		_instrument.set_current_plot(slot)
 		var gp := _get_grid_position_for(slot, new_biome)
-		_instrument.last_selected_position = gp
+		_instrument.set_last_selected_position(gp)
 		if plot_grid_display and gp.x >= 0:
 			plot_grid_display.set_selected_plot(gp)
 		selection_changed.emit(slot, new_biome)
 	else:
-		_instrument.current_plot_idx = -1
+		_instrument.clear_plot()
 	if _chain_tracker:
 		_chain_tracker.record_observation(key, -1, new_biome, 0)
 	biome_switched.emit(old_biome, new_biome)
@@ -1499,10 +1531,8 @@ func _focus_plot(plot_idx: int, biome_name: String) -> Vector2i:
 	# Any focus move disarms the two-step tap; handle_bubble_tap re-arms AFTER
 	# its own _focus_plot call, so only a tap-made selection stays armed.
 	_tap_armed_pos = GridSentinel.INVALID_POSITION
-	_instrument.current_plot_idx = plot_idx
-	_instrument.last_plot_idx = plot_idx
-	_instrument.current_biome = biome_name
-	_instrument.last_selected_position = target_grid_pos
+	_tap_last_verb = ""
+	_instrument.select_plot(plot_idx, biome_name, target_grid_pos)
 
 	_verbose.debug("input", "📍", "SELECTION DEBUG: plot_idx=%d, biome=%s → grid_pos=%s" % [plot_idx, biome_name, target_grid_pos])
 
@@ -1538,9 +1568,8 @@ func step_active_plot(delta: int) -> void:
 	if register_count <= 0:
 		return
 	var current_idx: int = int(_instrument.current_plot_idx)
-	if current_idx < 0:
-		current_idx = 0
-	var new_idx := wrapi(current_idx + delta, 0, register_count)
+	# First step from NULL lands on plot 0 (deliberate), not plot 0 + delta.
+	var new_idx := 0 if current_idx < 0 else wrapi(current_idx + delta, 0, register_count)
 	var key_label := "D" if delta > 0 else "A"
 	_select_plot(new_idx, key_label)
 
@@ -1615,9 +1644,28 @@ func enter_plot_ring() -> void:
 ## Clears the active plot — plot selection is only valid while on the plot ring.
 func leave_plot_ring() -> void:
 	if _instrument:
-		_instrument.current_plot_idx = -1
+		_instrument.clear_plot()
 	if plot_grid_display and plot_grid_display.has_method("clear_selection"):
 		plot_grid_display.clear_selection()
+	_tap_armed_pos = GridSentinel.INVALID_POSITION
+	_tap_last_verb = ""
+	# Tell the renderers: without this the 3D selection ring stayed on the plot
+	# the instrument had already let go of.
+	if _instrument:
+		selection_changed.emit(-1, str(_instrument.current_biome))
+
+
+## The NULL state: no plot focused, nothing checked, multi-select off, the
+## selection circle gone. The game boots here; `'` returns here. G, H, J, K, L, ;
+## or a tap on a plot leaves it. The hat is untouched.
+func return_to_null() -> void:
+	if not _instrument:
+		return
+	clear_all_checks()
+	set_multi_select_mode(false)
+	_instrument.set_last_selected_position(GridSentinel.INVALID_POSITION)
+	leave_plot_ring()
+	_verbose.debug("input", "∅", "NULL: focus dropped, checks cleared, multi-select off")
 
 
 func cycle_frame_hat(delta: int) -> void:
@@ -1775,7 +1823,7 @@ func set_multi_select_mode(on: bool) -> void:
 	if on:
 		_toast_note("MULTI — tap plots to add them. Tap MULTI again to go back.")
 	else:
-		_toast_note("one plot — taps attend / strike / gather again")
+		_toast_note("one plot — taps attend / strike again")
 
 
 func _toggle_bulk_check_active_biome() -> void:
@@ -1821,8 +1869,8 @@ func _clear_checks_and_cycle_biome() -> void:
 		plot_grid_display.set_selected_plot(GridSentinel.INVALID_POSITION)
 
 	# Reset current selection state (instrument is the single source of truth)
-	_instrument.current_plot_idx = -1
-	_instrument.last_selected_position = GridSentinel.INVALID_POSITION
+	_instrument.clear_plot()
+	_instrument.set_last_selected_position(GridSentinel.INVALID_POSITION)
 
 	# Reset quantum simulation (if farm has reset method)
 	if farm and farm.has_method("reset_quantum_state"):
@@ -1931,7 +1979,7 @@ func _sync_focus_biome() -> void:
 	if active != "" and str(_instrument.current_biome) != active:
 		# Biome only: the cursor stays unpicked until the player picks a plot
 		# (the Guide reads "no pick yet" as its own state).
-		_instrument.current_biome = active
+		_instrument.select_biome(active)
 
 
 ## Registers (axes) the named biome's quantum computer holds; 0 when unknown.
@@ -1947,7 +1995,7 @@ func _biome_register_count(biome_name: String) -> int:
 ## Public entry point for a bubble tap (mouse/touch) — the tap IS the farming
 ## gesture, in TWO steps: the first tap on a plot only selects it (returns
 ## {"action": "select", "next_verb": …}); a tap on the plot already selected by
-## a tap then fires hat-INDEPENDENT Ace verbs — see handle_bubble_tap below.
+## a tap then walks the tap cycle (ToolConfig.get_tap_cycle) — see handle_bubble_tap below.
 ## True when a stacked overlay above the gameplay base should block field
 ## taps. The biome microscope ("biome_detail") is the lens exception.
 func _tap_blocked_by_overlay() -> bool:
@@ -1963,7 +2011,8 @@ func _tap_blocked_by_overlay() -> bool:
 	return str(top.get("overlay_name")) != "biome_detail"
 
 
-## measure on a live bubble, pop on a measured one (a tap must never arm
+## The tap cycle (Ace: attend, strike, attend...) and never gather, which lives
+## on hold / right click (a tap must never arm
 ## Captain-cull or a keyboard-F confirm chord). Dispatch goes through the SAME
 ## validator + _run_action tail as the keyboard, so refusal toasts, whispers
 ## and action_performed behave identically —
@@ -2061,21 +2110,32 @@ func handle_bubble_tap(grid_pos: Vector2i, shift: bool = false) -> Dictionary:
 		_verbose.info("input", "•", "tap %s blocked%s" % [verb, _get_block_reason(verb)])
 		return {"success": false, "blocked": true, "action": verb}
 
+	var result: Dictionary
 	match verb:
 		"attend":
-			return _run_action("attend", "🧭", "Attend")
+			result = _run_action("attend", "🧭", "Attend")
 		"measure":
-			return _run_action("measure", "📊", "Strike")
+			result = _run_action("measure", "📊", "Strike")
 		_:
-			return _run_action("pop", "🎉", "Gather")
+			result = _run_action(verb, "🎉", verb.capitalize())
+	if verb == "attend" and bool(result.get("noop", false)) 			and str(result.get("already", "")) == "already_measured":
+		# A struck plot cannot be attended until its bank is gathered: the tap
+		# did nothing, so say the way out (and stay on Attend in the cycle).
+		_toast_player("Already struck — %s" % _gather_gesture_words())
+		return result
+	if bool(result.get("success", false)):
+		_tap_last_verb = verb
+	return result
 
 
-## Right click on a plot = Q (gather): pulls the banked resources off a struck
-## plot. Mouse only — touch keeps the on-screen Q button. Unlike the left-click
-## tap there is no select step: gather never disturbs state, so it is safe to
-## fire at once. Empty, unstruck or already-gathered plots are a SILENT no-op
-## (no toast, no focus move). Same overlay modality and validator as the tap.
-func handle_bubble_gather(grid_pos: Vector2i) -> Dictionary:
+## Hold (a press of PlotTile.LONG_PRESS_TIME or more) or right click on a plot:
+## the hat's `hold` verb from ToolConfig's pointer grammar (Ace: gather, the Q
+## key). Unlike the left-click tap there is no select step: gather never
+## disturbs state, so it is safe to fire at once. A plot that cannot gather
+## (empty, unstruck, already gathered) is a SILENT no-op (no toast, no focus
+## move). Same overlay modality and validator as the tap; the dispatch and its
+## cost are the key path's own (_run_action).
+func handle_bubble_hold(grid_pos: Vector2i) -> Dictionary:
 	if not farm or not _instrument or not _active_biome_mgr or not farm.grid:
 		return {"success": false, "error": "not_ready", "message": ""}
 	if _tap_blocked_by_overlay():
@@ -2083,7 +2143,7 @@ func handle_bubble_gather(grid_pos: Vector2i) -> Dictionary:
 	var biome_name: String = ""
 	if farm.grid.has_method("get_plot_biome_assignment"):
 		biome_name = str(farm.grid.get_plot_biome_assignment(grid_pos))
-	# Only the biome in view gathers; a miniature never fires a verb unseen.
+	# Only the biome in view acts; a miniature never fires a verb unseen.
 	if biome_name == "" or biome_name != _active_biome_mgr.get_active_biome():
 		return {"success": false, "noop": true}
 	if farm.grid_config and grid_pos.x >= farm.grid_config.grid_width:
@@ -2091,15 +2151,28 @@ func handle_bubble_gather(grid_pos: Vector2i) -> Dictionary:
 	var plot_count = _get_active_biome_plot_count()
 	if plot_count > 0 and grid_pos.x >= plot_count:
 		return {"success": false, "noop": true}
-	if predict_tap_verb(grid_pos) != "pop":
+	var verb := ToolConfig.get_hold_verb()
+	if verb == "pop" and not can_gather(grid_pos):
 		return {"success": false, "noop": true}
 	_cancel_pending_confirm()
+	# A hold on the plot a tap already selected keeps that plot selected, so the
+	# next tap goes on with the cycle instead of re-selecting.
+	var armed_before := _tap_armed_pos
+	var was_selected: bool = (
+		armed_before == grid_pos
+		and _instrument.current_plot_idx == grid_pos.x
+		and _instrument.current_biome == biome_name
+	)
 	_focus_plot(grid_pos.x, biome_name)
+	if was_selected:
+		_tap_armed_pos = armed_before
 	if not ActionValidator.can_execute_action_name(
-		"pop", farm, _get_selected_positions(), _get_grid_position()
+		verb, farm, _get_selected_positions(), _get_grid_position()
 	):
-		return {"success": false, "blocked": true, "action": "pop"}
-	return _run_action("pop", "🎉", "Gather")
+		return {"success": false, "blocked": true, "action": verb}
+	if verb == "pop":
+		return _run_action("pop", "🎉", "Gather")
+	return _run_action(verb, "🎉", verb.capitalize())
 
 
 ## The select-only tap's one-liner: names what the NEXT tap on this plot will do.
@@ -2112,36 +2185,94 @@ func _note_tap_selected(next_verb: String) -> void:
 	if next_verb == "select":
 		_toast_note("empty ground — tap again to mark")
 		return
-	var label := "Gather" if next_verb == "pop" else ("Strike" if next_verb == "measure" else "Attend")
-	_toast_note("selected — tap again to %s" % label)
+	var label := "Strike" if next_verb == "measure" else "Attend"
+	_toast_note("selected — tap again to %s (hold or right-click to Gather)" % label)
 
 
-## What a tap on grid_pos would fire RIGHT NOW: measure on a live bubble, pop on
-## a measured one, select on empty ground, attend otherwise. On an occupied plot
-## the terminal's can_measure and can_pop methods determine the verb.
-## MEASURE calls release_register()
-## as part of its execution (Terminal.gd), which intentionally sets is_bound=false
-## while KEEPING is_measured=true (the register frees for reuse; the terminal
-## keeps its frozen snapshot so it can still be popped) — a struck-but-unbound
-## terminal is exactly can_pop()'s documented case. Gating on "is_bound" first, as
-## this used to, excludes that case entirely and falls through to "attend": every
-## mouse Strike immediately re-Attended instead of advancing to Extract, so the
-## loop could never complete by tap alone. Mouse-only campaign, 2026-08-05.
+## What the next tap on an already-selected grid_pos fires: "select" on empty
+## ground, else the next verb of the hat's tap cycle (ToolConfig.get_tap_cycle;
+## Ace: attend, then strike, then attend...) after the one the last acting tap
+## fired. A verb whose gate does not hold (strike needs a lit, attended plot) is
+## skipped, so a plot that is already attended strikes first. Gather is never
+## here: it lives on hold / right click (can_gather says when it would work).
 ## Pure read, no dispatch — handle_bubble_tap's own verb comes from here, and
-## UIContextController calls it too to preview which Ace chip a tap would fire,
+## UIContextController calls it too to preview which chip a tap would fire,
 ## so a click and its own preview can never name two different verbs.
+## MEASURE calls release_register() as part of its execution (Terminal.gd), which
+## sets is_bound=false while KEEPING is_measured=true; the terminal keeps its
+## frozen snapshot so it can still be gathered (can_pop).
 func predict_tap_verb(grid_pos: Vector2i) -> String:
 	if not farm or not farm.grid:
 		return "attend"
 	if _get_qubit_for_position(grid_pos, null) < 0:
 		return "select"
+	var cycle: Array = ToolConfig.get_tap_cycle()
+	if cycle.is_empty():
+		return "attend"
+	var n := cycle.size()
+	var start := 0
+	if _tap_last_verb != "" and cycle.has(_tap_last_verb):
+		start = (cycle.find(_tap_last_verb) + 1) % n
+	else:
+		# No acting tap yet: take the furthest verb of the cycle that applies,
+		# so a plot already attended (by key or earlier tap) strikes first.
+		for i in range(n - 1, -1, -1):
+			if _tap_verb_applies(str(cycle[i]), grid_pos):
+				start = i
+				break
+	for k in range(n):
+		var v := str(cycle[(start + k) % n])
+		if _tap_verb_applies(v, grid_pos):
+			return v
+	return str(cycle[start])
+
+
+## Does this cycle verb have its ground on grid_pos right now? Strike needs a
+## live bound terminal (can_measure); the others have no state gate here (the
+## validator and the cost preflight speak for them at dispatch).
+func _tap_verb_applies(verb: String, grid_pos: Vector2i) -> bool:
+	if verb != "measure":
+		return true
+	var plot = farm.grid.get_plot(grid_pos) if farm and farm.grid else null
+	var terminal = plot.terminal if plot else null
+	return terminal != null and terminal.can_measure()
+
+
+## "hold or right-click to Gather (Q)": the hat's hold verb and the key that
+## fires it, both read from ToolConfig (nothing hand-lettered).
+func _gather_gesture_words() -> String:
+	var verb := ToolConfig.get_hold_verb()
+	var label := verb
+	var key_name := ""
+	for k in InputBindingRegistry.ACTION_KEYS:
+		var a: Dictionary = ToolConfig.get_action(ToolConfig.FRAME_ACE, k)
+		if str(a.get("action", "")) == verb:
+			label = str(a.get("label", verb))
+			key_name = k
+			break
+	var tail := " (%s)" % key_name if key_name != "" else ""
+	return "hold or right-click to %s%s" % [label, tail]
+
+
+## Would a hold or right click on grid_pos gather: a struck plot with a bank
+## (terminal.can_pop). Pure read; handle_bubble_hold uses it so the gesture
+## stays honest about when gather is possible.
+func can_gather(grid_pos: Vector2i) -> bool:
+	if not farm or not farm.grid:
+		return false
+	if _get_qubit_for_position(grid_pos, null) < 0:
+		return false
 	var plot = farm.grid.get_plot(grid_pos)
 	var terminal = plot.terminal if plot else null
-	if terminal != null and terminal.can_pop():
-		return "pop"
-	if terminal != null and terminal.can_measure():
-		return "measure"
-	return "attend"
+	return terminal != null and terminal.can_pop()
+
+
+## can_gather for the focused plot (the _get_selected_positions target).
+func can_gather_for_focus() -> bool:
+	if not _instrument:
+		return false
+	var positions := _get_selected_positions()
+	return not positions.is_empty() and can_gather(positions[0])
 
 
 ## predict_tap_verb for whatever plot handle_bubble_tap would actually land on —
@@ -2352,7 +2483,7 @@ func _block_reason_for_player(action_name: String) -> String:
 			if basket_ex != "":
 				return "Attend does not pay 🧺 — %s" % basket_ex
 			# lantern_door: after Strike, F Attend would wipe the measure.
-			if predict_tap_verb_for_focus() == "pop":
+			if can_gather_for_focus():
 				return "Already measured — Q harvests it."
 			return "no unbound plot to attend here"
 		"measure":
@@ -2480,8 +2611,7 @@ func _cost_shortfall_words(action_name: String) -> String:
 func _perform_shift_key_action(action_key: String) -> void:
 	# Apply the Q/E/R action across all checked plots (multi-select batch operation).
 
-	# For gate actions (Druid frame: unitary gates), uses batch injection.
-	# Selection order is preserved - gates are applied in the order plots were checked.
+	# Druid gates are applied in the order plots were checked.
 	var current_frame_name: String = ToolConfig.get_current_frame()
 	# Progressive disclosure (phase-3 funnel): structurally separate dispatch
 	# path from _perform_action (Shift+Q/E/R bulk-apply), so it needs its own
@@ -2545,8 +2675,6 @@ func _run_shift_batch(action_name: String, positions: Array, symbol: String, log
 		"biome": str(_instrument.current_biome),
 	}
 
-	# BATCH GATE PATH: For Druid frame (unitary) gate actions, use batch injection
-	# This applies all gates in selection order
 	if _is_gate_action(action_name):
 		_perform_batch_gate_action(action_name, positions, symbol, log_label)
 		_restore_selection(original_selection)
@@ -2578,107 +2706,62 @@ func _run_shift_batch(action_name: String, positions: Array, symbol: String, log
 		# Every checked plot refused — say so instead of pretending nothing happened.
 		_toast_player("%s: no valid targets among %d checked plots." % [log_label, positions.size()])
 	elif fired < positions.size():
-		# Partial batch: a silent skip reads as "the feature only did one" (QA2).
-		_toast_player("%s: %d of %d checked plots — %d skipped (not valid targets)." % [
-				log_label, fired, positions.size(), positions.size() - fired])
+		_toast_partial_batch(log_label, fired, positions.size(), "not valid targets")
+
+
+func _toast_partial_batch(log_label: String, fired: int, total: int, reason: String) -> void:
+	_toast_player("%s: %d of %d checked plots — %d skipped (%s)." % [
+		log_label, fired, total, total - fired, reason])
 
 
 func _is_gate_action(action_name: String) -> bool:
-	# Check if action is a unitary gate operation (eligible for batch injection).
 	return action_name in ["hadamard", "rotate_up", "rotate_down"]
 
 
-func _perform_batch_gate_action(action_name: String, positions: Array, symbol: String, log_label: String) -> void:
-	# Apply gate action to multiple qubits using batch injection.
-
-	# Gates are applied in selection order (first checked = first gate applied).
-
-	# Args:
-	# action_name: Gate action (hadamard, rotate_up, rotate_down)
-	# positions: Array[Vector2i] of grid positions in selection order
-	# symbol: Log symbol
-	# log_label: Human-readable label
-	const GateInjectorClass = preload("res://Core/QuantumSubstrate/GateInjector.gd")
-
-	# Determine gate name from action
-	var gate_name = _get_gate_name_for_action(action_name)
-	if gate_name == "":
-		_verbose.warn("input", "⚠️", "Unknown gate action: %s" % action_name)
-		return
-
-	# Collect gate operations in selection order
-	var gate_ops: Array = []
-	var order_log: Array = []
-
+func _perform_batch_gate_action(action_name: String, positions: Array, symbol: String, log_label: String) -> Dictionary:
+	var results: Array = []
+	var order: Array = []
+	var refusal: Dictionary = {}
+	var shortfall := false
 	for pos in positions:
-		var biome = _get_biome_for_position(pos)
-		if not biome or not biome.quantum_computer:
-			continue
+		# Each target uses the single verb's operator, cost transaction and quest receipt.
+		var attempt := _execute_druid_gate(action_name, [pos])
+		var per_plot: Array = attempt.get("results", [attempt])
+		results.append_array(per_plot)
+		if attempt.get("success", false):
+			order.append(per_plot[0]["register_id"])
+		elif attempt.get("error") == "insufficient_resources":
+			refusal = attempt
+			shortfall = true
+			break
+		elif refusal.is_empty():
+			refusal = attempt
 
-		var qubit = _get_qubit_for_position(pos, biome)
-		if qubit < 0:
-			continue
-
-		gate_ops.append({
-			"biome": biome,
-			"qubit": qubit,
-			"gate_name": gate_name
-		})
-		order_log.append("q%d" % qubit)
-
-	if gate_ops.is_empty():
-		# A mass-op that does nothing must SAY so (anti-gating law) — this was a
-		# verbose-only bail: no toast, no action_performed, a silent Shift+verb.
-		_verbose.warn("input", "⚠️", "No valid qubits for batch gate")
-		var first_resolved: Dictionary = PlotRegisterResolver.resolve(farm, positions[0]) if positions.size() > 0 else {}
-		var nq := int(first_resolved.get("num_qubits", 0))
-		var bname := str(first_resolved.get("biome_name", ""))
-		var msg := "No qubits under the checked plots"
-		if bname != "" and nq > 0:
-			msg = "%s holds %d qubit%s — the checked slots are beyond them" % [
-				bname, nq, "" if nq == 1 else "s"]
-		var refusal := {"success": false, "error": "no_valid_qubits", "message": msg}
-		_toast_refusal(log_label, refusal)
-		action_performed.emit(action_name, refusal)
-		return
-
-	_verbose.info("input", symbol, "Batch %s on %d qubits (order: %s)" % [
-		log_label, gate_ops.size(), " → ".join(order_log)
-	])
-
-	# BATCH INJECTION: all gates applied in order
-	var result = GateInjectorClass.inject_gate_batch(gate_ops, farm)
-
-	if result.success:
-		_verbose.info("input", "✓", "Applied %d gates, order preserved: %s" % [
-			result.applied_count, result.order
-		])
-	else:
-		_verbose.warn("input", "✗", "Batch gate failed: %s" % result.get("error", "unknown"))
-
-	action_performed.emit(action_name, result)
+	var applied := order.size()
+	var result := {
+		"success": applied > 0,
+		"applied_count": applied,
+		"failed_count": positions.size() - applied,
+		"results": results,
+		"order": order,
+		"batch_injected": true,
+	}
+	if applied == 0:
+		result.merge(refusal)
+		_toast_refusal(log_label, result)
+	elif applied < positions.size():
+		var reason := str(refusal["message"]) if shortfall else "not valid targets"
+		_toast_partial_batch(log_label, applied, positions.size(), reason)
+	_log_action_result(action_name, symbol, log_label, result)
 	_refresh_plot_tiles(positions)
+	return result
 
 
-func _get_gate_name_for_action(action_name: String) -> String:
-	# Map action name to gate library name.
-	match action_name:
-		"hadamard":
-			return "H"
-		"rotate_up", "rotate_down":
-			# Get axis from Druid frame's sub-mode (X, Y, or Z)
-			var axis = ToolConfig.get_frame_mode_name(ToolConfig.FRAME_DRUID)
-			if axis == "":
-				axis = "X"
-			return "R" + axis.to_lower()  # Rx, Ry, or Rz
-		_:
-			return ""
-
-
-func _get_biome_for_position(pos: Vector2i):
-	# Delegates to the ONE slot→qubit authority shared with the display and
-	# GateActionHandler (this used to be a third private resolution path).
-	return PlotRegisterResolver.resolve(farm, pos).get("biome")
+func _execute_druid_gate(action_name: String, positions: Array[Vector2i]) -> Dictionary:
+	if action_name == "hadamard":
+		return _instrument.action_hadamard(positions)
+	var direction := 1 if action_name == "rotate_up" else -1
+	return _instrument.action_rotate(positions, direction)
 
 
 func _get_qubit_for_position(pos: Vector2i, _biome) -> int:
@@ -2852,6 +2935,21 @@ func _get_target_biome_for_granularity() -> Dictionary:
 
 
 
+## Verbs that act on the focused plot. At NULL they refuse (see _execute_action).
+## The biome-wide and global verbs (reap, fast_forward, discover/remove biome,
+## cycle_biome, gauge_fix/scramble, clear_all, forecast) are not here, nor are
+## inject_icon (grows the biome by a new register) and inspect_qubit (reads the
+## biome's loop card): neither needs a plot.
+const PLOT_VERBS := [
+	"rotate_up", "rotate_down", "hadamard", "spark_north", "spark_south", "plant",
+	"drain", "pump", "settle", "attend", "measure", "pop", "build_gate", "inspect",
+	"remove_gates", "toggle_berry_track", "incorporate_icon", "bridge_anchor",
+	"bridge_braid", "bridge_fuse", "bridge_inspect", "gauge_flip", "wilson_inspect",
+	"mark_reference", "unmark_reference", "interfere", "remove_icon",
+	"read_price", "jolt_inspect",
+]
+
+
 func _execute_action(action_name: String) -> Dictionary:
 	# Execute a specific action by name. Delegates to QuantumInstrument.
 	if not farm or not _instrument:
@@ -2861,14 +2959,17 @@ func _execute_action(action_name: String) -> Dictionary:
 	var grid_pos = _get_grid_position()
 	var biome_name = _get_current_biome_name()
 
+	# NULL (no plot focused, none remembered): a verb that acts on a plot must
+	# refuse out loud, not act on plot 0 and not charge. The refusal runs before
+	# any cost is committed.
+	if positions.is_empty() and PLOT_VERBS.has(action_name):
+		return {"success": false, "error": "no_plot",
+				"message": "no plot selected — G H J K L ; or a tap picks one"}
+
 	var result: Dictionary
 	match action_name:
-		"rotate_up":
-			result = _instrument.action_rotate(positions, 1)
-		"rotate_down":
-			result = _instrument.action_rotate(positions, -1)
-		"hadamard":
-			result = _instrument.action_hadamard(positions)
+		"rotate_up", "rotate_down", "hadamard":
+			result = _execute_druid_gate(action_name, positions)
 		"spark_north":
 			result = _instrument.action_spark_north(positions)
 			if result.get("success", false):
@@ -3237,7 +3338,12 @@ func _get_current_biome():
 
 func _get_grid_position() -> Vector2i:
 	# Convert current selection to grid grid_pos.
-	var plot_idx = _instrument.current_plot_idx if _instrument.current_plot_idx >= 0 else 0
+	# NULL (no focus, nothing remembered) has no position: INVALID_POSITION, never
+	# plot 0. Off the ring with a remembered pick, that pick is the target (the
+	# same sticky fallback _get_selected_positions uses).
+	var plot_idx: int = int(_instrument.current_plot_idx)
+	if plot_idx < 0:
+		return _instrument.last_selected_position
 	var biome_name = _instrument.current_biome if _instrument.current_biome != "" else ""
 
 	return _get_grid_position_for(plot_idx, biome_name)
@@ -3325,20 +3431,20 @@ func _set_selection_for_grid_pos(grid_pos: Vector2i) -> void:
 	if not farm:
 		return
 	var biome_name = farm.get_biome_for_row(grid_pos.y) if farm.has_method("get_biome_for_row") else ""
-	_instrument.current_plot_idx = grid_pos.x
-	_instrument.current_biome = biome_name
+	_instrument.set_active_plot(grid_pos.x, biome_name)
 
 
 func _restore_selection(previous_selection: Dictionary) -> void:
 	# Restore the Focus from a {plot_idx, biome} snapshot and refresh the highlight.
-	_instrument.current_plot_idx = int(previous_selection.get("plot_idx", -1))
-	_instrument.current_biome = str(previous_selection.get("biome", ""))
+	_instrument.set_active_plot(
+		int(previous_selection.get("plot_idx", -1)), str(previous_selection.get("biome", ""))
+	)
 
 	if plot_grid_display and farm and _instrument.current_plot_idx >= 0:
 		var grid_pos = _get_grid_position()
 		if grid_pos.x >= 0:
 			plot_grid_display.set_selected_plot(grid_pos)
-			_instrument.last_selected_position = grid_pos
+			_instrument.set_last_selected_position(grid_pos)
 
 
 
@@ -3414,8 +3520,7 @@ func set_active_selection(plot_idx: int, biome_name: String) -> void:
 	# Updates instrument state so subsequent dispatch_action() fires on the
 	# correct qubit.
 	if _instrument:
-		_instrument.current_plot_idx = plot_idx
-		_instrument.current_biome = biome_name
+		_instrument.set_active_plot(plot_idx, biome_name)
 	# Glass-overlay navigation is a cursor move, not attendance — reveal only
 	# fires from the real Attend action (action_attend).
 	selection_changed.emit(plot_idx, biome_name)

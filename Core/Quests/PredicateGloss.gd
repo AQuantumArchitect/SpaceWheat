@@ -1,4 +1,5 @@
 extends RefCounted
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 ## ONE home for the player-facing one-line gloss of a quest/flag predicate.
 ## Used by QuestBoard (C) and the Arc tab (ControlsOverlay, X → Y) — these were
@@ -128,7 +129,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			# leg L4a walled reading 9% as "1-2 of 15" when it held 12).
 			var sig_have := int(qm.signature_size_now()) if (qm and qm.has_method("signature_size_now")) else -1
 			var sig_str := ("%d/%d" % [sig_have, itgt]) if sig_have >= 0 else str(itgt)
-			return "know %s icons — sign teachings on the Arc (X→Y), claim them on Charge (X→U); Icon hat (5) R incorporates" % sig_str
+			return "know %s icons — sign teachings on the Arc (X→Y) and claim them there; Icon hat (5) R incorporates" % sig_str
 		"berry_consumed_count_gte":
 			# Nine fleet testers stalled on "berries[X] ≥ 3" — the gloss must teach
 			# the loop, not just name the count. Live N/M: the ladder is cumulative,
@@ -175,7 +176,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			if loaded:
 				return "%s evolving" % evb
 			# Story biomes (a door's chart) are charted, not drawn.
-			var price := "%s×%d from the Village board" % [CampaignRuntime.chart_resource(), CampaignRuntime.chart_price()]
+			var price := "%s from the Village board" % GlyphLanguage.count(CampaignRuntime.chart_resource(), CampaignRuntime.chart_price())
 			if CampaignRuntime.charts().values().has(evb):
 				return "%s awake — %s, then Captain [7] [R] Chart %s" % [evb, price, evb]
 			return "%s awake — %s, then Captain [7] [R] Add Biome" % [evb, price]
@@ -267,7 +268,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 				"reap":
 					return "Reap the season ×%d — %s: the season button (or Ctrl+Shift+F)" % [gcount, verb_home("ace")]
 				"pop":
-					return "Gather ×%d — %s: select a struck bubble, tap it again (or Q)" % [gcount, verb_home("ace")]
+					return "Gather ×%d — %s: select a struck bubble, hold it or right-click it (or Q)" % [gcount, verb_home("ace")]
 				"attend":
 					return "Attend ×%d — %s: select a sleeping plot, tap it again (or F)" % [gcount, verb_home("ace")]
 				"orbit":
@@ -277,7 +278,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 				"batch_gather":
 					return "Mass Gather — with them still selected, Shift+Q pulls what they banked"
 				"plant", "inject_icon":
-					return "Plant ×%d — %s: empty plot, R (need 🌱×5 from Forest + 13 of the south pole)" % [gcount, verb_home("icon")]
+					return "Plant ×%d — %s: empty plot, R (need 5🌱 from Forest + 13 of the south pole)" % [gcount, verb_home("icon")]
 				"hadamard":
 					return "Superpose ×%d — %s: tap E" % [gcount, verb_home("druid")]
 			var gframe := str(GATE_FRAMES.get(gname, ""))

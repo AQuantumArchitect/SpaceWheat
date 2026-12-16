@@ -32,7 +32,7 @@ def main():
     def nt(): t[0] += 1; return t[0]
     def cmd(action, **kw):
         return c.run_turn(nt(), action, timeout_s=kw.pop("timeout_s", 30), **kw)
-    def key(k, **kw): cmd("press_key", key=k, settle_frames=kw.get("s", 4))
+    def key(k, **kw): cmd("press_key", key=k, settle_frames=kw.get("s", 4), shift=kw.get("shift", False))
     def shot(label):
         r = cmd("screenshot", path=f"user://rig/play_{t[0]:03d}_{label}.png")
         ab = (r.get("screenshot") or {}).get("abs")
@@ -86,7 +86,7 @@ def main():
             key(plot, s=2)
         key("E", s=5)                  # Measure (projective collapse -> resource)
         shot("03_after_measure")
-        key("'", s=2)                  # bulk-select all plots
+        key("'", s=2, shift=True)      # Shift+' bulk-selects all plots (plain ' is NULL)
         key("Q", s=3); key("F", s=4)   # mass-harvest (Q -> F confirm)
         shot("04_after_harvest")
         after = totals("after play")

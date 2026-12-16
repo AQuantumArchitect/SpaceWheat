@@ -1,5 +1,6 @@
 class_name Guide
 extends RefCounted
+const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 ## The guidance resolver: the live campaign beat + the game and UI state →
 ## the next press. The banner (UIProgression.objective_text), the key
@@ -22,6 +23,7 @@ const SATISFIED := 0.85
 const BERRY_ROWS := 6
 const QuestPlanting = preload("res://Core/Campaign/QuestPlanting.gd")
 const UIP = preload("res://UI/Core/UIProgression.gd")
+const ArcPage = preload("res://Core/Story/ArcPage.gd")
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const GranularityController = preload("res://Core/Utilities/GranularityController.gd")
 
@@ -56,14 +58,19 @@ static func _row_key(i: int) -> String:
 
 
 ## A chord part that picks row `idx` (absolute) — or just its label, keyless,
-## when that row is ALREADY the selection here. "▸ Millwright's Union 👥×8 [G]
+## when that row is ALREADY the selection here. "▸ Millwright's Union 8👥 [G]
 ## → Accept [R]" on a selected row made G a no-op the banner kept naming
 ## first: a memoryless player pressed G nine times (lost-lamb, wave 9; also
 ## waves 5 and 7).
 static func _row(label: String, idx: int) -> Array:
 	if _row_selected(idx):
 		return [label]
-	return [[label, _row_key(idx % BERRY_ROWS)]]
+	var slot := idx % BERRY_ROWS
+	if SurfaceGraph.current().begins_with("C/"):
+		var cb = UIP._quest_board()
+		if cb != null and cb.has_method("deal_slot_of"):
+			slot = int(cb.deal_slot_of(idx))
+	return [[label, _row_key(slot)]]
 
 
 static func _row_selected(idx: int) -> bool:
@@ -76,8 +83,6 @@ static func _row_selected(idx: int) -> bool:
 		var top = om.get_active_overlay() if om != null and bool(om.is_overlay_active()) else null
 		if top == null:
 			return false
-		if here == "X/charge" and "_charge_selected_idx" in top:
-			return int(top.get("_charge_selected_idx")) == idx
 		if "_arc_selected_idx" in top and "_arc_inspect_open" in top:
 			return int(top.get("_arc_selected_idx")) == idx and bool(top.get("_arc_inspect_open"))
 	return false
@@ -126,7 +131,7 @@ static func _close_first() -> Array:
 	return SurfaceGraph.path(SurfaceGraph.FIELD)
 
 
-## Keys from the surface open now to `node` ("X/arc", "C/market", …).
+## Keys from the surface open now to `node` ("X/arc", "C/deals", …).
 static func _go(node: String) -> Array:
 	return SurfaceGraph.path(node)
 
@@ -523,7 +528,7 @@ static func _tutorial_step() -> Dictionary:
 	if q.is_empty():
 		return {}
 	# A signed lesson runs the whole handshake: Accept on the Arc, do the work,
-	# Claim on Charge — the same door every story beat uses.
+	# Claim on the Arc page — the same door every story beat uses.
 	if bool(q.get("signed", false)):
 		if str(q.get("status", "")) == Quest.STATUS_STORY:
 			return _door_accept(q)
@@ -675,13 +680,13 @@ static func _door_accept(q: Dictionary) -> Dictionary:
 	return _chord(_go("X/arc") + row + [["Accept", _verb("accept")]], q, "accept")
 
 
-## Claimed where it is held: a signed story beat on X's Charge tab, a
-## contract (Act 0's lesson included) on C's Commitments.
+## Claimed where it is held: a signed story beat on X's Arc tab, a
+## contract (Act 0's lesson included) on C's Deals page.
 static func _door_claim(q: Dictionary) -> Dictionary:
 	var qm = UIP._quest_manager()
 	var signed: bool = qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q))
-	var node := "X/charge" if signed else "C/commitments"
-	var idx := _charge_index(q) if signed else _commitment_index(q)
+	var node := "X/arc" if signed else "C/deals"
+	var idx := _arc_row_index(q) if signed else _commitment_index(q)
 	var row: Array = []
 	if idx >= 0:
 		row = _page_to(idx) + _row(_title(q), idx)
@@ -689,24 +694,20 @@ static func _door_claim(q: Dictionary) -> Dictionary:
 	return _chord(_go(node) + view + row + [["Claim", _verb("claim")]], q, "claim")
 
 
-## The Commitments tab can be left on its History view; its rows then are the
-## past, and Deliver/Claim do nothing. One press of [1] returns to Active.
+## The Deals page can be left on its History view; its rows then are the
+## past, and Deliver/Claim do nothing. One press of [4] returns to the open deals.
 static func _active_view_first() -> Array:
 	var board = UIP._quest_board()
-	if board != null and SurfaceGraph.on("C/commitments") and str(board.get("_commitments_view")) == "history":
-		return [["Active", "1"]]
+	if board != null and SurfaceGraph.on("C/deals") and str(board.get("_deals_view")) == "history":
+		return [["open deals", "4"]]
 	return []
 
 
 static func _commitment_index(q: Dictionary) -> int:
-	var qm = UIP._quest_manager()
-	if qm == null or not qm.has_method("commitment_quests"):
+	var board = UIP._quest_board()
+	if board == null or not board.has_method("deal_row_of_held"):
 		return -1
-	var rows: Array = qm.commitment_quests()
-	for i in range(rows.size()):
-		if rows[i] is Dictionary and int(rows[i].get("id", -1)) == int(q.get("id", -2)):
-			return i
-	return -1
+	return int(board.deal_row_of_held(int(q.get("id", -2))))
 
 
 static func _board_row_chord(surface: String, idx: int, label: String, verb_label: String,
@@ -718,24 +719,9 @@ static func _board_row_chord(surface: String, idx: int, label: String, verb_labe
 	return _chord(parts, q, why)
 
 
-static func _charge_index(q: Dictionary) -> int:
-	var qm = UIP._quest_manager()
-	if qm == null or not qm.has_method("charge_quests"):
-		return -1
-	var rows: Array = qm.charge_quests()
-	for i in range(rows.size()):
-		if rows[i] is Dictionary and int(rows[i].get("id", -1)) == int(q.get("id", -2)):
-			return i
-	return -1
-
-
+## The row of `q` on the Arc page (offered or held), absolute; -1 when it is not on it.
 static func _arc_row_index(q: Dictionary) -> int:
-	var rows: Array = IntroVoice.doors_ahead(BERRY_ROWS)
-	for i in range(rows.size()):
-		var data = rows[i].get("data", {})
-		if data is Dictionary and int(data.get("id", -1)) == int(q.get("id", -2)):
-			return i
-	return -1
+	return ArcPage.row_of(UIP._quest_manager(), q)
 
 
 static func _title(q: Dictionary) -> String:
@@ -1018,9 +1004,9 @@ static func _deliver_to(faction: String, q: Dictionary, home_override: String = 
 	if not t.is_empty():
 		return t
 	var board = UIP._quest_board()
-	if board == null or not SurfaceGraph.on("C/market"):
-		return _open_surface("market", q)
-	var rows: Array = board._market_rows()
+	if board == null or not SurfaceGraph.on("C/deals"):
+		return _open_surface("deals", q)
+	var rows: Array = board._deal_rows()
 	var best := -1
 	var best_short := 1 << 30
 	for i in range(rows.size()):
@@ -1043,8 +1029,8 @@ static func _deliver_to(faction: String, q: Dictionary, home_override: String = 
 	if best >= 0 and (best_short <= int(_km().get("reach", 12)) or stretch):
 		_refreshes[faction] = 0
 		var d: Dictionary = rows[best].get("data", {})
-		return _chord(_page_to(best) + _row("%s %s×%d" % [faction, str(d.get("resource", "")),
-				int(d.get("quantity", 0))], best) + [["Accept", _verb("accept")]],
+		return _chord(_page_to(best) + _row("%s %s" % [faction, GlyphLanguage.count(str(d.get("resource", "")),
+				int(d.get("quantity", 0)))], best) + [["Accept", _verb("accept")]],
 				q, "take contract")
 	# Count each deal once: the ring's offer ids change when Refresh lands.
 	var sig := ""
@@ -1071,13 +1057,17 @@ static func _page_to(idx: int) -> Array:
 	var here := SurfaceGraph.current()
 	if here.begins_with("C/"):
 		var board = UIP._quest_board()
-		cur = int(board.get("_item_page")) if board != null else 0
+		cur = int(board.deal_page()) if board != null and board.has_method("deal_page") else 0
 	elif here.begins_with("X/"):
 		var om = UIP._overlay_manager()
 		var top = om.get_active_overlay() if om != null and bool(om.is_overlay_active()) else null
 		if top != null and top.has_method("current_page"):
 			cur = int(top.current_page())
 	var want := idx / BERRY_ROWS
+	if here.begins_with("C/"):
+		var cb = UIP._quest_board()
+		if cb != null and cb.has_method("deal_page_of"):
+			want = int(cb.deal_page_of(idx))
 	for _p in range(absi(want - cur)):
 		if want > cur:
 			out.append(["next page", str(_km().get("page_next", "D"))])
@@ -1096,8 +1086,8 @@ static func _open_surface(surface: String, q: Dictionary) -> Dictionary:
 static func _market_held_chord(c: Dictionary, _home: String, verb: Array, q: Dictionary,
 		why: String, tail: Array = []) -> Dictionary:
 	var board = UIP._quest_board()
-	if board == null or not SurfaceGraph.on("C/commitments"):
-		return _chord(_go("C/commitments"), q, why)
+	if board == null or not SurfaceGraph.on("C/deals"):
+		return _chord(_go("C/deals"), q, why)
 	var i := _commitment_index(c)
 	if i < 0:
 		return {}
@@ -1107,8 +1097,8 @@ static func _market_held_chord(c: Dictionary, _home: String, verb: Array, q: Dic
 	if not tail.is_empty() and "_abandon_arm_qid" in board \
 			and int(board._abandon_arm_qid) >= 0 and int(board._abandon_arm_qid) == int(c.get("id", -2)):
 		return _chord([tail], q, why)
-	var parts: Array = _active_view_first() + _page_to(i) + _row("%s %s×%d" % [str(c.get("faction", "")), str(c.get("resource", "")),
-			int(c.get("quantity", 0))], i) + [verb]
+	var parts: Array = _active_view_first() + _page_to(i) + _row("%s %s" % [str(c.get("faction", "")), GlyphLanguage.count(str(c.get("resource", "")),
+			int(c.get("quantity", 0)))], i) + [verb]
 	if not tail.is_empty():
 		parts.append(tail)
 	return _chord(parts, q, why)
@@ -1362,9 +1352,7 @@ static func _supply_via(tr: Dictionary, res: String, q: Dictionary, depth: int) 
 				continue
 			if str(c.get("supply_emoji", "")) != res or str(c.get("biome", home)) != home:
 				continue
-			var cgive: Dictionary = c.get("give", {}) if c.get("give", {}) is Dictionary else {}
-			if cgive.is_empty() and str(c.get("resource", "")) != "":
-				cgive = {str(c.get("resource", "")): int(c.get("quantity", 0))}
+			var cgive: Dictionary = Deal.ask_of(c)
 			for g in cgive:
 				if UIP._wallet(str(g)) < float(cgive[g]) and depth < 2:
 					return _gather(str(g), int(cgive[g]), q, depth + 1)
@@ -1375,18 +1363,16 @@ static func _supply_via(tr: Dictionary, res: String, q: Dictionary, depth: int) 
 	var board = UIP._quest_board()
 	if board == null:
 		return {}
-	if not SurfaceGraph.on("C/market"):
-		return _open_surface("market", q)
-	var rows: Array = board._market_rows()
+	if not SurfaceGraph.on("C/deals"):
+		return _open_surface("deals", q)
+	var rows: Array = board._deal_rows()
 	for i in range(rows.size()):
 		var d = rows[i].get("data", {})
 		if not (d is Dictionary) or not bool(d.get("supply_trade", false)):
 			continue
 		if str(d.get("supply_emoji", "")) != res or str(d.get("biome", home)) != home:
 			continue
-		var give: Dictionary = d.get("give", {}) if d.get("give", {}) is Dictionary else {}
-		if give.is_empty() and str(d.get("resource", "")) != "":
-			give = {str(d.get("resource", "")): int(d.get("quantity", 0))}  # as QuestManager settles it
+		var give: Dictionary = Deal.ask_of(d)   # as QuestManager settles it: the ask, piece by piece
 		for g in give:
 			if UIP._wallet(str(g)) < float(give[g]) and depth < 2:
 				return _gather(str(g), int(give[g]), q, depth + 1)
@@ -1707,18 +1693,18 @@ static func known_word_col(farm, rm, cols: int) -> Dictionary:
 
 
 ## A lesson that is a delivery (resource × quantity): gather it, then claim.
-## Right after the first Accept the lesson sits on Charge, and nothing has
-## yet sent the player there. Guidance, not a gate: once Charge has been opened
+## Right after the first Accept the lesson sits on the Arc page, and nothing has
+## yet sent the player there. Guidance, not a gate: once the Arc has been opened
 ## (or the lesson is claimable, which skips this step) the walk moves on.
 static func _attend_charge(q: Dictionary) -> Dictionary:
 	var qm = UIP._quest_manager()
 	if qm == null or not qm.has_method("charge_attended") or bool(qm.charge_attended(UIP._active_farm())):
 		return {}
-	var keys: Array = _go("X/charge")
+	var keys: Array = _go("X/arc")
 	if keys.is_empty():
 		return {}
 	var c := _chord(keys, q, "attend charge")
-	c["text"] = "%s ❔ attend to your Charge" % c["text"]
+	c["text"] = "%s ❔ look at what you hold" % c["text"]
 	return c
 
 
