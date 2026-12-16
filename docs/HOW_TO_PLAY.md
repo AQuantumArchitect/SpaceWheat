@@ -118,7 +118,7 @@ the Icon-hat **R** chip, *Incorporate*, to consume the berry and add its word
 to your vocabulary.
 
 Your payout vocabulary includes your home biome's words and the words you've
-incorporated. Strike a glowing plot with a known word for **×6**. A faintly
+incorporated. Strike a glowing plot with a known word for **×4**. A faintly
 highlighted plot that only shares an emoji pays **×2**. The Arc tab
 (**X → I**) shows which biomes and berry counts the story asks for.
 
