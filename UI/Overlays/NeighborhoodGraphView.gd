@@ -182,7 +182,7 @@ func _make_pole_row(emoji: String) -> Dictionary:
 func _port_tooltip(ports: Array) -> String:
 	var lines: Array = []
 	for p in ports:
-		lines.append("%s → %s" % [str(p["emoji"]), ", ".join(p["neighbor_factions"])])
+		lines.append("%s → %s" % [str(p["emoji"]), ", ".join(p["neighbor_factions"].map(func(n): return FactionRegistry.display_name(str(n))))])
 	return "\n".join(lines)
 
 

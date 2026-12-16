@@ -25,6 +25,12 @@ var domain: String = ""
 var ring: String = "center"  # "center", "second", "third", "outer"
 var motto: String = ""
 
+## The private ordered pair that names this faction (pole_0 north, pole_1 south), one of
+## its own icons that no other faction lists. Empty when the faction has none.
+## Display only: every key, save and lookup still uses `name`.
+var name_icon_north: String = ""
+var name_icon_south: String = ""
+
 ## The atoms (emojis) this faction physically touches (3-7 ideal, no duplicates).
 ## Vocabulary note: this is a *cloud* (set of atoms), NOT a "signature" (set of icons).
 var cloud: Array = []
@@ -195,6 +201,10 @@ func load_from_dict(data: Dictionary) -> void:
 	domain = _coerce_string(data.get("domain", ""))
 	ring = _coerce_string(data.get("ring", "center"), "center")
 	motto = _coerce_string(data.get("motto", ""))
+	var name_icon = data.get("name_icon", {})
+	if name_icon is Dictionary:
+		name_icon_north = _coerce_string(name_icon.get("pole_0", ""))
+		name_icon_south = _coerce_string(name_icon.get("pole_1", ""))
 	# Normalize variation selectors so "⚙️" and "⚙" resolve to the same key.
 	cloud = EmojiUtil.normalize_array(_coerce_string_array(data.get("cloud", [])))
 	tags = _coerce_string_array(data.get("tags", []))

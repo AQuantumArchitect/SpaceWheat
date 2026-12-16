@@ -1,0 +1,62 @@
+"""A faction is named by one private icon pair (docs/GLYPH_LANGUAGE.md, the quoted faction name).
+
+Core/Factions/data/factions.json gives every real faction one `name_icon`: an ordered
+pair ({pole_0, pole_1}) taken from the faction's own icon list that no other real
+faction lists. `orphaned_icons` is a catalogue entry, not a faction: it lists icons
+nobody owns, is not counted as a lister, and has no name_icon.
+"""
+import json
+from collections import Counter
+
+from conftest import ROOT
+
+CATALOGUE = "orphaned_icons"
+
+
+def _factions():
+    data = json.loads((ROOT / "Core/Factions/data/factions.json").read_text(encoding="utf-8"))
+    return [f for f in data if f["name"] != CATALOGUE], data
+
+
+def _pair(icon):
+    return (icon["pole_0"], icon["pole_1"])
+
+
+def test_every_real_faction_has_exactly_one_name_icon_from_its_own_icons():
+    real, _ = _factions()
+    assert len(real) > 0
+    for f in real:
+        ni = f.get("name_icon")
+        assert isinstance(ni, dict) and set(ni) == {"pole_0", "pole_1"}, f["name"]
+        assert all(isinstance(ni[k], str) and ni[k] for k in ni), f["name"]
+        assert (ni["pole_0"], ni["pole_1"]) in {_pair(i) for i in f["icons"]}, \
+            f"{f['name']}: name_icon is not one of its own icons"
+
+
+def test_no_two_factions_share_a_name_icon_and_no_other_faction_lists_it():
+    real, _ = _factions()
+    named = Counter(_pair(f["name_icon"]) for f in real)
+    assert [p for p, n in named.items() if n > 1] == []
+    listers = Counter()
+    for f in real:
+        for p in {_pair(i) for i in f["icons"]}:
+            listers[p] += 1
+    for f in real:
+        assert listers[_pair(f["name_icon"])] == 1, f"{f['name']}: its name_icon is listed by another faction"
+
+
+def test_the_name_icon_is_the_first_private_pair_in_the_icon_list():
+    real, _ = _factions()
+    listers = Counter()
+    for f in real:
+        for p in {_pair(i) for i in f["icons"]}:
+            listers[p] += 1
+    for f in real:
+        first = next(_pair(i) for i in f["icons"] if listers[_pair(i)] == 1)
+        assert _pair(f["name_icon"]) == first, f["name"]
+
+
+def test_the_catalogue_entry_is_not_a_faction_and_has_no_name_icon():
+    _, data = _factions()
+    cat = [f for f in data if f["name"] == CATALOGUE]
+    assert len(cat) == 1 and "name_icon" not in cat[0]
