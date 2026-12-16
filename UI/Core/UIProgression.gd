@@ -383,8 +383,18 @@ static func objective_more_hint() -> String:
 	if not best.is_empty() and qm != null and qm.has_method("is_charge_hold") \
 			and bool(qm.is_charge_hold(best)) and str(best.get("status", "")) != "ready" \
 			and qm.has_method("charge_attended") and bool(qm.charge_attended(_active_farm())):
-		return "[%s] then [E] for more" % SurfaceRooms.KEY_OFFERS
-	return "[E] more about this"
+		return "[%s] then %s for more" % [SurfaceRooms.KEY_OFFERS, _pause_key_words()]
+	return "%s more about this" % _pause_key_words()
+
+
+## The banner's detail rides the Pause verb, so the line names the hat and key the
+## table puts it on: "[E]" when that hat is worn, "[8] Ace, [E]" when it is not.
+static func _pause_key_words() -> String:
+	var key := _verb_key_of("pause")
+	if _wearing_carrier("pause"):
+		return "[%s]" % key
+	return "[%s] %s, [%s]" % [_hat_key_carrying("pause"),
+			ToolConfig.get_frame_name_label(ToolConfig.hat_for_action("pause")), key]
 
 
 ## The single ranked winning quest/offer — shared by objective_text() (the
@@ -791,13 +801,15 @@ static func objective_target() -> Dictionary:
 			var cull := _named_cull_target()
 			if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_CAPTAIN:
 				return {"key": cap, "hat": cap, "biome": cull}
+			if _mode_prompt("remove_biome") != "":
+				return {"key": _mode_key("remove_biome"), "hat": cap, "biome": cull}
 			if cull != "":
 				var abm := _active_biome_manager()
 				if abm != null and str(abm.get_active_biome()) != cull:
 					var slot := int(abm.get_slot_for_biome(cull))
 					var rail := str(abm.get_slot_key(slot)).to_upper() if slot >= 0 else ""
 					return {"key": rail, "hat": cap, "biome": cull}
-				return {"key": "Q", "hat": cap, "biome": cull}
+				return {"key": _verb_key_of("remove_biome"), "hat": cap, "biome": cull}
 		# lantern_door: chart paid + open slots still named no coast.
 		# Chart names the door's biome first (what R will load).
 		var coast := _chart_target_biome()
@@ -805,7 +817,9 @@ static func objective_target() -> Dictionary:
 			coast = _named_discover_target()
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_CAPTAIN:
 			return {"key": cap, "hat": cap, "biome": coast}
-		return {"key": "R", "hat": cap, "biome": coast}
+		if _mode_prompt("discover_biome") != "":
+			return {"key": _mode_key("discover_biome"), "hat": cap, "biome": coast}
+		return {"key": _verb_key_of("discover_biome"), "hat": cap, "biome": coast}
 	if _is_teaching_ask(best):
 		return _teaching_target()
 	if _is_braid_ask(best):
@@ -896,14 +910,20 @@ static func objective_target() -> Dictionary:
 
 
 ## Is the worn hat the one that carries verb `action`?
+## and is it in the mode that offers it (a hat's modes keep their place across switches).
 static func _wearing_carrier(action: String) -> bool:
-	return str(ToolConfig.get_current_frame()) == ToolConfig.hat_for_action(action)
+	var slot := ToolConfig.verb_slot(action)
+	var hat := str(slot.get("hat", ""))
+	return hat != "" and str(ToolConfig.get_current_frame()) == hat \
+			and ToolConfig.get_frame_mode_name(hat) == str(slot.get("mode", ""))
 
 
 ## "▸ [8] Ace — <tail>": the walk that puts on the hat carrying `action`.
 static func _wear_prompt(action: String, tail: String, joiner: String = " — ") -> String:
 	var hat := ToolConfig.hat_for_action(action)
-	return "▸ [%s] %s%s%s" % [_hat_key_for_frame(hat), ToolConfig.get_frame_name_label(hat), joiner, tail]
+	var mode := _mode_prompt(action)
+	var wear := "[%s] %s%s" % [_hat_key_for_frame(hat), ToolConfig.get_frame_name_label(hat), (", " + mode) if mode != "" else ""]
+	return "▸ %s%s%s" % [wear, joiner, tail]
 
 
 ## "[2] Shape" when the hat that carries `action` has several modes and is not in
@@ -917,6 +937,13 @@ static func _mode_prompt(action: String) -> String:
 	if want < 0 or modes.size() < 2 or ToolConfig.get_frame_mode_index(hat) == want:
 		return ""
 	return "[%d] %s" % [want + 1, str(def.get("mode_labels", [])[want])]
+
+
+## The mode key ("1".."9") that brings up the mode offering `action` on its hat.
+static func _mode_key(action: String) -> String:
+	var slot := ToolConfig.verb_slot(action)
+	var hat := str(slot.get("hat", ""))
+	return str(ToolConfig.get_frame(hat).get("modes", []).find(str(slot.get("mode", ""))) + 1)
 
 
 ## The top-row key of the hat that carries verb `action` ("" if none does).
@@ -2216,7 +2243,7 @@ static func _sprout_gather_line() -> String:
 	var step_verb := "attend"
 	if want != "" and focused == want_col and _plot_bound(focused):
 		step_verb = "pop" if _plot_measured(focused) else "measure"
-	if wearing != ToolConfig.hat_for_action(step_verb) and not (wearing == ToolConfig.FRAME_DRUID and step_verb == "measure"):
+	if not _wearing_carrier(step_verb) and not (wearing == ToolConfig.FRAME_DRUID and step_verb == "measure"):
 		return _wear_prompt(step_verb, need, " for ")
 	# Wave 23 literalist: banner [F] Attend vs [F] Fast-Fwd on a
 	# marked plot. Only name Attend when F actually Attends.

@@ -6,6 +6,7 @@ and must equal it, for the two hats this stage moves verbs between. The Captain 
 the first-frame and default hat; a second press of the worn hat's key returns to
 it; no verb sits on two hats.
 """
+import json
 import os
 import sys
 from pathlib import Path
@@ -84,3 +85,24 @@ def test_the_game_table_is_the_ruled_table(rig_boot):
     assert hats.worn() == "captain"
     hats.press(hats.hat_key("captain"), settle=6, kind="nav")
     assert hats.worn() == "captain"
+
+    # 4. campaign.json's hat_gates block names the hat that carries each gate's verb.
+    #    A gate whose id is a verb id in the table must sit on the hat that carries it;
+    #    a gate built through Build Gate (bell, cnot, swap) must name a hat that
+    #    carries build_gate; every named hat must exist in the table.
+    gates = json.loads((ROOT / "Core" / "Campaign" / "campaign.json").read_text(encoding="utf-8"))["hat_gates"]
+    carried = {}
+    for hat, h in table.items():
+        for m in h["modes"]:
+            for v in m["verbs"]:
+                for verb in (v["verb"], v["shift_verb"], v["ctrl_shift_verb"]):
+                    if verb:
+                        carried.setdefault(verb, set()).add(hat)
+    for gate, hat in gates["gate_hat"].items():
+        assert hat in table, (gate, hat)
+        if gate in carried:
+            assert carried[gate] == {hat}, "gate %s: campaign.json says %s, the table says %s" % (gate, hat, carried[gate])
+        elif gate in ("bell", "cnot", "swap"):
+            assert hat in carried["build_gate"], (gate, hat)
+    for hat in gates["start"] + list(gates["predicate_hat"].values()):
+        assert hat in table, hat

@@ -300,7 +300,7 @@
   }
  },
  "hat_gates": {
-  "_doc": "What the validator assumes about hats. `start`: hats a player wears before any beat opens a hat. `gate_hat`: the hat whose verb performs each gate a gate objective names. `predicate_hat`: the hat a predicate type needs. Hat ids are ToolConfig frame ids; tests/test_verb_unlocks.py checks them against the verb table.",
+  "_doc": "What the validator assumes about hats. `start`: hats a player wears before any beat opens a hat. `gate_hat`: the hat whose verb performs each gate a gate objective names. `predicate_hat`: the hat a predicate type needs. Hat ids are ToolConfig frame ids; tests/test_hat_table_ruled.py checks the gate hats against the game's verb table.",
   "start": [
    "captain",
    "ace",

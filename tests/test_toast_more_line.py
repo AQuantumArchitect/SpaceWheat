@@ -20,7 +20,7 @@ def _func(src: str, name: str) -> str:
 
 
 def test_line_text_and_gating():
-    assert 'HINT_TEXT := "[E] more about this"' in BANNER
+    assert "HINT_TEXT" not in BANNER  # the line is spelled from the table, not a constant
     assert "_more_label.visible = has_more() and not _expanded" in BANNER
     assert "UIProgression.objective_more()" in BANNER
     assert "static func objective_more()" in PROG
@@ -50,8 +50,12 @@ def test_more_path_never_accepts():
 
 def test_held_lesson_line_reads_y_then_e_after_arc_attended():
     hint = _func(PROG, "objective_more_hint")
-    assert '"[%s] then [E] for more" % SurfaceRooms.KEY_OFFERS' in hint
-    assert '"[E] more about this"' in hint
+    assert '"[%s] then %s for more" % [SurfaceRooms.KEY_OFFERS, _pause_key_words()]' in hint
+    assert '"%s more about this" % _pause_key_words()' in hint
+    # the detail rides the verb `pause`: the line names the hat that carries it
+    words = _func(PROG, "_pause_key_words")
+    assert '_verb_key_of("pause")' in words and '_wearing_carrier("pause")' in words
+    assert '_hat_key_carrying("pause")' in words
     assert "charge_attended" in hint and "is_charge_hold" in hint
     assert '!= "ready"' in hint  # a claimable lesson keeps the plain line
     assert "objective_more_hint()" in BANNER and "_more_label.text = hint" in BANNER
@@ -67,3 +71,14 @@ def test_claim_on_charge_always_shows_the_line():
 def test_hint_never_accepts():
     for fn in (_func(PROG, "objective_more_hint"), _func(PROG, "_is_charge_ready")):
         assert not re.search(r"accept|submit", fn, re.I), fn
+
+
+def test_banner_and_spotlight_read_the_hat_and_mode_from_the_table():
+    # A verb is "worn" only on its hat AND in its mode; the spotlight's Cull and Chart
+    # keys come from the table, and a hat left in the wrong mode is sent to the mode key.
+    carrier = _func(PROG, "_wearing_carrier")
+    assert "get_frame_mode_name" in carrier and "verb_slot" in carrier
+    target = _func(PROG, "objective_target")
+    assert '_mode_prompt("remove_biome")' in target and '_mode_prompt("discover_biome")' in target
+    assert '_verb_key_of("remove_biome")' in target and '_verb_key_of("discover_biome")' in target
+    assert '"key": "Q", "hat": cap' not in target and '"key": "R", "hat": cap' not in target

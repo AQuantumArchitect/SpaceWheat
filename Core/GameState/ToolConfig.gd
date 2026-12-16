@@ -146,7 +146,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 				"R": {"action": "bridge_anchor", "shift_action": "bridge_anchor", "label": "Span", "emoji": "⚓",
 					  "icon": "res://Assets/UI/Biome/BiomeAssign.svg",
 					  "hint": "Anchor a span on the focused qubit. Anchor a second shore in another biome to raise the bridge."},
-				"F": {"action": "bridge_braid", "label": "Braid", "emoji": "🪢", "icon": "",
+				"F": {"action": "bridge_braid", "shift_action": "bridge_braid", "label": "Braid", "emoji": "🪢", "icon": "",
 					  "hint": "Braid the end-modes at this shore — S here, √X on the far shore. The braid alphabet is Clifford only."}
 			}
 		}
@@ -178,7 +178,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "hint": "Empty plot: inject icon. Tracked + ripe: incorporate icon into your signature.",
 					  "submenu": "icon_injection",
 					  "chip_resolver": "icon.r_state"},
-				"F": {"action": "toggle_berry_track", "label": "Track", "emoji": "⌖", "icon": "",
+				"F": {"action": "toggle_berry_track", "shift_action": "toggle_berry_track", "label": "Track", "emoji": "⌖", "icon": "",
 					  "hint": "Toggle Berry-phase tracking on the focused icon. Press again to stop. Also fires Play.",
 					  "chip_resolver": "icon.f_track"}
 			},
@@ -240,7 +240,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 				"R": {"action": "pump", "shift_action": "pump", "label": "Import", "emoji": "📥",
 					  "icon": "res://Assets/UI/Tools/Lindblad/Drive.svg",
 					  "hint": "Thermal import — couple to a hotter reservoir: population flows in at detailed balance (costs 📜 + north-pole stake). The gentle way in: arrives warm, never pinned."},
-				"F": {"action": "settle", "label": "Settle", "emoji": "✔",
+				"F": {"action": "settle", "shift_action": "settle", "label": "Settle", "emoji": "✔",
 					  "icon": "", "hint": "Close the channel on the selected plot(s) — free, standing unchanged. The ledger keeps what already moved."}
 			},
 			"dephase": {
@@ -253,7 +253,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 				"R": {"action": "", "label": "—", "emoji": "🚫", "icon": "",
 					  "hint": "No contract can sell you back your phase — decoherence is irreversible. Coherence returns only through your own gates (Druid, 0).",
 					  "disabled": true},
-				"F": {"action": "settle", "label": "Settle", "emoji": "✔",
+				"F": {"action": "settle", "shift_action": "settle", "label": "Settle", "emoji": "✔",
 					  "icon": "", "hint": "Close the channel on the selected plot(s) — free, standing unchanged. The ledger keeps what already moved."}
 			},
 			"damp": {
@@ -266,7 +266,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 				"R": {"action": "pump", "shift_action": "pump", "label": "Import", "emoji": "📥",
 					  "icon": "res://Assets/UI/Tools/Lindblad/Drive.svg",
 					  "hint": "Damping import — one-way pump toward north (costs 📜 + north-pole stake). Pins the pole hard: purity rises, the heat dies."},
-				"F": {"action": "settle", "label": "Settle", "emoji": "✔",
+				"F": {"action": "settle", "shift_action": "settle", "label": "Settle", "emoji": "✔",
 					  "icon": "", "hint": "Close the channel on the selected plot(s) — free, standing unchanged. The ledger keeps what already moved."}
 			}
 		}
@@ -392,7 +392,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "hint": "Read the loop card — independent cycles (β₁ = E − V + C), each closed fence-product W(C), and this plot's fences"},
 				"R": {"action": "gauge_flip", "shift_action": "gauge_flip", "label": "Turn", "emoji": "🧭", "icon": "",
 					  "hint": "Turn this plot's sign convention around (χ = π). Every fence touching it flips; every closed loop survives. Free — bookkeeping isn't physics."},
-				"F": {"action": "gauge_scramble", "label": "Shake", "emoji": "🎲", "icon": "",
+				"F": {"action": "gauge_scramble", "shift_action": "gauge_scramble", "label": "Shake", "emoji": "🎲", "icon": "",
 					  "hint": "Scramble every plot's convention at random — the red-team move. Any number that survives has earned the word invariant."}
 			}
 		}
