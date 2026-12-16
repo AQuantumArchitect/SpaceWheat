@@ -2,6 +2,9 @@
 
 [ext_resource type="Script" path="res://Core/GameState/GameState.gd" id="1_v30n1"]
 
+; CONSTRUCTED by tests/fixtures/make_v11_save_fixtures.py: a hand-edited copy of
+; v11_struck_dark.tres. No build wrote this file. Plot G's ghost, bank and lit flag
+; are replaced by the legacy measured_* snapshot.
 [resource]
 script = ExtResource("1_v30n1")
 scenario_id = "demos_normal"

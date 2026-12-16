@@ -1,3 +1,11 @@
+import sys
+
+from conftest import ROOT
+
+sys.path.insert(0, str(ROOT / "🍄" / "🧪"))
+
+from hat_keys import Hats  # noqa: E402
+
 PLOT = ["G", "H", "J", "K", "L", "SEMICOLON"]
 
 
@@ -28,22 +36,24 @@ def test_learned_icon_survives_path_save_load_roundtrip(rig_boot) -> None:
         row = step("known_icons")
         return row.get("icons", []) if row.get("ok", False) else []
 
+    hats = Hats(step)
+
     sig_before = len(known())
     bn = "StarterForest"
     qs = step("berry_state", biome=bn).get("qubits", []) or []
     plots = PLOT[: len(qs)] if qs else PLOT
     # Incorporate: Druid-excite each plot, Icon-track, evolve to ripe, Icon-R.
-    press("0", 2)
+    hats.wear("druid", settle=2)
     for pk in plots:
-        press(pk, 3); press("E", 3)
-    press("5", 2)
+        press(pk, 3); hats.verb("druid", "hadamard", settle=3, wear=False)
+    hats.wear("icon", settle=2)
     trk = [bool(q.get("tracked")) for q in (step("berry_state", biome=bn).get("qubits", []) or [])]
     for i, pk in enumerate(plots):
         if i >= len(trk) or not trk[i]:
-            press(pk, 3); press("F", 3)
+            press(pk, 3); hats.verb("icon", "toggle_berry_track", settle=3, wear=False)
     step("time_skip", phrames=900)
     for pk in plots:
-        press(pk, 3); press("R", 4)
+        press(pk, 3); hats.verb("icon", "inject_icon", settle=4, wear=False)
 
     icons = known()
     assert len(icons) > sig_before, f"incorporation did not grow signature: {icons}"

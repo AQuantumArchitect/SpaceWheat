@@ -77,6 +77,14 @@ def make_legacy_copy() -> None:
     end = first.index("}],\n", start) + len("}],\n")
     first = first[:start] + first[end:]
     assert '"lit"' not in first and '"strikes"' not in first and '"measured_outcome"' in first
+    note = (
+        "; CONSTRUCTED by tests/fixtures/make_v11_save_fixtures.py: a hand-edited copy of\n"
+        "; v11_struck_dark.tres. No build wrote this file. Plot G's ghost, bank and lit flag\n"
+        "; are replaced by the legacy measured_* snapshot.\n"
+    )
+    marker = "[resource]\n"
+    assert marker in head
+    head = head.replace(marker, note + marker, 1)
     LEGACY.write_text(head + sep + first + sep2 + tail, encoding="utf-8", newline="\n")
 
 
