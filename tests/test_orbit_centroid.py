@@ -13,12 +13,16 @@ def _src() -> str:
     return FIELD.read_text(encoding="utf-8")
 
 
-def test_single_node_moves_pivot_not_local_layout():
+def test_the_pivot_is_the_pinned_centre_of_mass_of_the_graph():
+    """The force graph pins its centre of mass on the origin (FieldForceLayout.step), so the
+    pivot never needs an offset: a lone register sits on the pivot and orbits in place."""
     s = _src()
     assert "func _set_orbit_anchor(" in s
     rebuild = s.split("func _rebuild(")[1].split("\nfunc ")[0]
-    assert "_set_orbit_anchor(centroid if count == 1 else Vector3.ZERO)" in rebuild
-    assert "raw[i] - centroid" in rebuild
+    assert "_set_orbit_anchor(Vector3.ZERO)" in rebuild
+    assert "_layout_pos" not in s and "SHELL" not in s, "the fixed shell is retired"
+    layout = (ROOT / "Core/Visualization/FieldForceLayout.gd").read_text(encoding="utf-8")
+    assert "Centre of mass pinned" in layout
 
 
 def test_framing_measures_camera_to_pivot():

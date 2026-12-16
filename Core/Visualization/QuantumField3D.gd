@@ -77,18 +77,21 @@ const CAGE_MIN_BAR := 0.012         # a projected radius below this draws no bar
 const DOT_PRIORITY := 20            # render_priority: the state dot draws after its bubble's pole emoji (#302)
 const GlyphReading = preload("res://Core/Story/GlyphReading.gd")
 const CAGE_PLANES := ["XY", "YZ", "ZX"]
-const SHELL := 2.35                 # layout shell radius
+const FFL = preload("res://Core/Visualization/FieldForceLayout.gd")
 const MI_STRIDE := 6                # recompute mutual-information correlations every N frames
 const METRO_STRIDE := 90            # H-coupling is static per biome ("H only moves on incorporation")
 const LINDBLAD_STRIDE := 24         # pump/drain flags are gameplay-driven, refresh a bit livelier
 const LINE_TRACK_OFFSET := 0.055    # perpendicular push so MI/H tracks never literally overlap
 const PUMP_COLOR := Color(0.45, 0.85, 0.55)   # energy flowing IN at the north pole
 const DRAIN_COLOR := Color(0.95, 0.40, 0.32)  # population flowing OUT at the south pole
-const FORCE_STRIDE := MI_STRIDE     # how often live MI/H attraction weights are recomputed
-const DRIFT_MAX := R * 1.6          # cap on how far an orb may wander from its Fibonacci anchor —
-                                     # legibility over chaos: the layout must always stay readable
-const DRIFT_SMOOTH := 2.2           # exponential-smoothing rate toward the target (frame-rate independent)
-const REPEL_MARGIN := R * 2.3       # minimum comfortable separation between two live orb positions
+# The force graph (FieldForceLayout.gd): the field steps it on its own sim clock, FFL.STEP_S at a
+# time (never by the frame's dt), and samples the slow inputs (ties, attractor) every
+# SAMPLE_STEPS steps: a half second of sim time at the 30 Hz step.
+const SAMPLE_STEPS := 15
+const MAX_STEPS_PER_FRAME := 24     # a time skip is spent over several frames; the unspent time is carried, never dropped
+const NEWS_MEMORY_S := 0.2          # sim seconds the field takes to catch up with what it last showed (a second of play at 1x)
+const MOVE_EPS := 0.0001           # a step that moves nothing by more than this repositions no node
+const CENTRE_UNKNOWN := 0.5        # no attractor forecast: neither pole is favoured, so half the pull
 # Unattended ground (owner ruling 2026-08-11): a register the player has not attended still
 # draws its BALL — dimmed, desaturated and unlabelled — instead of vanishing. A biome then
 # always holds the same shape and only its LABELLING changes with attendance, which is what
@@ -160,7 +163,7 @@ var _dragging := false
 # the pan offsets and unproject_position-based picking stay exact after a zoom.
 const CAM_BASE_POS := Vector3(0, 1.5, 7.1)
 const CAM_BASE := CAM_BASE_POS   # orbit-centroid code/tests: the unzoomed framing
-var _orbit_anchor := Vector3.ZERO  # pivot/camera offset (lone register's north pole)
+var _orbit_anchor := Vector3.ZERO  # pivot/camera offset (the graph's centre of mass is pinned on the pivot: zero)
 const CAM_LOOK_AT := Vector3(0, -0.45, 0)
 const CAM_DIST_MIN := 0.5
 const CAM_DIST_MAX := 1.5
@@ -178,11 +181,17 @@ var _chain_mode := false          # a left-drag that began on an orb builds a ga
 var _chain: Array = []            # orbs gathered by the current chain-swipe (bell/cluster)
 var _chain_mesh: MeshInstance3D = null  # live gold thread through the chained orbs
 var _pointer_pos := Vector2.ZERO
+var _cost_us := {"frames": 0, "tick": 0, "force": 0, "samples": 0, "sample_us": 0, "tick_max": 0, "force_max": 0}   # rig read: field cost per frame, mean and worst
 var _mi_frame := 0                # MI stride counter (recompute correlations every MI_STRIDE)
 var _mi_segs: Array = []          # cached correlation segments: [posA, posB, color]
 var _mi_dirty := true             # force an MI recompute after a rebuild
-var _force_frame := 0             # force-dynamics stride counter
-var _attract_pairs: Array = []    # cached [bubble_i, bubble_j, weight 0..1] — live MI + static
+var _sim_acc := 0.0               # sim-clock seconds not yet spent on a force step (carried, never dropped)
+var _sim_clock_s := 0.0           # sim seconds the layout has taken in total (rig read)
+var _evo_seen := -1.0             # the biome's sim seconds when last read; -1 = not yet
+var _sim_steps := 0               # force steps taken since the last rebuild
+var _sample_due := true           # re-read ties and the attractor on the next tick
+var _ties_by_reg: Dictionary = {} # reg -> {partner reg: mutual information, bits} (stride cache)
+var _target_by_reg: Dictionary = {} # reg -> {north emoji: p, south emoji: p} of the biome's forecast attractor (stride cache)
                                    # H-coupling combined, drives the gentle drift toward correlated partners
 var _metro_mesh: MeshInstance3D = null  # static H-coupling lines — the permanent transit map
 var _metro_frame := 0
@@ -678,22 +687,6 @@ func _apply_theme(biome_name: String) -> void:
 	_fog = Color.from_hsv(hue, FOG_SAT, FOG_VAL)
 
 
-func _layout_pos(i: int, n: int) -> Vector3:
-	if n <= 0:
-		return Vector3.ZERO
-	if n == 1:
-		# Keep single-plot worlds on the shell at its north pole.
-		var scale1 := SHELL * (0.66 + 0.035)
-		return Vector3(0.0, scale1 * 0.8, 0.0)
-	# Fibonacci sphere shell; scale gently with the plot count.
-	var scale := SHELL * (0.66 + 0.035 * float(min(n, 12)))
-	var y := 1.0 - (float(i) / float(n - 1)) * 2.0
-	var rr := sqrt(max(0.0, 1.0 - y * y))
-	var phi := float(i) * PI * (3.0 - sqrt(5.0))
-	# compress the vertical spread so the top orbs clear the HUD chrome
-	return Vector3(cos(phi) * rr * scale, y * scale * 0.8, sin(phi) * rr * scale)
-
-
 func _rebuild(biome, preserve_positions: bool = false) -> void:
 	var previous := {}
 	if preserve_positions:
@@ -713,34 +706,41 @@ func _rebuild(biome, preserve_positions: bool = false) -> void:
 			positions.append(Vector2i(reg, 0))
 
 	var count := positions.size()
-	var raw: Array[Vector3] = []
-	var centroid := Vector3.ZERO
-	for i in range(count):
-		var p := _layout_pos(i, count)
-		raw.append(p)
-		centroid += p
-	centroid /= float(maxi(count, 1))
-	_set_orbit_anchor(centroid if count == 1 else Vector3.ZERO)
+	# The graph's centre of mass is the pivot (the force step pins it), so the camera never
+	# needs an offset: a lone register sits on the pivot.
+	_set_orbit_anchor(Vector3.ZERO)
 
 	for i in range(count):
 		var grid_pos := positions[i]
-		var pos := raw[i] - centroid
+		# Every plot starts on the shelf at its own slot; a LIT register leaves it for the graph
+		# on the first tick that reads it (_apply_force_layout).
+		var pos := FFL.shelf_position(i, count)
 		var reg := int(PRR.resolve(farm_ref, grid_pos).register_id) if has_assignments else i
 		if reg < 0 or reg >= _register_count:
 			var label := _spawn_slot_label(grid_pos.x, pos)
 			label.modulate.a = 0.68
-			_plots.append({"grid_pos": grid_pos, "mesh": label})
+			_plots.append({"grid_pos": grid_pos, "mesh": label, "slot": i, "shelf_n": count})
 			continue
 		var axis = vc.get_axis(reg)
 		var north_e := str(axis.get("north", "")) if typeof(axis) == TYPE_DICTIONARY else ""
 		var south_e := str(axis.get("south", "")) if typeof(axis) == TYPE_DICTIONARY else ""
 		_spawn(reg, pos, north_e, south_e, grid_pos)
 		var bubble: Dictionary = _bubbles.back()
+		bubble["slot"] = i
+		bubble["shelf_n"] = count
 		var old: Dictionary = previous.get(grid_pos, {})
-		if not old.is_empty() and old.reg == reg and old.anchor.is_equal_approx(pos):
+		if not old.is_empty() and old.reg == reg and bool(old.get("in_graph", false)):
+			# Same register, same plot: it stays where the graph had it.
 			bubble.pos = old.pos
+			bubble["in_graph"] = true
+			for k in ["shown_p0", "size_s", "p_s"]:
+				if old.has(k):
+					bubble[k] = old[k]
 			_reposition_bubble_visuals(bubble)
 		_plots.append(bubble)
+	_sim_acc = 0.0
+	_evo_seen = -1.0
+	_sample_due = true
 
 
 ## Move the orbit pivot (and the camera, rigidly) to `anchor`, an offset from the base
@@ -812,7 +812,7 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 
 	var slot_lbl := _spawn_slot_label(grid_pos.x, pos)
 	var b := {"reg": reg, "mesh": mi, "halo": halo, "known": false, "shared": false, "np": np,
-		"spr": spr, "dot": dot, "cage": cage, "lit": false, "pos": pos, "anchor": pos, "grid_pos": grid_pos,
+		"spr": spr, "dot": dot, "cage": cage, "lit": false, "pos": pos, "in_graph": false, "grid_pos": grid_pos,
 		"trail": [], "north_e": north_emoji, "south_e": south_emoji, "revealed": false,
 		"slot_lbl": slot_lbl}
 	_bubbles.append(b)
@@ -997,7 +997,8 @@ func _clear_bubbles() -> void:
 	_mi_dirty = true
 	_metro_segs.clear()
 	_metro_dirty = true
-	_attract_pairs.clear()
+	_ties_by_reg.clear()
+	_target_by_reg.clear()
 	_clear_lindblad_glyphs()
 
 
@@ -1353,6 +1354,9 @@ func _process(dt: float) -> void:
 		_hold_fired = true
 		_try_pick(_press_pos, MOUSE_BUTTON_RIGHT, false)
 	var used := Time.get_ticks_usec() - t0
+	_cost_us["frames"] += 1
+	_cost_us["tick"] += used
+	_cost_us["tick_max"] = maxi(int(_cost_us["tick_max"]), used)
 	FrameCostLedger.add_us("viz_field3d", used)
 	var vc = get_node_or_null("/root/VerboseConfig")
 	if vc and vc.has_method("hitch"):
@@ -1433,23 +1437,28 @@ func _tick_field(dt: float) -> void:
 			_apply_known_glow(b)
 
 	var t1 := Time.get_ticks_usec()
-	_apply_force_dynamics(vc, dt)
+	# ONE reading per register (docs/GLYPH_LANGUAGE.md), taken before anything is placed: the
+	# layout and every mark below read the same record.
+	for b in _bubbles:
+		_update_attention_visual(b, bname)
+		_read_bubble(b, vc)
+	_apply_force_layout(biome, vc, dt)
 	var t2 := Time.get_ticks_usec()
 	for b in _bubbles:
 		_update_bank_badge(b, bname)
-		_update_attention_visual(b, bname)
-		var snap = vc.get_snapshot(b.reg)
-		if typeof(snap) != TYPE_DICTIONARY or snap.is_empty():
+		var rec: Dictionary = b.get("reading", {})
+		if rec.is_empty():
 			_hide_cage(b)
 			continue
-		# ONE reading per register (docs/GLYPH_LANGUAGE.md): the dot, the ball, the cage and
-		# the dial all take (r, theta, phi, ask) from this record, never from the snapshot
-		# again. theta = polar angle (0 -> |0> north pole, pi -> |1> south), phi = phase,
-		# r = purity (1 = pure state on the surface). Bloch z (population axis) -> world Y
-		# (up), so the poles line up with the |0>/|1> emoji.
-		var rec: Dictionary = GlyphReading.of(snap, [str(b.get("north_e", "")), str(b.get("south_e", ""))])
-		b["reading"] = rec
-		if not bool(rec.get("lit", false)):
+		# The dot, the ball, the cage and the dial all take (r, theta, phi, ask) from the
+		# record, never from the snapshot again. theta = polar angle (0 -> |0> north pole,
+		# pi -> |1> south), phi = phase, r = purity (1 = pure state on the surface). Bloch z
+		# (population axis) -> world Y (up), so the poles line up with the |0>/|1> emoji.
+		# A dark register sits on the shelf and shows no state at all: no dot, no cage.
+		var graphed := bool(b.get("in_graph", false))
+		if is_instance_valid(b.dot):
+			b.dot.visible = graphed and bool(b.get("revealed", false))
+		if not graphed:
 			_hide_cage(b)
 			continue
 		var rb := float(rec.get("r", 1.0))
@@ -1483,6 +1492,8 @@ func _tick_field(dt: float) -> void:
 	if (_lindblad_frame % LINDBLAD_STRIDE) == 0:
 		_rebuild_lindblad_glyphs()
 	var t7 := Time.get_ticks_usec()
+	_cost_us["force"] += t2 - t1
+	_cost_us["force_max"] = maxi(int(_cost_us["force_max"]), t2 - t1)
 	FrameCostLedger.add_us("viz_field3d_force", t2 - t1)
 	FrameCostLedger.add_us("viz_field3d_bubbles", t3 - t2)
 	FrameCostLedger.add_us("viz_field3d_edges", t4 - t3)
@@ -1660,7 +1671,7 @@ func set_multi_live(on: bool) -> void:
 	_queue_reticle_redraw()
 
 
-## Smooth (r, theta, phi) for display only and scale the inner ball to r. Stores
+## Smooth (r, theta, phi) for display only and scale the ball to p * r. Stores
 ## b["bloch_vis"] (smoothed local Bloch vector, unit-ball units) for the dial's bar.
 func _smooth_bloch(b: Dictionary, th: float, ph: float, rb: float, dt: float) -> void:
 	var k := 1.0 - exp(-LIGHT_SMOOTH * dt)
@@ -1671,13 +1682,20 @@ func _smooth_bloch(b: Dictionary, th: float, ph: float, rb: float, dt: float) ->
 		b["th_s"] = lerp_angle(float(b.th_s), th, k)
 		b["ph_s"] = lerp_angle(float(b.ph_s), ph, k)
 	var r_s: float = clampf(float(b.r_s), 0.0, 1.0)
+	# body size <- p * r (the layout reads the same smoothed number: what is drawn is what is packed)
+	var p_now := float((b.get("reading", {}) as Dictionary).get("p", 1.0))
+	if not b.has("p_s") or not _bubble_shown(b):
+		b["p_s"] = p_now
+	else:
+		b["p_s"] = lerpf(float(b.p_s), p_now, k)
+	b["size_s"] = FFL.body_size(clampf(float(b.p_s), 0.0, 1.0), r_s)
 	var s_th := sin(float(b.th_s))
 	var phs: float = float(b.ph_s)
 	b["bloch_vis"] = Vector3(s_th * cos(phs), cos(float(b.th_s)), s_th * sin(phs)) * r_s
 	var mesh = b.get("mesh")
 	if mesh != null and is_instance_valid(mesh):
-		# Fog keeps the full constant ground; |r| is physics the player must explore.
-		mesh.scale = Vector3.ONE * (maxf(r_s, MIN_BALL_SCALE) if _bubble_shown(b) else 1.0)
+		# Fog keeps the full constant ground; p * r is physics the player must explore.
+		mesh.scale = Vector3.ONE * (maxf(float(b.size_s), MIN_BALL_SCALE) if _bubble_shown(b) else 1.0)
 
 
 ## Draw each register's live state vector (centre → the real Bloch point) plus a fading
@@ -1697,8 +1715,8 @@ func _update_vectors() -> void:
 	for b in _bubbles:
 		if not is_instance_valid(b.dot):
 			continue
-		# reveal gate: an unattended register draws no web
-		if not _bubble_shown(b):
+		# reveal gate: an unattended or dark register draws no web
+		if not _in_graph(b):
 			continue
 		# state vector: faint at the centre, bright cyan at the tip
 		vm.surface_set_color(Color(0.55, 0.6, 0.7, 0.35))
@@ -1717,59 +1735,197 @@ func _update_vectors() -> void:
 	vm.surface_end()
 
 
-## Feel the dynamics: each orb drifts a bounded distance off its static Fibonacci anchor
-## toward whichever partners it's live-correlated with (MI) or permanently coupled to
-## (H, icons.json) — the "Position (distance) = Mutual Info" idea QuantumForceGraph's own
-## docstring always aspired to but never implemented. DRIFT_MAX + the anchor-relative target
-## keep this legible (gentle breathing, never a chaotic bounce); REPEL_MARGIN keeps orbs from
-## visually colliding when two both drift toward a shared neighbourhood.
-func _apply_force_dynamics(vc, dt: float) -> void:
-	if _bubbles.size() < 2:
+## The one reading of a register (docs/GLYPH_LANGUAGE.md): the snapshot, the pole pair, and the
+## three fields only the layout uses, all in one GlyphReading record, stored on the bubble.
+##   ties         mutual information with each other register, bits (stride cache)
+##   target       the biome's forecast attractor (stride cache)
+##   news         against what this field last showed of the register: `shown_p0`, which
+##                catches up with the reading over NEWS_MEMORY_S of sim time (first sight shows
+##                the reading as it is, so a register nobody has watched change is settled)
+func _read_bubble(b: Dictionary, vc) -> void:
+	var snap = vc.get_snapshot(b.reg)
+	if typeof(snap) != TYPE_DICTIONARY or snap.is_empty():
+		b["reading"] = {}
 		return
-	_force_frame += 1
-	if _mi_dirty or (_force_frame % FORCE_STRIDE) == 0:
-		_attract_pairs = _recompute_attraction(vc)
+	if not b.has("shown_p0"):
+		var m := float(snap.get("p0", 0.5)) + float(snap.get("p1", 0.5))
+		b["shown_p0"] = clampf(float(snap.get("p0", 0.5)) / m, 0.0, 1.0) if m > 1e-9 else 0.5
+	var rec: Dictionary = GlyphReading.of(snap, [str(b.get("north_e", "")), str(b.get("south_e", ""))], {
+		"last_shown_p0": b["shown_p0"],
+		"ties": _ties_by_reg.get(int(b.reg), {}),
+		"target": _target_by_reg.get(int(b.reg), {}),
+	})
+	b["reading"] = rec
 
-	var targets: Array = []
-	for i in range(_bubbles.size()):
-		var b = _bubbles[i]
-		var pull := Vector3.ZERO
-		for pair in _attract_pairs:
-			if pair[0] == i:
-				pull += (_bubbles[pair[1]].anchor - b.anchor) * pair[2]
-			elif pair[1] == i:
-				pull += (_bubbles[pair[0]].anchor - b.anchor) * pair[2]
-		if pull.length() > DRIFT_MAX:
-			pull = pull.normalized() * DRIFT_MAX
-		targets.append(b.anchor + pull)
 
-	# Mild pairwise repulsion on the TARGET positions (not the live ones) so two orbs both
-	# drifting toward a shared correlated neighbour never overlap.
-	for i in range(_bubbles.size()):
-		for j in range(_bubbles.size()):
-			if i == j:
-				continue
-			var delta: Vector3 = targets[i] - targets[j]
-			var dist := delta.length()
-			if dist < REPEL_MARGIN and dist > 0.001:
-				targets[i] += delta.normalized() * (REPEL_MARGIN - dist) * 0.5
+## Is this register a node of the graph? Lit (attended and not struck dark) and read.
+func _lit_in_reading(b: Dictionary) -> bool:
+	return bool(b.get("lit", false)) and bool((b.get("reading", {}) as Dictionary).get("lit", false))
 
-	# Attraction is one-sided (everything pulls inward toward partners), so the cloud's
-	# centre of mass migrates off the pivot origin — and the pivot spin then swings that
-	# offset around the screen (visible wander). Cancel the mean displacement so the
-	# cloud breathes in place: relative attraction preserved, COM pinned to the origin.
-	var com_drift := Vector3.ZERO
-	for i in range(_bubbles.size()):
-		com_drift += targets[i] - _bubbles[i].anchor
-	com_drift /= float(_bubbles.size())
-	for i in range(_bubbles.size()):
-		targets[i] -= com_drift
 
-	var smoothing := 1.0 - exp(-DRIFT_SMOOTH * dt)
+## Draw channels (MI web, metro lines, vectors, flow arrows) join only registers that are in
+## the graph: nothing is drawn from a register that sits on the shelf.
+func _in_graph(b: Dictionary) -> bool:
+	return _bubble_shown(b) and bool(b.get("in_graph", false))
+
+
+## Re-read the slow inputs of the layout: every pair's mutual information (bits) and the
+## biome's forecast attractor. Both are native calls, so they run on the sample stride and on
+## a change of who is lit, never per frame. The batcher's cache is the source when it fills
+## one; a rig lane without lookahead leaves it empty, so the live state is scored once per
+## sample (QuantumComputer.refresh_cached_mi, the same call a gate makes).
+func _sample_inputs(biome, vc) -> void:
+	_sample_due = false
+	var t_sample := Time.get_ticks_usec()
+	var qc = biome.get("quantum_computer")
+	var from_cache: bool = vc.has_method("has_mutual_information") and vc.has_mutual_information()
+	if not from_cache and qc != null and qc.has_method("refresh_cached_mi") and _bubbles.size() > 1:
+		qc.refresh_cached_mi()
+	_ties_by_reg.clear()
 	for i in range(_bubbles.size()):
-		var b = _bubbles[i]
-		b.pos = b.pos.lerp(targets[i], smoothing)
-		_reposition_bubble_visuals(b)
+		for j in range(i + 1, _bubbles.size()):
+			var ra := int(_bubbles[i].reg)
+			var rb := int(_bubbles[j].reg)
+			var mi := 0.0
+			if from_cache:
+				mi = float(vc.get_mutual_information(ra, rb))
+			elif qc != null and qc.has_method("get_cached_mutual_information"):
+				mi = float(qc.get_cached_mutual_information(ra, rb))
+			if mi > GlyphReading.RESOLUTION:
+				if not _ties_by_reg.has(ra):
+					_ties_by_reg[ra] = {}
+				if not _ties_by_reg.has(rb):
+					_ties_by_reg[rb] = {}
+				_ties_by_reg[ra][rb] = mi
+				_ties_by_reg[rb][ra] = mi
+	_target_by_reg.clear()
+	if biome.has_method("get_attractor_state"):
+		var att: Dictionary = biome.get_attractor_state()
+		for b in _bubbles:
+			var tgt := {}
+			for e in [str(b.get("north_e", "")), str(b.get("south_e", ""))]:
+				if e != "" and att.get(e, null) is float:
+					tgt[e] = att[e]
+			_target_by_reg[int(b.reg)] = tgt
+	_cost_us["samples"] += 1
+	_cost_us["sample_us"] += Time.get_ticks_usec() - t_sample
+
+
+## Sim seconds the simulation has advanced since the last call: the batcher's per-biome sim
+## clock, summed where each step is taken (play, fast-forward and time skips alike). Paused time
+## advances no evolution, so it adds nothing. A field with no simulation under it (the standalone cognifold) has only its own
+## frame time, scaled by the flow scale.
+func _sim_seconds(biome, dt: float) -> float:
+	var batcher = farm_ref.get("biome_evolution_batcher") if farm_ref != null else null
+	if batcher == null or not batcher.has_method("get_biome_sim_seconds"):
+		return dt * clampf(_time_scale, 0.0, 1.0)
+	var now: float = batcher.get_biome_sim_seconds(_last_biome)
+	var seen := _evo_seen
+	_evo_seen = now
+	if seen < 0.0:
+		return 0.0
+	return maxf(now - seen, 0.0)
+
+
+## The force graph (FieldForceLayout.gd; docs/design/FIELD_AS_PROJECTION.md section 5).
+## Lit registers are the graph's nodes and are placed by the force step; every other plot, dark
+## or empty, sits on the shelf at its own slot, drawn as the fog ball it is and nowhere near a
+## position that would imply a measurement. The step runs on the field's own clock
+## (FFL.STEP_S at a time), so the same readings give the same positions at any frame rate.
+func _apply_force_layout(biome, vc, dt: float) -> void:
+	var seed_name := _last_biome
+	var joined := false
+	var left := false
+	for b in _bubbles:
+		var want := _lit_in_reading(b)
+		var was := bool(b.get("in_graph", false))
+		if want and not was:
+			b["in_graph"] = true
+			b["trail"] = []
+			var rec: Dictionary = b.reading
+			b["p_s"] = float(rec.get("p", 1.0))
+			b["size_s"] = FFL.body_size(float(rec.get("p", 1.0)), float(rec.get("r", 1.0)))
+			b.pos = FFL.seed_position(seed_name, int(b.reg), R)
+			joined = true
+		elif was and not want:
+			b["in_graph"] = false
+			b["trail"] = []
+			var mesh = b.get("mesh")
+			if mesh != null and is_instance_valid(mesh):
+				mesh.scale = Vector3.ONE   # the shelf ball is the constant fog ground
+			left = true
+		if not bool(b.in_graph):
+			var shelf := FFL.shelf_position(int(b.get("slot", 0)), int(b.get("shelf_n", 1)))
+			if not b.pos.is_equal_approx(shelf):
+				b.pos = shelf
+				_reposition_bubble_visuals(b)
+	for plot in _plots:
+		if plot.has("reg"):
+			continue
+		var lbl = plot.get("mesh")
+		if lbl != null and is_instance_valid(lbl):
+			var shelf2 := FFL.shelf_position(int(plot.get("slot", 0)), int(plot.get("shelf_n", 1)))
+			if not lbl.position.is_equal_approx(shelf2):
+				lbl.position = shelf2
+
+	# the simulation's clock: whole fixed steps only, never the frame's dt. Paused time advances no
+	# evolution, so it adds none and the graph holds still; a time skip taken while paused still counts.
+	var sim_s := _sim_seconds(biome, dt)
+	var due := FFL.steps_due(_sim_acc, sim_s, MAX_STEPS_PER_FRAME)
+	var steps: int = due[0]
+	_sim_acc = due[1]
+	_sim_clock_s += float(steps) * FFL.STEP_S
+	_sim_steps += steps
+	if joined or left or (steps > 0 and (_sim_steps % SAMPLE_STEPS) < steps):
+		_sample_due = true
+	if _sample_due:
+		_sample_inputs(biome, vc)
+		_metro_dirty = true
+		_mi_dirty = true
+
+	if steps == 0 and not joined:
+		return
+	var nodes: Array = []
+	var pos: Dictionary = {}
+	for b in _bubbles:
+		if not bool(b.in_graph):
+			continue
+		var rec2: Dictionary = b.reading
+		var tgt = rec2.get("target", null)
+		nodes.append({
+			"id": int(b.reg),
+			"size": float(b.get("size_s", 1.0)),
+			"centre": float(tgt) if tgt != null else CENTRE_UNKNOWN,
+			"ties": rec2.get("ties", {}),
+			"news": float(rec2.get("news", 0.0)),
+			"phase": float(rec2.get("phi", 0.0)),
+			"bubble": b,
+		})
+		pos[int(b.reg)] = b.pos
+	if nodes.is_empty():
+		return
+	var moved := 0.0
+	if joined:
+		# a register just came into the graph: the whole graph finds its rest at once
+		FFL.settle(nodes, pos, R, seed_name)
+		moved = 1.0
+	else:
+		for _k in range(steps):
+			moved = maxf(moved, FFL.step(nodes, pos, R, seed_name))
+	if moved > MOVE_EPS:
+		for nd in nodes:
+			var bb: Dictionary = nd["bubble"]
+			bb.pos = pos[nd["id"]]
+			_reposition_bubble_visuals(bb)
+		if moved > 0.005:
+			_metro_dirty = true
+			_mi_dirty = true
+	# what the field has shown catches up with the reading, one fixed step at a time
+	var catch_up := 1.0 - exp(-FFL.STEP_S / NEWS_MEMORY_S)
+	for _k in range(steps):
+		for nd in nodes:
+			var b2: Dictionary = nd["bubble"]
+			b2["shown_p0"] = lerpf(float(b2["shown_p0"]), float(b2.reading.get("p0", 0.5)), catch_up)
 
 
 ## Move every fixed-offset visual (the Bloch ball, equator ring, axis line, ripeness ring,
@@ -1801,55 +1957,6 @@ func _reposition_bubble_visuals(b: Dictionary) -> void:
 	var slot_lbl = b.get("slot_lbl")
 	if slot_lbl != null and is_instance_valid(slot_lbl):
 		slot_lbl.position = pos
-
-
-## Combine live MI (primary, 0.7 weight) and static H-coupling magnitude (secondary, 0.3
-## weight — same normalization trick as _recompute_metro_segs) into per-bubble-index-pair
-## attraction weights. Index pairs, not positions, so the cache stays valid while orbs drift.
-func _recompute_attraction(vc) -> Array:
-	var pairs: Array = []
-	if _bubbles.size() < 2:
-		return pairs
-	var has_mi: bool = vc.has_method("get_mutual_information")
-	var coupling_by_pair: Dictionary = {}
-	if vc.has_method("get_hamiltonian_couplings") and vc.has_method("get_qubit"):
-		var idx_by_reg: Dictionary = {}
-		for i in range(_bubbles.size()):
-			idx_by_reg[int(_bubbles[i].reg)] = i
-		for emoji in vc.get_emojis():
-			var q_src: int = vc.get_qubit(emoji)
-			if q_src < 0 or not idx_by_reg.has(q_src):
-				continue
-			var couplings: Dictionary = vc.get_hamiltonian_couplings(emoji)
-			for target_emoji in couplings:
-				var q_tgt: int = vc.get_qubit(target_emoji)
-				if q_tgt < 0 or q_tgt == q_src or not idx_by_reg.has(q_tgt):
-					continue
-				var mag := _coupling_magnitude(couplings[target_emoji])
-				if mag < 0.001:
-					continue
-				var key := Vector2i(mini(q_src, q_tgt), maxi(q_src, q_tgt))
-				coupling_by_pair[key] = maxf(float(coupling_by_pair.get(key, 0.0)), mag)
-
-	var coup_ref := 1e-6
-	if not coupling_by_pair.is_empty():
-		var mags: Array = coupling_by_pair.values()
-		mags.sort()
-		coup_ref = maxf(float(mags[mags.size() / 2]), 1e-6)
-
-	for i in range(_bubbles.size()):
-		for j in range(i + 1, _bubbles.size()):
-			var w := 0.0
-			if has_mi:
-				var mi := float(vc.get_mutual_information(_bubbles[i].reg, _bubbles[j].reg))
-				w += clampf(mi * 3.0, 0.0, 1.0) * 0.7
-			var key := Vector2i(mini(int(_bubbles[i].reg), int(_bubbles[j].reg)),
-				maxi(int(_bubbles[i].reg), int(_bubbles[j].reg)))
-			if coupling_by_pair.has(key):
-				w += clampf(float(coupling_by_pair[key]) / coup_ref, 0.0, 1.0) * 0.3
-			if w > 0.02:
-				pairs.append([i, j, w])
-	return pairs
 
 
 ## Rebuild the manifold edges from live mutual information: a line between two orbs whose
@@ -1909,7 +2016,7 @@ func _recompute_mi_segs(vc) -> Array:
 	for i in range(_bubbles.size()):
 		for j in range(i + 1, _bubbles.size()):
 			# reveal gate: edges only between orbs the player has actually attended
-			if not _bubble_shown(_bubbles[i]) or not _bubble_shown(_bubbles[j]):
+			if not _in_graph(_bubbles[i]) or not _in_graph(_bubbles[j]):
 				continue
 			var mi := float(vc.get_mutual_information(_bubbles[i].reg, _bubbles[j].reg))
 			if mi > 0.02:
@@ -1948,7 +2055,7 @@ func _recompute_metro_segs(vc) -> Array:
 		return segs
 	var pos_by_reg: Dictionary = {}
 	for b in _bubbles:
-		if _bubble_shown(b):   # reveal gate: no transit lines into unattended fog
+		if _in_graph(b):   # reveal gate: no transit lines into unattended or dark ground
 			pos_by_reg[int(b.reg)] = b.pos
 
 	var strength_by_pair: Dictionary = {}  # "qA|qB" (sorted) -> max |J|
@@ -2046,7 +2153,7 @@ func _rebuild_lindblad_glyphs() -> void:
 		return
 	var grid = farm_ref.grid
 	for b in _bubbles:
-		if not _bubble_shown(b):   # reveal gate: no flow arrows on unattended registers
+		if not _in_graph(b):   # reveal gate: no flow arrows on unattended or dark registers
 			continue
 		var plot = grid.get_plot(b.grid_pos)
 		if plot == null:
@@ -2674,8 +2781,34 @@ func rig_bubble_state() -> Array:
 			"lit": bool(b.get("lit", false)),
 			"cage": _rig_cage(b),
 			"marks": _rig_marks(b),
+			"layout": _rig_layout(b),
 		})
 	return out
+
+
+## Rig read of where a bubble sits and why: its pivot-local position, its body size (ball scale as
+## set on the node), whether it is a node of the graph or sits on the shelf, its shelf slot, and
+## the four inputs the force step took from its reading (p, r, target, ties, news).
+func _rig_layout(b: Dictionary) -> Dictionary:
+	var rec: Dictionary = b.get("reading", {})
+	var mesh = b.get("mesh")
+	var ties := {}
+	for partner in (rec.get("ties", {}) as Dictionary):
+		ties[str(partner)] = rec["ties"][partner]
+	var p: Vector3 = b.pos
+	return {
+		"pos": [p.x, p.y, p.z],
+		"size": mesh.scale.x if (mesh != null and is_instance_valid(mesh)) else 0.0,
+		"shelf": not bool(b.get("in_graph", false)),
+		"slot": int(b.get("slot", -1)),
+		"radius": R,
+		"dot_r": ((b.dot.position - b.pos).length() if is_instance_valid(b.get("dot")) else 0.0),
+		"body_floor": FFL.BODY_FLOOR,
+		"inputs": {
+			"p": rec.get("p", null), "r": rec.get("r", null), "target": rec.get("target", null),
+			"news": rec.get("news", null), "ties": ties, "phi": rec.get("phi", null),
+		} if bool(b.get("in_graph", false)) else {},
+	}
 
 
 ## Rig read of what the cage DRAWS for one bubble, taken off the nodes and not off the
@@ -2710,6 +2843,14 @@ func _rig_cage(b: Dictionary) -> Dictionary:
 		})
 	out["brightness"] = (cage.get_meta("ring_mat") as StandardMaterial3D).albedo_color.a
 	return out
+
+
+func _rig_plot_pos(plot: Dictionary) -> Array:
+	var node = plot.get("mesh")
+	if node == null or not is_instance_valid(node):
+		return []
+	var p: Vector3 = node.position
+	return [p.x, p.y, p.z]
 
 
 ## Names of the nodes this bubble currently owns (the rig's way to ask "does the retired
@@ -2795,6 +2936,9 @@ func rig_field_status() -> Dictionary:
 			"checked": selected_plot_positions.has(plot.grid_pos),
 			"dial": _dial_kind(plot),
 			"glow": _dial_glows(_dial_kind(plot)),
+			"shelf": not bool(plot.get("in_graph", false)),
+			"slot": int(plot.get("slot", -1)),
+			"world_pos": _rig_plot_pos(plot),
 		})
 	return {
 		"rendering": _last_biome,
@@ -2810,6 +2954,16 @@ func rig_field_status() -> Dictionary:
 		"grid_biomes": seen,
 		"farm_is_live": _farm_is_live(),
 		"multi_live": _multi_live,
+		"cost": {
+			"frames": int(_cost_us["frames"]),
+			"tick_us_mean": float(_cost_us["tick"]) / float(maxi(int(_cost_us["frames"]), 1)),
+			"layout_us_mean": float(_cost_us["force"]) / float(maxi(int(_cost_us["frames"]), 1)),
+			"tick_us_max": int(_cost_us["tick_max"]),
+			"layout_us_max": int(_cost_us["force_max"]),
+			"samples": int(_cost_us["samples"]),
+			"clock": {"sim_s": _sim_clock_s, "steps": _sim_steps, "pending_s": _sim_acc},
+			"sample_us_mean": float(_cost_us["sample_us"]) / float(maxi(int(_cost_us["samples"]), 1)),
+		},
 	}
 
 

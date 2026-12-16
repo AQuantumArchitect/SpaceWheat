@@ -408,6 +408,7 @@ func run_native_biome_cycle(biome, dt: float, max_dt_override: float = -1.0) -> 
 
 	batcher._post_evolution_update(biome)
 	batcher.biome_evolution_counts[biome_name] = batcher.biome_evolution_counts.get(biome_name, 0) + 1
+	batcher.biome_sim_seconds[biome_name] = float(batcher.biome_sim_seconds.get(biome_name, 0.0)) + dt
 	batcher.evolution_step_total += 1
 
 

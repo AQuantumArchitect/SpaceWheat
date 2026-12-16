@@ -72,8 +72,15 @@ def test_demos_empty_slots(rig_boot, tmp_path):
     assert planted["inject_result"]["success"], planted
     after = plots(settle_frames=3)
     assert [p["occupied"] for p in after] == [True, True, False, False, False, False]
+    # A graph moves the plots that are in it; the shelf does not move. Every plot that sat on
+    # the shelf before and still does keeps its slot's screen position (slots are keyed by
+    # plot index, never by who is lit), and every plot is on the shelf or a graph node.
+    assert all("shelf" in p and "slot" in p for p in after), json.dumps(after)
+    assert [p["slot"] for p in after] == list(range(6))
     for old, new in zip(before, after):
-        assert new["screen_pos"] == pytest.approx(old["screen_pos"], abs=0.1)
+        if old["shelf"] and new["shelf"]:
+            assert new["screen_pos"] == pytest.approx(old["screen_pos"], abs=0.1)
+        assert all(0 < c for c in new["screen_pos"]), json.dumps(new)
 
     # A swipe from an orb ending on empty ground has only one register.
     turn("dispatch_ledger", clear=True)
