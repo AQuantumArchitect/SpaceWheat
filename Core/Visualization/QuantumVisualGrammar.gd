@@ -163,7 +163,7 @@ const CHANNELS := {
 		"owner": "QuantumField3D",
 		"source": "ProbeActions.vocabulary_tier == icon: the plot's axis is in your vocabulary (home biome axes + incorporated)",
 		"motion_policy": MotionPolicy.STATIC,
-		"rule": "A steady halo on every plot whose word you know, in any biome. The same tier pays ×6 on strike, so the glow never promises a bonus the strike does not pay.",
+		"rule": "A steady halo on every plot whose word you know, in any biome. The same tier pays ×4 on strike, so the glow never promises a bonus the strike does not pay.",
 	},
 	CHANNEL_BUBBLE_SHARED_EMOJI: {
 		"owner": "QuantumField3D",

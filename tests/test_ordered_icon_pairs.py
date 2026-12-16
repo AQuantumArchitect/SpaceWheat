@@ -159,7 +159,7 @@ def test_an_old_format_save_loads_and_keeps_its_words(trace):
     led = trace["ledger"]
     assert led["save_err"] == 0 and led["loaded"] and led["ledger_size"] == 2, led
     # The stored 👥/🍞 is Labor, the word that was incorporated; it no longer
-    # also pays for Bread (🍞/👥), which shares its atoms (×2, not ×6).
+    # also pays for Bread (🍞/👥), which shares its atoms (×2, not ×4).
     assert led["labor"] == "icon"
     assert led["bread"] == "emoji"
     # A single word stored inverted is still that word, both ways round.

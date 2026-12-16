@@ -10,7 +10,7 @@ HOW_TO_PLAY = ROOT / "docs/HOW_TO_PLAY.md"
 GLOSSARY = ROOT / "Core/Documentation/glossary"
 
 ACT_THREE = re.compile(r"\bact[\s-]+(?:3|iii|three)\b", re.IGNORECASE)
-TIMES_FOUR = re.compile(r"(?<!\w)(?:[×x*]\s*4|4\s*[×x])(?!(?:\w|[×x]))", re.IGNORECASE)
+TIMES_SIX = re.compile(r"(?<!\w)(?:[×x*]\s*6|6\s*[×x])(?!(?:\w|[×x]))", re.IGNORECASE)
 PAYOUT_COPY = re.compile(
     r"\b(?:bonus|harvest\w*|known[- ](?:word|icon)|incorporat\w*|"
     r"vocabulary|strikes?|pays?|payout|yield_label)\b",
@@ -32,14 +32,14 @@ def test_player_berry_lesson_starts_in_act_one():
     (HOW_TO_PLAY, ROOT / "docs/GAME_CODEX.md", *sorted(GLOSSARY.glob("*.md"))),
     ids=lambda path: path.relative_to(ROOT).as_posix(),
 )
-def test_player_docs_do_not_advertise_a_four_times_vocabulary_payout(path):
+def test_player_docs_do_not_advertise_a_six_times_vocabulary_payout(path):
     for paragraph in path.read_text(encoding="utf-8").split("\n\n"):
-        assert not (TIMES_FOUR.search(paragraph) and PAYOUT_COPY.search(paragraph)), (
+        assert not (TIMES_SIX.search(paragraph) and PAYOUT_COPY.search(paragraph)), (
             paragraph
         )
 
 
-def test_in_game_copy_does_not_advertise_a_four_times_vocabulary_payout():
+def test_in_game_copy_does_not_advertise_a_six_times_vocabulary_payout():
     for directory in ("Core", "UI", "scenes"):
         for path in (ROOT / directory).rglob("*"):
             if path.suffix not in {".gd", ".json", ".tscn", ".tres"}:
@@ -50,7 +50,7 @@ def test_in_game_copy_does_not_advertise_a_four_times_vocabulary_payout():
                 if line.lstrip().startswith(("#", ";")):
                     continue
                 strings = " ".join(STRING.findall(line))
-                if TIMES_FOUR.search(strings):
+                if TIMES_SIX.search(strings):
                     assert not PAYOUT_COPY.search(line), (
                         f"{path.relative_to(ROOT)}: {line.strip()}"
                     )
