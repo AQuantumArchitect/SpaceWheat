@@ -130,8 +130,7 @@ static func get_active_projections(biome: BiomeBase, farm_grid) -> Array[Diction
 	# "position": Vector2i,
 	# "north_emoji": String,
 	# "south_emoji": String,
-	# "energy": float,
-	# "measured": bool
+	# "energy": float
 	# }
 	var projections: Array[Dictionary] = []
 
@@ -152,8 +151,7 @@ static func get_active_projections(biome: BiomeBase, farm_grid) -> Array[Diction
 					"position": pos,
 					"north_emoji": "",
 					"south_emoji": "",
-					"energy": 0.0,
-					"measured": plot.is_measured
+					"energy": 0.0
 				}
 
 				proj_data["north_emoji"] = plot.north_emoji

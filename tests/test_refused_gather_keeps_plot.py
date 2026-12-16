@@ -29,10 +29,10 @@ def test_every_detach_before_pop_reattaches_on_failure():
             "a refused pop must put the terminal back on its plot (orphan = dead plot)")
 
 
-def test_reattach_keeps_measurement_memory():
+def test_reattach_puts_the_probe_back():
     body = _src().split("func _reattach_terminal_to_plot(")[1].split("\nfunc ")[0]
-    assert "clear_measurement_memory" not in body
     assert "plot.terminal = t" in body
+    assert "clear_measurement_memory" not in _src()
 
 
 SER = QI.parent.parent / "GameState" / "GameStateSerializer.gd"

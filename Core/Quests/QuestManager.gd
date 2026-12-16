@@ -424,13 +424,11 @@ const FLAG_FIRE_THRESHOLD: float = 0.85
 
 
 ## Wayfinding (issue #83): attend every bubble by hand, look around, then Mass
-## Strike (Shift+R) and Mass Gather (Shift+Q). The step's `redarken_biome` names
-## the field that goes dark once the mass strike lands. The look-around
-## is optional: a player who never drags (keyboard, no pointer) is credited after
-## ORBIT_GRACE_SEC with the field attended. COSMETIC fog only (anti-gating law).
+## Strike (Shift+R) and Mass Gather (Shift+Q). The look-around is optional: a
+## player who never drags (keyboard, no pointer) is credited after
+## ORBIT_GRACE_SEC with the field attended. COSMETIC only (anti-gating law).
 const ORBIT_GRACE_SEC: float = 25.0
 var _orbit_wait: float = 0.0
-var _redarkened_quest_ids: Dictionary = {}
 
 
 ## Lifetime count of a recorded gate (the durable ledger gate_sequence_contains reads).
@@ -443,7 +441,7 @@ func _wayfinding_def(quest: Dictionary) -> Dictionary:
 		return {}
 	for step in _tutorial_steps:
 		if step is Dictionary and str(step.get("tutorial_teaches", "")) == str(quest.get("tutorial_teaches", "-")) \
-				and str(step.get("redarken_biome", "")) != "":
+				and str(step.get("tutorial_teaches", "")) == "wayfinding":
 			return step
 	return {}
 
@@ -460,28 +458,17 @@ func _tick_wayfinding_lesson(delta: float) -> void:
 		var def := _wayfinding_def(q)
 		if def.is_empty():
 			continue
-		var biome := str(def.get("redarken_biome", ""))
+		if int(_state_projection.gate_counters.get("orbit", 0)) > 0:
+			return
+		var biome := str(def.get("biome", ""))
 		var explored := evaluate_predicate_score({"type": "biome_explored", "biome": biome}) >= 1.0
-		var qid := int(q.get("id", -1))
-		if _redarkened_quest_ids.has(qid):
+		if not explored:
+			_orbit_wait = 0.0
 			return
-		if int(_state_projection.gate_counters.get("orbit", 0)) == 0:
-			if not explored:
-				_orbit_wait = 0.0
-				return
-			_orbit_wait += delta
-			if _orbit_wait < ORBIT_GRACE_SEC:
-				return
-			_state_projection.record_action("orbit", {"auto": true})
-		# The mass strike collapses the whole forest: everything is unknown again.
-		# (Cosmetic fog only; idempotent with whatever the strike itself darkens.)
-		if int(_state_projection.gate_counters.get("batch_strike", 0)) == 0:
+		_orbit_wait += delta
+		if _orbit_wait < ORBIT_GRACE_SEC:
 			return
-		_redarkened_quest_ids[qid] = true
-		var assigned: Dictionary = farm.grid.get_plot_biome_assignments()
-		for pos in assigned:
-			if str(assigned[pos]) == biome:
-				farm.unreveal_plot(pos)
+		_state_projection.record_action("orbit", {"auto": true})
 		return
 
 

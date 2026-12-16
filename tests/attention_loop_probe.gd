@@ -3,16 +3,20 @@ extends SceneTree
 ## attention_loop_probe.gd — Ace's attention loop on the real game (#75).
 ##
 ## Boots a new game headless and walks it, one ATTN line per check:
-##   boot     every plot dark: dormant, no evolution, no music, ρ unchanged
+##   boot     nothing attended: dormant, no evolution, no music, ρ unchanged
 ##            across 60 s of play time (600 physics ticks at 10 Hz)
-##   attend  F lights a plot: evolution steps, music plays
+##   attend  F attends a plot: evolution steps, music plays
 ##   pause    the pause button stops evolution, and with it the music; music
 ##            follows the evolution signal, not the button (a step reported
 ##            while paused would start it)
-##   strike   R banks and darkens: all dark again, dormant, music stops
-##   gather   Q pays the bank, ρ bit-identical, the dark plot returns to fog
-##   unstruck Q on a lit, never-struck plot: ρ bit-identical, nothing paid
+##   strike   R banks and leaves the plot attended: still evolving, music plays
+##   strike_again  R again on the same attended plot: a second bank entry
+##   gather   Q pays the bank and releases the probe, ρ bit-identical; nothing
+##            attended afterwards, so dormant and silent
+##   empty_bank  Q on an attended, never-struck plot: released, nothing charged
+##   save_attended  save while attended with a bank, load: attended, bank kept
 ##   save     save while dormant, load: same ρ, still dormant
+##   reap     Reap pays every bank, then no plot is attended
 ##
 ##   godot --headless --audio-driver Dummy --fixed-fps 10 --script tests/attention_loop_probe.gd
 ## tests/test_attention_loop.py runs it.
@@ -58,22 +62,22 @@ func _run() -> void:
 	var batcher = farm.biome_evolution_batcher
 	await _frames(20)
 
-	# boot: all dark.
+	# boot: nothing attended.
 	var rho0: Dictionary = _rho()
 	var steps0: int = batcher.evolution_step_total
 	await _physics(600)
-	_emit("boot", {"lit": farm.terminal_pool.get_lit_count(), "dormant": batcher.is_attention_dormant(),
+	_emit("boot", {"attended": farm.terminal_pool.get_attended_count(), "dormant": batcher.is_attention_dormant(),
 		"running": batcher.is_evolution_running(), "music": music.is_music_playing(),
 		"steps": batcher.evolution_step_total - steps0, "rho_same": _rho() == rho0})
 
-	# attend: F lights a StarterForest plot.
+	# attend: F attends a StarterForest plot.
 	var positions: Array = farm.grid.get_plot_positions_for_biome("StarterForest")
 	var pos_a: Vector2i = positions[0]
 	var pos_b: Vector2i = positions[1]
 	var ex: Dictionary = inst.action_attend("StarterForest", pos_a)
 	var steps1: int = batcher.evolution_step_total
 	await _physics(40)
-	_emit("attend", {"ok": bool(ex.get("success", false)), "lit": farm.terminal_pool.get_lit_count(),
+	_emit("attend", {"ok": bool(ex.get("success", false)), "attended": farm.terminal_pool.get_attended_count(),
 		"steps": batcher.evolution_step_total - steps1, "running": batcher.is_evolution_running(),
 		"music": music.is_music_playing()})
 
@@ -98,43 +102,75 @@ func _run() -> void:
 	await _physics(40)
 	var resumed_music: bool = music.is_music_playing()
 
-	# strike: R banks and darkens; all dark = dormant.
+	# strike: R banks and leaves the plot attended; the world keeps evolving.
 	var st: Dictionary = inst.action_measure(pos_a)
 	await _physics(30)
 	var steps3: int = batcher.evolution_step_total
-	var rho3: Dictionary = _rho()
 	await _physics(60)
 	var term = farm.grid.get_plot(pos_a).terminal
 	_emit("strike", {"ok": bool(st.get("success", false)), "banked": term.banked_totals() if term else {},
-		"term_lit": bool(term.lit) if term else null, "lit": farm.terminal_pool.get_lit_count(),
+		"term_attended": term != null and bool(term.is_bound), "attended": farm.terminal_pool.get_attended_count(),
 		"dormant": batcher.is_attention_dormant(), "steps": batcher.evolution_step_total - steps3,
-		"rho_same": _rho() == rho3, "music": music.is_music_playing(), "resumed_music": resumed_music})
+		"running": batcher.is_evolution_running(), "music": music.is_music_playing(), "resumed_music": resumed_music})
 
-	# gather: Q pays the bank, ρ untouched.
+	# strike again: the plot is still attended, so R banks a second entry.
+	var st2: Dictionary = inst.action_measure(pos_a)
+	var term_again = farm.grid.get_plot(pos_a).terminal
+	_emit("strike_again", {"ok": bool(st2.get("success", false)),
+		"entries": term_again.strikes.size() if term_again else -1,
+		"attended": farm.terminal_pool.get_attended_count()})
+
+	# gather: Q pays the bank and releases the probe, rho untouched; nothing
+	# attended afterwards, so the world is dormant.
 	var wallet_before: Dictionary = _wallet()
+	var banked_before: Dictionary = term_again.banked_totals() if term_again else {}
 	var rho4: Dictionary = _rho()
 	var q: Dictionary = inst.action_pop(pos_a)
 	var rho_after: Dictionary = _rho()
+	var wallet_after: Dictionary = _wallet()
+	await _physics(30)
+	var steps4: int = batcher.evolution_step_total
+	await _physics(60)
 	_emit("gather", {"ok": bool(q.get("success", false)), "noop": bool(q.get("noop", false)),
-		"banked": q.get("banked", {}), "paid": _gain(wallet_before, _wallet()),
-		"rho_same": rho_after == rho4, "terminal": farm.grid.get_plot(pos_a).terminal != null})
+		"banked": banked_before, "paid": _gain(wallet_before, wallet_after),
+		"rho_same": rho_after == rho4, "terminal": farm.grid.get_plot(pos_a).terminal != null,
+		"attended": farm.terminal_pool.get_attended_count(), "dormant": batcher.is_attention_dormant(),
+		"steps": batcher.evolution_step_total - steps4, "music": music.is_music_playing()})
 
-	# unstruck: F lights plot B, Q at once — nothing banked, nothing changes.
+	# empty bank: F attends plot B, Q at once: the probe is released, nothing is charged.
 	inst.action_attend("StarterForest", pos_b)
 	var wallet_b: Dictionary = _wallet()
 	var rho5: Dictionary = _rho()
 	var q2: Dictionary = inst.action_pop(pos_b)
 	var rho5_after: Dictionary = _rho()
-	var tb = farm.grid.get_plot(pos_b).terminal
-	_emit("unstruck", {"ok": bool(q2.get("success", false)), "noop": bool(q2.get("noop", false)),
+	_emit("empty_bank", {"ok": bool(q2.get("success", false)), "noop": bool(q2.get("noop", false)),
 		"paid": _gain(wallet_b, _wallet()), "rho_same": rho5_after == rho5,
-		"still_lit": tb != null and bool(tb.lit)})
+		"terminal": farm.grid.get_plot(pos_b).terminal != null,
+		"attended": farm.terminal_pool.get_attended_count()})
 
-	# save while dormant, then load.
+	# save attended, with a bank, then load: still attended, bank kept.
+	inst.action_attend("StarterForest", pos_b)
 	inst.action_measure(pos_b)
 	await _physics(30)
+	var saved_a: bool = gsm.save_load.save_game(0)
+	var loaded_a: bool = await gsm.save_load.load_and_apply(0)
+	if not await _wait_farm(get_root().get_node("AppRoot")):
+		printerr("ATTN load did not yield a farm")
+		quit(1)
+		return
+	await _frames(20)
+	var tb_a = farm.grid.get_plot(pos_b).terminal
+	_emit("save_attended", {"saved": saved_a, "loaded": loaded_a,
+		"attended": farm.terminal_pool.get_attended_count(),
+		"dormant": farm.biome_evolution_batcher.is_attention_dormant(),
+		"bank_kept": tb_a != null and tb_a.has_banked(), "attended_plot": tb_a != null and bool(tb_a.is_bound)})
+
+	# save while dormant, then load: gather first so nothing is attended.
+	inst = InstrumentLocator.resolve_quantum_instrument(get_root().get_node("AppRoot").get_player_shell())
+	inst.action_pop(pos_b)
+	await _physics(30)
 	var rho6: Dictionary = _rho()
-	var dormant_before: bool = batcher.is_attention_dormant()
+	var dormant_before: bool = farm.biome_evolution_batcher.is_attention_dormant()
 	var saved: bool = gsm.save_load.save_game(0)
 	var loaded: bool = await gsm.save_load.load_and_apply(0)
 	if not await _wait_farm(get_root().get_node("AppRoot")):
@@ -145,12 +181,45 @@ func _run() -> void:
 	var b2 = farm.biome_evolution_batcher
 	var steps7: int = b2.evolution_step_total
 	await _physics(60)
-	var tb2 = farm.grid.get_plot(pos_b).terminal
 	_emit("save", {"saved": saved, "loaded": loaded, "dormant_before": dormant_before,
-		"dormant": b2.is_attention_dormant(), "lit": farm.terminal_pool.get_lit_count(),
+		"dormant": b2.is_attention_dormant(), "attended": farm.terminal_pool.get_attended_count(),
 		"steps": b2.evolution_step_total - steps7, "rho_same": _rho() == rho6,
 		"rho_close": _max_diff(rho6, _rho()).values().all(func(d): return d >= 0.0 and d <= 1e-12),
-		"bank_kept": tb2 != null and tb2.has_banked(), "music": music.is_music_playing()})
+		"music": music.is_music_playing()})
+
+	# reap: every plot attended (the first season asks it), one struck; Reap pays
+	# the bank and then lets every probe go, so nothing is attended afterwards.
+	inst = InstrumentLocator.resolve_quantum_instrument(get_root().get_node("AppRoot").get_player_shell())
+	for e in ["🍞", "👥", "🧺", "🍼"]:
+		farm.economy.add_resource(e, 5000, "probe")
+	var biomes_r: Dictionary = farm.grid.get_all_biomes()
+	for bname in biomes_r:
+		for gp in farm.grid.get_plot_positions_for_biome(str(bname)):
+			inst.action_attend(str(bname), gp)
+	var struck_pos: Vector2i = farm.grid.get_plot_positions_for_biome("StarterForest")[0]
+	inst.action_measure(struck_pos)
+	var attended_before_reap: int = farm.terminal_pool.get_attended_count()
+	var banked_total := 0
+	for t in farm.terminal_pool.get_bound_terminals():
+		for n in t.banked_totals().values():
+			banked_total += int(n)
+	var wallet_r: Dictionary = _wallet()
+	var rp: Dictionary = inst.action_reap()
+	await _physics(30)
+	var gain_r: Dictionary = _gain(wallet_r, _wallet())
+	var steps8: int = farm.biome_evolution_batcher.evolution_step_total
+	await _physics(60)
+	var any_plot_bound := false
+	for bname in biomes_r:
+		for gp in farm.grid.get_plot_positions_for_biome(str(bname)):
+			var pl = farm.grid.get_plot(gp)
+			if pl != null and pl.terminal != null:
+				any_plot_bound = true
+	_emit("reap", {"ok": bool(rp.get("success", false)), "error": str(rp.get("error", "")),
+		"attended_before": attended_before_reap, "banked_before": banked_total,
+		"attended": farm.terminal_pool.get_attended_count(), "plot_bound": any_plot_bound,
+		"dormant": farm.biome_evolution_batcher.is_attention_dormant(),
+		"steps": farm.biome_evolution_batcher.evolution_step_total - steps8, "gain_keys": gain_r.keys().size()})
 	quit(0)
 
 

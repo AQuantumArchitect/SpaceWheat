@@ -1200,33 +1200,27 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 		return _lap(h)
 	var col := _live_col()
 	var label := "gather %s %d of %d" % [res, need, int(UIP._wallet(res))]
-	var frozen = _frozen(col, UIP._active_biome_name()) if col >= 0 else null
-	if col >= 0 and (UIP._plot_measured(col) or frozen != null):
+	if col >= 0 and UIP._plot_measured(col):
 		# Strike as often as you like (F attends, R strikes); Q gathers the bank. When the
 		# bank holds none of `res` yet, another strike on this plot is the
 		# cheap try — a rare pole pays big (−kT·log p). Gathering after every
 		# miss re-attends at the same bad odds: four overnight sensors sat at
 		# "gather 🌱 3/5" for 20+ presses on a 💀-leaning plot, while 5 banked
 		# strikes then one Q paid +51 🌱 (2026-11-09).
-		var term = UIP._plot_terminal(col) if frozen == null else null
-		if term != null and term.is_bound and not bool(term.is_measured) \
-				and term.has_method("banked_totals") and "strikes" in term \
+		var term = UIP._plot_terminal(col)
+		if term != null and term.is_bound \
 				and not term.banked_totals().has(res) and term.strikes.size() < STRIKE_TRIES \
 				and UIP._wallet("👥") >= 1.0:
 			# A lap counter: "Strike again" ×5 with nothing visible read as a loop to
 			# every memoryless sensor (lost-lamb w14, w31; masher). Then Q gathers.
 			var lap := "strike %d of %d, then Gather" % [term.strikes.size() + 1, STRIKE_TRIES]
-			# A strike darkens the plot (#75): F attends to it before R again.
-			if "lit" in term and not bool(term.lit):
-				return _lap(_chord(_close_first() + [label, lap, ["Attend", _verb("attend")]], q, "attend again"))
+			# A strike leaves the plot attended: R again.
 			return _lap(_chord(_close_first() + [label, lap, ["Strike again", _verb("strike")]], q, "strike again"))
-		var got := UIP._measured_glyph(col) if frozen == null else str(frozen.measured_outcome)
-		# Strike-bank model: a plot holding banked strikes is not "measured",
-		# so measured_outcome is "" and no miss was ever counted — MISS_CAP's
-		# trade fallback could never fire. A strict follower looped Attend →
-		# Strike ×6 → Gather on "gather 🦅 17/21" forever, the bank all 🐇
-		# (misses0 in the Guide trace; burst-masher wave 13). Judge the bank.
-		if term != null and term.has_method("banked_totals") and term.has_method("has_banked") and term.has_banked():
+		var got := UIP._measured_glyph(col)
+		# Judge the bank: a strict follower looped Attend → Strike ×6 → Gather
+		# on "gather 🦅 17/21" forever, the bank all 🐇 (misses0 in the Guide
+		# trace; burst-masher wave 13), so a bank without `res` is a miss.
+		if term != null and term.has_banked():
 			got = res if term.banked_totals().has(res) else "miss"
 		if got == res:
 			_misses[res] = 0
@@ -2152,9 +2146,8 @@ static func _orbit_done() -> bool:
 
 
 ## Wayfinding, the mass asks: Shift-select the field, then Shift+R (strike: the
-## forest goes dark) and Shift+Q (gather: pull the bank, no disturbance). The
-## beat names only the selection and the verb; what a strike does to the fog or
-## the music is the simulation's business, not the guide's.
+## forest collapses and banks, still attended) and Shift+Q (gather: pay the bank and let
+## the probes go). The beat names only the selection and the verb.
 static func _mass(pred: Dictionary, q: Dictionary, gate: String, label: String, verb: String) -> Dictionary:
 	if str(pred.get("type", "")) != "gate_sequence_contains" or str(pred.get("gate", "")) != gate:
 		return {}
@@ -2366,29 +2359,23 @@ static func _steer(biome: String, emoji: String, q: Dictionary) -> Dictionary:
 		return {}
 	if col >= BERRY_ROWS:
 		return _evolve(biome, q)
-	var held = _frozen(col, biome)
-	if held != null and str(held.measured_outcome) == emoji:
-		return _wait("%s holds at %s — wait for it to settle" % [emoji, biome], q, "hold")
-	if held == null:
-		var lift := _lift_off_pole(biome, col, emoji, q)
-		if not lift.is_empty():
-			return lift
+	var lift := _lift_off_pole(biome, col, emoji, q)
+	if not lift.is_empty():
+		return lift
 	# Needs a fresh probe and none is free: fetch one before the trip, or the
 	# fetch and the trip pull opposite ways.
-	if held == null and not farm.terminal_pool.is_register_bound(col, biome):
+	if not farm.terminal_pool.is_register_bound(col, biome):
 		var fr0 := _free_terminal(q)
 		if not fr0.is_empty():
 			return fr0
 	# The strike's 👥 is decided before the trip, or the supply trip and this
 	# one pull opposite ways ("to Shrine" ⇄ "to Village", sk27).
-	# Price the verb the trip leads to: a held or banked plot is gathered
-	# (🧺), anything else is struck (👥). Checking only 👥 sent sk31 back and
+	# Price the verb the trip leads to: a banked plot is gathered (🧺),
+	# anything else is struck (👥). Checking only 👥 sent sk31 back and
 	# forth for the 🧺 the release needed.
 	var pool = farm.terminal_pool
-	var tm = pool.get_measured_terminal_for_register(col, biome) if pool != null and pool.has_method("get_measured_terminal_for_register") else null
-	if tm == null and pool != null and pool.has_method("get_terminal_for_register"):
-		tm = pool.get_terminal_for_register(col, biome)
-	var gathers: bool = held != null or (tm != null and (bool(tm.is_measured) or (tm.has_method("has_banked") and tm.has_banked())))
+	var tm = pool.get_terminal_for_register(col, biome) if pool != null else null
+	var gathers: bool = tm != null and tm.has_banked()
 	var spend := "🧺" if gathers else "👥"
 	var price := float(UIP.gather_price()) if gathers else 1.0
 	if UIP._wallet(spend) < price:
@@ -2400,7 +2387,7 @@ static func _steer(biome: String, emoji: String, q: Dictionary) -> Dictionary:
 		return t
 	# The tip wears the Druid; it must come before the Ace hat or the two
 	# undo each other ("Druid hat [0]" ⇄ "Ace hat [8]", sk29/dk26).
-	if held == null and UIP._plot_bound(col) and not UIP._plot_measured(col) and _live_col() == col:
+	if UIP._plot_bound(col) and not UIP._plot_measured(col) and _live_col() == col:
 		var tip0 := _tip_toward(emoji, q)
 		if not tip0.is_empty():
 			return tip0
@@ -2410,7 +2397,7 @@ static func _steer(biome: String, emoji: String, q: Dictionary) -> Dictionary:
 	var parts: Array = _close_first()
 	if _live_col() != col:
 		parts.append_array(_pick_plot(col))
-	if UIP._plot_measured(col) or held != null:
+	if UIP._plot_measured(col):
 		parts.append(["release", _verb("gather")])
 		return _cost_or(["gather", "🧺"], _chord(parts, q, "release"), q, 0)
 	if UIP._plot_bound(col):
@@ -2430,8 +2417,8 @@ static func _steer(biome: String, emoji: String, q: Dictionary) -> Dictionary:
 
 
 ## Every probe is out (the terminal pool is spent): an Attend would be
-## refused. Bring one home: gather a measured probe (strike a bound one
-## first), measured ones away from this beat's biome before the rest.
+## refused. Bring one home: gather a struck probe (strike an unstruck one
+## first), struck ones away from this beat's biome before the rest.
 static func _free_terminal(q: Dictionary, protect: Array = []) -> Dictionary:
 	_t("free_terminal")
 	var farm = UIP._active_farm()
@@ -2444,27 +2431,27 @@ static func _free_terminal(q: Dictionary, protect: Array = []) -> Dictionary:
 	var best = null
 	var best_rank := 1 << 30
 	for t in farm.terminal_pool.get_all_terminals():
-		if t == null or not (bool(t.is_bound) or bool(t.is_measured)):
+		if t == null or not bool(t.is_bound):
 			continue
-		var bname := str(t.measured_biome_name if bool(t.is_measured) and str(t.measured_biome_name) != "" else t.bound_biome_name)
-		var tcol := int(t.measured_register_id if bool(t.is_measured) and int(t.measured_register_id) >= 0 else t.bound_register_id)
+		var bname := str(t.bound_biome_name)
+		var tcol := int(t.bound_register_id)
 		var here := bname == UIP._active_biome_name()
 		# Never free a plot this step stands on: gathering the plot you just
 		# attended for the gate sends the player round an F→R→Q loop forever.
 		if here and protect.has(tcol):
 			continue
-		var rank := (0 if bool(t.is_measured) else 2) + (1 if keep.has(bname) else 0) \
+		var rank := (0 if t.has_banked() else 2) + (1 if keep.has(bname) else 0) \
 				+ (0 if here else 4)
 		if rank < best_rank:
 			best_rank = rank
 			best = t
 	if best == null:
 		return {}
-	var biome := str(best.measured_biome_name if bool(best.is_measured) and str(best.measured_biome_name) != "" else best.bound_biome_name)
-	var col := int(best.measured_register_id if bool(best.is_measured) and int(best.measured_register_id) >= 0 else best.bound_register_id)
+	var biome := str(best.bound_biome_name)
+	var col := int(best.bound_register_id)
 	# Pay before the trip: with 0 👥 and 0 🧺 this walked to a probe it could
 	# neither strike nor gather, then back ("to Shrine" ⇄ "to Village", sf6).
-	var spend := "🧺" if bool(best.is_measured) or (best.has_method("has_banked") and best.has_banked()) else "👥"
+	var spend := "🧺" if best.has_banked() else "👥"
 	if UIP._wallet(spend) < 1.0:
 		var sup := _supply(spend, q, 1)
 		if not sup.is_empty():
@@ -2478,7 +2465,7 @@ static func _free_terminal(q: Dictionary, protect: Array = []) -> Dictionary:
 	var parts: Array = _close_first() + ["all probes are out"]
 	if _live_col() != col:
 		parts.append_array(_pick_plot(col))
-	if bool(best.is_measured) or (best.has_method("has_banked") and best.has_banked()):
+	if best.has_banked():
 		parts.append(["Gather", _verb("gather")])
 		return _chord(parts, q, "free probe")
 	parts.append(["Strike", _verb("strike")])
@@ -2602,23 +2589,13 @@ static func _cull(q: Dictionary) -> Dictionary:
 	return _chord(parts, q, "cull")
 
 
-## The pool's measured probe on (col, biome), or null. Attend refuses a
-## register that still has one ("Q harvests it"), whatever the plot shows.
-static func _frozen(col: int, biome: String):
-	var farm = UIP._active_farm()
-	if farm == null or farm.terminal_pool == null or not farm.terminal_pool.has_method("get_measured_terminal_for_register"):
-		return null
-	return farm.terminal_pool.get_measured_terminal_for_register(col, biome)
-
-
-## Some probe is already out on `biome` (bound or measured there).
+## Some probe is already out on `biome` (a plot there is attended).
 static func _has_probe_in(biome: String) -> bool:
 	var farm = UIP._active_farm()
 	if farm == null or farm.terminal_pool == null:
 		return false
 	for t in farm.terminal_pool.get_all_terminals():
-		if t != null and ((bool(t.is_bound) and str(t.bound_biome_name) == biome)
-				or (bool(t.is_measured) and str(t.measured_biome_name) == biome)):
+		if t != null and bool(t.is_bound) and str(t.bound_biome_name) == biome:
 			return true
 	return false
 
@@ -2667,7 +2644,7 @@ static func _tip_toward(res: String, q: Dictionary) -> Dictionary:
 		return {}
 	var biome := UIP._active_biome_name()
 	var col := _live_col()
-	if col < 0 or not UIP._plot_bound(col) or UIP._plot_measured(col) or _frozen(col, biome) != null:
+	if col < 0 or not UIP._plot_bound(col) or UIP._plot_measured(col):
 		return {}
 	var term = UIP._plot_terminal(col)
 	if term == null or not ("strikes" in term) or term.strikes.size() > 0:

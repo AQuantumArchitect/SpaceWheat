@@ -2,7 +2,7 @@
 
 Four fields of each register's GlyphReading place and size its mark, one mark each:
 body size <- p * r, centrality <- target, distance <- ties, agitation <- news. Lit registers
-are the graph; dark, unattended and empty plots sit on a shelf row at their own slot. The
+are the graph (attended, struck or not); unattended and empty plots sit on a shelf row at their own slot. The
 maths is pure (Core/Visualization/FieldForceLayout.gd) and is tested on synthetic readings in
 tests/test_field_force_graph.gd; the drives here read what the mounted field DRAWS through
 `bubble_state` (positions, sizes, shelf membership and the inputs that produced them).
@@ -352,32 +352,57 @@ def test_the_layout_obeys_the_games_time_controls(rig_boot, tmp_path):
     assert c3["pending_s"] < STEP_S + 1e-9 and c3["pending_s"] >= 0.0, "nothing is left unspent"
 
 
-# --------------------------------------------------------------------- struck dark
+# ------------------------------------------------------- one attention state
 
-def test_a_struck_plot_leaves_the_graph_for_its_shelf_slot_and_returns_when_attended(rig_boot, tmp_path):
+def test_a_struck_plot_stays_a_node_and_a_gathered_plot_leaves_for_its_shelf_slot(rig_boot, tmp_path):
     turn, look, _boot = drive(rig_boot, tmp_path, "ghjkl")
     bubbles, field = look(settle=200)
-    assert all(b["lit"] for b in bubbles)
+    assert all(b["lit"] and b["attended"] for b in bubbles)
     key0 = field["plots"][0]["key"]
-    shelf_slot0 = None
+    assert bubbles[0]["bank_badge"]["nodes"] == 0, ("nothing is banked before the strike", bubbles[0]["bank_badge"])
 
-    # strike the first plot: R on the focused plot is the honest verb; it darkens, it does not unbind
+    # (a) strike the first plot: R on the focused plot collapses and banks, and the plot stays
+    # attended. Nothing goes dark: it is still a node of the graph, its cage is still drawn, its
+    # bank badge shows, and the others have not moved in membership.
     turn("press_key", key="g")
     turn("press_key", key="r")
+    # The focused and checked plots wear a dial, not the cage. R leaves the plot checked: move
+    # the focus off it, then press its key twice to uncheck it, then move the focus off again.
+    turn("press_key", key="h")
+    turn("press_key", key="g")
+    turn("press_key", key="g")
+    turn("press_key", key="h")
     bubbles, field = look(settle=30)
     struck = bubbles[0]
-    assert not struck["lit"], struck["layout"]
-    assert struck["layout"]["shelf"] and struck["layout"]["inputs"] == {}
-    assert struck["cage"]["rings"] == 0 and struck["cage"]["bars"] == [], "dark is not zero: no cage"
+    assert struck["attended"] and struck["lit"], struck["layout"]
+    assert not struck["layout"]["shelf"] and struck["layout"]["inputs"] != {}, "still a node of the graph"
+    assert not field["plots"][0]["shelf"] and field["plots"][0]["key"] == key0
+    assert struck["bank_badge"]["nodes"] > 0, struck["bank_badge"]
+    assert struck["cage"]["rings"] == 3, ("its cage is still drawn", struck["cage"], struck["layout"], [p["dial"] for p in field["plots"]])
+    assert all(b["lit"] and not b["layout"]["shelf"] for b in bubbles), "membership is unchanged: everyone is in the graph"
+    com = [sum(b["layout"]["pos"][i] for b in bubbles) / len(bubbles) for i in range(3)]
+    assert math.hypot(*com) < 5e-3, "the graph stays pinned on all of its nodes"
+
+    # (b) gather the first plot: Q pays the bank and releases the plot. It is unattended now, so
+    # it leaves the graph for its own shelf slot with no inputs and no cage ("dark is not
+    # zero"), and the graph re-pins on the nodes that remain.
+    turn("press_key", key="g")
+    turn("press_key", key="q")
+    bubbles, field = look(settle=30)
+    gathered = bubbles[0]
+    assert not gathered["attended"] and not gathered["lit"], gathered["layout"]
+    assert gathered["layout"]["shelf"] and gathered["layout"]["inputs"] == {}
+    assert gathered["cage"]["rings"] == 0 and gathered["cage"]["bars"] == [], "dark is not zero: no cage"
+    assert gathered["bank_badge"]["nodes"] == 0, "the bank was paid out"
     assert field["plots"][0]["shelf"] and field["plots"][0]["key"] == key0, "its slot key is unchanged"
     slot_xy = field["plots"][0]["world_pos"]
     assert slot_xy[1] == pytest.approx(-2.3, abs=1e-4), "on the shelf row"
     assert all(b["lit"] and not b["layout"]["shelf"] for b in bubbles[1:]), "the others stay in the graph"
     com = [sum(b["layout"]["pos"][i] for b in bubbles[1:]) / len(bubbles[1:]) for i in range(3)]
-    assert math.hypot(*com) < 5e-3, "the graph re-pins on the lit that remain"
+    assert math.hypot(*com) < 5e-3, "the graph re-pins on the nodes that remain"
 
-    # attend it again: F on a dark plot that still holds its probe
+    # attend it again: F on the released plot binds a probe and it returns to the graph
     turn("press_key", key="f")
     bubbles, field = look(settle=200)
-    assert bubbles[0]["lit"] and not bubbles[0]["layout"]["shelf"]
+    assert bubbles[0]["attended"] and bubbles[0]["lit"] and not bubbles[0]["layout"]["shelf"]
     assert field["plots"][0]["key"] == key0 and not field["plots"][0]["shelf"]

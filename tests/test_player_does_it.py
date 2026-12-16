@@ -63,7 +63,7 @@ def test_forest_lessons_survey_the_field_first():
 def test_strike_banks_and_gather_pays_the_bank():
     term = src("Core/GameMechanics/Terminal.gd")
     assert "func bank_strike(" in term
-    assert "return is_measured or has_banked()" in term
+    assert "return is_bound" in term.split("func can_pop()")[1].split("\nfunc ")[0]
     probe = src("Core/Actions/ProbeActions.gd")
     measure = probe.split("static func action_measure(")[1].split("\nstatic func ")[0]
     assert "terminal.bank_strike(" in measure

@@ -11,7 +11,6 @@ extends Resource
 ##
 ## Terminal is the primary data source when attached:
 ##   plot.bound_register_id -> terminal.bound_register_id (if terminal) else projection fallback
-##   plot.is_measured -> terminal.is_measured (if terminal) else projection fallback
 ##
 ## Infrastructure (theta_frozen, lindblad_*, persistent_gates) delegates to
 ## register_infrastructure via QuantumComputer (unchanged).
@@ -41,15 +40,7 @@ var _bound_register_id: int = -1
 var _bound_biome_name: String = ""
 var _north_emoji: String = ""
 var _south_emoji: String = ""
-var _is_measured: bool = false
-var _measured_outcome: String = ""
-var _measured_probability: float = 0.0
 var bath_subplot_id: int = -1
-var _has_measurement_memory: bool = false
-var _memory_outcome: String = ""
-var _memory_probability: float = 0.0
-var _memory_north_emoji: String = ""
-var _memory_south_emoji: String = ""
 
 ## Delegating properties: terminal takes priority when present
 var bound_register_id: int:
@@ -64,15 +55,6 @@ var north_emoji: String:
 var south_emoji: String:
 	get: return terminal.south_emoji if terminal else _south_emoji
 	set(value): _south_emoji = value
-var is_measured: bool:
-	get: return terminal.is_measured if terminal else _is_measured
-	set(value): _is_measured = value
-var measured_outcome: String:
-	get: return terminal.measured_outcome if terminal else _measured_outcome
-	set(value): _measured_outcome = value
-var measured_probability: float:
-	get: return terminal.measured_probability if terminal else _measured_probability
-	set(value): _measured_probability = value
 
 ## Cached biome Node (resolved from bound_biome_name)
 var _cached_biome = null
@@ -151,15 +133,6 @@ func get_north_emoji() -> String:
 func get_south_emoji() -> String:
 	return south_emoji
 
-func get_is_measured() -> bool:
-	return is_measured
-
-func get_measured_outcome() -> String:
-	return measured_outcome
-
-func get_measured_probability() -> float:
-	return measured_probability
-
 # ============================================================================
 # REGISTER BINDING METHODS
 # ============================================================================
@@ -179,9 +152,6 @@ func bind_to_register(register_id: int, biome_name: String, emoji_pair: Dictiona
 	_bound_biome_name = biome_name
 	_north_emoji = emoji_pair.get("north", "")
 	_south_emoji = emoji_pair.get("south", "")
-	_is_measured = false
-	_measured_outcome = ""
-	_measured_probability = 0.0
 	_cached_biome = null
 
 
@@ -192,41 +162,7 @@ func unbind_register() -> void:
 	_bound_biome_name = ""
 	_north_emoji = ""
 	_south_emoji = ""
-	_is_measured = false
-	_measured_outcome = ""
-	_measured_probability = 0.0
 	_cached_biome = null
-
-
-func remember_measurement(outcome: String, probability: float, north_e: String = "", south_e: String = "") -> void:
-	# Store a non-live ghost snapshot for UI memory after the terminal is gone.
-	_has_measurement_memory = not outcome.is_empty()
-	_memory_outcome = outcome
-	_memory_probability = probability
-	_memory_north_emoji = north_e
-	_memory_south_emoji = south_e
-
-
-func clear_measurement_memory() -> void:
-	_has_measurement_memory = false
-	_memory_outcome = ""
-	_memory_probability = 0.0
-	_memory_north_emoji = ""
-	_memory_south_emoji = ""
-
-
-func has_measurement_memory() -> bool:
-	return _has_measurement_memory
-
-
-func get_measurement_memory() -> Dictionary:
-	return {
-		"has_memory": _has_measurement_memory,
-		"outcome": _memory_outcome,
-		"probability": _memory_probability,
-		"north_emoji": _memory_north_emoji,
-		"south_emoji": _memory_south_emoji
-	}
 
 
 # ============================================================================
@@ -345,9 +281,7 @@ func get_mass() -> float:
 ## Core Methods
 
 func get_dominant_emoji() -> String:
-	# Get the current outcome emoji (measured or dominant basis state).
-	if get_is_measured() and get_measured_outcome() != "":
-		return get_measured_outcome()
+	# Get the current outcome emoji (a coin between the two poles).
 	return get_north_emoji() if (randf() < 0.5) else get_south_emoji()
 
 

@@ -20,26 +20,12 @@ static func resolve_f(ctx) -> Dictionary:
 		return {"label": toast_lbl, "emoji": "📋"}
 	if ctx == null or not ctx.has_focused_qubit():
 		return {}
-	if ctx.register_bound and not bool(ctx.register_lit):
-		# Struck: the probe is still here but the plot went dark. F attends.
-		return {
-			"action": "attend",
-			"label": "Attend",
-			"emoji": "❔",
-			"hint": "Attend — light this dark plot again (free: the probe is still here). Then R strikes; Q gathers what is banked.",
-		}
 	if ctx.register_bound:
 		return {}
 	# Fill the Urn / berry ripen: mill names Fast-Fwd. Unbound leftover
 	# 💀 would remap F to Attend and the gated basin never ticks.
 	var UIProgression = load("res://UI/Core/UIProgression.gd")
 	if UIProgression != null and UIProgression.ace_f_keeps_fast_fwd():
-		return {}
-	# Struck but unbound: the strikes are banked and Q gathers them first
-	# (owner call 2026-11-11, gather-first). ace_f_would_attend already says
-	# so; offering Attend here showed "Attend [F]" on the chip while the
-	# route toast owned F (earnest, wave 36).
-	if UIProgression != null and UIProgression._plot_measured(int(UIProgression._focused_col())):
 		return {}
 	return {
 		"action": "attend",

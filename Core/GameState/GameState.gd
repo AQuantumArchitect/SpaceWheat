@@ -290,7 +290,8 @@ static func _normalize_known_icons(raw) -> Array:
 #   position: Vector2i - Grid coordinates (x, y)
 #   type_name: String - plot type ("wheat", "mushroom", etc.)
 #   is_planted: bool - Currently has an active crop
-#   has_been_measured: bool - Quantum state has been collapsed
+#   register_id, biome_name, north_emoji, south_emoji, strikes: an attended plot (a bound probe) and its bank
+#       (older v11 saves may also carry lit, has_been_measured, measured_outcome: read as attended / a one-entry bank)
 #   theta_frozen: bool - Measurement locked the theta value (stops Hamiltonian drift)
 #   entangled_with: Array[Vector2i] - Positions of entangled plots (bidirectional)
 #   persistent_gates: Array[Dictionary] - Persistent gate infrastructure (survives harvest)
@@ -370,7 +371,6 @@ static func create_for_grid(width: int, height: int):
 				"position": Vector2i(x, y),
 				"type_name": "wheat",
 				"is_planted": false,
-				"has_been_measured": false,
 				"theta_frozen": false,
 				"entangled_with": [],
 				"persistent_gates": [],

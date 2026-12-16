@@ -99,15 +99,14 @@ func _biome_zone_for_plot(grid_pos: Vector2i) -> String:
 
 func _on_terminal_measured(grid_pos: Vector2i, _terminal_id: String, outcome: String, _probability: float) -> void:
 	var zone := _biome_zone_for_plot(grid_pos)
-	# Polarity from the plot's remembered axis — what the player just read off
-	# the popped bubble. Unknown axis → equator (direction unknown, event seen).
+	# Polarity from the struck plot's axis — what the player just read off the
+	# bubble. Unknown axis → equator (direction unknown, event seen).
 	var z := 0.0
 	if _farm and _farm.get("grid") != null:
 		var plot = _farm.grid.get_plot(grid_pos)
-		if plot and plot.has_method("get_measurement_memory"):
-			var memory: Dictionary = plot.get_measurement_memory()
-			if bool(memory.get("has_memory", false)):
-				z = 1.0 if outcome == str(memory.get("north_emoji", "")) else -1.0
+		var term = plot.terminal if plot else null
+		if term != null and str(term.north_emoji) != "":
+			z = 1.0 if outcome == str(term.north_emoji) else -1.0
 	var binding := WitnessSpec.binding_for(WitnessOrgan.spec, "terminal_measured")
 	if not binding.is_empty():
 		WitnessOrgan.observe(zone, str(binding.get("role", "outcome")), z,

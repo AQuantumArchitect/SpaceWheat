@@ -178,7 +178,7 @@ def cmd_look(seat: str) -> dict:
     screen = _visible_lines(c, seat, st)
     bs = _turn(seat, st, c, "bubble_state")
     field = [{"pos": b.get("pos"), "axis": b.get("axis"),
-              "measured": bool(b.get("measured")), "biome": b.get("biome")}
+              "attended": bool(b.get("attended")), "biome": b.get("biome")}
              for b in bs.get("bubbles", []) if b.get("visible")] if bs.get("ok") else []
     # `field` lists only REVEALED bubbles, so before the first attendance it is
     # empty — leaving a mouse leg with nothing to aim `tap` at, and no way to
@@ -186,7 +186,7 @@ def cmd_look(seat: str) -> dict:
     # revealed or not, with the grid pos `tap` takes.
     glance = _turn(seat, st, c, "plot_glance")
     plots = [{"pos": p.get("pos"), "key": p.get("key"), "biome": p.get("biome"),
-              "revealed": p.get("revealed"), "measured": p.get("measured"),
+              "revealed": p.get("revealed"), "attended": p.get("attended"),
               "focused": p.get("focused")}
              for p in glance.get("plots", [])] if glance.get("ok") else []
     rs = _turn(seat, st, c, "resource_snapshot")

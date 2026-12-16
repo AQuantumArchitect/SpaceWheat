@@ -1,5 +1,6 @@
-"""Ace's attention loop (#75): attend lights, strike banks and darkens, gather
-never disturbs ρ; all dark = dormant (no evolution, no music).
+"""Ace's attention loop (#75): a plot is attended or it is not. Attend binds a
+probe, strike banks and leaves the plot attended, gather pays the bank, releases
+the probe and never disturbs ρ; nothing attended = dormant (no evolution, no music).
 
 tests/attention_loop_probe.gd boots a new game headless and walks the loop; the
 pins below hold the one architectural rule Luke set (2026-11-14): music is
@@ -44,16 +45,16 @@ def checks(tmp_path_factory):
     return rows
 
 
-def test_new_game_all_dark_is_dormant_and_silent(checks):
+def test_new_game_nothing_attended_is_dormant_and_silent(checks):
     c = checks["boot"]
-    assert c["lit"] == 0 and c["dormant"] is True
-    assert c["steps"] == 0 and c["rho_same"] is True, "ρ moved across 60 s with every plot dark"
+    assert c["attended"] == 0 and c["dormant"] is True
+    assert c["steps"] == 0 and c["rho_same"] is True, "ρ moved across 60 s with nothing attended"
     assert c["running"] is False and c["music"] is False
 
 
-def test_attend_lights_and_wakes_evolution_and_music(checks):
+def test_attend_wakes_evolution_and_music(checks):
     c = checks["attend"]
-    assert c["ok"] and c["lit"] == 1
+    assert c["ok"] and c["attended"] == 1
     assert c["steps"] > 0 and c["running"] is True
     assert c["music"] is True
 
@@ -67,39 +68,63 @@ def test_pause_button_stops_evolution_and_music_follows_evolution(checks):
     assert c["music"] is False
 
 
-def test_strike_banks_and_darkens_into_dormancy(checks):
+def test_strike_banks_and_leaves_the_plot_attended(checks):
     c = checks["strike"]
     assert c["resumed_music"] is True, "unpausing resumes evolution and with it the music"
     assert c["ok"] and sum(c["banked"].values()) > 0
-    assert c["term_lit"] is False and c["lit"] == 0 and c["dormant"] is True
-    assert c["steps"] == 0 and c["rho_same"] is True
-    assert c["music"] is False
+    assert c["term_attended"] is True and c["attended"] == 1 and c["dormant"] is False
+    assert c["steps"] > 0 and c["running"] is True, "an attended world keeps evolving after a strike"
+    assert c["music"] is True
 
 
-def test_gather_pays_the_bank_and_leaves_rho_bit_identical(checks):
+def test_strike_again_banks_a_second_entry_on_the_same_plot(checks):
+    c = checks["strike_again"]
+    assert c["ok"] and c["entries"] == 2 and c["attended"] == 1
+
+
+def test_gather_pays_the_bank_releases_the_probe_and_leaves_rho_bit_identical(checks):
     c = checks["gather"]
     assert c["ok"] and not c["noop"]
     for e, n in c["banked"].items():
         assert c["paid"].get(e, 0) == n
     assert c["rho_same"] is True
-    assert c["terminal"] is False, "a dark plot returns to fog once gathered"
+    assert c["terminal"] is False, "gather never leaves the probe bound"
+    assert c["attended"] == 0 and c["dormant"] is True
+    assert c["steps"] == 0 and c["music"] is False
 
 
-def test_gather_on_an_unstruck_plot_changes_nothing(checks):
-    c = checks["unstruck"]
-    assert c["ok"] and c["noop"]
+def test_gather_on_an_empty_bank_releases_and_charges_nothing(checks):
+    c = checks["empty_bank"]
+    assert c["ok"] and not c["noop"]
     assert c["paid"] == {}
-    assert c["rho_same"] is True and c["still_lit"] is True
+    assert c["rho_same"] is True
+    assert c["terminal"] is False and c["attended"] == 0
+
+
+def test_save_while_attended_loads_attended_with_its_bank(checks):
+    c = checks["save_attended"]
+    assert c["saved"] and c["loaded"]
+    assert c["attended"] == 1 and c["dormant"] is False
+    assert c["attended_plot"] is True and c["bank_kept"] is True
 
 
 def test_save_while_dormant_loads_dormant_with_the_same_rho(checks):
     c = checks["save"]
     assert c["saved"] and c["loaded"]
-    assert c["dormant_before"] is True and c["dormant"] is True and c["lit"] == 0
+    assert c["dormant_before"] is True and c["dormant"] is True and c["attended"] == 0
     assert c["steps"] == 0, "a loaded dormant world must not evolve"
     # Bit-identical up to the save file's JSON float encoding (~1e-17 measured).
     assert c["rho_close"] is True
-    assert c["bank_kept"] is True and c["music"] is False
+    assert c["music"] is False
+
+
+def test_reap_pays_every_bank_then_leaves_nothing_attended(checks):
+    c = checks["reap"]
+    assert c["ok"], c
+    assert c["attended_before"] > 1 and c["banked_before"] > 0, c
+    assert c["attended"] == 0 and c["plot_bound"] is False, "reap lets every probe go"
+    assert c["dormant"] is True and c["steps"] == 0
+    assert c["gain_keys"] > 0, "the reap paid"
 
 
 # --- source pins: one cause, one effect ---------------------------------------
@@ -109,7 +134,7 @@ def test_music_reads_only_the_evolution_layer():
     code = "\n".join(l.split("#", 1)[0] for l in src.splitlines() if not l.lstrip().startswith("##"))
     assert "evolution_running.connect(" in code
     for forbidden in ("paused_changed", "PlayerShell", "player_shell", ".paused",
-                      "get_lit_count", "is_attention_dormant", ".lit",
+                      "get_attended_count", "is_attention_dormant",
                       "terminal_bound", "terminal_released", "terminal_measured"):
         assert forbidden not in code, f"MusicManager must not read {forbidden!r}"
 
@@ -125,5 +150,5 @@ def test_gather_never_measures():
     src = read_source("Core/Actions/ProbeActions.gd")
     assert "_auto_measure_for_pop" not in src
     body = src[src.index("static func _prepare_pop_result("):src.index("## Q on a struck plot")]
-    for call in ("_project_register(", "_drain_register(", "mark_measured(", "release_register("):
+    for call in ("_project_register(", "_drain_register("):
         assert call not in body, call

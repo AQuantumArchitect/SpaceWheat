@@ -153,7 +153,7 @@ const EVOLUTION_DT: float = _PC.PHRAME_DT  # Seconds per evolution step (matches
 ## Layer 3: music plays only while the density matrix is actually evolving.
 ## The ONE source is BiomeEvolutionBatcher.evolution_running(bool) (plus its
 ## is_evolution_running() on the poll, for a tree that stopped ticking). No
-## pause button, all-dark flag or UI signal reaches music directly: anything
+## pause button, nothing-attended flag or UI signal reaches music directly: anything
 ## that halts evolution silences it, anything that resumes evolution resumes it.
 var stop_music_when_no_registers: bool = true  # Layer 3 enabled
 var _evolution_batcher = null  # the batcher whose evolution_running we follow
@@ -454,7 +454,7 @@ const SWELL_S := 1.2
 
 func _stop_for_layer3() -> void:
 	# Layer 3: evolution stopped, so the music stops (owner call 2026-11-14:
-	# all dark is silent, and a pause is silent). The ghost timer keeps the
+	# nothing attended is silent, and a pause is silent). The ghost timer keeps the
 	# track position; it only advances with evolution steps, so resuming picks
 	# the track up exactly where the parked world left it.
 	_layer3_stopped = true
@@ -589,29 +589,20 @@ func _get_biome_evolution_count(biome_name: String) -> int:
 
 
 func _biome_has_active_terminals(farm, biome_name: String) -> bool:
-	# Check if biome has terminals that are BOUND but NOT MEASURED.
-	#
-	# Active terminals = attending bubbles (not frozen/measured)
+	# Check if the biome has an attended plot (a bound terminal).
 	if not farm.terminal_pool or not farm.terminal_pool.has_method("get_terminals_in_biome"):
 		return false
 
 	var terminals = farm.terminal_pool.get_terminals_in_biome(biome_name)
 	var active_count := 0
-	var measured_count := 0
-	var unbound_count := 0
-
 	for terminal in terminals:
-		if terminal.is_bound and not terminal.is_measured:
+		if terminal.is_bound:
 			active_count += 1
-		elif terminal.is_measured:
-			measured_count += 1
-		else:
-			unbound_count += 1
 
 	var has_active = active_count > 0
 	if _verbose:
-		_log_info("[MusicManager] _biome_has_active_terminals(%s): active=%d, measured=%d, unbound=%d → %s" % [
-			biome_name, active_count, measured_count, unbound_count, has_active])
+		_log_info("[MusicManager] _biome_has_active_terminals(%s): attended=%d → %s" % [
+			biome_name, active_count, has_active])
 	return has_active
 
 

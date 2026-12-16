@@ -113,7 +113,8 @@ class HonestDrive:
         return self.press("'", settle=6, kind="farm")
 
     def attend(self, settle=8):
-        # On a dark plot the Ace fast-forward key attends it. Stage 1b moves
+        # On an unattended plot the Ace fast-forward key attends it (a strike
+        # leaves the plot attended; only Gather and Reap let a probe go). Stage 1b moves
         # Attend to the Captain; this is the one place the drive names it.
         return self.hats.verb("ace", "fast_forward", settle=settle, wear=False)
 
@@ -340,13 +341,14 @@ class HonestDrive:
         plots = self.field_plots(biome)
         focused = next((p["key"] for p in plots if p.get("focused")), None)
         for plot in plots:
-            if not plot.get("revealed"):
+            # Attended means a probe is bound; being in view is not the same.
+            if not plot.get("attended"):
                 key = plot["key"]
                 if key != focused:
                     self.select_plot(key.lower())
                     focused = key
                 self.attend()
-        return [p["key"] for p in self.field_plots(biome) if not p.get("revealed")]
+        return [p["key"] for p in self.field_plots(biome) if not p.get("attended")]
 
     def wayfinding(self, forest_key):
         self.go_biome(forest_key, settle=10)
@@ -365,7 +367,8 @@ class HonestDrive:
             self.select_plot(plot["key"].lower(), settle=6, mark=True)
         self.strike(settle=10, mass=True)
         self.gather_bank(settle=12, mass=True)
-        # Mass Strike restores the fog. Reveal the forest again for Charge.
+        # Mass Gather lets every probe go, so the forest is fog again. Attend it
+        # again for Charge.
         dark = self.attend_field("StarterForest")
         if dark:
             return f"StarterForest plots still dark after Mass Gather: {dark}"
@@ -707,11 +710,12 @@ class HonestDrive:
         return self.hats.wear(hat, settle=6)
 
     def reveal_for_track(self, biome, i):
-        """Icon hat F tracks only a plot you can see. A plot gone dark (a strike
-        or a Mass Gather restores the fog) is attended first, in the Ace hat
+        """Icon hat F tracks only a plot you can see. A plot nobody attends (a Gather
+        or a Reap lets its probe go; nothing attended also parks the whole
+        world, so no berry ripens) is attended first, in the Ace hat
         [8], exactly as the banner says: "attend it first, so you can see it"."""
         row = next((p for p in self.field_plots(biome) if p["key"].lower() == SEL_KEYS[i]), None)
-        if row is None or row.get("revealed"):
+        if row is None or row.get("attended"):
             return
         self.wear("ace")
         self.select_plot(SEL_KEYS[i])

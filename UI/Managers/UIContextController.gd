@@ -628,16 +628,6 @@ func _apply_probe_preview(actions: Dictionary) -> void:
 		var top = attend_preview.top_probabilities[0]
 		actions["R"].label = "Strike (%s %.0f%%)" % [top.get("emoji", "?"), top.get("probability", 0.0) * 100.0]
 
-	# Q = Extract: preview the collapsed outcome that's ready to cash out.
-	var biome_name = biome.get_biome_type() if biome.has_method("get_biome_type") else ""
-	var measured_terminals = []
-	for terminal in farm.terminal_pool.get_measured_terminals():
-		if terminal.bound_biome_name == biome_name:
-			measured_terminals.append(terminal)
-	if not measured_terminals.is_empty() and actions.has("Q"):
-		var measured_terminal = measured_terminals[0]
-		actions["Q"].label = "Gather (%s)" % str(measured_terminal.measured_outcome if measured_terminal.measured_outcome else "?")
-
 
 ## Which chip would a tap on the FOCUSED plot fire right now? Deliberately
 ## separate from _apply_probe_preview above, which keys off get_selected_plots()

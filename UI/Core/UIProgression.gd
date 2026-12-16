@@ -2047,9 +2047,7 @@ static func _plot_terminal(col: int):
 	var plot = _plot_at(col)
 	if plot != null and plot.terminal != null:
 		return plot.terminal
-	# lantern_door: Strike calls release_register (is_bound→false). The
-	# frozen measure still sits in the pool until Q. Plot.terminal can lag
-	# that snapshot; look up by grid pos (bound OR measured).
+	# Plot.terminal can lag the pool; look up the attended probe by grid pos.
 	var farm = _active_farm()
 	if farm == null or farm.terminal_pool == null:
 		return null
@@ -2061,28 +2059,30 @@ static func _plot_terminal(col: int):
 
 
 static func _plot_bound(col: int) -> bool:
-	# Occupied: a live probe or a frozen measure waiting for Q. Strike
-	# frees the register; the snapshot still owns the plot.
+	# Attended: a probe is bound to the plot (a strike leaves it so).
 	return _plot_terminal(col) != null
 
 
+## True when the attended plot at `col` holds a bank (it has been struck and
+## not yet gathered).
 static func _plot_measured(col: int) -> bool:
 	var term = _plot_terminal(col)
-	return term != null and (bool(term.is_measured) or (term.has_method("has_banked") and term.has_banked()))
+	return term != null and term.has_banked()
 
 
+## The glyph the bank is mostly made of ("" when nothing is banked).
 static func _measured_glyph(col: int) -> String:
 	var term = _plot_terminal(col)
-	if term != null and str(term.measured_outcome) != "":
-		return str(term.measured_outcome)
-	var plot = _plot_at(col)
-	if plot == null:
+	if term == null or not term.has_banked():
 		return ""
-	if plot.has_method("get_measured_outcome"):
-		return str(plot.get_measured_outcome())
-	if "measured_outcome" in plot:
-		return str(plot.measured_outcome)
-	return ""
+	var totals: Dictionary = term.banked_totals()
+	var best := ""
+	var best_n := -1
+	for e in totals:
+		if int(totals[e]) > best_n:
+			best_n = int(totals[e])
+			best = str(e)
+	return best
 
 
 static func _sprout_is_south(col: int) -> bool:
@@ -2204,9 +2204,6 @@ static func ace_f_would_attend() -> bool:
 		return false
 	var col := _focused_col()
 	if col < 0:
-		return false
-	# lantern_door: after Strike, is_bound drops. Q harvests. Do not Attend.
-	if _plot_measured(col):
 		return false
 	return not _plot_bound(col)
 

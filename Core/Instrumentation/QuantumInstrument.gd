@@ -517,12 +517,12 @@ func action_measure(grid_pos: Vector2i) -> Dictionary:
 		return {"success": false, "error": "not_attended",
 			"message": "Unattended — tap this plot (or F) to attend it first (%d🍞)." % bread_amount, "blocked": true}
 
-	# Resolve the biome from whichever binding the terminal carries (bound OR already
-	# measured) so the call reaches the single measure authority. ProbeActions.action_measure
-	# is that authority — it validates can_measure() and returns the precise verdict
-	# (not_bound / already_measured→pop / cannot_measure). We do NOT re-check it here:
-	# a duplicate gate upstream only shadowed those richer messages with a vague one.
-	var biome_name = terminal.bound_biome_name if terminal.bound_biome_name != "" else terminal.measured_biome_name
+	# Resolve the biome from the terminal's binding so the call reaches the single
+	# measure authority. ProbeActions.action_measure is that authority — it
+	# validates can_measure() and returns the precise verdict (not_bound). We do
+	# NOT re-check it here: a duplicate gate upstream only shadowed those richer
+	# messages with a vague one.
+	var biome_name = terminal.bound_biome_name
 	if biome_name == "":
 		# Zombie terminal: present on the plot but binding-less (historically
 		# produced by the double-dispatch bug firing pop twice on one click;
@@ -543,7 +543,7 @@ func action_measure(grid_pos: Vector2i) -> Dictionary:
 		terminal = _plot.terminal if _plot else null
 		if not terminal:
 			return {"success": false, "error": "no_terminal", "message": "No terminal at selection", "blocked": true}
-		biome_name = terminal.bound_biome_name if terminal.bound_biome_name != "" else terminal.measured_biome_name
+		biome_name = terminal.bound_biome_name
 		if biome_name == "":
 			return {"success": false, "error": "no_biome", "message": "Terminal not bound to biome", "blocked": true}
 	var biome = _resolve_biome(biome_name)
@@ -579,14 +579,12 @@ func action_pop(grid_pos: Vector2i) -> Dictionary:
 
 	_detach_terminal_from_plot(terminal)
 	var result = ProbeActions.action_pop(terminal, terminal_pool, economy, farm)
-	if not result.get("success", false) or bool(result.get("noop", false)) \
-			or not bool(result.get("released", true)):
+	if not result.get("success", false) or bool(result.get("noop", false)):
 		# The probe was not released: a refused gather (short 🧺, cost commit
-		# failure, …), a no-op (nothing banked), or a gather on a lit plot
-		# (Q takes the bank, the attention stays). Left detached, the plot is
-		# dead — Attend says "already attended" (pool still binds the
-		# register), Strike says "Unattended", Gather says "No terminal"
-		# (playtest 2026-10-29). Put the probe back.
+		# failure, …) or a no-op. Left detached, the plot is dead — Attend
+		# says "already attended" (pool still binds the register), Strike
+		# says "Unattended", Gather says "No terminal" (playtest
+		# 2026-10-29). Put the probe back.
 		_reattach_terminal_to_plot(terminal)
 	if bool(result.get("noop", false)):
 		return result
@@ -1792,9 +1790,10 @@ func victory_lap() -> Dictionary:
 
 	var harvest_total = 0
 	var harvest_failures: Array = []
-	var measured_terminals: Array = terminal_pool.get_measured_terminals().duplicate()
-	for terminal in measured_terminals:
-		if not terminal:
+	# Gather every plot the lap just struck: each pays its bank and lets go.
+	var struck_terminals: Array = terminal_pool.get_active_terminals().duplicate()
+	for terminal in struck_terminals:
+		if not terminal or not terminal.has_banked():
 			continue
 		_detach_terminal_from_plot(terminal)
 		var pop = ProbeActions.action_pop(terminal, terminal_pool, economy, farm)
@@ -1875,12 +1874,11 @@ func victory_lap_partial(selected_biomes: Array[String] = [], max_registers: int
 		var biome = farm.grid.get_biome(t_biome)
 		if not biome:
 			continue
-		if not bool(terminal.is_measured):
-			var measure = ProbeActions.action_measure(terminal, biome, economy, farm)
-			if not measure.get("success", false):
-				pop_failures.append({"biome": t_biome, "error": "measure_failed"})
-				continue
-			_emit_farm_action("measure", measure)
+		var measure = ProbeActions.action_measure(terminal, biome, economy, farm)
+		if not measure.get("success", false):
+			pop_failures.append({"biome": t_biome, "error": "measure_failed"})
+			continue
+		_emit_farm_action("measure", measure)
 		_detach_terminal_from_plot(terminal)
 		var pop = ProbeActions.action_pop(terminal, terminal_pool, economy, farm)
 		if pop.get("success", false):
@@ -2002,8 +2000,6 @@ func _attach_terminal_to_plot(t) -> void:
 	if t and t.grid_position != GridSentinel.INVALID_POSITION and farm and farm.grid:
 		var plot = farm.grid.get_plot(t.grid_position)
 		if plot:
-			if plot.has_method("clear_measurement_memory"):
-				plot.clear_measurement_memory()
 			plot.terminal = t
 
 
@@ -2014,9 +2010,8 @@ func _detach_terminal_from_plot(t) -> void:
 			plot.terminal = null
 
 
-## Undo _detach_terminal_from_plot after a REFUSED pop. Unlike
-## _attach_terminal_to_plot it keeps the plot's measurement memory: nothing
-## was harvested or released, so nothing about the plot changed.
+## Undo _detach_terminal_from_plot after a REFUSED pop: nothing was harvested
+## or released, so nothing about the plot changed.
 func _reattach_terminal_to_plot(t) -> void:
 	if t and t.grid_position != GridSentinel.INVALID_POSITION and farm and farm.grid:
 		var plot = farm.grid.get_plot(t.grid_position)

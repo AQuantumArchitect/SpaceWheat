@@ -215,43 +215,6 @@ func apply_lifeless_visual(emojis_dict: Dictionary = {}) -> void:
 	emoji_south_opacity = 0.0
 
 
-func apply_measured_visual(measured_outcome: String = "", north_value: String = "", south_value: String = "") -> void:
-	# Apply a frozen measured visual state. A measured bubble is a static readout —
-	# it must be fully visible on its own, NOT wait on the spawn fade-in (which never
-	# completes once the terminal is measured). Force full scale/alpha here.
-	is_lifeless = false
-	is_spawning = false
-	visual_scale = 1.0
-	visual_alpha = 1.0
-	if north_value != "":
-		emoji_north = north_value
-	if south_value != "":
-		emoji_south = south_value
-
-	energy = 1.0
-	purity = 1.0
-	coherence = 0.0
-	color = Color(0.75, 0.75, 0.75, 0.9)
-
-	if measured_outcome != "":
-		if measured_outcome == emoji_north:
-			emoji_north_opacity = 1.0
-			emoji_south_opacity = 0.0
-			p_north = 1.0
-			p_south = 0.0
-		elif measured_outcome == emoji_south:
-			emoji_north_opacity = 0.0
-			emoji_south_opacity = 1.0
-			p_north = 0.0
-			p_south = 1.0
-		else:
-			emoji_north_opacity = 0.0
-			emoji_south_opacity = 0.0
-	else:
-		emoji_north_opacity = 0.0
-		emoji_south_opacity = 0.0
-
-
 func apply_quantum_snapshot(snap: Dictionary, smooth_radius: bool = false) -> bool:
 	# Apply a resolved quantum visualization snapshot to this node.
 	if snap.is_empty():
@@ -356,16 +319,7 @@ func update_from_quantum_state(batcher = null):
 	# Has real quantum data - not lifeless
 	is_lifeless = false
 
-	# === CHECK IF MEASURED: If so, freeze at measurement outcome ===
-	var is_measured_now = is_terminal_measured()
-	if is_measured_now:
-		if terminal and terminal.is_measured and terminal.measured_outcome:
-			apply_measured_visual(terminal.measured_outcome, terminal.north_emoji, terminal.south_emoji)
-		else:
-			apply_measured_visual()
-		return
-
-	# === QUERY BIOME FOR REAL QUANTUM DATA (UNMEASURED ONLY) ===
+	# === QUERY BIOME FOR REAL QUANTUM DATA ===
 	# Get emojis from either terminal or plot
 	var emojis = {}
 	if terminal and terminal.is_bound:
@@ -455,13 +409,6 @@ func get_emoji_opacities(biome = null) -> Dictionary:
 	if not terminal or not terminal.is_bound:
 		return {"north": emoji_north_opacity, "south": emoji_south_opacity}
 
-	# If measured, show only the measured outcome
-	if terminal.is_measured:
-		if terminal.measured_outcome == terminal.north_emoji:
-			return {"north": 1.0, "south": 0.0}
-		else:
-			return {"north": 0.0, "south": 1.0}
-
 	# If no biome provided, try to resolve from terminal's biome name
 	if not biome and biome_resolver.is_valid() and terminal.bound_biome_name != "":
 		biome = biome_resolver.call(terminal.bound_biome_name)
@@ -488,15 +435,6 @@ func get_emoji_opacities(biome = null) -> Dictionary:
 	if mass > 0.001:
 		return {"north": north_prob / mass, "south": south_prob / mass}
 	return {"north": emoji_north_opacity, "south": emoji_south_opacity}
-
-
-func is_terminal_measured() -> bool:
-	# Check if this node's terminal is measured (v2 single source of truth)
-	if terminal:
-		return terminal.is_measured
-	if plot:
-		return plot.is_measured
-	return false
 
 
 func _get_verbose():

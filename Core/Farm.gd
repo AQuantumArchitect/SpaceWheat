@@ -221,7 +221,7 @@ signal identity_band_changed(prev_band: String, new_band: String, purity: float,
 ## First time the player's focus lands on a plot (cursor selection or any action on it).
 ## Cosmetic reveal signal — the force graph wakes that plot's bubble. Fires once per plot.
 signal plot_revealed(grid_pos: Vector2i)
-signal plot_unrevealed(grid_pos: Vector2i)   # fog came back on a plot (a re-darkened lesson field)
+signal plot_unrevealed(grid_pos: Vector2i)   # fog came back on a plot
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -257,17 +257,6 @@ func emit_action_signal(action: String, result: Dictionary, grid_pos: Vector2i =
 		"measure":
 			var terminal = result.get("terminal")
 			var terminal_id = terminal.terminal_id if terminal else result.get("terminal_id", "")
-			if grid_pos != GridSentinel.INVALID_POSITION and grid:
-				var plot = grid.get_plot(grid_pos)
-				if plot and plot.has_method("remember_measurement"):
-					var north = terminal.north_emoji if terminal else ""
-					var south = terminal.south_emoji if terminal else ""
-					plot.remember_measurement(
-						result.get("outcome", ""),
-						result.get("probability", result.get("recorded_probability", 0.0)),
-						north,
-						south
-					)
 			terminal_measured.emit(grid_pos, terminal_id,
 				result.get("outcome", ""), result.get("probability", 0.0))
 
@@ -1040,7 +1029,7 @@ func _physics_process(delta: float) -> void:
 			biome_evolution_batcher.hold_evolution()
 		return
 
-	# All dark = dormant (no plot lit): the world is parked exactly where the
+	# Nothing attended = dormant: the world is parked exactly where the
 	# player left it. Nothing below touches ρ either (Lindblad pumps, gated
 	# channels, bridges, faction decay, market locks) — the same as a pause.
 	if biome_evolution_batcher and biome_evolution_batcher.is_attention_dormant():
@@ -1650,7 +1639,7 @@ func _release_terminals_in_biome(biome_name: String) -> void:
 	for terminal in terminal_pool.get_all_terminals():
 		if not terminal:
 			continue
-		var terminal_biome = str(terminal.bound_biome_name if terminal.bound_biome_name != "" else terminal.measured_biome_name)
+		var terminal_biome = str(terminal.bound_biome_name)
 		if terminal_biome == biome_name:
 			terminals_to_release.append(terminal)
 

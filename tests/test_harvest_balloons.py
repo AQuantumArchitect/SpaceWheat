@@ -20,15 +20,14 @@ def body(path: str, name: str) -> str:
     return re.split(r"\n(?:static )?func ", source[function.end():], maxsplit=1)[0]
 
 
-def test_gather_refuses_unstruck_plots() -> None:
+def test_gather_pays_a_bank_and_lets_an_empty_attended_plot_go() -> None:
     prep = body(PROBE, "_prepare_pop_result")
     assert re.search(r"if terminal\.has_banked\(\):\s+return _pay_bank\(", prep)
-    assert re.search(
-        r'if not terminal\.is_measured:\s+return _noop\("nothing_banked", "Nothing banked here',
-        prep,
-    )
+    # An attended plot with an empty bank succeeds, charges nothing and is released.
+    assert '"empty_bank": true' in prep
+    assert "_preflight_cost" not in prep and "_commit_cost" not in prep
     assert "return not strikes.is_empty()" in body(TERM, "has_banked")
-    assert "return is_measured or has_banked()" in body(TERM, "can_pop")
+    assert "return is_bound" in body(TERM, "can_pop")
     assert re.search(
         r"if terminal and terminal\.can_pop\(\):\s+return true\s+return false",
         body(VAL, "_can_execute_pop"),
@@ -36,19 +35,15 @@ def test_gather_refuses_unstruck_plots() -> None:
 
 
 def test_gather_does_not_collapse_or_blank() -> None:
-    # Gather may return a dark probe to the pool. A lit probe survives payout.
+    # Gather always releases the probe: it is never left bound.
     pop = body(PROBE, "action_pop")
     for gather_step in (pop, body(PROBE, "_prepare_pop_result"), body(PROBE, "_pay_bank")):
         for call in ("action_measure(", "_project_register(", "_drain_register("):
             assert call not in gather_step
-    assert re.search(
-        r"if terminal\.is_bound and bool\(terminal\.lit\):\s+"
-        r"terminal\.strikes\.clear\(\)\s+terminal\.state_changed\.emit\(terminal\)\s+"
-        r'harvest_result\["released"\] = false\s+return harvest_result\s+'
-        r"terminal_pool\.release_terminal\(terminal\)",
-        pop,
-    )
-    assert 'or not bool(result.get("released", true)):' in body(INST, "action_pop")
+    assert "terminal_pool.release_terminal(terminal)" in pop
+    assert 'harvest_result["released"] = true' in pop
+    assert '["released"] = false' not in pop
+    assert "terminal.lit" not in pop
     assert "\n\t\t_reattach_terminal_to_plot(terminal)" in body(INST, "action_pop")
 
 
@@ -88,26 +83,22 @@ def test_gather_cashes_focused_plot_only() -> None:
     assert 'economy.add_resource(str(e), int(totals[e]), "pop")' in pay
 
 
-def test_strike_banks_the_outcome_and_darkens_the_plot() -> None:
+def test_strike_banks_the_outcome_and_leaves_the_plot_attended() -> None:
     measure = body(PROBE, "action_measure")
     assert "terminal.bank_strike(outcome, amount, recorded_probability)" in measure
-    assert "terminal.darken()" in measure
+    assert "darken" not in measure and "release_" not in measure
     bank = body(TERM, "bank_strike")
     assert 'strikes.append({"resource": resource, "amount": amount, "probability": probability})' in bank
-    darken = body(TERM, "darken")
-    assert "lit = false" in darken
-    assert "is_bound =" not in darken
-    assert "strikes.clear()" not in darken
+    assert "is_bound =" not in bank
+    assert "strikes.clear()" not in bank
 
 
-def test_reattend_preserves_the_bank_for_another_strike() -> None:
+def test_strike_again_needs_no_second_attend() -> None:
+    # An attended plot can be struck again at once: there is no dark state to light.
     attend = body(PROBE, "action_attend")
-    assert "get_terminal_for_register(resolved_register, biome_name)" in attend
-    assert re.search(r"if held != null and not bool\(held\.lit\):\s+held\.light\(\)", attend)
-    light = body(TERM, "light")
-    assert "lit = true" in light
-    assert "strikes.clear()" not in light
-    assert "return is_bound and not is_measured and lit" in body(TERM, "can_measure")
+    assert ".light()" not in attend and "\"relit\"" not in attend
+    assert re.search(r'return _noop\("already_bound",', attend)
+    assert "return is_bound" in body(TERM, "can_measure")
     totals = body(TERM, "banked_totals")
     assert "for s in strikes:" in totals
     assert '+ int(s.get("amount", 0))' in totals

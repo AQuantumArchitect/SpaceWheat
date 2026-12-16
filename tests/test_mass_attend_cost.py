@@ -59,10 +59,5 @@ def test_plain_f_chip_on_held_fogged_plot_is_honest_fast_forward(attend_rows):
     assert chip["cost"] == {"🍞": 1}
 
 
-def test_attend_on_dark_held_plot_shows_no_cost_and_spends_no_bread(attend_rows):
-    row = attend_rows["attend"]
-    assert row["revealed"]
-    assert row["relit"]
-    assert row["spent"] == 0
-    assert row["chip"]["cost"] == {}
-    assert row["chip"]["action"] == "attend"
+# There is no dark held plot to re-attend any more: an attended plot is bound, and
+# plain F on it is Fast-Fwd (covered above), never a free "relight".

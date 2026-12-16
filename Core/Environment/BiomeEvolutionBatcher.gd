@@ -375,7 +375,7 @@ signal biome_ready(biome_name: String)
 ## MusicManager listens to this and to nothing else.
 signal evolution_running(running: bool)
 
-## Attention gate (Terminal.lit): when no plot anywhere is lit the world is
+## Attention gate: when no plot anywhere is attended the world is
 ## dormant and physics_process does not step. Probes and labs that drive
 ## evolution with no terminals at all may switch it off.
 var attention_gate_enabled: bool = true
@@ -678,8 +678,6 @@ func _connect_runtime_activity_signals() -> void:
 			InstrumentLocator._safe_connect(terminal_pool.terminal_bound, _on_terminal_pool_terminal_bound)
 		if terminal_pool.has_signal("terminal_unbound"):
 			InstrumentLocator._safe_connect(terminal_pool.terminal_unbound, _on_terminal_pool_terminal_unbound)
-		if terminal_pool.has_signal("terminal_measured"):
-			InstrumentLocator._safe_connect(terminal_pool.terminal_measured, _on_terminal_pool_terminal_measured)
 
 
 func _disconnect_runtime_activity_signals() -> void:
@@ -688,8 +686,6 @@ func _disconnect_runtime_activity_signals() -> void:
 			InstrumentLocator._safe_disconnect(terminal_pool.terminal_bound, _on_terminal_pool_terminal_bound)
 		if terminal_pool.has_signal("terminal_unbound"):
 			InstrumentLocator._safe_disconnect(terminal_pool.terminal_unbound, _on_terminal_pool_terminal_unbound)
-		if terminal_pool.has_signal("terminal_measured"):
-			InstrumentLocator._safe_disconnect(terminal_pool.terminal_measured, _on_terminal_pool_terminal_measured)
 
 
 func _on_terminal_pool_terminal_bound(terminal: RefCounted, _register_id: int) -> void:
@@ -697,10 +693,6 @@ func _on_terminal_pool_terminal_bound(terminal: RefCounted, _register_id: int) -
 
 
 func _on_terminal_pool_terminal_unbound(terminal: RefCounted) -> void:
-	_mark_biome_activity_dirty(terminal.bound_biome_name if terminal else "")
-
-
-func _on_terminal_pool_terminal_measured(terminal: RefCounted, _outcome: String) -> void:
 	_mark_biome_activity_dirty(terminal.bound_biome_name if terminal else "")
 
 
@@ -1335,7 +1327,7 @@ func physics_process(delta: float):
 		hold_evolution()
 		return
 
-	# All dark = dormant: nothing is attended, so nothing evolves.
+	# Nothing attended = dormant: nothing evolves.
 	if is_attention_dormant():
 		hold_evolution()
 		return
@@ -1374,13 +1366,13 @@ func physics_process(delta: float):
 
 # === EVOLUTION RUNNING (the one signal music follows) ===
 
-## True when no plot anywhere is lit (Terminal.lit): the world is parked.
+## True when no plot anywhere is attended: the world is parked.
 func is_attention_dormant() -> bool:
 	if not attention_gate_enabled or terminal_pool == null:
 		return false
-	if not terminal_pool.has_method("get_lit_count"):
+	if not terminal_pool.has_method("get_attended_count"):
 		return false
-	return int(terminal_pool.get_lit_count()) == 0
+	return int(terminal_pool.get_attended_count()) == 0
 
 
 ## Is ρ being stepped right now? False while held (pause, menus, dormant) or

@@ -182,17 +182,10 @@ def test_player_shell_passes_through_clicks_it_does_not_claim() -> None:
 
 
 def test_bubble_tap_verb_resolution_uses_terminal_state_methods() -> None:
-    # handle_bubble_tap used to gate the attend/measure/pop verb choice on a
-    # hand-rolled "terminal.is_bound" check BEFORE looking at is_measured.
-    # Terminal.gd's MEASURE handler calls release_register(), which intentionally
-    # sets is_bound=false while KEEPING is_measured=true (the register frees for
-    # reuse; the terminal keeps its frozen snapshot so it can still be popped --
-    # exactly Terminal.can_pop()'s documented case). Gating on is_bound first
-    # excluded that state entirely, so every mouse Strike immediately fell through
-    # to "attend" again instead of advancing to Extract -- the Attend->Strike->
-    # Extract loop could never complete by mouse. Fixed by using the terminal's
-    # own can_pop()/can_measure() methods. Verified live: tap 1 (attend) -> tap 2
-    # (measure) -> tap 3 (pop), all success=true, mouse-only.
+    # The attend/measure/pop verb choice reads the terminal's own state methods
+    # (can_measure() for strike, can_pop() for gather), not hand-rolled flags. One
+    # attention state: a plot is attended (a probe is bound) or it is not, so a
+    # strike leaves it attended and the next tap strikes again; Gather releases it.
     src = _read("UI/Core/QuantumInstrumentInput.gd")
     assert "terminal.can_pop()" in src
     assert "terminal.can_measure()" in src

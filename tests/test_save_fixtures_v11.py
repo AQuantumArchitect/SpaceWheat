@@ -1,5 +1,5 @@
 """Version 11 save fixtures: what a struck dark plot and a legacy measured terminal hold,
-and what this tree loads them as TODAY.
+and what this tree loads them as (one attention state: attended, with a bank).
 
 tests/fixtures/v11_struck_dark.tres  was played: a headless rig struck plot G on TheDemos
     (Ace: attend, strike) and wrote the save. The plot is dark and still holds its probe
@@ -9,8 +9,11 @@ tests/fixtures/v11_legacy_measured.tres  was CONSTRUCTED by editing a copy of th
     dropped and its outcome is written as measured_outcome / measured_probability, the
     legacy measured snapshot (is_measured true on load). It still declares version 11.
 
-The load results asserted below are today's: stage 1a of the instrument rework
-(one attention state) changes them on purpose, and this test is then restated.
+Stage 1a of the instrument rework (one attention state) changed the load results on
+purpose; the fixtures themselves are the version 11 files, not regenerated. The save
+version did not move because no exported GameState field changed. The loader ignores the
+legacy lit and has_been_measured keys, and turns measured_outcome and measured_probability
+on a bound plot into a one-entry bank. Neither read is gated on the save version.
 """
 import os
 import re
@@ -77,14 +80,13 @@ def _bank_from_file(path: Path):
 
 
 @LONG
-def test_struck_dark_plot_loads_today_bound_dark_with_its_bank(rig_boot):
+def test_struck_dark_plot_loads_attended_with_its_bank(rig_boot):
     terms = _boot_and_load(rig_boot, STRUCK)
     t = terms[(0, 0)]
-    # TODAY (before stage 1a): the probe is still bound, the plot is dark, the bank is kept,
-    # and the terminal is not "measured" (a strike banks and remembers; it does not freeze).
+    # A plot saved dark (a "lit": false key) held its probe: it loads attended, with the
+    # bank it held. The lit key is read by nothing, and the terminal row has none.
     assert t["bound"] is True
-    assert t["lit"] is False
-    assert t["is_measured"] is False
+    assert "lit" not in t and "is_measured" not in t
     want = _bank_from_file(STRUCK)
     assert len(t["strikes"]) == 1
     got = t["strikes"][0]
@@ -93,18 +95,18 @@ def test_struck_dark_plot_loads_today_bound_dark_with_its_bank(rig_boot):
 
 
 @LONG
-def test_legacy_measured_terminal_loads_today_as_measured_and_lit_with_no_bank(rig_boot):
+def test_legacy_measured_terminal_loads_attended_with_a_one_entry_bank(rig_boot):
     terms = _boot_and_load(rig_boot, LEGACY)
     t = terms[(0, 0)]
     p = _first_plot(LEGACY)
     outcome = re.search(r'"measured_outcome": "([^"]+)"', p).group(1)
     prob = float(re.search(r'"measured_probability": ([0-9.]+)', p).group(1))
-    # TODAY (before stage 1a): a legacy measured snapshot loads as a bound, MEASURED terminal
-    # (is_measured true, outcome and probability kept), lit (a pre-attention save carries no
-    # flag, so the probe is lit), and holds no bank.
+    # A legacy measured snapshot loads attended, with a bank of one entry built from the
+    # measured outcome and probability (priced like a strike of that outcome, at least 1).
     assert t["bound"] is True
-    assert t["is_measured"] is True
-    assert t["measured_outcome"] == outcome
-    assert t["measured_probability"] == pytest.approx(prob)
-    assert t["lit"] is True
-    assert t["strikes"] == []
+    assert "is_measured" not in t and "measured_outcome" not in t
+    assert len(t["strikes"]) == 1
+    got = t["strikes"][0]
+    assert got["resource"] == outcome
+    assert got["probability"] == pytest.approx(prob)
+    assert int(got["amount"]) >= 1

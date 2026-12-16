@@ -20,7 +20,6 @@ extends RefCounted
 ##   pool.unbind_terminal(terminal)  # Release binding
 
 signal terminal_bound(terminal: RefCounted, register_id: int)
-signal terminal_measured(terminal: RefCounted, outcome: String)
 signal terminal_unbound(terminal: RefCounted)
 signal terminal_unbound_at(grid_position: Vector2i, terminal_id: String)
 signal pool_exhausted()  # Emitted when all terminals are bound
@@ -46,15 +45,13 @@ func _initialize_pool() -> void:
 	for i in range(pool_size):
 		var terminal = TerminalClass.new("T_%02d" % i)
 		terminal.state_changed.connect(_on_terminal_state_changed)
-		terminal.measured.connect(_on_terminal_measured.bind(terminal))
 		terminals.append(terminal)
 
 
 ## Get the first unbound terminal, or null if all are bound
 func get_unbound_terminal() -> RefCounted:
 	for terminal in terminals:
-		# Measured snapshots still occupy until pop. Do not recycle as Attend.
-		if not terminal.is_bound and not terminal.is_measured:
+		if not terminal.is_bound:
 			return terminal
 	return null
 
@@ -63,7 +60,7 @@ func get_unbound_terminal() -> RefCounted:
 func get_unbound_terminals() -> Array:
 	var result: Array = []
 	for terminal in terminals:
-		if not terminal.is_bound and not terminal.is_measured:
+		if not terminal.is_bound:
 			result.append(terminal)
 	return result
 
@@ -90,15 +87,6 @@ func get_terminal_for_register(register_id: int, biome_name: String) -> RefCount
 	# Query Terminal objects directly to find binding by biome NAME (not object reference)
 	for terminal in terminals:
 		if terminal.is_bound and terminal.bound_register_id == register_id and terminal.bound_biome_name == biome_name:
-			return terminal
-	return null
-
-
-func get_measured_terminal_for_register(register_id: int, biome_name: String) -> RefCounted:
-	# Strike releases is_bound and keeps measured_register_id until pop.
-	for terminal in terminals:
-		if terminal.is_measured and int(terminal.measured_register_id) == register_id \
-				and str(terminal.measured_biome_name) == biome_name:
 			return terminal
 	return null
 
@@ -151,25 +139,11 @@ func unbind_terminal(terminal: RefCounted) -> void:
 
 
 func release_terminal(terminal: RefCounted) -> void:
-	# Fully remove a terminal from the field, regardless of bound/measured state.
+	# Let a probe go: the plot is unattended afterwards.
 	if not terminal:
 		return
 	if terminal.is_bound:
 		unbind_terminal(terminal)
-		return
-	if not terminal.is_measured and terminal.grid_position == GridSentinel.INVALID_POSITION:
-		return
-
-	var old_pos = terminal.grid_position
-	var old_id = terminal.terminal_id
-	terminal.clear_measurement()
-	terminal.current_emoji = ""
-	terminal.north_emoji = ""
-	terminal.south_emoji = ""
-	terminal.grid_position = GridSentinel.INVALID_POSITION
-	terminal_unbound.emit(terminal)
-	if old_pos != GridSentinel.INVALID_POSITION:
-		terminal_unbound_at.emit(old_pos, old_id)
 
 
 ## Check if a register is currently bound (queries Terminal state directly)
@@ -198,29 +172,16 @@ func get_all_terminals() -> Array:
 	return terminals
 
 
-## Get terminals that are measured but not yet popped
-func get_measured_terminals() -> Array:
-	var result: Array = []
-	for terminal in terminals:
-		if terminal.is_measured:
-			result.append(terminal)
-	return result
-
-
-## Get terminals that are bound but not yet measured
+## Get the attended terminals (the bound ones).
 func get_active_terminals() -> Array:
-	var result: Array = []
-	for terminal in terminals:
-		if terminal.is_bound and not terminal.is_measured:
-			result.append(terminal)
-	return result
+	return get_bound_terminals()
 
 
 ## Get terminal by grid position (bubble location)
-## Returns null if no terminal (bound or measured) occupies that slot
+## Returns null if no attended terminal occupies that slot
 func get_terminal_at_grid_pos(grid_pos: Vector2i) -> RefCounted:
 	for terminal in terminals:
-		if terminal.grid_position == grid_pos and (terminal.is_bound or terminal.is_measured):
+		if terminal.grid_position == grid_pos and terminal.is_bound:
 			return terminal
 	return null
 
@@ -279,11 +240,6 @@ func _on_terminal_state_changed(_terminal: RefCounted) -> void:
 	pass
 
 
-## Callback when terminal is measured
-func _on_terminal_measured(outcome: String, terminal: RefCounted) -> void:
-	terminal_measured.emit(terminal, outcome)
-
-
 ## String representation for debugging
 func _to_string() -> String:
 	return "TerminalPool[%d terminals, %d bound, %d free]" % [
@@ -291,13 +247,9 @@ func _to_string() -> String:
 	]
 
 
-## Attention: how many plots are lit (attended) right now. Zero = dormant.
-func get_lit_count() -> int:
-	var n := 0
-	for terminal in terminals:
-		if terminal.is_bound and bool(terminal.lit):
-			n += 1
-	return n
+## Attention: how many plots are attended right now. Zero = dormant.
+func get_attended_count() -> int:
+	return get_bound_count()
 
 
 ## Helper: Get all terminals bound in a specific biome

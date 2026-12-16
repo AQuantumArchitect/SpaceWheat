@@ -49,9 +49,6 @@ func get_semantic_emoji() -> String:
 		var emojis = get_plot_emojis()
 		return emojis.get("north", "")
 
-	var outcome = get_measured_outcome()
-	if outcome != "":
-		return outcome
 	return get_basis_labels()[0]
 
 

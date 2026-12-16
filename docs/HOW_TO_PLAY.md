@@ -15,7 +15,7 @@ you a chain of small asks on the quest board.
 
 1. Pick a plot: `G H J K L ;` (left to right) — or just tap it. **With a mouse or
    touch, the first tap on a plot only selects it; tapping the selected plot again
-   does the recommended thing** (Attend, Strike or Gather — the lit Ace chip names
+   does the recommended thing** (Attend, Strike or Gather — the Ace chip names
    which). Keep tapping the same plot to walk the loop; tap a different plot to
    move the selection.
 2. **F** attends — mount an expedition (costs 🍞: breaking bread opens

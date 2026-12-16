@@ -70,16 +70,16 @@ def test_inner_world_viz_cache_carries_h(probe):
     assert probe["INNER_H"]["viz_h_terms"] > 0, probe["INNER_H"]
 
 
-def test_inner_world_is_dormant_when_all_dark(probe):
+def test_inner_world_is_dormant_when_nothing_is_attended(probe):
     d = probe["INNER_DORMANT"]
-    assert d["lit"] == 0 and d["dormant"], d
+    assert d["attended_count"] == 0 and d["dormant"], d
     assert d["steps"] == 0, d
     assert d["drift"] == 0.0, d
 
 
 def test_inner_world_evolves_and_stays_pure(probe):
     evo = probe["INNER_EVO"]
-    assert evo["attended"] and evo["lit"] > 0, evo
+    assert evo["attended"] and evo["attended_count"] > 0, evo
     assert evo["steps"] > 0, evo
     assert evo["drift"] > 1e-3, evo
     assert evo["min_purity"] > 0.999, evo
@@ -88,7 +88,7 @@ def test_inner_world_evolves_and_stays_pure(probe):
 
 def test_outer_biome_still_evolves(probe):
     evo = probe["OUTER_EVO"]
-    assert evo["attended"] and evo["lit"] > 0, evo
+    assert evo["attended"] and evo["attended_count"] > 0, evo
     assert evo["drift"] > 1e-3, evo
 
 

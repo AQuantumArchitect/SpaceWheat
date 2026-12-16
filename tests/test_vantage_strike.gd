@@ -150,16 +150,16 @@ func _run() -> void:
 	var attended_terminal = attended_plot.terminal if attended_plot else null
 	_check(attended.get("success", false), "Attend (action_attend) succeeds: %s" % str(attended.get("message", "")))
 	_check(attended_terminal != null, "attend bound a terminal at %s" % gp)
-	_check(attended_terminal != null and not attended_terminal.is_measured, "attended terminal is bound, not yet measured")
+	_check(attended_terminal != null and attended_terminal.is_bound and not attended_terminal.has_banked(), "attended terminal is bound, nothing banked yet")
 
 	# R = Strike collapses the attended register.
 	var strike = farm.instrument.action_measure(gp)
 	var struck_plot = farm.grid.get_plot(gp)
 	var struck_terminal = struck_plot.terminal if struck_plot else null
 	_check(strike.get("success", false), "Strike (action_measure) succeeds on the attended plot")
-	_check(struck_terminal != null and struck_terminal.is_measured, "struck terminal is measured (register collapsed)")
+	_check(struck_terminal != null and struck_terminal.is_bound and struck_terminal.has_banked(), "struck terminal is still attended and holds the bank (register collapsed)")
 
-	# Q = EXTRACT pops the struck terminal off the plot.
+	# Q = EXTRACT pays the bank and releases the terminal off the plot.
 	var extract = farm.instrument.action_pop(gp)
 	var popped_plot = farm.grid.get_plot(gp)
 	_check(extract.get("success", false), "Extract (action_pop) succeeds after strike")
