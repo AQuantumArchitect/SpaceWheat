@@ -188,7 +188,9 @@ static func body_size(p: float, r: float) -> float:
 static func steps_due(acc: float, sim_s: float, max_steps: int) -> Array:
 	acc += sim_s
 	var n := mini(int(acc / STEP_S + 1e-9), max_steps)
-	return [n, acc - float(n) * STEP_S]
+	# n rounds up when acc / STEP_S is within 1e-9 below a whole number, leaving a residue of about
+	# -1e-15: float rounding, not time owed backwards. The carry is never negative.
+	return [n, maxf(acc - float(n) * STEP_S, 0.0)]
 
 
 ## Smallest gap between two balls' surfaces, in world units (negative = overlap). For the tests
