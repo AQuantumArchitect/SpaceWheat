@@ -253,44 +253,64 @@ def reads_alike(x, y):
     return all(abs(v - y["ties"][k]) <= 0.05 * max(v, y["ties"][k]) for k, v in x["ties"].items())
 
 
-def test_positions_agree_across_two_boots_at_the_same_seed_and_state(rig_boot, tmp_path):
-    reads_ = []
-    for run in range(2):
-        listeners = []
-        _turn, look, _boot = drive(rig_boot, tmp_path, "ghjkl", listeners)
-        bubbles, field = look(settle=300)
-        reads_.append(({b["register_id"]: b for b in bubbles}, field))
-        # One listener at a time: a boot that is read and left running keeps ticking the whole
-        # field beside the next boot, and on a loaded box the two starve each other until the
-        # rig's heartbeat goes stale (the CI timeout on turn 12 of the second boot).
-        for rig_cls, proc in listeners:
-            rig_cls.terminate_listener(proc, timeout_s=5.0)
-    (a, fa), (b, fb) = reads_
-    assert set(a) == set(b)
-    # the shelf is a function of the plot index alone: identical
-    for pa, pb in zip(fa["plots"], fb["plots"]):
-        if pa["shelf"] and pb["shelf"]:
-            assert pa["world_pos"] == pytest.approx(pb["world_pos"], abs=1e-6)
-    # the graph is a function of the readings and the seed: two boots that read the same state
-    # agree. The state itself evolves between boots, so compare the geometry: the pairwise
-    # distances that follow from readings that agree.
-    agree = 0
+MAX_BOOTS = 4  # boots to try before saying the run had nothing to compare
+
+
+def compared_pairs(boot_x, boot_y):
+    """The pairs two boots both read the same and both tie together (see TIED_BITS)."""
+    (a, _fa), (b, _fb) = boot_x, boot_y
     for ra, rb in itertools.combinations(sorted(a), 2):
         close = all(reads_alike(a[r]["layout"]["inputs"], b[r]["layout"]["inputs"]) for r in (ra, rb))
         # only a pair the readings tie together is held to a distance; a pair with no tie, or a
         # hair of one, has nothing but the graph's soft modes between it and wherever its history
         # left it, so two boots a few steps apart place it differently and both are right
         tied = min(a[ra]["layout"]["inputs"]["ties"].get(str(rb), 0.0),
+                   b[rb]["layout"]["inputs"]["ties"].get(str(ra), 0.0),
                    b[ra]["layout"]["inputs"]["ties"].get(str(rb), 0.0)) >= TIED_BITS
-        if not (close and tied):
-            continue
-        agree += 1
-        assert abs(dist(a[ra], a[rb]) - dist(b[ra], b[rb])) < 0.35, (
-            ra, rb, dist(a[ra], a[rb]), dist(b[ra], b[rb]), fa["cost"]["clock"], fb["cost"]["clock"],
-            a[ra]["layout"]["inputs"], b[ra]["layout"]["inputs"], a[rb]["layout"]["inputs"], b[rb]["layout"]["inputs"])
-    # Boots rarely read the very same state (the simulation runs between them), so there may be
-    # nothing to compare; exact determinism of the maths is tests/test_field_force_graph.gd.
-    print(f"two boots: {agree} pairs read alike")
+        if close and tied:
+            yield ra, rb
+
+
+def test_positions_agree_across_boots_at_the_same_seed_and_state(rig_boot, tmp_path):
+    """Boots at the same seed rarely read the very same state (the simulation runs between them),
+    so boots are added, one listener at a time, until a later boot shares a tied pair with an earlier
+    one. If MAX_BOOTS boots share none the test is skipped and says so: it did not compare anything,
+    and a pass would claim it had. Exact determinism of the maths is tests/test_field_force_graph.gd."""
+    boots = []
+    agree = 0
+    for run in range(MAX_BOOTS):
+        listeners = []
+        try:
+            _turn, look, _boot = drive(rig_boot, tmp_path, "ghjkl", listeners)
+            bubbles, field = look(settle=300)
+        except AssertionError as e:
+            raise AssertionError(f"boot {run} of {MAX_BOOTS} failed: {e}") from e
+        print(f"boot {run}: field cost {field['cost']}")
+        boots.append(({b["register_id"]: b for b in bubbles}, field))
+        # One listener at a time: a boot that is read and left running keeps ticking the whole
+        # field beside the next boot, and on a loaded box the two starve each other
+        for rig_cls, proc in listeners:
+            rig_cls.terminate_listener(proc, timeout_s=5.0)
+        for earlier in range(run):
+            (a, fa), (b, fb) = boots[earlier], boots[run]
+            assert set(a) == set(b), (earlier, run)
+            # the shelf is a function of the plot index alone: identical
+            for pa, pb in zip(fa["plots"], fb["plots"]):
+                if pa["shelf"] and pb["shelf"]:
+                    assert pa["world_pos"] == pytest.approx(pb["world_pos"], abs=1e-6), (earlier, run)
+            # the graph is a function of the readings and the seed: boots that read the same state agree
+            for ra, rb in compared_pairs(boots[earlier], boots[run]):
+                agree += 1
+                assert abs(dist(a[ra], a[rb]) - dist(b[ra], b[rb])) < 0.35, (
+                    f"boot {earlier} vs boot {run}", ra, rb, dist(a[ra], a[rb]), dist(b[ra], b[rb]),
+                    fa["cost"]["clock"], fb["cost"]["clock"],
+                    a[ra]["layout"]["inputs"], b[ra]["layout"]["inputs"],
+                    a[rb]["layout"]["inputs"], b[rb]["layout"]["inputs"])
+        if agree:
+            break
+    print(f"boots: {len(boots)}, tied pairs compared: {agree}")
+    if not agree:
+        pytest.skip(f"{len(boots)} boots shared no tied pair that read alike: nothing was compared")
 
 
 # --------------------------------------------------------------------- the clock

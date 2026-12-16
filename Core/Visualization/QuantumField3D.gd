@@ -181,7 +181,7 @@ var _chain_mode := false          # a left-drag that began on an orb builds a ga
 var _chain: Array = []            # orbs gathered by the current chain-swipe (bell/cluster)
 var _chain_mesh: MeshInstance3D = null  # live gold thread through the chained orbs
 var _pointer_pos := Vector2.ZERO
-var _cost_us := {"frames": 0, "tick": 0, "force": 0, "samples": 0, "sample_us": 0}   # rig read: mean field cost per frame
+var _cost_us := {"frames": 0, "tick": 0, "force": 0, "samples": 0, "sample_us": 0, "tick_max": 0, "force_max": 0}   # rig read: field cost per frame, mean and worst
 var _mi_frame := 0                # MI stride counter (recompute correlations every MI_STRIDE)
 var _mi_segs: Array = []          # cached correlation segments: [posA, posB, color]
 var _mi_dirty := true             # force an MI recompute after a rebuild
@@ -1356,6 +1356,7 @@ func _process(dt: float) -> void:
 	var used := Time.get_ticks_usec() - t0
 	_cost_us["frames"] += 1
 	_cost_us["tick"] += used
+	_cost_us["tick_max"] = maxi(int(_cost_us["tick_max"]), used)
 	FrameCostLedger.add_us("viz_field3d", used)
 	var vc = get_node_or_null("/root/VerboseConfig")
 	if vc and vc.has_method("hitch"):
@@ -1492,6 +1493,7 @@ func _tick_field(dt: float) -> void:
 		_rebuild_lindblad_glyphs()
 	var t7 := Time.get_ticks_usec()
 	_cost_us["force"] += t2 - t1
+	_cost_us["force_max"] = maxi(int(_cost_us["force_max"]), t2 - t1)
 	FrameCostLedger.add_us("viz_field3d_force", t2 - t1)
 	FrameCostLedger.add_us("viz_field3d_bubbles", t3 - t2)
 	FrameCostLedger.add_us("viz_field3d_edges", t4 - t3)
@@ -2956,6 +2958,8 @@ func rig_field_status() -> Dictionary:
 			"frames": int(_cost_us["frames"]),
 			"tick_us_mean": float(_cost_us["tick"]) / float(maxi(int(_cost_us["frames"]), 1)),
 			"layout_us_mean": float(_cost_us["force"]) / float(maxi(int(_cost_us["frames"]), 1)),
+			"tick_us_max": int(_cost_us["tick_max"]),
+			"layout_us_max": int(_cost_us["force_max"]),
 			"samples": int(_cost_us["samples"]),
 			"clock": {"sim_s": _sim_clock_s, "steps": _sim_steps, "pending_s": _sim_acc},
 			"sample_us_mean": float(_cost_us["sample_us"]) / float(maxi(int(_cost_us["samples"]), 1)),
