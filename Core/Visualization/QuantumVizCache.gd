@@ -115,6 +115,12 @@ func update_mi_values(mi_values: PackedFloat64Array, num_qubits: int) -> void:
 	_mi_num_qubits = num_qubits
 
 
+## Has anything filled the MI cache? The lookahead batcher does; a lane without lookahead
+## leaves it empty, and a reader that needs ties must score the live state itself.
+func has_mutual_information() -> bool:
+	return not _mi_values.is_empty() and _mi_num_qubits >= 2
+
+
 func get_mutual_information(qubit_a: int, qubit_b: int) -> float:
 	if _mi_values.is_empty() or _mi_num_qubits < 2:
 		return 0.0

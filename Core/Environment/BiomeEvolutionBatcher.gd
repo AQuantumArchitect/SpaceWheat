@@ -424,6 +424,10 @@ var biome_last_escalation_time: Dictionary = {}  # biome_name -> float (msec tim
 var biome_paused: Dictionary = {}         # biome_name -> bool (no peeked terminals, skip evolution)
 var biome_manual_paused: Dictionary = {}  # biome_name -> bool (explicit user/debug pause)
 var biome_evolution_counts: Dictionary = {}  # biome_name -> int (cumulative evolution steps, for music ghost timer)
+## biome_name -> float: sim seconds the biome has advanced, summed where each step is taken (a
+## time skip's own dt, a consumed phrame's PHRAME_SIM_DT x stride). A read-only clock for the
+## renderers (the 3D field's force graph steps on it); nothing in the simulation reads it.
+var biome_sim_seconds: Dictionary = {}
 var _degenerate_warned_at: Dictionary = {}   # biome_name -> last warn time_ms (throttle: one warning per 5s per biome)
 var _packet_queue: Array = []             # Pending synchronous native packet requests
 var _active_packet_request: Dictionary = {}
@@ -2553,6 +2557,8 @@ func _apply_buffered_step(biome, apply_post: bool = true) -> void:
 
 	# Increment cumulative evolution count (for music ghost timer sync)
 	biome_evolution_counts[biome_name] = biome_evolution_counts.get(biome_name, 0) + 1
+	biome_sim_seconds[biome_name] = float(biome_sim_seconds.get(biome_name, 0.0)) \
+			+ _PC.PHRAME_SIM_DT * float(maxi(int(biome.observation_stride), 1))
 	evolution_step_total += 1
 
 	if apply_post and biome.quantum_evolution_enabled and not biome.evolution_paused:
@@ -3004,6 +3010,10 @@ func _biome_has_persistent_lindblad_channels(biome) -> bool:
 func is_biome_paused(biome_name: String) -> bool:
 	# Check if a biome is currently paused.
 	return biome_paused.get(biome_name, false) or biome_manual_paused.get(biome_name, false)
+
+
+func get_biome_sim_seconds(biome_name: String) -> float:
+	return float(biome_sim_seconds.get(biome_name, 0.0))
 
 
 func get_biome_evolution_count(biome_name: String) -> int:
