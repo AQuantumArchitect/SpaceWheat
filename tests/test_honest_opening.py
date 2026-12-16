@@ -67,6 +67,76 @@ def test_fresh_boot_plays_the_opening_at_player_parity(rig_boot):
         assert pr["by_act"][act]["total"] > 0, act
 
 
+# ---- the patient purchase (2026-12-12): watch the price, re-deal, wait, report -------------
+# Owner: "we're trying to time the market because the market is attached to the state". A
+# price out of reach is a bad moment to buy, not a bug; the drive neither gives up after a
+# few refreshes nor reaches for a seam. These run on a scripted rig (no Godot): they pin the
+# routine's bounds and its report line. The real-game evidence is the drive above and
+# docs/history/2026-12-12-market-dynamics.md.
+
+class _ScriptedRig:
+    """A board that shows one Millwright offer; `cheap_after` closes-and-reopens turn it
+    into one the wallet covers. The Village clock advances 3 sim-s per quote read."""
+
+    def __init__(self, cheap_after=None):
+        self.sim, self.keys, self.escapes, self.cheap_after = 0.0, [], 0, cheap_after
+        self.wall = 0.0
+
+    def run_turn(self, n, action, timeout_s=0, **kw):
+        if action == "press_key":
+            self.keys.append(kw.get("key"))
+            self.escapes += kw.get("key") == "escape"
+            return {"ok": True}
+        if action == "market_quote":
+            self.sim = (self.sim + 3.0) % 20.0
+            return {"sim_s": self.sim, "stride": 1, "offers": [
+                {"faction": "Millwright's Union", "resource": "\U0001F465", "ask": 250}]}
+        if action == "board_state":
+            return {"deal_page": 0}
+        if action == "resource_snapshot":
+            return {"resources": {"resources": {"\U0001F465": 85, "\U0001F35E": 100}}}
+        if action == "biome_slots":
+            return {"slots": [{"biome": "Village", "key": "y"}]}
+        if action == "overlay_text":
+            cheap = self.cheap_after is not None and self.escapes >= self.cheap_after
+            row = "|\U0001F35E\u27e9\u27e88~\U0001F35E|" if cheap else "|\U0001F35E\u27e9\u27e8250~\U0001F465|"
+            return {"lines": [{"text": "faction/Millwright's Union@x"}, {"text": "[G]"}, {"text": row}]}
+        return {"ok": True}
+
+
+def _drive(monkeypatch, rig):
+    import types
+    import honest_opening as H
+    clock = types.SimpleNamespace(now=0.0)
+    stub = types.SimpleNamespace(time=lambda: clock.now,
+                                 sleep=lambda s: setattr(clock, "now", clock.now + s))
+    monkeypatch.setattr(H, "time", stub)
+    d = H.HonestDrive(rig, log=lambda *a: None)
+    d.PATIENT_BUDGET_SIM_S, d.PATIENT_BUDGET_WALL_S = 120.0, 600.0
+    return d
+
+
+def test_patient_pick_redeals_then_takes_the_offer_that_comes_into_reach(monkeypatch):
+    rig = _ScriptedRig(cheap_after=3)
+    d = _drive(monkeypatch, rig)
+    pick, _seen, why = d.patient_pick("Millwright's Union", None, "Village")
+    assert pick is not None and why is None
+    rec = d.report["patience"][-1]
+    assert rec["dear_on_arrival"] is True and rec["redeals"] == 3 and rec["waits"] == 0
+    assert "e" not in rig.keys, "E pauses the world and re-deals nothing; the drive never presses it"
+
+
+def test_patient_pick_that_never_comes_reports_the_price_series_and_stops(monkeypatch):
+    rig = _ScriptedRig(cheap_after=None)
+    d = _drive(monkeypatch, rig)
+    pick, _seen, why = d.patient_pick("Millwright's Union", None, "Village")
+    assert pick is None
+    assert "PRICE UNREACHABLE" in why and "MILLWRIGHT-UNLOCKABLE" in why
+    assert "redeal" in why and "wait" in why and "series [" in why and "wallet" in why
+    assert "250\U0001F465" in why
+    assert d._sim_elapsed >= d.PATIENT_BUDGET_SIM_S, "it must spend its sim-time budget, not give up early"
+
+
 class _CountingRig:
     """Answers the reads the named presses make; records every key sent."""
 
