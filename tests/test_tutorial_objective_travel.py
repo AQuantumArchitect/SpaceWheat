@@ -110,7 +110,8 @@ def test_ace_never_does_druid_things() -> None:
     the hat, then the verb — the player walks it."""
     qii = (ROOT / "UI/Core/QuantumInstrumentInput.gd").read_text(encoding="utf-8")
     assert "_maybe_wear_live_hat" not in qii
-    ace = (ROOT / "Core/UI/AceChipResolvers.gd").read_text(encoding="utf-8")
+    ace = ((ROOT / "Core/UI/ToastChipResolvers.gd").read_text(encoding="utf-8")
+           + (ROOT / "Core/UI/CaptainChipResolvers.gd").read_text(encoding="utf-8"))
     assert "func resolve_e" not in ace
     assert "reap_season" not in ace
     druid = (ROOT / "Core/GameState/ToolConfig.gd").read_text(encoding="utf-8")

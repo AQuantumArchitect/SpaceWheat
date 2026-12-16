@@ -91,9 +91,10 @@ func _run() -> void:
 	var lookahead: bool = not RuntimeEnv.disable_lookahead()
 
 	# keys: the player's strike in the active biome.
-	await _press(KEY_8)
+	await _press(KEY_7)   # Captain: F attends
 	await _press(KEY_G)
 	await _press(KEY_F, 8)
+	await _press(KEY_8)   # Ace: R strikes
 	await _press(KEY_R, 1)
 	var abm = get_root().get_node_or_null("/root/ActiveBiomeManager")
 	if strike.is_empty() or abm == null:

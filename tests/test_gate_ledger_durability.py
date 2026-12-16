@@ -46,11 +46,10 @@ def test_gate_counters_survive_save_load(rig_boot) -> None:
 
     hats = Hats(step)
 
-    # One real strike (Ace: attend, then measure) — the recorded gate.
-    hats.wear("ace", settle=4)
+    # One real strike (the Captain attends, the Ace measures) — the recorded gate.
     press("G")
-    hats.verb("ace", "fast_forward", settle=8, wear=False)  # F on a dark plot attends
-    hats.verb("ace", "measure", settle=10, wear=False)      # strike → records "measure"
+    hats.verb("captain", "attend", settle=8)    # F on a dark plot attends
+    hats.verb("ace", "measure", settle=10)      # strike → records "measure"
     deadline = time.time() + 10.0
     while time.time() < deadline and measure_count() < 1:
         time.sleep(0.2)

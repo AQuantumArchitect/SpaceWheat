@@ -106,7 +106,7 @@ static func gate_frame(gate: String) -> String:
 	return str(GATE_FRAMES.get(gate, ToolConfig.hat_for_action(gate)))
 
 
-## "Ace hat (8)" for the hat that carries `action`, from the hat table.
+## "Captain hat (7)" for the hat that carries `action`, from the hat table.
 static func _home_of(action: String) -> String:
 	return verb_home(ToolConfig.hat_for_action(action))
 
@@ -196,7 +196,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 				return "%s awake — %s, then Captain [7] [R] Chart %s" % [evb, price, evb]
 			return "%s awake — %s, then Captain [7] [R] Add Biome" % [evb, price]
 		"biome_explored":
-			return "attend every plot in %s — Ace hat [8]: select a bubble, tap it again (or F)" % str(pred.get("biome", "?"))
+			return "attend every plot in %s — %s: select a bubble, tap it again (or %s)" % [str(pred.get("biome", "?")), _home_of("attend"), _key_of("attend")]
 		"active_biome_is":
 			# The wayfinding gate: arrival is the whole ask. The objective banner's
 			# travel line already names the orb + key while you're elsewhere; this
@@ -281,7 +281,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 				"measure":
 					return "Strike ×%d — %s: select a live bubble, tap it again (or %s); strike again when it has spread" % [gcount, _home_of("measure"), _key_of("measure")]
 				"reap":
-					return "Reap the season ×%d — %s: the season button (or Ctrl+Shift+%s)" % [gcount, _home_of("reap"), _key_of("reap")]
+					return "Reap the season ×%d — %s: Ctrl+Shift+%s" % [gcount, _home_of("reap"), _key_of("reap")]
 				"pop":
 					return "Gather ×%d — %s: select a struck bubble, hold it or right-click it (or %s)" % [gcount, _home_of("pop"), _key_of("pop")]
 				"attend":

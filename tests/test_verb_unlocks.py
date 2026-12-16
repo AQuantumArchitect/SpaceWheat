@@ -51,6 +51,11 @@ def test_verb_unlock_step_table_is_retired():
     assert "VERB_LOCKED_FOR_ACT0" not in read_source("UI/Core/UIProgression.gd")
 
 
+# The Captain's three biome verbs left a hat that used to unlock at a story flag; they carry
+# that flag now (the hat is worn from the first frame, these verbs are not).
+FLAGGED = {"discover_biome", "forecast_biome_discovery", "remove_biome"}
+
+
 def test_every_verb_unlocks_where_the_old_table_did(probe):
     walked = {row["action"]: row for row in probe["unlock"]}
     old = ORACLE["min_step"]
@@ -58,10 +63,30 @@ def test_every_verb_unlocks_where_the_old_table_did(probe):
     assert set(old) <= set(walked), sorted(set(old) - set(walked))
     assert set(walked) - set(old) == {"pause"}
     for action, row in walked.items():
+        if action in FLAGGED:
+            continue
         min_step = old.get(action, 0)
         for step, live in row["live"].items():
             want = int(step) >= min_step
             assert live is want, f"{action} at tutorial step {step}: live={live}, the old table said {want}"
+
+
+def test_chart_compass_and_cull_unlock_at_the_flags_that_opened_the_captain(probe):
+    walked = {row["action"]: row for row in probe["unlock"]}
+    assert FLAGGED <= set(walked)
+    # The old hat table: the Captain hat opened at woodlot_door or spring_door.
+    flags = ORACLE["hat_flags"]["captain"]
+    assert sorted(flags) == ["spring_door", "woodlot_door"]
+    for action in FLAGGED:
+        row = walked[action]
+        assert not any(row["live"].values()), f"{action} is live before any story door"
+        assert all(row["live_woodlot_door"].values()) and all(row["live_spring_door"].values()), action
+    runtime = json.loads((ROOT / "Core/Quests/data/campaign_runtime.json").read_text(encoding="utf-8"))
+    for action in FLAGGED:
+        assert sorted(runtime["verb_unlocks"][action]["flags"]) == sorted(flags)
+    # The hat itself is worn from the first frame: no beat opens it.
+    assert "captain" not in runtime["unlocks"]["hats"]
+    assert "captain" in S.load()["hat_gates"]["start"] and "ace" in S.load()["hat_gates"]["start"]
 
 
 def test_reap_waits_on_the_capstone_step_and_the_rest_of_the_table_is_data(probe):

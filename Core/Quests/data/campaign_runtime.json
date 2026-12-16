@@ -249,10 +249,6 @@
         "village_stirs",
         "first_breath"
       ],
-      "captain": [
-        "woodlot_door",
-        "spring_door"
-      ],
       "spark": [
         "edge_of_the_enclave"
       ]
@@ -286,7 +282,7 @@
     "quests": 1
   },
   "verb_unlocks": {
-    "fast_forward": {
+    "attend": {
       "step": 0
     },
     "measure": {
@@ -295,11 +291,29 @@
     "pop": {
       "step": 0
     },
-    "attend": {
+    "fast_forward": {
       "step": 0
     },
     "reap": {
       "step": 5
+    },
+    "discover_biome": {
+      "flags": [
+        "woodlot_door",
+        "spring_door"
+      ]
+    },
+    "forecast_biome_discovery": {
+      "flags": [
+        "woodlot_door",
+        "spring_door"
+      ]
+    },
+    "remove_biome": {
+      "flags": [
+        "woodlot_door",
+        "spring_door"
+      ]
     },
     "hadamard": {
       "step": 3

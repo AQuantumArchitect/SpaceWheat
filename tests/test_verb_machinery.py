@@ -48,20 +48,29 @@ def live(tmp_path_factory):
 
 def test_every_key_of_every_hat_reads_its_chord_from_its_own_entry(tables):
     rows = tables["chords"][0]["rows"]
-    # 7 hats, 14 modes between them, 4 keys, 3 chords: every one is walked.
-    assert len(rows) == 14 * 4 * 3
+    # 7 hats, 15 modes between them (the Captain tends and shapes), 4 keys, 3 chords: every one is walked.
+    assert len(rows) == 15 * 4 * 3
     for row in rows:
         assert row["verb"] == row["want"], row
         assert row["chip"] == row["want"], row  # the chip is produced by the same rule
 
 
 def test_ctrl_shift_dispatch_runs_only_where_the_entry_names_a_verb(live):
-    chords = live["chords"][0]["rows"]
-    for key in ("Q", "E", "R"):
-        assert chords["ctrl+shift+" + key] == [], f"Ctrl+Shift+{key} has no verb on this hat and must do nothing"
-    assert chords["ctrl+shift+F"] == ["reap"]
-    # Shift runs the entry's shift verb; Shift+F with nothing marked sweeps the unattended plots.
-    assert chords["shift+Q"] == ["pop"] and chords["shift+R"] == ["measure"] and chords["shift+F"] == ["attend"]
+    c = live["chords"][0]
+    assert c["captain"] == "captain" and c["ace"] == "ace"
+    rows = c["rows"]
+    # Reap is Ctrl+Shift+Q on the Captain; no other key of either hat has a Ctrl+Shift verb.
+    assert rows["captain ctrl+shift+Q"] == ["reap"]
+    for key in ("E", "R", "F"):
+        assert rows["captain ctrl+shift+" + key] == [], f"Captain Ctrl+Shift+{key} has no verb and must do nothing"
+    for key in ("Q", "E", "R", "F"):
+        assert rows["ace ctrl+shift+" + key] == [], f"Ace Ctrl+Shift+{key} has no verb and must do nothing"
+    # Shift runs the entry's shift verb: Mass Attend (swept, nothing marked), Mass Gather and Mass Strike
+    # (over marked plots). Entries with no shift verb do nothing.
+    assert rows["captain shift+F"] == ["attend"] and rows["captain shift+Q"] == ["pop"]
+    assert rows["ace shift+R"] == ["measure"]
+    assert rows["captain shift+E"] == [] and rows["captain shift+R"] == []
+    assert rows["ace shift+Q"] == [] and rows["ace shift+E"] == [] and rows["ace shift+F"] == []
 
 
 def test_no_test_for_one_specific_chord_is_left():
@@ -81,9 +90,10 @@ def test_no_test_for_one_specific_chord_is_left():
 def test_pause_is_the_ace_e_verb_and_fast_forward_resumes(live, tables):
     p = live["pause"][0]
     assert p["start_paused"] is False
-    # E toggles: pause, play on, pause; F fast-forwards (here attends) and resumes.
+    # E toggles: pause, play on, pause; F fast-forwards and resumes.
     assert [p["ace_E_once"], p["ace_E_twice"], p["ace_E_thrice"], p["ace_F_after_pause"]] == [True, False, True, False]
     assert p["ace_performed"][:3] == ["pause", "pause", "pause"]
+    assert p["ace_performed"][3:] == ["fast_forward"]  # plain Fast-Fwd: F no longer attends
     look = tables["lookups"][0]
     assert look["carrier_pause"] == look["carrier_ff"] == "ace"
 
@@ -114,9 +124,11 @@ def test_planes_come_from_the_hat_table(tables):
 
 def test_hats_are_found_by_what_they_carry(tables):
     look = tables["lookups"][0]
-    assert look["default"] == look["current"] == "ace"
-    assert look["carrier_attend"] == look["carrier_reap"] == "ace"
-    assert look["slot_reap"] == {"hat": "ace", "mode": "probe", "key": "F", "chord": "ctrl+shift"}
+    # The Captain is worn on the first frame and is the default hat.
+    assert look["default"] == look["current"] == "captain"
+    assert look["carrier_attend"] == look["carrier_reap"] == "captain"
+    assert look["carrier_ff"] == look["carrier_pause"] == "ace"
+    assert look["slot_reap"] == {"hat": "captain", "mode": "tending", "key": "Q", "chord": "ctrl+shift"}
     assert look["slot_nothing"] == {}
 
 

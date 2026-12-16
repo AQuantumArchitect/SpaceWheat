@@ -3,7 +3,7 @@ extends "res://tests/smoke_test_base.gd"
 ## Captain [7] R = Chart (owner decision): story biomes are reached through a
 ## deliberate, NON-random Captain action that still costs the chart price.
 ## Boots a real farm (StarterForest) and drives the real Farm.discover_biome:
-##   - no open door        → R is the random Add Biome (draws from the pool)
+##   - no open door        → R is the random Chart (draws from the pool)
 ##   - woodlot_door open, 📜 < 5 → R refuses, names holdings vs need, spends 0
 ##   - woodlot_door open, 📜 ≥ 5 → R loads Woodlot (not a draw), spends 5📜
 ##   (the price is 📜, Carrion Throne paperwork, since #103 — not 🦅)
@@ -116,11 +116,11 @@ func _run() -> void:
 	gsm.current_state.unexplored_biome_pool = pool.duplicate()
 	_check(pool.size() >= 1, "side-biome pool %s" % str(pool))
 
-	# --- 1. No open door: R is today's random Add Biome -------------------
+	# --- 1. No open door: R is today's random Chart -------------------
 	_check(farm.chart_target().is_empty(), "no fired door → nothing to chart")
 	var r_info: Dictionary = ChipResolverRegistry.resolve(
 			ToolConfigScript.get_action("captain", "R"), ChipContext.new(null, -1, false, farm))
-	_check(str(r_info.get("label", "")) == "Add Biome", "chip reads Add Biome with no open door")
+	_check(str(r_info.get("label", "")) == "Chart", "chip reads Chart with no open door")
 	_set_scrolls(farm, 8)
 	var eagles_before := int(farm.economy.get_resource("🦅"))
 	var before := _scrolls(farm)
@@ -129,8 +129,8 @@ func _run() -> void:
 	_check(bool(r1.get("success", false)), "random discovery succeeds: %s" % str(r1.get("message", "")))
 	_check(pool.has(drawn), "random draw came from the side pool (%s)" % drawn)
 	_check(not bool(r1.get("charted", false)), "random discovery is not a chart")
-	_check(before - _scrolls(farm) == 5, "Add Biome spent its 5📜 (%d→%d)" % [before, _scrolls(farm)])
-	_check(int(farm.economy.get_resource("🦅")) == eagles_before, "Add Biome spent no 🦅")
+	_check(before - _scrolls(farm) == 5, "Chart spent its 5📜 (%d→%d)" % [before, _scrolls(farm)])
+	_check(int(farm.economy.get_resource("🦅")) == eagles_before, "Chart spent no 🦅")
 
 	# --- 2. woodlot_door open, 📜 short: refuse, spend nothing -------------
 	farm.story_flags_fired["woodlot_door"] = 0
@@ -177,6 +177,6 @@ func _run() -> void:
 	qm.resolved["spring_door"] = true
 	_check(farm.chart_target_biome() == "Lanternfall", "resolved spring_door → next open door")
 	qm.resolved["lantern_door"] = true
-	_check(farm.chart_target().is_empty(), "all doors resolved → R back to random Add Biome")
+	_check(farm.chart_target().is_empty(), "all doors resolved → R back to random Chart")
 
 	_finish("Captain chart smoke")

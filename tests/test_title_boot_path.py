@@ -44,7 +44,7 @@ def test_title_menu_restart_path_reaches_arc_handover(rig_boot) -> None:
                 break
             driver.wait(0.5)
         assert welcome.get("lines"), welcome
-        driver.hats.wear("ace", force=True)  # the Ace hat key dismisses the welcome
+        driver.hats.wear("captain", force=True)  # a hat key dismisses the welcome
         welcome = driver.t("overlay_text", under="WelcomeOverlay")
         assert not welcome.get("lines"), welcome
     assert driver.step_live("core_loop")[0] == "active"

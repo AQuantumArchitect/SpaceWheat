@@ -189,7 +189,7 @@ func _follow_cue() -> String:
 		# A menu is open: its keys are the menu's, not ours. The toast is
 		# still a tap target.
 		return "tap to open %s" % _ladder.home_name
-	# Wave 19: do not print [F] opens Arc while Ace F is Attend.
+	# Only the hat whose F is Fast-Forward lends F to the toast.
 	if not owns_f():
 		return ""
 	return "[F] opens %s" % _ladder.home_name
@@ -280,8 +280,9 @@ func pause_decay() -> void:
 
 
 ## True only when F would open this toast's named menu. Refusal toasts
-## ("F attends first") have no home — Ace F must still Attend
-## (wave 12 earnest: any live toast ate F and the first plot never woke).
+## ("F attends first") have no home. Only the hat that carries Fast-Fwd lends
+## its F to a toast; the Captain's F always Attends (wave 12 earnest: any live
+## toast ate F and the first plot never woke).
 func owns_f() -> bool:
 	# Wave 16: Market F is "—" and OverlayBase ate F before follow
 	# (`[F] opens Self` vs `nothing on F here`). While a menu is up, F is
@@ -295,19 +296,10 @@ func owns_f() -> bool:
 	var frame := str(ToolConfig.get_current_frame())
 	if frame != ToolConfig.hat_for_action("fast_forward") and frame != ToolConfig.FRAME_NULL and str(ToolConfig.get_action(frame, "F").get("action", "")) != "":
 		return false
-	# Wave 19: Arc toast [F] vs Ace [F] Attend on an unbound 🌱 plot.
-	# Field Attend wins; follow can wait. Do not steal the expedition.
-	var UIProgression = load("res://UI/Core/UIProgression.gd")
-	if UIProgression != null and UIProgression.attend_key_would_attend():
-		return false
-	# Fill the Urn: leftover Arc toasts still own F. Mill names Fast-Fwd
-	# so the gated 💀→⚱ basin can tick; follow can wait.
-	if UIProgression != null and UIProgression.fast_fwd_key_keeps_fast_fwd():
-		return false
 	return _ladder.has_home and _ladder.rung != ClickLadder.Rung.HOME
 
 
-## Ace F chip must match the intercept (wave 13: [F] opens the Arc vs
+## The Fast-Fwd chip must match the intercept (wave 13: [F] opens the Arc vs
 ## [F] Fast-Fwd). Do not change what F fires — PlayerShell already follows.
 func f_chip_label() -> String:
 	if not owns_f():

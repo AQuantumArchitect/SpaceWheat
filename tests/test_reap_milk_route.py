@@ -46,7 +46,8 @@ def test_reap_refusal_routes_to_the_arc_while_short():
 def test_guide_reap_step_walks_to_the_arc_while_short():
     body = _fn(GUIDE, "_reap")
     i_short = body.index("StapleRescue.milk_short(farm)")
-    i_reap = body.index('"Reap the season", "ctrl+shift+F"')
+    # The chord's key is read off the table (the carrier hat's Reap slot), never typed.
+    i_reap = body.index('"Reap the season", "ctrl+shift+" + ToolConfig.verb_key(_carrier("reap"), "reap"')
     assert i_short < i_reap, "the 🍼 check must come before the reap chord"
     assert '_short_of(StapleRescue.MILK, _chord(_go("X/arc")' in body
 

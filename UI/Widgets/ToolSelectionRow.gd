@@ -158,7 +158,7 @@ func debug_layout() -> String:
 	debug_text += "  Position: (%.0f, %.0f)\n" % [position.x, position.y]
 	debug_text += "  Actual size: %.0f × %.0f\n" % [size.x, size.y]
 	debug_text += "  Custom min size: %s\n" % custom_minimum_size
-	debug_text += "  Active frame: %s\n" % (current_frame if current_frame != "" else "Ace")
+	debug_text += "  Active frame: %s\n" % (current_frame if current_frame != "" else "none")
 	debug_text += "  Buttons: %d total\n" % buttons.size()
 
 	var button_widths = []

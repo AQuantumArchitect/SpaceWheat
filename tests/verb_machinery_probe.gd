@@ -32,11 +32,16 @@ func _init() -> void:
 					if verb.is_empty() or seen.has(verb["action"]):
 						continue
 					var live := {}
+					var live_door := {}
+					var live_spring := {}
 					for step in [0, 1, 2, 3, 4, 5, 999]:
 						live[str(step)] = UIProgression.verb_unlocked(str(verb["action"]), step, {})
+						live_door[str(step)] = UIProgression.verb_unlocked(str(verb["action"]), step, {"woodlot_door": true})
+						live_spring[str(step)] = UIProgression.verb_unlocked(str(verb["action"]), step, {"spring_door": true})
 					seen[verb["action"]] = true
 					_emit("unlock", {"hat": hat, "mode": mode, "key": key, "chord": chord,
-						"action": verb["action"], "live": live})
+						"action": verb["action"], "live": live,
+						"live_woodlot_door": live_door, "live_spring_door": live_spring})
 		ToolConfig.reset_frame_modes()
 	# A flag gate, on a synthetic row (the shipped table gates by step until the
 	# story stage): flags are any-of, and a row that also names a step needs both.

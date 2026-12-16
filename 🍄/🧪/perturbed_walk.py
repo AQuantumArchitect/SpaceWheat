@@ -58,10 +58,10 @@ def deviations(rng: random.Random, hats: Hats) -> list[tuple[str, list[tuple[str
     pause = hats.key_for_label("ace", "Pause").lower()
     druid_verbs = ["rotate_down", "hadamard", "rotate_up"]
     return [
-        ("attend_a_plot", [(hk("ace"), False), (p(), False), vk("ace", "fast_forward")]),
+        ("attend_a_plot", [(hk("captain"), False), (p(), False), vk("captain", "attend")]),
         ("strike_a_plot", [(hk("ace"), False), (p(), False), vk("ace", "measure")]),
-        ("gather_a_plot", [(hk("ace"), False), (p(), False), vk("ace", "pop")]),
-        ("mass_attend", [(hk("ace"), False), vk("ace", "attend", "shift")]),
+        ("gather_a_plot", [(hk("captain"), False), (p(), False), vk("captain", "pop")]),
+        ("mass_attend", [(hk("captain"), False), vk("captain", "attend", "shift")]),
         ("pause_time", [(hk("ace"), False), (pause, False)]),
         ("faster_clock", [(MENU["clock_faster"], False)]),
         ("slower_clock", [(MENU["clock_slower"], False)]),
@@ -77,7 +77,7 @@ def deviations(rng: random.Random, hats: Hats) -> list[tuple[str, list[tuple[str
         ("board_accept_first", [(MENU["market"], False), (MENU["deals_tab"], False), (MENU["row"], False), (MENU["accept"], False)]),
         ("board_abandon_first", [(MENU["market"], False), (MENU["history"], False), (MENU["row"], False), (MENU["abandon"], False), (MENU["confirm"], False)]),
         ("arc_accept_first", [(MENU["arc"], False), (MENU["deals_tab"], False), (MENU["row"], False), (MENU["accept"], False)]),
-        ("reap_season", [(hk("ace"), False), vk("ace", "reap")]),
+        ("reap_season", [(hk("captain"), False), vk("captain", "reap", "ctrl+shift")]),
         ("travel_a_biome", [(rng.choice(list(MENU["boards"])), False)]),
         ("random_keys", [(rng.choice(row + PLOTS + [hk(x) for x in all_hats if x != "druid"]), False) for _ in range(3)]),
         ("escape", [(MENU["close"], False)]),

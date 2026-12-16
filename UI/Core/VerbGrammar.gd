@@ -35,12 +35,14 @@ static func is_ctrl_live(window_focused: bool = true) -> bool:
 	return window_focused and (Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META))
 
 
-## The chord the chips show right now (ToolConfig.CHORD_*): Ctrl+Shift while both
-## are held, Shift while multi-select is live, else the plain keys. One rule for
-## every key; the verb on each chip comes from the entry's own chord fields.
+## The chord the chips show right now (ToolConfig.CHORD_*): Ctrl+Shift while
+## multi-select is live (Shift held, or Multi latched on the pointer) and Ctrl is
+## held, Shift while multi-select is live alone, else the plain keys. The click
+## routes the same way (PlayerShell._route_action_key), so a chip shown is a chip
+## fired. One rule for every key; the verb on each chip comes from the entry's own
+## chord fields.
 static func live_chord(multi_live: bool, window_focused: bool = true) -> String:
-	var shift_held: bool = window_focused and Input.is_key_pressed(KEY_SHIFT)
-	return ToolConfig.chord_of(multi_live, shift_held and is_ctrl_live(window_focused))
+	return ToolConfig.chord_of(multi_live, is_ctrl_live(window_focused))
 
 
 ## The chip for `action_info` under `chord`: the entry's plain verb, its Shift

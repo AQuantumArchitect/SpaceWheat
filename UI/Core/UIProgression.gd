@@ -906,6 +906,19 @@ static func _wear_prompt(action: String, tail: String, joiner: String = " — ")
 	return "▸ [%s] %s%s%s" % [_hat_key_for_frame(hat), ToolConfig.get_frame_name_label(hat), joiner, tail]
 
 
+## "[2] Shape" when the hat that carries `action` has several modes and is not in
+## the one that offers it, else "". The hat is assumed worn (see _wear_prompt).
+static func _mode_prompt(action: String) -> String:
+	var slot := ToolConfig.verb_slot(action)
+	var hat := str(slot.get("hat", ""))
+	var def := ToolConfig.get_frame(hat)
+	var modes: Array = def.get("modes", [])
+	var want := modes.find(str(slot.get("mode", "")))
+	if want < 0 or modes.size() < 2 or ToolConfig.get_frame_mode_index(hat) == want:
+		return ""
+	return "[%d] %s" % [want + 1, str(def.get("mode_labels", [])[want])]
+
+
 ## The top-row key of the hat that carries verb `action` ("" if none does).
 static func _hat_key_carrying(action: String) -> String:
 	return _hat_key_for_frame(ToolConfig.hat_for_action(action))
@@ -1048,7 +1061,7 @@ static func _verb_line(q: Dictionary) -> String:
 	var wearing := str(ToolConfig.get_current_frame())
 	if need_frame != "" and wearing != need_frame:
 		return "▸ [%s] %s" % [hat.to_upper(), need_frame.capitalize()]
-	# Reap is Ace Ctrl+Shift+F — never remapped onto plain F, never a hat swap.
+	# Reap is Ctrl+Shift+Q on the hat that carries it — never remapped onto a plain key, never a hat swap.
 	if step == 5:
 		return "▸ %s %s" % [VerbGrammar.reap_chord(), ask]
 	# Bell pair: Operator R opens Gate. Bell sits on Q once two plots are marked.
@@ -2154,48 +2167,12 @@ static func _sim_paused() -> bool:
 	return shell != null and ("paused" in shell) and bool(shell.paused)
 
 
-static func fast_fwd_key_keeps_fast_fwd() -> bool:
-	# Ace F on an unbound leftover plot remaps to Attend (chip resolver).
-	# Fill the Urn needs time-skip so the gated 💀→⚱ basin can tick.
-	# Berry Track already Fast-Fwds the ripen; Attend would drop the loop.
-	if _berry_tracking():
-		return true
-	var q := _banner_quest()
-	if q.is_empty():
-		q = _unsigned_coast_field_offer()
-	# The coast rules below are about the coast's OWN plots. Away from it —
-	# in the Starter Forest gathering 🦅 to chart Lanternfall — F must still
-	# Attend, or "gather 🦅, Attend [F]" fast-forwards forever (walk 2026-10-26).
-	var here := _active_biome_name()
-	if str(q.get("source_flag", "")).strip_edges() == "the_basin" and here == "ShrineOfAshes":
-		return true
-	if _coast_field_biome(q) == "ShrineOfAshes" and here == "ShrineOfAshes":
-		return true
-	# The Bridge Holds: planted 🌉 is unbound fog. Attend steals F;
-	# Fast-Fwd never dephases so Claim never READY. A plot that was never
-	# revealed is not that fog: the banner says "attend it first" and F
-	# must Attend (orchestrator wave 3, to_pg2_end: six dark Lanternfall
-	# plots, F fast-forwarded silently for 300 presses).
-	var dark := not Guide._is_revealed(here, _focused_col())
-	if str(q.get("source_flag", "")).strip_edges() == "the_chain_tested" and here == "Lanternfall" and not dark:
-		return true
-	if _coast_field_biome(q) == "Lanternfall" and here == "Lanternfall" and not dark:
-		return true
-	return false
-
-
 static func attend_key_would_attend() -> bool:
-	# Toast must not own F when Ace F is Attend (wave 19 dual-F).
+	# True when the worn hat's F attends and the focused plot is unattended: the
+	# banner may then name Attend and F is what fires it.
 	if not _wearing_carrier("attend"):
 		return false
 	if _menu_open() or _in_icon_submenu():
-		return false
-	# Live berry Track: Ace F Fast-Fwds the ripen. Attend would drop the loop.
-	if _berry_tracking():
-		return false
-	# Fill the Urn: leftover 💀 is unbound fog. Attend steals F; the
-	# gated basin never ticks. Keep Fast-Fwd.
-	if fast_fwd_key_keeps_fast_fwd():
 		return false
 	var col := _focused_col()
 	if col < 0:
@@ -2204,13 +2181,15 @@ static func attend_key_would_attend() -> bool:
 
 
 static func _sprout_gather_line() -> String:
-	# Wave 18 earnest: Ace Q on Village 👥🌾 paid people, not seeds.
+	# Wave 18 earnest: Gather on Village 👥🌾 paid people, not seeds.
 	# 🌱 lives in StarterForest. One next key. Do not gather for them.
-	# Wave 19: name Attend only when Ace F actually Attends (unbound).
+	# Wave 19: name Attend only when F actually Attends (unbound).
 	if _in_icon_submenu() or _menu_open():
 		return "▸ ESC closes"
 	if _sim_paused():
-		return "▸ [F] Play"
+		if not _wearing_carrier("fast_forward"):
+			return _wear_prompt("fast_forward", "[%s] Play" % _verb_key_of("fast_forward"))
+		return "▸ [%s] Play" % _verb_key_of("fast_forward")
 	# Short 🌱 with a payable 🌱 trade: walk that trade, not baskets.
 	if _trade_walk_ok("🌱"):
 		var walk := _supply_walk_line("🌱")
@@ -2227,20 +2206,25 @@ static func _sprout_gather_line() -> String:
 	if cross != "":
 		return cross + " for " + need
 	var wearing := str(ToolConfig.get_current_frame())
-	# Druid Superpose is the even-coin on 💀🌱. Ace never Superposes.
-	if wearing != ToolConfig.hat_for_action("attend") and wearing != ToolConfig.FRAME_DRUID:
-		return _wear_prompt("attend", need, " for ")
 	var want := _sprout_plot_key()
 	var focused := _focused_col()
 	var token := ";" if want == ";" else want.to_upper()
 	var want_col := PLOT_HOMEROW.find(token) if want != "" else -1
-	# Wave 23 literalist: banner [F] Attend vs Ace [F] Fast-Fwd on a
-	# marked plot. Only name Attend when Ace F actually Attends.
+	# Each step of the loop sits on the hat that carries its verb: attend and gather
+	# on one, strike on another. Druid Superpose is the even-coin on 💀🌱; the
+	# strike step lets the Druid stay on (it has its own prompt below).
+	var step_verb := "attend"
+	if want != "" and focused == want_col and _plot_bound(focused):
+		step_verb = "pop" if _plot_measured(focused) else "measure"
+	if wearing != ToolConfig.hat_for_action(step_verb) and not (wearing == ToolConfig.FRAME_DRUID and step_verb == "measure"):
+		return _wear_prompt(step_verb, need, " for ")
+	# Wave 23 literalist: banner [F] Attend vs [F] Fast-Fwd on a
+	# marked plot. Only name Attend when F actually Attends.
 	if want != "" and focused != want_col:
 		return "▸ [%s] for %s" % [want, need]
 	if not _plot_bound(focused):
 		if attend_key_would_attend():
-			return "▸ [F] Attend for " + need
+			return "▸ [%s] Attend for %s" % [_verb_key_of("attend"), need]
 		if want != "":
 			return "▸ [%s] for %s" % [want, need]
 		return "▸ pick a sleeping 🌱 plot"
@@ -2253,15 +2237,15 @@ static func _sprout_gather_line() -> String:
 				return "▸ [0] Druid for " + need
 			return "▸ [E] Superpose for " + need
 		if wearing == ToolConfig.FRAME_DRUID:
-			return _wear_prompt("attend", need, " for ")
-		return "▸ [R] Strike for " + need
+			return _wear_prompt("measure", need, " for ")
+		return "▸ [%s] Strike for %s" % [_verb_key_of("measure"), need]
 	# Wave 23: J is 💀🌱. A 💀 strike is not a 🌱 gather. One next key.
 	var got := _measured_glyph(focused)
 	if "🌱" in got:
-		return "▸ [Q] gather 🌱 (%d/5)" % have
+		return "▸ [%s] gather 🌱 (%d/5)" % [_verb_key_of("pop"), have]
 	if got != "":
-		return "▸ [Q] take %s" % got
-	return "▸ [Q] gather"
+		return "▸ [%s] take %s" % [_verb_key_of("pop"), got]
+	return "▸ [%s] gather" % _verb_key_of("pop")
 
 
 static func _icon_known(atom: String) -> bool:
@@ -2639,6 +2623,8 @@ static func _berry_walk_line(q: Dictionary = {}) -> String:
 			var wearing_chart := str(ToolConfig.get_current_frame())
 			if wearing_chart != ToolConfig.FRAME_CAPTAIN:
 				return "▸ [7] Captain, then [R] Chart %s" % want
+			if _mode_prompt("discover_biome") != "":
+				return "▸ %s, then [R] Chart %s" % [_mode_prompt("discover_biome"), want]
 			return "▸ [R] Chart %s" % want
 		var cross := _cross_to(want)
 		if cross != "":
@@ -3150,8 +3136,7 @@ static func _chart_target_biome() -> String:
 
 static func _discover_walk_line() -> String:
 	# Captain R charts the open door's biome (deterministic, 5📜); with no
-	# open door it is the random Add Biome. Hint F=compass was a lie (Captain
-	# E is Compass, F is Play). Buy the 📜 first. Do not chart for them.
+	# open door it is the random Add Biome. Buy the 📜 first. Do not chart for them.
 	# lantern_door: slots full made ▸ still [R] with no named cull.
 	# lantern_door: unreadable wallet is chart-short — fail toward the walk.
 	if _chart_short():
@@ -3171,14 +3156,18 @@ static func _discover_walk_line() -> String:
 	if chart != "":
 		if wearing != ToolConfig.FRAME_CAPTAIN:
 			return "▸ [7] Captain, then [R] Chart %s" % chart
+		if _mode_prompt("discover_biome") != "":
+			return "▸ %s, then [R] Chart %s" % [_mode_prompt("discover_biome"), chart]
 		return "▸ [R] Chart %s" % chart
 	if wearing != ToolConfig.FRAME_CAPTAIN:
 		if coast != "":
-			return "▸ [7] Captain, then [R] Add Biome for %s" % coast
-		return "▸ [7] Captain, then [R] Add Biome"
+			return "▸ [7] Captain, then [R] Chart for %s" % coast
+		return "▸ [7] Captain, then [R] Chart"
+	if _mode_prompt("discover_biome") != "":
+		return "▸ %s, then [R] Chart" % _mode_prompt("discover_biome")
 	if coast != "":
-		return "▸ [R] Add Biome — %s" % coast
-	return "▸ [R] Add Biome"
+		return "▸ [R] Chart — %s" % coast
+	return "▸ [R] Chart"
 
 
 static func _teaching_walk_line() -> String:
@@ -3272,7 +3261,7 @@ static func _named_cull_target() -> String:
 
 static func _cull_walk_line() -> String:
 	# One next key. Name the cull target. Do not cull for them.
-	# Captain Q is Cull; F confirm stays on the destructive chord.
+	# Captain Q is Cull (second mode); F confirm stays on the destructive chord.
 	var want := _named_cull_target()
 	if want == "Woodlot":
 		var plant := _live_atom_plant_line()
@@ -3307,6 +3296,8 @@ static func _cull_walk_line() -> String:
 	var cross := _cross_to(want)
 	if cross != "":
 		return cross
+	if _mode_prompt("remove_biome") != "":
+		return "▸ %s — cull %s" % [_mode_prompt("remove_biome"), want]
 	return "▸ [Q] culls %s" % want
 
 

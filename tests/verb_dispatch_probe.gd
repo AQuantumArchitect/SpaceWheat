@@ -5,7 +5,7 @@ extends SceneTree
 ##   RIG_UNLOCK_ALL=1 godot --headless --audio-driver Dummy --script tests/verb_dispatch_probe.gd
 ## One VD line per check; tests/test_chord_rule.py, tests/test_pause_verbs.py and
 ## tests/test_pointer_any_hat.py read them.
-##   chords   Ctrl+Shift and Shift on every key of the worn hat, by dispatch
+##   chords   Ctrl+Shift and Shift on the keys of the Captain and the Ace, by dispatch
 ##   pause    E toggles pause on the hat that carries Pause; no other hat's E or F
 ##            touches the flag; Fast-Fwd resumes
 ##   pointer  every hat in turn: a tap selects, the next taps attend then strike,
@@ -73,35 +73,56 @@ func _run() -> void:
 	var ace: String = ToolConfig.hat_for_action("fast_forward")
 	var live_cells: Array = cells.filter(func(c): return qii._get_qubit_for_position(c, null) >= 0)
 
-	# --- chords: on the hat that carries Fast-Fwd, Ctrl+Shift on Q, E, R runs nothing
-	# (their entries carry no ctrl_shift_action) and on F runs Reap; Shift on each key
-	# runs that entry's shift_action.
-	ToolConfig.select_frame(ace)
-	qii._focus_plot(0, here)
+	# --- chords: each key of the two farm hats, by dispatch. The Captain (the hat
+	# that carries Reap) reaps on Ctrl+Shift+Q and nothing else on Ctrl+Shift; Shift+F
+	# with nothing marked sweeps the unattended plots; Shift+Q gathers the marked
+	# plots. The Ace (the hat that carries Fast-Fwd) strikes the marked plots on
+	# Shift+R, and its other keys carry no chord verb.
+	var captain: String = ToolConfig.hat_for_action("reap")
 	var chord_rows := {}
+	ToolConfig.select_frame(captain)
+	qii._focus_plot(0, here)
 	for key in ["Q", "E", "R", "F"]:
 		performed.clear()
 		qii._dispatch_action_key(key, true, true)
 		await _frames(2)
-		chord_rows["ctrl+shift+" + key] = performed.duplicate()
-	# Shift+F with nothing marked sweeps every unattended plot of the biome.
+		chord_rows["captain ctrl+shift+" + key] = performed.duplicate()
 	performed.clear()
 	qii._dispatch_action_key("F", true, false)
 	await _frames(3)
-	chord_rows["shift+F"] = performed.duplicate()
-	# Shift+R over marked plots strikes each; Shift+Q gathers each.
+	chord_rows["captain shift+F"] = performed.duplicate()
+	for key in ["E", "R"]:
+		performed.clear()
+		qii._dispatch_action_key(key, true, false)
+		await _frames(2)
+		chord_rows["captain shift+" + key] = performed.duplicate()
+	ToolConfig.select_frame(ace)
+	for key in ["Q", "E", "F"]:
+		performed.clear()
+		qii._dispatch_action_key(key, true, true)
+		await _frames(2)
+		chord_rows["ace ctrl+shift+" + key] = performed.duplicate()
+	performed.clear()
+	qii._dispatch_action_key("R", true, true)
+	await _frames(2)
+	chord_rows["ace ctrl+shift+R"] = performed.duplicate()
+	for key in ["Q", "E", "F"]:
+		performed.clear()
+		qii._dispatch_action_key(key, true, false)
+		await _frames(2)
+		chord_rows["ace shift+" + key] = performed.duplicate()
 	inst.set_checked_plots(live_cells.slice(0, 2))
 	performed.clear()
 	qii._dispatch_action_key("R", true, false)
 	await _frames(3)
-	chord_rows["shift+R"] = performed.duplicate()
+	chord_rows["ace shift+R"] = performed.duplicate()
+	ToolConfig.select_frame(captain)
 	performed.clear()
 	qii._dispatch_action_key("Q", true, false)
 	await _frames(3)
-	chord_rows["shift+Q"] = performed.duplicate()
+	chord_rows["captain shift+Q"] = performed.duplicate()
 	inst.set_checked_plots([])
-	# Ctrl alone is the plain key: E pauses/plays exactly as plain E.
-	_emit("chords", {"hat": ace, "rows": chord_rows})
+	_emit("chords", {"captain": captain, "ace": ace, "rows": chord_rows})
 
 	# --- pause: only the pause verb and the verbs that play time on touch the flag.
 	shell.play_on()

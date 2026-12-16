@@ -35,13 +35,14 @@ func _run() -> void:
 	print("======================================================================\n")
 
 	# --- Pure ToolConfig assertions (no farm needed) ---
-	print("[ToolConfig] Ace QERF mapping:")
-	_check(str(ToolConfig.get_action("ace", "Q").get("action", "")) == "pop", "Q → pop (Extract)")
-	_check(str(ToolConfig.get_action("ace", "Q").get("label", "")) == "Gather", "Q labelled 'Gather'")
-	_check(str(ToolConfig.get_action("ace", "E").get("action", "")) == "", "E → '' (Pause, no tool verb)")
+	print("[ToolConfig] Ace and Captain QERF mapping:")
+	_check(str(ToolConfig.get_action("ace", "Q").get("action", "")) == "", "Ace Q has no verb until stage 3")
+	_check(str(ToolConfig.get_action("ace", "E").get("action", "")) == "pause", "Ace E → pause")
 	_check(str(ToolConfig.get_action("ace", "R").get("action", "")) == "measure", "R → measure (Strike)")
 	_check(str(ToolConfig.get_action("ace", "R").get("label", "")) == "Strike", "R labelled 'Strike'")
 	_check(str(ToolConfig.get_action("ace", "F").get("action", "")) == "fast_forward", "F → fast_forward")
+	_check(str(ToolConfig.get_action("captain", "Q").get("action", "")) == "pop", "Captain Q → pop (Gather)")
+	_check(str(ToolConfig.get_action("captain", "F").get("action", "")) == "attend", "Captain F → attend")
 	# Plant must be gone from Ace.
 	var ace_actions := {}
 	for k in ["Q", "E", "R", "F"]:

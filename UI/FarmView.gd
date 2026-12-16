@@ -229,10 +229,11 @@ func _on_quantum_node_clicked(grid_pos: Vector2i, button_index: int, shift: bool
 	if _verbose:
 		_verbose.debug("ui", "🎯", "Bubble tap: %s button=%d shift=%s" % [grid_pos, button_index, shift])
 	if button_index == MOUSE_BUTTON_MIDDLE:
-		# Middle click = the E key (Pause), through the key's own route. It needs
-		# no plot, so it comes before the instrument lookup.
-		if shell and shell.has_method("_route_action_key"):
-			shell._route_action_key("E")
+		# Middle click = the Pause verb, by its action id on any hat. It needs no
+		# plot, so it comes before the instrument lookup.
+		var mid_input = shell.current_farm_ui.instrument_input if shell and shell.current_farm_ui else null
+		if mid_input != null and mid_input.has_method("invoke_verb"):
+			mid_input.invoke_verb("pause")
 		return
 	var instrument_input = shell.current_farm_ui.instrument_input if shell and shell.current_farm_ui else null
 	if not instrument_input:

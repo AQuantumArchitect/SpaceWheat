@@ -1288,7 +1288,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
-			# Right click = the hat's hold verb (Ace: Q, gather). Consume press AND
+			# Right click = the hat's hold verb (gather). Consume press AND
 			# release so nothing else (menus, other handlers) sees the right button
 			# over a plot.
 			var rpos = _get_plot_at_screen_position(event.global_position)
@@ -1297,11 +1297,10 @@ func _input(event: InputEvent) -> void:
 					instrument_input.handle_bubble_hold(rpos)
 				get_viewport().set_input_as_handled()
 		elif event.button_index == MOUSE_BUTTON_MIDDLE:
-			# Middle click = the E key (Pause), through the key's own route.
+			# Middle click = the Pause verb, by its action id on any hat.
 			if event.pressed:
-				var mid_shell = InstrumentLocator.resolve_player_shell(self)
-				if mid_shell != null and mid_shell.has_method("_route_action_key"):
-					mid_shell._route_action_key("E")
+				if instrument_input != null and instrument_input.has_method("invoke_verb"):
+					instrument_input.invoke_verb("pause")
 				get_viewport().set_input_as_handled()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:

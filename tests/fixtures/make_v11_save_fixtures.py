@@ -50,10 +50,9 @@ def make_struck_dark() -> None:
         hats = Hats(run)
         slots = {s["biome"]: str(s["key"]).lower() for s in run("biome_slots")["slots"]}
         run("press_key", key=slots["TheDemos"], settle_frames=10)
-        hats.wear("ace", force=True)
         run("press_key", key="g", settle_frames=4)
-        hats.verb("ace", "fast_forward", wear=False)   # attend
-        hats.verb("ace", "measure", wear=False)        # strike
+        hats.verb("captain", "attend")                 # attend (Captain)
+        hats.verb("ace", "measure")                    # strike (Ace)
         terms = run("terminal_state")["terminals"]
         struck = [t for t in terms if t["bound"] and not t["lit"] and t["strikes"]]
         assert struck, terms

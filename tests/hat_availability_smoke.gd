@@ -51,16 +51,18 @@ func _run() -> void:
 	root.add_child(farm)
 	gsm.active_farm = farm
 	farm.story_flags_fired = {"_x": true}  # a live farm, nothing fired
-	ToolConfigScript.current_frame = ToolConfigScript.FRAME_ACE
+	ToolConfigScript.current_frame = ToolConfigScript.DEFAULT_FRAME
 
-	_check(ToolConfigScript.available_frame_ids() == [ToolConfigScript.FRAME_ACE],
-		"new game: only Ace is available")
+	var open_hats := ToolConfigScript.available_frame_ids()
+	open_hats.sort()
+	_check(open_hats == [ToolConfigScript.FRAME_ACE, ToolConfigScript.FRAME_CAPTAIN],
+		"new game: only the Captain and the Ace are available", str(open_hats))
 	for fid in ToolConfigScript.FRAME_IDS:
 		_check(ToolConfigScript.is_frame_available(fid) == UIProgressionScript.is_hat_visible(fid),
 			"keyboard and tabs agree on %s" % fid)
 	for fid in [ToolConfigScript.FRAME_DRUID, ToolConfigScript.FRAME_ICON]:
 		_check(not ToolConfigScript.select_frame(fid), "locked %s: select refused" % fid)
-		_check(ToolConfigScript.get_current_frame() == ToolConfigScript.FRAME_ACE,
+		_check(ToolConfigScript.get_current_frame() == ToolConfigScript.FRAME_CAPTAIN,
 			"locked %s: frame unchanged" % fid)
 
 	farm.story_flags_fired["druid_opens"] = true
@@ -74,7 +76,7 @@ func _run() -> void:
 
 	# #254: a locked hat's key refuses the switch but speaks (mouse-path voice).
 	farm.story_flags_fired = {"_x": true}
-	ToolConfigScript.current_frame = ToolConfigScript.FRAME_ACE
+	ToolConfigScript.current_frame = ToolConfigScript.FRAME_CAPTAIN
 	var shell := ShellStub.new()
 	shell.add_to_group("player_shell")
 	root.add_child(shell)
@@ -82,7 +84,7 @@ func _run() -> void:
 	root.add_child(qii)
 	UIProgressionScript._last_redirect_ms = -UIProgressionScript.REDIRECT_COOLDOWN_MS
 	qii._unhandled_key_input(_key(KEY_5))
-	_check(ToolConfigScript.get_current_frame() == ToolConfigScript.FRAME_ACE, "locked 5: frame unchanged")
+	_check(ToolConfigScript.get_current_frame() == ToolConfigScript.FRAME_CAPTAIN, "locked 5: frame unchanged")
 	_check(shell.hints.size() == 1 and "Icon hat unlocks" in str(shell.hints[0]) and "🔒" in str(shell.hints[0]),
 		"locked 5: lock toast names the Icon hat", str(shell.hints))
 	print("  toast on fresh-start 5: %s" % str(shell.hints))
@@ -97,7 +99,7 @@ func _run() -> void:
 	_check(ToolConfigScript.get_current_frame() == ToolConfigScript.FRAME_ICON, "unlocked: 5 selects the Icon frame")
 	_check(shell.hints.is_empty(), "unlocked: no lock toast")
 	qii._unhandled_key_input(_key(KEY_5))
-	_check(ToolConfigScript.get_current_frame() == ToolConfigScript.FRAME_ACE, "re-press falls back to Ace")
+	_check(ToolConfigScript.get_current_frame() == ToolConfigScript.FRAME_CAPTAIN, "re-press falls back to the Captain")
 	_check(shell.hints.is_empty(), "re-press: no lock toast")
 
 	ToolConfigScript.current_frame = prev_frame

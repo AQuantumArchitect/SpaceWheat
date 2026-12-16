@@ -131,7 +131,8 @@ def test_no_player_text_says_shift_f_reaps():
         for line in src(rel).splitlines():
             if line.strip().startswith("#"):
                 continue
-            if "reap" in line.lower() and "Shift+F" in line and "Ctrl+Shift+F" not in line:
+            # Reap is Ctrl+Shift+Q on the Captain: no clause ties it to an F chord.
+            if re.search(r"Shift\+F[^;.,]*reap|reap[^;.,]*Shift\+F", line, re.I):
                 raise AssertionError("%s: %s" % (rel, line.strip()[:90]))
 
 
@@ -163,15 +164,16 @@ def test_gather_decides_fees_before_the_trip():
     assert fees < g.index("var t := _travel(where, q)")
 
 
-def test_coast_fast_fwd_rules_apply_only_on_the_coast():
-    """Fourth pass: with lantern_door on the banner (biome_evolving Lanternfall),
-    Ace F in the Starter Forest kept Fast-Fwd, so "gather 🦅, Attend [F]" never
-    attended. The coast's keep-Fast-Fwd rules are scoped to the active biome."""
+def test_attend_and_fast_forward_never_share_a_key():
+    """Fourth pass: with lantern_door on the banner, Ace F in the Starter Forest kept
+    Fast-Fwd, so "gather 🦅, Attend [F]" never attended. Stage 1b retires the rule: Attend
+    is the Captain's F and Fast-Fwd is the Ace's F, so no state can make one stand in for
+    the other, and the keep-Fast-Fwd predicate is gone."""
     prog = (ROOT / "UI" / "Core" / "UIProgression.gd").read_text(encoding="utf-8")
-    keep = prog.split("static func fast_fwd_key_keeps_fast_fwd")[1].split("static func ")[0]
-    assert 'here == "Lanternfall"' in keep
-    assert 'here == "ShrineOfAshes"' in keep
-    assert keep.count('here == "Lanternfall"') >= 2
+    assert "fast_fwd_key_keeps_fast_fwd" not in prog
+    tools = src("Core/GameState/ToolConfig.gd")
+    ace = tools.split("FRAME_ACE: {")[1].split("FRAME_OPERATOR:")[0]
+    assert '"attend"' not in ace and '"fast_forward"' in ace
 
 
 def test_hint_first_sentence_cap_is_enforced():

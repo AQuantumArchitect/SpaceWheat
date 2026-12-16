@@ -11,8 +11,8 @@ extends RefCounted
 ## |  4  | Spark      | Lindblad jolt (wet country) / Majorana bridges |
 ## |  5  | Icon       | Icon injection (player faction signature)      |
 ## |  6  | Merchant   | Channels: thermal / dephase / damp             |
-## |  7  | Captain    | Biomes lifecycle (discover / cull)             |
-## |  8  | Ace        | Measure / probe (attend / measure / pop)      |
+## |  7  | Captain    | Tend (attend / gather / reap), chart, cull     |
+## |  8  | Ace        | Time and strike (pause / strike / fast-forward)|
 ## |  9  | Operator   | Gate building (build / inspect / break)        |
 ## |  0  | Druid      | Unitary (X/Y/Z rotations, Hadamard)            |
 ##
@@ -56,7 +56,7 @@ const HAT_KEY_TO_FRAME: Dictionary = {
 ## The hat worn on the first frame, and the one a repeated press of the worn
 ## hat's key (or a hat-less moment) falls back to. One value, read through
 ## default_frame() everywhere; no caller names a hat for this.
-const DEFAULT_FRAME := FRAME_ACE
+const DEFAULT_FRAME := FRAME_CAPTAIN
 
 ## Current archetype frame. Empty string (FRAME_NULL) = no hat selected.
 static var current_frame: String = DEFAULT_FRAME
@@ -281,25 +281,37 @@ const ARCHETYPE_FRAMES: Dictionary = {
 		"emoji": "*",
 		"icon": "res://Assets/UI/Icon/Icon.svg",
 		"time_scale": "meta",
-		"description": "Strategic decree — biome lifecycle (discover / cull)",
-		"modes": ["biomes"],
-		"mode_labels": ["Biomes"],
-		"mode_emojis": ["🌍"],
+		"description": "The one who tends the field: F attends a plot (🍞), Q gathers its bank (🧺) and lets the plot go, Ctrl+Shift+Q reaps the whole season. E reads the compass, R charts a biome. Mode 2 shapes the world: Q culls a biome.",
+		"modes": ["tending", "shaping"],
+		"mode_labels": ["Tend", "Shape"],
+		"mode_emojis": ["🧺", "🌍"],
 		"actions": {
-			"biomes": {
-				"Q": {"action": "remove_biome", "shift_action": "remove_biome", "label": "Cull Biome", "emoji": "💀",
-					  "icon": "res://Assets/UI/Biome/BiomeClear.svg",
-					  "hint": "Liquidate the active biome from its live quantum state and return it to the unexplored pool",
-					  "destructive": true},
-				"E": {"action": "forecast_biome_discovery", "shift_action": "forecast_biome_discovery", "label": "Compass", "emoji": "🧭",
+			"tending": {
+				"Q": {"action": "pop", "label": "Gather", "emoji": "^",
+					  "icon": "res://Assets/UI/Science/Pop-Harvest.svg",
+					  "hint": "Gather — pull every strike banked on the plot into inventory. Gather never disturbs the state: no measurement, and an empty bank charges nothing. Gather always lets the probe go, so the plot returns to fog; the gathering costs 🧺, flat. Reward = surprisal −kT·log p (rare collapse pays more; certain ones pay the floor). Shift+Q gathers every attended plot here (or the checked ones); Ctrl+Shift+Q reaps the whole season (biome-wide harvest, 🍼).",
+					  "shift_action": "pop", "shift_label": "Mass Gather",
+					  "ctrl_shift_action": "reap", "ctrl_shift_label": "Reap Season"},
+				"E": {"action": "forecast_biome_discovery", "label": "Compass", "emoji": "🧭",
 					  "icon": "res://Assets/UI/Science/Explore.svg",
 					  "hint": "Read the discovery compass — see which unexplored biomes your affinity is pulling toward"},
 				# R reads "Chart <Biome>" while a story door is open
 				# (CaptainChipResolvers via Farm.chart_target); else Add Biome.
-				"R": {"action": "discover_biome", "shift_action": "discover_biome", "label": "Add Biome", "emoji": "🗺️",
+				"R": {"action": "discover_biome", "label": "Chart", "emoji": "🗺️",
 					  "icon": "res://Assets/UI/Science/Explore.svg",
 					  "chip_resolver": "captain.r_chart",
-					  "hint": "Discover and load a new biome into the spindle (charts the open story door's biome when one is waiting)"}
+					  "hint": "Chart — discover and load a new biome into the spindle (charts the open story door's biome when one is waiting)"},
+				"F": {"action": "attend", "label": "Attend", "emoji": "🧭",
+					  "icon": "",
+					  "chip_resolver": "captain.f_attend",
+					  "shift_action": "attend", "shift_label": "Mass Attend", "shift_sweep": "unattended",
+					  "hint": "Attend — light this plot for 🍞 and bind its register so it can be struck. Shift+F attends every unattended plot here (or the checked ones). Once a plot is attended F has nothing more to do there."}
+			},
+			"shaping": {
+				"Q": {"action": "remove_biome", "label": "Cull", "emoji": "💀",
+					  "icon": "res://Assets/UI/Biome/BiomeClear.svg",
+					  "hint": "Cull — liquidate the active biome from its live quantum state and return it to the unexplored pool",
+					  "destructive": true}
 			}
 		}
 	},
@@ -309,9 +321,9 @@ const ARCHETYPE_FRAMES: Dictionary = {
 	# (open/closed/classical/quantum) because it uses the one universal operation:
 	# measurement. You watch the substrate spin and scrub time (E pause / F
 	# fast-forward), then STRIKE (R) to collapse a register into a classical
-	# outcome, and EXTRACT (Q) the reward. Selection is a free, transient cursor
-	# move — the strike binds the terminal it needs (view renders from the QC).
-	# The energy dyad (Plant/invest) was open-system-only; it lives on Spark (DLC).
+	# outcome. Attend (F) and Gather (Q) are the Captain's. Selection is a free,
+	# transient cursor move — the strike binds the terminal it needs (view renders
+	# from the QC). Q is empty until stage 3 puts the time bar's backward play there.
 	# R is a resolve() seam: today it collapses + rewards, later it dispatches into
 	# the biome's mini-game (collapsed state = context, score = reward).
 	# =========================================================================
@@ -320,31 +332,25 @@ const ARCHETYPE_FRAMES: Dictionary = {
 		"emoji": "O",
 		"icon": "res://Assets/UI/Science/Measure.svg",
 		"time_scale": "discrete",
-		"description": "Player vantage — F attends an unattended plot for 🍞 or fast-forwards an attended one, R strikes (👥, collapse; the plot stays attended), Q gathers the bank and lets the probe go (🧺, never measures), E pauses. Nothing attended = dormant.",
+		"description": "Player vantage over time — E pauses, R strikes (👥, collapse; the plot stays attended), F fast-forwards (🍞). The Captain attends (F) and gathers (Q). Nothing attended = dormant.",
 		"modes": ["probe"],
 		"mode_labels": ["?"],
 		"mode_emojis": ["?"],
 		"plane": "probe",
 		"actions": {
 			"probe": {
-				"Q": {"action": "pop", "label": "Gather", "emoji": "^",
-					  "icon": "res://Assets/UI/Science/Pop-Harvest.svg",
-					  "hint": "Gather — pull every strike banked on the plot into inventory. Gather never disturbs the state: no measurement, and an empty bank charges nothing. Gather always lets the probe go, so the plot returns to fog; the gathering costs 🧺, flat. Reward = surprisal −kT·log p (rare collapse pays more; certain ones pay the floor).",
-					  "shift_action": "pop", "shift_label": "Mass Gather"},
-				"E": {"action": "pause", "shift_action": "pause", "label": "Pause", "emoji": "⏸",
+				"E": {"action": "pause", "label": "Pause", "emoji": "⏸",
 					  "icon": "",
 					  "hint": "Pause — freeze time to read the odds. Press again to play on. The gold banner's [E] more about this opens here too."},
 				"R": {"action": "measure", "label": "Strike", "emoji": "!",
 					  "icon": "res://Assets/UI/Science/Measure.svg",
-					  "hint": "Strike — collapse the selected register to one classical outcome, bank what it pays on the plot; the plot stays attended (a social encounter costs 👥). Strike again to bank another; Q gathers the bank. Needs an attended plot — F attends first. When nothing is attended the world sleeps: no music, no evolution.",
+					  "hint": "Strike — collapse the selected register to one classical outcome, bank what it pays on the plot; the plot stays attended (a social encounter costs 👥). Strike again to bank another; the Captain's Q gathers the bank. Needs an attended plot — the Captain's F attends first. When nothing is attended the world sleeps: no music, no evolution. Shift+R strikes every attended plot here (or the checked ones).",
 					  "shift_action": "measure", "shift_label": "Mass Strike"},
 				"F": {"action": "fast_forward", "label": "Fast-Fwd", "emoji": "⏩",
 					  "icon": "",
 					  "resumes_play": true,
-					  "chip_resolver": "ace.f_attend",
-					  "shift_action": "attend", "shift_label": "Mass Attend", "shift_sweep": "unattended",
-					  "ctrl_shift_action": "reap", "ctrl_shift_label": "Reap Season",
-					  "hint": "Fast-forward — let the Hamiltonian spin the odds (advance time). Also resumes play. On an unattended plot F attends it for 🍞. Shift+F attends every unattended plot here (or the checked ones); Ctrl+Shift+F reaps the whole season (biome-wide harvest, 🍼)."}
+					  "chip_resolver": "toast.f_follow",
+					  "hint": "Fast-forward — let the Hamiltonian spin the odds (advance time). Also resumes play."}
 			}
 		}
 	},
@@ -500,7 +506,7 @@ static func cycle_frame(delta: int) -> void:
 
 
 static func get_current_frame() -> String:
-	# Get the active archetype frame name. Empty string = Ace.
+	# Get the active archetype frame name. Empty string = no hat.
 	return current_frame
 
 

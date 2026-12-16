@@ -11,9 +11,10 @@ import spine_recipe as sr  # noqa: E402
 
 # Hat and verb keys are asked of the table (ToolConfig.gd, parsed by spine_recipe), never typed here.
 ACE = sr.hat_key("ace")
-ATTEND = sr.verb_key("ace", "fast_forward")
+CAPTAIN_LOOP = sr.hat_key("captain")
+ATTEND = sr.verb_key("captain", "attend")
 STRIKE = sr.verb_key("ace", "measure")
-GATHER = sr.verb_key("ace", "pop")
+GATHER = sr.verb_key("captain", "pop")
 ICON = sr.hat_key("icon")
 TRACK = sr.verb_key("icon", "toggle_berry_track")
 INJECT = sr.verb_key("icon", "inject_icon")
@@ -39,7 +40,8 @@ def test_targets_parse_matches_gloss_kinds():
     assert sr.TARGETS["gate_sequence_contains"]["kind"] == "gate"
     assert sr.TARGETS["biome_evolving"]["kind"] == "biome"
     # Farm verbs are not in the gate table: the hat table says which hat carries them.
-    assert "attend" not in sr.GATE_FRAMES and sr.hat_for_verb("attend") == "ace"
+    assert "attend" not in sr.GATE_FRAMES and sr.hat_for_verb("attend") == "captain"
+    assert sr.hat_for_verb("measure") == "ace" and sr.hat_for_verb("pop") == "captain"
     assert sr.GATE_FRAMES["bell"] == "operator"
 
 
@@ -51,7 +53,7 @@ def test_tutorial_clocks_follow_signed_lessons():
     loop = recipes.pop("core_loop")
     assert loop["auto_accept"] is True and loop["auto_claim"] is True
     assert loop["kind"] == "gate"
-    assert set(loop["keys"]) >= {ATTEND, GATHER, STRIKE}
+    assert set(loop["keys"]) >= {ATTEND, GATHER, STRIKE, CAPTAIN_LOOP, ACE}
     for name, recipe in recipes.items():
         assert recipe["auto_accept"] is False, name
         assert recipe["auto_claim"] is False, name
@@ -177,4 +179,5 @@ def test_mermaid_names_the_village_band():
 def test_the_table_parse_names_every_hat_and_the_ace_verbs():
     assert set(sr.HAT_FRAME_TO_KEY) == {"spark", "icon", "merchant", "captain", "ace", "operator", "druid"}
     assert all(sr.FARM_KEYS) and all(sr.DISCOVER_KEYS)
-    assert sr.verb_key("ace", "attend", "shift") and sr.verb_key("ace", "reap", "ctrl+shift")
+    assert sr.verb_key("captain", "attend", "shift") and sr.verb_key("captain", "reap", "ctrl+shift")
+    assert sr.verb_key("ace", "measure", "shift") and not sr.verb_key("ace", "attend")

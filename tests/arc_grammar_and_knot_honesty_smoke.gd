@@ -103,11 +103,9 @@ func _berry_fast_forward() -> void:
 	fixtures.add_child(shell)
 	shell.add_to_group("player_shell")
 	root.get_node("ActiveBiomeManager").set_active_biome("StarterForest")
-	_check(not UIProgression.fast_fwd_key_keeps_fast_fwd(), "untracked plot has no Fast-Fwd override")
-	_check(UIProgression.attend_key_would_attend(), "Ace F would otherwise Attend the unbound plot")
+	_check(UIProgression.attend_key_would_attend(), "the Captain's F attends the unbound plot")
 	farm.grid.berry.start_tracking(0)
-	_check(UIProgression.fast_fwd_key_keeps_fast_fwd(), "tracking the focused plot preserves Fast-Fwd")
-	_check(not UIProgression.attend_key_would_attend(), "tracking the focused plot suppresses Attend")
+	_check(UIProgression.attend_key_would_attend(), "tracking the focused plot does not take F off Attend")
 
 
 func _loop_points(turns: int, z: float) -> PackedFloat64Array:

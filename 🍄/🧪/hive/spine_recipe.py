@@ -125,7 +125,9 @@ def key_of(verb: str) -> str:
     return ""
 
 
-FARM_KEYS = (hat_key(hat_for_verb("pop")), key_of("pop"), key_of("measure"), key_of("fast_forward"))
+# The farm loop: attend and gather on one hat, strike on another; both hat keys and the three verb keys.
+FARM_KEYS = (hat_key(hat_for_verb("attend")), hat_key(hat_for_verb("measure")), hat_key(hat_for_verb("pop")),
+             key_of("attend"), key_of("measure"), key_of("pop"))
 DISCOVER_KEYS = (hat_key(hat_for_verb("discover_biome")), key_of("discover_biome"))
 
 
@@ -271,7 +273,7 @@ def pred_keys(pred: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
         g = str(pred.get("gate") or "").lower()
         rec = str(pred.get("receipt") or "")
         if g in ("attend", "batch_attend"):
-            keys.append(key_of("fast_forward"))
+            keys.append(key_of("attend"))
         if g in ("measure", "bell_collapse") or rec == "superpose_warmth":
             keys.extend((key_of("measure"), key_of("pop")))
         if g == "pop":

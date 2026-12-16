@@ -19,8 +19,10 @@ static func resolve(action_info: Dictionary, ctx) -> Dictionary:
 			patch = IconChipResolvers.resolve_r(ctx)
 		"icon.f_track":
 			patch = IconChipResolvers.resolve_f(ctx)
-		"ace.f_attend":
-			patch = AceChipResolvers.resolve_f(ctx)
+		"toast.f_follow":
+			patch = ToastChipResolvers.resolve_f(ctx)
+		"captain.f_attend":
+			patch = CaptainChipResolvers.resolve_f(ctx)
 		"captain.r_chart":
 			patch = CaptainChipResolvers.resolve_r(ctx)
 		_:

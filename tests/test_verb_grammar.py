@@ -1,7 +1,7 @@
 """VerbGrammar is the one table for QERF / MULTI / Reap.
 
 MULTI (or Shift) swaps the dock to batch verbs. Reap is the season
-chord (Ctrl+Shift+F), not a QERF shift. Toasts, chips, unlock
+chord (Ctrl+Shift+Q on the Captain), not a QERF shift. Toasts, chips, unlock
 keys, and tests read this file.
 """
 import json
@@ -28,20 +28,22 @@ def test_verb_grammar_is_the_qerf_table() -> None:
     assert "func is_ctrl_live" in g and "func live_chord" in g
 
 
-def test_ace_q_shift_is_mass_gather_not_reap() -> None:
+def test_the_shift_and_reap_chords_sit_on_the_captain_and_the_ace() -> None:
     tools = src("Core/GameState/ToolConfig.gd")
+    cap = tools.split("FRAME_CAPTAIN: {")[1].split("FRAME_ACE:")[0]
+    tending = cap.split('"shaping": {')[0]
+    q_chip = tending.split('"Q":')[1].split('"E":')[0]
+    f_chip = tending.split('"F":')[1]
+    assert '"shift_action": "pop"' in q_chip and '"shift_label": "Mass Gather"' in q_chip
+    assert '"ctrl_shift_action": "reap"' in q_chip
+    assert '"shift_action": "attend"' in f_chip and '"shift_label": "Mass Attend"' in f_chip
+    assert '"ctrl_shift_action"' not in f_chip
     ace = tools.split("FRAME_ACE: {")[1].split("FRAME_OPERATOR:")[0]
-    q_chip = ace.split('"Q":')[1].split('"E":')[0]
     r_chip = ace.split('"R":')[1].split('"F":')[0]
-    f_chip = ace.split('"F":')[1]
-    assert '"shift_action": "pop"' in q_chip
-    assert '"shift_label": "Mass Gather"' in q_chip
-    assert '"shift_action": "reap"' not in q_chip
-    assert '"shift_action": "measure"' in r_chip
-    assert '"shift_label": "Mass Strike"' in r_chip
-    assert '"shift_action": "attend"' in f_chip
-    assert '"shift_label": "Mass Attend"' in f_chip
-    assert '"ctrl_shift_action": "reap"' in f_chip
+    ace_f = ace.split('"F":')[1]
+    assert '"shift_action": "measure"' in r_chip and '"shift_label": "Mass Strike"' in r_chip
+    assert '"attend"' not in ace and '"pop"' not in ace and '"reap"' not in ace
+    assert '"shift_action"' not in ace_f and '"ctrl_shift_action"' not in ace_f
 
 
 def test_multi_click_arms_batch_and_explains_plot_taps() -> None:
@@ -95,18 +97,18 @@ def test_shift_and_ctrl_shift_f_have_separate_actions() -> None:
     assert 'event.echo or event.keycode == KEY_SHIFT' in qii
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="The in-game Guide advertises a season button that the action bar never mounts.",
-)
-def test_reap_is_the_season_button() -> None:
-    """The Guide's advertised season button must be available to pointer players."""
+def test_reap_has_no_season_button_and_its_chip_is_the_chord() -> None:
+    """Reap's pointer door is its chip under the chord (Ctrl+Shift, or Multi latched and Ctrl held), not a
+    separate button: ReapButton is gone, and the guide names no season button."""
+    assert not (ROOT / "UI" / "Widgets" / "ReapButton.gd").exists()
     overlay = src("UI/Overlays/ControlsOverlay.gd")
-    guide = overlay.split("func _guide_core_loop(", 1)[1].split("\nfunc ", 1)[0]
-    if "or the season button" in guide:
-        bars = src("UI/Managers/ActionBarManager.gd")
-        assert "ReapButton" in bars and "reap_requested.connect(" in bars
+    assert "season button" not in overlay
+    grammar = src("UI/Core/VerbGrammar.gd")
+    live = grammar.split("static func live_chord(", 1)[1].split("\nstatic func ", 1)[0]
+    assert "ToolConfig.chord_of(multi_live, is_ctrl_live(window_focused))" in live
+    shell = src("UI/PlayerShell.gd")
+    route = shell.split("func _route_action_key(", 1)[1].split("\n\n\n", 1)[0]
+    assert "VerbGrammar.is_ctrl_live()" in route
 
 
 def test_unlock_keys_match_the_grammar() -> None:
@@ -125,7 +127,7 @@ def test_unlock_keys_match_the_grammar() -> None:
     assert lessons[3:6] == ["superposition", "entanglement", "reap_season"]
     guide = src("Core/Campaign/Guide.gd")
     season = guide.split("static func _reap(", 1)[1].split("\nstatic func ", 1)[0]
-    assert 'parts.append(["Reap the season", "ctrl+shift+F"])' in season
+    assert 'parts.append(["Reap the season", "ctrl+shift+" + ToolConfig.verb_key(_carrier("reap"), "reap", ToolConfig.CHORD_CTRL_SHIFT)])' in season
     assert 'return _chord(parts, q, "reap")' in season
     verb = prog.split("static func _verb_line(", 1)[1].split("\nstatic func ", 1)[0]
     assert 'if step == 5:\n\t\treturn "▸ %s %s" % [VerbGrammar.reap_chord(), ask]' in verb

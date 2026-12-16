@@ -1,5 +1,5 @@
 {
- "_doc": "Pre-1b verb unlock points, read by running the old UIProgression.VERB_UNLOCK_STEP table (keyed frame:key and ace:shift+F) over every slot of the old ToolConfig table with a Godot script (the 54 slots, 37 verb ids; no verb id sat at two different steps). min_step is the first tutorial step at which the verb acted; 90 meant 'locked through Act 0'. tests/test_verb_unlocks.py proves the compiled table gives the same answer for every verb at every live tutorial step.",
+ "_doc": "Pre-1b verb unlock points, read by running the old UIProgression.VERB_UNLOCK_STEP table (keyed frame:key and ace:shift+F) over every slot of the old ToolConfig table with a Godot script (the 54 slots, 37 verb ids; no verb id sat at two different steps). min_step is the first tutorial step at which the verb acted; 90 meant 'locked through Act 0'. tests/test_verb_unlocks.py proves the compiled table gives the same answer for every verb at every live tutorial step. hat_flags: campaign_runtime.json unlocks.hats as pass A left it (read from git, commit 6fc81f2e), before the Captain became a start hat.",
  "min_step": {
   "attend": 0,
   "bridge_anchor": 0,
@@ -38,5 +38,28 @@
   "toggle_berry_track": 90,
   "unmark_reference": 90,
   "wilson_inspect": 0
+ },
+ "hat_flags": {
+  "operator": [
+   "loom_opens"
+  ],
+  "druid": [
+   "druid_opens",
+   "loom_opens"
+  ],
+  "merchant": [
+   "village_stirs"
+  ],
+  "icon": [
+   "village_stirs",
+   "first_breath"
+  ],
+  "captain": [
+   "woodlot_door",
+   "spring_door"
+  ],
+  "spark": [
+   "edge_of_the_enclave"
+  ]
  }
 }

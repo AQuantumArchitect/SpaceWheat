@@ -103,17 +103,16 @@ def main() -> int:
             return (r.get("resources", r) or {})
 
         def gather_on(biome_key, resource, quantity, max_rounds=10):
-            # Ace strike+extract across the biome's plots until the wallet
-            # holds `quantity` of `resource`.
+            # Attend (Captain), strike (Ace) and gather (Captain) across the biome's
+            # plots until the wallet holds `quantity` of `resource`.
             press(biome_key, settle=8)
-            hats.wear("ace", settle=4, force=True)
             for rnd in range(max_rounds):
                 if float(wallet().get(resource, 0)) >= quantity:
                     return True
                 press("ghjkl;"[rnd % 6], settle=4)
-                hats.verb("ace", "fast_forward", settle=6, wear=False)   # attend
-                hats.verb("ace", "measure", settle=8, wear=False)
-                hats.verb("ace", "pop", settle=6, wear=False)
+                hats.verb("captain", "attend", settle=6)
+                hats.verb("ace", "measure", settle=8)
+                hats.verb("captain", "pop", settle=6)
             return float(wallet().get(resource, 0)) >= quantity
 
         def tutorial_drive():
@@ -123,11 +122,10 @@ def main() -> int:
             # funnel-locked until the capstone step is live).
             # 0 core_loop — attend/strike/extract on TheDemos.
             press("t", settle=8)
-            hats.wear("ace", settle=4, force=True)
             press("g", settle=6)
-            hats.verb("ace", "fast_forward", settle=10, wear=False)
-            hats.verb("ace", "measure", settle=12, wear=False)
-            hats.verb("ace", "pop", settle=10, wear=False)
+            hats.verb("captain", "attend", settle=10)
+            hats.verb("ace", "measure", settle=12)
+            hats.verb("captain", "pop", settle=10)
             # 1 contracts — accept on the Arc tab, deliver 2×🌾 in Commitments.
             #   demos_normal boots with 21×🌾, so the granary covers it.
             menu.open_arc()
@@ -144,11 +142,10 @@ def main() -> int:
             press("u", settle=12)
             # 3 superposition — Druid E until coherence ≥ 0.3 (fires loom_opens).
             for pk in "ghj":
-                hats.wear("druid", settle=4, force=True)
                 press(pk, settle=4)
-                hats.verb("druid", "hadamard", settle=8, wear=False)
+                hats.verb("druid", "hadamard", settle=8)
             # 4 entanglement — Operator: pair, R, Bell (auto-claim grants 1 🍼).
-            hats.wear("operator", settle=4, force=True)
+            hats.wear("operator", settle=4)
             press("g", settle=6, shift=True)
             press("h", settle=6, shift=True)
             hats.verb("operator", "build_gate", settle=10, wear=False)
@@ -157,14 +154,13 @@ def main() -> int:
             press("'", settle=60)  # let the bell completion offer the capstone
             # 5 reap_season — the capstone: come home, put the field in play
             #   (reap only has material when attended plots are still in the
-            #   season), then Ace Shift+F.
+            #   season), then the Captain's Ctrl+Shift+Q.
             #   (fires first_harvest, then arc_handover = loom_opens ∧ first_harvest)
             press("t", settle=8)
-            hats.wear("ace", settle=4, force=True)
             for pk in "gh":
                 press(pk, settle=4)
-                hats.verb("ace", "fast_forward", settle=8, wear=False)
-            hats.verb("ace", "reap", settle=12, wear=False)
+                hats.verb("captain", "attend", settle=8)
+            hats.verb("captain", "reap", settle=12)
 
         def millwright_deliveries(max_contracts=6):
             # Keep Millwright market deliveries until village_stirs fires —

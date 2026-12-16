@@ -51,14 +51,15 @@ def test_a_fade_waits_for_the_bath_instead_of_spinning():
     assert "hands off, wait" in fade
 
 
-def test_ace_f_attends_a_dark_lanternfall_plot():
-    # The Bridge Holds pins F to Fast-Fwd so a planted 🌉 isn't attended away,
-    # but six never-revealed Lanternfall plots then had no way to be seen: the
-    # banner said "attend it first → Attend [F]" for 300 presses (to_pg2_end).
+def test_a_dark_lanternfall_plot_is_attended_with_the_captains_f():
+    # The Bridge Holds once pinned F to Fast-Fwd so a planted 🌉 was not attended away, and
+    # six never-revealed Lanternfall plots had no way to be seen (to_pg2_end). Stage 1b puts
+    # Attend on the Captain's F and Fast-Fwd on the Ace's, so no biome pins either: the
+    # predicate is gone and attend_key_would_attend names no biome.
     uip = _read("UI/Core/UIProgression.gd")
-    keep = uip.split("static func fast_fwd_key_keeps_fast_fwd(", 1)[1].split("\nstatic func ", 1)[0]
-    assert "var dark := not Guide._is_revealed(here, _focused_col())" in keep
-    assert keep.count('here == "Lanternfall" and not dark') == 2
+    assert "fast_fwd_key_keeps_fast_fwd" not in uip
+    would = uip.split("static func attend_key_would_attend(", 1)[1].split("\nstatic func ", 1)[0]
+    assert "Lanternfall" not in would and "ShrineOfAshes" not in would
 
 
 def test_gate_word_reveals_before_it_asks_for_the_druid():

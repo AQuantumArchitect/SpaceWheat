@@ -21,6 +21,7 @@ QII = (ROOT / "UI/Core/QuantumInstrumentInput.gd").read_text(encoding="utf-8")
 TOOL = (ROOT / "Core/GameState/ToolConfig.gd").read_text(encoding="utf-8")
 REG = (ROOT / "UI/Core/InputBindingRegistry.gd").read_text(encoding="utf-8")
 FARM = (ROOT / "UI/FarmView.gd").read_text(encoding="utf-8")
+PLOT_GRID = (ROOT / "UI/PlotGridDisplay.gd").read_text(encoding="utf-8")
 FIELD = (ROOT / "Core/Visualization/QuantumField3D.gd").read_text(encoding="utf-8")
 INSTRUMENT = (ROOT / "Core/Instrumentation/QuantumInstrument.gd").read_text(encoding="utf-8")
 
@@ -73,10 +74,10 @@ def test_return_to_null_clears_all_three_things():
         assert needle in body, needle
 
 
-def test_middle_click_routes_like_the_e_key():
+def test_middle_click_pauses_by_action_id_on_any_hat():
     b = _body(FARM, "_on_quantum_node_clicked")
-    assert "MOUSE_BUTTON_MIDDLE" in b and '_route_action_key("E")' in b
-    assert "MOUSE_BUTTON_MIDDLE" in FIELD
+    assert "MOUSE_BUTTON_MIDDLE" in b and 'invoke_verb("pause")' in b and '_route_action_key' not in b.split("MOUSE_BUTTON_RIGHT")[0]
+    assert "MOUSE_BUTTON_MIDDLE" in FIELD and "MOUSE_BUTTON_MIDDLE" in PLOT_GRID and 'invoke_verb("pause")' in PLOT_GRID
 
 
 def test_a_tap_on_an_attended_plot_strikes_instead_of_attending_again():
@@ -238,7 +239,7 @@ def test_tap_cycle_hold_right_click_and_middle(seat):
     assert [a for a, _ok in seat.verbs()] == ["attend"]
 
 
-def test_middle_click_pauses_like_the_e_key(seat):
+def test_middle_click_pauses_whichever_hat_is_worn(seat):
     assert seat.t("parity_state")["paused"] is False
     seat.t("tap", screen=[663, 500], button="middle", settle_frames=8)
     assert seat.t("parity_state")["paused"] is True

@@ -68,22 +68,37 @@ def test_fresh_boot_plays_the_opening_at_player_parity(rig_boot):
 
 
 class _CountingRig:
-    """Answers the reads the named presses make; records every key sent."""
+    """Answers the reads the named presses make (two hats, the Captain worn first);
+    records every key sent and wears the hat a hat key names."""
+
+    HATS = [{"hat": "captain", "hat_key": "7", "modes": [{"mode": "tending", "mode_index": 0, "mode_key": "1"},
+                                                          {"mode": "shaping", "mode_index": 1, "mode_key": "2"}]},
+            {"hat": "ace", "hat_key": "8", "modes": [{"mode": "probe", "mode_index": 0, "mode_key": "1"}]}]
+    VERBS = {("captain", "attend"): "F", ("captain", "pop"): "Q", ("ace", "measure"): "R",
+             ("captain", "reap"): "Q"}
 
     def __init__(self):
         self.keys = []
+        self.worn = "captain"
 
     def run_turn(self, n, action, timeout_s=60, **kw):
         if action == "press_key":
             self.keys.append((kw["key"], kw.get("shift", False)))
+            for h in self.HATS:
+                if kw["key"] == h["hat_key"]:
+                    self.worn = h["hat"]
             return {}
         if action == "confirm_state":
-            return {"current_frame": "ace"}
+            return {"current_frame": self.worn}
+        if action == "parity_state":
+            return {"mode": 0}
         if action == "hat_table":
-            return {"hats": [{"hat": "ace", "hat_key": "H", "modes": [{"mode": "probe"}]}]}
+            return {"hats": self.HATS}
         if action == "hat_keys":
-            return {"ok": True, "verb_key": "Q", "mode_index": 0, "mode_key": "1", "chord": "",
-                    "presses": [{"mode_index": 0, "mode_key": "1", "key": "Q", "chord": ""}]}
+            key = self.VERBS[(kw["hat"], kw["verb"])]
+            chord = "ctrl+shift" if kw["verb"] == "reap" else ""
+            return {"ok": True, "verb_key": key, "mode_index": 0, "mode_key": "1", "chord": chord,
+                    "presses": [{"mode_index": 0, "mode_key": "1", "key": key, "chord": chord}]}
         raise AssertionError(action)
 
 
@@ -95,17 +110,21 @@ def test_presses_are_counted_by_class_and_act_and_add_up_to_the_total_sent():
     d.menu.open_arc()                     # menu
     d.menu.close()                        # menu
     d.go_biome("b")                       # nav
-    d.wear_ace()                          # nav
     d.select_plot("g")                    # farm
-    d.attend()                            # farm
+    d.attend()                            # farm: the Captain is worn first, no hat switch
     d.act = "act1"
     d.go_biome("b")                       # nav
-    d.strike()                            # farm
+    d.strike()                            # nav (wear the Ace) + farm
+    d.gather_bank()                       # nav (back to the Captain) + farm
     rep = d.press_report()
-    assert rep["by_act"]["act0"] == {"menu": 2, "farm": 2, "nav": 2, "total": 6}
-    assert rep["by_act"]["act1"] == {"menu": 0, "farm": 1, "nav": 1, "total": 2}
-    assert rep["by_class"] == {"menu": 2, "farm": 3, "nav": 3}
-    assert rep["total"] == rep["sent"] == len(rig.keys) == 8
+    assert rep["by_act"]["act0"] == {"menu": 2, "farm": 2, "nav": 1, "total": 5}
+    assert rep["by_act"]["act1"] == {"menu": 0, "farm": 2, "nav": 3, "total": 5}
+    assert rep["by_class"] == {"menu": 2, "farm": 4, "nav": 4}
+    assert rep["total"] == rep["sent"] == len(rig.keys) == 10
+    # The keyboard loop crosses hats twice per attend, strike, gather; the report counts them.
+    assert rep["hat_switches"] == {"setup": 0, "act0": 0, "act1": 2, "act2": 0}
+    assert rep["loop_hat_switches"] == rep["hat_switches"]
+    assert rep["loop_verbs"] == {"setup": 0, "act0": 1, "act1": 2, "act2": 0}
 
 
 def test_every_press_the_drive_sends_has_a_class():

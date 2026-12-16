@@ -2244,6 +2244,15 @@ func predict_tap_verb_for_focus() -> String:
 	return predict_tap_verb(positions[0])
 
 
+## A pointer verb by its action id, whichever hat is worn (middle click pauses). The same
+## unlock gate the key has, then the same dispatch; no key is pressed and no hat is read.
+func invoke_verb(action_name: String) -> Dictionary:
+	if not UIProgression.is_verb_active(action_name):
+		UIProgression.redirect_locked(action_name)
+		return {"success": false, "error": "locked"}
+	return _execute_action(action_name)
+
+
 func _perform_action(action_key: String) -> void:
 	# Execute the action mapped to Q/E/R for the current archetype frame.
 
@@ -2360,6 +2369,12 @@ func _perform_action(action_key: String) -> void:
 	_run_action(action_name, emoji if emoji != "" else action_name, action_info.get("label", action_name))
 
 
+## "F on the Captain": the key and hat that carry `action`, from the hat table.
+func _verb_on_hat(action: String) -> String:
+	var hat: String = ToolConfig.hat_for_action(action)
+	return "%s on the %s" % [ToolConfig.verb_key(hat, action), ToolConfig.get_frame_name_label(hat)]
+
+
 func _get_block_reason(_action_name: String) -> String:
 	return ""
 
@@ -2448,7 +2463,7 @@ func _block_reason_for_player(action_name: String) -> String:
 			# "F attends first" is FALSE HELP when nothing is focused — in that
 			# state F fast-forwards instead (L1e sensor wall: the advice loops).
 			if not _has_focused_plot():
-				return "no plot selected — G H J K L ; picks one, then F attends it"
+				return "no plot selected — G H J K L ; picks one, then %s attends it" % _verb_on_hat("attend")
 			var track_hint := _tracked_elsewhere_hint()
 			if track_hint != "":
 				return track_hint
@@ -2456,7 +2471,7 @@ func _block_reason_for_player(action_name: String) -> String:
 			var basket_m := UIProgression.supply_refusal("🧺", UIProgression.gather_price(), true)
 			if basket_m != "":
 				return "Strike does not pay 🧺 — %s" % basket_m
-			return "nothing live to strike — F attends first"
+			return "nothing live to strike — %s attends first" % _verb_on_hat("attend")
 		"pop", "reap":
 			# lantern_door: Q gather toasted a dead Strike while 🧺 was 0.
 			if action_name == "pop":
@@ -2471,7 +2486,7 @@ func _block_reason_for_player(action_name: String) -> String:
 			var track_pop := _tracked_elsewhere_hint()
 			if track_pop.begins_with("this plot's loop is still tracked"):
 				return track_pop
-			return "nothing measured to gather here — R strikes first"
+			return "nothing measured to gather here — %s strikes first" % _verb_on_hat("measure")
 		_:
 			return "not possible on this plot right now"
 
@@ -2496,13 +2511,11 @@ func _tracked_elsewhere_hint() -> String:
 		return ""
 	var qid: int = int(_instrument.current_plot_idx) if _instrument else -1
 	if qid >= 0 and biome.quantum_computer.berry_register.is_tracked(qid):
-		# Wave 19 keeper: a gathered (unbound) plot whose loop was still tracked
-		# kept Ace F on Fast-Fwd, so it could never be attended again and every
-		# Strike/Gather refused — name the way out (stop tracking or incorporate).
+		# An unattended plot's refusal is "attend it first" (Attend works on a tracked
+		# plot); only an attended, tracked plot is held by its loop.
 		var plot = farm.grid.get_plot(_get_grid_position()) if farm and farm.grid else null
-		if plot != null and plot.terminal == null:
-			return "this plot's loop is still tracked, so F fast-forwards instead of attending — Icon hat (5): R incorporates when ripe, or F stops tracking; then Ace F attends it again"
-		return "this plot is being tracked — switch to Icon hat (5), R incorporates there"
+		if plot != null and plot.terminal != null:
+			return "this plot is being tracked — switch to Icon hat (5), R incorporates there"
 	return ""
 
 
