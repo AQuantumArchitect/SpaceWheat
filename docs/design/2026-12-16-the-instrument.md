@@ -180,17 +180,27 @@ every hat, so the mouse loop needs no switch.
 
 ### Charting into an icon and coming back up
 
-This needs stage 2. Where the Village hangs in the tree is for the S1 table to decide; this
-example assumes it hangs from the root's 👥/🍞 node. The root itself is The Demos' one-icon
-home:
+This needs stage 2. Today the root, The Demos' home, has one icon, 👥/🌾
+(`Core/Biomes/data/biomes.json:7993-7996`):
 
 ```
 spacewheat/TheDemos@c9ec  👥🌾?
 ```
 
-1. Standing in the Village, `J` picks the ⚙/💨 node and `R` charts it. The Captain pays once,
-   at today's price for a generated inside. Chart binds a probe to ⚙/💨, held by the chart,
-   builds the inside and enters it.
+So the root has no 👥/🍞 node, and the Village cannot hang there as the tree stands. Where the
+Village hangs is for the S1 table to decide: from 👥/🌾, from a node the table adds to the root,
+or from a faction layer. This example assumes the S1 table gives the root a second icon,
+👥/🍞, and hangs the Village from it. The root then reads:
+
+```
+spacewheat/TheDemos@4d1f  👥🌾? 👥🍞?
+```
+
+1. Standing in the Village, `J` picks the ⚙/💨 node and `R` charts it. ⚙/💨 must already be
+   incorporated (Icon hat `F` Track, then `R` once ripe;
+   `Core/Instrumentation/FractalWorldService.gd:100-113`). That gate stays (decision 4). The
+   Captain pays once, at today's price for a generated inside. Chart binds a probe to ⚙/💨,
+   held by the chart, builds the inside and enters it.
 2. The parent now always reads the charted node:
    ```
    spacewheat/Village@4ed9  |⚙⟩  [.7]⚙  🔥❄? 👥🍞?
@@ -201,7 +211,8 @@ spacewheat/TheDemos@c9ec  👥🌾?
    ```
    spacewheat/FX_9cad1c9c94b865a9@2833  ⚙💨? 🪓🪵? 🧭🌾?
    ```
-   Its path from the root, in the planned path form (*planned*):
+   Its path from the root, in the planned path form (*planned*), through the root's assumed
+   👥/🍞 node:
    ```
    👥🍞›⚙💨
    ```
@@ -282,8 +293,8 @@ Guide, tutorial text and key hints updated in the same PR. Unmeasured stays dark
   Pause belongs to the Ace alone.
 - **Retires:** `VERB_UNLOCK_STEP` (`UI/Core/UIProgression.gd:193`); re-press falling back to Ace
   (`QuantumInstrumentInput.gd:264-270`); the plane map that knows only `"ace"`
-  (`Core/GameState/PlaneRegistry.gd:227-232`); `_time_peek` pausing on E and unpausing on F for
-  every hat (`UI/PlayerShell.gd:195-232`); hard-coded `"ace"` checks outside the tables;
+  (`Core/GameState/PlaneRegistry.gd:227-232`); `_time_peek` unpausing on F for every hat, and
+  pausing on E for every hat whose E has no verb (`UI/PlayerShell.gd:195-232`); hard-coded `"ace"` checks outside the tables;
   `UI/Widgets/ReapButton.gd`, `VerbGrammar.is_reap_chord` (`UI/Core/VerbGrammar.gd:52`).
 - **Proves:** the verb chip, grammar and reap route tests restated; every unlock from the
   compiled table; the drive green with its hop count. Ctrl+Shift+Q is tried in the Web-Slim build
@@ -351,9 +362,27 @@ This waits on the owner's go on the S1 table.
 
 - **Lands:** comma and period step through the worn hat's pages, the farm first; Escape stays
   apart. One host, a page list per hat in `UI/Core/MenuRegistry.gd`; touch gets two step arrows.
-  Hats on keys 4 to 0 in the new order, The Demos on backquote. A bottom strip shows one glyph
-  line of what the worn hat cares about. After stage 2 some Captain pages may repeat what the
-  layers show; the owner picks which retire, from screenshots.
+  A bottom strip shows one glyph line of what the worn hat cares about. After stage 2 some
+  Captain pages may repeat what the layers show; the owner picks which retire, from screenshots.
+- **Hat order and pages.** Today's pages other than Escape, laid over the personal-to-abstract
+  order. Keys 4 to 0 follow this order: 4 Icon, 5 Merchant, 6 Druid, 7 Operator, 8 Spark,
+  9 Ace, 0 Captain. Keys 1 to 3 stay modes. The Demos is a hat with no verbs, on backquote.
+  Everyone's pages come after the farm in every hat's list.
+
+  | Hat, in order | Pages after the farm |
+  |---|---|
+  | Everyone | Arc, Deals, Guide |
+  | Icon | Self, Lexicon, Affinity, Alignment, Coverage, Hints |
+  | Merchant | (Deals leads its list) |
+  | Druid | Biome microscope, Subspace, Whole, Matrix |
+  | Operator | Manifold, Bridges |
+  | Spark | Bridges |
+  | Ace | The time page (the waterfall with the event list) |
+  | Captain | Network, Selector, Map atlas, Map graph, Neighborhood graph |
+  | The Demos | Vectors, Eigenstate, Drift, Bits, Story, Live |
+
+  Today the keys are 4 Spark, 5 Icon, 6 Merchant, 7 Captain, 8 Ace, 9 Operator, 0 Druid
+  (`ToolConfig.gd:42-50`).
 - **Retires:** the X, C, V, B, N, M and `[` openers, each overlay's own tab keys, and inert
   bindings.
 - **Proves:** every page is reachable from a hat and by no letter key; Act 0 can be finished with
