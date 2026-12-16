@@ -232,7 +232,7 @@ Equations, per frame, in 3D, scaled by dt (the retired `QuantumForceGraph` used 
 
 Today's `_recompute_attraction` weight is `clamp(MI*3,0,1)*0.7 + clamp(H coupling/median,0,1)*0.3`. The Hamiltonian term is not in `GlyphReading`. Drop it from the layout and keep the metro lines as their own channel.
 
-Tuned: `k_c`, `k_r`, `k_mi`, drag. Derived: rest length from MI bits, the dark-plot rule, the centre-of-mass pin (kept from today).
+Tuned: `k_c`, `k_r`, `k_mi`, drag. Derived: rest length from MI bits, the unattended-plot rule, the centre-of-mass pin (kept from today).
 
 Determinism: seed from the biome name and register ids. Same state and same seed give the same positions. The pytest check reads positions twice under a fixed seed.
 
@@ -313,8 +313,10 @@ Floor for every PR: `SW_SKIP_LONG=1 python3 -m pytest tests/ -q`. Godot tests ne
 | 2 | Should hat NULL also exist, beside plot NULL? | no; the hat stays Ace |
 | 3 | `'` is in `PLOT_ROW_KEYCODES` as the 7th plot key and is also NULL. Which wins, and what is the 7th plot's key? | `'` is NULL; the 7th plot has no key until named |
 | 4 | Are miniatures fogged when unattended? | yes |
-| 5 | May unattended plots leave the biome shape for the shelf (touches the 2026-08-11 ruling)? | yes, as a fixed row |
+| 5 | May dark plots leave the biome shape for the shelf (touches the 2026-08-11 ruling)? | yes, as a fixed row |
 | 6 | Adopt the non-Ace rows of the section 3 table (from the #197 design doc)? | inherit Ace until adopted |
 | 7 | Druid drag to rotate ("click and drag for druid rotations", #197): per step or per drag pricing, and live or release-time spin? | per step, resolved on release (the doc's first proposal) |
 | 8 | Do other hats get a `hold` verb? | no; only Ace |
 | 9 | An F3 frame budget? | none set |
+
+Note on question 5: since one attention state a struck plot stays attended, so the shelf holds unattended and empty plots.

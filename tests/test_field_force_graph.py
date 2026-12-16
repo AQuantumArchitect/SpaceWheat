@@ -359,6 +359,7 @@ def test_a_struck_plot_stays_a_node_and_a_gathered_plot_leaves_for_its_shelf_slo
     bubbles, field = look(settle=200)
     assert all(b["lit"] and b["attended"] for b in bubbles)
     key0 = field["plots"][0]["key"]
+    assert bubbles[0]["bank_badge"]["nodes"] == 0, ("nothing is banked before the strike", bubbles[0]["bank_badge"])
 
     # (a) strike the first plot: R on the focused plot collapses and banks, and the plot stays
     # attended. Nothing goes dark: it is still a node of the graph, its cage is still drawn, its

@@ -66,7 +66,7 @@ const MAX_MOVE := 0.2
 const SETTLE_STEPS := 600
 const REST_EPS := 0.0004
 
-## The shelf (dark and empty plots): one slot per plot index, in a row below the graph.
+## The shelf (unattended and empty plots): one slot per plot index, in a row below the graph.
 const SHELF_PITCH := 0.9
 const SHELF_Y := -2.3
 
