@@ -9,6 +9,19 @@ HIVE = ROOT / "🍄" / "🧪" / "hive"
 sys.path.insert(0, str(HIVE))
 import spine_recipe as sr  # noqa: E402
 
+# Hat and verb keys are asked of the table (ToolConfig.gd, parsed by spine_recipe), never typed here.
+ACE = sr.hat_key("ace")
+ATTEND = sr.verb_key("ace", "fast_forward")
+STRIKE = sr.verb_key("ace", "measure")
+GATHER = sr.verb_key("ace", "pop")
+ICON = sr.hat_key("icon")
+TRACK = sr.verb_key("icon", "toggle_berry_track")
+INJECT = sr.verb_key("icon", "inject_icon")
+DRUID = sr.hat_key("druid")
+HADAMARD = sr.verb_key("druid", "hadamard")
+CAPTAIN = sr.hat_key("captain")
+DISCOVER = sr.verb_key("captain", "discover_biome")
+
 
 def _flags():
     return {f["id"]: f for f in sr.load_flags()}
@@ -37,7 +50,7 @@ def test_tutorial_clocks_follow_signed_lessons():
     loop = recipes.pop("core_loop")
     assert loop["auto_accept"] is True and loop["auto_claim"] is True
     assert loop["kind"] == "gate"
-    assert set(loop["keys"]) >= {"F", "Q", "R"}
+    assert set(loop["keys"]) >= {ATTEND, GATHER, STRIKE}
     for name, recipe in recipes.items():
         assert recipe["auto_accept"] is False, name
         assert recipe["auto_claim"] is False, name
@@ -46,7 +59,7 @@ def test_tutorial_clocks_follow_signed_lessons():
     assert contracts["kind"] == "contracts_kept_gte"
     assert set(contracts["keys"]) >= {"C", "Y", "U"}
     assert recipes["wayfinding"]["kind"] == "mixed"
-    assert set(recipes["superposition"]["keys"]) >= {"0", "E"}
+    assert set(recipes["superposition"]["keys"]) >= {DRUID, HADAMARD}
 
 
 def test_village_to_mill_kinds():
@@ -61,16 +74,16 @@ def test_village_to_mill_kinds():
     voices = sr.compile_flag(flags["new_voices"])
     breath = sr.compile_flag(flags["first_breath"])
     assert breath["kind"] == "berry"
-    assert set(breath["keys"]) >= {"5", "F", "R"}
+    assert set(breath["keys"]) >= {ICON, TRACK, INJECT}
     assert voices["kind"] == "gate"
-    assert "5" in voices["keys"] and "R" in voices["keys"]
+    assert ICON in voices["keys"] and INJECT in voices["keys"]
     door = sr.compile_flag(flags["woodlot_door"])
     assert door["kind"] == "discover"
-    assert "7" in door["keys"] and "R" in door["keys"]
+    assert CAPTAIN in door["keys"] and DISCOVER in door["keys"]
     mill = sr.compile_flag(flags["mill_wakes"])
     assert mill["kind"] == "mixed"
     assert mill["teaches"] == []
-    assert set(mill["keys"]) >= {"5", "F", "R", "8", "X", "U", "C", "Y"}
+    assert set(mill["keys"]) >= {ICON, TRACK, INJECT, ACE, "X", "U", "C", "Y"}
 
 
 def test_hint_keys_subset_of_recipe():
@@ -158,3 +171,9 @@ def test_mermaid_names_the_village_band():
     assert "T4 --> T5" in text
     assert "first_harvest --> arc_handover" in text
     assert "loom_opens --> arc_handover" in text
+
+
+def test_the_table_parse_names_every_hat_and_the_ace_verbs():
+    assert set(sr.HAT_FRAME_TO_KEY) == {"spark", "icon", "merchant", "captain", "ace", "operator", "druid"}
+    assert all(sr.ACE_KEYS) and all(sr.DISCOVER_KEYS)
+    assert sr.verb_key("ace", "attend", "shift") and sr.verb_key("ace", "reap", "ctrl+shift")

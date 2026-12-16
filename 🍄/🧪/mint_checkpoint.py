@@ -15,6 +15,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hat_keys import Hats, MenuKeys  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 CKPT_DIR = ROOT / "🍄" / "🧪" / "checkpoints"
@@ -42,8 +44,12 @@ def main() -> int:
             _t[0] += 1
             return c.run_turn(_t[0], action, timeout_s=90, **kw)
 
-        def press(k, settle=8):
-            return t("press_key", key=k, settle_frames=settle)
+        def press(k, settle=8, shift=False, ctrl=False, kind="menu"):
+            return t("press_key", key=("ctrl+" + k) if ctrl else k, shift=shift, settle_frames=settle)
+
+        # Hats and verbs by name (keys from ToolConfig via the rig); menu keys by action.
+        hats = Hats(t, press=press)
+        menu = MenuKeys(lambda k, settle=6: press(k, settle=settle))
 
         def flags():
             return t("story_flags").get("flags_fired", {}) or {}
@@ -59,13 +65,13 @@ def main() -> int:
                 # Bistable biomes (Village) park qubits at poles — no
                 # precession, no swept angle, loops never close. The player's
                 # move is the Druid H-gate: superpose, then the walk begins.
-                press("0", settle=6)           # Druid hat
+                hats.wear("druid", settle=6, force=True)
                 for pk in "ghjkl;":
                     press(pk, settle=4)
-                    press("e", settle=6)       # H-Gate
-            press("5", settle=6)               # Icon hat
+                    hats.verb("druid", "hadamard", settle=6, wear=False)   # H-Gate
+            hats.wear("icon", settle=6, force=True)
             for _ in range(5):
-                press("=", settle=4)           # clock to max
+                menu.clock_faster()            # clock to max
             rounds = 0
             while rounds < max_rounds:
                 consumed, qubits = berries(biome_name)
@@ -78,10 +84,10 @@ def main() -> int:
                         break
                     if q.get("ripe"):
                         press(plot_keys[i], settle=4)
-                        press("r", settle=8)   # incorporate
+                        hats.verb("icon", "inject_icon", settle=8, wear=False)   # incorporate
                     elif not q.get("tracked"):
                         press(plot_keys[i], settle=4)
-                        press("f", settle=4)   # track
+                        hats.verb("icon", "toggle_berry_track", settle=4, wear=False)   # track
                 press("'", settle=200)         # let the fast clock ripen loops
                 rounds += 1
             return berries(biome_name)[0]
@@ -100,14 +106,14 @@ def main() -> int:
             # Ace strike+extract across the biome's plots until the wallet
             # holds `quantity` of `resource`.
             press(biome_key, settle=8)
-            press("8", settle=4)
+            hats.wear("ace", settle=4, force=True)
             for rnd in range(max_rounds):
                 if float(wallet().get(resource, 0)) >= quantity:
                     return True
                 press("ghjkl;"[rnd % 6], settle=4)
-                press("f", settle=6)
-                press("r", settle=8)
-                press("q", settle=6)
+                hats.verb("ace", "fast_forward", settle=6, wear=False)   # attend
+                hats.verb("ace", "measure", settle=8, wear=False)
+                hats.verb("ace", "pop", settle=6, wear=False)
             return float(wallet().get(resource, 0)) >= quantity
 
         def tutorial_drive():
@@ -117,36 +123,36 @@ def main() -> int:
             # funnel-locked until the capstone step is live).
             # 0 core_loop — attend/strike/extract on TheDemos.
             press("t", settle=8)
-            press("8", settle=4)
+            hats.wear("ace", settle=4, force=True)
             press("g", settle=6)
-            press("f", settle=10)
-            press("r", settle=12)
-            press("q", settle=10)
+            hats.verb("ace", "fast_forward", settle=10, wear=False)
+            hats.verb("ace", "measure", settle=12, wear=False)
+            hats.verb("ace", "pop", settle=10, wear=False)
             # 1 contracts — accept on the Arc tab, deliver 2×🌾 in Commitments.
             #   demos_normal boots with 21×🌾, so the granary covers it.
-            press("x", settle=6)
-            press("i", settle=6)
-            press("g", settle=6)   # the contracts offer is the first Arc row
-            press("r", settle=10)  # accept
-            press("escape", settle=6)
-            press("c", settle=6)
-            press("u", settle=6)
-            press("g", settle=6)   # the delivery is the first commitment row
-            press("r", settle=12)  # deliver
-            press("escape", settle=6)
+            menu.open_arc()
+            menu.pick_tab("i")
+            menu.pick_row("g")     # the contracts offer is the first Arc row
+            menu.accept_row(10)    # accept
+            menu.close()
+            menu.open_market(6)
+            menu.pick_tab("u")
+            menu.pick_row("g")     # the delivery is the first commitment row
+            menu.accept_row(12)    # deliver
+            menu.close()
             # 2 wayfinding — stand in StarterForest; arrival is the gate.
             press("u", settle=12)
             # 3 superposition — Druid E until coherence ≥ 0.3 (fires loom_opens).
             for pk in "ghj":
-                press("0", settle=4)
+                hats.wear("druid", settle=4, force=True)
                 press(pk, settle=4)
-                press("e", settle=8)
+                hats.verb("druid", "hadamard", settle=8, wear=False)
             # 4 entanglement — Operator: pair, R, Bell (auto-claim grants 1 🍼).
-            press("9", settle=4)
-            t("press_key", key="g", shift=True, settle_frames=6)
-            t("press_key", key="h", shift=True, settle_frames=6)
-            press("r", settle=10)
-            press("q", settle=12)
+            hats.wear("operator", settle=4, force=True)
+            press("g", settle=6, shift=True)
+            press("h", settle=6, shift=True)
+            hats.verb("operator", "build_gate", settle=10, wear=False)
+            hats.verb("operator", "remove_gates", settle=12, wear=False)
             t("time_skip", phrames=300)
             press("'", settle=60)  # let the bell completion offer the capstone
             # 5 reap_season — the capstone: come home, put the field in play
@@ -154,11 +160,11 @@ def main() -> int:
             #   season), then Ace Shift+F.
             #   (fires first_harvest, then arc_handover = loom_opens ∧ first_harvest)
             press("t", settle=8)
-            press("8", settle=4)
+            hats.wear("ace", settle=4, force=True)
             for pk in "gh":
                 press(pk, settle=4)
-                press("f", settle=8)
-            t("press_key", key="f", shift=True, settle_frames=12)
+                hats.verb("ace", "fast_forward", settle=8, wear=False)
+            hats.verb("ace", "reap", settle=12, wear=False)
 
         def millwright_deliveries(max_contracts=6):
             # Keep Millwright market deliveries until village_stirs fires —
@@ -167,11 +173,11 @@ def main() -> int:
                 if "village_stirs" in flags():
                     return True
                 press("y", settle=10)      # stand in the Village (its board)
-                press("c", settle=6)
-                press("y", settle=6)       # market tab
-                press("g", settle=6)       # first offer row
-                press("r", settle=10)      # accept
-                press("escape", settle=6)
+                menu.open_market(6)
+                menu.pick_tab("y")         # market tab
+                menu.pick_row("g")         # first offer row
+                menu.accept_row(10)        # accept
+                menu.close()
                 q = next((a for a in actives()
                           if str(a.get("type", "")) in ("DELIVERY", "DELIVER")
                           and a.get("resource")), None)
@@ -184,11 +190,11 @@ def main() -> int:
                             if int(a.get("id", -1)) == int(q.get("id", -2))), -1)
                 if idx < 0 or idx >= 6:
                     continue
-                press("c", settle=6)
-                press("u", settle=6)
-                press("ghjkl;"[idx], settle=6)
-                press("r", settle=12)      # claim
-                press("escape", settle=6)
+                menu.open_market(6)
+                menu.pick_tab("u")
+                menu.pick_row("ghjkl;"[idx])
+                menu.accept_row(12)        # claim
+                menu.close()
                 press("'", settle=60)      # let the flag evaluator breathe
             return "village_stirs" in flags()
 

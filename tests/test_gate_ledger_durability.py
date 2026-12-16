@@ -1,3 +1,11 @@
+import sys
+
+from conftest import ROOT
+
+sys.path.insert(0, str(ROOT / "🍄" / "🧪"))
+
+from hat_keys import Hats  # noqa: E402
+
 import time
 
 
@@ -36,11 +44,13 @@ def test_gate_counters_survive_save_load(rig_boot) -> None:
         counters = row.get("gate_counters", {}) or {}
         return sum(int(v) for k, v in counters.items() if "measure" in str(k).lower())
 
+    hats = Hats(step)
+
     # One real strike (Ace: attend, then measure) — the recorded gate.
-    press("8")
+    hats.wear("ace", settle=4)
     press("G")
-    press("F", frames=8)   # attend
-    press("R", frames=10)  # strike → records "measure"
+    hats.verb("ace", "fast_forward", settle=8, wear=False)  # F on a dark plot attends
+    hats.verb("ace", "measure", settle=10, wear=False)      # strike → records "measure"
     deadline = time.time() + 10.0
     while time.time() < deadline and measure_count() < 1:
         time.sleep(0.2)

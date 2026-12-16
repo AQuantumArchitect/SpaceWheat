@@ -1,6 +1,14 @@
 """Exercise the live Village Contracts pool against the HearthKeepers prior."""
 
+import sys
+
 import pytest
+
+from conftest import ROOT
+
+sys.path.insert(0, str(ROOT / "🍄" / "🧪"))
+
+from hat_keys import Hats  # noqa: E402
 
 
 @pytest.fixture
@@ -59,14 +67,15 @@ def test_planting_refreshes_village_offers(village_market, board_open):
 def test_berry_incorporation_preserves_village_ask_vocabulary(village_market):
     step, press, market = village_market
     plots = "GHJ"
-    press("0")
+    hats = Hats(step)
+    hats.wear("druid", settle=3)
     for key in plots:
         press(key)
-        press("E")
-    press("5")
+        hats.verb("druid", "hadamard", settle=3, wear=False)
+    hats.wear("icon", settle=3)
     for key in plots:
         press(key)
-        press("F")
+        hats.verb("icon", "toggle_berry_track", settle=3, wear=False)
 
     step("time_skip", phrames=1200)
     berry = step("berry_state", biome="Village")
@@ -82,7 +91,7 @@ def test_berry_incorporation_preserves_village_ask_vocabulary(village_market):
 
     press("ESCAPE")
     press(plots[ripe[0]])
-    press("R")
+    hats.verb("icon", "inject_icon", settle=3, wear=False)
     assert step("berry_state", biome="Village")["consumed_count"] == berry["consumed_count"] + 1
     assert len(step("known_icons")["icons"]) == known_count + 1
     assert step("nb_probe")["num_qubits"] == before_layout
