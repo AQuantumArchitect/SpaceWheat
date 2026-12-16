@@ -11,9 +11,9 @@ tests/fixtures/v11_legacy_measured.tres  was CONSTRUCTED by editing a copy of th
 
 Stage 1a of the instrument rework (one attention state) changed the load results on
 purpose; the fixtures themselves are the version 11 files, not regenerated. The save
-version did not move: the exported GameState fields are unchanged, and the explicit
-version 11 path still reads the legacy keys (lit, has_been_measured, measured_outcome,
-measured_probability) when a file carries them.
+version did not move because no exported GameState field changed. The loader ignores the
+legacy lit and has_been_measured keys, and turns measured_outcome and measured_probability
+on a bound plot into a one-entry bank. Neither read is gated on the save version.
 """
 import os
 import re
