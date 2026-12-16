@@ -1925,6 +1925,68 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 									spoken.append(em)
 							result["target_speaks"] = spoken
 
+		"market_quote":
+			# Read-only: the inputs of every board offer's live quote, so a probe can see
+			# WHY an ask is what it is. Writes nothing (MarketLattice.quote never writes).
+			# ask = round(min(cap, (-kT*log p_live + kT*|log p_live - log p_prior|) * standing)).
+			var mq_om = _resolve_overlay_manager()
+			var mq_board = mq_om.get_overlay("quests") if mq_om and mq_om.has_method("get_overlay") else null
+			var mq_lat = _farm.get_market_lattice() if _farm != null and _farm.has_method("get_market_lattice") else null
+			if mq_board == null or mq_lat == null or not ("_offer_pool" in mq_board):
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_board_or_lattice"}
+			else:
+				var mq_rows: Array = []
+				for mo in mq_board._offer_pool:
+					if not (mo is Dictionary) or not mo.has("market_offer_id"):
+						continue
+					var mc = mq_lat.get_contract(int(mo["market_offer_id"]))
+					if mc == null:
+						continue
+					var mq: Dictionary = mq_lat.quote(mc)
+					var mq_biome = mq_lat._resolve_biome_by_name(mc.biome_name)
+					var mq_qc = mq_biome.quantum_computer if mq_biome != null and "quantum_computer" in mq_biome else null
+					var mq_prior: float = mq_lat._prior_marginal(mc)
+					var mq_stand: float = PriceModel.standing_factor(mc.faction, _farm)
+					mq_rows.append({
+						"id": int(mc.id),
+						"faction": str(mc.faction),
+						"resource": str(mc.resource),
+						"biome": str(mc.biome_name),
+						"board_ask": int(mo.get("quantity", 0)),
+						"quote_ok": bool(mq.get("ok", false)),
+						"ask": int(mq.get("ask", 0)),
+						"price": float(mq.get("price", 0.0)),
+						"p_live": float(mq.get("p", -1.0)),
+						"p_prior": mq_prior,
+						"kT": float(mq.get("kT", 0.0)),
+						"standing_factor": mq_stand,
+						"ask_cap": int(mc.ask_cap),
+						"cap_binding": bool(mc.ask_cap > 0 and float(mq.get("price", 0.0)) >= float(mc.ask_cap)),
+						"locked": bool(mc.is_locked()),
+					})
+				result["offers"] = mq_rows
+				var mq_vb = _farm.grid.get_biome("Village") if _farm.grid else null
+				result["sim_s"] = float(mq_vb.time_tracker.time_elapsed) if mq_vb != null and "time_tracker" in mq_vb and mq_vb.time_tracker != null else -1.0
+				result["stride"] = int(mq_vb.observation_stride) if mq_vb != null and "observation_stride" in mq_vb else -1
+				result["frame_id"] = str(mq_board.frame_id) if ("frame_id" in mq_board) else "?"
+				result["visible"] = bool(mq_board.visible)
+				# The Village's own reading, whatever the pool holds: kT, normalised entropy, and the
+				# marginal of every emoji on its registers (the inputs any Village quote reads).
+				if mq_vb != null and "quantum_computer" in mq_vb and mq_vb.quantum_computer != null:
+					var mq_vqc = mq_vb.quantum_computer
+					var mq_marg: Dictionary = {}
+					for mqi in range(mq_vqc.register_map.num_qubits):
+						var mq_pair: Dictionary = mq_vqc.get_emoji_pair_for_qubit(mqi)
+						var mq_pn: float = float(mq_vqc.get_marginal(mqi, 0))
+						mq_marg[str(mq_pair.get("north", ""))] = mq_pn
+						mq_marg[str(mq_pair.get("south", ""))] = 1.0 - mq_pn
+					var mq_dim: int = maxi(mq_vqc.get_dimension(), 2)
+					result["village"] = {
+						"kT": float(EnergyPricing.biome_temperature(mq_vb, _farm)),
+						"s_norm": float(mq_vqc.get_entropy()) / log(float(mq_dim)),
+						"marginals": mq_marg,
+					}
+
 		"board_market":
 			# Read-only: replicate QuestBoard._refresh_pool's KEYBOARD market scoping
 			# (best tension pair → propose_pair_offers, else neighborhood-scoped) and run

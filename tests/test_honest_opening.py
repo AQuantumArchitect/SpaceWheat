@@ -67,6 +67,165 @@ def test_fresh_boot_plays_the_opening_at_player_parity(rig_boot):
         assert pr["by_act"][act]["total"] > 0, act
 
 
+# ---- the patient purchase (2026-12-12): watch the price, re-deal, wait, report -------------
+# Owner: "we're trying to time the market because the market is attached to the state". A
+# price out of reach is a bad moment to buy, not a bug; the drive neither gives up after a
+# few refreshes nor reaches for a seam. These run on a scripted rig (no Godot): they pin the
+# routine's bounds and its report line. The real-game evidence is the drive above and
+# docs/history/2026-12-12-market-dynamics.md.
+
+class _ScriptedRig:
+    """A board that shows one Millwright offer; `cheap_after` closes-and-reopens turn it
+    into one the wallet covers. The Village clock advances 3 sim-s per quote read, but only
+    while the world runs: not paused, and one plot attended (nothing attended is dormant).
+    The hats are the real table's shape: the Captain [7] attends on F, the Ace [8] pauses on
+    E (a toggle). E and F pressed on any other hat do nothing to time."""
+
+    HATS = [{"hat": "captain", "hat_key": "7", "modes": [
+                {"mode": "tending", "mode_index": 0, "mode_key": "1", "verbs": [
+                    {"key": "F", "verb": "attend", "label": "Attend"}]}]},
+            {"hat": "ace", "hat_key": "8", "modes": [
+                {"mode": "probe", "mode_index": 0, "mode_key": "1", "verbs": [
+                    {"key": "E", "verb": "pause", "label": "Pause"}]}]}]
+    VERB_KEYS = {("captain", "attend"): "F", ("ace", "pause"): "E"}
+
+    def __init__(self, cheap_after=None, paused=False, attended=True, refuse_attend=False):
+        self.sim, self.keys, self.escapes, self.cheap_after = 0.0, [], 0, cheap_after
+        self.wall = 0.0
+        self.paused, self.attended, self.refuse_attend = paused, attended, refuse_attend
+        self.worn = "captain"
+        self.presses = []      # (key, hat worn when it was pressed)
+        self.toasts = []
+
+    def run_turn(self, n, action, timeout_s=0, **kw):
+        if action == "press_key":
+            key = kw.get("key")
+            self.keys.append(key)
+            self.presses.append((key, self.worn))
+            self.escapes += key == "escape"
+            for h in self.HATS:
+                if key == h["hat_key"]:
+                    self.worn = h["hat"]
+            if key == "E" or key == "e":
+                if self.worn == "ace":
+                    self.paused = not self.paused
+            elif key in ("F", "f") and self.worn == "captain":
+                if self.refuse_attend:
+                    self.toasts.append({"text": "no bread to attend with", "importance": 2})
+                else:
+                    self.attended = True
+            return {"ok": True}
+        if action == "market_quote":
+            if not self.paused and self.attended:
+                self.sim = (self.sim + 3.0) % 20.0
+            return {"sim_s": self.sim, "stride": 1, "offers": [
+                {"faction": "Millwright's Union", "resource": "\U0001F465", "ask": 250}]}
+        if action == "confirm_state":
+            return {"current_frame": self.worn}
+        if action == "parity_state":
+            return {"mode": 0, "paused": self.paused, "frame": self.worn}
+        if action == "plot_glance":
+            return {"plots": [{"key": "G", "biome": "Village", "attended": self.attended, "focused": True},
+                              {"key": "H", "biome": "Village", "empty": True}]}
+        if action == "hat_table":
+            return {"hats": self.HATS}
+        if action == "hat_keys":
+            key = self.VERB_KEYS[(kw["hat"], kw["verb"])]
+            return {"ok": True, "verb_key": key, "mode_index": 0, "mode_key": "1", "chord": "",
+                    "presses": [{"mode_index": 0, "mode_key": "1", "key": key, "chord": ""}]}
+        if action == "hint_ledger":
+            return {"entries": list(self.toasts)}
+        if action == "board_state":
+            return {"deal_page": 0}
+        if action == "resource_snapshot":
+            return {"resources": {"resources": {"\U0001F465": 85, "\U0001F35E": 100}}}
+        if action == "biome_slots":
+            return {"slots": [{"biome": "Village", "key": "y"}]}
+        if action == "overlay_text":
+            cheap = self.cheap_after is not None and self.escapes >= self.cheap_after
+            row = "|\U0001F35E\u27e9\u27e88~\U0001F35E|" if cheap else "|\U0001F35E\u27e9\u27e8250~\U0001F465|"
+            return {"lines": [{"text": "faction/Millwright's Union@x"}, {"text": "[G]"}, {"text": row}]}
+        return {"ok": True}
+
+
+def _drive(monkeypatch, rig):
+    import types
+    import honest_opening as H
+    clock = types.SimpleNamespace(now=0.0)
+    stub = types.SimpleNamespace(time=lambda: clock.now,
+                                 sleep=lambda s: setattr(clock, "now", clock.now + s))
+    monkeypatch.setattr(H, "time", stub)
+    d = H.HonestDrive(rig, log=lambda *a: None)
+    d.PATIENT_BUDGET_SIM_S, d.PATIENT_BUDGET_WALL_S = 120.0, 600.0
+    return d
+
+
+def test_patient_pick_redeals_then_takes_the_offer_that_comes_into_reach(monkeypatch):
+    rig = _ScriptedRig(cheap_after=3)
+    d = _drive(monkeypatch, rig)
+    pick, _seen, why = d.patient_pick("Millwright's Union", None, "Village")
+    assert pick is not None and why is None
+    rec = d.report["patience"][-1]
+    assert rec["dear_on_arrival"] is True and rec["redeals"] == 3 and rec["waits"] == 0
+    assert "e" not in rig.keys, "E pauses the world and re-deals nothing; the drive never presses it"
+
+
+def test_patient_pick_that_never_comes_reports_the_price_series_and_stops(monkeypatch):
+    rig = _ScriptedRig(cheap_after=None)
+    d = _drive(monkeypatch, rig)
+    pick, _seen, why = d.patient_pick("Millwright's Union", None, "Village")
+    assert pick is None
+    assert "PRICE UNREACHABLE" in why and "MILLWRIGHT-UNLOCKABLE" in why
+    assert "redeal" in why and "wait" in why and "series [" in why and "wallet" in why
+    assert "250\U0001F465" in why
+    assert d._sim_elapsed >= d.PATIENT_BUDGET_SIM_S, "it must spend its sim-time budget, not give up early"
+
+
+def test_a_paused_world_is_resumed_by_the_pause_verb_not_by_a_raw_key(monkeypatch):
+    rig = _ScriptedRig(cheap_after=None, paused=True)
+    d = _drive(monkeypatch, rig)
+    pick, _seen, why = d.patient_pick("Millwright's Union", None, "Village")
+    assert pick is None and "PRICE UNREACHABLE" in why
+    assert d._acts.get("resume") == 1 and not d._acts.get("attend")
+    # The one press that ends the pause is the pause verb's key, pressed on the hat that
+    # carries it (looked up from the hat table), and the hat worn before is worn again.
+    assert [p for p in rig.presses if p[0].lower() == "e"] == [("e", "ace")]
+    assert not any(k.lower() == "f" for k, _ in rig.presses), "no raw F: F is Attend on the Captain"
+    assert rig.worn == "captain" and rig.paused is False
+    assert d._sim_elapsed >= d.PATIENT_BUDGET_SIM_S, "once resumed the clock runs and the budget is spent"
+
+
+def test_a_dormant_world_gets_one_attend_by_the_captains_verb_and_the_record_says_so(monkeypatch):
+    rig = _ScriptedRig(cheap_after=8, attended=False)
+    d = _drive(monkeypatch, rig)
+    pick, _seen, why = d.patient_pick("Millwright's Union", None, "Village")
+    assert pick is not None and why is None
+    rec = d.report["patience"][-1]
+    assert rec["attends"] == 1 and rec["resumes"] == 0 and rec["attend_refused"] is None
+    assert any('"attends": 1' in n for n in d.report["notes"]), "the patient note carries the attend"
+    assert [p for p in rig.presses if p[0].lower() == "f"] == [("f", "captain")]
+    assert not any(k.lower() == "e" for k, _ in rig.presses), "nothing paused, nothing to resume"
+    assert rig.attended is True and rig.worn == "captain"
+
+
+def test_a_dormant_world_that_refuses_the_attend_is_tried_once_and_the_failure_line_says_so(monkeypatch):
+    rig = _ScriptedRig(cheap_after=None, attended=False, refuse_attend=True)
+    d = _drive(monkeypatch, rig)
+    pick, _seen, why = d.patient_pick("Millwright's Union", None, "Village")
+    assert pick is None and "PRICE UNREACHABLE" in why
+    assert "the wait needed an attended plot" in why and "no bread to attend with" in why
+    assert len([p for p in rig.presses if p[0].lower() == "f"]) == 1, "refused once, never retried"
+    assert d._acts.get("attend", 0) == 0
+
+
+def test_a_world_that_runs_is_left_alone_while_the_drive_waits(monkeypatch):
+    rig = _ScriptedRig(cheap_after=None)
+    d = _drive(monkeypatch, rig)
+    d.patient_pick("Millwright's Union", None, "Village")
+    assert not d._acts.get("resume") and not d._acts.get("attend")
+    assert not any(k.lower() in ("e", "f") for k, _ in rig.presses)
+
+
 class _CountingRig:
     """Answers the reads the named presses make (two hats, the Captain worn first);
     records every key sent and wears the hat a hat key names."""
