@@ -1,6 +1,7 @@
 class_name QuestBoard
 extends "res://UI/Core/Surface.gd"
 
+const IconNames = preload("res://UI/Core/IconNames.gd")
 const UIProgression = preload("res://UI/Core/UIProgression.gd")
 
 ## C — Contract Surface, pipeline-aligned.
@@ -122,7 +123,7 @@ func _init() -> void:
 	panel_title_size = 24
 	panel_border_color = Color(0.5, 0.4, 0.6, 0.8)
 	panel_size_mode = PanelSizeMode.LARGE
-	use_scroll_container = false
+	use_scroll_container = true
 	overlay_name = "quests"
 	overlay_icon = ""
 	overlay_tier = 14
@@ -197,6 +198,7 @@ func show_commitments_focused(quest_id: int = -1, view: String = "active") -> vo
 
 func _build_content(container: Control) -> void:
 	_status_line = Label.new()
+	_status_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_line.add_theme_font_size_override("font_size", 12)
 	_status_line.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
@@ -268,7 +270,8 @@ func _build_verb_chips(container: Control) -> void:
 		ObjectiveTargets.register(key, cell)
 		cell.alignment = BoxContainer.ALIGNMENT_CENTER
 		cell.add_theme_constant_override("separation", 2)
-		cell.custom_minimum_size = Vector2(90, 0)
+		cell.custom_minimum_size = Vector2(90, 44)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.mouse_filter = Control.MOUSE_FILTER_STOP
 		cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		cell.gui_input.connect(_on_verb_chip_gui_input.bind(key))
@@ -291,6 +294,7 @@ func _build_verb_chips(container: Control) -> void:
 
 func _build_close_hint(container: Control) -> void:
 	_close_hint = Label.new()
+	_close_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_close_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_close_hint.add_theme_font_size_override("font_size", 11)
 	_close_hint.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
@@ -385,6 +389,8 @@ func _on_verb_chip_gui_input(event: InputEvent, key: String) -> void:
 	if not ClickWire.is_release(event):
 		return
 	accept_event()
+	if _read_only_blocks_key(key):
+		return
 	match key:
 		"Q": _on_action_q()
 		"E": _on_action_e()
@@ -473,9 +479,9 @@ func _manifold_inspect_text() -> String:
 	var pair = qc.get_emoji_pair_for_qubit(_selected_index) if qc.has_method("get_emoji_pair_for_qubit") else null
 	if pair == null:
 		return "qubit Q%d" % _selected_index
-	var marg: Dictionary = qc.get_marginal(_selected_index, 1) if qc.has_method("get_marginal") else {}
-	var p1: float = float(marg.get("p", 0.5))
-	return "Q%d  ·  %s/%s\nmarginal pole_1 p = %.2f" % [_selected_index, str(pair.get("pole_0", "?")), str(pair.get("pole_1", "?")), p1]
+	var p1: float = qc.get_marginal(_selected_index, 1) if qc.has_method("get_marginal") else 0.5
+	return "Q%d  ·  %s\nmarginal pole_1 p = %.2f" % [_selected_index,
+		IconNames.label(str(pair.get("north", "?")), str(pair.get("south", "?"))), p1]
 
 # =============================================================================
 # RENDER PIPELINE
@@ -685,6 +691,9 @@ func _render_all() -> void:
 func _refresh_close_hint() -> void:
 	if not _close_hint:
 		return
+	if ToolConfig.get_current_frame() == ToolConfig.FRAME_DEMOS:
+		_close_hint.text = "Read only · tap a row to inspect"
+		return
 	var paging_hint := "  ·  A/D page" if _current_row_count() > MAX_VISIBLE_ITEMS else ""
 	if frame_id == FRAME_DEALS:
 		var sort_label := str(MARKET_SORT_LABELS.get(_market_sort_mode, "?"))
@@ -731,6 +740,10 @@ func _refresh_body() -> void:
 		# Detach BEFORE queue_free: doomed rows linger in-tree until end of
 		# frame with the same names, so name-based lookups (probes, tools)
 		# would race the freed twin of the row they meant.
+		# The live page owns the token hit boxes and survives a quote refresh.
+		if child == _deals_page:
+			child.hide()
+			continue
 		_body_box.remove_child(child)
 		child.queue_free()
 	match frame_id:
@@ -759,6 +772,8 @@ func _refresh_verb_chips() -> void:
 	push_action_label_strings(labels)
 
 func _current_verb_labels() -> Dictionary:
+	if ToolConfig.get_current_frame() == ToolConfig.FRAME_DEMOS:
+		return {"E": "Inspect" if frame_id == FRAME_DEALS else "—"}
 	match frame_id:
 		FRAME_MANIFOLD:
 			return {"Q": "—", "E": "Refresh", "R": "—", "F": "—"}
@@ -876,7 +891,9 @@ func _make_manifold_row(qc, qubit_idx: int, key_str: String, selected: bool) -> 
 	var p0: float = 1.0 - p1
 
 	var pair_lbl := Label.new()
-	pair_lbl.text = "Q%d %s/%s" % [qubit_idx, north, south]
+	pair_lbl.text = "Q%d %s" % [qubit_idx, IconNames.label(north, south)]
+	pair_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pair_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pair_lbl.add_theme_font_size_override("font_size", 14)
 	pair_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_TAB_ACTIVE if selected else UIStyleFactory.COLOR_ITEM_IDLE)
 	pair_lbl.custom_minimum_size = Vector2(120, 0)
@@ -1182,10 +1199,12 @@ func _issuer_scope(issuer: String, entries: Array) -> String:
 			var pair = qc.get_emoji_pair_for_qubit(qi) if qc.has_method("get_emoji_pair_for_qubit") else null
 			if not (pair is Dictionary):
 				continue
-			var key := "%s/%s" % [str(pair.get("pole_0", "")), str(pair.get("pole_1", ""))]
+			var north := str(pair.get("north", pair.get("pole_0", "")))
+			var south := str(pair.get("south", pair.get("pole_1", "")))
+			var key := IconNames.key(north, south)
 			if not seen.has(key):
 				seen[key] = true
-				pairs.append([str(pair.get("pole_0", "")), str(pair.get("pole_1", ""))])
+				pairs.append([north, south])
 	return GlyphLanguage.faction_scope(issuer, pairs)
 
 
@@ -1443,7 +1462,12 @@ func _deal_sections(rows: Array) -> Array:
 			lines.append(_line_tokens(text, i + k))
 			var d: Dictionary = group[k]["data"]
 			marks.append("lit" if str(group[k]["kind"]) == "held" else ("locked" if bool(d.get("locked", false)) else ""))
-		sections.append({"scope": scope, "lines": lines, "marks": marks})
+		# Keep the canonical sentence intact for the scope parser and snapshots.
+		var header := scope
+		var identity := IconNames.faction_label(who)
+		if identity != who:
+			header += identity.trim_prefix(who)
+		sections.append({"scope": scope, "header": header, "lines": lines, "marks": marks})
 		i = j
 	return sections
 
@@ -1484,7 +1508,11 @@ func _build_deals_body() -> void:
 		_syncing_page = true
 		page.select_row(_selected_index)
 		_syncing_page = false
-	_body_box.add_child(page)
+	if page.get_parent() == null:
+		_body_box.add_child(page)
+	else:
+		_body_box.move_child(page, -1)
+		page.show()
 	for slot in range(page.rows_on_page()):
 		var line_node = page.visible_line(slot)
 		if line_node != null and slot < ITEM_KEYS.size():
@@ -1818,7 +1846,7 @@ func _selected_label_for_tab() -> String:
 			if _selected_index < 0 or _selected_index >= int(qc.register_map.num_qubits):
 				return ""
 			var pair: Dictionary = qc.get_emoji_pair_for_qubit(_selected_index) if qc.has_method("get_emoji_pair_for_qubit") else {}
-			return "Q%d %s/%s" % [_selected_index, str(pair.get("north", "")), str(pair.get("south", ""))]
+			return "Q%d %s" % [_selected_index, IconNames.label(str(pair.get("north", "")), str(pair.get("south", "")))]
 		FRAME_DEALS:
 			var row: Dictionary = _selected_row()
 			var data = row.get("data", {})
@@ -3149,8 +3177,7 @@ func _make_empty_row(key_str: String) -> Control:
 	return OverlayChrome.empty_row(_make_key_chip(key_str, false, true))
 
 func _make_muted_label(text: String, icon_size: int) -> Label:
-	# Historical quirk kept: no autowrap on QuestBoard's muted labels.
-	return OverlayChrome.muted_label(text, icon_size, UIStyleFactory.COLOR_MUTED, false)
+	return OverlayChrome.muted_label(text, icon_size, UIStyleFactory.COLOR_MUTED, true)
 
 
 ## Footer pager for lists longer than the six-key ring. Arrows are click twins
@@ -3162,6 +3189,7 @@ func _make_item_pager(total: int, noun: String) -> Control:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
 	var prev_lbl := _make_muted_label("◀", 11)
+	prev_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	prev_lbl.name = "BoardPagerPrev"
 	ClickWire.attach(prev_lbl, _on_navigate.bind(Vector2i(-1, 0)))
 	row.add_child(prev_lbl)
@@ -3174,6 +3202,7 @@ func _make_item_pager(total: int, noun: String) -> Control:
 	page_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	row.add_child(page_lbl)
 	var next_lbl := _make_muted_label("▶", 11)
+	next_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	next_lbl.name = "BoardPagerNext"
 	ClickWire.attach(next_lbl, _on_navigate.bind(Vector2i(1, 0)))
 	row.add_child(next_lbl)

@@ -590,7 +590,7 @@ class HonestDrive:
 
     def unstall_clock(self, biome):
         """The clock did not run. Do what a player who wants the market to move does, decided
-        by reading the world: PAUSED -> the pause verb (looked up on the hat that carries it)
+        by reading the world: PAUSED -> the forward verb (looked up on the hat that carries it)
         plays on; DORMANT -> the Captain's Attend on one plot; neither -> nothing. The board
         is closed for the keys (hat and plot keys do not reach the field through a menu) and
         reopened after; the hat worn before is worn again. Returns True if a key was pressed.
@@ -605,7 +605,7 @@ class HonestDrive:
         worn = self.hats.worn()
         self.menu.close()
         if resume:
-            self.hats.verb(self.hats.carrier("pause"), "pause", settle=6)
+            self.hats.verb(self.hats.carrier("fast_forward"), "fast_forward", settle=6)
             if self.attention_state()[0]:
                 self._resume_refused = "pause did not clear (parity_state.paused still true)"
             else:
@@ -847,7 +847,7 @@ class HonestDrive:
                     continue
                 if q.get("ripe"):
                     self.select_plot(SEL_KEYS[i])
-                    self.hats.verb("icon", "inject_icon", settle=8, wear=False)
+                    self.hats.verb("icon", "incorporate_icon", settle=8, wear=False)
                 elif not q.get("tracked"):
                     self.reveal_for_track(biome, i)
                     self.select_plot(SEL_KEYS[i])
@@ -893,13 +893,13 @@ class HonestDrive:
                 return "could not buy 🌱×5 for the plant: " + why
         vk = self.biome_key("Village")
         self.go_biome(vk, settle=10)
-        self.wear("icon")
+        self.wear("captain")
         empty = [p["key"] for p in self.t("plot_glance").get("plots", [])
                  if p.get("biome") == "Village" and p.get("empty")]
         if not empty:
             return "no empty Village plot to plant a word in"
         self.select_plot(empty[0].lower(), settle=6)
-        self.hats.verb("icon", "inject_icon", settle=10, wear=False)   # Add Icon → word picker
+        self.hats.verb("captain", "inject_icon", settle=10, wear=False)   # Add Icon → word picker
         # A player reads the picker's words and their price (🌱×5 plus 13 of
         # the south emoji) and takes one the wallet covers. The word in the
         # E slot is whichever sorts second by affinity, so it is not fixed.
@@ -937,23 +937,29 @@ class HonestDrive:
         self.log("  plant: gate_counters %s" % json.dumps(qp.get("gate_counters", {}), ensure_ascii=False))
         return None
 
-    def chart_story_biomes(self, wanted, tries=5):
-        """Captain [7] R (Add Biome) — the discovery draw leans on open doors."""
-        for _ in range(tries):
-            have = {s.get("biome") for s in self.t("biome_slots").get("slots", [])}
-            if all(b in have for b in wanted):
-                return None
-            # The chart price is 📜 (Carrion Throne paperwork, #103): no register
-            # at home carries it, so keep the Throne's standing Village trade.
-            if float(self.wallet().get("📜", 0)) < 5:
-                why = self.millwright_delivery("Carrion Throne", pays="📜")
-                if why or float(self.wallet().get("📜", 0)) < 5:
-                    return "could not buy 📜×5 to chart (%s; wallet %s)" % (
-                        why or "trade kept, still short", json.dumps(self.wallet(), ensure_ascii=False))
-            self.hats.verb("captain", "discover_biome", settle=30)
-        have = {s.get("biome") for s in self.t("biome_slots").get("slots", [])}
-        missing = [b for b in wanted if b not in have]
-        return ("still missing %s after %d draws" % (missing, tries)) if missing else None
+    def chart_story_biomes(self, wanted):
+        """Use the same bookmarks and register seats as the player."""
+        path = Path(__file__).resolve().parents[2] / "Core/Biomes/data/chart_routes.json"
+        web = json.loads(path.read_text(encoding="utf-8"))
+        parents = {row["target"]: (parent, int(seat))
+                   for parent, edges in web["routes"].items() for seat, row in edges.items()}
+        for destination in wanted:
+            steps = []
+            place = destination
+            while place in parents:
+                place, seat = parents[place]
+                steps.append(seat)
+            key = self.biome_key(place)
+            if not key:
+                return f"no bookmark toward {destination}"
+            self.go_biome(key, settle=10)
+            for seat in reversed(steps):
+                self.select_plot(SEL_KEYS[seat])
+                self.hats.verb("captain", "discover_biome", settle=12)
+            actual = self.t("biome_slots").get("active")
+            if actual != destination:
+                return f"crossing to {destination} stopped in {actual}"
+        return None
 
     def act2_doors(self, through="act2"):
         self.act = "act2"

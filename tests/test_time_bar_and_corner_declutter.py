@@ -34,16 +34,14 @@ import pytest
 from conftest import ROOT, read_source
 
 
-def test_time_bar_cannot_eat_a_click() -> None:
-    # The strip is still draw-only: the transport chips that sit ON it are
-    # their own Controls, parented elsewhere, with their own hitboxes. A
-    # MOUSE_FILTER_IGNORE parent does not block them — and it does keep the
-    # bar itself from ever claiming a pick, which is this codebase's worst
-    # historical failure class (a decorative Control swallowing clicks).
+def test_only_the_track_between_the_chips_can_claim_a_scrub() -> None:
     src = read_source("UI/Widgets/TimeBar.gd")
-    assert "mouse_filter = Control.MOUSE_FILTER_IGNORE" in src
-    assert "MOUSE_FILTER_STOP" not in src
-    assert "add_child(" not in src
+    assert "mouse_filter = Control.MOUSE_FILTER_PASS" in src
+    assert "func _has_point(" in src and "_track.has_point(point)" in src
+    assert "clock_speed_row.get_combined_minimum_size()" in src
+    assert "multi_select_row.get_combined_minimum_size()" in src
+    assert "InputEventScreenDrag" in src and "InputEventMouseMotion" in src
+    assert "farm.transport_seek(seconds)" in src
 
 
 def test_time_bar_height_is_a_layout_authority() -> None:

@@ -43,17 +43,24 @@ func _run() -> void:
 
 	biomes.set_active_biome(FOREST)
 	await _frames(2)
-	var first: Dictionary = forest_qc.register_map.axis(0)
+	# Forest H is Raptor, already a home word on U. Incorporation can
+	# record the ritual, but must leave the sixth seat free.
+	var home = farm.grid.get_biome(DEMOS).quantum_computer.register_map
+	var original := _pairs(home)
+	var first: Dictionary = forest_qc.register_map.axis(1)
+	_check(original.size() == 5 and original[2] == _pair(first), "Raptor is already on U")
+	_check(ProbeActions.word_known(farm, first.north, first.south), "Raptor is already in the vocabulary")
 	var first_pair := _pair(first)
-	shell.instrument_input.set_active_selection(0, FOREST)
+	shell.instrument_input.set_active_selection(1, FOREST)
 	var refusal: Dictionary = shell.instrument_input._execute_incorporate_icon()
 	_check(refusal.get("error") == "not_ripe", "untracked loop is refused")
 	_check(_find_toast(shell, first) == null, "refusal does not post an incorporation toast")
 
-	_seed_ripe(forest_qc.berry_register, 0)
+	_seed_ripe(forest_qc.berry_register, 1)
 	var learned: Dictionary = shell.instrument_input._execute_incorporate_icon()
-	_check(learned.get("new_icon", false) and learned.get("seated_in_demos", false),
-		"Icon action seats the first new forest word", str(learned))
+	_check(learned.get("success", false) and not learned.seated_in_demos and not learned.learned_only
+		and learned.demos_biome == DEMOS and _pairs(home) == original,
+		"Raptor reuses its home route and leaves P free", str(learned))
 	await _frames(3)
 	var toast := _find_toast(shell, first)
 	_check(toast != null, "successful incorporation posts a toast naming the word", first_pair)
@@ -81,11 +88,11 @@ func _run() -> void:
 	if biomes.get_active_biome() != DEMOS:
 		biomes.set_active_biome(DEMOS)
 		await _frames(2)
-	var second_pair := _pair(forest_qc.register_map.axis(1))
+	var second_pair := _pair(forest_qc.register_map.axis(0))
 	_check(not _shows_word(field, second_pair), "second word starts outside the Demos field", second_pair)
-	_seed_ripe(forest_qc.berry_register, 1)
+	_seed_ripe(forest_qc.berry_register, 0)
 	instrument.current_biome = FOREST
-	var second: Dictionary = instrument.action_incorporate(1)
+	var second: Dictionary = instrument.action_incorporate(0)
 	_check(second.get("new_icon", false) and second.get("seated_in_demos", false),
 		"engine seats another distinct forest word", str(second))
 	await _frames(2)
@@ -93,32 +100,40 @@ func _run() -> void:
 		"the already-open field stays in The Demos")
 	_check(_shows_word(field, second_pair), "the already-open field shows the new word on its next update", second_pair)
 
-	# Use a four-register home to exercise replacement without extra evolution.
-	var config: Dictionary = farm.economy.get_economy_overrides().duplicate(true)
-	config["economy_variables"]["max_biome_qubits"] = 4
-	farm.economy.apply_economy_overrides(config)
-	var filler: Dictionary = forest_qc.register_map.axis(2)
-	var fill: Dictionary = instrument.seat_icon_in_demos(filler["north"], filler["south"])
-	await _frames(2)
-	_check(fill.get("success", false) and field.rig_field_status().get("registers") == 4,
-		"the Demos field shows all four seats at capacity")
-	var taught: Dictionary = forest_qc.register_map.axis(3)
-	_check(farm.discover_icon(taught["north"], taught["south"]) and not _shows_word(field, _pair(taught)),
-		"the taught word is in the signature before it has a seat")
-	_seed_ripe(forest_qc.berry_register, 3)
-	instrument.current_biome = FOREST
-	var relearned: Dictionary = instrument.action_incorporate(3)
-	_check(relearned.get("already_known", false) and relearned.get("seated_in_demos", false),
-		"incorporating a taught word gives it a seat", str(relearned))
-	await _frames(2)
-	_check(field.rig_field_status().get("registers") == 4 and _shows_word(field, _pair(taught))
-		and not _shows_word(field, _pair(filler)), "the open field updates the replaced seat at capacity")
+	var full := original + [second_pair]
+	_check(_pairs(home) == full and field.rig_field_status().get("registers") == 6,
+		"the new word fills P and preserves the five authored words")
+
+	# At capacity a fresh word and a previously taught word both stay
+	# in the vocabulary without displacing any route or the player's word.
+	for q in [2, 3]:
+		var axis: Dictionary = forest_qc.register_map.axis(q)
+		if q == 3:
+			_check(farm.discover_icon(axis.north, axis.south), "teach a word before incorporating it")
+		_seed_ripe(forest_qc.berry_register, q)
+		instrument.current_biome = FOREST
+		var result: Dictionary = instrument.action_incorporate(q)
+		_check(result.success and result.new_icon == (q == 2) and result.already_known == (q == 3)
+			and result.learned_only and not result.seated_in_demos and result.demos_biome == "",
+			"full home learns without promising a seat", str(result))
+		_check(ProbeActions.word_known(farm, axis.north, axis.south), "the learned word pays the vocabulary bonus")
+		await _frames(2)
+		_check(_pairs(home) == full and field.rig_field_status().get("registers") == 6
+			and _shows_word(field, second_pair) and not _shows_word(field, _pair(axis)),
+			"no overwrite in the register map or the open field")
 	_finish("Incorporation and The Demos")
 
 
 func _frames(count: int) -> void:
 	for _i in range(count):
 		await process_frame
+
+
+func _pairs(registers) -> Array:
+	var pairs := []
+	for q in range(registers.num_qubits):
+		pairs.append(_pair(registers.axis(q)))
+	return pairs
 
 
 func _pair(axis: Dictionary) -> String:

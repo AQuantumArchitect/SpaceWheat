@@ -43,7 +43,10 @@ var advanced_mode_enabled: bool = false
 var menu_row: MenuSelectionRowClass = null  # Bottom-stack ZXCVBNM ring (owned by ActionBarManager)
 var fps_display: Control = null  # Top-left FPS projection display
 var chrome_frame: Control = null  # Decorative viewport frame + vignette (dressing pass)
-var time_bar: Control = null  # Inert full-width history-scrubber placeholder (2026-08-25)
+var time_bar: Control = null
+var _history_open := false
+var _resume_quests := false
+var _resume_story := false
 var _notification_column: VBoxContainer
 var _critical_supply_label: Label
 var _warning_economy: FarmEconomy
@@ -69,7 +72,34 @@ var _last_swallow_toast_ms: int = -10000
 
 ## Public pause toggle for pointer chrome (the time-flow chip) — the mouse's E/F.
 func toggle_paused() -> void:
+	if _history_open and is_instance_valid(farm):
+		if farm.time_history.rate == 0:
+			farm.transport_forward()
+		else:
+			farm.transport_pause()
+		return
 	_set_global_paused(not paused)
+
+
+## The shell outlives individual farms. Freeze the autonomous quest sweep
+## during review and restore only processing that was enabled at entry.
+func set_transport_hold(held: bool, historical: bool) -> void:
+	if historical != _history_open:
+		_history_open = historical
+		var story := get_node_or_null("/root/StoryEngine")
+		if historical:
+			_resume_story = story != null and story.is_processing()
+			if _resume_story:
+				story.set_process(false)
+			_resume_quests = is_instance_valid(quest_manager) and quest_manager.is_physics_processing()
+			if _resume_quests:
+				quest_manager.set_physics_process(false)
+		else:
+			if _resume_story and story != null:
+				story.set_process(true)
+			if _resume_quests and is_instance_valid(quest_manager):
+				quest_manager.set_physics_process(true)
+	_set_global_paused(held, true)
 
 ## Farm-attached state. False at title (PlayerShell exists but no Farm yet);
 ## true once BootManager finishes wiring the runtime. Toggled by AppRoot via
@@ -526,7 +556,9 @@ func toggle_objective_more() -> void:
 		_set_global_paused(true)
 
 
-func _set_global_paused(value: bool) -> void:
+func _set_global_paused(value: bool, silent := false) -> void:
+	if _history_open and not value:
+		return
 	# Set the global sim-pause flag. Idempotent. Read by Farm._physics_process.
 	if not value:
 		var banner = _objective_banner()
@@ -536,6 +568,8 @@ func _set_global_paused(value: bool) -> void:
 		return
 	paused = value
 	paused_changed.emit(paused)
+	if silent:
+		return
 	_verbose.info("input", "⏸" if value else "▶", "Sim %s" % ("paused" if value else "resumed"))
 	# State change is player-visible in text too (fleet: "unclear if paused").
 	show_hint(("⏸ time paused — %s" % _plays_on_words()) if value else "▶ time flows", 2)
@@ -571,6 +605,8 @@ func _handle_shell_action(event: InputEvent) -> bool:
 		_open_escape_menu()
 		return true
 
+	if _farm_attached and overlay_manager and overlay_manager.handle_menu_page_key(event):
+		return true
 	var menu_entry = MenuRegistry.get_menu_for_keycode(keycode)
 	if not menu_entry.is_empty():
 		# Progressive disclosure (phase-2 funnel): a locked menu's key redirects
@@ -1094,7 +1130,7 @@ func _ready() -> void:
 	chrome_frame = ChromeFrameClass.new()
 	add_child(chrome_frame)
 
-	# Inert full-width history-scrubber placeholder (2026-08-25) — sits
+	# The session timeline sits
 	# between the resource strip and the first top chip band. Positioned in
 	# _apply_top_strip_layout, same as everything else that derives from the
 	# layout manager.
@@ -1250,6 +1286,8 @@ func get_farm_ui():
 
 
 func clear_farm_ui() -> void:
+	if _history_open:
+		set_transport_hold(false, false)
 	# Remove any FarmUI / QuantumInstrumentInput / FarmSurface / SnapshotService
 	# left over from the previous session so a fresh boot can re-attach cleanly.
 	# PlayerShell itself stays alive (overlays, action bars, layout manager are

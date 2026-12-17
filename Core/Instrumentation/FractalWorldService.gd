@@ -20,18 +20,61 @@ func bind_farm(f: Node) -> void:
 	farm = f
 
 
+const Routes := preload("res://Core/Instrumentation/ChartRoutes.gd")
+const Proc := preload("res://Core/Environment/ProceduralIconBiome.gd")
+
+
 func ensure_root_from_active() -> String:
-	if farm == null or atlas == null:
+	var router = _abm()
+	if farm == null or atlas == null or router == null:
 		return ""
-	var abm = _abm()
-	var bname: String = "StarterForest"
-	if abm != null and abm.has_method("get_active_biome"):
-		bname = str(abm.get_active_biome())
-	elif farm.grid != null and farm.grid.has_method("get_biome_names"):
-		var names = farm.grid.get_biome_names()
-		if names is Array and names.size() > 0:
-			bname = str(names[0])
-	return atlas.ensure_authored_root(bname)
+	var current := str(router.get_active_biome())
+	var wid := _address(current)
+	if wid != "":
+		_follow(wid)
+	return wid
+
+
+func _address(place: String) -> String:
+	if place.begins_with("FX_"):
+		return atlas.world_for_biome(place)
+	var edge: Dictionary = Routes.parent_of(place)
+	if edge.is_empty() or (Routes.ROOT not in _abm().get_biome_order() and not farm.grid.has_biome(edge.parent)):
+		return atlas.ensure_authored_root(place)
+	var parent := _address(edge.parent)
+	var wid: String = atlas.ensure_authored_root(place)
+	var node: Dictionary = atlas.nodes[wid]
+	node.parent_id = parent
+	node.poles = [edge.row.pole_0, edge.row.pole_1]
+	for link in atlas.nodes[parent].qubits:
+		if link.register_id == edge.seat:
+			return wid
+	atlas.nodes[parent].qubits.append({"register_id": edge.seat, "child_id": wid,
+		"icon_name": _word(edge.row.pole_0, edge.row.pole_1),
+		"pole_0": edge.row.pole_0, "pole_1": edge.row.pole_1})
+	return wid
+
+
+func _follow(wid: String) -> void:
+	var path: Array = []
+	while atlas.nodes.has(wid) and wid not in path:
+		path.push_front(wid)
+		var parent = atlas.nodes[wid].get("parent_id")
+		if parent == null:
+			break
+		wid = str(parent)
+	atlas.active_path = path
+	if not path.is_empty():
+		atlas.root_id = path.front()
+
+
+func _word(north: String, south: String) -> String:
+	var registry = farm.get_node_or_null("/root/IconRegistry")
+	if registry:
+		var entry: Dictionary = registry.find_icon_by_pair(north, south)
+		if EmojiUtil.normalize(str(entry.get("pole_0", ""))) == north and EmojiUtil.normalize(str(entry.get("pole_1", ""))) == south:
+			return str(entry.get("name", north + south))
+	return north + south
 
 
 func on_inject(
@@ -43,9 +86,11 @@ func on_inject(
 ) -> Dictionary:
 	if atlas == null:
 		return {"success": false, "error": "no_atlas"}
-	var parent_wid: String = atlas.world_for_biome(parent_biome_name)
-	if parent_wid == "" or not atlas.nodes.has(parent_wid):
-		parent_wid = atlas.ensure_authored_root(parent_biome_name)
+	var parent_wid := _address(parent_biome_name)
+	if parent_wid == "":
+		return {"success": false, "error": "missing_parent"}
+	pole_0 = EmojiUtil.normalize(pole_0)
+	pole_1 = EmojiUtil.normalize(pole_1)
 	var cid: String = atlas.ensure_latent_child(parent_wid, register_id, icon_name, pole_0, pole_1)
 	export_all()
 	return {
@@ -60,145 +105,85 @@ func on_inject(
 func enter_icon(parent_biome_name: String, register_id: int) -> Dictionary:
 	if farm == null or farm.grid == null or atlas == null:
 		return {"success": false, "error": "no_farm", "message": "Farm not bound"}
-	ensure_root_from_active()
-	var parent_wid: String = atlas.world_for_biome(parent_biome_name)
-	if parent_wid == "":
-		parent_wid = atlas.ensure_authored_root(parent_biome_name)
-	var parent_node: Dictionary = atlas.nodes.get(parent_wid, {})
-	var child_id: String = ""
-	var poles: Array = ["", ""]
-	var icon_name: String = ""
-	for q in parent_node.get("qubits", []):
-		if int(q.get("register_id", -1)) == register_id:
-			child_id = str(q.get("child_id", ""))
-			poles = [str(q.get("pole_0", "")), str(q.get("pole_1", ""))]
-			icon_name = str(q.get("icon_name", poles[0]))
-			break
-	if child_id == "":
-		var parent_biome = farm.grid.get_biome(parent_biome_name)
-		if parent_biome != null and parent_biome.quantum_computer != null and parent_biome.quantum_computer.register_map != null:
-			var axis = parent_biome.quantum_computer.register_map.axes.get(register_id, {})
-			poles = [str(axis.get("north", "")), str(axis.get("south", ""))]
-			icon_name = str(poles[0])
-			if poles[0] != "" and poles[1] != "":
-				child_id = atlas.ensure_latent_child(parent_wid, register_id, icon_name, poles[0], poles[1])
-	if child_id == "":
-		return {"success": false, "error": "no_child", "message": "No fractal child for register %d" % register_id}
-
-	var depth: int = int(atlas.nodes.get(child_id, {}).get("depth", 0))
-	var north: String = str(poles[0])
-	var south: String = str(poles[1])
-
-	# Incorporation gate — BEFORE the depth-cap check below. Fractal children
-	# are latent from the moment they're injected (QuantumInstrument.
-	# action_inject_icon_pair calls farm.discover_icon on every successful
-	# inject — the SAME call that creates the child world in on_inject right
-	# after), so gating on farm.known_icons would be vacuously true for every
-	# world that could ever exist. farm.incorporated_icons is the separate,
-	# deliberate ritual ledger written only by action_incorporate's success
-	# path (Icon-hat R on a tracked+ripe plot) — that's the real "earned
-	# this" signal.
-	var incorporated := false
-	if farm and "incorporated_icons" in farm and farm.incorporated_icons is Array:
-		for pair in farm.incorporated_icons:
-			if pair is Dictionary and str(pair.get("north", "")) == north and str(pair.get("south", "")) == south:
-				incorporated = true
-				break
-	if not incorporated:
-		return {
-			"success": false,
-			"error": "not_incorporated",
-			"message": "This world only opens to icons you've truly incorporated — track it (Icon-hat F), then incorporate it (R) once ripe.",
-		}
-
-	var gate: Dictionary = atlas.can_enter(child_id)
-	if not bool(gate.get("ok", false)):
-		return {"success": false, "error": gate.get("error", "blocked"), "message": gate.get("message", "enter blocked")}
-
-	# Cost: same base formula as icon injection (4 south-pole emoji + 10 🌱),
-	# scaled by (depth + 1) — descending deeper costs proportionally more.
-	# Ascending (ascend()) stays completely free — no charge there.
-	var cost_context: Dictionary = {"south_emoji": south, "depth": depth}
-	var cost_gate: Dictionary = ActionCostRuntime.preflight_action(farm, ActionIds.ENTER_ICON, cost_context)
-	if not bool(cost_gate.get("ok", false)):
-		return {
-			"success": false,
-			"error": "insufficient_funds",
-			"message": cost_gate.get("message", "Not enough resources to enter this world."),
-		}
-
-	var node: Dictionary = atlas.nodes[child_id]
-	var Atlas = load("res://Core/Instrumentation/FractalAtlas.gd")
-	var biome_name: String = str(node.get("biome_name", ""))
-	if biome_name == "" and Atlas:
-		biome_name = Atlas.synthetic_biome_name(child_id)
-	var seed: Dictionary = node.get("seed", {})
-	var Proc = load("res://Core/Environment/ProceduralIconBiome.gd")
-	if seed.is_empty() and Proc:
-		seed = Proc.build_seed(icon_name, poles[0], poles[1])
-
-	if not farm.grid.has_biome(biome_name):
-		if Proc == null:
-			return {"success": false, "error": "no_proc", "message": "ProceduralIconBiome missing"}
-		var mat: Dictionary = Proc.materialize(seed, biome_name, farm)
-		if not bool(mat.get("success", false)):
-			return mat
-		var biome = mat.get("biome")
-		farm.grid.register_biome(biome_name, biome)
-		if biome != null:
-			biome.grid = farm.grid
-		if farm.biome_evolution_batcher != null and farm.biome_evolution_batcher.has_method("register_biome"):
-			farm.biome_evolution_batcher.register_biome(biome)
-		if farm.has_method("refresh_grid_for_biomes"):
-			farm.refresh_grid_for_biomes()
-		atlas.mark_live(child_id)
+	var router = _abm()
+	if router == null or not farm.grid.has_biome(parent_biome_name):
+		return {"success": false, "error": "no_parent", "message": "This world is unavailable."}
+	var parent = farm.grid.get_biome(parent_biome_name)
+	var registers = parent.quantum_computer.register_map
+	if register_id < 0 or register_id >= registers.num_qubits:
+		return {"success": false, "error": "no_target", "message": "Pick an icon to chart."}
+	var axis: Dictionary = registers.axis(register_id)
+	var north := EmojiUtil.normalize(str(axis.get("north", "")))
+	var south := EmojiUtil.normalize(str(axis.get("south", "")))
+	if north.is_empty() or south.is_empty() or north == south:
+		return {"success": false, "error": "empty", "message": "Grow a word in this seat first."}
+	var parent_id := _address(parent_biome_name)
+	if parent_id.is_empty():
+		return {"success": false, "error": "missing_parent", "message": "This visit has no address."}
+	var target := Routes.target(parent_biome_name, register_id, north, south)
+	var child: String
+	if target != "":
+		var opened: Dictionary = farm.open_biome(target, false)
+		if not opened.get("success", false):
+			return opened
+		child = _address(target)
 	else:
-		atlas.mark_live(child_id)
+		var word := _word(north, south)
+		child = atlas.ensure_latent_child(parent_id, register_id, word, north, south)
+		var gate: Dictionary = atlas.can_enter(child)
+		if not gate.ok:
+			return {"success": false, "error": gate.error, "message": gate.message}
+		var node: Dictionary = atlas.nodes[child]
+		target = node.biome_name
+		if not farm.grid.has_biome(target):
+			var mat: Dictionary = Proc.materialize(node.seed, target, farm)
+			if not mat.get("success", false):
+				return mat
+			var biome = mat.biome
+			farm.grid.register_biome(target, biome)
+			biome.grid = farm.grid
+			var order: Array = router.get_biome_order()
+			if target not in order:
+				order.append(target)
+				router.set_biome_order(order)
+			farm.refresh_grid_for_biomes()
+			for pos in farm.grid_config.biome_assignments:
+				if farm.grid_config.biome_assignments[pos] == target:
+					farm.grid.assign_plot_to_biome(pos, target)
+			biome.rebuild_quantum_operators()
+			if farm.biome_evolution_batcher:
+				farm.biome_evolution_batcher.register_biome(biome)
+	if parent_biome_name == Routes.ROOT and register_id == 5:
+		router.set_slot_assignment(5, target)
+	return _visit(child, target)
 
-	atlas.push_path(child_id)
-	_activate_biome(biome_name)
 
-	if not ActionCostRuntime.commit_action(farm, ActionIds.ENTER_ICON, cost_context, "enter_icon"):
-		export_all()
-		return {"success": false, "error": "cost_commit_failed", "message": "Entering world failed: unable to spend cost."}
-
-	export_all()
-	return {
-		"success": true,
-		"child_id": child_id,
-		"biome_name": biome_name,
-		"depth": int(node.get("depth", 0)),
-		"active_path": atlas.active_path.duplicate(),
-		"poles": poles,
-		"cost": cost_gate.get("cost", {}),
-	}
+func _visit(wid: String, place: String) -> Dictionary:
+	var router = _abm()
+	router.set_active_biome(place, 0)
+	if router.get_active_biome() != place:
+		return {"success": false, "error": "busy", "message": "Let the current crossing finish."}
+	atlas.mark_live(wid)
+	_follow(wid)
+	var node: Dictionary = atlas.nodes[wid]
+	return {"success": true, "child_id": wid, "biome_name": place, "cost": {},
+		"depth": node.depth, "poles": node.poles, "active_path": atlas.active_path.duplicate()}
 
 
 func ascend() -> Dictionary:
-	if farm == null or atlas == null:
-		return {"success": false, "error": "no_farm", "message": "Farm not bound"}
-	var leaving: String = atlas.current_world_id()
-	var parent_wid: String = atlas.ascend_path()
-	if parent_wid == "":
-		return {"success": false, "error": "at_root", "message": "Already at fractal root"}
-	var parent_biome: String = atlas.biome_for_world(parent_wid)
-	if parent_biome == "" and atlas.nodes.has(parent_wid):
-		parent_biome = str(atlas.nodes[parent_wid].get("biome_name", atlas.nodes[parent_wid].get("name", "")))
-	if parent_biome == "":
-		return {"success": false, "error": "no_parent_biome", "message": "Parent world has no biome name"}
-
-	if atlas.unload_off_path and leaving != "" and leaving != parent_wid:
-		_maybe_unload(leaving)
-
-	_activate_biome(parent_biome)
-	export_all()
-	return {
-		"success": true,
-		"parent_world_id": parent_wid,
-		"biome_name": parent_biome,
-		"left_world_id": leaving,
-		"active_path": atlas.active_path.duplicate(),
-	}
+	var leaving := ensure_root_from_active()
+	if leaving == "" or atlas.active_path.size() < 2:
+		return {"success": false, "error": "at_root", "message": "Already home."}
+	var parent: String = atlas.active_path[-2]
+	var place: String = atlas.biome_for_world(parent)
+	if not farm.grid.has_biome(place):
+		var opened: Dictionary = farm.open_biome(place, false)
+		if not opened.get("success", false):
+			return opened
+	var result := _visit(parent, place)
+	result["parent_world_id"] = parent
+	result["left_world_id"] = leaving
+	return result
 
 
 func snapshot() -> Dictionary:
@@ -219,44 +204,6 @@ func export_all() -> Dictionary:
 	if vitals != "":
 		results.append(atlas.export_json_path(vitals.path_join("fractal_atlas.json")))
 	return {"ok": true, "exports": results, "atlas": atlas.to_dict()}
-
-
-func _activate_biome(biome_name: String) -> void:
-	var abm = _abm()
-	if abm == null:
-		return
-	var order: Array = []
-	if abm.has_method("get_biome_order"):
-		for b in abm.get_biome_order():
-			order.append(str(b))
-	if biome_name not in order:
-		order.append(biome_name)
-	if abm.has_method("set_biome_order"):
-		abm.set_biome_order(order)
-	if abm.has_method("set_active_biome"):
-		abm.set_active_biome(biome_name, 1)
-
-
-func _maybe_unload(world_id: String) -> void:
-	if farm == null or farm.grid == null or atlas == null:
-		return
-	var node: Dictionary = atlas.nodes.get(world_id, {})
-	if str(node.get("kind", "")) != "procedural_icon_world":
-		return
-	var bname: String = str(node.get("biome_name", atlas.biome_for_world(world_id)))
-	if bname == "" or not farm.grid.has_biome(bname):
-		return
-	if world_id in atlas.active_path:
-		return
-	var biome = farm.grid.get_biome(bname)
-	if farm.biome_evolution_batcher != null and farm.biome_evolution_batcher.has_method("unregister_biome"):
-		farm.biome_evolution_batcher.unregister_biome(biome)
-	farm.grid.unregister_biome(bname)
-	if is_instance_valid(biome):
-		biome.queue_free()
-	atlas.mark_latent(world_id, "unload_off_path")
-	if farm.has_method("refresh_grid_for_biomes"):
-		farm.refresh_grid_for_biomes()
 
 
 func _abm():

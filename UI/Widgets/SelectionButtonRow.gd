@@ -92,6 +92,55 @@ func build_buttons(button_specs: Array[Dictionary]) -> void:
 				container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+var _tablet_font := 0
+var _tablet_hit := 0.0
+
+
+func apply_tablet_metrics(floor_px: int, hit: float) -> void:
+	if floor_px == _tablet_font and hit == _tablet_hit:
+		return
+	_tablet_font = floor_px
+	_tablet_hit = hit
+	# Three 71-unit mode targets still fit the shared 220-unit dock.
+	add_theme_constant_override("separation", 3 if floor_px > 0 else 6)
+	for btn in buttons:
+		_fit_chip(btn)
+
+
+func _fit_chip(btn: Dictionary) -> void:
+	var cap: Label = btn.caption
+	var chip_h := (compact_chip_size.y if compact else 40.0) * scale_factor
+	var chip_w := compact_chip_size.x * scale_factor if compact else 0.0
+	var cap_h := 0.0
+	if cap:
+		var font := cap.get_theme_font("font")
+		var px := maxi(int(9 * scale_factor), _tablet_font)
+		# Move the shortcut next to the icon on tablets. The name gets
+		# its own line beside the mode dock.
+		var caption := str(btn.caption_text)
+		var split_key := _tablet_font > 0 and caption.begins_with("[")
+		cap.text = caption.get_slice("] ", 1) if split_key else caption
+		if btn.shortcut:
+			btn.shortcut.visible = split_key
+			var inset := float(px) if split_key else 0.0
+			btn.label.offset_left = inset
+			btn.icon.offset_left = 6.0 * scale_factor + inset
+		cap_h = maxf(15.0 * scale_factor, font.get_height(px) + 2.0)
+		var pad := 4.0 if _tablet_font > 0 else 8.0
+		chip_w = maxf(chip_w, font.get_string_size(cap.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + pad)
+		cap.get_parent().offset_top = -cap_h
+		btn.container.get_node("BtnChip").offset_bottom = -cap_h
+		btn.label.offset_bottom = -cap_h
+		if btn.icon.visible and btn.label.text == "":
+			btn.icon.offset_bottom = -5.0 * scale_factor - cap_h
+		if _tablet_font > 0:
+			chip_h = maxf(_tablet_font * 1.5, _tablet_hit - cap_h)
+	else:
+		chip_h = maxf(chip_h, _tablet_hit)
+	btn.chip_h = chip_h
+	btn.container.custom_minimum_size = Vector2(maxf(chip_w, _tablet_hit), chip_h + cap_h)
+
+
 func _create_button(spec: Dictionary) -> Dictionary:
 	# Create a single button from a spec.
 	var button_id = spec.get("id", -1)
@@ -222,6 +271,15 @@ func _create_button(spec: Dictionary) -> Dictionary:
 		cap_box.add_child(caption)
 		container.add_child(cap_box)
 
+	var shortcut: Label = null
+	if caption_text.begins_with("["):
+		shortcut = Label.new()
+		shortcut.text = caption_text.get_slice("]", 0).trim_prefix("[")
+		shortcut.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shortcut.position = Vector2(5, 2)
+		shortcut.hide()
+		container.add_child(shortcut)
+
 	# Connect input events
 	container.gui_input.connect(_on_button_input.bind(button_id))
 	container.mouse_entered.connect(_on_button_hover.bind(button_id, true))
@@ -239,6 +297,8 @@ func _create_button(spec: Dictionary) -> Dictionary:
 		"icon": icon_rect,
 		"label": label,
 		"caption": caption,
+		"caption_text": caption_text,
+		"shortcut": shortcut,
 		"chip_h": chip_h,
 		"id": button_id,
 		"disabled": not enabled,
@@ -248,6 +308,7 @@ func _create_button(spec: Dictionary) -> Dictionary:
 	if not enabled:
 		container.modulate = disabled_color
 
+	_fit_chip(btn_data)
 	return btn_data
 
 

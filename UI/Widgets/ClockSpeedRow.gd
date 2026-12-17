@@ -29,6 +29,8 @@ signal speed_step_requested(delta: int)
 signal pause_toggle_requested()
 
 var _paused: bool = false
+var _review := false
+var _moving := false
 var _observation_stride: Variant = null
 @onready var _speed_readout := Label.new()
 
@@ -80,6 +82,15 @@ func _on_paused_changed(is_paused: bool) -> void:
 	_update_speed_readout()
 
 
+func set_review(active: bool, moving: bool) -> void:
+	if active == _review and moving == _moving:
+		return
+	_review = active
+	_moving = moving
+	_rebuild_buttons()
+	_update_speed_readout()
+
+
 func set_observation_stride(stride: Variant) -> void:
 	if _observation_stride == stride:
 		return
@@ -89,7 +100,9 @@ func set_observation_stride(stride: Variant) -> void:
 
 
 func _update_speed_readout() -> void:
-	if _paused:
+	if _review:
+		_speed_readout.text = "review"
+	elif _paused:
 		_speed_readout.text = "paused"
 	elif _observation_stride == null:
 		_speed_readout.text = ""
@@ -112,16 +125,17 @@ func _rebuild_buttons() -> void:
 			"id": SLOWER_ID,
 			"text": "⏪",
 			"icon_path": "",
-			"enabled": true,
+			"enabled": not _review,
 			"tooltip": "Slow this biome's clock [−] — loops ripen slower; the "
 					+ "physics is unchanged, only how fast you watch it.",
 		},
 		{
 			"id": PAUSE_ID,
-			"text": "▶" if _paused else "⏸",
+			"text": "▶" if _paused and not _moving else "⏸",
 			"icon_path": "",
 			"enabled": true,
-			"tooltip": ("Let time run again [F] — the world is frozen."
+			"tooltip": ("Pause review" if _moving else "Play toward now") if _review else (
+					"Let time run again [F] — the world is frozen."
 					if _paused else
 					"Freeze time [E] — look as long as you like; nothing ripens "
 					+ "and nothing decays while it holds."),
@@ -130,7 +144,7 @@ func _rebuild_buttons() -> void:
 			"id": FASTER_ID,
 			"text": "⏩",
 			"icon_path": "",
-			"enabled": true,
+			"enabled": not _review,
 			"tooltip": "Speed this biome's clock [=] — loops ripen "
 					+ "faster. Berry-tracking needs real time; this is the dial.",
 		},

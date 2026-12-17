@@ -29,6 +29,7 @@ extends "res://UI/Core/Surface.gd"
 ## N now carries the in-biome math views (Whole, Matrix) absorbed from B.
 ## M owns the biome×faction field.
 
+const IconNames = preload("res://UI/Core/IconNames.gd")
 const MarketLatticeCls = preload("res://Core/Markets/MarketLattice.gd")
 
 const FRAME_MAP := "map"
@@ -518,7 +519,9 @@ func _make_bridge_row(faction_name: String, biomes_for_faction: Array) -> Contro
 	hbox.add_child(span_lbl)
 
 	var faction_lbl := Label.new()
-	faction_lbl.text = faction_name
+	faction_lbl.text = IconNames.faction_label(faction_name)
+	faction_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	faction_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	faction_lbl.add_theme_font_size_override("font_size", 13)
 	faction_lbl.add_theme_color_override("font_color", COLOR_BRIDGE_FACTION)
 	faction_lbl.custom_minimum_size = Vector2(180, 0)
@@ -1601,7 +1604,7 @@ func _make_live_row(biome_name: String, entry: Dictionary, is_selected: bool, ke
 
 	var faction_names: Array = entry.get("factions", {}).keys()
 	var faction_lbl := Label.new()
-	faction_lbl.text = ", ".join(faction_names)
+	faction_lbl.text = ", ".join(faction_names.map(func(f): return IconNames.faction_label(str(f))))
 	faction_lbl.add_theme_font_size_override("font_size", 11)
 	faction_lbl.add_theme_color_override("font_color", COLOR_BRIDGE_FACTION)
 	faction_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL

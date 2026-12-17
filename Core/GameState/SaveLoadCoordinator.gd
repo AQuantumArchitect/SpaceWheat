@@ -24,6 +24,56 @@ var _last_autosave_ms: int = -AUTOSAVE_MIN_INTERVAL_MS
 func _init(gsm: Node = null, verbose = null) -> void:
 	_gsm = gsm
 	_verbose = verbose
+	if _gsm and _gsm.has_signal("farm_ready"):
+		_gsm.farm_ready.connect(bind_story_checkpoints)
+
+
+## Both session boot and path loads emit farm_ready after restoring the clock.
+func bind_story_checkpoints(farm: Node, state: GameState = null) -> void:
+	if not farm or not farm.has_signal("story_checkpoint"):
+		return
+	var callback := _on_story_checkpoint.bind(farm.get_instance_id())
+	if farm.story_checkpoint.is_connected(callback):
+		return
+	farm.story_checkpoint.connect(callback)
+	if state and farm.has_method("restore_history_snapshot"):
+		var checkpoint = state.get_meta("story_checkpoint", {})
+		if checkpoint is Dictionary and checkpoint.get("point") is Dictionary:
+			farm.restore_history_snapshot(checkpoint.point)
+
+
+func _can_checkpoint(farm_id: int) -> bool:
+	var farm = _gsm.active_farm
+	return _gsm.phase == SessionLifecycle.SessionPhase.RUNNING \
+		and is_instance_valid(farm) and farm.get_instance_id() == farm_id \
+		and farm.is_boot_finalized() and not farm.is_historical()
+
+
+func _on_story_checkpoint(beat_id: String, flag: Dictionary, stamp: float, farm_id: int) -> void:
+	if beat_id.strip_edges().is_empty() or not is_finite(stamp) or stamp < 0.0 or not _can_checkpoint(farm_id):
+		return
+	var farm = _gsm.active_farm
+	var title := str(flag.get("display_name", beat_id))
+	var point: Dictionary = farm.history_snapshot()
+	# Capture distinct beats even when they fire in the same tick. On a
+	# remount Farm may run ahead of StoryEngine and defer its log stamp.
+	for i in range(farm.story_log.size() - 1, -1, -1):
+		var entry = farm.story_log[i]
+		if entry is Dictionary and entry.get("id") == beat_id and entry.get("sim_time_s") == stamp:
+			_write_story_checkpoint(beat_id, title, stamp, point, farm_id)
+			return
+	_write_story_checkpoint.call_deferred(beat_id, title, stamp, point, farm_id)
+
+
+func _write_story_checkpoint(beat_id: String, title: String, stamp: float, point: Dictionary, farm_id: int) -> void:
+	# Never apply a deferred event to the next session's farm.
+	if not _can_checkpoint(farm_id):
+		return
+	var state: GameState = _gsm.capture_state_from_game()
+	state.session_sim_seconds = stamp
+	var result := SaveStore.save_story_checkpoint(state, beat_id, title, point)
+	if result != OK:
+		push_error("SaveLoadCoordinator: checkpoint failed for %s (%s)" % [beat_id, error_string(result)])
 
 
 ## Write the current game into the autosave ring (oldest of 3 slots).
@@ -221,6 +271,12 @@ func _attach_state_to_fresh_farm(state: GameState) -> void:
 	# plays on with "Story substrate not ready" (marathon #2).
 	if boot_mgr and boot_mgr.has_method("stage_core_systems_for"):
 		boot_mgr.stage_core_systems_for(_gsm.active_farm)
+		# Path loads reuse the shell and bypass RuntimeMount's story bind.
+		var farm = _gsm.active_farm
+		var qm = InstrumentLocator.resolve_quest_manager(farm, farm)
+		if qm and qm.has_signal("story_flag_fired") and farm.has_method("stamp_story_checkpoint"):
+			if not qm.story_flag_fired.is_connected(farm.stamp_story_checkpoint):
+				qm.story_flag_fired.connect(farm.stamp_story_checkpoint)
 	if _gsm.active_farm and _gsm.active_farm.has_method("set_known_icons") and state.known_icons is Array:
 		_gsm.active_farm.set_known_icons(state.known_icons)
 	if _gsm.active_farm and _gsm.active_farm.has_method("set_incorporated_icons") and state.incorporated_icons is Array:

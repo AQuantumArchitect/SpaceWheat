@@ -17,6 +17,7 @@ extends "res://UI/Core/Surface.gd"
 ## Invariant: plot_idx ≡ register_id. Grid column c in a biome is always
 ## register c of that biome's quantum computer.
 
+const IconNames = preload("res://UI/Core/IconNames.gd")
 const FRAME_SUPPORTS := "supports"
 # Explicit preload — bare class_name identifiers are compile bombs under
 # --check-only harnesses (this file's IconRegistry hang, fable push 2026-08-03).
@@ -48,7 +49,7 @@ var _active_biome: Node = null
 # UI
 var _header_label: Label
 var _biome_row_box: HBoxContainer  # TYUIOP biome display
-var _icon_row_box: HBoxContainer   # GHJKL; icon display
+var _icon_row_box: HFlowContainer   # GHJKL; icon display
 var _content_box: VBoxContainer
 
 func _init() -> void:
@@ -77,6 +78,7 @@ func _ready() -> void:
 
 func _build_content(container: Control) -> void:
 	_header_label = Label.new()
+	_header_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_header_label.add_theme_font_size_override("font_size", 13)
 	_header_label.add_theme_color_override("font_color", Color(0.7, 0.8, 0.9))
 	_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -91,9 +93,9 @@ func _build_content(container: Control) -> void:
 	sep1.add_theme_color_override("color", Color(0.3, 0.4, 0.5, 0.3))
 	container.add_child(sep1)
 
-	_icon_row_box = HBoxContainer.new()
-	_icon_row_box.add_theme_constant_override("separation", 14)
-	_icon_row_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_icon_row_box = HFlowContainer.new()
+	_icon_row_box.add_theme_constant_override("h_separation", 14)
+	_icon_row_box.alignment = FlowContainer.ALIGNMENT_CENTER
 	container.add_child(_icon_row_box)
 
 	var sep2 := HSeparator.new()
@@ -265,20 +267,10 @@ func _rebuild_icon_row() -> void:
 		return
 	var vc = _active_biome.viz_cache
 	var nq: int = vc.get_num_qubits() if vc.has_method("get_num_qubits") else 0
-	# Autoload resolved by node path, not bare identifier — a bare IconRegistry
-	# fails script compile under the `-s` headless harness, where autoload
-	# globals aren't populated (same idiom as _ready/_resolve_biome/
-	# _rebuild_biome_row and IconCard.gd:67). has_method guard: the surface
-	# smoke harness parks a fake registry without find_icon_by_emoji here.
-	var icon_registry = (Engine.get_main_loop().root.get_node_or_null("/root/IconRegistry")
-		if Engine.get_main_loop() and Engine.get_main_loop().root else null)
 	const PLOT_KEYS: Array = ["G", "H", "J", "K", "L", ";"]
 	for i in range(min(nq, PLOT_KEYS.size())):
 		var axis: Dictionary = vc.get_axis(i) if vc.has_method("get_axis") else {}
-		var north_emoji := str(axis.get("north", ""))
-		var rec: Dictionary = (icon_registry.find_icon_by_emoji(north_emoji)
-			if icon_registry != null and icon_registry.has_method("find_icon_by_emoji") else {})
-		var icon_name := str(rec.get("name", north_emoji))
+		var icon_name := IconNames.label(str(axis.get("north", "")), str(axis.get("south", "")))
 		var lbl := Label.new()
 		lbl.add_theme_font_size_override("font_size", 12)
 		lbl.text = "[%s] %s" % [PLOT_KEYS[i], icon_name]
@@ -290,7 +282,7 @@ func _update_header() -> void:
 	if not _active_biome:
 		_header_label.text = "No active biome"
 		return
-	_header_label.text = "%s · plot %d" % [_biome_display_name(), _selected_idx]
+	_header_label.text = "%s · %s" % [_biome_display_name(), _selected_plot_label()]
 
 func _build_active_plot_view() -> void:
 	if not _active_biome:
@@ -316,7 +308,6 @@ func _build_active_plot_view() -> void:
 
 	var north := "?"
 	var south := "?"
-	var current_emoji := ""
 	var p_north: float = 0.5
 	var p_south: float = 0.5
 	if vc:
@@ -327,7 +318,6 @@ func _build_active_plot_view() -> void:
 		# get_marginal(qubit, pole) returns a FLOAT probability (pole 0 = north, 1 = south).
 		p_north = float(qc.get_marginal(_selected_idx, 0))
 		p_south = float(qc.get_marginal(_selected_idx, 1))
-	current_emoji = north if p_north >= p_south else south
 
 	# Live strip — biome-local marginals + purity + entanglement count.
 	var strip := _make_card_panel(_content_box, _selected_plot_label(), "Live state of the active plot")
@@ -339,10 +329,8 @@ func _build_active_plot_view() -> void:
 	# Marginals bar — visual N/S split.
 	_content_box.add_child(_make_marginals_strip(p_north, p_south, north, south))
 
-	# IconCard for the current emoji — pass the plot's other pole so the card
-	# describes THIS plot's word, not the registry's first icon holding the emoji.
-	var current_complement: String = south if current_emoji == north else north
-	var card_dict: Dictionary = IconCard.gather(current_emoji, farm, current_complement)
+	# A change of the more probable pole must never invert the word.
+	var card_dict: Dictionary = IconCard.gather(north, farm, south)
 	if bool(card_dict.get("present", false)):
 		_render_icon_card(card_dict)
 
@@ -753,7 +741,7 @@ func _selected_plot_label() -> String:
 	if _selected_idx < 0 or _selected_idx >= nq or not _active_biome or not _active_biome.viz_cache:
 		return "no plot selected"
 	var axis = _active_biome.viz_cache.get_axis(_selected_idx)
-	return "q%d  %s / %s" % [_selected_idx, str(axis.get("north", "?")), str(axis.get("south", "?"))]
+	return "q%d  %s" % [_selected_idx, IconNames.label(str(axis.get("north", "?")), str(axis.get("south", "?")))]
 
 func _plot_entanglement_summary(qi: int) -> String:
 	var qc = _active_biome.quantum_computer if _active_biome else null
@@ -782,7 +770,11 @@ func _short_name(bname: String) -> String:
 
 func _biome_display_name() -> String:
 	if _active_biome and _active_biome.has_method("get_biome_type"):
-		return _short_name(_active_biome.get_biome_type())
+		var biome_id := str(_active_biome.get_biome_type())
+		var poles := IconNames.signature_id(biome_id).split("|")
+		if poles.size() == 2:
+			return "%s  %s" % [_short_name(biome_id), IconNames.label(poles[0], poles[1])]
+		return _short_name(biome_id)
 	return "Unknown"
 
 func _get_num_qubits() -> int:

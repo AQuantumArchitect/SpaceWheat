@@ -10,13 +10,7 @@ const ToolConfig := preload("res://Core/GameState/ToolConfig.gd")
 ## hint where the plot's next steps are: strike on the hat that carries Strike,
 ## gather on this one. The keys come from the table, never from this file.
 ##
-## R is Add Biome (a weighted random draw) EXCEPT while a story door is open
-## and its biome is not on the spindle: then R charts THAT biome (owner
-## decision — story biomes are reached deliberately, never by luck, and not for
-## free). Farm.chart_target() is the one authority; the chip, the controls
-## reference and the dispatcher all read it, so what the chip says is what R
-## does. The action id stays "discover_biome" — Farm.discover_biome branches.
-
+## Chart previews the same ordered seat used by the atlas.
 
 static func resolve_f(ctx) -> Dictionary:
 	if ctx == null or not ctx.has_focused_qubit() or not ctx.register_bound:
@@ -31,32 +25,17 @@ static func resolve_f(ctx) -> Dictionary:
 
 
 static func resolve_r(ctx) -> Dictionary:
-	if ctx == null:
-		return {}
-	return chart_patch(ctx.farm)
+	if ctx == null or not ctx.has_focused_qubit():
+		return chart_patch(null)
+	return chart_patch(ctx.farm, ctx.qubit_index, ctx.focused_axis())
 
 
-## {label, hint, cost} when R will chart, else {}.
-static func chart_patch(farm) -> Dictionary:
-	var biome := chart_biome(farm)
-	if biome == "":
-		return {}
-	var cost: Dictionary = CampaignRuntime.chart_cost()
-	var price := ""
-	for emoji in cost:
-		price += GlyphLanguage.count(str(emoji), int(cost[emoji]))
-	return {
-		"label": chart_label(biome),
-		"hint": "Chart %s — the open story door's biome, loaded deliberately (not a random draw). Costs %s." % [biome, price],
-		"cost": cost,
-	}
-
-
-static func chart_biome(farm) -> String:
-	if farm == null or not is_instance_valid(farm) or not farm.has_method("chart_target_biome"):
-		return ""
-	return str(farm.chart_target_biome())
-
-
-static func chart_label(biome: String) -> String:
-	return "Chart %s" % biome
+static func chart_patch(farm, seat: int = -1, axis: Dictionary = {}) -> Dictionary:
+	var target := ""
+	if farm != null and seat >= 0:
+		var router = farm.get_node_or_null("/root/ActiveBiomeManager")
+		if router:
+			target = preload("res://Core/Instrumentation/ChartRoutes.gd").target(
+				router.get_active_biome(), seat, axis.get("north", ""), axis.get("south", ""))
+	return {"label": "Chart " + target if target != "" else "Chart", "cost": {},
+		"hint": "Follow this word for free. E goes up one layer. T returns home."}

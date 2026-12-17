@@ -32,7 +32,7 @@ const TARGETS := {
 	"signature_size_gte":       {"kind": "hat", "frame": "icon"},
 	"signature_growth_gte":     {"kind": "hat", "frame": "icon"},
 	"atom_count_gte":           {"kind": "hat", "frame": "icon"},
-	"atom_in_biome":            {"kind": "hat", "frame": "icon"},
+	"atom_in_biome":            {"kind": "hat", "frame": "captain"},
 	"atom_diversity_gte":       {"kind": "hat", "frame": "icon"},
 	"frozen_loops_gte":         {"kind": "hat", "frame": "icon"},
 	"biome_frozen_loops_gte":   {"kind": "hat", "frame": "icon"},
@@ -44,7 +44,7 @@ const TARGETS := {
 	"active_biome_is":          {"kind": "biome"},
 	"biome_explored":           {"kind": "biome"},
 	"icon_incorporated":        {"kind": "hat", "frame": "icon"},
-	"home_biome_has_emoji":     {"kind": "hat", "frame": "icon"},
+	"home_biome_has_emoji":     {"kind": "hat", "frame": "captain"},
 	# What Turns (gauge/holonomy): compass verbs live on Operator, the mirror
 	# and the loop-walking on Icon.
 	"biome_betti_gte":          {"kind": "hat", "frame": "icon"},
@@ -70,7 +70,7 @@ const GATE_FRAMES := {
 	# Farm verbs (measure, reap, pop, attend) are not listed: gate_frame() asks the
 	# hat table which hat carries them, so a verb that moves hats moves here.
 	# Wave 22: PLANT ×1 named no hat, so literalist read Ace QERF instead.
-	"plant": "icon", "inject_icon": "icon",
+	"plant": "captain", "inject_icon": "captain",
 }
 
 

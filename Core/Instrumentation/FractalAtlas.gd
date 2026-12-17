@@ -10,7 +10,6 @@ var root_id: String = ""
 var active_path: Array = []
 var nodes: Dictionary = {}
 var writer: String = "spacewheat"
-var unload_off_path: bool = true
 var world_to_biome: Dictionary = {}
 var biome_to_world: Dictionary = {}
 

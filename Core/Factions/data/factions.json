@@ -5867,11 +5867,6 @@
         "name": "Subsistence",
         "pole_0": "👥",
         "pole_1": "🌾"
-      },
-      {
-        "name": "Bastion",
-        "pole_0": "🛡",
-        "pole_1": "🚪"
       }
     ],
     "neighborhoods": [
@@ -6224,8 +6219,8 @@
       },
       {
         "name": "Predation",
-        "pole_0": "🐑",
-        "pole_1": "🐺"
+        "pole_0": "🐺",
+        "pole_1": "🐑"
       },
       {
         "name": "Harvest",

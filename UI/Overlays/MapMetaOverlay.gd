@@ -13,6 +13,7 @@ extends "res://UI/Core/Surface.gd"
 ## Cross-tab state: Y selects a faction → _selected_faction_b → drives T's B side
 ## and I's target. T/U/I share a focused axis (GHJKL; → 0–5, W/S → 6–11).
 
+const IconNames = preload("res://UI/Core/IconNames.gd")
 const AlignmentGraphCls = preload("res://Core/Alignment/AlignmentGraph.gd")
 const BroadGraphRef = preload("res://Core/QuantumSubstrate/BroadGraph.gd")
 const NeighborhoodGraphRef = preload("res://Core/QuantumSubstrate/NeighborhoodGraph.gd")
@@ -924,11 +925,12 @@ func _make_eigen_row(entry: Dictionary, key_str: String, selected: bool) -> Cont
 	hbox.add_child(glyph_lbl)
 
 	var name_lbl := Label.new()
-	name_lbl.text = str(f.name) if f != null and "name" in f else "?"
+	name_lbl.text = IconNames.faction_label(str(f.name)) if f != null and "name" in f else "?"
 	name_lbl.add_theme_font_size_override("font_size", 13)
 	name_lbl.add_theme_color_override("font_color", COLOR_HILITE if selected else UIStyleFactory.COLOR_BODY)
 	name_lbl.custom_minimum_size = Vector2(170, 0)
-	name_lbl.clip_text = true
+	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hbox.add_child(name_lbl)
 
 	# Primary scalar — affinity in subject mode, alignment-with-system in system mode.

@@ -38,7 +38,7 @@ static func is_macro_action(action_name: String) -> bool:
 ## Dispatch a macro action against a QuantumInstrument.
 ##
 ## args keys (by kind):
-##   discover_biome:          (none)
+##   discover_biome:    biome_name, register_id (defaults to current focus)
 ##   remove_biome:            (none)
 ##   inject_icon:       biome_name
 ##   inject_icon_pair:  biome_name, icon {north, south}
@@ -50,6 +50,8 @@ static func dispatch(instrument, kind: String, args: Dictionary = {}) -> Diction
 		return {"success": false, "error": "no_instrument", "message": "No QuantumInstrument provided"}
 	match kind:
 		KIND_DISCOVER_BIOME:
+			if args.has("register_id"):
+				return instrument.action_enter_icon(args.get("biome_name", ""), int(args.register_id))
 			return instrument.action_discover_biome()
 		KIND_REMOVE_BIOME:
 			return instrument.action_remove_biome()

@@ -3069,7 +3069,8 @@
       "⚱",
       "🕯",
       "📿",
-      "💀"
+      "💀",
+      "🔥"
     ],
     "native_factions": [
       "Knot-Shriners",
@@ -6104,7 +6105,8 @@
       "🗺",
       "🔭",
       "⚫",
-      "📍"
+      "📍",
+      "🧭"
     ],
     "native_factions": [
       "Cartographers of the Impossible",
@@ -6243,11 +6245,13 @@
     ],
     "emojis": [
       "🪔",
-      "📯"
+      "📯",
+      "🌫", "✨"
     ],
     "native_factions": [
       "Lamplighters",
-      "orphaned_icons"
+      "orphaned_icons",
+      "Volcanic Foundry"
     ],
     "tags": [
       "detector",
@@ -7992,7 +7996,8 @@
     ],
     "emojis": [
       "👥",
-      "🌾"
+      "🌾",
+      "💰", "⚙", "🦅", "🐇", "🐺", "🐑", "🩸"
     ],
     "native_factions": [
       "The Demos"

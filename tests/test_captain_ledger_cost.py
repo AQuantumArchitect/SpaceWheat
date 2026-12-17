@@ -1,13 +1,4 @@
-"""Captain discovery costs 📜 (Carrion Throne paperwork), not 🦅 — issue #103.
-
-- Chart (campaign chart_cost) and the random Add Biome (action_costs.
-  discover_biome) charge the same 📜 price, and no 🦅.
-- 📜 is not in the starting wallet; the Village board sells it from the
-  first day (low-water rescue, not quest-gated), so it is buyable before the
-  beat that teaches Captain — no soft lock.
-- 🦅 is still the Carrion Throne's emblem.
-- The design note for the Ledger Bailiffs sub-tangle exists.
-"""
+"""Charting is free. The Ledger trade and the Throne still exist independently."""
 import json
 import sys
 from pathlib import Path
@@ -35,50 +26,34 @@ def _chart_cost() -> dict:
     return {k: v for k, v in _spec()["chart_cost"].items() if not k.startswith("_")}
 
 
-def _discover_cost() -> dict:
-    out = {}
-    for line in JSONL.read_text(encoding="utf-8").splitlines():
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        row = json.loads(line)
-        path = str(row.get("path", ""))
-        if path.startswith("action_costs.discover_biome."):
-            out[path.split(".", 2)[2]] = row["value"]
-    return out
+def test_chart_costs_nothing_at_every_depth():
+    assert _chart_cost() == {}
+    assert json.loads(RUNTIME.read_text(encoding="utf-8"))["chart_cost"] == {}
+    service = (ROOT / "Core/Instrumentation/FractalWorldService.gd").read_text(encoding="utf-8")
+    assert "commit_action" not in service
+    assert "preflight_action" not in service
 
 
-def test_chart_and_add_biome_cost_ledger_not_eagles():
-    assert _chart_cost() == {"📜": 5}
-    assert _discover_cost() == _chart_cost(), "Chart and the random Add Biome share one price"
-    runtime = json.loads(RUNTIME.read_text(encoding="utf-8"))
-    assert {k: v for k, v in runtime["chart_cost"].items() if not k.startswith("_")} == {"📜": 5}
-
-
-def test_chart_hints_name_the_ledger_price():
-    named = 0
-    for _, _, _, b in S.iter_beats(_spec()):
-        if not b.get("chart"):
-            continue
-        hint = str((b.get("offer") or {}).get("hint", ""))
-        assert "21🦅" not in hint, b["id"]
-        if "Need " in hint:
-            assert "Need 5📜" in hint, (b["id"], hint)
-            named += 1
-    assert named >= 6, "the door beats that teach the price name 📜"
+def test_doors_name_their_destination_without_charging_the_player():
+    doors = [beat for _, _, _, beat in S.iter_beats(_spec()) if beat.get("chart")]
+    assert doors
+    for beat in doors:
+        hint = beat["offer"]["hint"]
+        assert hint and "21🦅" not in hint and "5📜" not in hint, beat["id"]
 
 
 def test_ledger_is_sold_on_the_village_board_from_day_one():
     res = _spec()["resources"]
     assert "🦅" not in res, "nothing on the story path spends 🦅 any more"
     info = res["📜"]
-    price = _chart_cost()["📜"]
+    price = info["low_water"]
+    assert price > 0
     village = [t for t in info["trades"] if t["biome"] == "Village"]
     assert village, "📜 needs a Village rescue trade"
     t = village[0]
     assert t["faction"] == "Carrion Throne"
     assert set(t["give"]) == {"🍞"}, "non-staples are bought with 🍞 only (owner ruling 2026-10-29)"
     assert t["get"] >= price, "one trade pays one commission"
-    assert info["low_water"] >= price, "the notice stands until a full commission is held"
     # Not quest-gated: the low-water rule keeps it up before Captain is taught.
     qb = QB.read_text(encoding="utf-8")
     gated = qb.split("const QUEST_GATED_RESCUES: Array = ")[1].split("\n")[0]

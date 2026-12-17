@@ -34,7 +34,7 @@ func _init() -> void:
 					var live := {}
 					var live_door := {}
 					var live_spring := {}
-					for step in [0, 1, 2, 3, 4, 5, 999]:
+					for step in [0, 1, 2, 3, 4, 5, 6, 999]:
 						live[str(step)] = UIProgression.verb_unlocked(str(verb["action"]), step, {})
 						live_door[str(step)] = UIProgression.verb_unlocked(str(verb["action"]), step, {"woodlot_door": true})
 						live_spring[str(step)] = UIProgression.verb_unlocked(str(verb["action"]), step, {"spring_door": true})

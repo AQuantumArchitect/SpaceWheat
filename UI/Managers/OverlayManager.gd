@@ -11,6 +11,7 @@ extends Node
 # Preload dependencies
 
 # Unified overlay stack system
+const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const OverlayBaseClass = preload("res://UI/Core/OverlayBase.gd")
 const UIProgression = preload("res://UI/Core/UIProgression.gd")
 
@@ -327,6 +328,13 @@ func register_overlay(_name: String, overlay) -> void:
 		overlay.name = _name
 
 	overlays[_name] = overlay
+	if overlay is OverlayBaseClass and MenuRegistry.is_information_overlay(_name):
+		overlay.install_menu_navigation(step_menu_page, close_all_overlays)
+		if overlay is Surface:
+			var refresh := _refresh_page_title.bind(overlay)
+			if not overlay.overlay_opened.is_connected(refresh):
+				overlay.overlay_opened.connect(refresh)
+				overlay.frame_changed.connect(refresh.unbind(2))
 	if overlay and overlay.has_signal("overlay_closed"):
 		var close_callable = Callable(self, "_on_registered_overlay_closed").bind(_name)
 		if not overlay.overlay_closed.is_connected(close_callable):
@@ -339,6 +347,72 @@ func unregister_overlay(_name: String) -> void:
 	if overlays.has(_name):
 		overlays.erase(_name)
 		_verbose.info("ui", "📋", "Unregistered overlay: %s" % _name)
+
+
+# The mounted tab is the page cursor. A notification, direct tab click or
+# legacy shortcut can change it without going through step_menu_page().
+func _menu_page() -> String:
+	if overlay_stack.is_empty():
+		return "play"
+	var top = overlay_stack.get_top()
+	var menu = overlays.find_key(top)
+	if menu == null or not MenuRegistry.is_information_overlay(menu):
+		return ""  # system, welcome, debug or another modal owns input
+	return menu + "/" + top.frame_id if top is Surface else menu
+
+
+func _refresh_page_title(surface: Surface) -> void:
+	if surface != get_active_overlay():
+		return
+	var hat := ToolConfig.get_current_frame()
+	var label := "The Demos" if hat == "demos" else ToolConfig.get_frame_name_label(hat)
+	surface.set_title("%s · %s" % [label, MenuRegistry.page_label(_menu_page())])
+
+
+## Shell hook for unclaimed key presses after the active overlay gets first refusal.
+func handle_menu_page_key(event: InputEvent) -> bool:
+	var direction := MenuRegistry.page_step(event)
+	return direction != 0 and step_menu_page(direction)
+
+
+## Both arrows and both keys land here. Skip unavailable routes before
+## changing the stack, including tabs absent from a reduced build.
+func step_menu_page(direction: int) -> bool:
+	if not overlay_stack or direction == 0:
+		return false
+	var current := _menu_page()
+	if current.is_empty():
+		return false
+	var pages := MenuRegistry.pages_for_hat(ToolConfig.get_current_frame())
+	# An out-of-hat tab entered via a shortcut steps from the Farm boundary.
+	var index := maxi(0, pages.find(current))
+	for offset in range(1, pages.size() + 1):
+		var page := pages[posmod(index + signi(direction) * offset, pages.size())]
+		if page == "play":
+			close_all_overlays()
+			return true
+		var menu := page.get_slice("/", 0)
+		var frame := page.get_slice("/", 1) if page.contains("/") else ""
+		var target = overlays.get(menu)
+		if not target is OverlayBaseClass or not UIProgression.is_menu_active(menu):
+			continue
+		if frame != "" and (not target is Surface or frame not in target.frame_ids):
+			continue
+		# Controls must choose its tab before the first render. The board
+		# resets to live Deals on activation, so select Manifold afterwards.
+		if menu == "controls":
+			target.open_on_tab(frame)
+		var already_open: bool = target == get_active_overlay()
+		if not already_open:
+			toggle_overlay(menu)
+		if page == "quests/deals":
+			if already_open:
+				target.show_commitments_focused()  # leave History
+		elif menu != "controls" and frame != "":
+			target.set_frame(frame)
+		target.scroll_menu_to_top()
+		return true
+	return false
 
 
 ## Open the C surface (quests) scoped to a tensor pair. Call this instead of
@@ -524,7 +598,7 @@ func close_all_overlays() -> void:
 		var overlay = overlays[overlay_key]
 		if overlay_stack.has_overlay(overlay):
 			overlay_stack.pop_overlay(overlay)
-			overlay_changed.emit(name, false)
+			overlay_changed.emit(overlay_key, false)
 
 
 func reset() -> void:

@@ -26,17 +26,23 @@ RULED = {
         "R": ("discover_biome", "", ""),
         "F": ("attend", "attend", ""),
     },
-    ("captain", "shaping"): {"Q": ("remove_biome", "", "")},
+    ("captain", "shaping"): {
+        "Q": ("remove_icon", "", ""),
+        "E": ("forecast_biome_discovery", "", ""),
+        "R": ("inject_icon", "", ""),
+        "F": ("attend", "", ""),
+    },
     ("ace", "probe"): {
+        "Q": ("regress", "", ""),
         "E": ("pause", "", ""),
         "R": ("measure", "measure", ""),
         "F": ("fast_forward", "", ""),
     },
 }
 LABELS = {
-    ("captain", "tending"): {"Q": "Gather", "E": "Compass", "R": "Chart", "F": "Attend"},
-    ("captain", "shaping"): {"Q": "Cull"},
-    ("ace", "probe"): {"E": "Pause", "R": "Strike", "F": "Fast-Fwd"},
+    ("captain", "tending"): {"Q": "Gather", "E": "Up", "R": "Chart", "F": "Attend"},
+    ("captain", "shaping"): {"Q": "Cull", "E": "Up", "R": "Grow", "F": "Attend"},
+    ("ace", "probe"): {"Q": "Back", "E": "Pause", "R": "Strike", "F": "Forward"},
 }
 
 

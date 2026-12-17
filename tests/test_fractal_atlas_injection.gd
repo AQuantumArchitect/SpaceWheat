@@ -151,14 +151,10 @@ func _run() -> void:
 	var injected_register: int = int(ok_result.get("qubit_index", -1))
 	_check(injected_register >= 0, "injection reports a real qubit_index")
 
-	# --- 4. NEW gate: enter_icon must refuse an icon that's merely been injected/
-	# discovered (bug scenario this gate exists to close). Injection ALREADY calls
-	# farm.discover_icon, so a known_icons-keyed gate would be vacuously true —
-	# this must fail on the SEPARATE incorporated_icons ledger instead. ---
-	print("\n[enter_icon] incorporation gate — refuses on injection-only icon:")
-	var gated_result = farm.instrument.action_enter_icon("StarterForest", injected_register)
-	_check(not bool(gated_result.get("success", true)), "enter_icon refuses before deliberate incorporation")
-	_check(str(gated_result.get("error", "")) == "not_incorporated", "refusal reason is not_incorporated")
+	# Chart is independent of learning. Enter before the ritual and return.
+	var early = farm.instrument.action_enter_icon("StarterForest", injected_register)
+	_check(early.get("success", false), "an unincorporated register opens")
+	_check(farm.instrument.action_ascend_fractal().get("success", false), "return for the ritual")
 
 	# --- 5. Real ripening-incorporation ritual (Icon-hat R) on the injected register.
 	# Force-ripen the Berry-phase entry (0-threshold track) instead of faking the
@@ -172,9 +168,9 @@ func _run() -> void:
 	# already_known, NOT new_icon: action_inject_icon_pair above already called
 	# farm.discover_icon on ☀/⚡ (injection always auto-discovers), so this
 	# incorporate hits the "re-harvest" branch — which is exactly the case
-	# Step 1's gate must still ledger into incorporated_icons (the whole point
-	# is that discovery alone must NOT be enough to open the fractal world).
-	_check(bool(incorporate_result.get("already_known", false)), "☀/⚡ was already known from injection (re-harvest branch — the case the gate exists for)")
+	# we still record in incorporated_icons. Entry before the ritual above
+	# does not count as incorporation.
+	_check(bool(incorporate_result.get("already_known", false)), "☀/⚡ was already known from injection (re-harvest branch — independent of entry)")
 	var ledgered := false
 	for pair in farm.incorporated_icons:
 		if str(pair.get("north", "")) == "☀" and str(pair.get("south", "")) == "⚡":
@@ -183,16 +179,16 @@ func _run() -> void:
 	_check(ledgered, "farm.incorporated_icons ledgers ☀/⚡ after the ritual")
 
 	# --- 6. Cost + enter_icon / ascend_fractal round trip, now that the icon is
-	# genuinely incorporated. Fund generously past the depth-scaled entry cost. ---
+	# genuinely incorporated. Even a full wallet must be left untouched. ---
 	farm.instrument.set_resource("🌱", 200)
 	farm.instrument.set_resource("⚡", 200)
 	var wallet_before_enter: int = int(farm.economy.get_resource_units("⚡"))
 	print("\n[enter_icon / ascend_fractal] descend then ascend (incorporated + funded):")
 	var enter_result = farm.instrument.action_enter_icon("StarterForest", injected_register)
 	_check(bool(enter_result.get("success", false)), "enter_icon succeeds once incorporated and funded")
-	_check(enter_result.has("cost") and not (enter_result.get("cost", {}) as Dictionary).is_empty(), "enter_icon result carries the depth-scaled cost")
+	_check(enter_result.has("cost") and (enter_result.get("cost", {}) as Dictionary).is_empty(), "entry is free")
 	var wallet_after_enter: int = int(farm.economy.get_resource_units("⚡"))
-	_check(wallet_after_enter < wallet_before_enter, "enter_icon actually charged the south-emoji cost (was free before this pass)")
+	_check(wallet_after_enter == wallet_before_enter, "entry leaves the wallet alone")
 	var child_biome_name: String = str(enter_result.get("biome_name", ""))
 	_check(child_biome_name != "" and abm != null and str(abm.get_active_biome()) == child_biome_name, "descend switches the active biome to the child world")
 

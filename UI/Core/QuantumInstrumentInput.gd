@@ -297,6 +297,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 
 	# Timescale controls: -/= = stride + sim speed, Shift+-/Shift+= = resolution (dt)
+	if key in ["-", "="] and _read_only_field():
+		_mark_key_handled()
+		return
 	if key == "-":
 		if event.is_shift_pressed():
 			_decrease_resolution()
@@ -309,21 +312,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_increase_resolution()
 		else:
 			_increase_time_controls()
-		get_viewport().set_input_as_handled()
-		return
-
-	# Fractal depth: ] descends into the focused register's icon world,
-	# Shift+] ascends one level. Claimed from KEYBOARD_GRAMMAR.md's reserved
-	# set (the doc's own rule: new features take a reserved key rather than
-	# overload a bound one). Before this the whole fractal mechanic — which
-	# has a real cost, a gate and save state — was reachable ONLY by clicking
-	# a 3D portal satellite, so a keyboard-only player could never use it
-	# (docs/history/2026-08-04_CAMPAIGN_STATE.md §5.4).
-	if event.keycode == KEY_BRACKETRIGHT:
-		if event.is_shift_pressed():
-			_ascend_fractal_level()
-		else:
-			_descend_into_focused_register()
 		get_viewport().set_input_as_handled()
 		return
 
@@ -365,6 +353,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## Q/E/R/F while open" rule can never diverge between them (#266: chip clicks
 ## bypassed the submenu branch and fired the frame verb underneath the picker).
 func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) -> void:
+	var hat := ToolConfig.get_current_frame()
+	if hat == ToolConfig.FRAME_DEMOS or (farm and farm.is_historical()):
+		_cancel_pending_confirm()
+		if _in_submenu or (_instrument and _instrument.is_in_submenu()):
+			_close_submenu()
+		if hat == ToolConfig.FRAME_DEMOS:
+			RefusalVoice.note("Read-only view.")
+			return
+		if shift or ctrl or not ToolConfig.is_transport(ToolConfig.get_action_name(hat, key)):
+			RefusalVoice.note("Return to now to act.")
+			return
+
 	# Keyboard's own cancel-on-any-non-F-key already ran by the time this is
 	# reached via _unhandled_key_input (harmless no-op here, second time).
 	# Pointer/touch chips reach this DIRECTLY with no such upstream check, so
@@ -938,7 +938,9 @@ func _execute_incorporate_icon() -> Dictionary:
 	var result: Dictionary = _instrument.action_incorporate(_sticky_qubit_id())
 	# PlayerEventBridge announces completed incorporations from the engine result.
 	if result.get("success", false):
-		if not result.get("new_icon", false) and not result.get("already_known", false):
+		if result.get("learned_only", false):
+			_toast_player("Word known. Home is full. Grow it in another place.")
+		elif not result.get("new_icon", false) and not result.get("already_known", false):
 			# The berry was spent but the word did NOT join: the north emoji
 			# already anchors another signature word. Saying "woven into your
 			# signature" here sent hub leg L4d chasing a signature that never
@@ -1150,49 +1152,29 @@ func _execute_gauge_verb(action_name: String) -> Dictionary:
 ## FRACTAL DEPTH — keyboard twin of the 3D portal satellites
 ## ============================================================================
 
-## ] — descend into the focused register's icon world.
-func _descend_into_focused_register() -> void:
-	if _instrument == null or _active_biome_mgr == null:
-		RefusalVoice.note("no live instrument — nothing to descend into")
-		return
-	var qid: int = int(_instrument.current_plot_idx)
-	if qid < 0:
-		RefusalVoice.note("pick a register first (G-;) — ] descends into the one you're holding")
-		return
-	descend_into_register(str(_active_biome_mgr.get_active_biome()), qid)
-
-
-## The one descend authority: ] (above) and a tap on the 3D descend satellite
-## (QuantumField3D.descend_requested → FarmView) both land here, so the cost,
-## the incorporation gate, the depth cap AND the words stay one (#241: the
-## satellite used to descend in silence and speak refusals in its own voice).
+## Satellite taps and the Captain's two travel keys share one transition.
 func descend_into_register(bname: String, qid: int) -> void:
-	if _instrument == null:
-		RefusalVoice.note("no live instrument — nothing to descend into")
-		return
-	var result: Dictionary = _instrument.action_enter_icon(bname, qid)
-	if bool(result.get("success", false)):
-		_toast_note("🌀 descended into %s" % str(result.get("biome_name", "the icon")))
-	else:
-		# Server-side refusals (depth cap, unaffordable, ungated) must speak.
-		RefusalVoice.note(str(result.get("message", "the depths end here — this world descends no further")))
+	var result := _travel(bname, qid, false)
+	if not result.get("success", false):
+		RefusalVoice.note(str(result.get("message", "No path here.")))
 
 
-## Shift+] — ascend one fractal level (free; only descent charges). Also the
-## 3D ascend portal's tap (QuantumField3D.ascend_requested → FarmView).
 func ascend_fractal_level() -> void:
-	_ascend_fractal_level()
+	var result := _travel(_get_current_biome_name(), -1, true)
+	if not result.get("success", false):
+		RefusalVoice.note(str(result.get("message", "Already home.")))
 
 
-func _ascend_fractal_level() -> void:
-	if _instrument == null:
-		RefusalVoice.note("no live instrument — nothing to ascend from")
-		return
-	var result: Dictionary = _instrument.action_ascend_fractal()
-	if bool(result.get("success", false)):
-		_toast_note("🌀 surfaced to %s" % str(result.get("biome_name", "the world above")))
-	else:
-		RefusalVoice.note(str(result.get("message", "already at the surface — nothing above this world")))
+func _travel(place: String, seat: int, up: bool) -> Dictionary:
+	if ToolConfig.get_current_frame() == ToolConfig.FRAME_DEMOS:
+		return {"success": false, "message": "Read-only view."}
+	if not _instrument or not farm or farm.is_historical():
+		return {"success": false, "message": "Return to now to travel."}
+	var result: Dictionary = _instrument.action_ascend_fractal() if up else MacroActions.dispatch(
+		_instrument, MacroActions.KIND_DISCOVER_BIOME, {"biome_name": place, "register_id": seat})
+	if result.get("success", false):
+		confirm_biome_switch(place, result.biome_name, "E" if up else "R")
+	return result
 
 
 ## Plain mechanics note through the PlayerShell hint channel (no voice line).
@@ -1324,7 +1306,13 @@ func _execute_build_gate(gate_type: String) -> void:
 	action_performed.emit("build_gate", result)
 
 
+func _read_only_field() -> bool:
+	return ToolConfig.get_current_frame() == ToolConfig.FRAME_DEMOS or (farm != null and farm.is_historical())
+
+
 func apply_chain_gate(positions) -> void:
+	if _read_only_field():
+		return
 	# Apply gate from chain swipe gesture.
 	# Populates _instrument.checked_plots, then executes gate build.
 	# Default: bell (2 bubbles) or cluster (3+ bubbles).
@@ -1351,17 +1339,23 @@ func _select_biome(biome_idx: int, key: String) -> void:
 		_verbose.warn("input", "~", "ActiveBiomeManager not available")
 		return
 
-	var new_biome = _active_biome_mgr.get_biome_for_slot(biome_idx)
-	if new_biome == "":
-		_verbose.info("input", "•", "Biome slot %s unassigned" % key)
-		RefusalVoice.note("no biome in slot %s yet — Captain hat (7): R discovers one" % key)
+	if not farm or _read_only_field():
 		return
-
-	var old_biome = _active_biome_mgr.get_active_biome()
-
-	# Switch active biome, then repoint the Focus (same slot, keep checks, no action).
+	var old_biome: String = _active_biome_mgr.get_active_biome()
+	if "TheDemos" in _active_biome_mgr.get_biome_order() and biome_idx > 0:
+		var result: Dictionary = _instrument.action_enter_icon("TheDemos", biome_idx)
+		if result.get("success", false):
+			confirm_biome_switch(old_biome, result.biome_name, key)
+		else:
+			RefusalVoice.note("Grow a word at home to bind P." if biome_idx == 5 else str(result.get("message", "No path.")))
+		return
+	var new_biome: String = _active_biome_mgr.get_biome_for_slot(biome_idx)
+	if new_biome.is_empty():
+		RefusalVoice.note("No bookmark here yet.")
+		return
 	_active_biome_mgr.set_active_biome(new_biome)
-	confirm_biome_switch(old_biome, new_biome, key)
+	if _active_biome_mgr.get_active_biome() == new_biome:
+		confirm_biome_switch(old_biome, new_biome, key)
 
 
 ## Shared tail for any biome-switch trigger (TYUIOP direct-pick here, and mouse
@@ -1380,8 +1374,20 @@ func confirm_biome_switch(old_biome: String, new_biome: String, key: String) -> 
 	# bypassing keyboard's top-level auto-close.
 	_close_submenu()
 	_apply_biome_switch(old_biome, new_biome, key)
+	if _instrument:
+		_instrument._fractal().ensure_root_from_active()
 	if new_biome != old_biome:
-		_toast_player("→ %s" % new_biome)
+		var location := new_biome
+		var depth := 0
+		if _instrument:
+			var atlas = _instrument._fractal().atlas
+			depth = maxi(0, atlas.active_path.size() - 1)
+			if location.begins_with("FX_"):
+				var node: Dictionary = atlas.nodes.get(atlas.current_world_id(), {})
+				var pair = node.get("poles")
+				if pair is Array and pair.size() == 2:
+					location = preload("res://UI/Core/IconNames.gd").label(pair[0], pair[1])
+		_toast_player("→ %s · depth %d" % [location, depth])
 
 
 func _apply_biome_switch(old_biome: String, new_biome: String, key: String) -> void:
@@ -1985,6 +1991,9 @@ func _tap_blocked_by_overlay() -> bool:
 ## station only switches + focuses; it never fires a verb on a biome the
 ## player isn't looking at.
 func handle_bubble_tap(grid_pos: Vector2i, shift: bool = false) -> Dictionary:
+	if farm and (farm.is_historical() or ToolConfig.get_current_frame() == ToolConfig.FRAME_DEMOS):
+		return {"success": false, "message": "Read-only view."}
+
 	if not farm or not _instrument or not _active_biome_mgr or not farm.grid:
 		return {"success": false, "error": "not_ready", "message": ""}
 
@@ -2096,6 +2105,9 @@ func handle_bubble_tap(grid_pos: Vector2i, shift: bool = false) -> Dictionary:
 ## move). Same overlay modality and validator as the tap; the dispatch and its
 ## cost are the key path's own (_run_action).
 func handle_bubble_hold(grid_pos: Vector2i) -> Dictionary:
+	if farm and (farm.is_historical() or ToolConfig.get_current_frame() == ToolConfig.FRAME_DEMOS):
+		return {"success": false, "message": "Read-only view."}
+
 	if not farm or not _instrument or not _active_biome_mgr or not farm.grid:
 		return {"success": false, "error": "not_ready", "message": ""}
 	if _tap_blocked_by_overlay():
@@ -2257,12 +2269,6 @@ func _perform_action(action_key: String) -> void:
 	if not UIProgression.is_verb_active(str(slot_entry.get("action", ""))):
 		UIProgression.redirect_locked(str(slot_entry.get("label", "")))
 		return
-	# A verb that plays time on (Fast-Fwd) resumes a paused world, whatever the
-	# plot says: the pause belongs to the verbs, not to the raw key.
-	if bool(slot_entry.get("resumes_play", false)):
-		var play_shell := _resolve_player_shell()
-		if play_shell and play_shell.has_method("play_on"):
-			play_shell.play_on()
 	var action_info = slot_entry
 	# Apply contextual chip resolver so dispatch matches what the chip displayed.
 	# Resolvers may override `action` (and strip `submenu`) based on sim state.
@@ -2386,43 +2392,7 @@ func _block_reason_for_player(action_name: String) -> String:
 		return plant_full
 	match action_name:
 		"discover_biome":
-			var gate: Dictionary = {}
-			if farm and farm.has_method("can_discover_biome"):
-				gate = farm.can_discover_biome()
-			# Captain Chart short of the price: name holdings vs need, then
-			# the 📜 walk (Village board) so the refusal is not a dead [R].
-			if bool(gate.get("chart_short", false)):
-				# The toast already leads with the chip label ("Chart X refused —").
-				var chart_msg := str(gate.get("message", "")).trim_prefix(
-						"Chart %s " % str(gate.get("chart", "")))
-				var walk := UIProgression.chart_short_refusal()
-				var need_head := UIProgression.chart_need_words()
-				if walk.begins_with(need_head + " — "):
-					walk = walk.substr((need_head + " — ").length())
-				elif walk.begins_with(need_head):
-					walk = ""
-				return chart_msg if walk == "" else "%s · %s" % [chart_msg, walk]
-			# lantern_door: the chart price named no walk. Banner and toast
-			# share UIProgression.chart_short_refusal.
-			var chart_walk := UIProgression.chart_short_refusal()
-			if chart_walk != "":
-				return chart_walk
-			if not gate.is_empty():
-				var gmsg := str(gate.get("message", ""))
-				# lantern_door: "Biome slots full" named no cull target and no
-				# key. Banner and toast share UIProgression.slots_full_refusal.
-				if not bool(gate.get("ok", false)) and gmsg == "Biome slots full":
-					var named := UIProgression.slots_full_refusal()
-					if named != "":
-						return named
-				# "Insufficient resources" without the number cost marathon #6
-				# three legs — name the cost and the holdings.
-				if not bool(gate.get("ok", false)) and gmsg != "" and gmsg != "Insufficient resources":
-					return gmsg
-			var short := _cost_shortfall_words("discover_biome")
-			if short != "":
-				return short
-			return "no unexplored biome in reach"
+			return "Select an icon to Chart."
 		"remove_biome":
 			# Cull refusals are RULES, not shortfalls — "you cannot cull your own
 			# home", "seed country", "need at least two biomes". Quoting the
@@ -2925,6 +2895,7 @@ func _get_target_biome_for_granularity() -> Dictionary:
 ## inject_icon (grows the biome by a new register) and inspect_qubit (reads the
 ## biome's loop card): neither needs a plot.
 const PLOT_VERBS := [
+	"discover_biome",
 	"rotate_up", "rotate_down", "hadamard", "spark_north", "spark_south", "plant",
 	"drain", "pump", "settle", "attend", "measure", "pop", "build_gate", "inspect",
 	"remove_gates", "toggle_berry_track", "incorporate_icon", "bridge_anchor",
@@ -2939,6 +2910,10 @@ func _execute_action(action_name: String) -> Dictionary:
 	if not farm or not _instrument:
 		return {"success": false, "error": "no_farm", "message": "Farm or instrument not initialized"}
 
+	if ToolConfig.get_current_frame() == ToolConfig.FRAME_DEMOS:
+		return {"success": false, "message": "Read-only view."}
+	if farm.is_historical() and not ToolConfig.is_transport(action_name):
+		return {"success": false, "message": "Return to now to act."}
 	var positions = _get_selected_positions()
 	var grid_pos = _get_grid_position()
 	var biome_name = _get_current_biome_name()
@@ -2988,13 +2963,15 @@ func _execute_action(action_name: String) -> Dictionary:
 		"measure":
 			result = _instrument.action_measure(grid_pos)
 			_maybe_toast_measure_whisper(result)
+		"regress":
+			farm.transport_back()
+			result = {"success": true}
 		"pause":
-			var pause_shell := _resolve_player_shell()
-			if pause_shell == null or not pause_shell.has_method("pause_verb"):
-				return {"success": false, "error": "no_shell", "message": "no time to pause"}
-			pause_shell.pause_verb()
+			farm.transport_pause()
 			result = {"success": true}
 		"fast_forward":
+			if not farm.transport_forward():
+				return {"success": true}
 			var gate := ActionCostRuntime.preflight_action(farm, action_name)
 			if not gate.get("ok", false) or not ActionCostRuntime.commit_cost(farm, gate.get("cost", {}), action_name):
 				return {
@@ -3051,9 +3028,7 @@ func _execute_action(action_name: String) -> Dictionary:
 		"inject_icon":
 			result = MacroActions.dispatch(_instrument, MacroActions.KIND_INJECT_ICON, {"biome_name": biome_name})
 		"discover_biome":
-			result = MacroActions.dispatch(_instrument, MacroActions.KIND_DISCOVER_BIOME)
-			if result.get("success", false):
-				_select_frame_hat(ToolConfig.default_frame())
+			result = _travel(biome_name, _instrument.current_plot_idx, false)
 		"cycle_biome", "toggle_view":
 			result = _instrument.action_cycle_biome()
 		"remove_icon":
@@ -3068,7 +3043,7 @@ func _execute_action(action_name: String) -> Dictionary:
 		"jolt_inspect":
 			result = _execute_jolt_inspect()
 		"forecast_biome_discovery":
-			result = _execute_discovery_forecast()
+			result = _travel(biome_name, -1, true)
 		_:
 			_verbose.warn("input", "?", "Unknown action: %s" % action_name)
 			return {"success": false, "error": "unknown_action", "message": "Unknown action: %s" % action_name}
@@ -3212,58 +3187,6 @@ static func _cost_words(cost) -> String:
 			if int(cost[k]) > 0:
 				parts.append("%d%s" % [int(cost[k]), str(k)])
 	return " + ".join(parts) if not parts.is_empty() else "nothing"
-
-
-func _execute_discovery_forecast() -> Dictionary:
-	# Show discovery compass — top unexplored biomes ranked by player affinity overlap.
-	var shell := _resolve_player_shell()
-	if not shell or not shell.has_method("show_hint"):
-		return {"success": false, "error": "no_player_shell", "message": "PlayerShell unavailable"}
-	if not farm or not farm.has_method("compute_discovery_forecast"):
-		return {"success": false, "error": "no_farm", "message": "Farm unavailable"}
-
-	var forecast: Dictionary = farm.compute_discovery_forecast()
-	if forecast.is_empty():
-		shell.show_hint("[color=#a8d5a2]🧭 Compass:[/color] All biomes already discovered.")
-		return {"success": true}
-
-	# Sort by probability descending, locked entries last.
-	var entries: Array = []
-	for biome_name in forecast.keys():
-		var entry = forecast[biome_name]
-		entries.append({
-			"name": biome_name,
-			"prob": float(entry.get("probability", 0.0)),
-			"locked": bool(entry.get("locked", false)),
-		})
-	entries.sort_custom(func(a, b): return float(a.prob) > float(b.prob))
-
-	# lantern_door: compass listed GildedRot first and never named the coast.
-	var coast := UIProgression._named_discover_target()
-	var heading := "[color=#a8d5a2]🧭 Compass:[/color]"
-	if coast != "":
-		heading = "[color=#a8d5a2]🧭 Compass:[/color] leans %s" % coast
-	# Captain Chart: while a door is open R is no draw — say so above the odds
-	# (they only describe the random Add Biome once the door is charted).
-	var chart := str(farm.chart_target_biome()) if farm.has_method("chart_target_biome") else ""
-	if chart != "":
-		heading = "[color=#a8d5a2]🧭 Compass:[/color] [R] charts %s (no draw) · Add Biome odds after:" % chart
-	var lines: PackedStringArray = [heading]
-	var shown := 0
-	for e in entries:
-		if shown >= 4:
-			break
-		var label: String
-		if e.locked:
-			label = "  %s · [color=#666666]locked[/color]" % e.name
-		else:
-			var pct: int = int(float(e.prob) * 100.0)
-			label = "  %s · [color=#ffe080]%d%%[/color]" % [e.name, pct]
-		lines.append(label)
-		shown += 1
-
-	shell.show_hint("\n".join(lines))
-	return {"success": true, "forecast": forecast}
 
 
 func _resolve_player_shell() -> Node:
@@ -3452,11 +3375,22 @@ func get_current_selection() -> Dictionary:
 	}
 
 
+## Non-mutating preview of Farm.transport_forward's paid branch.
+func forward_will_skip() -> bool:
+	return is_instance_valid(farm) and farm._forward_armed and not farm.transport_held()
+
+
 func can_execute_action(action_key: String) -> bool:
-	# Check if action can succeed with current selection (for UI highlighting).
-	if (int(_instrument.current_plot_idx) if _instrument else -1) < 0:
-		return false
 	if not farm:
+		return false
+	var action := ToolConfig.get_action_name(ToolConfig.get_current_frame(), action_key)
+	if ToolConfig.is_transport(action):
+		return UIProgression.is_verb_active(action)
+	if _read_only_field() or not _instrument:
+		return false
+	if action == "forecast_biome_discovery":
+		return true
+	if _instrument.current_plot_idx < 0:
 		return false
 
 	var selected_positions = _get_selected_positions()
@@ -3522,13 +3456,7 @@ func dispatch_action(key: String) -> void:
 	# Equivalent to the player pressing the key in the main gameplay view.
 	# The overlay must have called set_active_selection() first so the correct
 	# plot/biome is targeted.
-	if key == "F":
-		# F cycles the tool group — handle separately so overlays can call it too
-		var result = _instrument.action_cycle_group() if _instrument and _instrument.has_method("action_cycle_group") else {}
-		if not result.is_empty():
-			_verbose.info("input", "🔄", "Tool group cycled from overlay")
-		return
-	_perform_action(key)
+	_dispatch_action_key(key)
 
 
 ## ============================================================================
@@ -3573,6 +3501,8 @@ func _decrease_time_controls() -> void:
 ## clock chips call THIS rather than reaching for either private method, so the
 ## two input paths share one entry and cannot drift.
 func step_time_controls(delta: int) -> void:
+	if _read_only_field():
+		return
 	if delta >= 0:
 		_increase_time_controls()
 	else:

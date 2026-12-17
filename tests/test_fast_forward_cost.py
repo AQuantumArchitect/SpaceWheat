@@ -30,10 +30,19 @@ def fast_forward(tmp_path_factory):
     return rows[0]
 
 
-def test_one_press_charges_the_chip_price(fast_forward):
+def test_first_forward_resumes_without_a_skip_or_charge(fast_forward):
+    resume = fast_forward["resumed"]
+    assert resume["free"] and not resume["paused"]
+    assert resume["chip"]["label"] == "Forward" and resume["chip"]["cost"] == {}
+    assert resume["bread"] == 3 and resume["chunks"] == 0
+    assert len(resume["presses"]) == 1 and resume["presses"][0]["success"]
+
+
+def test_repeated_forward_charges_the_chip_price(fast_forward):
+    assert fast_forward["paid"]
     chip = fast_forward["chip"]
     assert chip["action"] == "fast_forward"
-    assert chip["label"] == "Fast-Fwd"
+    assert chip["label"] == "Forward"
     assert chip["cost"] == {"🍞": 1}
     single = fast_forward["single"]
     assert single["bread"] == 2
@@ -49,6 +58,9 @@ def test_tracked_berry_still_costs_one_bread(fast_forward):
 
 
 def test_empty_wallet_refuses_before_skipping(fast_forward):
+    resume = fast_forward["empty_resume"]
+    assert not resume["paused"] and resume["bread"] == resume["chunks"] == 0
+    assert len(resume["presses"]) == 1 and resume["presses"][0]["success"]
     refused = fast_forward["refused"]
     assert refused["bread"] == 0
     assert refused["chunks"] == 0

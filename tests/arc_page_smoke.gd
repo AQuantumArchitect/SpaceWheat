@@ -13,6 +13,7 @@ class QMStub:
 	extends Node
 	var story_offers: Dictionary = {}
 	var active_quests: Dictionary = {}
+	var completed_quests: Array = []
 
 	func get_story_offers() -> Array:
 		return story_offers.values()
@@ -68,6 +69,8 @@ func _run() -> void:
 	_check(str(sec["arc"]) == str(arc["arc"]), "the section is the compiled arc of the beat", str(sec["arc"]))
 	_check(str(sec["note"]) == "%d/%d" % [int(arc["step"]) + 1, CampaignRuntime.arc(str(arc["arc"]))["steps"].size()],
 			"the note is the step position n/N", str(sec["note"]))
+	_check(sec["chapter"] == "first_taste" and sec["header"].contains("First Breath › Raptor"),
+			"the local header includes its chapter", sec["header"])
 	var it: Dictionary = page["charges"][0]
 	_check(not bool(it["held"]), "an offer is not held")
 	var line := str(it["row_line"]["sentence"])
@@ -126,12 +129,39 @@ func _run() -> void:
 			dark_rows.append(it3)
 	_check(dark_rows.size() == 1, "the live lesson is a door ahead on the page", str(page3["charges"].size()))
 	if dark_rows.size() == 1:
+		_check(dark_rows[0]["arc"] == "a0_roads" and dark_rows[0]["chapter"] == "tutorial",
+				"dark lessons keep their authored place")
 		var dl := str(dark_rows[0]["row_line"]["sentence"])
 		print("ARC_PAGE_LINE ", dl)
 		_check(dl.contains("  ?") and dl.ends_with("🚦"), "a door ahead is a dark form: ? and a bare light", dl)
 		_check(int(dark_rows[0]["row"]) == page3["charges"].size() - 1, "doors ahead come after the offered and held arcs")
 	for sec3 in page3["sections"]:
 		print("ARC_PAGE_LINE ", sec3["header"])
+
+	# Signed lesson, then parallel locals. Headers must never shift a key.
+	qm.story_offers.clear()
+	qm.completed_quests = [{"tutorial_teaches": "core_loop"}]
+	qm.active_quests = {12: {"id": 12, "category": "TUTORIAL", "signed": true,
+			"tutorial_teaches": "contracts", "tutorial_step": 1, "status": "active"}}
+	var tutorial := ArcPage.structure(qm)
+	_check(tutorial["sections"].size() == 1 and tutorial["sections"][0]["arc"] == "a0_roads"
+			and tutorial["sections"][0]["step"] == 1, "held lesson has a local step")
+	var current := CampaignRuntime.arcs_open(CampaignRuntime.state_from(qm, farm))
+	_check(current.size() == 1 and current[0]["lessons"] == ["contracts"], "runtime follows the lesson ledger")
+	qm.active_quests = {3: {"id": 3, "category": "ARC", "source_flag": "find_the_milk",
+			"display_name": "Find the Milk", "status": "ready"}}
+	qm.story_offers = {9: {"id": 9, "category": "ARC", "source_flag": "spiral_breaks",
+			"display_name": "The Spiral Breaks", "status": "story"}}
+	var parallel := ArcPage.build(qm, farm)
+	_check(parallel["sections"].size() == 2 and parallel["charges"].size() == 2,
+			"two sibling locals, two charges")
+	_check(ArcPage.row_of(qm, qm.story_offers[9]) == 0 and ArcPage.row_of(qm, qm.active_quests[3]) == 1,
+			"Guide keys follow authored order across offered and held charges")
+	_check(parallel["charges"][1]["ready"] and parallel["charges"][1]["held"]
+			and parallel["sections"][1]["note"] == "2/3", "ready milk charge keeps its own progress")
+	for sibling in parallel["sections"]:
+		_check(sibling["chapter_arc"] == "chapter_first_taste", "siblings share the parent chapter")
+		print("ARC_PAGE_LINE ", sibling["header"])
 
 	# 4. tabs: one Arc tab, no Charge tab
 	var names: Array = []

@@ -783,43 +783,21 @@ static func objective_target() -> Dictionary:
 		if not st.is_empty():
 			return st
 	if _is_plant_ask(best):
-		var icon_hat := _hat_key_for_frame("icon")
+		var carrier := _hat_key_carrying("inject_icon")
 		var plant_biome := _plant_ask_biome(best)
 		if plant_biome == "":
 			return {}
-		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ICON:
-			return {"key": icon_hat, "hat": icon_hat, "biome": plant_biome}
-		if not _empty_plot_exists(plant_biome):
-			return {"key": "Q", "hat": icon_hat, "biome": plant_biome}
-		return {"key": _empty_plot_key(), "hat": icon_hat, "biome": plant_biome}
-	if _is_discover_ask(best) and _chart_short():
-		# lantern_door: empty next-key while the chart price was short named no walk.
-		return _chart_supply_target()
+		if plant_biome != _active_biome_name():
+			return _route_hint(plant_biome)
+		if ToolConfig.get_current_frame() != ToolConfig.hat_for_action("inject_icon"):
+			return {"key": carrier, "hat": carrier, "biome": plant_biome}
+		if _mode_prompt("inject_icon") != "":
+			return {"key": _mode_key("inject_icon"), "hat": carrier, "biome": plant_biome}
+		var key := _empty_plot_key() if _empty_plot_exists(plant_biome) else _verb_key_of("remove_icon")
+		return {"key": key, "hat": carrier, "biome": plant_biome}
 	if _is_discover_ask(best):
-		var cap := _hat_key_for_frame("captain")
-		if _slots_full():
-			var cull := _named_cull_target()
-			if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_CAPTAIN:
-				return {"key": cap, "hat": cap, "biome": cull}
-			if _mode_prompt("remove_biome") != "":
-				return {"key": _mode_key("remove_biome"), "hat": cap, "biome": cull}
-			if cull != "":
-				var abm := _active_biome_manager()
-				if abm != null and str(abm.get_active_biome()) != cull:
-					var slot := int(abm.get_slot_for_biome(cull))
-					var rail := str(abm.get_slot_key(slot)).to_upper() if slot >= 0 else ""
-					return {"key": rail, "hat": cap, "biome": cull}
-				return {"key": _verb_key_of("remove_biome"), "hat": cap, "biome": cull}
-		# lantern_door: chart paid + open slots still named no coast.
-		# Chart names the door's biome first (what R will load).
 		var coast := _chart_target_biome()
-		if coast == "":
-			coast = _named_discover_target()
-		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_CAPTAIN:
-			return {"key": cap, "hat": cap, "biome": coast}
-		if _mode_prompt("discover_biome") != "":
-			return {"key": _mode_key("discover_biome"), "hat": cap, "biome": coast}
-		return {"key": _verb_key_of("discover_biome"), "hat": cap, "biome": coast}
+		return _route_hint(coast if coast != "" else _named_discover_target())
 	if _is_teaching_ask(best):
 		return _teaching_target()
 	if _is_braid_ask(best):
@@ -1886,7 +1864,7 @@ static func _cross_to(want: String) -> String:
 		return ""
 	var slot := int(abm.get_slot_for_biome(want))
 	if slot < 0:
-		return ""
+		return str(_route_hint(want).get("text", ""))
 	var key := str(abm.get_slot_key(slot)).to_upper()
 	if key == "":
 		return ""
@@ -2409,8 +2387,8 @@ static func _named_atom_plant_line(biome: String, atom: String) -> String:
 		slot = _non_mill_plot_key(biome)
 	if slot == "":
 		slot = "G"
-	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ICON:
-		return "▸ [5] Icon then plant %s" % atom
+	if not _wearing_carrier("inject_icon"):
+		return _wear_prompt("inject_icon", "grow " + atom)
 	if _live_plot_key() != slot:
 		return "▸ [%s] then plant %s" % [slot, atom]
 	return "▸ [R] plant %s" % atom
@@ -2641,18 +2619,6 @@ static func _berry_walk_line(q: Dictionary = {}) -> String:
 		q = _banner_quest()
 	var want := _berry_ask_biome(q)
 	if want != "":
-		# the_rite: GildedRot was culled to Chart later coasts. Cross is
-		# empty off-spindle; mill Superpose on leftover 🔭 is the wrong
-		# country. Chart (cull first if TYUIOP is full). Never cull Woodlot.
-		if not _biome_unlocked(want):
-			if _slots_full():
-				return _cull_walk_line()
-			var wearing_chart := str(ToolConfig.get_current_frame())
-			if wearing_chart != ToolConfig.FRAME_CAPTAIN:
-				return "▸ [7] Captain, then [R] Chart %s" % want
-			if _mode_prompt("discover_biome") != "":
-				return "▸ %s, then [R] Chart %s" % [_mode_prompt("discover_biome"), want]
-			return "▸ [R] Chart %s" % want
 		var cross := _cross_to(want)
 		if cross != "":
 			return cross
@@ -2695,11 +2661,8 @@ static func _chart_have() -> float:
 
 
 static func _chart_short() -> bool:
-	# lantern_door: empty/unreadable wallet never named the supply walk.
-	# No farm yet is not a wallet. Mute economy reads 0, so short.
-	if _active_farm() == null:
-		return false
-	return _chart_have() < float(_chart_price())
+	# Navigation is independent of trade supplies.
+	return false
 
 
 ## Chart / Add Biome price — the campaign spec's chart_cost.
@@ -3161,40 +3124,36 @@ static func _chart_target_biome() -> String:
 	return str(farm.chart_target_biome()).strip_edges()
 
 
+static func _route_hint(target: String) -> Dictionary:
+	var step := preload("res://Core/Instrumentation/ChartRoutes.gd").next_step(_active_biome_name(), target)
+	if step.is_empty():
+		return {}
+	var key: String = step.get("key", "")
+	var action := "Cross to " + str(step.target)
+	if key == "":
+		var hat := _hat_key_for_frame("captain")
+		if ToolConfig.get_current_frame() != ToolConfig.FRAME_CAPTAIN:
+			key = hat
+			action = "Captain"
+		elif _mode_prompt("discover_biome") != "":
+			key = _mode_key("discover_biome")
+			action = "Tend"
+		elif _focused_col() != step.seat:
+			key = "GHJKL;"[step.seat]
+			action = "Select " + str(step.word)
+		else:
+			key = _verb_key_of("discover_biome")
+			action = "Chart " + str(step.word) + " into " + str(step.target)
+	return {"key": key, "biome": step.target, "text": "▸ [%s] %s" % [key, action]}
+
+
 static func _discover_walk_line() -> String:
-	# Captain R charts the open door's biome (deterministic, 5📜); with no
-	# open door it is the random Add Biome. Buy the 📜 first. Do not chart for them.
-	# lantern_door: slots full made ▸ still [R] with no named cull.
-	# lantern_door: unreadable wallet is chart-short — fail toward the walk.
-	if _chart_short():
-		return _chart_supply_line()
-	var q := _banner_quest()
-	# Unsigned leftover (The Bridge Holds) signs on Arc. Overlay ESC
-	# ping-ponged grind X/I/ESC and never Accepted.
-	if str(q.get("status", "")) == Quest.STATUS_STORY:
+	if str(_banner_quest().get("status", "")) == Quest.STATUS_STORY:
 		return _waiting_arc_line()
 	if _in_icon_submenu() or _menu_open():
 		return "▸ ESC closes"
-	if _slots_full():
-		return _cull_walk_line()
-	var chart := _chart_target_biome()
-	var coast := chart if chart != "" else _named_discover_target()
-	var wearing := str(ToolConfig.get_current_frame())
-	if chart != "":
-		if wearing != ToolConfig.FRAME_CAPTAIN:
-			return "▸ [7] Captain, then [R] Chart %s" % chart
-		if _mode_prompt("discover_biome") != "":
-			return "▸ %s, then [R] Chart %s" % [_mode_prompt("discover_biome"), chart]
-		return "▸ [R] Chart %s" % chart
-	if wearing != ToolConfig.FRAME_CAPTAIN:
-		if coast != "":
-			return "▸ [7] Captain, then [R] Chart for %s" % coast
-		return "▸ [7] Captain, then [R] Chart"
-	if _mode_prompt("discover_biome") != "":
-		return "▸ %s, then [R] Chart" % _mode_prompt("discover_biome")
-	if coast != "":
-		return "▸ [R] Chart — %s" % coast
-	return "▸ [R] Chart"
+	var target := _chart_target_biome()
+	return str(_route_hint(target if target != "" else _named_discover_target()).get("text", ""))
 
 
 static func _teaching_walk_line() -> String:

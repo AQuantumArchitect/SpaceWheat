@@ -162,7 +162,8 @@ func _recalculate_layout_percentages() -> void:
 
 func _on_viewport_resize():
 	# Called when viewport size changes
-	viewport_size = get_viewport().get_visible_rect().size  # Logical viewport (960×540 with canvas_items)
+	viewport_size = get_viewport().get_visible_rect().size  # Logical canvas, before stretch
+	tablet_ratio = tablet_scale(viewport_size, Vector2(get_window().size))
 	_calculate_scale_factor()
 	_calculate_layout_dimensions()
 	_emit_layout_change()
@@ -290,11 +291,26 @@ func get_scaled_font_size(base_size: int) -> int:
 	return int(base_size * font_scale)
 
 
-## Phone typography (#176). Touch mode or a phone-sized logical viewport reads HUD
-## type 2.2x larger; desktop at 1280x720+ is untouched (multiplier 1.0 = no-op).
+## canvas_items / expand keeps a 1280-wide canvas even on an 800px
+## landscape display. Convert physical minima back into canvas units.
+const TASK_TEXT_PX := 16.0
+var tablet_ratio := 0.0
+
+
+static func tablet_scale(canvas: Vector2, screen: Vector2) -> float:
+	if canvas.x <= 0 or screen.x < 740 or screen.x > 1100 or screen.x < screen.y:
+		return 0.0
+	return minf(1.0, screen.x / canvas.x)
+
+
+func tablet_font_floor() -> int:
+	return ceili(TASK_TEXT_PX / tablet_ratio) if tablet_ratio > 0.0 else 0
+
+
 const TOUCH_TEXT_SCALE = 2.2
 const SMALL_VIEWPORT_MAX_WIDTH = 800.0
 const _TEXT_SCALE_META = "sw_base_font"
+const _BASE_HIT = "sw_base_hit"
 const _TEXT_SCALE_SWEEP_SEC = 0.5
 const _FONT_SIZE_KEYS = {
 	"Label": ["font_size"], "Button": ["font_size"], "LineEdit": ["font_size"],
@@ -305,56 +321,67 @@ var _text_sweep_timer: Timer = null
 
 
 func get_text_scale() -> float:
-	# The single typography multiplier: 2.2 on touch / phone-sized viewports, else 1.0.
+	# Keep the phone multiplier off tablets. Large headings already meet
+	# the minimum, and multiplying them again forces the panel offscreen.
+	if tablet_ratio > 0.0:
+		return 1.0 / tablet_ratio
 	var small = viewport_size.x > 0.0 and viewport_size.x < SMALL_VIEWPORT_MAX_WIDTH
 	return TOUCH_TEXT_SCALE if (is_touch_device or small) else 1.0
 
 
 func scale_text_size(base_size: int) -> int:
-	# Apply the phone multiplier to an already-scaled font size.
-	return int(round(base_size * get_text_scale()))
+	if tablet_ratio > 0.0:
+		return maxi(base_size, tablet_font_floor())
+	return roundi(base_size * get_text_scale())
 
 
 func apply_text_scale(root: Node) -> void:
-	# Scale every font size under root by get_text_scale(). Idempotent: the base size is
-	# remembered per node, and a widget that re-sets its own size is re-based, not compounded.
-	var mult = get_text_scale()
-	_apply_text_scale_node(root, mult)
+	_apply_text_scale_node(root, true)
 
 
-func _apply_text_scale_node(node: Node, mult: float) -> void:
+func _apply_text_scale_node(node: Node, recurse: bool) -> void:
+	if not is_instance_valid(node) or node.is_queued_for_deletion():
+		return
 	if node is Control:
+		if node.has_method("apply_tablet_metrics"):
+			node.apply_tablet_metrics(tablet_font_floor(), get_touch_min_size())
+		elif node is BaseButton or ((node is Label or node is BoxContainer)
+				and node.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND):
+			_fit_touch_target(node)
 		for cls in _FONT_SIZE_KEYS:
 			if node.is_class(cls):
 				for key in _FONT_SIZE_KEYS[cls]:
-					_scale_font_key(node, key, mult)
+					_scale_font_key(node, key)
 				break
-	for child in node.get_children():
-		_apply_text_scale_node(child, mult)
+	if recurse:
+		for child in node.get_children():
+			_apply_text_scale_node(child, true)
 
 
-func _scale_font_key(c: Control, key: String, mult: float) -> void:
+# ClickWire uses Labels for tabs, dismiss buttons and the inner pagers.
+func _fit_touch_target(c: Control) -> void:
+	if tablet_ratio > 0.0:
+		if not c.has_meta(_BASE_HIT):
+			c.set_meta(_BASE_HIT, c.custom_minimum_size)
+		var original: Vector2 = c.get_meta(_BASE_HIT)
+		var hit := get_touch_min_size()
+		c.custom_minimum_size = Vector2(maxf(hit, original.x), maxf(hit, original.y))
+	elif c.has_meta(_BASE_HIT):
+		c.custom_minimum_size = c.get_meta(_BASE_HIT)
+		c.remove_meta(_BASE_HIT)
+
+
+func _scale_font_key(c: Control, key: String) -> void:
 	var meta: Dictionary = c.get_meta(_TEXT_SCALE_META, {})
-	var has_override = c.has_theme_font_size_override(key)
-	var cur = c.get_theme_font_size(key)
-	if meta.has(key) and has_override and cur == meta[key].y:
-		# Our own previous result: re-derive from the remembered base (handles mult changes).
-		var base_s: int = meta[key].x
-		var target = int(round(base_s * mult))
-		if target != cur:
-			c.add_theme_font_size_override(key, target)
-			meta[key] = Vector2i(base_s, target)
-			c.set_meta(_TEXT_SCALE_META, meta)
-		return
-	if mult == 1.0 and not meta.has(key):
-		return
-	var base = cur
-	var target2 = int(round(base * mult))
-	if mult == 1.0:
-		return
-	c.add_theme_font_size_override(key, target2)
-	meta[key] = Vector2i(base, target2)
-	c.set_meta(_TEXT_SCALE_META, meta)
+	var cur := c.get_theme_font_size(key)
+	var base := cur
+	if meta.has(key) and c.has_theme_font_size_override(key) and cur == meta[key].y:
+		base = meta[key].x
+	var target := scale_text_size(base)
+	if target != cur:
+		c.add_theme_font_size_override(key, target)
+		meta[key] = Vector2i(base, target)
+		c.set_meta(_TEXT_SCALE_META, meta)
 
 
 func _setup_text_scaling() -> void:
@@ -367,18 +394,22 @@ func _setup_text_scaling() -> void:
 	_text_sweep_timer.timeout.connect(_sweep_text_scale)
 	add_child(_text_sweep_timer)
 	_text_sweep_timer.start()
-	input_mode_changed.connect(func(_t): _sweep_text_scale())
-	layout_changed.connect(func(_l): _sweep_text_scale())
+	input_mode_changed.connect(func(_t): _sweep_text_scale(true))
+	layout_changed.connect(func(_l): _sweep_text_scale(true))
 
 
 func _on_node_added_for_text(node: Node) -> void:
-	if get_text_scale() != 1.0 and node is Control:
-		_apply_text_scale_node.call_deferred(node, get_text_scale())
+	# node_added fires once per descendant, including detached menu pages
+	# when they return. Never recursively scale a subtree for each child.
+	if node is Control and (tablet_ratio > 0.0 or get_text_scale() != 1.0
+			or node.has_meta(_TEXT_SCALE_META) or node.has_meta(_BASE_HIT)
+			or node.has_method("apply_tablet_metrics")):
+		_apply_text_scale_node.call_deferred(node, false)
 
 
-func _sweep_text_scale() -> void:
-	# Catches widgets that set their font sizes after being added (or re-set them later).
-	if get_text_scale() != 1.0 and get_tree():
+func _sweep_text_scale(force := false) -> void:
+	# A resize back to desktop also needs one pass to restore authored sizes.
+	if get_tree() and (force or tablet_ratio > 0.0 or get_text_scale() != 1.0):
 		apply_text_scale(get_tree().root)
 
 
@@ -495,7 +526,8 @@ func get_overlay_size() -> Vector2:
 
 
 func get_touch_min_size() -> float:
-	# Minimum short-side hit size for tappable chrome: 44 in touch mode, 0 otherwise.
+	if tablet_ratio > 0.0:
+		return ceilf(TOUCH_MIN_HIT_PX / tablet_ratio)
 	return TOUCH_MIN_HIT_PX if is_touch_device else 0.0
 
 
@@ -514,6 +546,10 @@ func _fit_to_viewport(size: Vector2) -> Vector2:
 
 
 func get_modal_size(mode: String = "medium") -> Vector2:
+	if tablet_ratio > 0.0:
+		# Leave the bottom verb dock exposed below a centered scrolling panel.
+		var width := viewport_size.x * (0.78 if mode == "small" else 0.96)
+		return _fit_to_viewport(Vector2(width, viewport_size.y - 2.0 * get_action_row_height()))
 	return _fit_to_viewport(_raw_modal_size(mode))
 
 
@@ -580,6 +616,9 @@ func get_action_row_height() -> float:
 		row_h = viewport_size.y * ACTION_ROW_MAX_PERCENT / 2
 
 	# Touch floor wins last: a finger-sized row beats the 40% budget.
+	if tablet_ratio > 0.0:
+		# Two lines plus bezel clearance in the action and hat bands.
+		row_h = maxf(row_h, tablet_font_floor() * 3.0 + 16.0)
 	return ensure_min_hit(row_h)
 
 
@@ -602,7 +641,8 @@ func get_time_bar_height() -> float:
 	# the resource strip and the first top chip band. Every top-row offset
 	# that starts from get_resource_bar_height() must also add this, or the
 	# time bar silently paints under band 0.
-	return h(TIME_BAR_HEIGHT_BASE)
+	var height := h(TIME_BAR_HEIGHT_BASE)
+	return maxf(height, get_touch_min_size() + 10.0) if tablet_ratio > 0.0 else height
 
 
 

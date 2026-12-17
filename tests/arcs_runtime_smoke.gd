@@ -14,23 +14,42 @@ func _run() -> void:
 	print("\n=== Arcs runtime smoke ===")
 	CampaignRuntime.reload()
 	var fb := CampaignRuntime.arc_of("first_breath")
-	_check(str(fb.get("arc", "")) == "first_breath" and int(fb.get("step", -1)) == 0,
-			"arc_of a seeded beat is its own one-step arc", str(fb))
+	_check(fb.get("arc") == "first_breath" and int(fb.get("step", -1)) == 0, "first breath has a local charge", str(fb))
 	_check(CampaignRuntime.arc_of("no_such_beat").is_empty(), "arc_of an unknown beat is empty")
 	var a := CampaignRuntime.arc("first_breath")
-	_check(int(a.get("peak", -1)) == 1 and a.get("steps", []).size() == 1, "arc() gives steps and peak", str(a))
-	_check(int(CampaignRuntime.arc("first_harvest").get("peak", -1)) == 0, "a milestone arc takes no slot")
+	_check(a["parent"] == "chapter_first_taste" and int(a["peak"]) == 1, "local arc has a chapter and peak")
+	_check(int(CampaignRuntime.arc("a0_fruits").get("peak", -1)) == 0, "milestones take no slots")
 	_check(CampaignRuntime.arc("nope").is_empty(), "arc() of an unknown id is empty")
-
-	# Real data: nothing fired -> nothing open; a fired, unresolved offer -> open, width 1.
 	_check(CampaignRuntime.arcs_open({}).is_empty(), "no state: no arc open")
 	var st := {"fired": {"first_breath": true}, "resolved": {}}
-	var open: Array = CampaignRuntime.arcs_open(st)
-	_check(open.size() == 1 and str(open[0]["arc"]) == "first_breath" and int(open[0]["width"]) == 1
-			and int(open[0]["step"]) == 0, "a fired unresolved offer is the one open arc", str(open))
-	st["resolved"] = {"first_breath": true}
-	_check(CampaignRuntime.arcs_open(st).is_empty(), "resolved: the arc is complete and drops out")
-	_check(CampaignRuntime.open_step("first_breath", st) == -1, "open_step is -1 for a complete arc")
+	var open := CampaignRuntime.arcs_open(st)
+	_check(open.size() == 1 and open[0]["arc"] == "chapter_first_taste" and open[0]["width"] == 2
+			and open[0]["step"] == 0 and open[0]["beats"] == ["first_breath"],
+			"chapter holds its peak while the first local is live", str(open))
+	st["resolved"]["first_breath"] = true
+	_check(CampaignRuntime.arcs_open(st).is_empty(), "unfired siblings stay hidden")
+	_check(CampaignRuntime.open_step("first_breath", st) == -1, "first local complete")
+	st["fired"]["spiral_breaks"] = true
+	open = CampaignRuntime.arcs_open(st)
+	_check(open.size() == 1 and open[0]["beats"] == ["spiral_breaks"], "spiral never waits for milk")
+	st["fired"]["milk_runs_out"] = true
+	st["resolved"]["milk_runs_out"] = true
+	st["fired"]["find_the_milk"] = true
+	open = CampaignRuntime.arcs_open(st)
+	_check(open.size() == 1 and open[0]["step"] == 1 and open[0]["locals"] == {"a1_glow": 0, "a1_milk": 1}
+			and open[0]["beats"] == ["spiral_breaks", "find_the_milk"], "parallel locals keep their own steps", str(open))
+	var paths := CampaignRuntime.arcs_open({"fired": {"village_path_watched": true, "village_path_commons": true}})
+	_check(paths.size() == 1 and paths[0]["width"] == 5
+			and paths[0]["beats"] == ["village_path_commons", "village_path_watched"],
+			"only eligible Village paths appear, in authored order", str(paths))
+	_check(CampaignRuntime.lesson_arc("reap_season") == {"arc": "a0_season", "step": 2},
+			"lesson position is local to its arc")
+	var lessons := {"fired": {"lesson:superposition": true}, "resolved": {
+			"lesson:core_loop": true, "lesson:contracts": true, "lesson:wayfinding": true}}
+	open = CampaignRuntime.arcs_open(lessons)
+	_check(open.size() == 1 and open[0]["arc"] == "chapter_tutorial" and open[0]["step"] == 1
+			and open[0]["lessons"] == ["superposition"] and open[0]["beats"].is_empty(),
+			"lesson-only steps advance without firing story flags", str(open))
 
 	# Synthetic: outer = [[inner], [c]]; inner = [[a, b], [d]]. Peak 2, nested.
 	CampaignRuntime._data = {

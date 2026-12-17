@@ -54,11 +54,13 @@ A **beat** is one story step:
   is read when the player claims (compiled to `arc_quest.done_beat`; the Story
   tab logs it as `<id>:done` and a 📜 toast carries its first sentence). Write
   the payoff there.
-- `chart: <Biome>` marks a **door**. While it is open, the Captain can chart that
-  biome deliberately (not a random pull) for `chart_cost` (5📜, the Carrion
-  Throne's paperwork; the random Add Biome charges the same). A chart beat's
-  hint that names a price ("Need 5📜") must match `chart_cost`; the
-  validator checks it.
+- `chart: <Biome>` names a destination for the Guide. Entry is free at any time.
+  `Core/Biomes/data/chart_routes.json` gives the ordered seats. For example,
+  Labor in Village leads to Woodlot. Its first word leads to Shrine of Ashes.
+  The Guide recomputes the next step from the place on screen.
+- Chapters contain local arcs. The 44 Demos beats and six opening lessons
+  are charges inside those arcs. Keep the beat IDs and prerequisite edges
+  stable when reauthoring a route so prior progress continues to count.
 
 An objective may carry `"lead": true`. While it is open the Guide walks it
 before the beat's other objectives (`Guide._across`); `spiral_breaks` uses it to

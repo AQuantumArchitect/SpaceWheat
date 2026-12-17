@@ -12,8 +12,9 @@ from hat_keys import Hats  # noqa: E402
 
 
 @pytest.fixture
-def village_market(rig_boot):
-    rig, _ = rig_boot(scenario_id="demos_normal", allow_resource_injection=True)
+def village_market(rig_boot, tmp_path):
+    rig, _ = rig_boot(scenario_id="demos_normal", allow_resource_injection=True,
+                      listener_log_path=tmp_path / "village.log")
     turn = 0
 
     def step(action, **kwargs):
@@ -66,21 +67,15 @@ def test_planting_refreshes_village_offers(village_market, board_open):
 
 def test_berry_incorporation_preserves_village_ask_vocabulary(village_market):
     step, press, market = village_market
-    plots = "GHJ"
+    # Capital (Village J) winds from the starting state. A Hadamard
+    # here puts the qubit near its rotation axis and stalls ripening.
     hats = Hats(step)
-    hats.wear("druid", settle=3)
-    for key in plots:
-        press(key)
-        hats.verb("druid", "hadamard", settle=3, wear=False)
     hats.wear("icon", settle=3)
-    for key in plots:
-        press(key)
-        hats.verb("icon", "toggle_berry_track", settle=3, wear=False)
-
+    press("J")
+    hats.verb("icon", "toggle_berry_track", settle=3, wear=False)
     step("time_skip", phrames=1200)
     berry = step("berry_state", biome="Village")
-    ripe = [q["qubit"] for q in berry["qubits"] if q["ripe"]]
-    assert ripe, berry
+    assert berry["qubits"][2]["tracked"] and berry["qubits"][2]["ripe"], berry
     known_count = len(step("known_icons")["icons"])
     before_layout = step("nb_probe")["num_qubits"]
     before_balance = step("balance_snapshot")["balance"]
@@ -90,8 +85,8 @@ def test_berry_incorporation_preserves_village_ask_vocabulary(village_market):
     assert before
 
     press("ESCAPE")
-    press(plots[ripe[0]])
-    hats.verb("icon", "inject_icon", settle=3, wear=False)
+    press("J")
+    hats.verb("icon", "incorporate_icon", settle=3, wear=False)
     assert step("berry_state", biome="Village")["consumed_count"] == berry["consumed_count"] + 1
     assert len(step("known_icons")["icons"]) == known_count + 1
     assert step("nb_probe")["num_qubits"] == before_layout

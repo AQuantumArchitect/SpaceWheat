@@ -171,7 +171,7 @@ func _init() -> void:
 	panel_size_mode = PanelSizeMode.MEDIUM
 	panel_border_color = Color(0.5, 0.5, 0.3, 0.8)
 	navigation_mode = NavigationMode.NONE
-	use_scroll_container = false
+	use_scroll_container = true
 	content_spacing = 8
 	surface_id = "Z"
 	frame_ids = [FRAME_RUN, FRAME_SAVE_LOAD, FRAME_NEW_GAME, FRAME_BALANCE, FRAME_DEV]
@@ -183,6 +183,7 @@ func _init() -> void:
 
 func _build_content(container: Control) -> void:
 	_status_line = Label.new()
+	_status_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_line.add_theme_font_size_override("font_size", 12)
 	_status_line.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
@@ -262,7 +263,8 @@ func _build_verb_chips(container: Control) -> void:
 		cell.name = "MenuVerb_%s" % key
 		cell.alignment = BoxContainer.ALIGNMENT_CENTER
 		cell.add_theme_constant_override("separation", 2)
-		cell.custom_minimum_size = Vector2(90, 0)
+		cell.custom_minimum_size = Vector2(90, 44)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		# Mouse parity: verb chips are tappable — SAME handlers as the keys
 		# (a stranger at the title has only a mouse; "[F] play" must be a
 		# button, not a caption).
@@ -299,6 +301,7 @@ func _on_verb_chip_gui_input(event: InputEvent, key: String) -> void:
 
 func _build_close_hint(container: Control) -> void:
 	_close_hint = Label.new()
+	_close_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_close_hint.text = "ESC close   ·   T Y U I tabs   ·   G H J K L ; items"
 	_close_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_close_hint.add_theme_font_size_override("font_size", 11)

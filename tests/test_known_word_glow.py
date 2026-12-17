@@ -50,14 +50,17 @@ def phases(tmp_path_factory):
 
 def test_an_empty_ledger_still_knows_the_demos_own_words(phases):
     # The vocabulary is the home biome's axes + the ledger: with nothing
-    # incorporated the Demos glows fully; no other biome's word is known.
+    # incorporated, an exact home pair still glows wherever it recurs.
     b = phases["before"]
     assert b["ledger"] == 0, b
-    assert b["lit"]["TheDemos"], b
-    assert all(t == "icon" for t in b["tiers"]["TheDemos"]), b
-    for biome, regs in b["lit"].items():
-        if biome != "TheDemos":
-            assert regs == [], (biome, b)
+    axes = phases["ledger"]["axes"]  # marking the ledger leaves the axes unchanged
+    home = {frozenset(pair) for pair in axes["TheDemos"]}
+    assert len(home) == 5 and axes["TheDemos"][2] == ["🦅", "🐇"]
+    assert b["lit"]["StarterForest"] == [1] and b["lit"]["Village"] == [2], b
+    for biome, words in axes.items():
+        expected = [q for q, pair in enumerate(words) if frozenset(pair) in home]
+        assert b["lit"][biome] == expected, (biome, b)
+        assert [q for q, tier in enumerate(b["tiers"][biome]) if tier == "icon"] == expected
 
 
 def test_the_glow_is_derived_from_the_vocabulary_in_every_loaded_biome(phases):

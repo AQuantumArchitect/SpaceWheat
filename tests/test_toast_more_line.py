@@ -79,6 +79,8 @@ def test_banner_and_spotlight_read_the_hat_and_mode_from_the_table():
     carrier = _func(PROG, "_wearing_carrier")
     assert "get_frame_mode_name" in carrier and "verb_slot" in carrier
     target = _func(PROG, "objective_target")
-    assert '_mode_prompt("remove_biome")' in target and '_mode_prompt("discover_biome")' in target
-    assert '_verb_key_of("remove_biome")' in target and '_verb_key_of("discover_biome")' in target
+    route = _func(PROG, "_route_hint")
+    assert "_route_hint" in target
+    assert '_mode_prompt("inject_icon")' in target and '_mode_prompt("discover_biome")' in route
+    assert '_verb_key_of("remove_icon")' in target and '_verb_key_of("discover_biome")' in route
     assert '"key": "Q", "hat": cap' not in target and '"key": "R", "hat": cap' not in target

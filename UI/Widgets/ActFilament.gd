@@ -59,6 +59,8 @@ func setup(_quest_manager: Node, _farm: Node, overlay_manager: Node) -> void:
 	# portal rail). Derive the other vertical offset from whichever one is
 	# fixed, so the banner claims BANNER_HEIGHT of room in either corner.
 	if anchor_top >= 1.0:
+		# A wrapped objective grows away from the action dock.
+		grow_vertical = Control.GROW_DIRECTION_BEGIN
 		offset_top = offset_bottom - BANNER_HEIGHT
 	else:
 		offset_bottom = offset_top + BANNER_HEIGHT
@@ -85,6 +87,7 @@ func setup(_quest_manager: Node, _farm: Node, overlay_manager: Node) -> void:
 		_more_label = Label.new()
 		_more_label.name = "MoreLabel"
 		_more_label.text = UIProgression.objective_more_hint()
+		_more_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_more_label.add_theme_font_size_override("font_size", 11)
 		_more_label.add_theme_color_override("font_color", HINT_COLOR)
 		_more_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -255,9 +258,9 @@ func _gui_input(event: InputEvent) -> void:
 	accept_event()
 	if is_inside_tree():
 		get_viewport().set_input_as_handled()
-	# Mouse parity with E: the small line opens (or closes) the detail.
-	if _more_label != null and has_more() and event is InputEventMouseButton \
-			and (_expanded or _more_label.get_global_rect().has_point(event.global_position)):
+	# Both pointer events arrive in the banner's local coordinates.
+	if _more_label != null and has_more() and (_expanded or
+			_more_label.get_rect().has_point(event.position - _box.position)):
 		_toggle_more_via_shell()
 		return
 	if not _ladder.has_home:

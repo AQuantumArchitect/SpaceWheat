@@ -41,7 +41,7 @@ def _declared_version(path: Path) -> int:
 
 
 def test_the_struck_fixture_holds_a_dark_probe_with_a_bank():
-    assert _declared_version(STRUCK) == _current_save_version()
+    assert _declared_version(STRUCK) == 11 < _current_save_version()
     p = _first_plot(STRUCK)
     assert '"is_planted": true' in p and '"lit": false' in p
     assert '"strikes": [{' in p
@@ -49,7 +49,7 @@ def test_the_struck_fixture_holds_a_dark_probe_with_a_bank():
 
 
 def test_the_legacy_fixture_holds_a_measured_snapshot_and_no_bank():
-    assert _declared_version(LEGACY) == _current_save_version()
+    assert _declared_version(LEGACY) == 11 < _current_save_version()
     p = _first_plot(LEGACY)
     assert '"is_planted": true' in p and '"has_been_measured": true' in p
     assert '"measured_outcome"' in p and '"measured_probability"' in p

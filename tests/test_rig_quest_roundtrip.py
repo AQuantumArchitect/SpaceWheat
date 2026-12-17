@@ -53,7 +53,7 @@ def test_learned_icon_survives_path_save_load_roundtrip(rig_boot) -> None:
             press(pk, 3); hats.verb("icon", "toggle_berry_track", settle=3, wear=False)
     step("time_skip", phrames=900)
     for pk in plots:
-        press(pk, 3); hats.verb("icon", "inject_icon", settle=4, wear=False)
+        press(pk, 3); hats.verb("icon", "incorporate_icon", settle=4, wear=False)
 
     icons = known()
     assert len(icons) > sig_before, f"incorporation did not grow signature: {icons}"

@@ -26,6 +26,7 @@ extends RefCounted
 
 const FRAME_SPARK := "spark"
 const FRAME_ICON := "icon"
+const FRAME_DEMOS := "demos"
 const FRAME_MERCHANT := "merchant"   # faction contracts
 const FRAME_CAPTAIN := "captain"
 const FRAME_ACE := "ace"             # probe / measure / harvest
@@ -34,12 +35,13 @@ const FRAME_DRUID := "druid"
 const FRAME_NULL := ""               # no hat selected
 
 const FRAME_IDS: Array = [
-	FRAME_SPARK, FRAME_ICON, FRAME_MERCHANT, FRAME_CAPTAIN,
-	FRAME_ACE, FRAME_OPERATOR, FRAME_DRUID,
+	FRAME_ICON, FRAME_SPARK, FRAME_MERCHANT, FRAME_ACE,
+	FRAME_OPERATOR, FRAME_DRUID, FRAME_DEMOS, FRAME_CAPTAIN,
 ]
 
 ## Top-row hat keys → archetype frame.
 const HAT_KEY_TO_FRAME: Dictionary = {
+	"`": FRAME_DEMOS,
 	"4": FRAME_SPARK,
 	"5": FRAME_ICON,
 	"6": FRAME_MERCHANT,
@@ -64,6 +66,7 @@ static var current_frame: String = DEFAULT_FRAME
 ## Sub-mode index within each frame (selected by 1/2/3 in the new grammar).
 ## Every frame starts on mode 0 except the Druid, which starts on Z (index 2).
 const DEFAULT_FRAME_MODES := {
+	FRAME_DEMOS: 0,
 	FRAME_SPARK: 0,
 	FRAME_ICON: 0,
 	FRAME_MERCHANT: 0,
@@ -104,6 +107,12 @@ static func get_hold_verb() -> String:
 # =============================================================================
 
 const ARCHETYPE_FRAMES: Dictionary = {
+	FRAME_DEMOS: {
+		"name": "The Demos", "emoji": "👥", "icon": "", "time_scale": "meta",
+		"description": "Read the story the people tell. Step through its pages with comma and period.",
+		"modes": ["story"], "mode_labels": ["Story"], "mode_emojis": ["📖"],
+		"actions": {"story": {}}
+	},
 	# =========================================================================
 	# SPARK (S, Q, P) — casting moment. Spend the pole emoji (surprisal-priced)
 	# to instantly shove the qubit toward that pole: a strong ONE-SHOT Lindblad
@@ -168,16 +177,10 @@ const ARCHETYPE_FRAMES: Dictionary = {
 		"mode_emojis": ["📖", "🪞"],
 		"actions": {
 			"inject": {
-				"Q": {"action": "remove_icon", "shift_action": "remove_icon", "label": "Trim Icon", "emoji": "−",
-					  "icon": "res://Assets/UI/Biome/BiomeClear.svg",
-					  "hint": "Remove an icon from the active biome", "destructive": true},
 				"E": {"action": "inspect_qubit", "shift_action": "inspect_qubit", "label": "Loops", "emoji": "🔍", "icon": "",
 					  "hint": "Read this biome's loop card: frozen walks, Wilson cycles, β₁. Same ledger as Operator 🧭 E."},
-				"R": {"action": "inject_icon", "shift_action": "inject_icon", "label": "Add Icon", "emoji": "+",
-					  "icon": "res://Assets/UI/Biome/BiomeAssign.svg",
-					  "hint": "Empty plot: inject icon. Tracked + ripe: incorporate icon into your signature.",
-					  "submenu": "icon_injection",
-					  "chip_resolver": "icon.r_state"},
+				"R": {"action": "incorporate_icon", "label": "Incorporate", "emoji": "🍓",
+					  "icon": "", "hint": "Learn a ripe tracked word. If home is full it stays in your vocabulary."},
 				"F": {"action": "toggle_berry_track", "shift_action": "toggle_berry_track", "label": "Track", "emoji": "⌖", "icon": "",
 					  "hint": "Toggle Berry-phase tracking on the focused icon. Press again to stop. Also fires Play.",
 					  "chip_resolver": "icon.f_track"}
@@ -281,7 +284,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 		"emoji": "*",
 		"icon": "res://Assets/UI/Icon/Icon.svg",
 		"time_scale": "meta",
-		"description": "The one who tends the field: F attends a plot (🍞), Q gathers its bank (🧺) and lets the plot go, Ctrl+Shift+Q reaps the whole season. E reads the compass, R charts a biome. Mode 2 shapes the world: Q culls a biome.",
+		"description": "The one who tends the field: F attends a plot (🍞), Q gathers its bank (🧺) and lets the plot go, Ctrl+Shift+Q reaps the whole season. R follows the selected word into its world. E returns one layer. Mode 2 grows and culls words.",
 		"modes": ["tending", "shaping"],
 		"mode_labels": ["Tend", "Shape"],
 		"mode_emojis": ["🧺", "🌍"],
@@ -292,15 +295,12 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "hint": "Gather — pull every strike banked on the plot into inventory. Gather never disturbs the state: no measurement, and an empty bank charges nothing. Gather always lets the probe go, so the plot returns to fog; the gathering costs 🧺, flat. Reward = surprisal −kT·log p (rare collapse pays more; certain ones pay the floor). Shift+Q gathers every attended plot here (or the checked ones); Ctrl+Shift+Q reaps the whole season (biome-wide harvest, 🍼).",
 					  "shift_action": "pop", "shift_label": "Mass Gather",
 					  "ctrl_shift_action": "reap", "ctrl_shift_label": "Reap Season"},
-				"E": {"action": "forecast_biome_discovery", "label": "Compass", "emoji": "🧭",
-					  "icon": "res://Assets/UI/Science/Explore.svg",
-					  "hint": "Read the discovery compass — see which unexplored biomes your affinity is pulling toward"},
-				# R reads "Chart <Biome>" while a story door is open
-				# (CaptainChipResolvers via Farm.chart_target); else Add Biome.
+				"E": {"action": "forecast_biome_discovery", "label": "Up", "emoji": "↑",
+					  "icon": "", "hint": "Return one layer. T returns all the way home."},
 				"R": {"action": "discover_biome", "label": "Chart", "emoji": "🗺️",
 					  "icon": "res://Assets/UI/Science/Explore.svg",
 					  "chip_resolver": "captain.r_chart",
-					  "hint": "Chart — discover and load a new biome into the spindle (charts the open story door's biome when one is waiting)"},
+					  "hint": "Follow this word into its world for free. Dark icons open too."},
 				"F": {"action": "attend", "label": "Attend", "emoji": "🧭",
 					  "icon": "",
 					  "chip_resolver": "captain.f_attend",
@@ -308,10 +308,14 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "hint": "Attend — light this plot for 🍞 and bind its register so it can be struck. Shift+F attends every unattended plot here (or the checked ones). Once a plot is attended F has nothing more to do there."}
 			},
 			"shaping": {
-				"Q": {"action": "remove_biome", "label": "Cull", "emoji": "💀",
-					  "icon": "res://Assets/UI/Biome/BiomeClear.svg",
-					  "hint": "Cull — liquidate the active biome from its live quantum state and return it to the unexplored pool",
-					  "destructive": true}
+				"Q": {"action": "remove_icon", "label": "Cull", "emoji": "−", "icon": "",
+					  "hint": "Trim an unreserved word.", "destructive": true},
+				"E": {"action": "forecast_biome_discovery", "label": "Up", "emoji": "↑",
+					  "icon": "", "hint": "Return to the parent world."},
+				"R": {"action": "inject_icon", "label": "Grow", "emoji": "+", "icon": "",
+					  "submenu": "icon_injection", "hint": "Plant a known word. Chart it in Tend mode."},
+				"F": {"action": "attend", "label": "Attend", "emoji": "🧭", "icon": "",
+					  "chip_resolver": "captain.f_attend", "hint": "Attend the selected plot."}
 			}
 		}
 	},
@@ -323,7 +327,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 	# fast-forward), then STRIKE (R) to collapse a register into a classical
 	# outcome. Attend (F) and Gather (Q) are the Captain's. Selection is a free,
 	# transient cursor move — the strike binds the terminal it needs (view renders
-	# from the QC). Q is empty until stage 3 puts the time bar's backward play there.
+	# from the QC). Q plays backward through recorded readings.
 	# R is a resolve() seam: today it collapses + rewards, later it dispatches into
 	# the biome's mini-game (collapsed state = context, score = reward).
 	# =========================================================================
@@ -332,25 +336,25 @@ const ARCHETYPE_FRAMES: Dictionary = {
 		"emoji": "O",
 		"icon": "res://Assets/UI/Science/Measure.svg",
 		"time_scale": "discrete",
-		"description": "Player vantage over time — E pauses, R strikes (👥, collapse; the plot stays attended), F fast-forwards (🍞). The Captain attends (F) and gathers (Q). Nothing attended = dormant.",
+		"description": "Q plays back, E holds, F plays forward. Repeat Q or F to speed up. In the present, F resumes play. Tap F again to skip for 1🍞. R strikes an attended plot in the present.",
 		"modes": ["probe"],
 		"mode_labels": ["?"],
 		"mode_emojis": ["?"],
 		"plane": "probe",
 		"actions": {
 			"probe": {
+				"Q": {"action": "regress", "label": "Back", "emoji": "⏪", "icon": "",
+					  "hint": "Travel back along the vines. Press again to speed up."},
 				"E": {"action": "pause", "label": "Pause", "emoji": "⏸",
 					  "icon": "",
-					  "hint": "Pause — freeze time to read the odds. Press again to play on. The gold banner's [E] more about this opens here too."},
+					  "hint": "Pause — freeze time to read the odds. F plays forward."},
 				"R": {"action": "measure", "label": "Strike", "emoji": "!",
 					  "icon": "res://Assets/UI/Science/Measure.svg",
 					  "hint": "Strike — collapse the selected register to one classical outcome, bank what it pays on the plot; the plot stays attended (a social encounter costs 👥). Strike again to bank another; the Captain's Q gathers the bank. Needs an attended plot — the Captain's F attends first. When nothing is attended the world sleeps: no music, no evolution. Shift+R strikes every attended plot here (or the checked ones).",
 					  "shift_action": "measure", "shift_label": "Mass Strike"},
-				"F": {"action": "fast_forward", "label": "Fast-Fwd", "emoji": "⏩",
+				"F": {"action": "fast_forward", "label": "Forward", "emoji": "⏩",
 					  "icon": "",
-					  "resumes_play": true,
-					  "chip_resolver": "toast.f_follow",
-					  "hint": "Fast-forward — let the Hamiltonian spin the odds (advance time). Also resumes play."}
+					  "hint": "Play forward to now. Press again at the live edge to skip for 1🍞."}
 			}
 		}
 	},
@@ -603,6 +607,10 @@ static func reset_frame_modes() -> void:
 # =============================================================================
 # ACTION ACCESS
 # =============================================================================
+
+static func is_transport(action: String) -> bool:
+	return action in ["regress", "pause", "fast_forward"]
+
 
 static func get_action(frame: String, key: String) -> Dictionary:
 	# Get action definition for a frame and key (Q/E/R/F).

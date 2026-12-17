@@ -1,10 +1,4 @@
-"""The arcs layer (docs/design/ARC_CHARGE_STRUCTURE.md, build step 2).
-
-Every offered beat is its own one-step, one-charge arc and nothing a player
-sees moves: the compiled story flags, tutorial and runtime file differ from a
-spec WITHOUT arcs only by the added arc data. The folding, the validator rules
-and the runtime accessor are exercised on synthetic arcs.
-"""
+"""Demos chapter and local arcs, eligibility, and synthetic scheduling cases."""
 import copy
 import json
 import shutil
@@ -65,29 +59,90 @@ def test_arcs_add_data_but_move_nothing_in_the_compiled_files():
 
 def test_the_real_campaign_folds_to_itself():
     sp = S.load()
-    assert S.fold_arc_order(sp) == sp, "one-charge arcs must add no requires"
+    assert S.fold_arc_order(sp) == sp, "grouping must not change eligibility"
 
 
-def test_every_beat_is_its_own_one_step_one_charge_arc():
+def test_demos_chapters_contain_local_arcs_for_every_beat_and_lesson():
     sp = S.load()
-    beats = [b["id"] for _c, _a, _ch, b in S.iter_beats(sp)]
-    arcs = [a for _c, a in S.iter_arcs(sp)]
-    assert sorted(a["id"] for a in arcs) == sorted(beats) and len(beats) == 71
-    for a in arcs:
-        assert a["steps"] == [[{"beat": a["id"]}]]
-    idx = S.beats_by_id(sp)
-    for a in arcs:
-        assert S.arc_peak(sp, a) == (1 if idx[a["id"]][3].get("offer") else 0)
-    assert S.arc_of(sp, "first_breath") == {"arc": "first_breath", "step": 0}
+    rt = build.compile_runtime(sp)
+    by = {a["id"]: a for a in rt["arcs"] if a["campaign"] == "demos"}
+    beats = S.beats_by_id(sp)
+    members, lessons = [], []
+    for arc in by.values():
+        if not arc["parent"]:
+            assert arc["depth"] == 2
+            assert all("arc" in ch for step in arc["steps"] for ch in step)
+            continue
+        assert by[arc["parent"]]["chapter"] == arc["chapter"]
+        for i, step in enumerate(arc["steps"]):
+            for charge in step:
+                if "lesson" in charge:
+                    assert arc["chapter"] == "tutorial"
+                    lessons.append(charge["lesson"])
+                else:
+                    bid = charge["beat"]
+                    assert beats[bid][2]["id"] == arc["chapter"]
+                    assert rt["beat_arcs"][bid] == {"arc": arc["id"], "step": i}
+                    members.append(bid)
+    assert lessons == [s["tutorial_teaches"] for s in S.tutorial_steps(sp)]
+    assert len(members) == len(set(members)) == 44
+    assert set(members) == {bid for bid, (c, *_) in beats.items() if c["id"] == "demos"}
+    assert len(rt["beat_arcs"]) == len(beats) == 71
+    assert by["chapter_village_paths"]["peak"] == 5
+    assert len(by["chapter_village_paths"]["steps"]) == 1
+    assert by["chapter_first_fruits"]["peak"] == 0
 
 
-def test_runtime_file_carries_arcs_peak_and_beat_index():
-    rt = json.loads((DATA / "campaign_runtime.json").read_text(encoding="utf-8"))
-    by = {a["id"]: a for a in rt["arcs"]}
-    assert by["first_breath"]["peak"] == 1 and by["first_breath"]["beats"] == ["first_breath"]
-    assert by["first_harvest"]["peak"] == 0
-    assert rt["beat_arcs"]["milk_at_home"] == {"arc": "milk_at_home", "step": 0}
-    assert len(rt["beat_arcs"]) == 71
+def test_visits_do_not_substitute_for_work_or_serialize_alternatives():
+    sp = S.load()
+    flags = {f["id"]: f for f in build.compile_all(sp)[build.OUT_FLAGS]}
+
+    def requires(bid):
+        return [p["id"] for p in flags[bid]["predicates"] if p["type"] == "story_flag_set"]
+
+    assert requires("woodlot_door") == requires("spring_door") == ["new_voices"]
+    assert requires("spiral_breaks") == requires("new_voices") == ["first_breath"]
+    assert requires("find_the_milk") == ["milk_runs_out", "first_breath"]
+    assert requires("ledger_opens") == ["village_identity"]
+    assert requires("edge_of_the_enclave") == requires("empire_imposes") == ["ledger_opens"]
+    assert requires("island_free") == ["empire_imposes", "edge_of_the_enclave"]
+    assert flags["woodlot_wakes"]["scope"] == {
+        "graph": "Woodlot", "action_graph": "Village", "hats": ["captain"]}
+    assert flags["woodlot_wakes"]["arc_quest"]["state_predicates"] == [
+        {"type": "atom_in_biome", "biome": "Village", "atom": "🪵"}]
+    assert flags["find_the_milk"]["scope"]["graph"] == "Reality Midwives"
+    assert flags["find_the_milk"]["arc_quest"]["state_predicates"] == [
+        {"type": "icon_incorporated", "north": "🍼", "south": "✨"}]
+    assert flags["milk_at_home"]["win"]
+    assert {p["type"] for p in flags["ledger_opens"]["arc_quest"]["state_predicates"]} == {
+        "biome_evolving", "berry_consumed_count_gte"}
+
+
+def test_free_chart_and_up_and_authored_routes():
+    sp = S.load()
+    rt = build.compile_runtime(sp)
+    assert rt["chart_cost"] == {}
+    assert not {"discover_biome", "forecast_biome_discovery", "remove_biome"} & rt["verb_unlocks"].keys()
+    assert rt["verb_unlocks"]["reap"] == {"step": 5}
+    fs, bs, _ = validate.load_world()
+    assert validate.boot_pairs(bs, fs, "TheDemos") == [
+        ("👥", "🌾"), ("💰", "⚙"), ("🦅", "🐇"), ("🐺", "🐑"), ("🦅", "🩸")]
+    assert rt["routes"] == {
+        "TheDemos": [], "Village": [1], "StarterForest": [2], "PastoralCommons": [3],
+        "BloodLedger": [4], "Woodlot": [1, 0], "FreshwaterSpring": [1, 1],
+        "Apiary": [3, 0], "Reality Midwives": [3, 2], "Lanternfall": [4, 1],
+        "GildedRot": [4, 2], "ZenoLatch": [4, 1, 0], "NullingChamber": [4, 1, 1],
+        "ShrineOfAshes": [1, 0, 0]}
+    sp["campaigns"][0]["routes"]["Reality Midwives"] = [3, 0]
+    assert any("resolves to 'Apiary'" in e for e in _errors(sp))
+
+
+def _singletons():
+    """Isolate the synthetic merges below from the authored chapter tree."""
+    sp = S.load()
+    _set_arcs(sp, [{"id": b["id"], "act": a["act"], "steps": [[_beat(b["id"])]]}
+                   for c, a, _, b in S.iter_beats(sp) if c["id"] == "demos"])
+    return sp
 
 
 # ------------------------------------------------------------ the validator
@@ -106,10 +161,10 @@ def _act2_beats(sp):
 
 
 def test_rule_beat_in_no_arc_or_two_arcs():
-    sp = S.load()
+    sp = _singletons()
     _arcs(sp).pop(10)
     assert any("is in 0 arcs" in e for e in _errors(sp))
-    sp = S.load()
+    sp = _singletons()
     dup = copy.deepcopy(_arcs(sp)[10])
     dup["id"] = "dup"
     _arcs(sp).append(dup)
@@ -117,21 +172,21 @@ def test_rule_beat_in_no_arc_or_two_arcs():
 
 
 def test_rule_milestone_in_at_most_one_arc():
-    sp = S.load()
+    sp = _singletons()
     dup = {"id": "dup", "title": "d", "act": 0, "steps": [[_beat("first_harvest")]]}
     _arcs(sp).append(dup)
     assert any("milestone is in 2 arcs" in e for e in _errors(sp))
 
 
 def test_rule_step_width_one_to_six():
-    sp = S.load()
+    sp = _singletons()
     ids = _act2_beats(sp)[:7]
     arcs = [a for a in _arcs(sp) if a["id"] not in ids]
     arcs.append({"id": "wide", "title": "w", "act": 2, "steps": [[_beat(i) for i in ids]]})
     _set_arcs(sp, arcs)
     errs = _errors(sp)
     assert any("step 1 holds 7 charges" in e for e in errs), errs
-    sp = S.load()
+    sp = _singletons()
     _arcs(sp)[3]["steps"] = [[]]
     assert any("holds 0 charges" in e for e in _errors(sp))
 
@@ -143,7 +198,7 @@ def _merge(sp, ids, new_id, act, steps):
 
 
 def test_rule_peak_at_most_six_through_nesting():
-    sp = S.load()
+    sp = _singletons()
     ids = _act2_beats(sp)[:8]
     arcs = [a for a in _arcs(sp) if a["id"] not in ids]
     arcs.append({"id": "left", "title": "l", "act": 2, "steps": [[_beat(i) for i in ids[:4]]]})
@@ -155,7 +210,7 @@ def test_rule_peak_at_most_six_through_nesting():
 
 
 def test_rule_depth_at_most_three():
-    sp = S.load()
+    sp = _singletons()
     ids = _act2_beats(sp)[:4]
     arcs = [a for a in _arcs(sp) if a["id"] not in ids]
     arcs += [{"id": "d1", "title": "1", "act": 2, "steps": [[_beat(ids[0])]]},
@@ -173,17 +228,17 @@ def test_rule_depth_at_most_three():
 
 
 def test_rule_arc_cycle_and_unknown_nested_arc():
-    sp = S.load()
+    sp = _singletons()
     _arcs(sp).append({"id": "ca", "title": "a", "act": 2, "steps": [[{"arc": "cb"}]]})
     _arcs(sp).append({"id": "cb", "title": "b", "act": 2, "steps": [[{"arc": "ca"}]]})
     assert any("arc cycle" in e for e in _errors(sp))
-    sp = S.load()
+    sp = _singletons()
     _arcs(sp).append({"id": "lost", "title": "x", "act": 2, "steps": [[{"arc": "nowhere"}]]})
     assert any("does not exist" in e for e in _errors(sp))
 
 
 def test_rule_a_nested_arc_has_one_parent():
-    sp = S.load()
+    sp = _singletons()
     ids = _act2_beats(sp)[:3]
     arcs = [a for a in _arcs(sp) if a["id"] not in ids]
     arcs += [{"id": ids[0], "title": "k", "act": 2, "steps": [[_beat(ids[0])]]},
@@ -195,28 +250,28 @@ def test_rule_a_nested_arc_has_one_parent():
 
 
 def test_rule_one_campaign_and_act_per_arc():
-    sp = S.load()
+    sp = _singletons()
     a = next(a for a in _arcs(sp) if a["id"] == "first_breath")
     a["act"] = 3
     assert any("is in act 1, the arc is act 3" in e for e in _errors(sp))
-    sp = S.load()
+    sp = _singletons()
     _arcs(sp, "loom").append({"id": "stray", "title": "s", "act": 1, "steps": [[_beat("first_harvest")]]})
     assert any("belongs to campaign demos" in e for e in _errors(sp))
 
 
 def test_rule_arc_order_never_contradicts_requires():
     # first_breath requires village_stirs: putting it in an earlier step is a contradiction
-    sp = S.load()
+    sp = _singletons()
     _merge(sp, ["village_stirs", "first_breath"], "back", 1,
            [[_beat("first_breath")], [_beat("village_stirs")]])
     errs = _errors(sp)
     assert any("first_breath" in e and "requires village_stirs" in e for e in errs), errs
     # parallel in one step but one requires the other
-    sp = S.load()
+    sp = _singletons()
     _merge(sp, ["village_stirs", "first_breath"], "flat", 1, [[_beat("village_stirs"), _beat("first_breath")]])
     assert any("requires village_stirs from step 1" in e for e in _errors(sp))
     # stricter than requires is fine: the straight order village_stirs then first_breath
-    sp = S.load()
+    sp = _singletons()
     _merge(sp, ["village_stirs", "first_breath"], "ok", 1, [[_beat("village_stirs")], [_beat("first_breath")]])
     assert not _errors(sp)
 
@@ -224,39 +279,28 @@ def test_rule_arc_order_never_contradicts_requires():
 def test_a_folded_cycle_is_an_error():
     # two beats in two arcs cannot loop through arcs alone; a cross-arc cycle needs
     # an arc order against requires, which the contradiction rule already reports.
-    sp = S.load()
+    sp = _singletons()
     _merge(sp, ["arc_handover", "village_stirs", "first_breath"], "loop", 1,
            [[_beat("first_breath")], [_beat("arc_handover")], [_beat("village_stirs")]])
     assert _errors(sp)
 
 
 def test_unknown_beat_lesson_and_branch_group():
-    sp = S.load()
+    sp = _singletons()
     _arcs(sp).append({"id": "x1", "title": "x", "act": 1, "steps": [[_beat("ghost")]]})
     assert any("unknown beat" in e for e in _errors(sp))
-    sp = S.load()
+    sp = _singletons()
     _arcs(sp).append({"id": "x2", "title": "x", "act": 1, "steps": [[{"lesson": "ghost"}]]})
     assert any("unknown lesson" in e for e in _errors(sp))
-    sp = S.load()
+    sp = _singletons()
     _arcs(sp).append({"id": "x3", "title": "x", "act": 1, "steps": [[{"branch": "ghost"}]]})
     assert any("unknown branch_group" in e for e in _errors(sp))
-
-
-def test_warning_above_three_arcs_on_offer():
-    # the real campaign has 8 open at depth 13 under one-charge seeding
-    rep = validate.validate(S.load())
-    assert any("more than 3 arcs" in w for w in rep.warnings)
-    # grouping the eight into one arc leaves fewer arcs on offer
-    sp = S.load()
-    open_sets = validate.open_sets(S.fold_arc_order(sp))
-    eight = next(s for _l, s in open_sets if len(s) == 8)
-    assert len(eight) == 8
 
 
 # ------------------------------------------------------------ folding
 
 def test_fold_adds_step_order_on_synthetic_multi_step_arcs_with_a_nested_arc():
-    sp = S.load()
+    sp = _singletons()
     ids = ["arc_handover", "village_stirs", "first_breath", "milk_runs_out", "spiral_breaks",
            "find_the_milk", "new_voices", "milk_at_home"]
     arcs = [a for a in _arcs(sp) if a["id"] not in ids]
@@ -295,7 +339,7 @@ def test_fold_adds_step_order_on_synthetic_multi_step_arcs_with_a_nested_arc():
 
 
 def test_compile_arcs_for_a_synthetic_tree():
-    sp = S.load()
+    sp = _singletons()
     arcs = [a for a in _arcs(sp) if a["id"] not in ("arc_handover", "village_stirs")]
     arcs += [{"id": "wheel", "title": "w", "act": 1, "steps": [[_beat("arc_handover")], [_beat("village_stirs")]]},
              {"id": "outer", "title": "o", "act": 1, "steps": [[{"arc": "wheel"}]]}]

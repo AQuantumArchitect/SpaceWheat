@@ -91,8 +91,9 @@ class _ScriptedRig:
                     {"key": "F", "verb": "attend", "label": "Attend"}]}]},
             {"hat": "ace", "hat_key": "8", "modes": [
                 {"mode": "probe", "mode_index": 0, "mode_key": "1", "verbs": [
-                    {"key": "E", "verb": "pause", "label": "Pause"}]}]}]
-    VERB_KEYS = {("captain", "attend"): "F", ("ace", "pause"): "E"}
+                    {"key": "E", "verb": "pause", "label": "Pause"},
+                    {"key": "F", "verb": "fast_forward", "label": "Forward"}]}]}]
+    VERB_KEYS = {("captain", "attend"): "F", ("ace", "pause"): "E", ("ace", "fast_forward"): "F"}
 
     def __init__(self, cheap_after=None, paused=False, attended=True, refuse_attend=False):
         self.sim, self.keys, self.escapes, self.cheap_after = 0.0, [], 0, cheap_after
@@ -124,8 +125,11 @@ class _ScriptedRig:
                 else:
                     self.focus = key.upper()
             if key == "E" or key == "e":
-                if self.worn == "ace" and not (self.paused and self.pause_sticks):
-                    self.paused = not self.paused
+                if self.worn == "ace":
+                    self.paused = True
+            elif key in ("F", "f") and self.worn == "ace":
+                if not self.pause_sticks:
+                    self.paused = False
             elif key in ("F", "f") and self.worn == "captain":
                 if self.refuse_attend:
                     self.toasts.append({"text": "no bread to attend with", "importance": 2})
@@ -201,16 +205,16 @@ def test_patient_pick_that_never_comes_reports_the_price_series_and_stops(monkey
     assert d._sim_elapsed >= d.PATIENT_BUDGET_SIM_S, "it must spend its sim-time budget, not give up early"
 
 
-def test_a_paused_world_is_resumed_by_the_pause_verb_not_by_a_raw_key(monkeypatch):
+def test_a_paused_world_is_resumed_by_the_forward_verb_not_by_a_raw_key(monkeypatch):
     rig = _ScriptedRig(cheap_after=None, paused=True)
     d = _drive(monkeypatch, rig)
     pick, _seen, why = d.patient_pick("Millwright's Union", None, "Village")
     assert pick is None and "PRICE UNREACHABLE" in why
     assert d._acts.get("resume") == 1 and not d._acts.get("attend")
-    # The one press that ends the pause is the pause verb's key, pressed on the hat that
+    # The one press that ends the pause is the forward verb's key, pressed on the hat that
     # carries it (looked up from the hat table), and the hat worn before is worn again.
-    assert [p for p in rig.presses if p[0].lower() == "e"] == [("e", "ace")]
-    assert not any(k.lower() == "f" for k, _ in rig.presses), "no raw F: F is Attend on the Captain"
+    assert [p for p in rig.presses if p[0].lower() == "f"] == [("f", "ace")]
+    assert not any(k.lower() == "e" for k, _ in rig.presses), "E holds the transport"
     assert rig.worn == "captain" and rig.paused is False
     assert d._sim_elapsed >= d.PATIENT_BUDGET_SIM_S, "once resumed the clock runs and the budget is spent"
 
@@ -284,7 +288,7 @@ def test_a_pause_that_does_not_clear_is_not_counted_as_a_resume_and_is_written_d
     assert pick is None and "PRICE UNREACHABLE" in why
     assert not d._acts.get("resume"), "a pause that is still on is not a resume"
     assert "pause did not clear" in why and "needed the world resumed" in why
-    assert len([p for p in rig.presses if p[0].lower() == "e"]) == 1, "refused once, never retried"
+    assert len([p for p in rig.presses if p[0].lower() == "f"]) == 1, "refused once, never retried"
 
 
 def test_the_patient_record_carries_a_pause_that_did_not_clear(monkeypatch):

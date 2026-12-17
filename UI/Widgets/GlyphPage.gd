@@ -61,6 +61,16 @@ var _footer: Label = null
 
 ## How pages are cut, see the class comment. Set before set_sections.
 var packed := false
+var _row_min := 0.0
+
+
+func apply_tablet_metrics(floor_px: int, hit: float) -> void:
+	var target := hit if floor_px > 0 else 0.0
+	if _row_min == target:
+		return
+	_row_min = target
+	for box in _row_ctrls:
+		box.custom_minimum_size.y = target
 
 
 func _init() -> void:
@@ -337,6 +347,7 @@ func _rebuild() -> void:
 		)
 		var box := HBoxContainer.new()
 		box.name = "RowBox%d" % slot
+		box.custom_minimum_size.y = _row_min
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_theme_constant_override("separation", 8)
 		if slot < _row_keys.size():
@@ -353,6 +364,8 @@ func _rebuild() -> void:
 		if li < caps.size() and str(caps[li]) != "":
 			var cap := Label.new()
 			cap.name = "Caption"
+			cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			cap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			cap.text = str(caps[li])
 			cap.add_theme_font_size_override("font_size", 12)
 			cap.add_theme_color_override("font_color", Color(0.5, 0.6, 0.7))

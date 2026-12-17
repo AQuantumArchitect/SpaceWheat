@@ -120,6 +120,7 @@ const COLOR_HEADER      := Color(0.55, 0.7, 0.85, 0.9)
 # =============================================================================
 
 var _current_tab: int = Tab.SELF
+var _opening_tab: int = -1
 var _guide_item: int = 0    # index into GUIDE_ITEMS
 var _glossary_reg: GlossaryRegistry = null
 
@@ -228,7 +229,21 @@ func _build_content(container: Control) -> void:
 # the arc badge's locator walk finds nothing then. Refresh on every
 # activation, or the badge is invisible exactly where it matters most:
 # the first open.
+## Pick the destination before activation. Rendering a remembered Arc even
+## briefly can record that the player has seen the current charge.
+func open_on_tab(tab_name: String) -> void:
+	if is_active:
+		show_tab_named(tab_name)
+	else:
+		_opening_tab = _tab_for_name(tab_name)
+
+
 func _on_activated() -> void:
+	if _opening_tab >= 0:
+		var tab := _opening_tab
+		_opening_tab = -1
+		_show_tab(tab)
+		return
 	# Reopening a menu shows the state as it is NOW: a beat that turned ready
 	# while the menu was shut must read ready, with its Claim chip live.
 	_render_all()
@@ -272,12 +287,14 @@ func _declare_tab_actions() -> void:
 	var infos: Dictionary = {}
 	match _current_tab:
 		Tab.STORY:
-			infos = {
-				"Q": {"label": "Harmonize"},
-				"E": {"label": "Inspect"},
-				"R": {"label": "Express"},
-				"F": {"label": "▶ Play"},
-			}
+			infos = {"E": {"label": "Inspect"}}
+			if _story_read_only():
+				if _story_inspect_open:
+					infos["F"] = {"label": "Flatten"}
+			else:
+				infos["Q"] = {"label": "Harmonize"}
+				infos["R"] = {"label": "Express"}
+				infos["F"] = {"label": "▶ Play"}
 		Tab.ARC:
 			# Row-kind honesty: Q (dismiss) and R (accept, claim) only act on the rows
 			# they mean — a held charge took the keypress and silently refused while
@@ -929,7 +946,10 @@ func _fill_story_static_mid(engine, _focus_id: String, _focus_node, outgoing: Ar
 		box.add_child(_make_spacer(8))
 
 	box.add_child(_make_nav_pager("A crawl back · crawl forward D"))
-	box.add_child(_make_muted_label("Q harmonize / R express — lean this voice. E for the physics.", 13))
+	if _story_read_only():
+		box.add_child(_make_muted_label("Read only · E to inspect", 16))
+	else:
+		box.add_child(_make_muted_label("Q harmonize / R express — lean this voice. E for the physics.", 13))
 	box.add_child(_make_spacer(8))
 
 	# === EDGES ===
@@ -954,6 +974,9 @@ func _fill_story_static_mid(engine, _focus_id: String, _focus_node, outgoing: Ar
 			box.add_child(lbl)
 
 	box.add_child(_make_spacer(8))
+
+	if _story_read_only():
+		return
 
 	# === ICON ROW ===
 	box.add_child(_make_section_header("icon · expression"))
@@ -1377,18 +1400,18 @@ func _guide_core_loop() -> void:
 		+ "Ctrl+Shift+%s on the %s reaps the whole season: every plot settles and pays at once, the quantum state is spent, and the round ends. It costs 🍼, which only the loom (a Bell weave) leaves you. On a pointer, latch Multi and Ctrl-click the %s chip." % [k_reap, tend_name, tend_name]))
 
 func _guide_four_tools() -> void:
-	_body_box.add_child(_make_section_header("the seven archetype frames (4-0)"))
+	_body_box.add_child(_make_section_header("hats and their actions"))
 	_body_box.add_child(_make_action_row("4", "Spark",     "One-shot Lindblad jolt — fires only on open (wet) ground; on closed ground the chips grey (openness is a place). The dissipative kick that re-purifies. E reads the gauge. Mode 2 (🌉): Majorana bridges — R spans, F braids, Q fuses, E reads the card — never sealed, any regime."))
-	_body_box.add_child(_make_action_row("5", "Icon",      "Inject a dual-emoji qubit from the neighborhood's installed signature."))
+	_body_box.add_child(_make_action_row("5", "Icon", "F tracks a loop. R learns the word when the loop ripens. Captain mode 2 grows it."))
 	_body_box.add_child(_make_action_row("6", "Merchant", "Channels with the country you stand in (wet ground only), issued by its native faction; held ones show on the C board. 1/2/3 picks the channel: thermal ~ (keeps the field warm) · dephase . (sells phase for heat; no buying it back) · damp | (pins and pays). Q=Export, E=order book, R=Import, F=Settle. Price = −kT·log p."))
-	_body_box.add_child(_make_action_row("7", "Captain",   "The default hat. Mode 1 tends: Q=gather the bank (🧺), E=compass, R=chart a biome, F=attend a plot (🍞); Shift+Q=gather all marked, Shift+F=attend every unattended plot, Ctrl+Shift+Q=reap the season. Mode 2 shapes: Q=cull a biome."))
-	_body_box.add_child(_make_action_row("8", "Ace", "Time and strike: E=pause (again to play on), R=strike (collapse, banks), F=fast-forward; Shift+R=strike all marked."))
+	_body_box.add_child(_make_action_row("7", "Captain", "F attends. Q gathers the bank for 🧺. Ctrl+Shift+Q reaps. R enters the selected word and E climbs back. In mode 2 use R to grow and Q to cull a word."))
+	_body_box.add_child(_make_action_row("8", "Ace", "Q travels back, E pauses and F plays forward. Repeat to speed up. At the present, R strikes and a repeated F skips for 1🍞."))
 	_body_box.add_child(_make_action_row("9", "Operator",  "Gate building: Q=break, E=inspect, R=gate."))
 	_body_box.add_child(_make_action_row("0", "Druid",     "Unitary rotations + Hadamard. 1/2/3 = X / Y / Z."))
 	_body_box.add_child(_make_spacer(4))
 	_body_box.add_child(_make_body(
 		"Re-press (or re-tap) the active hat to toggle back to the Captain (default toolkit). "
-		+ "Mouse, on any hat: click a plot to select it, click again to Attend, again to Strike. Hold the button (half a second) or right click = gather the bank. Middle click = pause. "
+		+ "Mouse on an active hat: click a plot to select it, click again to Attend, again to Strike. Hold the button (half a second) or right click = gather the bank. Middle click = pause. "
 		+ _mass_chord_line()))
 
 ## The Shift line, read from the table for the hat worn right now: only the keys
@@ -1408,10 +1431,11 @@ func _mass_chord_line() -> String:
 func _guide_biomes_economy() -> void:
 	_body_box.add_child(_make_section_header("biomes"))
 	_body_box.add_child(_make_body(
-		"Up to 6 biome slots on TYUIOP. Each biome carries its own physics — the coherent "
-		+ "couplings run live; its webway (the authored food web) is sealed while the "
-		+ "enclave holds. A neighborhood is an icon signature plus a biome. Plots live on GHJKL; "
-		+ "(left → right). The ' key toggles select-all."))
+		"A neighborhood is an icon signature plus a biome. Its installed signature shows which words live here. "
+		+ "T returns home. Y visits the Village, U the Forest, I the Commons and O the Ledger. "
+		+ "Grow a sixth word at home to fill P. Pick a local icon with G H J K L or semicolon. "
+		+ "In the Village, follow Labor with G then Captain R. E takes you back. Try Hearth with H then R. "
+		+ "Use comma and period to step through your hat’s pages. Backquote wears The Demos."))
 	_body_box.add_child(_make_spacer(4))
 	_body_box.add_child(_make_section_header("economy"))
 	_body_box.add_child(_make_body(
@@ -1484,7 +1508,7 @@ func _guide_verbs_table() -> void:
 			var info: Dictionary = mode_actions.get(key, {})
 			var verb_label: String = str(info.get("label", ""))
 			var hint: String = str(info.get("hint", ""))
-			# Captain R charts the open story door's biome — say so here too.
+			# The controls reference uses the Captain’s free Chart hint.
 			if str(info.get("chip_resolver", "")) == "captain.r_chart":
 				var chart: Dictionary = _CaptainChipResolvers.chart_patch(
 						InstrumentLocator.resolve_active_farm(self))
@@ -1861,8 +1885,9 @@ func _on_action_q() -> void:
 func _on_action_e() -> void:
 	match _current_tab:
 		Tab.STORY:
-			_story_inspect_open = not _story_inspect_open  # E = pause + inspect (toggle panel)
+			_story_inspect_open = not _story_inspect_open
 			_refresh_body()
+			_declare_tab_actions()
 		Tab.ARC:
 			_arc_inspect_open = not _arc_inspect_open
 			_fill_arc_detail()
@@ -1895,6 +1920,7 @@ func _on_action_f() -> void:
 			if _story_inspect_open:
 				_story_inspect_open = false
 				_refresh_body()
+				_declare_tab_actions()
 		Tab.ARC:
 			if _arc_inspect_open:
 				_arc_inspect_open = false
@@ -1902,7 +1928,14 @@ func _on_action_f() -> void:
 				_declare_tab_actions()
 		_: pass
 
+# Keep the existing Story shortcuts usable until the hat key migration.
+func _story_read_only() -> bool:
+	return ToolConfig.get_current_frame() == ToolConfig.FRAME_DEMOS
+
+
 func _story_apply_verb(verb: String) -> void:
+	if _story_read_only():
+		return
 	var engine = _story_engine()
 	if engine == null:
 		return
@@ -2003,7 +2036,7 @@ func _build_arc_page() -> void:
 	var any_held := false
 	for it in charges:
 		any_held = any_held or bool(it.get("held", false))
-	if any_held and qm != null and qm.has_method("note_charge_attended"):
+	if any_held and not _story_read_only() and qm != null and qm.has_method("note_charge_attended"):
 		qm.note_charge_attended(farm)
 	_body_box.add_child(_make_arc_chapter_header())
 	if charges.is_empty():
@@ -2093,6 +2126,9 @@ func _on_arc_row_clicked(row: int) -> void:
 
 ## The light of a row was clicked: R's work for that row.
 func _act_on_row(row: int) -> void:
+	if _story_read_only():
+		_on_arc_row_selected(row)
+		return
 	if _arc_page_node != null:
 		_arc_page_node.select_row(row)
 	_arc_selected_idx = row
@@ -2222,6 +2258,8 @@ func _arc_inspect_text(it: Dictionary) -> String:
 ## The footer: the verbs the selected row has, labelled with the keymap's keys, each a
 ## target; with nothing selected, where the rest of the story is.
 func _make_arc_footer() -> Control:
+	if _story_read_only():
+		return _make_muted_label("Read only · E to inspect", 16)
 	var box := HBoxContainer.new()
 	box.name = "ArcFooter"
 	box.add_theme_constant_override("separation", 12)
@@ -2562,6 +2600,8 @@ func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
 	var digit_slot := _identity_digit_slot(keycode)
 	if digit_slot >= 0:
 		if _current_tab == Tab.STORY:
+			if _story_read_only():
+				return true
 			var story_icons: Array = _story_icons()
 			if digit_slot < story_icons.size():
 				_story_icon_idx = digit_slot

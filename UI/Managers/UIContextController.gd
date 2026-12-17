@@ -347,6 +347,7 @@ func _build_action_projection() -> Dictionary:
 	var projection := {
 		"context": "frame",
 		"frame": current_frame,
+		"reading": _hat_reading(),
 		"submenu_name": "",
 		"actions": {}
 	}
@@ -362,6 +363,11 @@ func _build_action_projection() -> Dictionary:
 			projection.actions = _build_overlay_actions(top_overlay)
 			return projection
 
+	# A stale picker or pending confirm must never put a verb on The Demos.
+	if current_frame == ToolConfig.FRAME_DEMOS:
+		projection.read_only = true
+		return projection
+
 	if current_submenu_name != "":
 		projection.context = "submenu"
 		projection.submenu_name = current_submenu_name
@@ -372,11 +378,52 @@ func _build_action_projection() -> Dictionary:
 	return projection
 
 
+## One short reading per hat, repainted on selection and the existing heartbeat.
+## Reuse the public selection and ledgers. No simulation or market queries.
+func _hat_reading() -> String:
+	var farm = _get_farm()
+	if not is_instance_valid(farm):
+		return ""
+	if current_frame == ToolConfig.FRAME_DEMOS:
+		return "%d beats" % IntroVoice.remembered_count()
+	if not is_instance_valid(quantum_input):
+		return ""
+	if current_frame == ToolConfig.hat_for_action("fast_forward"):
+		if not quantum_input.has_method("get_target_observation_stride"):
+			return ""
+		var stride = quantum_input.get_target_observation_stride()
+		return "Stride %s" % str(stride) if stride != null else ""
+	match current_frame:
+		"captain":
+			var ctx := _build_chip_context()
+			var slot := ctx.qubit_index
+			if slot < 0 or slot >= 6:
+				return "No plot"
+			var pair := _chip_poles(ctx)
+			var mark: String = "GHJKL;"[slot]
+			if pair.is_empty():
+				return "%s · empty" % mark
+			return "%s · %s%s%s" % [mark, pair[0], pair[1], "" if ctx.register_bound else "?"]
+		"icon":
+			return "%d words" % farm.get_known_icons().size() if farm.has_method("get_known_icons") else ""
+		"merchant":
+			var qm = overlay_manager.quest_manager if overlay_manager else null
+			if not is_instance_valid(qm):
+				return ""
+			return "%d/%d hands" % [qm.hands_held(), QuestManager.HANDS_MAX] if qm.has_method("hands_held") else ""
+		"druid":
+			return "%s axis" % ToolConfig.get_frame_mode_label(current_frame)
+		"operator":
+			return "%d marked" % quantum_input.get_checked_plots().size() if quantum_input.has_method("get_checked_plots") else ""
+		"spark":
+			return "Open" if _ground_is_open(_build_chip_context()) else "Closed"
+	return ""
+
+
 func _build_frame_actions(frame_name: String) -> Dictionary:
 	var actions: Dictionary = {}
 	# Chip text runs through the SAME resolver as dispatch (QII._perform_action)
-	# so a contextual chip (e.g. Ace F = Attend on an unattended plot) never
-	# shows a verb its key wouldn't fire.
+	# so a contextual chip never shows a verb its key would not fire.
 	var chip_ctx = _build_chip_context()
 	var confirm_pending: bool = quantum_input != null and quantum_input.has_method("has_pending_confirm") and quantum_input.has_pending_confirm()
 	for action_key in ACTION_KEYS:
@@ -407,6 +454,15 @@ func _build_frame_actions(frame_name: String) -> Dictionary:
 		if chip_ctx != null and chord == ToolConfig.CHORD_PLAIN:
 			action_info = ChipResolverRegistry.resolve(action_info, chip_ctx)
 		action_info = VerbGrammar.project_chip(action_info, chord)
+		# Up is free travel. Forward only buys a skip on a repeated live
+		# press (Farm.transport_forward). Otherwise it resumes playback.
+		match action_info.get("action", ""):
+			"forecast_biome_discovery":
+				action_info["cost"] = {}
+			"fast_forward":
+				var farm = chip_ctx.farm
+				if not farm or not farm.get("_forward_armed") or farm.is_historical() or farm.transport_held():
+					action_info["cost"] = {}
 		if action_info.is_empty():
 			pass  # a key with no verb shows no chip and does nothing
 		elif not UIProgression.is_verb_active(chip_action):

@@ -66,7 +66,7 @@ func _run() -> void:
 	await _sample_all(controller, row, farm, "plot")
 
 	# The Captain before and after attending: the F chip stays Attend (attending an attended plot
-	# is a free no-op), its hint says where the plot goes next. The Ace's F is fast-forward only.
+	# is a free no-op), its hint says where the plot goes next. The Ace's F plays forward.
 	input._select_frame_hat("captain")
 	ToolConfig.set_frame_mode("captain", 0)
 	var cap_f_before: Dictionary = await _chip(controller, row, "captain", "F")
@@ -174,6 +174,20 @@ func _run() -> void:
 		"viewport": [root.size.x, root.size.y], "drawn_bottom": drawn, "row_h": row.size.y,
 		"wallet_boxes": wallet_boxes, "wallet_min_h": panel.resource_displays.values()[0]["glyph"].get_combined_minimum_size().y,
 		"scale": row.scale_factor}))
+	# Exercise time controls last so the skip cannot change the wallet or
+	# the plot used by the operator checks above.
+	var time_hat := ToolConfig.hat_for_action("fast_forward")
+	input._select_frame_hat(time_hat)
+	ToolConfig.set_frame_mode(time_hat, 0)
+	farm.transport_now()
+	var presses := []
+	for key in ["F", "F", "E", "F"]:
+		var chip: Dictionary = await _chip(controller, row, time_hat, key)
+		var bread: int = economy.get_resource("🍞")
+		input.invoke_action(key)
+		presses.append({"action": chip.action, "cost": chip.cost, "glyph": chip.glyph,
+			"quoted": chip.quoted, "spent": bread - economy.get_resource("🍞")})
+	print("VERB_CHIP_TIME ", JSON.stringify(presses))
 	for line in _out:
 		print("VERB_CHIP ", JSON.stringify(line))
 	quit()
