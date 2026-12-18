@@ -1991,7 +1991,7 @@ func _tap_blocked_by_overlay() -> bool:
 ## station only switches + focuses; it never fires a verb on a biome the
 ## player isn't looking at.
 func handle_bubble_tap(grid_pos: Vector2i, shift: bool = false) -> Dictionary:
-	if farm and (farm.is_historical() or ToolConfig.get_current_frame() == ToolConfig.FRAME_DEMOS):
+	if farm and _read_only_field():
 		return {"success": false, "message": "Read-only view."}
 
 	if not farm or not _instrument or not _active_biome_mgr or not farm.grid:
@@ -2105,7 +2105,7 @@ func handle_bubble_tap(grid_pos: Vector2i, shift: bool = false) -> Dictionary:
 ## move). Same overlay modality and validator as the tap; the dispatch and its
 ## cost are the key path's own (_run_action).
 func handle_bubble_hold(grid_pos: Vector2i) -> Dictionary:
-	if farm and (farm.is_historical() or ToolConfig.get_current_frame() == ToolConfig.FRAME_DEMOS):
+	if farm and _read_only_field():
 		return {"success": false, "message": "Read-only view."}
 
 	if not farm or not _instrument or not _active_biome_mgr or not farm.grid:
