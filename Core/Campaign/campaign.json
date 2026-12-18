@@ -353,8 +353,8 @@
          "tutorial_teaches": "core_loop",
          "faction": "Hearth Keepers",
          "biome": "TheDemos",
-         "body": "The Demos sleeps inside a grain. At Subsistence 👥🌾 [T], depth 0, select Capital 💰⚙ [H]. Captain R charts the Village at no cost, even in the dark. E goes Up. Back home, select 👥🌾 [G]. Captain F attends, Ace R strikes and Captain Q gathers the bank for 1🧺.",
-         "tutorial_hint": "Chart with Captain R. E goes Up. At home, attend, strike and gather.",
+         "body": "The Demos sleeps inside a grain. Hold it to your ear. The mill is still turning. At home [T], pick Capital 💰⚙ [H]. Captain R enters the Village, even in the dark. E climbs back. Pick Subsistence 👥🌾 [G]. Captain F attends, Ace R strikes, Captain Q gathers for 1🧺.",
+         "tutorial_hint": "Try Captain R to enter, E to climb. Attend, strike and gather.",
          "math_note": "A Strike banks a result and keeps the plot attended. Gather pays the bank and releases attention. One measure and one pop count.",
          "state_predicates": [
           {
@@ -382,7 +382,7 @@
          "tutorial_teaches": "contracts",
          "faction": "Millwright's Union",
          "biome": "TheDemos",
-         "body": "A miller leaves a loaf on your sill. The Millwrights want wheat in return. Accept here, take one of their contracts on the Deals page at Subsistence [T], then deliver it. Claim the lesson on the Arc.",
+         "body": "Flour sifts onto your sill. By morning there’s a loaf and a thumbprint in it. The Millwrights want wheat. Accept here, take one of their contracts on the Deals page at [T] and deliver 2🌾 for 3🍞. Claim the lesson on the Arc.",
          "tutorial_hint": "[T] Keep a Millwright contract on Deals. Claim the lesson on the Arc.",
          "math_note": "The lesson deal exchanges 2🌾 for 3🍞. Only a kept contract counts.",
          "signed": true,
@@ -413,7 +413,7 @@
          "tutorial_teaches": "wayfinding",
          "faction": "Hearth Keepers",
          "biome": "StarterForest",
-         "body": "Inside Raptor 🦅🐇 at depth 1, the hedge becomes a forest. Use [U] to get there. Attend each plot with Captain F, then drag to orbit. Hold Shift to mark two or more plots. Ace Shift+R strikes them together. Captain Shift+Q gathers and releases them.",
+         "body": "A rabbit gets into the flour. Its white tracks end at Raptor 🦅🐇. Inside lies the Starter Forest [U]. Attend each plot with Captain F. Drag to orbit. Hold Shift to mark two or more plots. Ace Shift+R strikes them together. Captain Shift+Q gathers and releases them.",
          "tutorial_hint": "[U] Attend every Starter Forest plot. Orbit, mass strike and gather.",
          "math_note": "Stand in the Forest, reveal the whole field, orbit, then use Mass Strike and Mass Gather. Gathering releases the probes.",
          "state_predicates": [
@@ -460,7 +460,7 @@
          "tutorial_teaches": "superposition",
          "faction": "Hearth Keepers",
          "biome": "StarterForest",
-         "body": "Under the canopy a rabbit pauses in a shaft of light. The eagle turns. Can one plot hold both answers?",
+         "body": "The last white print lies in a patch of sun. Look up through the same gap in the leaves and there’s the eagle. Can the plot hold both answers?",
          "tutorial_hint": "[U] Attend a Forest plot. Use the Druid hat to superpose it with E.",
          "math_note": "One Hadamard gate counts.",
          "state_predicates": [
@@ -489,7 +489,7 @@
          "tutorial_teaches": "entanglement",
          "faction": "Hearth Keepers",
          "biome": "StarterForest",
-         "body": "The eagle banks. The rabbit bolts. Weave a Bell pair so a reading of one plot can tell you about the other. Claim the weave and it leaves you a 🍼 for the first Reap.",
+         "body": "An eagle’s shadow crosses the clearing. A rabbit dives for cover. Weave a Bell pair so reading one plot tells you something about the other. Claim the weave and it leaves you a 🍼 for the first Reap.",
          "tutorial_hint": "[U] Mark two Forest plots. Weave a Bell pair with the Operator.",
          "math_note": "A Bell gate earns the lesson. Claim it for 1🍼.",
          "state_predicates": [
@@ -516,7 +516,7 @@
          "tutorial_teaches": "reap_season",
          "faction": "Hearth Keepers",
          "biome": "TheDemos",
-         "body": "The weaver left one bottle for the whole island. This first season, attend every bubble before you reap. Everything that's attended pays out on its whole state. Reap collects every bank first and releases every probe afterward. Next season you choose which plots to attend.",
+         "body": "One bottle has to see the whole island through. This first season, attend every bubble before you reap. Everything that's attended pays out on its whole state. Reap collects the banks and releases every probe. Next season you choose which plots to tend.",
          "tutorial_hint": "[T] Attend every bubble, then Captain Ctrl+Shift+Q to Reap.",
          "math_note": "A successful Reap counts. The first costs 1🍼. Later seasons cost 1, 2, 3, 5, 8 and so on.",
          "state_predicates": [
@@ -543,7 +543,7 @@
         {
          "id": "first_harvest",
          "display_name": "First Harvest",
-         "beat": "The first loaf splits along a seam of steam. As it passes from hand to hand the children sing the steps, “attend, strike, gather, reap.”",
+         "beat": "A child breaks the first loaf open and holds it to her ear. Through the crackle of the crust she hears the mill sing, “attend, strike, gather, reap.”",
          "requires": [],
          "objective": [
           {
@@ -575,7 +575,7 @@
         {
          "id": "loom_opens",
          "display_name": "The Loom Opens",
-         "beat": "Both answers hang in the air. The weaver holds out a second thread.",
+         "beat": "The weaver ties a thread to the branch above the print. “Here. Take the other end.”",
          "requires": [],
          "objective": [],
          "on_open": {
@@ -605,7 +605,7 @@
         {
          "id": "druid_opens",
          "display_name": "The Druid Answers",
-         "beat": "Under the hedge, the Druid turns a leaf. Both faces catch the sun.",
+         "beat": "Flour on the underside of a leaf. How did the rabbit run there? The Druid turns it over for you.",
          "requires": [],
          "objective": [],
          "on_open": {
@@ -646,21 +646,21 @@
         {
          "id": "arc_handover",
          "display_name": "The Wheel Is Yours",
-         "beat": "The miller draws a map in flour. Every grain holds another field. Put a finger anywhere and the roads start there.",
+         "beat": "The miller spreads flour on the table and draws a map with one finger. The whole Village fits in her thumbprint. Then she draws a road inside it.",
          "requires": [
           "first_harvest",
           "loom_opens"
          ],
          "objective": [],
          "offer": {
-          "body": "Take a charge on the Arc. From any depth, [T] returns to Subsistence 👥🌾. [Y] Village, [U] Forest, [I] Pastoral Commons and [O] Blood Ledger lie at depth 1. [P] is spare.",
+          "body": "Take the wheel on the Arc. From any depth, [T] brings you home to Subsistence 👥🌾. [Y] Village, [U] Forest, [I] Pastoral Commons and [O] Blood Ledger open your first four roads. [P] is yours to grow.",
           "hint": "Open the Arc and take the wheel. You can explore at any time."
          },
          "scope": {
           "graph": "TheDemos",
           "hats": []
          },
-         "done": "The miller wipes the table clean. You know the roads now."
+         "done": "The miller dusts off her hands. A little of the map sticks to yours."
         }
        ]
       },
@@ -671,7 +671,7 @@
         {
          "id": "village_stirs",
          "display_name": "The Village Stirs",
-         "beat": "At depth 1 a miller is turning the wheel by hand. A queue of hungry people stretches all the way back through Capital 💰⚙.",
+         "beat": "Inside Capital 💰⚙ the queue for bread winds round the mill. Every few minutes someone steps out of line to help turn the wheel by hand.",
          "requires": [
           "arc_handover"
          ],
@@ -719,7 +719,7 @@
            "merchant"
           ]
          },
-         "done": "The miller puts a hammer in your hand. “Now teach the wind to work.”"
+         "done": "The miller sets a hammer on the sill. “I’d like to see the wind take a shift.”"
         }
        ]
       },
@@ -730,7 +730,7 @@
         {
          "id": "first_breath",
          "display_name": "First Breath",
-         "beat": "At depth 1 inside Raptor 🦅🐇, the eagle circles a rabbit track. Keep the loop and the word will glow wherever you find it. A known word pays ×4, a shared emoji ×2.",
+         "beat": "At home Raptor 🦅🐇 opens the Forest. In the Forest it opens the Swift Herd. Learn the word and it will glow on both paths. A known word pays ×4, a shared emoji ×2.",
          "requires": [
           "village_stirs"
          ],
@@ -748,10 +748,10 @@
           }
          ],
          "offer": {
-          "body": "In the Starter Forest, incorporate Raptor 🦅🐇. A full glow pays ×4, a shared emoji ×2.",
-          "hint": "[U] Forest, Icon [5] tracks 🦅🐇 [F]. Wait ~90s, then [R] when ripe."
+          "body": "Stay in the Starter Forest and incorporate Raptor 🦅🐇 [H]. A full glow pays ×4, a shared emoji ×2.",
+          "hint": "[U] Attend 🦅🐇, then Icon [5] [F] to track. Wait ~90s, then [R]."
          },
-         "done": "The eagle glides over the same track. This time it glows. When the next Reap runs short of milk, follow the flock.",
+         "done": "The track glows all the way back to the grain. Your fingertip covers a forest.",
          "scope": {
           "graph": "StarterForest",
           "hats": [
@@ -762,7 +762,7 @@
         {
          "id": "spiral_breaks",
          "display_name": "The Spiral Breaks",
-         "beat": "A bright ring marks the place where the eagle turned. A second track slips under the bracken.",
+         "beat": "At home the eagle turns inside a grain. Under its wing, a rabbit has worn a second trail through the bracken.",
          "requires": [
           "first_breath"
          ],
@@ -781,9 +781,9 @@
          ],
          "offer": {
           "body": "Strike a glowing word and incorporate another Forest loop.",
-          "hint": "Esc, [T] to the Demos, glowing 🦅🐇 [J], Ace [8] [R]: strike. Then [U] to the Forest. Track another loop with Icon [5] [F] and incorporate it with [R] when ripe."
+          "hint": "Esc, [T] to the Demos, glowing 🦅🐇 [J], Ace [8] [R]: strike. Then [U] to the Forest. Track a second loop with Icon [5] [F] and incorporate with [R] when ripe."
          },
-         "done": "Two tracks cross in the moss. You can follow either one home.",
+         "done": "Where the trails cross, the rabbit has rubbed the flour from its feet. The marks lead both ways now.",
          "scope": {
           "graph": "StarterForest",
           "hats": [
@@ -795,7 +795,7 @@
         {
          "id": "milk_runs_out",
          "display_name": "The Milk Runs Out",
-         "beat": "The bottle tips. One white drop rolls around the rim and falls back in. The season will have to wait. Look for the flock under 🐺🐑.",
+         "beat": "The bottle tips. One drop rolls around the rim and falls back in. Beyond the mill, a sheep bell rings inside Predation 🐺🐑.",
          "requires": [
           "first_harvest"
          ],
@@ -817,7 +817,7 @@
         {
          "id": "find_the_milk",
          "display_name": "Find the Milk",
-         "beat": "At depth 1, a shepherd in the Pastoral Commons sets out two bowls. Follow Forager 🐝🌿 [G] and you’ll find honey in the Apiary. Follow Harvest 🥣🫙 and you’ll hear a newborn cry.",
+         "beat": "In the Pastoral Commons a shepherd holds a bowl to each of your ears. In one, bees hum. In the other, a baby cries. “Which way are you going?”",
          "requires": [
           "milk_runs_out",
           "first_breath"
@@ -830,8 +830,8 @@
           }
          ],
          "offer": {
-          "body": "Find the Reality Midwives at depth 2. A trade buys milk for a season. Attend Birth 🍼✨, track with Icon F and incorporate with Icon R when ripe.",
-          "hint": "[I] Pastoral Commons, depth 1 via 🐺🐑. Chart Harvest 🥣🫙 [J] with Captain R to reach the Reality Midwives at depth 2. Grow Birth in the Village [Y] or Forest [U] with Captain mode 2 R.",
+          "body": "A trade buys milk for a season. Follow the cry to find the Reality Midwives. Attend Birth 🍼✨, track it with Icon F and incorporate it with Icon R when ripe.",
+          "hint": "[I] Pastoral Commons. Forager [G] leads to the Apiary. Pick Harvest 🥣🫙 [J] and press Captain R for the Midwives. Attend Birth [G] with Captain F.",
           "faction": "Hearth Keepers"
          },
          "_note": "An early visit is free. Only the incorporation ledger proves Birth, wherever the word was found.",
@@ -842,12 +842,12 @@
            "icon"
           ]
          },
-         "done": "The midwife hands you a seed the color of milk. Grow Birth 🍼✨ in the Village [Y] or Starter Forest [U] with Captain mode 2 R."
+         "done": "“A bottle lasts a season,” the midwife says. “Take a seed.” Grow Birth 🍼✨ in Village [Y] or Forest [U] with Captain mode 2 R."
         },
         {
          "id": "milk_at_home",
          "display_name": "Milk at Home",
-         "beat": "A white flower opens at home. By dawn every cup on the sill is full. The Demos can turn the seasons from its own soil.",
+         "beat": "A white flower opens at home. In the morning the child sets her cup beneath it. For the first time, there’s enough to leave some for the rabbit.",
          "requires": [
           "find_the_milk"
          ],
@@ -875,7 +875,7 @@
         {
          "id": "new_voices",
          "display_name": "New Voices",
-         "beat": "The miller taps the empty socket beside the wheel. “Wind goes here.” A word in your book still needs a place to grow.",
+         "beat": "The miller’s flour map has a clean patch where the wheel should be. “A word in your book won’t turn it,” she says. “Give it some ground.”",
          "requires": [
           "first_breath"
          ],
@@ -897,7 +897,7 @@
            "captain"
           ]
          },
-         "done": "A new note joins the hum underfoot. Listen for axes and running water."
+         "done": "A new sound carries through the grain. Down one road an axe bites wood. Down the other, a kettle sings."
         }
        ]
       }
@@ -918,7 +918,7 @@
         {
          "id": "woodlot_door",
          "display_name": "Timber Country — The Door",
-         "beat": "There’s sawdust in the bread. Follow the baker’s hands down through Labor 👥🍞.",
+         "beat": "A pinch of the miller’s map stayed under your nail. Rub it over Labor 👥🍞 in the Village. Why does the flour smell of pine?",
          "requires": [
           "new_voices"
          ],
@@ -929,7 +929,7 @@
           }
          ],
          "offer": {
-          "body": "Visit the Woodlot at depth 2 inside the Village.",
+          "body": "Follow Labor 👥🍞 down from the Village to the Woodlot at depth 2.",
           "hint": "[Y] Village, [G] Labor 👥🍞. Captain [7] [R] Chart Woodlot at depth 2.",
           "faction": "Millwright's Union"
          },
@@ -948,12 +948,12 @@
            "captain"
           ]
          },
-         "done": "A wedge of daylight opens between two trunks. The sound of kneading was an axe."
+         "done": "It’s sawdust. Under the Village bread, two sawyers pull a blade back and forth through a pine."
         },
         {
          "id": "woodlot_contact",
          "display_name": "Timber Country — First Contact",
-         "beat": "At the Woodlot landing, the quartermaster cuts a notch for every load that reaches the mill. She keeps a clean stick for you.",
+         "beat": "The quartermaster bars the timber yard with one arm. “Loads go missing on the climb to the mill. Who’ll vouch for you up there?”",
          "requires": [
           "woodlot_door"
          ],
@@ -967,8 +967,8 @@
           }
          ],
          "offer": {
-          "body": "Earn the quartermaster’s trust through Millwright deliveries.",
-          "hint": "Captain [E] Up to Village [Y]. Keep Millwright deals on [C] Deals.",
+          "body": "Keep Millwright contracts in the Village to earn access.",
+          "hint": "Captain [E] Up to Village [Y]. Keep Millwright deals on [C] [Y].",
           "faction": "Millwright's Union"
          },
          "on_open": {
@@ -986,12 +986,12 @@
           ],
           "action_graph": "Village"
          },
-         "done": "The first notches fit under your thumb."
+         "done": "She lifts the bar and cuts your mark into the gatepost. “Come through even if I’m out.”"
         },
         {
          "id": "lumber_flows",
          "display_name": "Timber Country — The Teaching",
-         "beat": "An apprentice holds up two ends of a broken beam. “Which way does the grain run?” The quartermaster waits for your next load.",
+         "beat": "A split runs the length of the mill’s old beam. The apprentice blames the axe. “Look closer,” says the quartermaster, rubbing flour into the crack.",
          "requires": [
           "woodlot_contact"
          ],
@@ -1005,7 +1005,7 @@
           }
          ],
          "offer": {
-          "body": "Keep Millwright contracts to learn Timber 🪵🪓.",
+          "body": "Keep delivering for the Millwrights in the Village to learn Timber 🪵🪓.",
           "hint": "[Y] Village, [C] Deals. Deliver for the mill. Claim Timber on [X] [Y].",
           "faction": "Millwright's Union",
           "type": 1,
@@ -1029,12 +1029,12 @@
           ],
           "action_graph": "Village"
          },
-         "done": "She splits a log along its grain in a single stroke. You know Timber 🪵🪓 now."
+         "done": "A white line bends round a knot. She guides your thumb along it. “That’s where to split.” You learn Timber 🪵🪓."
         },
         {
          "id": "woodlot_wakes",
          "display_name": "Timber Country — The Woodlot Wakes",
-         "beat": "A beam lies across the Woodlot path. The miller has cut a socket for it one level up.",
+         "beat": "The new beam lies ready in the Woodlot. One level up, the apprentice eats lunch with a shoulder braced against the mill roof.",
          "requires": [
           "lumber_flows"
          ],
@@ -1046,8 +1046,8 @@
           }
          ],
          "offer": {
-          "body": "Plant Timber 🪵🪓 in the Village itself.",
-          "hint": "[Y] Village, depth 1. Captain mode 2 R grows 🪵🪓 for 5🌱 and 13🪓.",
+          "body": "Grow Timber 🪵🪓 on an empty Village plot one level above the Woodlot.",
+          "hint": "[Y] Village, depth 1. Captain [7] mode [2] [R] grows 🪵🪓 for 5🌱 and 13🪓.",
           "faction": "Millwright's Union",
           "type": "DELIVER"
          },
@@ -1066,12 +1066,12 @@
           ],
           "action_graph": "Village"
          },
-         "done": "The beam slides home. For the first time the mill roof holds its own weight."
+         "done": "The roof settles onto the beam. The apprentice laughs and tears the loaf in two with both hands."
         },
         {
          "id": "timber_rhythm",
          "display_name": "Timber Country — The Timber Rhythm",
-         "beat": "A row of identical teeth takes shape on the bench. The quartermaster wants a steady supply before she cuts the last one.",
+         "beat": "One sawyer can barely open her fingers. The quartermaster sketches a gear in the sawdust. “If the mill keeps us supplied, I can spare her the return stroke.”",
          "requires": [
           "woodlot_wakes"
          ],
@@ -1085,8 +1085,8 @@
           }
          ],
          "offer": {
-          "body": "Keep Millwright deals to learn Factory 🏭⚙.",
-          "hint": "[Y] Village, [C] Deals. Keep Millwright contracts to learn Factory.",
+          "body": "Keep Millwright deals in the Village to learn Factory 🏭⚙.",
+          "hint": "[Y] Village, [C] Deals [Y]. Deliver for the Millwrights.",
           "faction": "Millwright's Union",
           "type": 1,
           "category": "ARC",
@@ -1110,7 +1110,7 @@
           ],
           "action_graph": "Village"
          },
-         "done": "She fits the last tooth. The saw pulls itself back for another cut."
+         "done": "The gear draws the saw back. The sawyer opens her hand and lets the handle pass. You learn Factory 🏭⚙."
         }
        ]
       },
@@ -1125,7 +1125,7 @@
         {
          "id": "spring_door",
          "display_name": "Spring Country — The Door",
-         "beat": "Even on a cold stove the kettle sings. The cook lifts the lid and points down through Hearth 🔥❄.",
+         "beat": "A wet ring blooms on the table where the miller drew the Village. The cook moves the kettle. Bubbles keep rising through Hearth 🔥❄.",
          "requires": [
           "new_voices"
          ],
@@ -1136,7 +1136,7 @@
           }
          ],
          "offer": {
-          "body": "Visit the Freshwater Spring at depth 2 inside the Village.",
+          "body": "Enter the Freshwater Spring at depth 2 through the Village Hearth 🔥❄.",
           "hint": "[Y] Village, [H] Hearth 🔥❄. Captain [7] [R] Chart Spring at depth 2.",
           "faction": "Hearth Keepers"
          },
@@ -1154,12 +1154,12 @@
            "captain"
           ]
          },
-         "done": "The tune comes from a thread of water under the ice."
+         "done": "Under the stove lies a sheet of ice. Spring water wells through a hole just the size of the kettle’s base."
         },
         {
          "id": "spring_contact",
          "display_name": "Spring Country — First Contact",
-         "beat": "The cooks leave a bucket by the spring. Each handle bears the name of someone they can count on.",
+         "beat": "The cook knots a rag round a bucket handle. “For the little one. That wire cuts on the climb.” She looks at your hands.",
          "requires": [
           "spring_door"
          ],
@@ -1173,8 +1173,8 @@
           }
          ],
          "offer": {
-          "body": "Earn trust by keeping Hearth Keeper contracts.",
-          "hint": "Captain [E] Up to Village [Y]. Keep Hearth Keeper deals on [C] Deals.",
+          "body": "Earn the Hearth Keepers’ trust by keeping their contracts in the Village.",
+          "hint": "Captain [E] Up to Village [Y]. Keep Hearth Keeper deals on [C] [Y].",
           "faction": "Hearth Keepers"
          },
          "on_open": {
@@ -1191,12 +1191,12 @@
           ],
           "action_graph": "Village"
          },
-         "done": "The cook burns your initials into the handle."
+         "done": "Your name goes on the bucket. The child slips the rag along the wire to fit your grip."
         },
         {
          "id": "spring_connects",
          "display_name": "Spring Country — The Teaching",
-         "beat": "A child brings an empty pail to the kitchen. The cook measures the distance to the spring in trips a child can make.",
+         "beat": "“How far down is the Spring?” The child holds out a pail. A white crust halfway up the inside marks how much makes it home.",
          "requires": [
           "spring_contact"
          ],
@@ -1210,7 +1210,7 @@
           }
          ],
          "offer": {
-          "body": "Keep Hearth Keeper deals to learn Water 💧🌊.",
+          "body": "Keep delivering for the Hearth Keepers in the Village to learn Water 💧🌊.",
           "hint": "[Y] Village, [C] Deals. Deliver for the cooks. Claim Water on [X] [Y].",
           "faction": "Hearth Keepers",
           "type": 1,
@@ -1234,12 +1234,12 @@
           ],
           "action_graph": "Village"
          },
-         "done": "The cook draws a channel in the flour. “Bring the spring to us.”"
+         "done": "The cook pours a spoonful into a groove in the flour. It runs all the way to the mill. You learn Water 💧🌊."
         },
         {
          "id": "spring_wakes",
          "display_name": "Spring Country — The Mill Pond",
-         "beat": "Below the hearth, water cuts its own bed. One level up, the mill pond is a bowl of dust.",
+         "beat": "One level above the Spring, the dry mill pond has cracked along the very line the cook drew. The child is already halfway down for another pail.",
          "requires": [
           "spring_connects"
          ],
@@ -1251,8 +1251,8 @@
           }
          ],
          "offer": {
-          "body": "Plant Water 💧🌊 in the Village itself.",
-          "hint": "[Y] Village, depth 1. Captain mode 2 R grows 💧🌊 for 5🌱 and 13🌊.",
+          "body": "Grow Water 💧🌊 in the Village to fill the mill pond.",
+          "hint": "[Y] Village, depth 1. Captain [7] mode [2] [R] grows 💧🌊 for 5🌱 and 13🌊.",
           "faction": "Hearth Keepers",
           "type": "DELIVER"
          },
@@ -1271,12 +1271,12 @@
           ],
           "action_graph": "Village"
          },
-         "done": "The pond fills. A child launches a boat made from a scrap of bark."
+         "done": "Water laps the mill steps. The cook calls the child back. Soon the empty pail is sailing across the pond."
         },
         {
          "id": "pond_depths",
          "display_name": "What Survives — The Pond Holds Its Depths",
-         "beat": "The little boat spins in circles. At the source, six ripples cross before you can count one.",
+         "beat": "The pail spins so fast its handle rattles. The child presses an ear to the mill step. “It’s louder down there.”",
          "requires": [
           "spring_wakes"
          ],
@@ -1292,8 +1292,8 @@
           }
          ],
          "offer": {
-          "body": "Stand at the Freshwater Spring and quiet its surface.",
-          "hint": "[Y] Chart Hearth 🔥❄ again to depth 2. Rotate Spring plots toward their nearer poles with the Druid."
+          "body": "Quiet the water by lowering coherence at the Freshwater Spring.",
+          "hint": "[Y] Village, [H] Hearth 🔥❄. Captain [7] [R] Chart to depth 2. Use Druid [0] [Q] or [R] to turn Spring plots toward their nearer poles."
          },
          "on_open": {
           "standing": {
@@ -1308,12 +1308,12 @@
            "druid"
           ]
          },
-         "done": "For a moment the hull casts a single shadow."
+         "done": "The handle taps the rim just once. At the Spring you can see clear down to the stones."
         },
         {
          "id": "pond_breathes",
          "display_name": "What Survives — Make It Breathe",
-         "beat": "The child cups both hands around the boat. “Can you make a wave without touching it?”",
+         "beat": "A face looks up from the still pond. The child pulls a face back. “Can you make my ears wiggle from all the way down there?”",
          "requires": [
           "pond_depths"
          ],
@@ -1328,8 +1328,8 @@
           }
          ],
          "offer": {
-          "body": "Raise coherence at the Freshwater Spring.",
-          "hint": "Stay at depth 2 in the Spring. Use Druid E to superpose a plot."
+          "body": "Raise coherence again while you’re at the Freshwater Spring.",
+          "hint": "Stay at the Spring at depth 2. Use Druid [0] [E] to superpose a plot."
          },
          "scope": {
           "graph": "FreshwaterSpring",
@@ -1337,7 +1337,7 @@
            "druid"
           ]
          },
-         "done": "The boat skips forward. Under the moving water the stones stay put."
+         "done": "Two long ears wobble across the pond. You hear the child laughing through the ice."
         }
        ]
       },
@@ -1348,7 +1348,7 @@
         {
          "id": "two_tables",
          "display_name": "Two Tables",
-         "beat": "The quartermaster brings a plank. The cook brings two trestles. By supper the tables reach across the street.",
+         "beat": "At supper there’s a place for you at each end of the street. Before you can choose, the quartermaster helps the cook carry her table over to join the other.",
          "requires": [
           "woodlot_contact",
           "spring_contact"
@@ -1384,7 +1384,7 @@
         {
          "id": "forest_evolving",
          "display_name": "The Forest Stirs",
-         "beat": "The saw falls silent at dusk. Inside Raptor the trees go on keeping time.",
+         "beat": "At the edge of the Starter Forest, spring water drips from your boots into dry sawdust. Inside Raptor 🦅🐇, a rabbit noses the damp patch.",
          "requires": [
           "lumber_flows",
           "spring_connects"
@@ -1397,8 +1397,8 @@
           }
          ],
          "offer": {
-          "body": "Listen once more. Bring your Forest count to {$berry.forest_evolving} incorporations.",
-          "hint": "[U] Return to the Starter Forest at depth 1. Track with Icon F and incorporate with R when ripe."
+          "body": "Listen once more. Bring your Starter Forest total to {$berry.forest_evolving} incorporated loops.",
+          "hint": "[U] Starter Forest, depth 1. Track with Icon [5] [F] and incorporate with [R] when ripe."
          },
          "on_open": {
           "standing": {
@@ -1413,12 +1413,12 @@
            "icon"
           ]
          },
-         "done": "A third beat slips between the axe strokes."
+         "done": "A small print fills with water beside your heel. You’ve been standing still long enough for the rabbit to come close."
         },
         {
          "id": "forest_listener",
          "display_name": "The Forest Listens Back",
-         "beat": "Someone is answering. Each time a branch creaks, a twig snaps on the far side of the path.",
+         "beat": "You take a step. Behind you, one soft footfall. You stop halfway through the next step and wait.",
          "requires": [
           "forest_evolving"
          ],
@@ -1430,8 +1430,8 @@
           }
          ],
          "offer": {
-          "body": "Keep four Forest loops in all.",
-          "hint": "[U] Track another Forest plot and incorporate its ripe loop."
+          "body": "Bring your Starter Forest total to four incorporated loops.",
+          "hint": "[U] Forest. Track with Icon [5] [F]. Press [R] when the loop is ripe."
          },
          "on_open": {
           "standing": {
@@ -1440,7 +1440,7 @@
            }
           }
          },
-         "done": "Four tracks in the mud. Each one curves back toward you.",
+         "done": "Four paws land in your boot print. The rabbit has been following you.",
          "scope": {
           "graph": "StarterForest",
           "hats": [
@@ -1451,7 +1451,7 @@
         {
          "id": "forest_communion",
          "display_name": "The Druid's Loop",
-         "beat": "The Druid sketches two circles on a leaf. One winds back across itself. The other takes in half the sky.",
+         "beat": "The Druid holds a leaf up to the eagle. One turn of the bird’s shadow fits on the leaf. The next sweeps across the clearing. “Both count as one.”",
          "requires": [
           "forest_listener"
          ],
@@ -1468,8 +1468,8 @@
           }
          ],
          "offer": {
-          "body": "Build up Forest phase as you incorporate loops.",
-          "hint": "[U] Track wide loops in the Forest. Watch both the count and the phase as you incorporate."
+          "body": "Raise the Forest’s total Berry phase and reach {$berry.forest_communion} incorporated loops there.",
+          "hint": "[U] Track wide Forest loops with Icon [5] [F]. Incorporate with [R] when ripe. Watch both count and phase."
          },
          "on_open": {
           "standing": {
@@ -1479,7 +1479,7 @@
            }
           }
          },
-         "done": "The Druid folds the leaf along your track. The edges meet.",
+         "done": "You spread your arms to show how much sky the eagle circled. The Druid takes one hand and stretches it a little farther.",
          "scope": {
           "graph": "StarterForest",
           "hats": [
@@ -1490,7 +1490,7 @@
         {
          "id": "loop_remembers",
          "display_name": "What Survives — The Loop Remembers",
-         "beat": "The path ends at the tree where you started. Why is there more sky in your pocket?",
+         "beat": "Back at the damp print, the Druid asks you to draw the walk in sawdust. A circle takes one finger. How will you show the sky it took in?",
          "requires": [
           "forest_communion"
          ],
@@ -1502,8 +1502,8 @@
           }
          ],
          "offer": {
-          "body": "Carry a larger total phase out of the Forest.",
-          "hint": "[U] Keep tracking after ripeness. Incorporate a wider loop with Icon R."
+          "body": "Incorporate wider loops to raise the Starter Forest’s total Berry phase.",
+          "hint": "[U] Let a Forest loop keep tracking past ripeness. Incorporate it with Icon [5] [R]."
          },
          "on_open": {
           "standing": {
@@ -1518,7 +1518,7 @@
            "icon"
           ]
          },
-         "done": "The tree stands where it stood. The walk has weight."
+         "done": "You sweep a whole sleeve through the sawdust. The Druid smiles. For once you’re the one drawing the map."
         }
        ]
       },
@@ -1529,7 +1529,7 @@
         {
          "id": "mill_wakes",
          "display_name": "The Mill Runs",
-         "beat": "The miller has tied a strip of red cloth to a sail. From the square you can see whether the wind is doing its share.",
+         "beat": "Nobody in the queue can see the sails over the roof. The miller ties a strip of red cloth to one tip. “If it comes round again, hold your sack open.”",
          "requires": [
           "timber_rhythm",
           "spiral_breaks"
@@ -1555,8 +1555,8 @@
           }
          ],
          "offer": {
-          "body": "Grow Windmill 💨🔨 with Captain mode 2 if needed. Incorporate Village loops with Icon and strengthen the gear ⚙ through trade.",
-          "hint": "[Y] Village. Grow 💨🔨 if needed. Trade on [C] Deals [Y] to raise ⚙.",
+          "body": "Build up wind 💨 in the Village. Grow Windmill 💨🔨 if needed. Incorporate {$berry.mill_wakes_village} Village loops in all and trade to strengthen the gear ⚙.",
+          "hint": "[Y] Grow 💨🔨 and work the loops. Trade on [C] Deals [Y] to raise ⚙.",
           "faction": "Millwright's Union",
           "type": "MAINTAIN_COHERENCE"
          },
@@ -1571,7 +1571,7 @@
            }
           }
          },
-         "done": "The cloth vanishes behind the roof and comes up again. Flour spills into the first sack.",
+         "done": "Red flashes above the roof. Flour pours out and the miller takes both hands off the wheel.",
          "scope": {
           "graph": "Village",
           "hats": [
@@ -1583,7 +1583,7 @@
         {
          "id": "mill_master",
          "display_name": "Master of the Mill",
-         "beat": "The miller is tired of guessing when to set out the sacks. Learn the whole turn, from the first gust to the last tooth.",
+         "beat": "“When do you change sacks?” The miller shuts both eyes and rests a palm on the beam from the Woodlot. Flour ticks against the canvas.",
          "requires": [
           "mill_wakes"
          ],
@@ -1608,11 +1608,11 @@
           }
          },
          "offer": {
-          "body": "Raise the Village count and total phase together.",
-          "hint": "[Y] Track wide loops at the mill with Icon F. Incorporate them with R.",
+          "body": "Raise the Village’s total Berry phase as you work toward {$berry.mill_master_village} incorporated loops there.",
+          "hint": "[Y] Track wide loops at the mill with Icon [5] [F]. Incorporate them with [R] when ripe.",
           "faction": "Millwright's Union"
          },
-         "done": "You set down a sack just as the chute opens.",
+         "done": "You change sacks without losing a pinch. The miller spreads flour on the table. “Where would you put the spring?”",
          "scope": {
           "graph": "Village",
           "hats": [
@@ -1635,7 +1635,7 @@
         {
          "id": "island_lives",
          "display_name": "Your Village — The Island Wakes",
-         "beat": "Timber carries the roof. Spring water fills the pond. A strip of red cloth comes round again. The miller goes home before dark.",
+         "beat": "The sail’s red ribbon turns in the pond below the new timber roof. The miller sits on the bank beside you. “I’ve never seen the wheel from here.”",
          "requires": [
           "woodlot_wakes",
           "spring_wakes",
@@ -1663,27 +1663,27 @@
         {
          "id": "village_identity",
          "display_name": "Your Village — A Character",
-         "beat": "A surveyor asks what kind of village this is. The baker points at the pond. The carpenter points at the roof. She leaves a blank line for you.",
+         "beat": "“Where does the Village end?” The surveyor plants a stake by the stove. The cook lifts the lid. “How far down does that stake go?”",
          "conditional_beat": [
           {
            "atom": "💧",
-           "text": "A dipper hangs by the common well."
+           "text": "The surveyor plants a stake beside the well. A child tips a dipper down the hole. “Tell me when you hear it hit the Spring.”"
           },
           {
            "atom": "🏭",
-           "text": "A whistle divides the day into shifts."
+           "text": "The surveyor plants a stake at the factory gate. A sawyer points to the shavings on the surveyor’s boots. “How much of the Woodlot are you counting?”"
           },
           {
            "atom": "🔨",
-           "text": "The smith has an apprentice."
+           "text": "The surveyor asks the smith for a stake to mark the edge of the Village. “Which edge? I mend tools on both sides of the hill.”"
           },
           {
            "atom": "🦅",
-           "text": "An eagle watches the scales."
+           "text": "The surveyor drives a stake beside the scales. An eagle’s shadow stretches across the line. “Where shall I put that?” she asks."
           },
           {
            "atom": "💀",
-           "text": "Someone keeps the graves in order."
+           "text": "The surveyor plants her last stake at the cemetery wall. Somebody has scratched a name into the wood on the far side."
           }
          ],
          "requires": [
@@ -1705,10 +1705,10 @@
           }
          ],
          "offer": {
-          "body": "Grow the Village, vary the island’s atoms and widen your signature.",
-          "hint": "[Y] Grow new pairs with Captain mode 2 R. Use Icon to incorporate unfamiliar words across the island."
+          "body": "Grow more distinct atoms in the Village. Increase atom diversity across the island and add words to your signature.",
+          "hint": "[Y] Grow pairs with new atoms in the Village. Use Captain mode 2 R. Across the island, grow missing atoms and incorporate unfamiliar words with Icon R."
          },
-         "done": "The surveyor runs out of room on the line. She turns the page sideways.",
+         "done": "The surveyor pulls up the stake. She draws the Spring inside the stove and asks what else she’s missed.",
          "scope": {
           "graph": "Village",
           "hats": [
@@ -1720,7 +1720,7 @@
         {
          "id": "five_doors",
          "display_name": "Your Village — Five Keys",
-         "beat": "Five petitions hang on the mill door. Each bears a different mark. You can put your name to as many as you like.",
+         "beat": "Five petitions hang from one nail on the mill door. The cook has folded hers into a cup. “You can tell which is mine.”",
          "requires": [
           "village_identity"
          ],
@@ -1737,8 +1737,8 @@
           }
          ],
          "offer": {
-          "body": "Open a Village path. Water 💧, Factory 🏭, Hammer 🔨, Eagle 🦅 and Skull 💀 each have their own story.",
-          "hint": "[Y] Grow a key in the Village with Captain mode 2 R. Factory, Eagle and Skull also need their teachings. Cull a spare word with mode 2 Q if needed."
+          "body": "Open any Village path. Look for Water 💧, Hammer 🔨, Factory 🏭, Eagle 🦅 or Skull 💀. You can follow more than one.",
+          "hint": "[Y] Grow a missing key with Captain mode 2 R. Cull a spare word with mode 2 Q if needed. Factory, Eagle and Skull need their teachings too. Take an open path on the Arc."
          },
          "scope": {
           "graph": "Village",
@@ -1746,7 +1746,7 @@
            "captain"
           ]
          },
-         "done": "One mark has an answer. The other petitions stay on the door."
+         "done": "The miller sets a stool by the door. Anyone who wants to sign another petition can sit and read it through."
         }
        ]
       },
@@ -1757,7 +1757,7 @@
         {
          "id": "eagle_overhead",
          "display_name": "The Eagle Overhead",
-         "beat": "A shadow crosses the scales each noon. The clerk weighs every sack twice when it passes.",
+         "beat": "At noon a wingtip brushes the flour on the scales. The clerk pricks a thumb and presses it to the paper before the feathers settle.",
          "requires": [
           "village_identity"
          ],
@@ -1769,8 +1769,8 @@
           }
          ],
          "offer": {
-          "body": "Incorporate Village loops to learn the Throne’s word 🩸🦅.",
-          "hint": "[Y] Track and incorporate in the Village. The watcher counts every loop.",
+          "body": "Incorporate Village loops to learn 🩸🦅 from the Carrion Throne.",
+          "hint": "[Y] Incorporate loops in the Village. Track with Icon F and press R when ripe.",
           "faction": "Carrion Throne",
           "type": 1,
           "category": "ARC",
@@ -1792,12 +1792,12 @@
            "icon"
           ]
          },
-         "done": "The shadow settles on the seal. You can read the eagle’s mark."
+         "done": "You can read the seal now. Under every eagle is the thumbprint of the clerk who’ll pay for a short sack."
         },
         {
          "id": "serfs_ledger",
          "display_name": "The Serfs' Ledger",
-         "beat": "Past the hedge, a tally clerk nails a bill to a stump. The tree owes rent for the years before it was cut.",
+         "beat": "Inside Raptor a stump still draws a bill for rent. A woman kneels in the shavings, running a nail round the rings. “My father paid till here.”",
          "requires": [
           "village_identity"
          ],
@@ -1809,8 +1809,8 @@
           }
          ],
          "offer": {
-          "body": "Incorporate Forest loops to learn the Serfs’ word 💸💀.",
-          "hint": "[U] Track and incorporate in the Starter Forest.",
+          "body": "Incorporate Starter Forest loops to learn the Void Serfs’ word 💸💀.",
+          "hint": "[U] Track loops in the Starter Forest with Icon F. Incorporate each ripe loop with R.",
           "faction": "Void Serfs",
           "type": 1,
           "category": "ARC",
@@ -1832,12 +1832,12 @@
            "icon"
           ]
          },
-         "done": "You turn the bill over. On the back are the names of the dead."
+         "done": "She turns the bill over. The dead are still paying rent, and she can show you which graves are theirs."
         },
         {
          "id": "island_stops_asking",
          "display_name": "The Island Stops Asking",
-         "beat": "Every table has a different name for you. Choose whose words you want to carry long enough for one to stick.",
+         "beat": "Back in The Demos, someone knocks on the underside of the supper table. You know half a dozen ways to knock back. Which one comes first?",
          "requires": [
           "village_identity"
          ],
@@ -1848,10 +1848,10 @@
           }
          ],
          "offer": {
-          "body": "Raise your alignment purity.",
-          "hint": "Incorporate words from one faction. Keep going as the alignment fades."
+          "body": "Raise your alignment purity by incorporating words from one faction.",
+          "hint": "Keep incorporating one faction’s words as alignment fades. Track with Icon F and take ripe loops with R."
          },
-         "done": "Someone calls across the market. You turn before they finish your name.",
+         "done": "Your knuckles answer before you decide. A bench scrapes back to make room for you.",
          "scope": {
           "graph": "TheDemos",
           "hats": [
@@ -1874,7 +1874,7 @@
         {
          "id": "village_path_commons",
          "display_name": "Village Path — The Blessed Commons",
-         "beat": "The cook hangs a dipper at the well. By noon a landlord has tied it to a coin box.",
+         "beat": "Down through Hearth, the Spring runs free. Up at the well, a landlord has chained the dipper to a coin box. The cook goes looking for a ladle.",
          "requires": [
           "village_identity"
          ],
@@ -1893,8 +1893,8 @@
           }
          ],
          "offer": {
-          "body": "Tend the Village for the people who draw its water.",
-          "hint": "[Y] Incorporate {$berry.village_path} Village loops in all. Earlier loops count on this path too.",
+          "body": "Incorporate Village loops for the cooks at the well.",
+          "hint": "[Y] Incorporate {$berry.village_path} Village loops in all. Earlier loops count. Use Icon F to track and R when ripe.",
           "faction": "Hearth Keepers",
           "type": "DELIVER"
          },
@@ -1913,12 +1913,12 @@
            "icon"
           ]
          },
-         "done": "At supper the coin box holds a handful of wildflowers."
+         "done": "A ladle hangs from every peg along the well rail. The smallest is low enough for a child."
         },
         {
          "id": "village_path_industrial",
          "display_name": "Village Path — The Manufactory",
-         "beat": "A whistle calls the early shift. Half the hands outside the gate have already been replaced by teeth of iron.",
+         "beat": "The saw in the Woodlot pulls itself back now. Up at the works, the sawyer still wakes at the first whistle. Her boots are by the door.",
          "requires": [
           "village_identity",
           "timber_rhythm"
@@ -1938,8 +1938,8 @@
           }
          ],
          "offer": {
-          "body": "Keep the Village works turning through the shift.",
-          "hint": "[Y] Incorporate {$berry.village_path} Village loops in all. Earlier loops count on this path too.",
+          "body": "Keep the works turning by incorporating loops in the Village.",
+          "hint": "[Y] Reach {$berry.village_path} incorporated loops in the Village. Earlier loops count. Track with Icon F and incorporate with R.",
           "faction": "Millwright's Union",
           "type": "DELIVER"
          },
@@ -1962,12 +1962,12 @@
            "icon"
           ]
          },
-         "done": "The last sack goes out. The hands at the gate are still waiting."
+         "done": "The union votes to split the shift. At noon the sawyer laces up her boots for half a day’s pay."
         },
         {
          "id": "village_path_artisan",
          "display_name": "Village Path — The Artisan Guild",
-         "beat": "The smith offers a child a choice of tools. She picks the hammer twice her size.",
+         "beat": "“It’s my left hand,” the apprentice says. The smith turns the hammer over. Years of work have worn a right thumb’s hollow in the haft.",
          "requires": [
           "village_identity"
          ],
@@ -1986,8 +1986,8 @@
           }
          ],
          "offer": {
-          "body": "Give the Village forge time to train an apprentice.",
-          "hint": "[Y] Incorporate {$berry.village_path} Village loops in all. Earlier loops count on this path too.",
+          "body": "Incorporate loops in the Village while the apprentice learns her trade.",
+          "hint": "[Y] Incorporate {$berry.village_path} loops in the Village. Earlier loops count toward the total. Icon F tracks a loop and R takes it when ripe.",
           "faction": "Granary Guilds",
           "type": "DELIVER"
          },
@@ -2009,12 +2009,12 @@
            "icon"
           ]
          },
-         "done": "A small hammer answers the large one, blow for blow."
+         "done": "She carves a new haft to fit her grip. Her first nail goes straight into the bench. The smith leaves it there."
         },
         {
          "id": "village_path_watched",
          "display_name": "Village Path — The Eagle's Gaze",
-         "beat": "The eagle has a clear view of the scales. The clerk slips a second set of weights under the counter.",
+         "beat": "From the rafters the eagle can read both pans of the scales. A woman brings the clerk a loaf to weigh. Her son has eaten the heel.",
          "requires": [
           "village_identity",
           "eagle_overhead"
@@ -2034,8 +2034,8 @@
           }
          ],
          "offer": {
-          "body": "Read the Village under the eagle’s eye.",
-          "hint": "[Y] Incorporate {$berry.village_path} Village loops in all. Earlier loops count on this path too.",
+          "body": "Incorporate Village loops under the eye of the Carrion Throne.",
+          "hint": "[Y] Incorporate {$berry.village_path} Village loops in all. Even loops from before the eagle came count. Icon F tracks and R incorporates.",
           "faction": "Carrion Throne",
           "type": "DELIVER"
          },
@@ -2053,12 +2053,12 @@
            "icon"
           ]
          },
-         "done": "For one turn of the wheel, the clerk weighs the eagle too."
+         "done": "The clerk lays his own lunch on the pan beside the loaf. The eagle sees a full ration."
         },
         {
          "id": "village_path_cemetery",
          "display_name": "Village Path — The Cemetery",
-         "beat": "The collector has numbered every grave. Families come at dusk with chisels.",
+         "beat": "By lantern light the woman from the stump finds her father’s plot. A tin number covers his name. She works a nail under the tin.",
          "requires": [
           "village_identity",
           "serfs_ledger"
@@ -2078,8 +2078,8 @@
           }
          ],
          "offer": {
-          "body": "Stay with the Village while the families work.",
-          "hint": "[Y] Incorporate {$berry.village_path} Village loops in all. Earlier loops count on this path too.",
+          "body": "Incorporate Village loops while the woman tends her father’s grave.",
+          "hint": "[Y] Incorporate {$berry.village_path} Village loops in total. Earlier loops still count. Track with Icon F and press R when ripe.",
           "faction": "Void Serfs",
           "type": "DELIVER"
          },
@@ -2098,7 +2098,7 @@
            "icon"
           ]
          },
-         "done": "By dawn the stones bear names again."
+         "done": "The tin lifts away. She rubs his name onto the bill with a bit of charcoal and takes it home."
         }
        ]
       },
@@ -2109,7 +2109,7 @@
         {
          "id": "ledger_opens",
          "display_name": "The Ledger Opens",
-         "beat": "The clerk opens the Blood Ledger. Beside every loaf you shared there’s a neat red mark. The last two columns are written in a hand you’ve never seen.",
+         "beat": "Inside 🦅🩸 the clerk slips a red thread between the pages of the Blood Ledger. It comes out through the split in the first loaf you shared.",
          "requires": [
           "village_identity"
          ],
@@ -2125,8 +2125,8 @@
           }
          ],
          "offer": {
-          "body": "Read the Blood Ledger. Incorporate two Ledger loops (any Ledger plot counts).",
-          "hint": "[O] Blood Ledger, depth 1 via 🦅🩸. Incorporate {$berry.ledger} loops with Icon R.",
+          "body": "Enter the Blood Ledger and incorporate two Ledger loops (any Ledger plot counts).",
+          "hint": "[O] Incorporate {$berry.ledger} loops in the Blood Ledger. It’s at depth 1 inside 🦅🩸. Track with Icon F and incorporate with R when ripe.",
           "faction": "Carrion Throne",
           "type": "DELIVER",
           "teaches": [
@@ -2142,7 +2142,7 @@
            }
           }
          },
-         "done": "The headings resolve. One column counts the mouths. The other sets a price on each.",
+         "done": "The thread leads to a price for every mouth you fed. You learn the clerk’s word for the castle 📜🏰.",
          "scope": {
           "graph": "BloodLedger",
           "hats": [
@@ -2154,7 +2154,7 @@
         {
          "id": "edge_of_the_enclave",
          "display_name": "The Edge of the Enclave",
-         "beat": "At the edge of the page the ink runs into salt water. The Throne has no word for what lies beyond.",
+         "beat": "Salt cakes the edge of the Blood Ledger. Two levels below the Village, the same white line rims the Tidal Pools. Here the clerk calls it the end of the world.",
          "requires": [
           "ledger_opens"
          ],
@@ -2165,8 +2165,8 @@
           }
          ],
          "offer": {
-          "body": "Expand your signature to {$hub.enclave_signature} words.",
-          "hint": "Seek unfamiliar pairs below the Village or Commons. Incorporate them with Icon R, or collect teachings on the Arc."
+          "body": "Bring your signature up to {$hub.enclave_signature} words.",
+          "hint": "Add unfamiliar words to your signature with Icon R. Try below the Commons [I] or Village [Y]. From [Y], Captain mode 1 H R H R reaches Tidal Pools. Arc teachings count too."
          },
          "on_open": {
           "unlock": {
@@ -2181,7 +2181,7 @@
            "icon"
           ]
          },
-         "done": "A line of surf appears where the page used to end."
+         "done": "The line is a tide mark. Across the water, somebody is bringing in the washing."
         }
        ]
       }
@@ -2198,7 +2198,7 @@
         {
          "id": "empire_imposes",
          "display_name": "The Ledger Imposes One Shape",
-         "beat": "One entry stands a long way below the rest. The clerk taps the space above it. “That is how much room we leave a king.”",
+         "beat": "The clerk lays a ruler across the two lowest energy levels in the Blood Ledger. A whole thumb fits between them. “That space belongs to the king.”",
          "requires": [
           "ledger_opens"
          ],
@@ -2210,8 +2210,8 @@
           }
          ],
          "offer": {
-          "body": "Read the wide spectral gap of the Blood Ledger.",
-          "hint": "[O] Check the gap in the Blood Ledger at depth 1. The lowest two energies set its width."
+          "body": "Check that the Blood Ledger’s spectral gap is wide enough for one mode to dominate.",
+          "hint": "[O] Check the Blood Ledger’s spectral gap at depth 1. Look for H-gap in [B]. It’s the difference between the two lowest energies."
          },
          "on_open": {
           "standing": {
@@ -2221,7 +2221,7 @@
            }
           }
          },
-         "done": "The clerk rules a red line beneath the king’s name. There is room for only one.",
+         "done": "The lowest level stands alone. The clerk rules a red line for the king and sends a copy to the Village.",
          "scope": {
           "graph": "BloodLedger",
           "hats": [
@@ -2232,7 +2232,7 @@
         {
          "id": "island_free",
          "display_name": "The Demos — Free",
-         "beat": "The clerk sends one blank line for the name of your ruler. The baker lays the page on the long table. Everyone has brought a pen.",
+         "beat": "The clerk wants one name on the king’s line. At the mill, the child lays his decree on the flour map, blank side up. “How many names can you fit?”",
          "requires": [
           "empire_imposes",
           "edge_of_the_enclave"
@@ -2253,11 +2253,11 @@
           }
          ],
          "offer": {
-          "body": "Narrow the Village gap while keeping the island varied and your signature broad.",
-          "hint": "[Y] Aim below {$hub.free_gap_lte} in the Village. Captain mode 2 Q culls a spare word and R grows another. Keep {$hub.free_diversity} kinds of atom and {$hub.free_signature} words."
+          "body": "Narrow the Village spectral gap so the two lowest energies sit close together. Keep the island diverse and your signature broad.",
+          "hint": "[Y] Aim for a Village spectral gap below {$hub.free_gap_lte}. Captain mode 2 Q culls a spare word. Use R to grow a pair that narrows the gap. Keep {$hub.free_diversity} atom types across the island and {$hub.free_signature} words in your signature."
          },
          "ending": true,
-         "done": "The Demos are free. There are names in the margins, names across the seal, names right through the king’s red line. The last to sign is the child from the pond. She folds the page into a boat.",
+         "done": "The Demos are free. The child folds the page into a boat. A whole village sails inside it, the king’s red line across the bow.",
          "scope": {
           "graph": "Village",
           "hats": [
@@ -3010,7 +3010,7 @@
         {
          "id": "lantern_door",
          "display_name": "Lantern Country — The Door",
-         "beat": "Five lights shine through a slit in the Blood Ledger. Inside the castle seal, the Lamplighters are keeping watch.",
+         "beat": "The child launches her paper boat. Five pinpricks of light shine through the castle seal in the Blood Ledger. Someone down there is signaling to her.",
          "requires": [
           "island_free"
          ],
@@ -3021,7 +3021,7 @@
           }
          ],
          "offer": {
-          "body": "Find Lanternfall, one level below the Blood Ledger.",
+          "body": "Find Lanternfall inside the castle seal, one level below the Blood Ledger.",
           "hint": "[O] Blood Ledger, [H] 🏰📜. Captain [7] [R] Chart Lanternfall, depth 2.",
           "faction": "Lamplighters"
          },
@@ -3032,12 +3032,13 @@
             "attention": 0.02
            }
           }
-         }
+         },
+         "done": "A Lamplighter dips her beacon. The child dips the bow in reply."
         },
         {
          "id": "chain_ends",
          "display_name": "What Survives — The Chain Protects Its Ends",
-         "beat": "You walked through the door they left in the dark, and the coast took your measure. Five stations, spaced in the Lamplighters' alternating rhythm: close-far-close-far. Because the bonds alternate, the pattern wants to pin a zero-energy mode at the bridge — but look again: the bridge lamp 🌉 stands unlit, its word missing from the chain. Count the pattern, not the lamps: how many weak-strong walls stand between the bridge and the open water is an integer, and integers cannot change smoothly. That is what protection means here — the third invariant of the four — and the Lamplighters are running their chain around a hole shaped exactly like its own protected mode.",
+         "beat": "A short stride between towers, then a long one. The keeper walks all five stations with you. The alternating bonds give the chain a winding number, an integer that holds as long as the gap and symmetry hold. Its protected zero-energy mode belongs at the bridge. There’s an empty socket there.",
          "requires": [
           "lantern_door"
          ],
@@ -3050,8 +3051,8 @@
           }
          ],
          "offer": {
-          "body": "Hold the Lamp — keep the beacon 🪔 bright while the chain runs; witness is the only contract they honor.",
-          "hint": "Feed the chain at its ends, not its middle. Druid [0] on the beacon's plot: [E] excites 🪔; let it run and hold the beacon bright. The bridge lamp 🌉 cannot be lit yet — its word is not in the chain.",
+          "body": "Keep the beacon 🪔 at the end of Lanternfall’s chain above 52%.",
+          "hint": "Feed the beacon 🪔 at the end of the chain. In Lanternfall, Captain [7] [G] [F] attends 🪔🗼. Use Druid [0] [E] to Superpose, then let the chain run.",
           "faction": "Lamplighters"
          },
          "on_open": {
@@ -3060,12 +3061,13 @@
             "trust": 0.08
            }
           }
-         }
+         },
+         "done": "The beacon holds. In its light you can see little wet footprints all the way to the empty socket."
         },
         {
          "id": "lantern_teaching",
          "display_name": "Lantern Country — The Teaching",
-         "beat": "They watched you hold the light with nothing to gain by it, and that is the whole of their ledger. The Lamplighters keep one word closer than any signal code — the bridge, the crossing their chain is built to protect and has never once owned. Hold the lamp once more, deliberately, and they will say it slowly enough to keep.",
+         "beat": "“She wants to know how to get across.” The keeper cups her hands around the wick. “Give me a little more light and I’ll show you how we write bridge.”",
          "requires": [
           "chain_ends"
          ],
@@ -3079,7 +3081,7 @@
           }
          ],
          "offer": {
-          "body": "The Bridge Teaching — hold the beacon once more, deliberately, and the Lamplighters will teach you the bridge (🌉/🪔).",
+          "body": "Hold Lanternfall’s beacon 🪔 above 55% to learn the bridge word 🌉🪔.",
           "hint": "Lanternfall, Druid [0] [E] on 🪔. Claim [X][Y]. Low 🔥? Village [Y][C].",
           "faction": "Lamplighters",
           "type": 1,
@@ -3095,12 +3097,13 @@
             "trust": 0.08
            }
           }
-         }
+         },
+         "done": "The keeper writes 🌉🪔 in soot on your palm. You close your fingers carefully."
         },
         {
          "id": "lantern_wakes",
          "display_name": "Lantern Country — The Bridge Lights",
-         "beat": "The bridge word is yours, and the chain has a gap shaped exactly like it. Plant it and the pattern closes: five lamps, alternating bonds, and at last a place for the protected mode to live. This chain is complete in itself — nothing here needs carrying to the village. Some countries couple; this one closes.",
+         "beat": "There’s a thumbprint of soot on the bridge rail now. Here at the end of the chain, the word on your palm can give the protected mode a place to live.",
          "requires": [
           "lantern_teaching"
          ],
@@ -3115,7 +3118,7 @@
           }
          ],
          "offer": {
-          "body": "Light the Bridge — plant the bridge word (🌉/🪔) into Lanternfall and close the chain.",
+          "body": "Plant 🌉🪔 in Lanternfall to complete the chain.",
           "hint": "Lanternfall, Captain [7] mode [2]. [Q] Cull if full. [R] Grow 🌉🪔.",
           "faction": "Lamplighters"
          },
@@ -3125,12 +3128,13 @@
             "legitimacy": 0.06
            }
           }
-         }
+         },
+         "done": "A line of light runs under the planks. The child steps out far enough to see her boat below."
         },
         {
          "id": "chain_flipped",
          "display_name": "What Survives — The Middle Cannot Hold",
-         "beat": "Now try the horn. Pour the same care into 📯, mid-chain, and watch the chain refuse: whatever you park there walks off down the bonds within the hour. No zero mode lives in the bulk — the horn is on the wrong side of every weak-strong wall. Sit with what that means: same lamps, same oil, same light; only position in the pattern decides what survives. The protection was never in the atoms. It lives in the space between them.",
+         "beat": "Halfway across, the child tries the horn. Its note travels away along the bonds. No zero mode holds it in the middle. She turns to check the light behind her.",
          "requires": [
           "lantern_wakes"
          ],
@@ -3149,8 +3153,8 @@
           }
          ],
          "offer": {
-          "body": "The Middle Cannot Hold — let the horn go dark and keep the bridge burning: let 📯 settle while 🌉 still burns.",
-          "hint": "In Lanternfall: Druid [0] on the horn's plot: [E] excites 📯 — then stop and watch the bulk disperse it. The chain keeps its ends, not its middle."
+          "body": "In Lanternfall, let 📯 fall below 25% while 🌉 stays above 35%.",
+          "hint": "Let the horn fade while the bridge stays lit. Try Druid [0] [E] on Lanternfall’s [H] 📯🏁, then stop and watch the note spread."
          },
          "on_open": {
           "standing": {
@@ -3158,7 +3162,8 @@
             "legitimacy": 0.06
            }
           }
-         }
+         },
+         "done": "The horn dies away. The bridge still shines. She lets go of the rail."
         }
        ]
       }
@@ -3175,7 +3180,7 @@
         {
          "id": "the_crossing",
          "display_name": "What Fades — The Crossing",
-         "beat": "Past the horizon there is a country where the party never ends, and that is precisely what is wrong with it. The Gilded Rot: wine, masks, roses in impossible colors — the aristocracy dancing above the grinding machine. Stand anywhere on that gilded floor and feel what the island never let you feel: the floor drinks. This is wet country. The Bath is not a monster and it is not a wall; it is the patient fact that everything here couples to everything it touches, and what couples, leaks. Notice who dances here anyway: the Carrion Throne keeps a house in the fading country. The empire of perfect order has always known where the exit was.",
+         "beat": "One layer up, the Ledger’s next seal opens onto a ballroom. Beneath the dancers’ heels you hear the same surf. A courtier of the Carrion Throne fishes the boat from the punch bowl and laughs. The ink is running.",
          "requires": [
           "chain_flipped"
          ],
@@ -3190,8 +3195,8 @@
           }
          ],
          "offer": {
-          "body": "Bring Light In — carry something coherent into the gilded rot: superpose a qubit there and hold its coherence.",
-          "hint": "[O] Blood Ledger. Chart [J] ⚜👥 with Captain R to reach Gilded Rot at depth 2. Superpose a plot with the Druid and hold its coherence."
+          "body": "Chart Gilded Rot and raise coherence there to at least 30%.",
+          "hint": "Superpose a plot in Gilded Rot. From Lanternfall, Captain [E] goes up to the Blood Ledger [O]. In Tend, [J] ⚜👥 [R] charts Gilded Rot at depth 2. Attend with [F], then use Druid [0] [E]."
          },
          "chart": "GildedRot",
          "on_open": {
@@ -3200,12 +3205,13 @@
             "attention": 0.08
            }
           }
-         }
+         },
+         "done": "For a moment every stroke stands out. The child has written the last letter of her name backward."
         },
         {
          "id": "the_gray",
          "display_name": "What Fades I — The Gray",
-         "beat": "Now watch what the wet country does to bright things. The populations do not move. The bubbles hang exactly where you left them. And the color drains anyway — coherence bleeding out through channels no population can see, the radius shrinking, the world going gray while nothing happens. This is dephasing: the Bath eats phase first (T₂), long before it touches substance (T₁). You have had a sense organ for this your whole life — purity as size, coherence as color — and the enclave never once let it fire. Grief is just the name for information leaving. The roses know: they wilt in season here, and their wilting accelerates their wilting.",
+         "beat": "A Rose Warden holds the boat by its driest corner. “If the ink goes, who’ll know she signed?” Pure dephasing drains color without shifting populations. Here coherence fades faster (T₂) than populations relax (T₁). At the Warden’s feet, each wilted rose hastens the next.",
          "requires": [
           "the_crossing"
          ],
@@ -3226,8 +3232,8 @@
           }
          ],
          "offer": {
-          "body": "Watch It Fade — take one word from the wet country, hold a qubit coherent, then stand witness while the Bath drinks the color out and the biome grays.",
-          "hint": "The first ask you complete by losing. Icon [5]: one Gilded word (track, ripen, [R]). Then Druid [0] superpose, and wait while the color drains — Operator [9], mode 2, [E] reads the fading live."
+          "body": "Incorporate one Gilded Rot loop. Watch coherence fall from at least 30% to 12% or less in one biome, with purity at 85% or less.",
+          "hint": "Incorporate a Gilded Rot loop and watch the color fade. Icon [5] [F] tracks it. When ripe, press [R]. If needed, Superpose with Druid [0] [E]. Leave a plot attended and wait. [N][O] shows purity."
          },
          "on_open": {
           "standing": {
@@ -3235,12 +3241,13 @@
             "trust": 0.06
            }
           }
-         }
+         },
+         "done": "The last letter bleeds into the fold. The Warden saves the blank scrap anyway."
         },
         {
          "id": "watching_keeps",
          "display_name": "What Fades II — Watching Keeps",
-         "beat": "On the coast of the wet country the Lamplighters keep one more station: a single lamp and a horn, bound by the guild's tightest link — and the horn is dying. Every breath it holds leaks to the open air, fast. The guild's remedy is not oil and it is not repair. It is attention. Measure the horn and it pins where your glance left it; measure it again before the Bath finishes its sip and it pins again. Watched unceasingly, it cannot die at all — the Zeno latch, the guild's oldest secret. Understand what has happened to your oldest verb: in the enclave, looking was the only way to spend. Out here, looking is the only way to keep.",
+         "beat": "Inside Lanternfall’s lamp tower, a keeper puts her ear to the horn. “Again. As close together as you can.” Down here the horn leaks so fast that the drain itself acts like a watch on the pair. Transfer out of the lamp slows to a crawl. This is the Zeno latch.",
          "requires": [
           "the_gray"
          ],
@@ -3262,8 +3269,8 @@
           }
          ],
          "offer": {
-          "body": "Keep the Horn — the Lamplighters' horn is dying into the open air. Watch it alive: measure it over and over, and keep 📯 burning.",
-          "hint": "[O] Blood Ledger. Chart [H] 🏰📜 into Lanternfall, then [G] 🪔🗼 into the Zeno Latch at depth 3. Use Captain R at each step. Strike repeatedly with Ace R to keep 📯 bright."
+          "body": "Reach the Zeno Latch and keep 📯 above 35%. You need six measurements in all. Earlier strikes count.",
+          "hint": "Strike repeatedly at the Zeno Latch. From [O] Blood Ledger, use Captain [7] in Tend. Chart [H] 🏰📜 into Lanternfall, then [G] 🪔🗼 to depth 3. Attend [G] 🪔📯 with [F]. Ace [8] [R] strikes."
          },
          "chart": "ZenoLatch",
          "on_open": {
@@ -3272,7 +3279,8 @@
             "trust": 0.1
            }
           }
-         }
+         },
+         "done": "A breath still sounds in the horn. The keeper takes her first full breath in a long while."
         }
        ]
       }
@@ -3289,7 +3297,7 @@
         {
          "id": "the_verbs_come_home",
          "display_name": "What Fades — The Verbs Come Home",
-         "beat": "You kept the horn alive with nothing but attention, and the country noticed. The toolmakers' hats wake in your hands — not by decree, but by geography: the Spark's jolt and the Merchant's contracts were never sealed, only homeless, because a pump needs somewhere for the flow to GO. The enclave has no outside; the wet country is all outside. Stand on ground that leaks and the jolt fires — a one-shot kick of the very dissipation the Bath uses against you, turned to your hand. It can do the one thing no rotation can: make a faded thing pure again. Light grows; rain renews.",
+         "beat": "The keeper’s fingers are cramped around the horn. A Millwright takes her place and hands you a spring-loaded Spark. On wet ground one squeeze sends a pulse through the Bath. It can restore purity to a faded qubit where a rotation alone can’t.",
          "requires": [
           "watching_keeps"
          ],
@@ -3301,8 +3309,8 @@
           }
          ],
          "offer": {
-          "body": "Rain on the Fields — jolt a wet-country qubit toward a pole with the Spark. One kick, paid in the pole's own emoji.",
-          "hint": "Spark hat (4), ⚡ mode: stand in the fading country, pick a plot, E reads the gauge (odds, kT, price), then R jolts north or Q jolts south. On the island the chips grey — the enclave holds."
+          "body": "Use the Spark once on open ground to jolt a qubit toward either pole. Pay in that pole’s own atom.",
+          "hint": "Pick a wet-country plot and use Spark [4] mode [1] ⚡. [E] shows the odds, kT and price. Press [R] for north or [Q] for south. The island is closed."
          },
          "on_open": {
           "standing": {
@@ -3310,12 +3318,13 @@
             "trust": 0.06
            }
           }
-         }
+         },
+         "done": "The spring kicks back against your thumb. The Millwright grins. “Felt it go the other way, did you?”"
         },
         {
          "id": "the_first_contract",
          "display_name": "What Fades — The First Contract",
-         "beat": "The jolt is a hand on the wheel; a contract is a millrace. The Merchant's three channels are the Bath's own grammar, priced and signed: thermal contact leaves the field warm and the entropy bank breathing; pure dephasing sells your shimmer for heat — nothing lands in the wallet, but kT climbs and the season's rite pays the difference; amplitude damping pins the pole and pays hard, and cools the country toward purity as it does. The counterparty on every page is the environment itself — the one partner that cannot default, and cannot stop. The brokers of the fading country sign with a warning they give free of charge: a channel runs until you close it.",
+         "beat": "A Bone Merchant sets a brass tap on the counter. “A jolt lasts a blink. How long do you want to leave this open?” The Bath takes the other side of the bargain. Even while you’re away, the channel runs.",
          "requires": [
           "the_verbs_come_home"
          ],
@@ -3332,8 +3341,8 @@
           }
          ],
          "offer": {
-          "body": "Sign and Settle — open a standing export in wet country, let it pay, then close it yourself.",
-          "hint": "Merchant hat (6): 1/2/3 picks the channel (thermal ~ keeps the field warm · dephase . sells phase for heat · damp | pins and pays). E reads the order book, Q signs the export... and F settles it. A contract left open drinks forever."
+          "body": "Open one export channel on wet ground with the Merchant, let it run, then settle it.",
+          "hint": "Merchant [6] exports with [Q] and settles with [F]. [E] reads the order book. [1] Thermal keeps the field warm. [2] Dephase trades coherence for heat, with no immediate payout. [3] Damp pays out and cools the field toward purity."
          },
          "on_open": {
           "standing": {
@@ -3341,12 +3350,13 @@
             "trust": 0.08
            }
           }
-         }
+         },
+         "done": "The tap squeaks shut. The Merchant slides the account across to you, still wet along one edge."
         },
         {
          "id": "the_basin",
          "display_name": "What Fades III — The Basin",
-         "beat": "A thread of ash drifts through the Woodlot. Below the last ember, an urn feeds on its own ashes. Once it fills far enough, you can take your hands away.",
+         "beat": "Who’ll know she signed? In the Woodlot inside the Village’s word for Labor, a cutter feeds shavings to a fire. Beneath that fire, a Brother of Ash traces names in an urn. As with the wilting roses, the change feeds itself. Each pinch of ash draws more in.",
          "requires": [
           "watching_keeps"
          ],
@@ -3363,8 +3373,8 @@
           }
          ],
          "offer": {
-          "body": "Fill the Urn — push the shrine's urn ⚱ past its threshold and let the basin take over: hold ⚱ above 50% after your hands leave it.",
-          "hint": "[Y] Village. Chart Labor [G] 👥🍞 into the Woodlot, then [G] 🔥🍂 into the Shrine of Ashes at depth 3. Use Captain [R] at each step. Wear the Druid [0] and use Superpose [E] to lift the urn ⚱ off its 💀 pole."
+          "body": "Reach the Shrine of Ashes. Raise ⚱ above 50% and let the basin hold it there on its own.",
+          "hint": "Lift the urn off the skull pole at the Shrine of Ashes. From [Y] Village, use Captain [R] in Tend on [G] 👥🍞 for Woodlot, then [G] 🔥🍂 for the Shrine at depth 3. On [G] 💀⚱ use Druid [0] Superpose [E], then wait."
          },
          "chart": "ShrineOfAshes",
          "on_open": {
@@ -3373,12 +3383,13 @@
             "trust": 0.08
            }
           }
-         }
+         },
+         "done": "The ash keeps rising after you lift your hand. You trace her name again, last letter backward."
         },
         {
          "id": "the_chain_tested",
          "display_name": "What Fades III — The Chain, Tested",
-         "beat": "The Bath has reached the coast. Lanternfall's fog channels — shut through the whole closed age — are open, and the chain the Lamplighters built is finally standing in the weather it was designed for. Watch the bulk lanterns gray like everything else in wet country. Then look at the bridge. The zero mode holds. Topological patience was never a parlor trick for a sealed world: the pattern's protection is protection FROM something, and the something has arrived. What the pattern holds, it holds even now.",
+         "beat": "Up through the Woodlot, ash sticks to the wet handles of the saws. The fog has reached Lanternfall. Its channels are open to the Bath now. The keeper needs to know whether the bridge can still guide a child across when the middle lights go gray.",
          "requires": [
           "the_basin",
           "chain_flipped"
@@ -3400,8 +3411,8 @@
           }
          ],
          "offer": {
-          "body": "The Bridge Holds — with the Bath drinking at Lanternfall, keep the bridge lantern 🌉 above 35% while the biome grays around it.",
-          "hint": "[O] Blood Ledger. Chart [H] 🏰📜 with Captain R to return to Lanternfall at depth 2. Feed the ends."
+          "body": "Return to Lanternfall. Keep 🌉 above 35% as purity falls to 90% or less.",
+          "hint": "Feed the ends of the chain as Lanternfall grays. Captain [E] twice climbs from the Shrine to the Village. From [O] Blood Ledger, chart [H] 🏰📜 with Captain [R] in Tend to reach Lanternfall at depth 2."
          },
          "chart": "Lanternfall",
          "on_open": {
@@ -3413,12 +3424,13 @@
           "regime_changes": {
            "Lanternfall": "open"
           }
-         }
+         },
+         "done": "Through the fog you can pick out every plank. The keeper takes down the rope across the bridge."
         },
         {
          "id": "hiding_in_the_light",
          "display_name": "What Fades IV — Hiding in the Light",
-         "beat": "The Bath cannot eat what does not couple to it. In the Nulling Chamber the stargazers' telescope leaks — every lens loses photons to the void — and yet the Cartographers keep a signal alive in it indefinitely. Their trick is not shielding. It is interference: two couplings arriving with phases arranged so the paths into the drain cancel, and the light stands in a DARK STATE the drain cannot see. Hold that thought against everything the braid taught you: order, phase, engineered superposition — the loom's skills, turned to shelter. In wet country, the safest place to stand is a shape the Bath's eyes pass through. Elsewhere the same trick runs in reverse: the laser glint is a mode the Bath FEEDS, and the Wheel of Hours tells time by a current that never stops. Dissipation is not only an appetite. Managed, it is a garden.",
+         "beat": "The tower keeper wanted another strike. Inside the horn and flag, a Cartographer gently lifts your finger off the key. “Let the two paths meet.” At the right relative phase their amplitudes cancel at the leaking lens. The drain can’t see this dark state.",
          "requires": [
           "the_chain_tested"
          ],
@@ -3435,8 +3447,8 @@
           }
          ],
          "offer": {
-          "body": "The Dark State — the telescope 🔭 leaks to the void. Build the interference that hides it: hold 🔭 above 45% in spite of the drain.",
-          "hint": "[O] Blood Ledger. Chart [H] 🏰📜 into Lanternfall, then [H] 📯🏁 into the Nulling Chamber at depth 3. Use Captain R at each step. Let interference shield the telescope 🔭."
+          "body": "Reach the Nulling Chamber and hold the telescope 🔭 above 45% despite the drain.",
+          "hint": "Let interference shelter the signal in the Nulling Chamber. From [O] Blood Ledger, use Captain [R] in Tend on [H] 🏰📜 for Lanternfall, then [H] 📯🏁 for the chamber at depth 3. Attend [G] 🔭📍 with [F]."
          },
          "chart": "NullingChamber",
          "on_open": {
@@ -3445,7 +3457,8 @@
             "trust": 0.08
            }
           }
-         }
+         },
+         "done": "A star holds steady on the chart. The Cartographer gives it the little backward letter for a mark."
         }
        ]
       }
@@ -3462,7 +3475,7 @@
         {
          "id": "the_rite",
          "display_name": "What Fades V — The Rite",
-         "beat": "Now the harvest festival the island never held. In the enclave, reap was a volley of glances — mass measurement, surprisal paid per collapse, the only economy a closed world can run. Out here the word recovers its old meaning. A season of wet-country farming accumulates dissipation: populations drained to sinks, order surrendered to the Bath, entropy pooling in every register like rain in a cistern. The rite opens the cistern. You are paid kT·ΔS — temperature times the disorder consumed — in the exact units the physics keeps its books. Understand what you have become, because the Throne understood it first: an entropy source in a world of perfect order was a curiosity. An entropy FARMER in a world that leaks is an industry. Maxwell's demon has stopped freelancing and opened a bank. One thing remains before the door: a signature of {$hub.door_signature} icons — a vocabulary wide enough to speak with every country the webways touch. Your lexicon keeps the count (X, the SELF card).",
+         "beat": "Back under the dance floor, the grinding has a familiar beat. It’s a mill. The Throne has been harvesting the very disorder the Bath leaves behind. At Reap the rite pays kT·ΔS for the entropy consumed. The Rose Warden wants to see who gets paid.",
          "requires": [
           "hiding_in_the_light"
          ],
@@ -3479,8 +3492,8 @@
           }
          ],
          "offer": {
-          "body": "Open the Bank — reap two seasons with wet country under cultivation, and be paid from the entropy the Bath poured in.",
-          "hint": "Stand your farms in the fading country, let a season's dissipation pool, then reap. The rite pays kT·ΔS — the whisper will tell you when the extraction was real."
+          "body": "Incorporate {$berry.rite_gilded} Gilded Rot loops in all and Reap twice in total. Earlier loops and Reaps count.",
+          "hint": "Incorporate Gilded Rot loops and Reap two seasons. From [O] Blood Ledger, chart [J] ⚜👥 with Captain [R] in Tend. Icon [5] [F] tracks, [R] incorporates when ripe. Let dissipation build. Captain [7] [1] Ctrl+Shift+Q reaps. Attend again with [F] between seasons."
          },
          "on_open": {
           "standing": {
@@ -3491,12 +3504,13 @@
             "legitimacy": 0.08
            }
           }
-         }
+         },
+         "done": "The Warden turns the account over. On the clean side she writes a wage for the hands that swept the floor."
         },
         {
          "id": "the_door_stays_open",
          "display_name": "What Fades — The Door Stays Open",
-         "beat": "There is no seal anymore. The webways wake in every country that authored them — sixty-four biomes of pumps and drains and food-web flow, running the physics they were written for. The rest never authored a leak; they stay coherent by their own nature, enclaves born, not built. And the island — the island stays closed forever. Not because it must. Because it is home, and home is the thing the open world taught you to miss. The two irreversibilities are yours now: the scar you choose (measurement) and the fading you manage (the Bath). The invariants survive; everything else is negotiable. Farm accordingly.",
+         "beat": "The Bath can reach every country with a pump or a drain now. The island stays closed. You can’t undo a measurement or call the ink back out of the water. At the long table the child unfolds the scrap the Warden saved. “Do you remember how I wrote it?”",
          "requires": [
           "the_rite"
          ],
@@ -3507,15 +3521,16 @@
           }
          ],
          "offer": {
-          "body": "{$hub.door_signature} Words — walk through the door carrying every word the whole world taught you.",
-          "hint": "The island grew most of them; the far countries carry the rest. Claim what the teachers still owe you — the eagle's (🩸/🦅), the serfs' (💸/💀), the Ledger's (📜/🏰) — and harvest the words the wet country grows in its own registers: Icon hat (5), F tracks a loop, time ripens it, R incorporates, in any land where a word lives. {$hub.door_signature} is the door's ask."
+          "body": "Bring your signature to {$hub.door_signature} distinct words. Words you already know count.",
+          "hint": "Check your signature on Self [X][T]. Claim any teachings still owed on Arc [X][Y], such as the eagle’s 🩸🦅 or the serfs’ 💸💀. In any country, use Icon [5] [F] to Track an unfamiliar pair and [R] to Incorporate it when ripe."
          },
          "on_open": {
           "physics_changes": {
            "dissipative_dynamics": true
           }
          },
-         "ending": true
+         "ending": true,
+         "done": "You draw the last letter backward. She laughs so hard the baker comes in from the yard. He leaves the door open."
         }
        ]
       }
@@ -3749,7 +3764,7 @@
         {
          "id": "braid_order",
          "display_name": "What Survives IV — The Braid Cares About Order",
-         "beat": "The Scythe Provosts drill their recruits on two chores. Superpose, then couple — Hadamard, then CNOT — and you get the loom's thread: two qubits sharing one fate, more correlation than either holds alone. Run the same two chores backward and you get nothing shared at all. Same work, same tools, opposite worlds. A list of chores is a set; a drill is a word — and the enclave's operations do not commute. Order is the fourth invariant: it survives when everything it touched has been rotated away.",
+         "beat": "At the Village mill the Provost draws two paths in flour. “G then H, down through the Woodlot to Wildwood. H then G, through the Spring to the Hearth Keepers’ kitchen. Where would you rather have breakfast?”",
          "requires": [
           "island_free"
          ],
@@ -3767,8 +3782,8 @@
           }
          ],
          "offer": {
-          "body": "Two Chores, One Thread — superpose then couple: Hadamard first, CNOT second, and push the pair's mutual information past 1 bit.",
-          "hint": "Slow the Forest first: − (⏪) until its clock stops, so the pair holds still; = lets it run again. Druid [0]: Superpose (Hadamard) the control. Operator [9]: mark two plots, CNOT the pair. In that order — the other order makes something else entirely."
+          "body": "Two Chores, One Thread. Apply Hadamard to the control, then CNOT on the pair. Reach at least 1 bit of mutual information in the same biome.",
+          "hint": "Try the Starter Forest [U]. Press − (⏪) until the clock stops. On G use Druid [0] E. With Operator [9] [1], mark Shift+G then Shift+H. Press R for Gate, E for CNOT. [=] restarts the clock."
          },
          "on_open": {
           "standing": {
@@ -3776,12 +3791,13 @@
             "trust": 0.05
            }
           }
-         }
+         },
+         "done": "The pair holds a bit between them. The Provost puts a dab of honey on the end of each path."
         },
         {
          "id": "braid_word",
          "display_name": "What Survives IV — The Long Braid",
-         "beat": "One more drill — the Provosts' favorite. SWAP, then CNOT, then SWAP: three moves that spell a fourth. What you built is the same CNOT with its roles braided — control become target, target become control — a gate that is not on your keyboard, conjured by wrapping one you had inside two you had. Every program the enclave will ever run is a braid word like this one. And the words do not commute; that is precisely why they can compute.",
+         "beat": "A recruit with flour on her cuffs turns the Provost’s map round to face you. “He always gets to give the orders. Can you make him take one?”",
          "requires": [
           "braid_order"
          ],
@@ -3800,8 +3816,8 @@
           }
          ],
          "offer": {
-          "body": "The Long Braid — spell the reversed coupling: SWAP, then CNOT, then SWAP, and hold the pair above 1 bit.",
-          "hint": "Operator frame, one pair, three moves in order. The word you spell is CNOT-with-roles-reversed — a gate you were never given."
+          "body": "Reverse CNOT with SWAP, CNOT, SWAP in that order on one pair. Keep mutual information above 1 bit in that biome.",
+          "hint": "Keep the same two plots marked for all three gates. Operator [9] [1] R opens Gate. Choose SWAP, reopen for CNOT, then reopen for SWAP. Use F for more gates if needed."
          },
          "on_open": {
           "standing": {
@@ -3809,12 +3825,13 @@
             "legitimacy": 0.05
            }
           }
-         }
+         },
+         "done": "Control and target trade roles. The recruit calls the next drill and the Provost falls in."
         },
         {
          "id": "second_loop",
          "display_name": "What Connects I — The Second Loop",
-         "beat": "The forest's loops always paid you and always vanished — ripeness spent, walk forgotten. No longer. Watch the record: a tracked qubit that walks a closed path and comes home now files the path itself, not just its area. The Hearth Keepers call it the record; their geometers call it a loop class. One entry is a memory. Two entries are a QUESTION — because two closed walks on the same sphere can be arranged so that neither can be pulled free of the other without tearing. Close a second loop and the question becomes askable.",
+         "beat": "The child from the pond has tied sewing thread to the bow of her paper boat. “If it goes under the trees, I can pull it back.” Inside Raptor 🦅🐇 the thread runs out before the first bend.",
          "requires": [
           "island_free"
          ],
@@ -3826,8 +3843,8 @@
           }
          ],
          "offer": {
-          "body": "The Record Opens — track a forest qubit around a second closed walk and bank both loops in the record.",
-          "hint": "In the Starter Forest: Icon frame F tracks; time and the day/night Hamiltonian drive the walk. A loop freezes when it returns near its seed having enclosed real solid angle. E-inspect shows the record the moment it holds an entry."
+          "body": "Bank two closed walks in the Starter Forest’s loop record.",
+          "hint": "[U] Track Forest plots until two loops freeze. Icon [5] [1] F starts tracking. Press [=] if the clock is stopped. Let day and night turn. A walk must enclose solid angle and return near its start. E shows the record."
          },
          "on_open": {
           "standing": {
@@ -3835,12 +3852,13 @@
             "trust": 0.05
            }
           }
-         }
+         },
+         "done": "Two walks lie side by side in the Forest record. She lets out the last inch of thread."
         },
         {
          "id": "the_knot",
          "display_name": "What Connects II — The Knot",
-         "beat": "Here is the trap in the obvious thought: two loops on a sphere can never link — the sphere hasn't the room; anything drawn on it can slide off anything else. And yet the record says LINKED. The resolution is the oldest secret in the enclave: the sphere you see is a shadow. The qubit's full state lives one floor up, carrying the phase the shadow forgets, and on THAT floor loops truly link. Your Berry meter was always the accountant of the upper floor — ripeness was the shadow of a knot all along. Any two answers a qubit can give are linked circles up there. That is the geometric reason you can never hold both.",
+         "beat": "Inside the Forest’s 💀🌱, Biotic Flux forks. Follow 🌙🍄 for the wool smell of the Weavers Loft or 🍂💀 for the damp of the Mycelial Web. Back in the Forest the child twists a white root round the boat thread. “Will that hold?”",
          "requires": [
           "second_loop"
          ],
@@ -3852,8 +3870,8 @@
           }
          ],
          "offer": {
-          "body": "Wind Twice — arrange two recorded loops whose mutual winding reaches 2: one walk that turns twice about the other's axis.",
-          "hint": "In the Starter Forest: Drive one loop tight around the pole with Druid rotations, then walk the second qubit's loop around a different axis. The knot card (E-inspect) reads the pair's winding live."
+          "body": "In the Starter Forest, get a pair of frozen loops to a mutual winding of at least 2 in either direction.",
+          "hint": "[U] Wind one walk twice around the other’s axis. Track two plots with Icon [5] [1] F. Use Druid [0] Q or R to turn one near a pole and the other about a different axis. Check with Icon [5] [1] E."
          },
          "on_open": {
           "standing": {
@@ -3861,12 +3879,13 @@
             "trust": 0.06
            }
           }
-         }
+         },
+         "done": "The knot card says LINKED. She trusts the join enough to give you her end."
         },
         {
          "id": "loop_came_home",
          "display_name": "What Turns I — The Loop Came Home",
-         "beat": "A ripe loop came home. Same plot, same point on the sphere, same odds for every question you know how to ask — and the Hearth Keepers' geometers swear something returned different. They are right. The sphere you watch is a shadow; one floor up, the walk turned the state's hidden dial exactly half the solid angle it enclosed, and a full hemisphere's worth turns it to MINUS. The crop is home and it is not the same crop. No reading taken here alone will ever show you a minus sign. Hold a second qubit at home, one that never walked, and read the two together: what is invisible alone is plain in company. Phase is not a property. Phase is a relationship.",
+         "beat": "A paper prow noses back into the reeds. The child knows her boat by the king’s red line across the bow. “How do you know yours?” A qubit can come back to the same point on its sphere with its sign reversed.",
          "requires": [
           "second_loop"
          ],
@@ -3877,8 +3896,8 @@
           }
          ],
          "offer": {
-          "body": "Ask the Loop What It Kept — hold a reference qubit home, walk another around a ripe loop, and read the pair's sign in the mirror.",
-          "hint": "Icon hat (5). Pick the traveler. Key 2 opens the mirror 🪞: R marks a DIFFERENT plot as stay-home. Key 1, F tracks the traveler. Wait until ripe (do not Incorporate first). Key 2, E compares. A ripe traveler against a stay-home reads −1.",
+          "body": "Compare a ripe traveler with a different stay-home qubit in the same biome. Read −1 in the mirror.",
+          "hint": "Mark the stay-home plot before tracking the traveler. Icon [5] [2] 🪞 R marks the reference. Pick another plot, then [1] F to Track. At ripeness, before you Incorporate, use [2] E to Compare.",
           "math_note": "γ = Ω/2 = π at ripeness ⇒ |ψ⟩ → e^{iπ}|ψ⟩ = −|ψ⟩. Same Bloch point; opposite lift."
          },
          "on_open": {
@@ -3887,7 +3906,8 @@
             "trust": 0.05
            }
           }
-         }
+         },
+         "done": "The mirror reads −1. The child puts a finger on the plot that stayed home. “You needed somebody here to tell.”"
         }
        ]
       }
@@ -3904,7 +3924,7 @@
         {
          "id": "the_span",
          "display_name": "What Connects III — The Span",
-         "beat": "Whatever the world can touch, it can take. Now build the first thing nothing local can touch. Split one fermion between two shores — an anchor here, an anchor on a far shore — and the bit you store is their JOINT parity: readable at neither end alone, held by the pair. The Bath is patient, not omnipotent; it drinks only where it has a local handle, and a nonlocal parity offers none. Anchor one shore at home, where nothing leaks, and the span is immortal. The island the door could not open has become the strongest foundation in the open world. Home matters mechanically now, and forever.",
+         "beat": "Below the Pack Lords, 🐺🦌 opens the Millwright’s Union. A millwright uncoils a line. “I can mind this end. Who’s up in the Forest?” A span shares a fermion’s parity between two places. One closed shore keeps it safe from the Bath.",
          "requires": [
           "the_knot"
          ],
@@ -3915,8 +3935,8 @@
           }
          ],
          "offer": {
-          "body": "The Braid Alphabet — write into the span the only way a span can be written: braid its end-modes. Three braids, either shore.",
-          "hint": "Spark frame, 🌉 mode: F braids the shore you stand on — S here, √X on the far shore. Watch the parity odds move under the card (E)."
+          "body": "Reach three bridge braids in total. You can braid at either shore.",
+          "hint": "Use Spark [4] [2] 🌉 F at either end of a span. Need a span? Use R on a plot, then R on a plot in another biome, for example [U] and [Y]. The first shore gives S and the second gives √X. E shows parity odds."
          },
          "on_open": {
           "standing": {
@@ -3924,12 +3944,13 @@
             "trust": 0.08
            }
           }
-         }
+         },
+         "done": "Three braids in the book. The millwright eases her grip. Neither shore alone can give the bit away."
         },
         {
          "id": "turned_compass",
          "display_name": "What Turns II — Turn the Compass",
-         "beat": "Your loops came home and kept their shape. Before you learn what holds, learn what was never a thing at all. Every plot keeps a clock face — a local zero for its phase, a convention, a habit of bookkeeping. Turn one. The Operator's compass swings the whole dial: displayed phases jump, colors swing, half the ledger rewrites itself. And every prediction — every probability, every ripening, every deal — holds exactly. What a turn of convention can change was never physics. What no turn can change is what the world actually keeps. The Scythe Provosts approve: an auditor's first duty is knowing which entries in the books are real.",
+         "beat": "Inside the Forest’s ☀🌙, sand runs through the Wheel of Hours. A Scythe Provost draws a clock face in the spill and rubs out noon. “Where would you put it?” Each plot has its own zero for phase.",
          "requires": [
           "loop_came_home"
          ],
@@ -3941,8 +3962,8 @@
           }
          ],
          "offer": {
-          "body": "Turn Every Needle — re-zero the phase convention at three plots and watch what refuses to move.",
-          "hint": "Operator hat (9), compass mode 🧭: R turns the focused plot's convention (χ = π; every fence touching it flips). Free, always — bookkeeping is not physics. Turn three and compare what changed against what held.",
+          "body": "Turn the phase compass three times. Try a different plot each time and compare the odds.",
+          "hint": "Operator [9] [2] 🧭 R turns the focused plot for free. Each turn shifts its phase convention by π and flips every fence sign touching it.",
           "math_note": "|ψ⟩ → e^{iχ}|ψ⟩ per plot; A_ij → A_ij + χ_i − χ_j on the fences. Local freedom, no observable moved."
          },
          "on_open": {
@@ -3956,7 +3977,8 @@
             "gauge_overlay"
            ]
           }
-         }
+         },
+         "done": "Three turns. The fence signs flip, but the odds hold. The Provost shakes the sand out of his sleeve."
         }
        ]
       }
@@ -3973,7 +3995,7 @@
         {
          "id": "braid_alphabet",
          "display_name": "What Connects IV — The Braid Alphabet",
-         "beat": "The Provosts' drill returns with teeth. The span accepts no gates — no Hadamard, no rotation, nothing from your keyboard. Braiding its end-modes is the ONLY writing it understands, and braiding speaks exactly two letters: S on this shore, √X on the far one. The letters do not commute — you proved that with SWAP and CNOT long ago — so the braid WORD is the program, and some words can never be spelled at all. The scholars call the reachable ones Clifford; the Provosts call it an honest alphabet: small enough to drill, strong enough to matter, and protected by the same nonlocality that hides the bit.",
+         "beat": "The recruit has sewn S into one cuff and √X into the other. “Say I anchor first in the Forest and then down in the Weavers Loft. Which letter do I have to climb back for?”",
          "requires": [
           "the_span",
           "braid_word"
@@ -3985,8 +4007,8 @@
           }
          ],
          "offer": {
-          "body": "Spell and Seal — work the span's parity away from certainty with the two-letter alphabet, then hold it unread through a season.",
-          "hint": "Alternate shores: S then √X spells what neither letter can alone. The card's parity odds are your progress bar. Do not fuse yet."
+          "body": "Reach four bridge braids in total with the two-letter Clifford alphabet. The first three count. Save a span for fusion.",
+          "hint": "Spark [4] [2] 🌉 F braids at your shore. Try S at the first anchor, then √X at the second. Order matters. From the Loft, Captain [7] [1] E twice climbs to the Forest. Spark [4] [2] E checks parity odds."
          },
          "on_open": {
           "standing": {
@@ -3994,12 +4016,13 @@
             "legitimacy": 0.06
            }
           }
-         }
+         },
+         "done": "Four braids. She rolls up the S sleeve. “I’ll take the climb this time.”"
         },
         {
          "id": "the_fusion",
          "display_name": "What Connects V — The Fusion",
-         "beat": "Now collect. Fusion brings the two end-modes together and asks the only question the span can answer: even or odd. Born decides, surprisal pays — across BOTH shores at once, the one harvest whose crop was never in any field — and the bridge is gone, because reading it was localizing it, and localizing it handed the Bath the address. Every law of this world in one gesture: looking is paying, knowledge is extraction, and the demon's newest instrument obeys the demon's oldest rule. The Carrion Throne, which learned last season what an entropy farmer is worth, is now learning what UNREACHABLE STORAGE is worth. It will want the bridges. It cannot reach them. Neither fact will change.",
+         "beat": "The Carrion Throne sends a clerk with two scales. He sets one at each end of the span. Both pans hang empty. “Then bring the ends together.” The millwright looks to you before she lets go.",
          "requires": [
           "braid_alphabet"
          ],
@@ -4010,8 +4033,8 @@
           }
          ],
          "offer": {
-          "body": "Collect the Span — fuse the braided bridge and take the one harvest whose crop was never in any field.",
-          "hint": "Spark frame, 🌉 mode, standing on a shore the span touches: Q arms the fusion, F commits it. Born answers even or odd, surprisal pays on both shores at once, and the bridge is spent — reading it was localizing it. One fusion is the lesson."
+          "body": "Fuse one bridge to read its joint parity, even or odd. Fusion spends the bridge.",
+          "hint": "Stand at either anchor and fuse once. Spark [4] [2] 🌉 E shows the odds. Q arms Fuse and F confirms. The Born draw sets the outcome. Surprisal sets the payout across the two shores."
          },
          "on_open": {
           "standing": {
@@ -4022,12 +4045,13 @@
             "legitimacy": 0.06
            }
           }
-         }
+         },
+         "done": "The scales tip. The clerk writes down the answer and asks for another. The millwright shows him her empty hands."
         },
         {
          "id": "fence_remembers",
          "display_name": "What Turns III — The Fence Remembers",
-         "beat": "So if every plot's convention is free to turn, where does anything live that the turning cannot reach? Walk the fences. Every fence between two plots carries a sign, and a turn at either post flips it — but a turn touches every fence at that post AT ONCE, two by two around any closed circuit. The product around a closed fence-line never hears the turning. That product is the first number you have met that belongs to the loop and to no post on it. And count the places such numbers can live: comb a treelike corner of the ledger and it goes entirely flat — a tree keeps no books. Only the cycles remember. The Millwrights knew it in their bones: a ring of gears holds a truth no single gear owns.",
+         "beat": "One level up from the Millwright’s Union, the Pack Lords hear the gears through the ground. A millwright chalks a circuit on a board. “Pick a post. Count how many times the fence meets it on the way round.”",
          "requires": [
           "turned_compass"
          ],
@@ -4037,8 +4061,8 @@
           }
          ],
          "offer": {
-          "body": "Flip the Posts, Walk the Fence — read the loop card, turn a post, and certify that every closed fence-product held.",
-          "hint": "Operator hat (9), compass mode 🧭: E reads the loop card FIRST (β₁ cycles and their Wilson products), then R turns a post on one of those loops. The record certifies read → turn → held. Q combs the tree flat if you want to see what refuses to go; F scrambles everything for the full red-team.",
+          "body": "Read the loop card, then turn a post in that biome. Verify that every closed fence’s Wilson product holds.",
+          "hint": "Operator [9] [2] 🧭 E reads the loop card first. Find the cycles (β₁) and their Wilson products. R turns a post on a loop. To experiment afterward, Q combs the tree flat and F scrambles the conventions.",
           "math_note": "W(C) = Π s_ij invariant under s_ij → σ_i s_ij σ_j (each σ enters twice). Survivor count: β₁ = E − V + C."
          },
          "on_open": {
@@ -4047,12 +4071,13 @@
             "trust": 0.06
            }
           }
-         }
+         },
+         "done": "One sign flips on the way in and another on the way out. Every Wilson product holds. She hands you the chalk."
         },
         {
          "id": "the_number_lied",
          "display_name": "What Turns IV — The Number That Lied",
-         "beat": "The knot card told you LINKED, and the word did honest work — but the Carrion Throne would like you to notice what the number under it actually promises. Mutual winding counts turns about the PARTNER'S axis, and the axis is the partner's to swing. An integer, yes. Unable to drift, yes — it can only jump. But a number a legal move can jump is not an invariant; it is a diagnostic wearing an invariant's coat. There is one way to know which you hold: attack it. Change it without cutting anything, and it confesses. An invariant is not something a card declares. It is something that survives every attack the rules allow.",
+         "beat": "“You’d trust a child’s boat to that number?” The Throne’s clerk tilts the spindle under the thread. The fence products held when you turned a post. Mutual winding depends on which way the other loop’s axis points.",
          "requires": [
           "the_knot",
           "fence_remembers"
@@ -4063,8 +4088,8 @@
           }
          ],
          "offer": {
-          "body": "Break It Without Cutting — make the knot card's winding change by smooth moves alone: no loop cut, no record lost.",
-          "hint": "Icon hat (5): re-walk the partner's dance with its axis swung — steer the same qubit around a tilted circuit and bank the new loop beside the old ones. The card re-reads the strongest pair; if the integer moves while every banked record stands, the number confessed.",
+          "body": "Change the strongest mutual winding by smooth moves alone. Keep every banked loop intact.",
+          "hint": "Bank a new walk with the partner’s axis tilted. Try your Forest pair [U]. Track the same partner with Icon [5] [1] F and steer with Druid [0] rotations. Icon [5] [1] E checks the strongest pair. Look for two different readings without losing a loop.",
           "math_note": "w(A, B) is axis-relative: smooth moves of B swing area_axis(B) and change w with nothing torn. Integer-valued ⇏ invariant."
          },
          "on_open": {
@@ -4076,7 +4101,8 @@
             "trust": 0.05
            }
           }
-         }
+         },
+         "done": "The winding jumps with every thread intact. You take the line round your wrist before you tell her."
         }
        ]
       }
@@ -4093,7 +4119,7 @@
         {
          "id": "close_it_upstairs",
          "display_name": "What Turns V — Close It Upstairs",
-         "beat": "One loose end remains, and it is literal. You learned in the mirror that a ripe loop comes home with its sign turned — which means that one floor up, where the phase lives, the walk did NOT close. Its lift hangs open, loose ends split by exactly the holonomy the walk earned. The record has been refusing a question all this time on precisely these grounds: two curves can only link if both actually close, and yours do not. So close them. Walk the same loop again — the loose ends swing toward each other as the dial turns — and when a walk banks two full hemispheres, the ends meet. The lift is a true circle at last, and the record will finally accept the question you have wanted to ask since the second loop froze: do they link?",
+         "beat": "“Come back up,” the child calls. “I need both hands.” In the Starter Forest she’s unfolding the boat. Remember the mirror’s −1? A ripe walk comes home on the sphere. Upstairs, where phase counts too, the ends are still half a turn apart.",
          "requires": [
           "the_number_lied",
           "loop_came_home"
@@ -4109,8 +4135,8 @@
           }
          ],
          "offer": {
-          "body": "Walk It Twice — close a lift upstairs on each of two qubits, until the record accepts the linking question.",
-          "hint": "In the Starter Forest: Icon hat (5): track a qubit and let it walk its ripe loop TWICE without stopping (Ω = 4π closes the lift; the record stitches consecutive banked loops itself). Then do it again on a second qubit. The knot card's experimental line stops refusing the moment both lifts truly close.",
+          "body": "Close the lifts of two different Starter Forest qubits so the record can tell whether they link.",
+          "hint": "[U] Walk a ripe loop twice on each of two Forest plots. Icon [5] [1] F starts tracking. Keep tracking through both laps. The record stitches consecutive loops together. At Ω = 4π the lift closes. Check the experimental linking line with E.",
           "math_note": "Lift closes iff Ω ≡ 0 (mod 4π). gauss_linking(open lift) = NAN — refusal, not failure; earn the closed curve and the number becomes real."
          },
          "on_open": {
@@ -4120,7 +4146,8 @@
            }
           }
          },
-         "ending": true
+         "ending": true,
+         "done": "Both lifts close. The card can finally answer. You hold the page flat while she reads every name aloud."
         }
        ]
       }

@@ -7,8 +7,8 @@
       "tutorial_teaches": "core_loop",
       "faction": "Hearth Keepers",
       "biome": "TheDemos",
-      "body": "The Demos sleeps inside a grain. At Subsistence 👥🌾 [T], depth 0, select Capital 💰⚙ [H]. Captain R charts the Village at no cost, even in the dark. E goes Up. Back home, select 👥🌾 [G]. Captain F attends, Ace R strikes and Captain Q gathers the bank for 1🧺.",
-      "tutorial_hint": "Chart with Captain R. E goes Up. At home, attend, strike and gather.",
+      "body": "The Demos sleeps inside a grain. Hold it to your ear. The mill is still turning. At home [T], pick Capital 💰⚙ [H]. Captain R enters the Village, even in the dark. E climbs back. Pick Subsistence 👥🌾 [G]. Captain F attends, Ace R strikes, Captain Q gathers for 1🧺.",
+      "tutorial_hint": "Try Captain R to enter, E to climb. Attend, strike and gather.",
       "math_note": "A Strike banks a result and keeps the plot attended. Gather pays the bank and releases attention. One measure and one pop count.",
       "state_predicates": [
         {
@@ -36,7 +36,7 @@
       "tutorial_teaches": "contracts",
       "faction": "Millwright's Union",
       "biome": "TheDemos",
-      "body": "A miller leaves a loaf on your sill. The Millwrights want wheat in return. Accept here, take one of their contracts on the Deals page at Subsistence [T], then deliver it. Claim the lesson on the Arc.",
+      "body": "Flour sifts onto your sill. By morning there’s a loaf and a thumbprint in it. The Millwrights want wheat. Accept here, take one of their contracts on the Deals page at [T] and deliver 2🌾 for 3🍞. Claim the lesson on the Arc.",
       "tutorial_hint": "[T] Keep a Millwright contract on Deals. Claim the lesson on the Arc.",
       "math_note": "The lesson deal exchanges 2🌾 for 3🍞. Only a kept contract counts.",
       "signed": true,
@@ -67,7 +67,7 @@
       "tutorial_teaches": "wayfinding",
       "faction": "Hearth Keepers",
       "biome": "StarterForest",
-      "body": "Inside Raptor 🦅🐇 at depth 1, the hedge becomes a forest. Use [U] to get there. Attend each plot with Captain F, then drag to orbit. Hold Shift to mark two or more plots. Ace Shift+R strikes them together. Captain Shift+Q gathers and releases them.",
+      "body": "A rabbit gets into the flour. Its white tracks end at Raptor 🦅🐇. Inside lies the Starter Forest [U]. Attend each plot with Captain F. Drag to orbit. Hold Shift to mark two or more plots. Ace Shift+R strikes them together. Captain Shift+Q gathers and releases them.",
       "tutorial_hint": "[U] Attend every Starter Forest plot. Orbit, mass strike and gather.",
       "math_note": "Stand in the Forest, reveal the whole field, orbit, then use Mass Strike and Mass Gather. Gathering releases the probes.",
       "state_predicates": [
@@ -114,7 +114,7 @@
       "tutorial_teaches": "superposition",
       "faction": "Hearth Keepers",
       "biome": "StarterForest",
-      "body": "Under the canopy a rabbit pauses in a shaft of light. The eagle turns. Can one plot hold both answers?",
+      "body": "The last white print lies in a patch of sun. Look up through the same gap in the leaves and there’s the eagle. Can the plot hold both answers?",
       "tutorial_hint": "[U] Attend a Forest plot. Use the Druid hat to superpose it with E.",
       "math_note": "One Hadamard gate counts.",
       "state_predicates": [
@@ -143,7 +143,7 @@
       "tutorial_teaches": "entanglement",
       "faction": "Hearth Keepers",
       "biome": "StarterForest",
-      "body": "The eagle banks. The rabbit bolts. Weave a Bell pair so a reading of one plot can tell you about the other. Claim the weave and it leaves you a 🍼 for the first Reap.",
+      "body": "An eagle’s shadow crosses the clearing. A rabbit dives for cover. Weave a Bell pair so reading one plot tells you something about the other. Claim the weave and it leaves you a 🍼 for the first Reap.",
       "tutorial_hint": "[U] Mark two Forest plots. Weave a Bell pair with the Operator.",
       "math_note": "A Bell gate earns the lesson. Claim it for 1🍼.",
       "state_predicates": [
@@ -170,7 +170,7 @@
       "tutorial_teaches": "reap_season",
       "faction": "Hearth Keepers",
       "biome": "TheDemos",
-      "body": "The weaver left one bottle for the whole island. This first season, attend every bubble before you reap. Everything that's attended pays out on its whole state. Reap collects every bank first and releases every probe afterward. Next season you choose which plots to attend.",
+      "body": "One bottle has to see the whole island through. This first season, attend every bubble before you reap. Everything that's attended pays out on its whole state. Reap collects the banks and releases every probe. Next season you choose which plots to tend.",
       "tutorial_hint": "[T] Attend every bubble, then Captain Ctrl+Shift+Q to Reap.",
       "math_note": "A successful Reap counts. The first costs 1🍼. Later seasons cost 1, 2, 3, 5, 8 and so on.",
       "state_predicates": [

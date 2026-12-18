@@ -55,7 +55,16 @@ def test_open_world_by_keyboard(rig_boot, tmp_path):
     assert walk("hr") == "FreshwaterSpring"
     assert walk("ohrhr") == "NullingChamber"
     assert walk("egr") == "ZenoLatch"
+    # The shepherd's two bowls. Back out of the Apiary and take the other road.
     assert walk("igr") == "Apiary"
+    assert walk("ejr") == "Reality Midwives"
+    # The very same word Raptor has different destinations on the two levels.
+    assert walk("tjr") == "StarterForest"
+    assert walk("hr") == "Swift Herd"
+    assert walk("e") == "StarterForest"
+    # The Provost takes the same two turns in opposite orders from the mill.
+    assert walk("ygrhr") == "Wildwood"
+    assert walk("yhrgr") == "HearthKeepers"
     assert walk("u") == "StarterForest"
     child = walk("tgr")
     assert child.startswith("FX_")
@@ -63,6 +72,7 @@ def test_open_world_by_keyboard(rig_boot, tmp_path):
     assert walk("gr") == child
     assert walk("tp") == "TheDemos"
     log = (tmp_path / "web.log").read_text(encoding="utf-8", errors="replace")
+    assert "Invalid metadata identifier" not in log
     assert "SCRIPT ERROR" not in log
     assert "zero Lindblad operators built" not in log
 
