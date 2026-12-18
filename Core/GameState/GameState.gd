@@ -68,13 +68,18 @@ extends Resource
 # and the market lock's records carry `ask`, `pay` and `pieces_done`; held deals hold one hand
 # per undelivered piece. The exported fields are unchanged; the nested shape is not, and a clean
 # break was chosen over a migration: a v10 save is refused through the "old save" path.
-const CURRENT_SAVE_VERSION := 11
+# v12: save the complete navigation tree and monotonic simulation clock.
+# v11 has no session clock. Its FX_ names encode the opening addresses.
+const CURRENT_SAVE_VERSION := 12
 
 # Declared default 0 ("unstamped") ON PURPOSE: ResourceSaver omits properties
 # equal to the declaration default, so if this declared 4 a fresh save would
 # carry NO save_version line and be refused by its own floor. _init stamps
 # the real version; stored saves override it on load.
 @export var save_version: int = 0
+# Keep the potentially large atlas after save_version (SaveStore scans the header).
+@export var session_sim_seconds: float = 0.0
+@export var fractal_atlas: Dictionary = {}
 @export var advanced_mode_enabled: bool = false  # Enables advanced workbench controls in UI/tools
 
 ## Grid Dimensions (for variable-sized farms)
@@ -347,6 +352,60 @@ static func _normalize_known_icons(raw) -> Array:
 @export var plot_biome_assignments: Dictionary = {}
 # Structure: String(Vector2i) → biome_name
 # Example: "(0, 0)" → "Market", "(2, 0)" → "BioticFlux"
+
+# Between ResourceLoader and apply_state_to_farm, boot needs registry names
+# only. Farm initialization also mirrors its default signature into current_state.
+# Keep the original values until the farm is ready. Never export this staging data.
+var _before_boot: Dictionary = {}
+
+
+# Resource metadata belongs to this particular checkpoint file. A regular
+# capture creates a fresh GameState, so it never inherits the shelf label.
+func mark_story_checkpoint(beat_id: String, title: String, sequence: int, point: Dictionary) -> void:
+	set_meta("story_checkpoint", {
+		"beat_id": beat_id, "display_name": title, "sequence": sequence,
+		"point": point.duplicate(true),
+	})
+
+
+func story_checkpoint_info() -> Dictionary:
+	var info = get_meta("story_checkpoint", {})
+	if not info is Dictionary or str(info.get("beat_id", "")).is_empty():
+		return {}
+	return {
+		"beat_id": str(info.beat_id), "display_name": str(info.get("display_name", info.beat_id)),
+		"scenario_id": scenario_id, "sequence": int(info.get("sequence", 0)),
+		"sim_time_s": session_sim_seconds, "save_timestamp": save_timestamp,
+	}
+
+
+func prepare_for_boot() -> void:
+	_before_boot = {
+		"order": unlocked_biomes.duplicate(),
+		"active": active_biome_name,
+		"known": known_icons.duplicate(true),
+		"incorporated": incorporated_icons.duplicate(true),
+		"slots": active_icon_slots.duplicate(),
+	}
+	unlocked_biomes = unlocked_biomes.filter(func(b): return not b.begins_with("FX_"))
+	if unlocked_biomes.is_empty():
+		for biome_name in biome_states:
+			if not str(biome_name).begins_with("FX_"):
+				unlocked_biomes.append(str(biome_name))
+	if active_biome_name not in unlocked_biomes and not unlocked_biomes.is_empty():
+		active_biome_name = unlocked_biomes[0]
+
+
+func restore_boot_fields() -> void:
+	if _before_boot.is_empty():
+		return
+	unlocked_biomes = _before_boot.order
+	active_biome_name = _before_boot.active
+	known_icons = _before_boot.known
+	incorporated_icons = _before_boot.incorporated
+	active_icon_slots = _before_boot.slots
+	_before_boot.clear()
+
 
 func _init():
 	save_version = CURRENT_SAVE_VERSION

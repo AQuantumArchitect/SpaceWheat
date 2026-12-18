@@ -164,15 +164,6 @@ def test_ready_claim_outranks_leftover_arc_accept():
     coast = src(PROG).split("static func _coast_field_walk_line")[1].split("static func ")[0]
     assert "[0] Druid" in coast
     assert "[E] Superpose" in coast
-    assert "Never cull Woodlot" in obj or "keep Woodlot" in src(PROG)
-    cull = src(PROG).split("static func _cull_walk_line")[1].split("static func ")[0]
-    assert 'want == "Woodlot"' in cull
-    assert "keep Woodlot" in cull
-    assert 'return "▸ [C] Contracts"' not in cull
-    farm_src = src(ROOT / "Core" / "Farm.gd")
-    gate = farm_src.split("func _cull_gate_for(")[1].split("\nfunc ")[0]
-    assert 'biome_name == "Woodlot"' in gate
-    assert "never cull Woodlot" in gate
     grind = src(ROOT / "🍄" / "🧪" / "hive" / "grind_follow.py")
     assert "banner_c_esc_pong" in grind
     assert '"jolt" in blob.lower()' in grind
@@ -290,9 +281,6 @@ def test_ready_claim_outranks_leftover_arc_accept():
     assert "_plot_bound" not in spark_walk
     obj_fn = src(PROG).split("static func objective_text")[1].split("static func waiting_arc_offer")[0]
     assert "_spark_walk_line" in obj_fn
-    farm_cull = src(ROOT / "Core" / "Farm.gd").split("func named_cull_target")[1].split("func _cull_gate_for")[0]
-    assert "_biome_is_wet" in farm_cull
-    assert "wet_fallback" in farm_cull
     assert "_glyph_plot_key(\"🌉\", \"GildedRot\", false)" in wet or '_glyph_plot_key("🌉", "GildedRot", false)' in wet
     assert "_register_plot_key" in wet
     assert "scout: bool = true" in src(PROG)
@@ -367,9 +355,10 @@ def test_ready_claim_outranks_leftover_arc_accept():
     coast_ask = src(PROG).split("static func _is_coast_field_ask")[1].split("static func ")[0]
     assert "_leftover_flag_fired_handshake" in coast_ask
     berry = src(PROG).split("static func _berry_walk_line")[1].split("static func ")[0]
-    assert "_biome_unlocked(want)" in berry
-    assert "Chart %s" in berry
-    assert "_cull_walk_line" in berry
+    assert berry.index("_cross_to(want)") < berry.index("_berry_tracking()")
+    cross = prog.split("static func _cross_to(")[1].split("\nstatic func ")[0]
+    assert "get_slot_for_biome(want)" in cross and "_route_hint(want)" in cross
+    assert "_cull_walk_line" not in berry
     assert "_berry_qubit_live" in berry
     assert "_living_berry_plot_key" in berry
     assert "_plot_bound(_focused_col())" not in berry
@@ -486,42 +475,27 @@ def test_commerce_walk_names_the_market_key():
     assert "Deals [Y]" in walk
 
 
-def test_chart_short_names_the_village_walk():
-    """lantern_door: Captain [R] Add Biome short of the chart price, no walk
-    key. Origin next-key was a land with a blank chip. The price is 📜
-    (issue #103), sold on the Village board: name the trade walk, or the
-    trade's own short ask. Do not discover for them."""
+def test_chart_is_free_and_the_spotlight_follows_the_selected_route():
+    """Chart and Up work before the first charge, even with an empty wallet."""
+    runtime = json.loads(src(HANDOVER.with_name("campaign_runtime.json")))
+    assert runtime["chart_cost"] == {}
+    assert not {"discover_biome", "forecast_biome_discovery"} & runtime["verb_unlocks"].keys()
+    farm = src(ROOT / "Core" / "Farm.gd")
+    gate = farm.split("func can_discover_biome()")[1].split("\nfunc ")[0]
+    assert "current_plot_idx" in gate and '"cost": {}' in gate
+    assert "chart_target" not in gate and "story_flags_fired" not in gate
     prog = src(PROG)
-    assert "func _chart_supply_target" in prog
-    assert "func chart_short_refusal" in prog
-    target = prog.split("static func objective_target()")[1].split("static func ")[0]
-    assert "_chart_short()" in target
-    assert "_chart_supply_target()" in target
-    gather = prog.split("static func _chart_supply_target()")[1].split("\nstatic func ")[0]
-    assert "_supply_target(CampaignRuntime.chart_resource())" in gather
-    assert "_chart_trade_short()" in gather
-    assert '_hat_key_carrying("attend")' in gather
-    assert "StarterForest" not in gather
-    detail = prog.split("static func objective_detail()")[1].split("static func ")[0]
-    assert "_chart_short()" in detail
-    disc = prog.split("static func _discover_walk_line()")[1].split("\nstatic func ")[0]
-    assert "_chart_short" in disc
-    assert "_chart_supply_line" in disc
-    qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
-    disc_arm = qii.split('"discover_biome":')[1].split('"remove_biome":')[0]
-    assert "chart_short_refusal" in disc_arm
-    assert disc_arm.index("chart_short_refusal") < disc_arm.index("slots_full_refusal")
-    flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
-    lantern = next(f for f in flags if f.get("id") == "lantern_door")
-    hint = str(lantern.get("arc_quest", {}).get("hint", ""))
-    # Captain Chart: the authored hint names the 📜 source and the chart key;
-    # the trade/cull choreography lives in the banner walk, not the hint.
-    assert "Village" in hint
-    assert "📜" in hint
-    assert "[7]" in hint
-    assert "[R] Chart Lanternfall" in hint
-    assert "F reads" not in hint
-    assert len(hint) <= 70
+    target = prog.split("static func objective_target()")[1].split("\nstatic func ")[0]
+    walk = prog.split("static func _discover_walk_line()")[1].split("\nstatic func ")[0]
+    for cue in (target, walk):
+        assert "_route_hint(" in cue and "_named_discover_target()" in cue
+        assert "_chart_short" not in cue and "_chart_supply" not in cue
+        assert "_slots_full" not in cue and "_cull_walk_line" not in cue
+    guide = src(ROOT / "Core" / "Campaign" / "Guide.gd")
+    chart = guide.split("static func _chart(")[1].split("\nstatic func ")[0]
+    assert "ChartRoutes.gd" in chart and "next_step(" in chart
+    assert chart.index('_wear_for("discover_biome")') < chart.index("_pick_plot(step.seat)") < chart.index('_verb("chart")')
+    assert "_gather(" not in chart and "_make_room(" not in chart
 
 
 def test_basket_short_walks_the_village_trade_not_a_plot():
@@ -554,17 +528,11 @@ def test_basket_short_walks_the_village_trade_not_a_plot():
     assert "supply_walk_cue" in walk
     assert "[C] opens the board" in walk
     assert "_cross_to(biome)" in walk
-    # Gather walks restock BEFORE the last basket: sprout and chart both.
+    # Keep the basket warning on paid gathering. Travel needs no basket.
     sprout = prog.split("static func _sprout_gather_line()")[1].split("\nstatic func ")[0]
     assert "_basket_short()" in sprout and "_basket_pay_line()" in sprout
-    gather = prog.split("static func _chart_supply_line()")[1].split("\nstatic func ")[0]
-    assert "_basket_short" in gather
-    assert "_basket_pay_line" in gather
-    target = prog.split("static func _chart_supply_target()")[1].split("\nstatic func ")[0]
-    assert "_basket_short" in target
-    assert "_basket_pay_target" in target
-    chart_ref = prog.split("static func chart_short_refusal()")[1].split("\nstatic func ")[0]
-    assert "supply_refusal(\"🧺\", gather_price(), true)" in chart_ref
+    route = prog.split("static func _route_hint(")[1].split("\nstatic func ")[0]
+    assert "_basket_short" not in route and "_supply_" not in route
     # The board answers the walk with one next key.
     board = src(BOARD)
     cue = board.split("func supply_walk_cue(")[1].split("\nfunc _supply_row_cue")[0]
@@ -586,30 +554,11 @@ def test_basket_short_walks_the_village_trade_not_a_plot():
         assert "Village 🧺 [Q] pays a basket" not in text, rel
         assert "Village 🧺 plot" not in text, rel
         assert "sleeping 🧺 plot" not in text, rel
-    flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
-    lantern = next(f for f in flags if f.get("id") == "lantern_door")
-    hint = str(lantern.get("arc_quest", {}).get("hint", ""))
-    # Captain Chart hint: 📜 source + chart key (the 🧺 walk is the banner's).
-    assert "Village" in hint
-    assert "📜" in hint
-    assert "[7]" in hint
-    assert "[R] Chart Lanternfall" in hint
-    assert "F reads" not in hint
-    assert len(hint) <= 70
 
 
 def test_unreadable_wallet_fails_toward_village_basket():
-    """lantern_door: empty/unreadable wallet, [R] Find Lanternfall does not
-    pay 🧺. Origin _chart_short/_basket_short returned false when economy
-    was missing or mute, so discover walk kept compass prose. Mute wallet
-    is 0; fail toward the Village trade. Do not discover for them."""
+    """An unreadable balance is short for gathering and irrelevant for travel."""
     prog = src(PROG)
-    chart = prog.split("static func _chart_short()")[1].split("\nstatic func ")[0]
-    assert "_active_farm() == null" in chart
-    assert "_chart_have()" in chart
-    assert chart.count("return false") == 1
-    assert 'has_method("get_resource")' not in chart
-    assert 'not ("economy" in farm)' not in chart
     # No farm is not a wallet; a mute economy reads 0 (via _wallet) → short.
     sup = prog.split("static func _supply_short(")[1].split("\nstatic func ")[0]
     assert "farm == null" in sup
@@ -619,17 +568,10 @@ def test_unreadable_wallet_fails_toward_village_basket():
     assert 'not ("economy" in farm)' not in sup
     wallet = prog.split("static func _wallet(")[1].split("\nstatic func ")[0]
     assert "return 0.0" in wallet
-    disc = prog.split("static func _discover_walk_line()")[1].split("\nstatic func ")[0]
-    assert "_chart_short" in disc
-    assert "_chart_supply_line" in disc
-    gather = prog.split("static func _chart_supply_line()")[1].split("\nstatic func ")[0]
-    assert "_basket_short" in gather
-    assert "_basket_pay_line" in gather
-    chart_ref = prog.split("static func chart_short_refusal()")[1].split("\nstatic func ")[0]
-    assert "supply_refusal(\"🧺\", gather_price(), true)" in chart_ref
-    qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
-    disc_arm = qii.split('"discover_biome":')[1].split('"remove_biome":')[0]
-    assert "chart_short_refusal" in disc_arm
+    basket = prog.split("static func _basket_short()")[1].split("\nstatic func ")[0]
+    assert '_supply_short("🧺"' in basket
+    route = prog.split("static func _route_hint(")[1].split("\nstatic func ")[0]
+    assert "_wallet(" not in route and "_chart_have(" not in route
 
 
 def test_after_strike_the_plot_stays_attended_and_f_does_not_attend():
@@ -663,7 +605,7 @@ def test_after_strike_the_plot_stays_attended_and_f_does_not_attend():
 def test_lantern_teaching_names_one_next_key():
     """lantern_teaching: toast R-holds-reference / E-compares vs action bar
     Track-first / Loops, Ace [8] vs Icon [5]. Origin ask_line dumped the
-    paragraph. One next key: Arc accept, rail, [0] Druid, [E], then [C].
+    paragraph. Use Druid [0] [E] at the beacon. [C] is for buying fire.
     Do not dump the paragraph. Do not mill leftover first_breath."""
     prog = src(PROG)
     assert "func _is_teaching_ask" in prog
@@ -689,7 +631,6 @@ def test_lantern_teaching_names_one_next_key():
     assert '"X"' in target
     assert '"0"' in target or "druid" in target
     assert '"E"' in target
-    assert '"C"' in target
     assert "Lanternfall" in target
     text_fn = prog.split("static func objective_text()")[1].split("static func ")[0]
     assert "_is_teaching_ask(best)" in text_fn
@@ -719,8 +660,8 @@ def test_lantern_teaching_names_one_next_key():
     assert "[0]" in hint
     assert "[E]" in hint
     assert "🪔" in hint
-    assert "[C]" in hint
-    assert "[X]" in hint
+    assert "[C]" in hint and "🔥" in hint
+    assert "[X][Y]" in hint and "Claim [C]" not in hint
     assert "Druid" in hint
     assert len(hint) <= 70
     assert "Icon hat (5)" not in hint
@@ -730,10 +671,7 @@ def test_lantern_teaching_names_one_next_key():
 
 
 def test_lantern_wakes_names_unseat_then_plant():
-    """lantern_wakes: Lanternfall ring full; banner named empty J; Icon R
-    Track-first; next beat Middle Cannot Hold. Authored 🌉 in the biome
-    completes the plant only when the bridge word is seated. Name [Q] unseat
-    when the word is missing and the ring is full."""
+    """A full Lanternfall needs a spare word culled before growing the bridge."""
     prog = src(PROG)
     assert "func _empty_plot_exists" in prog
     assert "func _plant_ask_biome" in prog
@@ -750,10 +688,9 @@ def test_lantern_wakes_names_unseat_then_plant():
     assert "_plant_ask_biome" in target
     detail = prog.split("static func objective_detail()")[1].split("static func ")[0]
     assert "_empty_plot_exists" in detail
-    chips = src(ROOT / "Core" / "UI" / "IconChipResolvers.gd")
-    resolve = chips.split("static func resolve_r")[1].split("\nstatic func ")[0]
-    assert "plant_full_refusal" in resolve
-    assert "[Q] unseats" in resolve
+    assert '_wear_for("inject_icon")' in plant
+    room = guide.split("static func _make_room(")[1].split("\nstatic func ")[0]
+    assert "_cull_confirm_pending()" in room and '"F"' in room
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     assert "plant_full_refusal" in qii
     proj = src(ROOT / "Core" / "Quests" / "QuestStateProjectionService.gd")
@@ -770,15 +707,10 @@ def test_lantern_wakes_names_unseat_then_plant():
                and p.get("biome") == "Lanternfall" for p in preds)
     assert not any(p.get("type") == "atom_in_biome" for p in preds)
     aq = wakes.get("arc_quest") or {}
-    sp = aq.get("state_predicates") or []
-    assert any(p.get("type") == "gate_sequence_contains" and p.get("gate") == "inject_icon"
-               and p.get("biome") == "Lanternfall" for p in sp)
+    assert any((p.get("north"), p.get("south")) == ("🌉", "🪔") for p in preds)
     hint = str(aq.get("hint", ""))
-    assert "[5]" in hint
-    assert "[R]" in hint
-    assert "[Q]" in hint
-    assert "Lanternfall" in hint
-    assert "unseat" in hint.lower()
+    assert "Captain [7] mode [2]" in hint and "Lanternfall" in hint
+    assert hint.index("[Q] Cull") < hint.index("[R] Grow")
     assert len(hint) <= 70
     assert "Icon hat (5)" not in hint
     assert "Track first" not in hint
@@ -895,98 +827,62 @@ def test_braid_order_operator_after_hadamard_names_cnot():
     )
 
 
-def test_slots_full_names_cull_target_and_q():
-    """lantern_door: biome slots full; ▸ still [R]; no named cull target.
-    Refusal names the cull and the one key that does it. Do not cull for them."""
-    prog = src(PROG)
-    assert "func _slots_full" in prog
-    assert "func _named_cull_target" in prog
-    assert "func _cull_walk_line" in prog
-    assert "func slots_full_refusal" in prog
-    disc = prog.split("static func _discover_walk_line()")[1].split("\nstatic func ")[0]
-    assert "_slots_full" in disc
-    assert "_cull_walk_line" in disc
-    cull = prog.split("func _cull_walk_line")[1].split("\nstatic func ")[0]
-    assert "[Q] culls" in cull
-    assert "[F] confirms cull" in cull
-    assert "_cull_confirm_pending" in cull
-    assert "[7] Captain" in cull
-    assert "[R] Add Biome" not in cull
-    assert "_waiting_arc_line" in cull
-    assert 'want == "Woodlot"' in cull
-    assert "keep Woodlot" in cull
-    assert 'return "▸ [C] Contracts"' not in cull
-    target = prog.split("static func objective_target()")[1].split("static func ")[0]
-    assert "_slots_full()" in target
-    assert '"Q"' in target
-    farm = src(ROOT / "Core" / "Farm.gd")
-    assert "func named_cull_target()" in farm
-    assert "func _cull_gate_for(" in farm
-    can = farm.split("func can_remove_biome()")[1].split("\nfunc ")[0]
-    assert "_cull_gate_for(" in can
+def test_chart_and_up_follow_the_register_and_parent_without_culling():
+    tools = src(ROOT / "Core" / "GameState" / "ToolConfig.gd")
+    captain = tools.split("FRAME_CAPTAIN: {")[1].split("FRAME_ACE: {")[0]
+    tend, shape = captain.split('"shaping": {')
+    assert '"R": {"action": "discover_biome"' in tend
+    for mode in (tend, shape):
+        assert '"E": {"action": "forecast_biome_discovery"' in mode
+        assert '"remove_biome"' not in mode
+    assert '"Q": {"action": "remove_icon"' in shape
+    assert '"R": {"action": "inject_icon"' in shape
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
-    disc_arm = qii.split('"discover_biome":')[1].split('"remove_biome":')[0]
-    assert "Biome slots full" in disc_arm
-    assert "slots_full_refusal" in disc_arm
-    flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
-    lantern = next(f for f in flags if f.get("id") == "lantern_door")
-    hint = str(lantern.get("arc_quest", {}).get("hint", ""))
-    # Captain Chart hint names [7] then [R] Chart; the cull is the banner's.
-    assert "[7]" in hint
-    assert "[R] Chart" in hint
-    assert "F reads" not in hint
-    assert len(hint) <= 70
+    assert '_travel(biome_name, _instrument.current_plot_idx, false)' in qii
+    assert '_travel(biome_name, -1, true)' in qii
+    travel = qii.split("func _travel(")[1].split("\nfunc ")[0]
+    assert "action_ascend_fractal() if up" in travel and '"register_id": seat' in travel
+    assert "slots_full_refusal" not in travel and "chart_short_refusal" not in travel
+    worlds = src(ROOT / "Core" / "Instrumentation" / "FractalWorldService.gd")
+    enter = worlds.split("func enter_icon(")[1].split("\nfunc ")[0]
+    assert "Routes.target(parent_biome_name, register_id, north, south)" in enter
+    assert "atlas.ensure_latent_child(parent_id, register_id" in enter
+    assert "remove_biome" not in enter and "remove_icon" not in enter
+    up = worlds.split("func ascend()")[1].split("\nfunc ")[0]
+    assert "atlas.active_path[-2]" in up and "_visit(parent, place)" in up
 
 
-def test_paid_eagles_name_lanternfall_and_the_chart_key():
-    """lantern_door: eagles paid, slots open, Captain [R] Add Biome landed
-    GildedRot and the banner named no coast. Captain R now CHARTS the open
-    door's biome (no draw); the live ask names it and the one key that
-    charts it. Compass leans the coast. Pressure reads the arc quest, not
-    only flag predicates. Do not chart for them."""
+def test_cull_protects_home_bookmarks_authored_routes_and_live_children():
+    """A trim must not shift Woodlot or any other occupied route."""
+    inst = src(ROOT / "Core" / "Instrumentation" / "QuantumInstrument.gd")
+    trim = inst.split("func action_remove_icon(")[1].split("\nfunc ")[0]
+    guards = trim.split('preflight_action_cost("remove_icon"')[0]
+    assert "PlotRegisterResolver.resolve(farm, grid_pos)" in guards
+    assert "target_qubit < routes.home().size()" in guards
+    assert "routes.data().routes.get(biome_name" in guards
+    assert "int(seat) >= target_qubit" in guards
+    assert "int(link.register_id) >= target_qubit" in guards and '"live"' in guards
+    routes = json.loads(src(ROOT / "Core" / "Biomes" / "data" / "chart_routes.json"))
+    assert routes["routes"]["Village"]["0"]["target"] == "Woodlot"
+    assert routes["routes"]["Woodlot"]["0"]["target"] == "ShrineOfAshes"
+
+
+def test_lanternfall_door_names_the_ledger_path():
     prog = src(PROG)
-    assert "func _named_discover_target" in prog
-    disc = prog.split("static func _discover_walk_line()")[1].split("\nstatic func ")[0]
-    assert "_named_discover_target" in disc
-    assert "_chart_target_biome()" in disc
-    assert "[7] Captain, then [R] Chart %s" in disc
-    assert "[R] Chart %s" in disc
-    assert "[R] Chart —" in disc  # no open door: random draw
-    named = prog.split("static func _named_discover_target()")[1].split("\nstatic func ")[0]
-    assert "biome_evolving" in named
-    assert "biome_state_gte" in named
-    assert "_biome_unlocked" in named
-    disc_ask = prog.split("static func _is_discover_ask")[1].split("\nstatic func ")[0]
-    assert "biome_evolving" in disc_ask
-    assert "biome_state_gte" in disc_ask
-    target = prog.split("static func objective_target()")[1].split("static func ")[0]
-    paid = target.split("if _slots_full():")[1]
-    assert "_named_discover_target()" in paid
-    assert '"R"' in paid
-    forecast = src(ROOT / "Core" / "Gameplay" / "BiomeDiscoveryForecastService.gd")
-    assert "LIVE_DISCOVER_BOOST" in forecast
-    assert "arc_quest" in forecast.split("static func _biomes_under_pressure")[1].split("static func _biome_alignment")[0]
-    assert "story_offers" in forecast
-    assert "func _live_discover_biomes" in forecast
-    assert "flag_door_is_resolved" in forecast
-    qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
-    compass = qii.split("func _execute_discovery_forecast")[1].split("\nfunc ")[0]
-    assert "_named_discover_target" in compass
-    assert "leans" in compass
+    walk = prog.split("static func _discover_walk_line()")[1].split("\nstatic func ")[0]
+    assert "_route_hint" in walk and "_chart_target_biome()" in walk
+    hint_source = prog.split("static func _route_hint(")[1].split("\nstatic func ")[0]
+    assert "next_step" in hint_source and "_focused_col" in hint_source
+    assert "_mode_key" in hint_source and "_verb_key_of" in hint_source
     flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
     lantern = next(f for f in flags if f.get("id") == "lantern_door")
-    hint = str(lantern.get("arc_quest", {}).get("hint", ""))
-    preds = lantern.get("predicates") or []
-    assert not any(p.get("biome") for p in preds)
-    arc_preds = (lantern.get("arc_quest") or {}).get("state_predicates") or []
-    assert any(p.get("biome") == "Lanternfall" for p in arc_preds)
-    assert "Lanternfall" in hint
-    assert "Village" in hint
-    assert "📜" in hint
-    assert "[7]" in hint
-    assert "[R] Chart Lanternfall" in hint
-    assert "F reads" not in hint
-    assert len(hint) <= 70
+    assert not any(p.get("biome") for p in lantern.get("predicates", []))
+    arc = lantern["arc_quest"]
+    assert any(p.get("biome") == "Lanternfall" for p in arc["state_predicates"])
+    hint = arc["hint"]
+    assert "[O] Blood Ledger" in hint and "[H] 🏰📜" in hint
+    assert "[7] [R] Chart Lanternfall" in hint and "depth 2" in hint
+    assert "Village" not in hint and "5📜" not in hint and len(hint) <= 70
 
 
 def test_berry_walk_names_one_first_breath_key():
@@ -1025,14 +921,16 @@ def test_berry_walk_names_one_first_breath_key():
     assert "⏩" not in hint
 
 
-def test_plant_walk_names_the_icon_hat_key():
-    """Wave 11: 'Icon hat (5)' named no bracketed key. Derive [5] then [R].
-    Do not plant for them. Unaffordable picker axes name the cost."""
+def test_plant_walk_uses_captain_grow_and_names_unaffordable_costs():
+    """Use the current hat for planting. Keep the picker cost and refusal cues."""
     prog = src(PROG)
     assert "func _is_plant_ask" in prog
     assert "func _plant_walk_line" in prog
     plant = prog.split("func _plant_walk_line")[1].split("\nstatic func ")[0]
     assert "planting_step(pred, q)" in plant
+    guide = src(ROOT / "Core" / "Campaign" / "Guide.gd")
+    grow = guide.split("static func _plant(")[1].split("\nstatic func ")[0]
+    assert grow.index('_wear_for("inject_icon")') < grow.index('_verb("plant")')
     assert "_empty_plot_key" in prog
     assert "_sprout_gather_line" in prog
     assert "StarterForest" in prog
@@ -1077,13 +975,14 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     hint = str(voices.get("arc_quest", {}).get("hint", ""))
     assert "Forest" in hint
     assert "🌱" in hint
-    assert "[5]" in hint
-    assert "[R]" in hint
+    assert hint.index("[U] Forest") < hint.index("[Y] Village")
+    assert "Captain [7] mode [2]" in hint and "[R] Grow" in hint
+    assert "[C]" not in hint and "[5]" not in hint
     assert "GHJKL" not in hint
     assert len(hint) <= 70
     gloss = src(ROOT / "Core" / "Quests" / "PredicateGloss.gd")
     assert "need 5🌱 from Forest" in gloss
-    assert '"plant": "icon"' in gloss
+    assert voices["scope"]["hats"] == ["captain"]
     voices_pred = voices.get("arc_quest", {}).get("state_predicates", [{}])[0]
     assert voices_pred.get("gate") == "inject_icon"
     inst = src(ROOT / "Core" / "Instrumentation" / "QuantumInstrument.gd")
@@ -1099,19 +998,13 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "QuestPlanting.is_gate(pred)" in plant_ask
     assert "func _is_discover_ask" in prog
     assert "func _discover_walk_line" in prog
-    assert "func _chart_supply_line" in prog
-    assert "[7] Captain" in prog
-    disc = prog.split("static func _discover_walk_line()")[1].split("\nstatic func ")[0]
-    assert "_chart_short" in disc
-    assert "[R] Chart" in disc
-    wood = next(f for f in flags if f.get("id") == "woodlot_door")
-    whint = str(wood.get("arc_quest", {}).get("hint", ""))
-    assert "📜" in whint
-    assert "Village" in whint
-    assert "[7]" in whint
-    assert "[R]" in whint
-    assert "F reads" not in whint
-    assert len(whint) <= 70
+    for bid, seat, place in (("woodlot_door", "[G] Labor 👥🍞", "Woodlot"),
+                             ("spring_door", "[H] Hearth 🔥❄", "Spring")):
+        door = next(f for f in flags if f["id"] == bid)
+        route = door["arc_quest"]["hint"]
+        assert route.index("[Y] Village") < route.index(seat) < route.index("[7] [R] Chart")
+        assert place in route and "depth 2" in route
+        assert "📜" not in route and len(route) <= 70
     contact = next(f for f in flags if f.get("id") == "woodlot_contact")
     chint = str(contact.get("arc_quest", {}).get("hint", ""))
     assert "[C]" in chint and "[Y]" in chint

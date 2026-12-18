@@ -77,6 +77,11 @@ const CAGE_MIN_BAR := 0.012         # a projected radius below this draws no bar
 const DOT_PRIORITY := 20            # render_priority: the state dot draws after its bubble's pole emoji (#302)
 const GlyphReading = preload("res://Core/Story/GlyphReading.gd")
 const CAGE_PLANES := ["XY", "YZ", "ZX"]
+const FieldWaterfall = preload("res://Core/Visualization/FieldWaterfall.gd")
+const FieldHistory = preload("res://Core/Visualization/FieldHistory.gd")
+var _waterfall: FieldWaterfall
+var _history: FieldHistory
+
 const FFL = preload("res://Core/Visualization/FieldForceLayout.gd")
 const MI_STRIDE := 6                # recompute mutual-information correlations every N frames
 const METRO_STRIDE := 90            # H-coupling is static per biome ("H only moves on incorporation")
@@ -262,6 +267,8 @@ func _ready() -> void:
 	_pivot = Node3D.new()
 	_pivot.position = PIVOT_BASE   # sit the field below the top HUD chrome
 	_world.add_child(_pivot)
+	_waterfall = FieldWaterfall.new()
+	_world.add_child(_waterfall)
 	_build_cage_meshes()
 
 	# manifold edges: live mutual-information correlation lines, rebuilt each frame
@@ -441,6 +448,7 @@ func _set_bubble_revealed(b: Dictionary, revealed: bool) -> void:
 
 
 func teardown() -> void:
+	_reset_waterfall()
 	_disconnect_reveal_signals(farm_ref)
 	_clear_bubbles()
 	_clear_portals()
@@ -1048,7 +1056,7 @@ func _rebuild_fractal_portals(active_name: String) -> void:
 		_spawn_descend_portal(int(reg.reg), reg.pos, active_name, str(reg.get("north_e", "")))
 
 	var biome = _get_active_biome()
-	if biome != null and biome.has_meta("fractal_world") and bool(biome.get_meta("fractal_world")):
+	if biome != null and (bool(biome.get_meta("fractal_world", false)) or not preload("res://Core/Instrumentation/ChartRoutes.gd").parent_of(active_name).is_empty()):
 		_spawn_ascend_portal()
 	# Satellites spawn hidden; selection + reveal state decide which one shows.
 	_update_selection_visuals()
@@ -1339,6 +1347,33 @@ func _process(dt: float) -> void:
 		vc.hitch("viz_field3d", float(used) / 1000.0, {"bubbles": _bubbles.size()})
 
 
+func _reset_waterfall() -> void:
+	_history = null
+	if is_instance_valid(_waterfall):
+		_waterfall.reset()
+		_pivot.visible = true
+		_queue_reticle_redraw()
+
+
+## Copy only the displayed projections. Dark slots have no entry at all.
+## The cache's other fields, density matrices and terminals never enter history.
+func _record_field() -> void:
+	if _history == null or not is_visible_in_tree():
+		return
+	if _history.due(_last_biome):
+		var readings := {}
+		for b in _bubbles:
+			if not _in_graph(b) or not _lit_in_reading(b) or not _is_plot_attended(b.grid_pos):
+				continue
+			var v := _bloch_vector(b.reading)
+			readings[str(b.reg)] = {
+				"x": v.x, "y": v.y, "z": v.z, "p0": b.reading.p0,
+				"north": b.north_e, "south": b.south_e,
+			}
+		_history.record(_last_biome, readings)
+	_waterfall.project(_history, _bubbles, _pivot, _cam, R)
+
+
 func _tick_field(dt: float) -> void:
 	# Force sizing: if anchor resolution left us collapsed, re-assert the full-rect
 	# anchors (the authority for our rect). The old fallback copied win.size — PHYSICAL
@@ -1367,6 +1402,8 @@ func _tick_field(dt: float) -> void:
 		# A farm that was here and is now gone means the world got swapped underneath
 		# us. Freezing the last render would keep a dead world on screen and let the
 		# player go on clicking it (#519) — drop it and say so instead.
+		if _history != null:
+			_reset_waterfall()
 		if not _plots.is_empty():
 			_clear_bubbles()
 			_clear_portals()
@@ -1375,8 +1412,15 @@ func _tick_field(dt: float) -> void:
 			_field_blocked = "the farm this field was wired to is gone"
 		return
 
+	# Leave the live nodes and the force accumulator untouched in review.
+	# Standalone cognifold scenes have no Farm history.
+	var history: FieldHistory = farm_ref.get("time_history")
+	if history != _history:
+		_reset_waterfall()
+		_history = history
 	var biome = _get_active_biome()
 	if biome == null:
+		_waterfall.reset()
 		return
 	var bname := ""
 	if biome.has_method("get_biome_type"):
@@ -1394,6 +1438,8 @@ func _tick_field(dt: float) -> void:
 		_drawn_viz_cache = vc
 		_drawn_register_layout_revision = layout_revision
 		_apply_theme(bname)
+		if _history != null:
+			_history.cut()
 		_rebuild(biome, preserve_positions)
 		_rebuild_portals(bname)
 		FrameCostLedger.add_us("viz_field3d_rebuild", Time.get_ticks_usec() - tr)
@@ -1406,6 +1452,13 @@ func _tick_field(dt: float) -> void:
 		if OS.has_environment("SW_FIELD_3D_DEBUG"):
 			print("[QF3D] rebuilt biome=", bname, " registers=", _bubbles.size(), " portals=", _portals.size())
 
+	if _history != null and _history.historical():
+		_history.show_graph(_last_biome)
+		_pivot.visible = false
+		_waterfall.project(_history, _bubbles, _pivot, _cam, R)
+		_queue_reticle_redraw()
+		return
+	_pivot.visible = true
 	var ksig := _ledger_sig()
 	if ksig != _known_sig:
 		_known_sig = ksig
@@ -1419,6 +1472,8 @@ func _tick_field(dt: float) -> void:
 		_update_attention_visual(b)
 		_read_bubble(b, vc)
 	_apply_force_layout(biome, vc, dt)
+	_record_field()
+	var held: bool = _history != null and farm_ref.transport_held()
 	var t2 := Time.get_ticks_usec()
 	for b in _bubbles:
 		_update_bank_badge(b, bname)
@@ -1448,7 +1503,7 @@ func _tick_field(dt: float) -> void:
 		# record the trajectory so the state's precession leaves a visible fading arc
 		# (only while time flows and the orb is revealed — a paused/hidden register
 		# must not accumulate a ghost trail)
-		if _time_scale > 0.0 and _bubble_shown(b):
+		if not held and _time_scale > 0.0 and _bubble_shown(b):
 			var trl: Array = b.trail
 			trl.append(b.dot.position)
 			if trl.size() > 110:
@@ -1846,6 +1901,10 @@ func _apply_force_layout(biome, vc, dt: float) -> void:
 
 	# the simulation's clock: whole fixed steps only, never the frame's dt. Paused time advances no
 	# evolution, so it adds none and the graph holds still; a time skip taken while paused still counts.
+	# Leave any backlog from live fast-forward untouched under Pause.
+	# Explicit rig skips while paused still spend their fixed steps.
+	if _history != null and not _history.paused_skip and farm_ref.transport_held() and not joined and not left:
+		return
 	var sim_s := _sim_seconds(biome, dt)
 	var due := FFL.steps_due(_sim_acc, sim_s, MAX_STEPS_PER_FRAME)
 	var steps: int = due[0]
@@ -2487,7 +2546,16 @@ func _dive_to_biome(nm: String) -> void:
 	if abm == null or not abm.has_method("set_active_biome"):
 		return
 	var old := str(abm.get_active_biome()) if abm.has_method("get_active_biome") else ""
-	abm.set_active_biome(nm)
+	if farm_ref and farm_ref.is_historical():
+		return
+	var slot: int = abm.get_slot_for_biome(nm)
+	if slot > 0 and "TheDemos" in abm.get_biome_order() and farm_ref and farm_ref.instrument:
+		var result: Dictionary = farm_ref.instrument.action_enter_icon("TheDemos", slot)
+		if not result.get("success", false):
+			_toast(str(result.get("message", "No path.")))
+			return
+	else:
+		abm.set_active_biome(nm)
 	var now := str(abm.get_active_biome()) if abm.has_method("get_active_biome") else nm
 	if now == nm and nm != old:
 		var key := ""
@@ -3036,6 +3104,9 @@ class CameraReticle extends Control:
 ## small fog circle.
 func _paint_camera_reticle() -> void:
 	if _sel_reticle == null or _cam == null:
+		return
+	if _history != null and _history.historical():
+		_waterfall.paint_face(_sel_reticle, _history, _bubbles, _cam, R, _sel_plot_idx)
 		return
 	var focused := _selected_plot()
 	var focus_pos = focused.get("grid_pos", null)

@@ -1412,21 +1412,19 @@ static func _supply_via(tr: Dictionary, res: String, q: Dictionary, depth: int) 
 	return {}
 
 
-## Chart a story biome: Captain's R while its door is open, paid in 📜
-## (CampaignRuntime.chart_resource) — bought on the Village board.
+## Recompute one hop after every crossing, even for previously visited worlds.
 static func _chart(biome: String, q: Dictionary) -> Dictionary:
-	var abm := UIP._active_biome_manager()
-	if biome == "" or (abm != null and int(abm.get_slot_for_biome(biome)) >= 0):
+	var step := preload("res://Core/Instrumentation/ChartRoutes.gd").next_step(UIP._active_biome_name(), biome)
+	if step.is_empty():
 		return {}
-	var res := CampaignRuntime.chart_resource()
-	var cost := CampaignRuntime.chart_price()
-	if UIP._wallet(res) < float(cost):
-		return _gather(res, cost, q)
-	if UIP._slots_full():
-		return _cull(q)
 	var parts: Array = _close_first()
-	parts.append_array(_wear_for("discover_biome"))
-	parts.append(["Chart " + biome_label(biome), _verb("chart")])
+	if step.has("key"):
+		parts.append(["to " + biome_label(step.target), step.key])
+	else:
+		parts.append_array(_wear_for("discover_biome"))
+		if _live_col() != step.seat:
+			parts.append_array(_pick_plot(step.seat))
+		parts.append(["Chart " + step.word + " into " + biome_label(step.target), _verb("chart")])
 	return _chord(parts, q, "chart")
 
 
@@ -1526,11 +1524,9 @@ static func _plant(pred: Dictionary, fresh: bool, q: Dictionary) -> Dictionary:
 		return t
 	if UIP._active_biome_name() != biome:
 		return {}
-	var h := _hat("icon", q)
-	if not h.is_empty():
-		return h
 	var key := UIP._empty_plot_key()
 	var parts: Array = _close_first()
+	parts.append_array(_wear_for("inject_icon"))
 	if _plot_key(_live_col()) != key:
 		parts.append(["empty plot", key])
 	parts.append(["Plant in " + biome_label(biome), _verb("plant")])
@@ -2522,6 +2518,8 @@ static func _make_room(biome: String, atom: String, q: Dictionary) -> Dictionary
 	var col := -1
 	var ax: Dictionary = {}
 	for c in range(mini(int(rm.num_qubits), BERRY_ROWS) - 1, -1, -1):
+		if farm.instrument and farm.instrument._seat_is_path(biome, c):
+			break
 		var a: Dictionary = rm.axis(c)
 		if keep.has(str(a.get("north", ""))) or keep.has(str(a.get("south", ""))):
 			continue
@@ -2539,21 +2537,21 @@ static func _make_room(biome: String, atom: String, q: Dictionary) -> Dictionary
 		return t
 	if UIP._active_biome_name() != biome:
 		return {}
-	var h := _hat("icon", q)
+	var h := _wear_for("remove_icon")
 	if not h.is_empty():
-		return h
+		return _chord(_close_first() + h, q, "make room")
 	# Q arms the trim; the armed confirm read as "something open", so the
 	# chord led with close [ESC] — which cancels it. A first-key follower
 	# alternated Q, ESC for 800 presses (strict follower from zero, 21 flags).
 	if UIP._cull_confirm_pending():
 		var qii = UIP._instrument_input()
 		var lbl := str(qii.pending_confirm_label()) if qii != null and qii.has_method("pending_confirm_label") else ""
-		if lbl.begins_with("Trim"):
+		if lbl.begins_with("Cull"):
 			return _chord(["the ring is full", ["confirm " + lbl, "F"]], q, "make room confirm")
 	var parts: Array = _close_first() + ["the ring is full"]
 	if UIP._focused_col() != col:
 		parts.append_array(_pick_plot(col))
-	parts.append(["Trim %s/%s" % [str(ax.get("north", "")), str(ax.get("south", ""))], "Q"])
+	parts.append(["Cull %s/%s" % [str(ax.get("north", "")), str(ax.get("south", ""))], "Q"])
 	parts.append(["confirm", "F"])
 	return _chord(parts, q, "make room")
 

@@ -203,6 +203,8 @@ FROZEN_SCHEMAS = {
 FROZEN_SCHEMAS[10] = FROZEN_SCHEMAS[9]
 # v11 changed the nested deal shape (ask/pay/pieces_done) and kept the exported fields.
 FROZEN_SCHEMAS[11] = FROZEN_SCHEMAS[10]
+# v12 adds navigation and simulation time. v11 loads at zero with a reconstructed atlas.
+FROZEN_SCHEMAS[12] = FROZEN_SCHEMAS[11] | {"fractal_atlas", "session_sim_seconds"}
 
 
 def _declared_version() -> int:

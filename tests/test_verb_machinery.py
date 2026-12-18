@@ -48,8 +48,10 @@ def live(tmp_path_factory):
 
 def test_every_key_of_every_hat_reads_its_chord_from_its_own_entry(tables):
     rows = tables["chords"][0]["rows"]
-    # 7 hats, 15 modes between them (the Captain tends and shapes), 4 keys, 3 chords: every one is walked.
-    assert len(rows) == 15 * 4 * 3
+    # Eight hats including the read-only Demos story mode.
+    assert len(rows) == 16 * 4 * 3
+    assert len({(r["hat"], r["mode"], r["key"], r["chord"]) for r in rows}) == len(rows)
+    assert all(not r["verb"] for r in rows if r["hat"] == "demos")
     for row in rows:
         assert row["verb"] == row["want"], row
         assert row["chip"] == row["want"], row  # the chip is produced by the same rule
@@ -67,8 +69,10 @@ def test_ctrl_shift_dispatch_runs_only_where_the_entry_names_a_verb(live):
         assert rows["ace ctrl+shift+" + key] == [], f"Ace Ctrl+Shift+{key} has no verb and must do nothing"
     # Shift runs the entry's shift verb: Mass Attend (swept, nothing marked), Mass Gather and Mass Strike
     # (over marked plots). Entries with no shift verb do nothing.
-    assert rows["captain shift+F"] == ["attend"] and rows["captain shift+Q"] == ["pop"]
-    assert rows["ace shift+R"] == ["measure"]
+    assert c["registers"] >= c["marked"] > 0
+    assert rows["captain shift+F"] == ["attend"] * c["registers"]
+    assert rows["captain shift+Q"] == ["pop"] * c["marked"]
+    assert rows["ace shift+R"] == ["measure"] * c["marked"]
     assert rows["captain shift+E"] == [] and rows["captain shift+R"] == []
     assert rows["ace shift+Q"] == [] and rows["ace shift+E"] == [] and rows["ace shift+F"] == []
 
@@ -90,12 +94,20 @@ def test_no_test_for_one_specific_chord_is_left():
 def test_pause_is_the_ace_e_verb_and_fast_forward_resumes(live, tables):
     p = live["pause"][0]
     assert p["start_paused"] is False
-    # E toggles: pause, play on, pause; F fast-forwards and resumes.
-    assert [p["ace_E_once"], p["ace_E_twice"], p["ace_E_thrice"], p["ace_F_after_pause"]] == [True, False, True, False]
+    # E holds on every press. F resumes.
+    assert [p["ace_E_once"], p["ace_E_twice"], p["ace_E_thrice"], p["ace_F_after_pause"]] == [True, True, True, False]
     assert p["ace_performed"][:3] == ["pause", "pause", "pause"]
     assert p["ace_performed"][3:] == ["fast_forward"]  # plain Fast-Fwd: F no longer attends
     look = tables["lookups"][0]
     assert look["carrier_pause"] == look["carrier_ff"] == "ace"
+
+
+def test_history_transport_is_free_and_strike_stays_locked(live):
+    h = live["history"][0]
+    assert h["faster"] < h["back"] < 0
+    assert h["held"] and h["unchanged"]
+    assert h["accelerated"] > h["replay"] > 0
+    assert h["verbs"] == ["fast_forward", "fast_forward"]
 
 
 def test_no_other_hat_touches_the_pause_flag(live):
@@ -109,12 +121,12 @@ def test_real_e_and_f_key_events_pause_only_on_the_hat_that_carries_pause(live, 
     assert carrier == tables["lookups"][0]["carrier_pause"], "the carrier is read from the table"
     raw = p["raw_keys"]
     others = {k: v for k, v in raw.items() if not k.startswith(carrier + " ")}
-    assert len(others) == 6 * 2 * 2, others  # six other hats, E and F, both start states
+    assert len(others) == 7 * 2 * 2, others  # seven other hats, E and F, both start states
     for what, paused in others.items():
         start = what.endswith("start=true")
         assert paused is start, f"{what}: a real key event changed the pause flag on a hat without the verb"
-    # On the carrier: E toggles, F resumes (a real key event, both ways).
-    assert p["raw_carrier_E_pauses"] is True and p["raw_carrier_E_toggles_back"] is False
+    # On the carrier: E holds, F resumes (a real key event, both ways).
+    assert p["raw_carrier_E_pauses"] is True and p["raw_carrier_E_stays_paused"] is True
     assert p["raw_carrier_F_resumes"] is False
 
 
@@ -131,7 +143,7 @@ def test_the_raw_key_peek_is_gone_and_pauses_sim_is_deleted():
 def test_planes_come_from_the_hat_table(tables):
     planes = tables["planes"][0]["planes"]
     assert planes == {"spark": "dissipative", "icon": "", "merchant": "", "captain": "",
-                      "ace": "probe", "operator": "coherent", "druid": "coherent"}
+                      "ace": "probe", "demos": "", "operator": "coherent", "druid": "coherent"}
     assert tables["planes"][0]["none"] == ""
     src = read_source("Core/GameState/PlaneRegistry.gd")
     assert '"ace"' not in src and '"druid"' not in src
@@ -169,10 +181,14 @@ def test_validator_names_no_hat_in_code():
 
 def test_the_pointer_taps_and_holds_on_every_hat_without_a_hat_switch(live, tables):
     hats = live["pointer"][0]["hats"]
-    assert set(hats) == {"spark", "icon", "merchant", "captain", "ace", "operator", "druid"}
+    assert set(hats) == {"spark", "icon", "merchant", "captain", "ace", "operator", "druid", "demos"}
     for hat, row in hats.items():
         assert row["worn"] == hat, "the probe wore the hat it names and never switched"
+        assert row["attended_after"] == row["attended_before"], (hat, row)
+        if hat == "demos":
+            assert not any(row[k] for k in ("tap1_ok", "tap2_ok", "tap3_ok", "hold_ok"))
+            assert row["performed"] == []
+            continue
         assert row["tap1"] == "select", hat
         assert row["tap2_ok"] and row["tap3_ok"] and row["hold_ok"], (hat, row)
         assert row["performed"] == ["attend", "measure", "pop"], (hat, row)
-        assert row["attended_after"] == 0, f"{hat}: the hold gathers and lets the plot go"

@@ -2,8 +2,8 @@
 
 A verb's unlock is a row of campaign.json `verb_unlocks`, keyed by action id,
 compiled into campaign_runtime.json and read by UIProgression.verb_unlocked /
-is_verb_active. VERB_UNLOCK_STEP is gone. These tests prove the unlock points
-equal the pre-change table for every verb the hat table carries, and that the
+is_verb_active. VERB_UNLOCK_STEP is gone. These tests check the retained unlock points,
+the new transport and shaping slots, and that the
 validator refuses an unlock that names a step, flag or verb that does not exist.
 
 tests/verb_machinery_probe.gd walks the ToolConfig table headless (no boot).
@@ -51,39 +51,31 @@ def test_verb_unlock_step_table_is_retired():
     assert "VERB_LOCKED_FOR_ACT0" not in read_source("UI/Core/UIProgression.gd")
 
 
-# The Captain's three biome verbs left a hat that used to unlock at a story flag; they carry
-# that flag now (the hat is worn from the first frame, these verbs are not).
-FLAGGED = {"discover_biome", "forecast_biome_discovery", "remove_biome"}
-
-
-def test_every_verb_unlocks_where_the_old_table_did(probe):
+def test_verb_unlocks_preserve_the_opening_and_after_tutorial_boundary(probe):
     walked = {row["action"]: row for row in probe["unlock"]}
     old = ORACLE["min_step"]
-    # Every verb the old table could name is still in the walk; the only new verb is Pause.
-    assert set(old) <= set(walked), sorted(set(old) - set(walked))
-    assert set(walked) - set(old) == {"pause"}
+    assert set(old) - set(walked) == {"remove_biome"}
+    assert set(walked) - set(old) == {"pause", "regress", "incorporate_icon"}
+    last = max(int(s["tutorial_step"]) for s in S.tutorial_steps(S.load()))
     for action, row in walked.items():
-        if action in FLAGGED:
-            continue
-        min_step = old.get(action, 0)
+        before = old.get(action, old["inject_icon"] if action == "incorporate_icon" else 0)
+        minimum = last + 1 if before == 90 else before
+        assert str(last + 1) in row["live"]
         for step, live in row["live"].items():
-            want = int(step) >= min_step
-            assert live is want, f"{action} at tutorial step {step}: live={live}, the old table said {want}"
+            assert live is (int(step) >= minimum), (action, step, minimum, live)
 
 
-def test_chart_compass_and_cull_unlock_at_the_flags_that_opened_the_captain(probe):
+def test_chart_and_up_are_free_of_story_gates_and_cull_is_a_register_action(probe):
     walked = {row["action"]: row for row in probe["unlock"]}
-    assert FLAGGED <= set(walked)
-    # The old hat table: the Captain hat opened at woodlot_door or spring_door.
-    flags = ORACLE["hat_flags"]["captain"]
-    assert sorted(flags) == ["spring_door", "woodlot_door"]
-    for action in FLAGGED:
+    for action, key in (("discover_biome", "R"), ("forecast_biome_discovery", "E")):
         row = walked[action]
-        assert not any(row["live"].values()), f"{action} is live before any story door"
-        assert all(row["live_woodlot_door"].values()) and all(row["live_spring_door"].values()), action
+        assert (row["hat"], row["mode"], row["key"]) == ("captain", "tending", key)
+        for states in ("live", "live_woodlot_door", "live_spring_door"):
+            assert all(row[states].values()), (action, states)
+    for action, key in (("remove_icon", "Q"), ("inject_icon", "R")):
+        row = walked[action]
+        assert (row["hat"], row["mode"], row["key"]) == ("captain", "shaping", key)
     runtime = json.loads((ROOT / "Core/Quests/data/campaign_runtime.json").read_text(encoding="utf-8"))
-    for action in FLAGGED:
-        assert sorted(runtime["verb_unlocks"][action]["flags"]) == sorted(flags)
     # The hat itself is worn from the first frame: no beat opens it.
     assert "captain" not in runtime["unlocks"]["hats"]
     assert "captain" in S.load()["hat_gates"]["start"] and "ace" in S.load()["hat_gates"]["start"]
@@ -101,8 +93,7 @@ def test_reap_waits_on_the_capstone_step_and_the_rest_of_the_table_is_data(probe
 
 
 def test_a_flag_gated_verb_is_live_only_after_one_of_its_flags(probe):
-    # The shipped table carries flag rows too (Chart, Compass and Cull wait on the first
-    # story door); this test runs the rule in the probe on a synthetic row for a verb
+    # Exercise the flag rule on a synthetic row for a verb
     # the shipped table gates by step, and checks the compiler carries flags through.
     sp = copy.deepcopy(S.load())
     sp["verb_unlocks"]["pop"] = {"flags": ["woodlot_door"]}

@@ -19,7 +19,16 @@ TUTORIAL = ROOT / "Core" / "Quests" / "data" / "tutorial_arc.json"
 GLOSS = ROOT / "Core" / "Quests" / "PredicateGloss.gd"
 TOOLCONFIG = ROOT / "Core" / "GameState" / "ToolConfig.gd"
 
-BOOT_BIOMES = ("TheDemos", "Village", "StarterForest")
+# Mirror ChartRoutes.parent_of: home seats are bookmarks, deeper seats
+# require selecting the parent's register and Charting, even on re-entry.
+WEB = json.loads((ROOT / "Core/Biomes/data/chart_routes.json").read_text(encoding="utf-8"))
+BOOT_BIOMES = tuple(row["target"] for row in WEB["home"])
+BOOKMARKS = dict(zip(BOOT_BIOMES, "TYUIOP"))
+PARENTS = {
+    row["target"]: (parent, int(seat))
+    for parent, seats in WEB["routes"].items()
+    for seat, row in seats.items()
+}
 UNSIGNED_KEYS = ("X", "Y", "R", "G")
 MARKET_KEYS = ("C", "Y", "U", "R", "G")
 PLOT_KEYS = ("G", "H", "J", "K", "L", ";")
@@ -68,7 +77,7 @@ def load_hat_keys() -> dict[str, str]:
     src = TOOLCONFIG.read_text(encoding="utf-8")
     names = dict(re.findall(r'const (FRAME_[A-Z]+)\s*:=\s*"([a-z]+)"', src))
     body = _block(src, "HAT_KEY_TO_FRAME")
-    return {names[f]: k for k, f in re.findall(r'"(\d)"\s*:\s*(FRAME_[A-Z]+)', body)}
+    return {names[f]: k for k, f in re.findall(r'"([0-9`])"\s*:\s*(FRAME_[A-Z]+)', body)}
 
 
 def load_verb_keys() -> dict[tuple[str, str, str], str]:
@@ -128,7 +137,37 @@ def key_of(verb: str) -> str:
 # The farm loop: attend and gather on one hat, strike on another; both hat keys and the three verb keys.
 FARM_KEYS = (hat_key(hat_for_verb("attend")), hat_key(hat_for_verb("measure")), hat_key(hat_for_verb("pop")),
              key_of("attend"), key_of("measure"), key_of("pop"))
-DISCOVER_KEYS = (hat_key(hat_for_verb("discover_biome")), key_of("discover_biome"))
+
+
+def captain_mode_key(mode: str) -> str:
+    frames = _block(TOOLCONFIG.read_text(encoding="utf-8"), "ARCHETYPE_FRAMES")
+    captain = frames.split("FRAME_CAPTAIN: {", 1)[1]
+    modes = json.loads(captain.split('"modes":', 1)[1].split("]", 1)[0] + "]")
+    return str(modes.index(mode) + 1)
+
+
+DISCOVER_KEYS = (hat_key("captain"), captain_mode_key("tending"), verb_key("captain", "discover_biome"))
+GROW_KEYS = (hat_key("captain"), captain_mode_key("shaping"), verb_key("captain", "inject_icon"))
+BERRY_KEYS = (hat_key("icon"), verb_key("icon", "toggle_berry_track"), verb_key("icon", "incorporate_icon"))
+
+
+def route_keys(graph: str) -> list[str]:
+    """Bookmark, then each seat and Chart in order. Only the allowlist deduplicates."""
+    seats = []
+    visited = set()
+    while graph not in BOOKMARKS:
+        if graph not in PARENTS or graph in visited:
+            return []
+        visited.add(graph)
+        graph, seat = PARENTS[graph]
+        seats.append(PLOT_KEYS[seat])
+    keys = [BOOKMARKS[graph]]
+    if seats:
+        captain, tend, chart = DISCOVER_KEYS
+        keys.extend((captain, tend))
+        for key in reversed(seats):
+            keys.extend((key, chart))
+    return keys
 
 
 def load_targets() -> dict[str, dict]:
@@ -242,13 +281,17 @@ def _hat_key(frame: str) -> str:
 
 def pred_keys(pred: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
     t = str(pred.get("type") or "")
-    keys: list[str] = []
-    if t == "biome_evolving":
-        b = str(pred.get("biome") or "")
-        if b and b not in unlocked and b not in BOOT_BIOMES:
-            keys.extend(DISCOVER_KEYS)
-            keys.extend(FARM_KEYS)
-            return _uniq(keys)
+    biome = str(pred.get("biome") or "")
+    keys = route_keys(biome)
+    if t == "biome_evolving" and biome and not keys and biome not in unlocked:
+        keys.extend(DISCOVER_KEYS)
+    # The event ledger still calls Grow inject_icon. Resolve it before
+    # consulting older gloss entries that associate planting with Icon.
+    gate = str(pred.get("gate") or "").lower()
+    if t in ("atom_in_biome", "atom_count_gte", "home_biome_has_emoji") or gate in ("plant", "inject_icon"):
+        return _uniq(keys + list(GROW_KEYS) + [verb_key("captain", "remove_icon")])
+    if gate == "incorporate_icon":
+        return _uniq(keys + list(BERRY_KEYS))
     spec = TARGETS.get(t) or {}
     knd = str(spec.get("kind") or "")
     if knd == "hat":
@@ -282,8 +325,6 @@ def pred_keys(pred: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
             keys.append(key_of("hadamard"))
         if g in ("attend", "measure", "pop", "reap", "batch_attend", "bell_collapse"):
             keys.extend(FARM_KEYS)
-    if t in ("atom_in_biome", "atom_count_gte"):
-        keys.extend((hat_key("icon"), verb_key("icon", "inject_icon")))
     # UIProgression._is_board_ask routes gear objectives to Market.
     gear_market = (
         (t == "biome_attractor_emoji_gte" and pred.get("emoji") == "⚙")
@@ -292,8 +333,7 @@ def pred_keys(pred: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
     if t in ("standing_gte", "contracts_kept_gte") or gear_market:
         keys.extend(MARKET_KEYS)
     if t in ("berry_consumed_count_gte", "berry_total_phase_gte", "icon_incorporated"):
-        keys.extend((hat_key("icon"), verb_key("icon", "toggle_berry_track"),
-                     verb_key("icon", "inject_icon")))
+        keys.extend(BERRY_KEYS)
     if t in ("active_biome_is", "biome_explored", "biome_state_gte", "biome_attractor_emoji_gte", "biome_evolving"):
         keys.extend(FARM_KEYS)
     return _uniq(keys)
@@ -309,7 +349,12 @@ def _uniq(keys: list[str]) -> list[str]:
 
 
 def allowed_keys(quest: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
-    keys: list[str] = []
+    scope = quest.get("scope") or {}
+    graph = scope.get("graph") or quest.get("biome") or ""
+    destination = scope.get("action_graph") or graph
+    keys = route_keys(destination)
+    if graph in PARENTS and PARENTS[graph][0] == destination:
+        keys.extend((hat_key("captain"), verb_key("captain", "forecast_biome_discovery")))
     k = kind(quest)
     if is_delivery(quest) or k == "standing":
         keys.extend(MARKET_KEYS)
@@ -322,6 +367,9 @@ def allowed_keys(quest: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[s
     for p in quest.get("state_predicates") or []:
         if isinstance(p, dict):
             keys.extend(pred_keys(p, unlocked))
+            if p.get("type") == "biome_state_gte" and "captain" in scope.get("hats", []):
+                # A missing word may have to be grown before steering its state.
+                keys.extend(GROW_KEYS)
     return _uniq(keys)
 
 
@@ -343,7 +391,7 @@ def compile_quest(quest: dict, **ctx) -> dict:
 
 def compile_flag(flag: dict, **ctx) -> dict:
     aq = flag.get("arc_quest") if isinstance(flag.get("arc_quest"), dict) else {}
-    rec = compile_quest({**aq, "source": "story"} if aq else {}, **ctx)
+    rec = compile_quest({**aq, "source": "story", "scope": flag.get("scope") or aq.get("scope")} if aq else {}, **ctx)
     rec["id"] = str(flag.get("id") or "")
     rec["display_name"] = str(flag.get("display_name") or rec["id"])
     rec["act"] = int(flag.get("act") or 0)

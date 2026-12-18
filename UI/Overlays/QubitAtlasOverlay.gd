@@ -22,6 +22,7 @@ extends "res://UI/Core/Surface.gd"
 ##   Q/R/F  = empty — V is read-only reference, no session state to commit
 ##   ESC    = close
 
+const IconNames = preload("res://UI/Core/IconNames.gd")
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const HAT_INCLUSION_THRESHOLD := 0.45  # matches AuthorityAdapter
 
@@ -90,6 +91,8 @@ const COLOR_GLOW_LOW := Color(0.2, 0.2, 0.3, 0.1)
 var _current_page := 0
 var _total_pages := 1
 var _known_icons: Array = []
+var _affinity_rows: Array = []
+var _coverage_rows: Array = []
 var _all_biome_icons: Array = []  # [{north, south, biome_name}]
 var _biome_registry: BiomeRegistry = null
 
@@ -102,7 +105,8 @@ var _header_label: Label
 var _page_label: Label
 var _cards_grid: GridContainer
 var _coverage_container: VBoxContainer
-var _card_nodes: Array = []  # Array of card VBoxContainers for live update
+var _card_nodes: Array = []  # Visible Lexicon cards
+var _reading_delay := 0.0
 var _tab_row_box: HBoxContainer = null
 var _tab_labels: Dictionary = {}  # key str → Label
 var _frame_stub_label: Label = null  # shown for frames without a builder yet
@@ -196,7 +200,11 @@ func _select_card(idx: int) -> void:
 func _switch_frame(target_frame: String) -> void:
 	if target_frame == "" or target_frame == frame_id:
 		return
-	frame_id = target_frame
+	set_frame(target_frame)
+
+
+# Clicks, keys and the shared menu pager all need the same page reset.
+func _on_frame_changed(_new_frame_id: String, _prev_frame_id: String) -> void:
 	_selected_idx = 0
 	_current_page = 0
 	_refresh_action_labels()
@@ -303,19 +311,23 @@ func _on_action_r() -> void:
 func _on_action_f() -> void:
 	pass  # V is read-only — nothing to flatten or page-advance here.
 
-## (north, south, known) for the selected item on the Lexicon/Affinity frames.
+## Use the pair in display order, including the sorted Affinity view.
 func _selected_pair_for_frame() -> Dictionary:
+	var rows: Array = []
+	var idx := _selected_idx
 	match frame_id:
-		FRAME_LEXICON:
-			var items: Array = _get_display_items()
-			var idx: int = _current_page * CARDS_PER_PAGE + _selected_idx
-			if idx >= 0 and idx < items.size():
-				return {"north": str(items[idx].get("north", "")), "south": str(items[idx].get("south", "")), "known": bool(items[idx].get("known", false))}
+		FRAME_LEXICON, FRAME_HINTS:
+			rows = _get_display_items() if frame_id == FRAME_LEXICON else _hints_unknowns()
+			idx += _current_page * CARDS_PER_PAGE
 		FRAME_AFFINITY:
-			if _selected_idx >= 0 and _selected_idx < _known_icons.size():
-				var ic = _known_icons[_selected_idx]
-				return {"north": str(ic.get("north", "")), "south": str(ic.get("south", "")), "known": true}
-	return {}
+			rows = _affinity_rows
+		FRAME_ALIGNMENT:
+			var axis: Dictionary = FactionAxes.get_axis(idx)
+			return {"north": axis.get("pole_0", ""), "south": axis.get("pole_1", "")}
+		FRAME_COVERAGE:
+			rows = _coverage_rows
+	return rows[idx] if idx >= 0 and idx < rows.size() else {}
+
 
 func _gsm_node():
 	return (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
@@ -336,10 +348,13 @@ func _refresh_action_labels() -> void:
 	else:
 		push_action_label_strings({"Q": "—", "E": "inspect ▾", "R": "—", "F": "—"})
 
-func _process(_delta: float) -> void:
-	if not visible or not is_active:
+func _process(delta: float) -> void:
+	if not visible or not is_active or _card_nodes.is_empty():
 		return
-	_update_live_bars()
+	_reading_delay -= delta
+	if _reading_delay <= 0.0:
+		_reading_delay = 0.2
+		_update_live_bars()
 
 # =============================================================================
 # DATA
@@ -370,12 +385,13 @@ func _collect_all_biome_icons() -> Array:
 	for biome in _biome_registry.get_all():
 		if biome.name.begins_with("_"):
 			continue
-		var emojis = biome.emojis
-		for i in range(0, emojis.size() - 1, 2):
-			var key = emojis[i] + "|" + emojis[i + 1]
+		for pair in biome.get_neighborhood_signature_icons():
+			var north := str(pair.pole_0)
+			var south := str(pair.pole_1)
+			var key := IconNames.key(north, south)
 			if not seen.has(key):
 				seen[key] = true
-				icons.append({"north": emojis[i], "south": emojis[i + 1], "biome": biome.name})
+				icons.append({"north": north, "south": south, "biome": biome.name})
 	return icons
 
 func _get_display_items() -> Array:
@@ -383,13 +399,13 @@ func _get_display_items() -> Array:
 	var items = []
 	var known_set = {}
 	for icon in _known_icons:
-		var key = icon.get("north", "") + "|" + icon.get("south", "")
+		var key = IconNames.key(icon.get("north", ""), icon.get("south", ""))
 		known_set[key] = true
 		items.append({"north": icon.north, "south": icon.south, "known": true,
 			"biome": _find_biome_for_icon(icon.north, icon.south)})
 
 	for bp in _all_biome_icons:
-		var key = bp.north + "|" + bp.south
+		var key = IconNames.key(bp.north, bp.south)
 		if not known_set.has(key):
 			items.append({"north": bp.north, "south": bp.south, "known": false,
 				"biome": bp.biome})
@@ -397,7 +413,7 @@ func _get_display_items() -> Array:
 
 func _find_biome_for_icon(north: String, south: String) -> String:
 	for bp in _all_biome_icons:
-		if bp.north == north and bp.south == south:
+		if IconNames.key(bp.north, bp.south) == IconNames.key(north, south):
 			return bp.biome
 	return ""
 
@@ -427,6 +443,9 @@ func _rebuild_display() -> void:
 
 func _clear_dynamic() -> void:
 	_card_nodes.clear()
+	_reading_delay = 0.0
+	_affinity_rows.clear()
+	_coverage_rows.clear()
 	_cards_grid = null
 	_page_label = null
 	_coverage_container = null
@@ -489,7 +508,7 @@ func _build_affinity_body() -> void:
 		_dynamic_box.add_child(_muted_label(
 			"No icons learned yet — affinity is the player's pull toward an icon.\nLearn icons via quest rewards (C) to populate this view."))
 		return
-	var rows: Array = []
+	var rows := _affinity_rows
 	for icon in _known_icons:
 		if not (icon is Dictionary):
 			continue
@@ -500,6 +519,7 @@ func _build_affinity_body() -> void:
 		rows.append({
 			"north": north,
 			"south": str(icon.get("south", "")),
+			"known": true,
 			"affinity": float(card.get("affinity", 0.0)),
 			"speakers": card.get("faction_speakers", []),
 			"is_axial": bool(card.get("is_axial", false)),
@@ -524,7 +544,7 @@ func _build_affinity_body() -> void:
 		key_chip.custom_minimum_size = Vector2(28, 0)
 		hbox.add_child(key_chip)
 		var icon_lbl := Label.new()
-		icon_lbl.text = "%s / %s" % [row.north, row.south]
+		icon_lbl.text = IconNames.label(row.north, row.south)
 		icon_lbl.add_theme_font_size_override("font_size", 14)
 		icon_lbl.custom_minimum_size = Vector2(80, 0)
 		icon_lbl.add_theme_color_override("font_color",
@@ -549,7 +569,9 @@ func _build_affinity_body() -> void:
 			sp_lbl.add_theme_font_size_override("font_size", 10)
 			sp_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
 			sp_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			sp_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			hbox.add_child(sp_lbl)
+		ClickWire.attach(hbox, _select_card.bind(i))
 		_dynamic_box.add_child(hbox)
 
 # U — Alignment: 12 canonical axes; ✓ for owned poles, ◌ for unknown.
@@ -566,7 +588,7 @@ func _build_alignment_body() -> void:
 	var player_alignment = farm.player_alignment if (farm != null and "player_alignment" in farm) else null
 	var header_text: String = "alignment (12 canonical axes)"
 	if pinned_name != "":
-		header_text = "alignment — %s" % pinned_name
+		header_text = "alignment — %s" % IconNames.faction_label(pinned_name)
 	_dynamic_box.add_child(_section_header(header_text))
 
 	var pinned_faction = null
@@ -624,10 +646,12 @@ func _build_alignment_body() -> void:
 			hbox.add_child(_build_alignment_bias_bar(bias))
 		var name_lbl := Label.new()
 		name_lbl.text = "  %s ↔ %s" % [label_0, label_1]
+		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		name_lbl.add_theme_font_size_override("font_size", 11)
 		name_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
 		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hbox.add_child(name_lbl)
+		ClickWire.attach(hbox, _select_card.bind(i))
 		_dynamic_box.add_child(hbox)
 
 func _build_alignment_bias_bar(bias: float) -> Control:
@@ -676,18 +700,7 @@ func _build_coverage_body() -> void:
 
 # O — Hints: undiscovered icons with biome-source breadcrumb.
 func _build_hints_body() -> void:
-	var unknowns: Array = []
-	var known_set: Dictionary = {}
-	for icon in _known_icons:
-		if icon is Dictionary:
-			known_set[str(icon.get("north","")) + "|" + str(icon.get("south",""))] = true
-	for bp in _all_biome_icons:
-		var key_str: String = str(bp.north) + "|" + str(bp.south)
-		if not known_set.has(key_str):
-			unknowns.append({
-				"north": bp.north, "south": bp.south, "biome": bp.biome,
-				"known": false,
-			})
+	var unknowns := _hints_unknowns()
 	if unknowns.is_empty():
 		_dynamic_box.add_child(_muted_label("All icons learned. Lexicon is complete."))
 		return
@@ -717,7 +730,9 @@ func _build_hints_body() -> void:
 	var end_idx: int = mini(start + CARDS_PER_PAGE, unknowns.size())
 	_selected_idx = clampi(_selected_idx, 0, max(0, end_idx - start - 1))
 	for i in range(start, end_idx):
-		_cards_grid.add_child(_build_card(unknowns[i], (i - start) == _selected_idx))
+		var card := _build_card(unknowns[i], (i - start) == _selected_idx)
+		ClickWire.attach(card, _select_card.bind(i - start))
+		_cards_grid.add_child(card)
 
 # =============================================================================
 # SUBSPACE — single-qubit subspace projection (migrated from B)
@@ -753,18 +768,16 @@ const ITEM_KEYS_INNER: Array = ["G", "H", "J", "K", "L", ";"]
 # Renders an IconCard panel below the dynamic body for the currently-selected item.
 func _render_selected_icon_card() -> void:
 	var farm = InstrumentLocator.resolve_active_farm(self)
-	var emoji: String = _selected_emoji_for_frame()
+	var pair := _selected_pair_for_frame()
+	var emoji := str(pair.get("north", ""))
+	var south := str(pair.get("south", ""))
 	if emoji == "" or farm == null:
 		return
-	var card: Dictionary = IconCard.gather(emoji, farm)
+	var card: Dictionary = IconCard.gather(emoji, farm, south)
 	if not bool(card.get("present", false)):
+		_detail_box.add_child(_muted_label(IconNames.label(emoji, south)))
 		return
-	_detail_box.add_child(_section_header("· %s ·" % str(card.get("icon_name", emoji))))
-	var icon_lbl := Label.new()
-	icon_lbl.text = "%s ↔ %s" % [emoji, str(card.get("complement", ""))]
-	icon_lbl.add_theme_font_size_override("font_size", 14)
-	icon_lbl.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0))
-	_detail_box.add_child(icon_lbl)
+	_detail_box.add_child(_section_header(IconNames.label(emoji, south)))
 	if bool(card.get("is_axial", false)):
 		var ax_lbl := Label.new()
 		ax_lbl.text = "alignment axis: %s" % str(card.get("axis_label", ""))
@@ -785,6 +798,7 @@ func _render_selected_icon_card() -> void:
 		sp_lbl.text = "spoken by  " + ", ".join(speakers)
 		sp_lbl.add_theme_font_size_override("font_size", 11)
 		sp_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
+		sp_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_detail_box.add_child(sp_lbl)
 	var biomes: Array = card.get("biomes_present", [])
 	if not biomes.is_empty():
@@ -792,6 +806,7 @@ func _render_selected_icon_card() -> void:
 		bio_lbl.text = "in biomes  " + ", ".join(biomes)
 		bio_lbl.add_theme_font_size_override("font_size", 11)
 		bio_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
+		bio_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_detail_box.add_child(bio_lbl)
 	var atom: Dictionary = card.get("atom_summary", {})
 	if not atom.is_empty():
@@ -804,83 +819,28 @@ func _render_selected_icon_card() -> void:
 		phys_lbl.add_theme_color_override("font_color", Color(0.6, 0.45, 0.9, 0.9))
 		_detail_box.add_child(phys_lbl)
 
-## Returns the emoji that should drive the IconCard for the current frame's selection.
 func _selected_emoji_for_frame() -> String:
-	match frame_id:
-		FRAME_LEXICON:
-			var items: Array = _get_display_items()
-			var start: int = _current_page * CARDS_PER_PAGE
-			var idx: int = start + _selected_idx
-			if idx < items.size():
-				return str(items[idx].get("north", ""))
-		FRAME_AFFINITY:
-			if _selected_idx < _known_icons.size():
-				return str(_known_icons[_selected_idx].get("north", ""))
-		FRAME_ALIGNMENT:
-			var axis: Dictionary = FactionAxes.get_axis(_selected_idx)
-			return str(axis.get("pole_0", ""))
-		FRAME_HINTS:
-			var unknowns: Array = _hints_unknowns()
-			var start_h: int = _current_page * CARDS_PER_PAGE
-			var idx_h: int = start_h + _selected_idx
-			if idx_h < unknowns.size():
-				return str(unknowns[idx_h].get("north", ""))
-		FRAME_COVERAGE:
-			return _coverage_selected_emoji()
-	return ""
+	return str(_selected_pair_for_frame().get("north", ""))
 
-func _coverage_selected_emoji() -> String:
-	# Mirror _rebuild_coverage's biome ordering, then return the first known
-	# emoji in the selected biome (or first unknown if none owned).
-	var known_set: Dictionary = {}
-	for icon in _known_icons:
-		known_set[str(icon.get("north", "")) + "|" + str(icon.get("south", ""))] = true
-	var biome_pairs: Dictionary = {}
-	for bp in _all_biome_icons:
-		var bname: String = str(bp.biome)
-		if not biome_pairs.has(bname):
-			biome_pairs[bname] = {"total": 0, "known": 0}
-		biome_pairs[bname].total += 1
-		if known_set.has(str(bp.north) + "|" + str(bp.south)):
-			biome_pairs[bname].known += 1
-	var sorted_biomes: Array = biome_pairs.keys()
-	sorted_biomes.sort_custom(func(a, b): return biome_pairs[b].known < biome_pairs[a].known)
-	var visible_list: Array = []
-	for bname in sorted_biomes:
-		if visible_list.size() >= 8:
-			break
-		if int(biome_pairs[bname].total) > 0:
-			visible_list.append(bname)
-	if _selected_idx < 0 or _selected_idx >= visible_list.size():
-		return ""
-	var target_biome: String = String(visible_list[_selected_idx])
-	var fallback: String = ""
-	for bp in _all_biome_icons:
-		if String(bp.biome) != target_biome:
-			continue
-		var key: String = str(bp.north) + "|" + str(bp.south)
-		if known_set.has(key):
-			return str(bp.north)
-		if fallback == "":
-			fallback = str(bp.north)
-	return fallback
 
 func _hints_unknowns() -> Array:
 	var known_set: Dictionary = {}
 	for icon in _known_icons:
 		if icon is Dictionary:
-			known_set[str(icon.get("north","")) + "|" + str(icon.get("south",""))] = true
+			known_set[IconNames.key(str(icon.get("north","")), str(icon.get("south","")))] = true
 	var out: Array = []
 	for bp in _all_biome_icons:
-		var key: String = str(bp.north) + "|" + str(bp.south)
+		var key: String = IconNames.key(str(bp.north), str(bp.south))
 		if not known_set.has(key):
-			out.append({"north": bp.north, "south": bp.south, "biome": bp.biome})
+			out.append({"north": bp.north, "south": bp.south, "biome": bp.biome, "known": false})
 	return out
 
 # E pops up an inspect toast (OverlayBase calls get_inspect_text after _on_action_e).
 func get_inspect_text() -> String:
 	var farm = InstrumentLocator.resolve_active_farm(self)
-	var emoji: String = _selected_emoji_for_frame()
+	var pair := _selected_pair_for_frame()
+	var emoji := str(pair.get("north", ""))
+	var south := str(pair.get("south", ""))
 	if emoji == "" or farm == null:
 		# Fallback: describe the active hat frame so E is always informative.
 		var def := ToolConfig.get_frame(ToolConfig.get_current_frame())
@@ -889,13 +849,10 @@ func get_inspect_text() -> String:
 		if desc_str != "":
 			return "%s — %s" % [name_str, desc_str]
 		return ""
-	var card: Dictionary = IconCard.gather(emoji, farm)
+	var card: Dictionary = IconCard.gather(emoji, farm, south)
 	if not bool(card.get("present", false)):
-		return ""
-	var lines: Array[String] = []
-	lines.append("%s · %s ↔ %s" % [
-		str(card.get("icon_name", "")), emoji, str(card.get("complement", "")),
-	])
+		return IconNames.label(emoji, south)
+	var lines: Array[String] = [IconNames.label(emoji, south)]
 	if bool(card.get("is_axial", false)):
 		lines.append("axis: %s" % str(card.get("axis_label", "")))
 	lines.append("affinity %.2f   ·   %s" % [
@@ -1002,7 +959,17 @@ func _build_card(item: Dictionary, is_selected: bool = false) -> PanelContainer:
 	var vbox = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 3)
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.name = "Content"
 	card.add_child(vbox)
+
+	if item.known or is_selected:
+		var title := _muted_label(IconNames.label(item.north, item.south, true))
+		title.name = "Word"
+		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if not IconNames.english(item.north, item.south).is_empty():
+			title.add_theme_color_override("font_color", COLOR_YIELD)
+		vbox.add_child(title)
 
 	if item.known:
 		_build_known_card_content(vbox, item)
@@ -1022,6 +989,7 @@ func _build_known_card_content(vbox: VBoxContainer, item: Dictionary) -> void:
 	# Probability bar container (will be updated live)
 	var bar_container = _create_probability_bar()
 	bar_container.name = "ProbBar"
+	bar_container.hide()
 	vbox.add_child(bar_container)
 
 	# South emoji
@@ -1055,6 +1023,8 @@ func _build_known_card_content(vbox: VBoxContainer, item: Dictionary) -> void:
 		bottom.add_child(star)
 
 	var biome_label = Label.new()
+	biome_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	biome_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	biome_label.text = _short_biome_name(item.biome)
 	biome_label.add_theme_font_size_override("font_size", BADGE_SIZE)
 	biome_label.add_theme_color_override("font_color", COLOR_BIOME_TAG)
@@ -1112,6 +1082,7 @@ func _build_axis_chip(text: String) -> Control:
 
 	var label := Label.new()
 	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", BADGE_SIZE)
 	label.add_theme_color_override("font_color", COLOR_AXIS_CHIP_FG)
 	chip.add_child(label)
@@ -1143,15 +1114,6 @@ func _build_undiscovered_card_content(vbox: VBoxContainer, item: Dictionary) -> 
 	q_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(q_label)
 
-	# Empty bar
-	var bar = _create_probability_bar()
-	bar.name = "ProbBar"
-	# Set to empty
-	var fill = bar.get_node_or_null("Fill")
-	if fill:
-		fill.size_flags_stretch_ratio = 0.0
-	vbox.add_child(bar)
-
 	# Second question mark
 	var q_label2 = Label.new()
 	q_label2.text = "?"
@@ -1163,6 +1125,7 @@ func _build_undiscovered_card_content(vbox: VBoxContainer, item: Dictionary) -> 
 	# Hint: biome source
 	var hint_label = Label.new()
 	hint_label.text = _short_biome_name(item.biome)
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_label.add_theme_font_size_override("font_size", BADGE_SIZE)
 	hint_label.add_theme_color_override("font_color", COLOR_HINT)
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1214,13 +1177,27 @@ func _create_probability_bar() -> HBoxContainer:
 # =============================================================================
 
 func _update_live_bars() -> void:
-	# Update probability bars from live quantum state.
-	var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
-	if not gsm:
+	# Only a bound probe provides a reading. Keep the named pair visible
+	# without inventing a 50/50 result for an unattended word.
+	var farm = InstrumentLocator.resolve_active_farm(self)
+	if not farm or not ("grid" in farm and "terminal_pool" in farm):
 		return
-	var farm = gsm.get_active_farm() if gsm.has_method("get_active_farm") else null
-	if not farm:
+	if not farm.grid or not farm.terminal_pool:
 		return
+	var readings := {}
+	for terminal in farm.terminal_pool.get_bound_terminals():
+		var biome = farm.grid.get_biome(terminal.bound_biome_name)
+		if not biome or not biome.quantum_computer:
+			continue
+		var qc = biome.quantum_computer
+		var q := int(terminal.bound_register_id)
+		if not qc.register_map or q < 0 or q >= qc.register_map.num_qubits:
+			continue
+		var axis: Dictionary = qc.register_map.axis(q)
+		var id := IconNames.key(axis.get("north", ""), axis.get("south", ""))
+		if not readings.has(id):
+			readings[id] = []
+		readings[id].append({"qc": qc, "q": q})
 
 	for card_info in _card_nodes:
 		var data = card_info.data
@@ -1234,28 +1211,23 @@ func _update_live_bars() -> void:
 		if not bar:
 			continue
 
-		# Aggregate population across all active biomes
+		var matches: Array = readings.get(IconNames.key(data.north, data.south), [])
+		var active := not matches.is_empty()
+		if bar.visible != active:
+			bar.visible = active
+			var title := card_node.get_node("Content/Word") as Label
+			title.text = IconNames.label(data.north, data.south, not active)
+			if not active:
+				_update_card_glow(card_node, 0.0)
+		if not active:
+			continue
+		var max_purity := 0.0
 		var p_north := 0.0
-		var p_south := 0.0
-		var count := 0
-
-		var biomes = farm.biomes if "biomes" in farm else {}
-		for biome_name in biomes:
-			var biome = biomes[biome_name]
-			if not biome or not biome.quantum_computer:
-				continue
-			var qc = biome.quantum_computer
-			if qc.has(data.north) and qc.has(data.south):
-				p_north += qc.get_population(data.north)
-				p_south += qc.get_population(data.south)
-				count += 1
-
-		if count > 0:
-			p_north /= count
-			p_south /= count
-		else:
-			p_north = 0.5
-			p_south = 0.5
+		for entry in matches:
+			p_north += entry.qc.get_marginal(entry.q, 0)
+			max_purity = maxf(max_purity, entry.qc.get_marginal_purity(null, entry.q))
+		p_north /= matches.size()
+		var p_south := 1.0 - p_north
 
 		# Clamp to avoid zero-width
 		p_north = maxf(p_north, 0.02)
@@ -1276,24 +1248,9 @@ func _update_live_bars() -> void:
 			south_fill.size_flags_stretch_ratio = p_south
 
 		# Purity glow on card border
-		_update_card_glow(card_node, data, farm)
+		_update_card_glow(card_node, max_purity)
 
-func _update_card_glow(card: PanelContainer, data: Dictionary, farm) -> void:
-	# Modulate card border brightness based on marginal purity.
-	var max_purity := 0.0
-	var biomes = farm.biomes if "biomes" in farm else {}
-	for biome_name in biomes:
-		var biome = biomes[biome_name]
-		if not biome or not biome.quantum_computer:
-			continue
-		var qc = biome.quantum_computer
-		if not qc.has(data.north):
-			continue
-		var q = qc.qubit(data.north)
-		if q >= 0:
-			var mp = qc.get_marginal_purity(null, q)
-			max_purity = maxf(max_purity, mp)
-
+func _update_card_glow(card: PanelContainer, max_purity: float) -> void:
 	# Lerp border color: dim when mixed (0.5), bright when pure (1.0)
 	var t = clampf((max_purity - 0.5) * 2.0, 0.0, 1.0)
 	var glow_color = COLOR_GLOW_LOW.lerp(COLOR_GLOW_HIGH, t)
@@ -1323,12 +1280,13 @@ func _find_prob_bar(card: PanelContainer) -> HBoxContainer:
 func _rebuild_coverage() -> void:
 	if _coverage_container == null:
 		return
+	_coverage_rows.clear()
 	for child in _coverage_container.get_children():
 		child.queue_free()
 
 	var known_set = {}
 	for icon in _known_icons:
-		var key = icon.get("north", "") + "|" + icon.get("south", "")
+		var key = IconNames.key(icon.get("north", ""), icon.get("south", ""))
 		known_set[key] = true
 
 	# Group icons by biome
@@ -1336,10 +1294,12 @@ func _rebuild_coverage() -> void:
 	for bp in _all_biome_icons:
 		var bname = bp.biome
 		if not biome_icons.has(bname):
-			biome_icons[bname] = {"total": 0, "known": 0}
+			biome_icons[bname] = {"total": 0, "known": 0, "pair": bp}
 		biome_icons[bname].total += 1
-		var key = bp.north + "|" + bp.south
+		var key = IconNames.key(bp.north, bp.south)
 		if known_set.has(key):
+			if biome_icons[bname].known == 0:
+				biome_icons[bname].pair = bp
 			biome_icons[bname].known += 1
 
 	# Sort by known count descending
@@ -1358,6 +1318,8 @@ func _rebuild_coverage() -> void:
 		var row = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_coverage_rows.append(info.pair)
+		ClickWire.attach(row, _select_card.bind(shown))
 		_coverage_container.add_child(row)
 
 		# Biome name

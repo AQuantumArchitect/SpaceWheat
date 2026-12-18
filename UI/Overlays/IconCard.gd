@@ -22,6 +22,7 @@ extends RefCounted
 ##   atom_summary     Dictionary          — {self_energy, decay_rate, top_couplings}
 
 
+const IconNames = preload("res://UI/Core/IconNames.gd")
 const TOP_COUPLINGS_N: int = 3
 
 
@@ -70,8 +71,8 @@ static func gather(emoji: String, farm, complement_hint: String = "") -> Diction
 		return out
 	var icon_record: Dictionary = {}
 	if complement_hint != "":
-		icon_record = icon_registry.find_icon_by_pair(emoji, complement_hint)
-	if icon_record.is_empty():
+		icon_record = IconNames.record(emoji, complement_hint, icon_registry)
+	elif icon_registry.has_method("find_icon_by_emoji"):
 		icon_record = icon_registry.find_icon_by_emoji(emoji)
 	if icon_record.is_empty():
 		return out
@@ -79,7 +80,7 @@ static func gather(emoji: String, farm, complement_hint: String = "") -> Diction
 	out["icon_name"] = str(icon_record.get("name", ""))
 	var pole0: String = str(icon_record.get("pole_0", ""))
 	var pole1: String = str(icon_record.get("pole_1", ""))
-	out["complement"] = pole1 if emoji == pole0 else pole0
+	out["complement"] = pole1 if complement_hint != "" or emoji == pole0 else pole0
 	out["is_axial"] = bool(icon_record.get("axial", false))
 	var axis_idx: int = int(icon_record.get("axis_index", -1))
 	out["axis_index"] = axis_idx
@@ -131,7 +132,7 @@ static func gather(emoji: String, farm, complement_hint: String = "") -> Diction
 			if p is Dictionary:
 				var kn: String = icon_registry.norm_emoji(str(p.get("north", "")))
 				var ks: String = icon_registry.norm_emoji(str(p.get("south", "")))
-				if (kn == e_norm and ks == comp) or (ks == e_norm and kn == comp):
+				if icon_registry.same_word(kn, ks, e_norm, comp):
 					out["player_known"] = true
 					break
 

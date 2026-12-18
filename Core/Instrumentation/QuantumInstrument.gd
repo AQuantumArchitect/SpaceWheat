@@ -710,6 +710,20 @@ func _register_is_bound(biome, qid: int) -> bool:
 	return false
 
 
+## Dark means unread. A dark threshold leading to another world is still occupied.
+func _seat_is_path(place: String, seat: int) -> bool:
+	var routes = preload("res://Core/Instrumentation/ChartRoutes.gd")
+	if (place == routes.ROOT and seat < routes.home().size()) or routes.data().routes.get(place, {}).has(str(seat)):
+		return true
+	if not fractal_world:
+		return false
+	var atlas = fractal_world.atlas
+	for edge in atlas.nodes.get(atlas.world_for_biome(place), {}).get("qubits", []):
+		if int(edge.register_id) == seat and atlas.nodes.get(edge.child_id, {}).get("status") == "live":
+			return true
+	return false
+
+
 func _blank_register_id(biome) -> int:
 	# Gathered-empty seats stay inside nq. Plant reuses an unbound register.
 	if biome == null or biome.quantum_computer == null \
@@ -718,6 +732,8 @@ func _blank_register_id(biome) -> int:
 	var rm = biome.quantum_computer.register_map
 	var qid := int(current_plot_idx)
 	if qid < 0 or qid >= int(rm.num_qubits):
+		return -1
+	if _seat_is_path(str(biome.name), qid):
 		return -1
 	var ax: Dictionary = rm.axis(qid) if rm.has_method("axis") else {}
 	if str(ax.get("north", "")) == "" or str(ax.get("south", "")) == "":
@@ -771,6 +787,8 @@ func action_inject_icon_pair(biome_name: String, icon: Dictionary) -> Dictionary
 	var qubit_count = biome.get_total_register_count() if biome.has_method("get_total_register_count") else 0
 	var max_qubits = _get_max_biome_qubits()
 	var reuse_idx := _blank_register_id(biome)
+	if current_plot_idx >= 0 and current_plot_idx < qubit_count and _seat_is_path(biome_name, current_plot_idx):
+		return {"success": false, "error": "reserved_path", "message": "This word holds a path. Choose a free seat to grow."}
 	if qubit_count >= max_qubits and reuse_idx < 0:
 		return {
 			"success": false,
@@ -829,7 +847,7 @@ func action_inject_icon_pair(biome_name: String, icon: Dictionary) -> Dictionary
 
 ## A word the player has just earned (incorporated, or taught by the Millwright)
 ## takes a seat in TheDemos, the home country: a new register while there is
-## room, else it replaces the 6th location. No cost: the ritual already paid.
+## room. A full home keeps its seats and the word remains in the vocabulary.
 func seat_icon_in_demos(north_emoji: String, south_emoji: String) -> Dictionary:
 	const HOME := "TheDemos"
 	if not farm or north_emoji == "" or south_emoji == "" or north_emoji == south_emoji:
@@ -842,14 +860,16 @@ func seat_icon_in_demos(north_emoji: String, south_emoji: String) -> Dictionary:
 		var ax: Dictionary = rm.axis(q)
 		var a := str(ax.get("north", ""))
 		var b := str(ax.get("south", ""))
-		if (a == north_emoji and b == south_emoji) or (a == south_emoji and b == north_emoji):
+		if EmojiUtil.normalize(a) == EmojiUtil.normalize(north_emoji) and EmojiUtil.normalize(b) == EmojiUtil.normalize(south_emoji):
+			# The receipt links home. Reveal the existing word there too.
+			_reveal_injected_register(HOME, q)
 			return {"success": true, "already_seated": true, "biome": HOME, "qubit_index": q}
 	var count := int(rm.num_qubits)
 	var result: Dictionary
 	if count < _get_max_biome_qubits():
 		result = biome.expand_quantum_system(north_emoji, south_emoji)
 	else:
-		result = biome.relabel_axis(mini(5, count - 1), north_emoji, south_emoji)
+		return {"success": true, "learned_only": true, "message": "Learned. Home is full. Grow the word elsewhere."}
 	if not result.get("success", false):
 		return result
 	var qid := int(result.get("qubit_index", -1))
@@ -906,6 +926,19 @@ func action_remove_icon(biome_name: String, grid_pos: Vector2i) -> Dictionary:
 		return {"success": false, "error": "no_target",
 				"message": "Trim needs a focused plot in this biome — G H J K L ; picks one."}
 	var target_qubit: int = int(res.get("register_id"))
+	var routes = preload("res://Core/Instrumentation/ChartRoutes.gd")
+	var reserved: Dictionary = routes.data().routes.get(biome_name, {})
+	if biome_name == routes.ROOT and target_qubit < routes.home().size():
+		return {"success": false, "message": "The home bookmarks stay in place."}
+	for seat in reserved:
+		if int(seat) >= target_qubit:
+			return {"success": false, "message": "This would move an authored path."}
+	var atlas = _fractal().atlas
+	var parent: Dictionary = atlas.nodes.get(atlas.world_for_biome(biome_name), {})
+	for link in parent.get("qubits", []):
+		if int(link.register_id) >= target_qubit and atlas.nodes.get(link.child_id, {}).get("status") == "live":
+			return {"success": false, "message": "A charted world depends on this seat."}
+
 	var icon_to_remove: Dictionary = _get_icon_for_qubit(rm, target_qubit)
 
 	var removal_context = {"north_emoji": icon_to_remove.get("north", ""), "south_emoji": icon_to_remove.get("south", "")}
@@ -1007,7 +1040,7 @@ func action_incorporate(qubit_idx: int = -1) -> Dictionary:
 	# `already_known`: the Berry-phase entry was genuinely consumed either
 	# way, that's the real "ritual completed" signal — but NOT on the
 	# north-conflict silent-fail branch below, where the word was never
-	# learned. Gates fractal descent (FractalWorldService.enter_icon).
+	# learned. Exploring a word is independent of learning it.
 	if (added or already_known) and farm.has_method("mark_icon_incorporated"):
 		farm.mark_icon_incorporated(north, south)
 
@@ -1031,7 +1064,8 @@ func action_incorporate(qubit_idx: int = -1) -> Dictionary:
 		"biome": biome.name,
 		"phase": ripe_phase,
 		"demos_biome": str(seated.get("biome", "")),
-		"seated_in_demos": bool(seated.get("success", false)) and not bool(seated.get("already_seated", false)),
+		"learned_only": bool(seated.get("learned_only", false)),
+		"seated_in_demos": seated.has("qubit_index") and not bool(seated.get("already_seated", false)),
 	}
 	action_performed.emit("incorporate_icon", result)
 	_notify_quest_projection("incorporate_icon", result)
@@ -2623,10 +2657,7 @@ func action_enter_icon(biome_name: String = "", register_id: int = -1) -> Dictio
 		if abm and abm.has_method("get_active_biome"):
 			bname = str(abm.get_active_biome())
 	if register_id < 0:
-		# default: last qubit of biome
-		var biome = _resolve_biome(bname)
-		if biome and biome.quantum_computer and biome.quantum_computer.register_map:
-			register_id = max(0, biome.quantum_computer.register_map.num_qubits - 1)
+		register_id = current_plot_idx
 	if bname == "" or register_id < 0:
 		return {"success": false, "error": "no_target", "message": "enter_icon needs biome and register_id"}
 	var result = fw.enter_icon(bname, register_id)

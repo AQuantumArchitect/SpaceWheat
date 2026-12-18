@@ -1,15 +1,15 @@
 {
   "_generated": "from Core/Campaign/campaign.json by tools/campaign/build.py — do not edit",
-  "_doc": "Act-0 onboarding chain. A linear sequence of lessons; the loader links each step to unlock the next (chain_unlocks). Each step teaches ONE mechanic and the player does it: lessons are `signed` — accepted on the Arc, held on the Arc page, claimed there when the gate holds (QuestManager.is_charge_hold). Step 0 (core_loop) is the one exception: it is live from the first frame so the first banner is a verb, not a menu. Hints ARE the ask (≤70 chars, first sentence stands alone); the how lives in the world (banner + spotlight), inspect is physics, Guide is the book. display_name is the Arc row title and the banner's name for the lesson. Act 0 teaches the farm verbs: loop, contracts, travel, superposition, entanglement, reap last. Vocabulary is mid-game (act-3); early words come from faction teachings on the road (story_flags.json).",
+  "_doc": "Lesson zero is live at boot. Later lessons are signed on the Arc in tutorial_step order. Explore any time. Travel alone never earns a harvest, a contract or a word.",
   "steps": [
     {
       "tutorial_step": 0,
       "tutorial_teaches": "core_loop",
       "faction": "Hearth Keepers",
       "biome": "TheDemos",
-      "body": "The Demos sleeps — wheat and people, waiting. On the Captain [7], press F to attend a plot. Wear the Ace [8] and press R to strike its qubit and collapse it. Return to the Captain [7] and press Q to gather what the collapse leaves behind. With a mouse, tap a plot to attend it, tap again to strike it, and hold it to gather.",
-      "tutorial_hint": "Captain F attends, Ace R strikes, Captain Q gathers.",
-      "math_note": "Fires once the gate ledger records 1 measure gate (an R-strike, which banks its harvest on the plot) and 1 pop (the Q gather that pays the bank and returns the plot to fog) — structural counts, not soft gates.",
+      "body": "The Demos sleeps inside a grain. Hold it to your ear. The mill is still turning. At home [T], pick Capital 💰⚙ [H]. Captain R enters the Village, even in the dark. E climbs back. Pick Subsistence 👥🌾 [G]. Captain F attends, Ace R strikes, Captain Q gathers for 1🧺.",
+      "tutorial_hint": "Try Captain R to enter, E to climb. Attend, strike and gather.",
+      "math_note": "A Strike banks a result and keeps the plot attended. Gather pays the bank and releases attention. One measure and one pop count.",
       "state_predicates": [
         {
           "type": "gate_sequence_contains",
@@ -22,16 +22,23 @@
           "count": 1
         }
       ],
-      "display_name": "The Demos Sleeps"
+      "display_name": "Inside a Grain",
+      "scope": {
+        "graph": "TheDemos",
+        "hats": [
+          "captain",
+          "ace"
+        ]
+      }
     },
     {
       "tutorial_step": 1,
       "tutorial_teaches": "contracts",
       "faction": "Millwright's Union",
       "biome": "TheDemos",
-      "body": "The Millwright's Union is buying wheat. Accept here, take one of their contracts on the Deals page, deliver it there, then claim the lesson on the Arc. Kept contracts are how a small country eats — and how factions learn your name.",
-      "tutorial_hint": "Check the Arc [Y]. Then Deals: keep a Millwright contract.",
-      "math_note": "Signed lesson (not auto-accepted, not auto-claimed): Accept on the Arc keeps it on the Arc page, lit. contracts_kept_gte counts market contracts kept for the faction; one Millwright 🌾 contract is guaranteed on the board while the lesson is open (lesson_offer: a standing deal on the lesson's own board, 2🌾 for 3🍞, held from Accept until the lesson closes). Claim on the Arc.",
+      "body": "Flour sifts onto your sill. By morning there’s a loaf and a thumbprint in it. The Millwrights want wheat. Accept here, take one of their contracts on the Deals page at [T] and deliver 2🌾 for 3🍞. Claim the lesson on the Arc.",
+      "tutorial_hint": "[T] Keep a Millwright contract on Deals. Claim the lesson on the Arc.",
+      "math_note": "The lesson deal exchanges 2🌾 for 3🍞. Only a kept contract counts.",
       "signed": true,
       "lesson_offer": {
         "faction": "Millwright's Union",
@@ -48,7 +55,11 @@
           "value": 1
         }
       ],
-      "display_name": "A Kept Contract"
+      "display_name": "The Miller’s Loaf",
+      "scope": {
+        "graph": "TheDemos",
+        "hats": []
+      }
     },
     {
       "tutorial_step": 2,
@@ -56,9 +67,9 @@
       "tutorial_teaches": "wayfinding",
       "faction": "Hearth Keepers",
       "biome": "StarterForest",
-      "body": "The Demos is one country on a wider island. Past the hedge, the Starter Forest keeps older words in fog. Go and stand under its canopy. Attend every bubble by hand: tap one to select it, tap again to open it (on the Captain, F does the same; on the Ace, R strikes; on the Captain, Q gathers). Then drag the empty dark to turn the graph and see it from every side. Last, hold Shift and tap bubbles to select many, then on the Ace Shift+R strikes them all, and on the Captain Shift+Q gathers what they banked and lets those plots go. Then back to the Arc (Y): claim it there, and take the next door.",
-      "tutorial_hint": "Attend every bubble in the Starter Forest, one by one.",
-      "math_note": "Five structural predicates (smooth_and), met in order of play. active_biome_is scores 1.0 the instant StarterForest is under your feet; biome_explored scores 1.0 once every plot of the forest is out of the fog (select each plot, then tap again or press F). The 'orbit' gate is recorded by the first meaningful click-drag on the 3D graph (QuantumField3D) — or, after QuestManager.ORBIT_GRACE_SEC with the field attended, by the lesson itself, so a keyboard-only player is never stuck. The .batch_strike. gate is recorded by one Mass Strike (Shift+R over two or more marked plots); the .batch_gather. gate is recorded by one Mass Gather (Shift+Q) after it. Mass Attend (Shift+F) is not taught here. The Mass Gather lets the probes go and returns the forest to fog, so biome_explored may end false at completion. Step ids and indices are unchanged: this stays the one wayfinding step.",
+      "body": "A rabbit gets into the flour. Its white tracks end at Raptor 🦅🐇. Inside lies the Starter Forest [U]. Attend each plot with Captain F. Drag to orbit. Hold Shift to mark two or more plots. Ace Shift+R strikes them together. Captain Shift+Q gathers and releases them.",
+      "tutorial_hint": "[U] Attend every Starter Forest plot. Orbit, mass strike and gather.",
+      "math_note": "Stand in the Forest, reveal the whole field, orbit, then use Mass Strike and Mass Gather. Gathering releases the probes.",
       "state_predicates": [
         {
           "type": "active_biome_is",
@@ -88,7 +99,14 @@
         "druid_opens"
       ],
       "_unlock_note": "Completing this step fires druid_opens, which shows the Druid hat: the superposition lesson (next) is the first thing that needs it.",
-      "display_name": "Past the Hedge"
+      "display_name": "Past the Hedge",
+      "scope": {
+        "graph": "StarterForest",
+        "hats": [
+          "captain",
+          "ace"
+        ]
+      }
     },
     {
       "tutorial_step": 3,
@@ -96,9 +114,9 @@
       "tutorial_teaches": "superposition",
       "faction": "Hearth Keepers",
       "biome": "StarterForest",
-      "body": "A qubit need not pick a side. Attend a qubit with the Captain hat (F) so you can see its poles. Then wear the Druid hat and superpose that qubit to spread it across both poles.",
-      "tutorial_hint": "Attend a qubit first, then wear the Druid hat and superpose it.",
-      "math_note": "Fires the instant the gate ledger records 1 hadamard (a single Druid E) — a structural count, not a soft gate. The forest's resting coherence used to auto-claim this step on arrival, skipping the lesson and handing the Operator hat before the player had superposed.",
+      "body": "The last white print lies in a patch of sun. Look up through the same gap in the leaves and there’s the eagle. Can the plot hold both answers?",
+      "tutorial_hint": "[U] Attend a Forest plot. Use the Druid hat to superpose it with E.",
+      "math_note": "One Hadamard gate counts.",
       "state_predicates": [
         {
           "type": "gate_sequence_contains",
@@ -110,7 +128,14 @@
         "loom_opens"
       ],
       "_unlock_note": "Completing this step fires the loom_opens spine flag, which unlocks the Operator hat (UIProgression.HAT_UNLOCK_FLAGS) the NEXT step (entanglement) needs — the tutorial hands the spine forward instead of racing it (Break #2). The forest_listener handoff this replaced now lives in the act-3 berry chapter, where that flag's own predicates fire it naturally.",
-      "display_name": "Both Poles at Once"
+      "display_name": "Both Poles at Once",
+      "scope": {
+        "graph": "StarterForest",
+        "hats": [
+          "captain",
+          "druid"
+        ]
+      }
     },
     {
       "tutorial_step": 4,
@@ -118,9 +143,9 @@
       "tutorial_teaches": "entanglement",
       "faction": "Hearth Keepers",
       "biome": "StarterForest",
-      "body": "A qubit alone is a wheel. Two qubits woven together are a loom — touch one and the other answers, however far apart they drift. Claim the weave and it leaves you a 🍼: an age of effort, ensouled — the only thing that can turn a season.",
-      "tutorial_hint": "Mark two plots in the same biome, then weave them into a Bell pair.",
-      "math_note": "Fires the instant the gate ledger records 1 bell gate (a single Bell weave) — a structural count, not a soft gate. Completing this weave hands you 1 🍼 — the reap capstone's cost, paid forward.",
+      "body": "An eagle’s shadow crosses the clearing. A rabbit dives for cover. Weave a Bell pair so reading one plot tells you something about the other. Claim the weave and it leaves you a 🍼 for the first Reap.",
+      "tutorial_hint": "[U] Mark two Forest plots. Weave a Bell pair with the Operator.",
+      "math_note": "A Bell gate earns the lesson. Claim it for 1🍼.",
       "state_predicates": [
         {
           "type": "gate_sequence_contains",
@@ -131,7 +156,13 @@
       "reward_resources": {
         "🍼": 1
       },
-      "display_name": "The Loom"
+      "display_name": "The Loom",
+      "scope": {
+        "graph": "StarterForest",
+        "hats": [
+          "operator"
+        ]
+      }
     },
     {
       "tutorial_step": 5,
@@ -139,9 +170,9 @@
       "tutorial_teaches": "reap_season",
       "faction": "Hearth Keepers",
       "biome": "TheDemos",
-      "body": "Attend, strike, gather — three verbs. The fourth turns time itself: reap the season. This is the end of the season. Everything that's attended pays out on its whole state, so the more you attend, the more you reap — one of the best ways to earn 🦅 eagles, which you will need later. This first time, attend every bubble before you reap. Anything you have struck but not gathered is gathered for you. It costs the 🍼 the loom left you. Wear the Captain [7] and press Ctrl+Shift+Q. With a mouse, hold Ctrl and Shift and click the Q chip. Every country ahead runs on these four verbs.",
-      "tutorial_hint": "Captain: Ctrl+Shift+Q reaps the season.",
-      "math_note": "Fires on 1 recorded reap gate — a structural count over the durable gate ledger (survives save/load; a refused reap does not count). Reap only has material when attended plots are still in play (a gathered plot left the season). Reap costs follow the sequence 1,1,2,3,5,8,…🍼; the entanglement step's claim paid your first.",
+      "body": "One bottle has to see the whole island through. This first season, attend every bubble before you reap. Everything that's attended pays out on its whole state. Reap collects the banks and releases every probe. Next season you choose which plots to tend.",
+      "tutorial_hint": "[T] Attend every bubble, then Captain Ctrl+Shift+Q to Reap.",
+      "math_note": "A successful Reap counts. The first costs 1🍼. Later seasons cost 1, 2, 3, 5, 8 and so on.",
       "state_predicates": [
         {
           "type": "gate_sequence_contains",
@@ -149,7 +180,13 @@
           "count": 1
         }
       ],
-      "display_name": "Reap the Season"
+      "display_name": "Reap the Season",
+      "scope": {
+        "graph": "TheDemos",
+        "hats": [
+          "captain"
+        ]
+      }
     }
   ]
 }

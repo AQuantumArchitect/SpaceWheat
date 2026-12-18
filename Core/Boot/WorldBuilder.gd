@@ -310,7 +310,7 @@ func load_biome(biome_name: String, farm: Node) -> Dictionary:
 	_verbose.debug("boot", "✓", "Assigned plots for '%s'" % biome_name)
 
 	# ====== STEP 4: STORE METADATA ======
-	farm.set_meta(biome_name.to_lower() + "_biome", biome)
+	farm.set_meta(biome_meta_key(biome_name), biome)
 
 	# ====== STEP 5: REBUILD OPERATORS ======
 	# CRITICAL: Must happen BEFORE batcher registration.
@@ -380,3 +380,12 @@ func load_biome(biome_name: String, farm: Node) -> Dictionary:
 		"biome_ref": biome,
 		"already_loaded": false
 	}
+
+
+## Preserve old keys for simple names. Faction names can contain spaces and
+## apostrophes. Encode those names losslessly without changing the grid ID.
+static func biome_meta_key(biome_name: String) -> String:
+	var key := biome_name.to_lower() + "_biome"
+	if key.is_valid_identifier():
+		return key
+	return "world_" + biome_name.to_utf8_buffer().hex_encode() + "_biome"

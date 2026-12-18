@@ -17,6 +17,7 @@ const SUBSPACE_KEYS := ["M", ",", ".", "/"]
 const QUEST_SLOT_KEYS := ["U", "I", "O", "P"]
 
 const KEY_LABEL_TO_KEYCODE := {
+	"`": KEY_QUOTELEFT,
 	"T": KEY_T,
 	"Y": KEY_Y,
 	"U": KEY_U,

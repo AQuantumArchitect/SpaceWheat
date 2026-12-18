@@ -68,7 +68,7 @@ def compile_flag(camp: dict, act: dict, ch: dict, b: dict) -> dict:
     for k in ("regime_changes", "physics_changes"):
         if k in on_open:
             flag[k] = on_open[k]
-    for k in ("branch_group", "ending", "win", "chart", "fired_by"):
+    for k in ("branch_group", "ending", "win", "chart", "fired_by", "scope"):
         if k in b:
             flag[k] = b[k]
     return flag
@@ -92,6 +92,7 @@ def compile_arcs(spec: dict) -> dict:
             "title": a.get("title", a["id"]),
             "campaign": camp["id"],
             "act": int(a["act"]),
+            **({"chapter": a["chapter"]} if "chapter" in a else {}),
             "parent": parent.get(a["id"], ""),
             "steps": a["steps"],
             "peak": S.arc_peak(spec, a, beats, arcs_idx),
@@ -158,6 +159,8 @@ def compile_runtime(spec: dict) -> dict:
         "menu_steps": spec.get("menu_steps", {}),
         "verb_unlocks": compile_verb_unlocks(spec),
         "charts": charts,
+        "routes": {graph: seats for camp in spec["campaigns"]
+                   for graph, seats in camp.get("routes", {}).items()},
         "chart_cost": spec.get("chart_cost", {}),
         "resources": res,
         "guide": {k: v for k, v in spec.get("guide", {}).items() if not k.startswith("_")},
@@ -166,7 +169,7 @@ def compile_runtime(spec: dict) -> dict:
 
 
 def compile_all(spec: dict) -> dict:
-    # Step order folds into `requires` (a no-op while every arc is one step).
+    # Step order folds into `requires`.
     flags = [compile_flag(c, a, ch, b) for c, a, ch, b in S.iter_beats(S.fold_arc_order(spec))]
     # File order is the Arc tab's documented tiebreak: act order, stable.
     flags.sort(key=lambda f: f["act"])

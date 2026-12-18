@@ -26,6 +26,7 @@ static func ensure_save_dir() -> void:
 ## Full reset clears the save tree, legacy backup trees, and loose root saves.
 ## Returns the number of save files removed. Settings, logs, and shader cache stay.
 static func wipe_play_state() -> int:
+	_story_slots.clear()
 	var dir := DirAccess.open("user://")
 	if dir == null:
 		return 0
@@ -146,6 +147,68 @@ static func newest_auto_slot() -> int:
 	return newest_idx
 
 
+# Fixed filenames bound both completed saves and interrupted writes. Shelf
+# order lives in the saves so beats fired in the same second stay ordered.
+const STORY_CHECKPOINT_DIR := SAVE_DIR + "story/"
+const STORY_CHECKPOINT_LIMIT := 12
+static var _story_slots: Dictionary = {}
+
+
+static func _story_path(slot: int) -> String:
+	return STORY_CHECKPOINT_DIR + "checkpoint_%02d.tres" % slot
+
+
+## Newest first. Only retain labels in memory. A cold start reads at most
+## STORY_CHECKPOINT_LIMIT resources, with no separate index to keep in sync.
+static func list_story_checkpoints() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for slot in range(STORY_CHECKPOINT_LIMIT):
+		var path := _story_path(slot)
+		if not FileAccess.file_exists(path):
+			_story_slots.erase(slot)
+			continue
+		if not _story_slots.has(slot):
+			if not is_save_compatible(path):
+				continue
+			var saved = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as GameState
+			if not saved:
+				continue
+			var info: Dictionary = saved.story_checkpoint_info()
+			if info.is_empty():
+				continue
+			_story_slots[slot] = info
+		var row: Dictionary = _story_slots[slot].duplicate()
+		row["path"] = path
+		row["slot"] = slot
+		rows.append(row)
+	rows.sort_custom(func(a, b): return a.sequence > b.sequence)
+	return rows
+
+
+static func save_story_checkpoint(state: GameState, beat_id: String, title: String, point: Dictionary = {}) -> int:
+	if not state or beat_id.strip_edges().is_empty():
+		return ERR_INVALID_PARAMETER
+	var rows := list_story_checkpoints()
+	var sequence: int = 1 if rows.is_empty() else int(rows.front().sequence) + 1
+	var slot := -1
+	for row in rows:
+		if row.scenario_id == state.scenario_id and row.beat_id == beat_id:
+			slot = int(row.slot)
+			break
+	if slot < 0:
+		for i in range(STORY_CHECKPOINT_LIMIT):
+			if not _story_slots.has(i):
+				slot = i
+				break
+	if slot < 0:
+		slot = int(rows.back().slot)
+	state.mark_story_checkpoint(beat_id, title, sequence, point)
+	var result := save_state_to_path(state, _story_path(slot))
+	if result == OK:
+		_story_slots[slot] = state.story_checkpoint_info()
+	return result
+
+
 static func save_state(state: GameState, slot: int) -> int:
 	# Atomic save: write to .tmp then rename, so interrupted saves never corrupt.
 
@@ -220,17 +283,19 @@ static func peek_save_version(path: String) -> int:
 	var f = FileAccess.open(path, FileAccess.READ)
 	if not f:
 		return -1
-	var head := f.get_buffer(mini(65536, int(f.get_length()))).get_string_from_utf8()
-	f.close()
-	var m := RegEx.create_from_string("save_version = (\\d+)").search(head)
-	if m:
-		return int(m.get_string(1))
+	# Stop at the marker instead of decoding a potentially partial UTF-8
+	# character in the atlas that follows it.
+	while f.get_position() < mini(65536, f.get_length()):
+		var line: String = f.get_line()
+		if line.begins_with("save_version = "):
+			return line.trim_prefix("save_version = ").to_int()
 	# No marker in the header → ancient save (pre-versioning) or not a save.
 	return 0
 
 
 static func is_save_compatible(path: String) -> bool:
-	return peek_save_version(path) >= MIN_COMPATIBLE_SAVE_VERSION
+	var version := peek_save_version(path)
+	return version >= MIN_COMPATIBLE_SAVE_VERSION and version <= GameState.CURRENT_SAVE_VERSION
 
 
 static func load_state(slot: int) -> GameState:
@@ -241,11 +306,11 @@ static func load_state(slot: int) -> GameState:
 	if not FileAccess.file_exists(path):
 		return null
 	if not is_save_compatible(path):
-		push_warning("SaveStore: refusing incompatible save (v%d < v%d) in slot %d — %s" % [
-			peek_save_version(path), MIN_COMPATIBLE_SAVE_VERSION, slot, path])
+		push_warning("SaveStore: refusing incompatible save (v%d, supported v%d..v%d) in slot %d — %s" % [
+			peek_save_version(path), MIN_COMPATIBLE_SAVE_VERSION, GameState.CURRENT_SAVE_VERSION, slot, path])
 		return null
 	var state = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as GameState
-	return state
+	return _prepare_for_boot(state, path)
 
 
 static func load_state_by_path(save_path: String) -> GameState:
@@ -258,10 +323,14 @@ static func load_state_by_path(save_path: String) -> GameState:
 	if not FileAccess.file_exists(path):
 		return null
 	if not is_save_compatible(path):
-		push_warning("SaveStore: refusing incompatible save (v%d < v%d) — %s" % [
-			peek_save_version(path), MIN_COMPATIBLE_SAVE_VERSION, path])
+		push_warning("SaveStore: refusing incompatible save (v%d, supported v%d..v%d) — %s" % [
+			peek_save_version(path), MIN_COMPATIBLE_SAVE_VERSION, GameState.CURRENT_SAVE_VERSION, path])
 		return null
 	var state = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as GameState
+	return _prepare_for_boot(state, path)
+
+
+static func _prepare_for_boot(state: GameState, path: String) -> GameState:
 	if state and (not state.known_icons or state.known_icons.size() <= 1):
 		var recovered_known_icons = _extract_known_icons_from_resource_text(path)
 		if not recovered_known_icons.is_empty():
@@ -269,6 +338,8 @@ static func load_state_by_path(save_path: String) -> GameState:
 			# the _set/_get property quirk. Recover, and say so out loud.
 			push_warning("SaveStore: known_icons empty after deserialize; recovered %d from resource text" % recovered_known_icons.size())
 			state.known_icons = recovered_known_icons
+	if state:
+		state.prepare_for_boot()
 	return state
 
 
@@ -329,12 +400,12 @@ static func get_save_info(slot: int) -> Dictionary:
 	if not save_exists(slot):
 		return {"exists": false, "slot": slot}
 	if not is_save_compatible(get_save_path(slot)):
-		# The file is there but from an older game version — surface that honestly
+		# The file is there but from an unsupported game version — surface that honestly
 		# instead of pretending the slot is empty.
 		return {
 			"exists": true, "slot": slot, "compatible": false,
-			"display_name": "incompatible (older save version)",
-			"summary": "incompatible (older save version)",
+			"display_name": "incompatible (unsupported save version)",
+			"summary": "incompatible (unsupported save version)",
 			"scenario": "—",
 		}
 	var state = load_state(slot)

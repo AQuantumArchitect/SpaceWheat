@@ -157,3 +157,64 @@ static func get_debug_menus() -> Array[Dictionary]:
 	for entry in DEBUG_MENUS:
 		entries.append(entry)
 	return entries
+
+
+# Page addresses are registry keys with an optional Surface frame. The graph
+# has no frame. Keep these independent of the letter keys and their tab order.
+const SHARED_PAGES := ["controls/arc", "quests/deals", "controls/guide"]
+const HAT_PAGES := {
+	"icon": ["controls/self", "atlas/lexicon", "atlas/affinity", "atlas/alignment", "atlas/coverage", "atlas/hints"],
+	"merchant": [],
+	"druid": ["biome_detail/supports", "atlas/subspace", "inspector/whole", "inspector/matrix"],
+	"operator": ["quests/manifold", "inspector/bridges"],
+	"spark": ["inspector/bridges"],
+	# Existing readings until the time page is available.
+	"ace": ["biome_detail/supports", "inspector/live"],
+	"captain": ["inspector/network", "inspector/map", "map_meta/atlas", "map_meta/graph", "neighborhood_graph"],
+	"demos": ["map_meta/vectors", "map_meta/eigen", "map_meta/drift", "map_meta/bits", "controls/story", "inspector/live"],
+}
+
+const PAGE_LABELS := {
+	"biome_detail/supports": "Microscope",
+	"inspector/map": "Selector",
+	"map_meta/eigen": "Eigenstate",
+	"map_meta/atlas": "Map atlas",
+	"map_meta/graph": "Map graph",
+}
+
+
+static func pages_for_hat(hat: String) -> Array[String]:
+	var pages: Array[String] = ["play"]
+	pages.append_array(SHARED_PAGES)
+	if hat == "merchant":
+		pages.erase("quests/deals")
+		pages.insert(1, "quests/deals")
+	pages.append_array(HAT_PAGES.get(hat, []))
+	return pages
+
+
+static func page_label(page: String) -> String:
+	return PAGE_LABELS.get(page, page.get_file().capitalize())
+
+
+static func is_information_overlay(menu: String) -> bool:
+	for entry in TOP_LEVEL_MENUS:
+		if entry.overlay_name == menu:
+			return entry.menu_group == "game" or menu == "controls"
+	return false
+
+
+static func page_step(event: InputEvent) -> int:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return 0
+	if event.alt_pressed or event.ctrl_pressed or event.meta_pressed or event.shift_pressed:
+		return 0
+	match event.keycode:
+		KEY_COMMA: return -1
+		KEY_PERIOD: return 1
+	return 0
+
+
+static func read_only_hat() -> bool:
+	const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
+	return ToolConfig.get_current_frame() == ToolConfig.FRAME_DEMOS

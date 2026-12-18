@@ -285,6 +285,8 @@ func reset() -> void:
 ##
 ## Emits slot_assignment_changed for every slot whose binding changed.
 func set_slot_assignment(slot_idx: int, biome_name: String) -> bool:
+	if "TheDemos" in BIOME_ORDER and slot_idx != 5:
+		return false
 	if slot_idx < 0 or slot_idx >= _slot_assignment.size():
 		return false
 	if biome_name != "" and not biome_name in BIOME_ORDER:
@@ -320,9 +322,13 @@ func get_slot_for_biome(biome_name: String) -> int:
 
 
 func _rebuild_slot_assignment() -> void:
-	# Slots follow BIOME_ORDER (the scenario's authored unlock order) onto
-	# TYUIOP, first six. No biome is pinned to a key — the order is content
-	# (owner: identity → story location → extraction zones), not code.
+	if "TheDemos" in BIOME_ORDER:
+		var grown := _slot_assignment[5] if _slot_assignment[5].begins_with("FX_") and _slot_assignment[5] in BIOME_ORDER else ""
+		_slot_assignment.clear()
+		for seat in preload("res://Core/Instrumentation/ChartRoutes.gd").home():
+			_slot_assignment.append(seat.target)
+		_slot_assignment.append(grown)
+		return
 	_slot_assignment = ["", "", "", "", "", ""]
 	var slot_idx = 0
 	for biome_name in BIOME_ORDER:

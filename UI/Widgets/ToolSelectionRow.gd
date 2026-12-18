@@ -2,16 +2,17 @@ class_name ToolSelectionRow
 extends "res://UI/Widgets/SelectionButtonRow.gd"
 
 ## Bottom-row archetype hat selector. One button per archetype frame, in
-## hat-row order (4=Spark .. 0=Druid). The keyboard shortcut is the matching
+## ToolConfig order. The keyboard shortcut is the matching
 ## hat key. See `docs/design/ARCHETYPE_FRAMES.md`.
 ##
 ## SelectionButtonRow's button IDs are integers, so we use the hat-row index
-## (0..6) as the button id and translate to/from frame name via FRAME_ORDER.
+## as the button id and translate to/from frame name via FRAME_ORDER.
 
+const IconNames = preload("res://UI/Core/IconNames.gd")
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const UIProgression = preload("res://UI/Core/UIProgression.gd")
 
-## Hat-row left → right: Spark, Icon, Merchant, Captain, Ace, Operator, Druid.
+## Keep the displayed hats in the same order as the keyboard ring.
 const FRAME_ORDER: Array = ToolConfig.FRAME_IDS
 
 ## Active archetype frame name. Empty string = no hat.
@@ -20,13 +21,81 @@ var current_frame: String = ToolConfig.DEFAULT_FRAME
 signal frame_selected(frame_name: String)
 
 
+const GlyphLine = preload("res://UI/Widgets/GlyphLine.gd")
+var _plot_pair := GlyphLine.new()
+var _plot_name := Label.new()
+var _mode_space := Control.new()
+var _last_reading := PackedStringArray()
+
+
 func _ready():
 	# Z-index: ActionBarLayer(50) + 5 = 55 total, below quest(100)
 	z_index = 5
 	compact = true  # icon chips; a small caption box under each names the hat
 	super._ready()
+	_build_readout()
 	_rebuild_buttons()
 	select_frame(ToolConfig.get_current_frame())
+
+
+## Balance the right-hand mode dock. Neither spacer nor readout intercepts taps.
+func _build_readout() -> void:
+	var panel := PanelContainer.new()
+	panel.name = "SelectedPlot"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.custom_minimum_size.x = 220
+	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.04, 0.06, 0.08, 0.88)
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 6
+	style.content_margin_right = 6
+	panel.add_theme_stylebox_override("panel", style)
+	add_child(panel)
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 0)
+	panel.add_child(box)
+	_plot_pair.hide()
+	_plot_name.hide()
+	_plot_pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_plot_pair)
+	_plot_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plot_name.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD)
+	_plot_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_plot_name.add_theme_font_size_override("font_size", 16)
+	box.add_child(_plot_name)
+	_mode_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mode_space.custom_minimum_size.x = 220
+	add_child(_mode_space)
+	# A probe can be released without moving the cursor (Gather or Reap).
+	var refresh := Timer.new()
+	refresh.wait_time = 0.1
+	refresh.timeout.connect(_refresh_readout)
+	add_child(refresh)
+	refresh.start()
+
+
+func _refresh_readout() -> void:
+	var shell := InstrumentLocator.resolve_player_shell(self)
+	var source = shell.get("instrument_input") if shell else null
+	var ctx = source.build_chip_context() if source and source.has_method("build_chip_context") else null
+	var axis: Dictionary = ctx.focused_axis() if ctx else {}
+	var north := str(axis.get("north", ""))
+	var south := str(axis.get("south", ""))
+	var active := ctx != null and bool(ctx.register_bound)
+	var reading := PackedStringArray([north, south, str(active)])
+	if reading == _last_reading:
+		return
+	_last_reading = reading
+	_plot_pair.visible = north != "" and south != ""
+	if not _plot_pair.visible:
+		_plot_name.hide()
+		return
+	_plot_pair.set_line(north + south + ("  Active" if active else "?  Dark"))
+	_plot_name.text = IconNames.english(north, south)
+	_plot_name.visible = not _plot_name.text.is_empty()
+	_plot_pair.modulate.a = 1.0 if _plot_name.visible else 0.78
 
 
 ## Frames actually rendered this rebuild (progressive disclosure). Button id i
@@ -73,6 +142,7 @@ func _rebuild_buttons() -> void:
 			"caption": "[%s] %s" % [hat_key, label_name],
 		})
 	build_buttons(button_specs)
+	move_child(_mode_space, -1)
 	if not button_selected.is_connected(_on_button_selected):
 		button_selected.connect(_on_button_selected)
 

@@ -471,6 +471,12 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 					shell.quest_manager.story_flag_fired.connect(ending_cb)
 					_verbose.info("boot", "🚪", "island_free ceremony listener armed")
 
+	# Stamp at commit, before the deferred autosave. Storage policy lives with saves.
+	if "quest_manager" in shell and shell.quest_manager and farm.has_method("stamp_story_checkpoint"):
+		var beats: Signal = shell.quest_manager.story_flag_fired
+		if not beats.is_connected(farm.stamp_story_checkpoint):
+			beats.connect(farm.stamp_story_checkpoint)
+
 	# Autosave ring: every story beat + a 5-minute heartbeat write into the
 	# 3 rotating auto slots (SaveLoadCoordinator.autosave is throttled and
 	# boot-gated). Runs headless too — rig sessions deserve recovery as well.

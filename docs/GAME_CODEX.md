@@ -219,17 +219,17 @@ Re-pressing the active hat returns to the Captain. No hat = **Captain** (default
 | Key | Hat | Q / E / R / F | Notes |
 |----:|-----|---------------|-------|
 | 4 | **Spark** ⚡ | pole shift (Lindblad jolt) | unlocks in Act 5 (`edge_of_the_enclave`); fires only on open ground |
-| 5 | **Icon** 📖 | Trim / Inspect / **Add-or-Incorporate** / **Track** (Berry) | the progression tool |
+| 5 | **Icon** | — / Inspect / Incorporate / Track | learn a ripe word |
 | 6 | **Merchant** 🤝 | Export / Price (order book) / Import / Settle — channels, wet ground only | unlocks in Act 1 (`village_stirs`) |
-| 7 | **Captain** ✳ | Mode 1 (tending): **Gather** (🧺, never measures; Shift+Q mass, Ctrl+Shift+Q **Reap**) / **Compass** / **Chart** (a story door's biome, 5📜 bought on the Village board) / **Attend** (🍞; Shift+F mass). Mode 2 (shaping): **Cull** / — / — / — | tends the field; biome lifecycle |
-| 8 | **Ace** ○ | — (stage 3) / **Pause** / **Strike (measure, 👥; plot stays attended; Shift+R mass)** / **Fast-Fwd** (🍞) | the vantage over time; works in every mode |
+| 7 | **Captain** | Gather / Up / Chart / Attend. In Shape mode use Cull / Up / Grow / Attend. Ctrl+Shift+Q reaps in Tend mode. | tend and explore |
+| 8 | **Ace** | Back / Pause / Strike / Forward. Repeat to accelerate. A repeated live skip costs 1🍞. | read the past and act in the present |
 | 9 | **Operator** ⚙ | Break / Inspect / Build gate / — | entangling gates |
 | 0 | **Druid** V | rot− / **Hadamard** / rot+ / — | single-qubit unitary; `1/2/3` = X/Y/Z axis |
 
 **Hats unlock with the story.** The unlock table is compiled from
 `Core/Campaign/campaign.json` (`on_open.unlock.hats`) into
 `campaign_runtime.json`; a new game starts with Captain, Ace, Icon and Druid and earns the
-rest. Verbs unlock separately (`verb_unlocks`, by action id): Chart, Compass and Cull wait on the first story door (`woodlot_door` or `spring_door`), Reap on tutorial step 5. A hat that is still locked on a fresh save is the campaign, not a bug.
+rest. Verbs unlock separately (`verb_unlocks`, by action id): Chart and Up are open from the start. Reap opens on tutorial step 5. A hat that is still locked on a fresh save is the campaign, not a bug.
 
 ### 5.3 The QERF cross (ACTION)
 ```
@@ -266,7 +266,7 @@ All extend `UI/Core/Surface.gd` and emit one snapshot contract the action bar re
 falls through to `QuantumInstrumentInput._unhandled_key_input`, the single decoder:
 hat / sub-mode / biome / plot / subspace / QERF. A QERF press →
 `ToolConfig.get_action(frame, key)` → `ChipResolverRegistry.resolve` (contextual
-override, e.g. Icon-R "Add" vs "Incorporate") → `_run_action` →
+override, e.g. the target of Captain R) → `_run_action` →
 `QuantumInstrument` → a handler. Destructive verbs arm a confirm and wait for `F`.
 
 ### 5.6 Renderer, the Witness, and the transparency instrument
@@ -560,3 +560,23 @@ sprawl that was pruned alongside it — see the same commit).
 - **Build/ops:** `BUILDING.md`, `docs/design/EXPORT_HEALTH.md`,
   `docs/release/DESKTOP_RELEASE_WORKFLOW.md`, `docs/performance/`
 - **Agent onboarding:** `docs/agents/BIOME_AGENTS.md`, `🍄/README.txt`
+
+
+### Following a word through the web
+
+The Demos sits at T. Its next four registers are bookmarks to Village (Y),
+Starter Forest (U), Pastoral Commons (I) and Blood Ledger (O). Grow a sixth
+word at home to make P your own. G H J K L and semicolon always select a
+word in the current place. In Tend mode the Captain follows it with R, even
+when it is dark. E returns to its parent. The same pair at another address
+can lead somewhere else. Three consecutive generated layers are available.
+
+Try **Y G R G R** to travel from Village through Woodlot into Shrine of Ashes.
+Return with **E E**, then **H R** takes you to Freshwater Spring. On another
+branch, **O H R** reaches Lanternfall. Follow G to Zeno Latch or H to the
+Nulling Chamber. The story can catch up with an earlier visit.
+
+Comma and period step through the worn hat's pages. Backquote wears The
+Demos to read its story. The Ace can scrub the time bar or play it backward.
+The live world waits while the cursor is in the past. Return to the right
+edge to act. Dark intervals have no measured value.

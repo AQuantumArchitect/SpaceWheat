@@ -2,7 +2,7 @@
 
 HonestDrive.let_clock_run (🍄/🧪/honest_opening.py) lets simulated time pass while the
 drive watches a board's asks. When the simulated clock has not moved the world is paused or
-dormant (nothing attended), and unstall_clock acts as a player would: the pause verb, or the
+dormant (nothing attended), and unstall_clock acts as a player would: the forward verb, or the
 Captain's Attend. tests/test_honest_opening.py pins that routine on a scripted rig; the drive's
 real runs never entered it. These two cases stand at a real board in each stalled state and
 call the drive's own let_clock_run.
@@ -103,7 +103,7 @@ def test_a_dormant_world_is_woken_by_one_attend_and_the_board_comes_back(stand):
     assert set(changed) <= {"\U0001F35E"} and all(b < a for a, b in changed.values()), changed
 
 
-def test_a_paused_world_is_resumed_by_the_pause_verb_and_the_board_comes_back(stand):
+def test_a_paused_world_resumes_with_free_forward_and_the_board_comes_back(stand):
     d = stand
     d.act = "act1"
     # One plot attended by the keys a player presses: the plot, then the Captain's Attend.
@@ -124,8 +124,10 @@ def test_a_paused_world_is_resumed_by_the_pause_verb_and_the_board_comes_back(st
     faction = watch_target(d)
     moved, span = clock_moves(d)
     assert not moved, "paused: the simulated clock stands still (%s)" % (span,)
+    bread = d.wallet().get("🍞", 0)
 
     assert d.let_clock_run(faction, BIOME, seconds=3.0) is False
+    assert d.wallet().get("🍞", 0) == bread, "resuming from pause is free"
 
     assert d._acts.get("resume") == 1, (d._acts, d._resume_refused)
     assert d._resume_refused is None and not d._acts.get("attend")

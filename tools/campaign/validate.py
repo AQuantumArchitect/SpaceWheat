@@ -39,6 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import spec as S  # noqa: E402
 
 ROOT = S.ROOT
+CHART_ROUTES = json.loads((ROOT / "Core/Biomes/data/chart_routes.json").read_text(encoding="utf-8"))
 VS = "️"
 
 
@@ -73,6 +74,8 @@ def owners_of(pair_owners: dict, p: tuple) -> list:
 
 def boot_pairs(bs: dict, fs: dict, name: str) -> list:
     """Port of Biome.get_neighborhood_icons(): the register pairs a biome boots with."""
+    if name == "TheDemos":
+        return [(n(row["pole_0"]), n(row["pole_1"])) for row in CHART_ROUTES["home"]]
     b = bs.get(name)
     if not b:
         return []
@@ -93,7 +96,12 @@ def boot_pairs(bs: dict, fs: dict, name: str) -> list:
             seen.add(key)
             claimed |= {p0, p1}
             out.append((p0, p1))
-    return out
+    for seat, row in CHART_ROUTES["routes"].get(name, {}).items():
+        pair = row["pole_0"], row["pole_1"]
+        if pair in out and int(seat) < len(out):
+            i, j = out.index(pair), int(seat)
+            out[i], out[j] = out[j], out[i]
+    return out[:6]
 
 
 def market_cloud(bs, fs, pair_owners, name: str) -> set:
@@ -455,19 +463,6 @@ def validate(spec: dict, report_table: bool = False) -> Report:
                 fac_live = (fac == off.get("faction")) or any(fac in admitted(bs, fs, owners, x) for x in avail_biomes)
                 if not fac_live:
                     R.err(bid, f"{fac} has no contract board in any loaded biome")
-        # chart cost
-        if own_chart:
-            for res in spec.get("chart_cost", {}):
-                if res.startswith("_"):
-                    continue
-                if res not in gather | market:
-                    R.err(bid, f"charting costs {res}, which no loaded plot or board supplies")
-            # the hint names the price the chart actually charges
-            hint = str((b.get("offer") or {}).get("hint", ""))
-            for amt, res in re.findall(r"Need (\d+)(\S+)", hint):
-                if int(spec.get("chart_cost", {}).get(res, -1)) != int(amt):
-                    price = {k: v for k, v in spec.get("chart_cost", {}).items() if not k.startswith("_")}
-                    R.err(bid, f"hint asks {amt}{res}, but the chart costs {price}")
         # one ask
         if b.get("offer") and b.get("trigger") and b.get("objective") == b.get("trigger"):
             R.err(bid, "objective is a copy of its own trigger")
@@ -491,10 +486,7 @@ def validate(spec: dict, report_table: bool = False) -> Report:
                     R.err(res, f"{tr.get('biome')} trade asks for {give}, which no plot there or at home yields")
             if tr.get("biome") not in bs:
                 R.err(res, f"trade names unknown biome {tr.get('biome')!r}")
-    for res in spec.get("chart_cost", {}):
-        if not res.startswith("_") and res not in resources:
-            R.err(res, "chart cost has no resources entry (supply + rescue)")
-
+    check_routes(spec, R)
     check_guide(spec, R)
     check_hints(spec, R)
     check_arcs(spec, R)
@@ -509,6 +501,35 @@ def validate(spec: dict, report_table: bool = False) -> Report:
 # Step kinds Core/Campaign/Guide.gd implements (`kind` or `kind:arg`).
 GUIDE_STEPS = {"attend_charge", "travel", "hat", "berry", "deliver_to", "chart", "gate", "plant_atom", "plant_new",
                "learn_word", "berry_axis", "take_door", "go", "strike", "deliver_lesson", "plot_verb", "pair_gate", "gate_word", "spinor", "entangle", "fence", "braid", "fuse", "gray", "reap", "measure", "superpose", "still", "evolve", "steer", "survey", "reveal", "attend_each", "orbit", "mass_strike", "mass_gather"}
+
+
+def check_routes(spec: dict, R: Report) -> None:
+    """Resolve story addresses independently of quest order. Seat zero at
+    home is Subsistence itself, not an authored descent."""
+    if spec.get("chart_cost"):
+        R.err("chart_cost", "Chart must be free")
+    for verb in ("discover_biome", "forecast_biome_discovery"):
+        if verb in spec.get("verb_unlocks", {}):
+            R.err(verb, "navigation must be available from boot")
+    home = {str(i): row for i, row in enumerate(CHART_ROUTES["home"]) if i}
+    routes = {graph: path for camp in spec["campaigns"]
+              for graph, path in camp.get("routes", {}).items()}
+    for graph, path in routes.items():
+        here = "TheDemos"
+        for seat in path:
+            rows = home if here == "TheDemos" else CHART_ROUTES["routes"].get(here, {})
+            here = rows.get(str(seat), {}).get("target")
+            if not here:
+                break
+        if here != graph:
+            R.err(graph, f"route {path} resolves to {here!r}")
+    for camp, _, _, beat in S.iter_beats(spec):
+        if beat.get("chart") and beat["chart"] not in routes:
+            R.err(beat["id"], "chart destination has no authored route")
+        if camp["id"] == "demos":
+            scope = beat.get("scope", {})
+            if scope.get("graph") not in routes or scope.get("action_graph", scope.get("graph")) not in routes:
+                R.err(beat["id"], "story scope has no authored route")
 
 
 def check_guide(spec: dict, R: "Report") -> None:

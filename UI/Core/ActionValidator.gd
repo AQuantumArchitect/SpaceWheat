@@ -59,6 +59,8 @@ static func can_execute_action_name(
 ) -> bool:
 	# Check if a specific action name can succeed (bypasses ToolConfig lookup).
 	match action_name:
+		"regress", "fast_forward", "pause", "forecast_biome_discovery":
+			return farm != null
 		"attend":
 			return _can_execute_attend(farm, current_selection)
 		"measure":
@@ -119,11 +121,13 @@ static func _can_execute_tool_action(
 	if action_key == "F" and ToolConfig.has_explicit_f_action(current_tool):
 		return true
 
+	var action = ToolConfig.get_action_name(current_tool, action_key)
+	if action in ["regress", "fast_forward", "pause", "forecast_biome_discovery"]:
+		return farm != null
 	if selected_plots.is_empty():
 		return false
-
-	# Use ToolConfig API to properly resolve action name
-	var action = ToolConfig.get_action_name(current_tool, action_key)
+	if action == "incorporate_icon":
+		return _can_execute_gate(farm, selected_plots)
 
 	# Route to specific validation based on action type
 	match action:
@@ -455,19 +459,7 @@ static func _can_execute_remove_icon(farm, current_selection: Vector2i) -> bool:
 
 
 static func _can_execute_discover_biome(farm) -> bool:
-	# Check if player can afford to explore a new biome.
-	if not farm:
-		return false
-	var economy = farm.get("economy")
-	if not economy:
-		return false
-
-	if farm.has_method("can_discover_biome"):
-		var gate = farm.can_discover_biome()
-		return gate.get("ok", false)
-
-	var gate = ActionCostRuntime.preflight_action(farm, "discover_biome")
-	return bool(gate.get("ok", false))
+	return farm != null and not farm.is_historical()
 
 
 static func _can_execute_remove_biome(farm) -> bool:

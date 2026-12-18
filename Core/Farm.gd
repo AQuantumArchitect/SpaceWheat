@@ -58,6 +58,115 @@ var biome_evolution_batcher: BiomeEvolutionBatcherClass = null  # Batched quantu
 var _initial_biome_boot_finalized: bool = false
 
 
+const FieldHistory = preload("res://Core/Visualization/FieldHistory.gd")
+signal story_checkpoint(beat_id: String, flag: Dictionary, sim_time_s: float)
+
+var time_history := FieldHistory.new()
+var _forward_armed := false
+var _headless_pause := false
+var sim_time_s: float:
+	get: return time_history.now_s
+	set(value):
+		# Assignment is a session restore. Never carry the previous run's tape.
+		var held := is_historical()
+		time_history = FieldHistory.new()
+		time_history.advance(maxf(value, 0.0) if is_finite(value) else 0.0)
+		_forward_armed = false
+		_headless_pause = false
+		for entry in story_log:
+			if entry is Dictionary and entry.has("sim_time_s"):
+				var stamp := float(entry.sim_time_s)
+				if stamp >= 0.0 and stamp <= time_history.now_s:
+					time_history.add_mark("story", str(entry.get("display_name", entry.get("id", ""))), "", -1, stamp)
+		if held:
+			_set_transport_hold(false)
+
+
+func history_snapshot() -> Dictionary:
+	return time_history.snapshot()
+
+
+func restore_history_snapshot(point: Dictionary) -> void:
+	time_history.restore_point(point)
+
+
+func stamp_story_checkpoint(beat_id: String, flag: Dictionary) -> void:
+	if CampaignFixture.replaying or is_historical():
+		return
+	time_history.add_mark("story", str(flag.get("display_name", beat_id)))
+	# StoryEngine appends the log on the same signal. Its connection may
+	# follow ours during a remount, so stamp by ID after synchronous listeners.
+	if not _stamp_log_entry(beat_id, sim_time_s, time_history):
+		_stamp_log_entry.call_deferred(beat_id, sim_time_s, time_history)
+	story_checkpoint.emit(beat_id, flag, sim_time_s)
+
+
+func _stamp_log_entry(beat_id: String, stamp: float, history: FieldHistory) -> bool:
+	if history != time_history:
+		return false
+	for i in range(story_log.size() - 1, -1, -1):
+		if story_log[i] is Dictionary and story_log[i].get("id") == beat_id:
+			story_log[i]["sim_time_s"] = stamp
+			return true
+	return false
+
+
+func is_historical() -> bool:
+	return time_history.historical()
+
+
+func transport_back() -> void:
+	_forward_armed = false
+	time_history.play(-1)
+	if is_historical():
+		_set_transport_hold(true)
+
+
+func transport_pause() -> void:
+	_forward_armed = false
+	time_history.rate = 0
+	_set_transport_hold(true)
+
+
+## True only for a repeated F at live speed. The caller owns the paid verb.
+func transport_forward() -> bool:
+	if is_historical():
+		time_history.play(1)
+		return false
+	var paid := _forward_armed and not _is_globally_paused()
+	transport_now()
+	_forward_armed = true
+	return paid
+
+
+func transport_now() -> void:
+	transport_seek(sim_time_s)
+
+
+func transport_seek(seconds: float) -> void:
+	_forward_armed = false
+	time_history.seek(seconds)
+	_set_transport_hold(is_historical())
+
+
+func _set_transport_hold(held: bool) -> void:
+	var shell = _pause_shell()
+	if shell and shell.has_method("set_transport_hold"):
+		shell.set_transport_hold(held, is_historical())
+	else:
+		_headless_pause = held
+
+
+func _pause_shell():
+	if not is_instance_valid(_player_shell_cache):
+		_player_shell_cache = InstrumentLocator.resolve_player_shell(self)
+	return _player_shell_cache
+
+
+func transport_held() -> bool:
+	return _is_globally_paused()
+
+
 ## True once boot finished (biomes loaded, signature seeded, batcher finalized).
 ## Consumers that poll the active farm every frame (e.g. QuestManager story flags)
 ## MUST wait for this — evaluating against a half-booted farm reads pre-seed state.
@@ -245,6 +354,7 @@ func emit_action_signal(action: String, result: Dictionary, grid_pos: Vector2i =
 	if not result.get("success", false):
 		return  # Only emit signals on successful actions
 
+	time_history.cut()
 	match action:
 		"attend":
 			var terminal = result.get("terminal")
@@ -257,6 +367,10 @@ func emit_action_signal(action: String, result: Dictionary, grid_pos: Vector2i =
 		"measure":
 			var terminal = result.get("terminal")
 			var terminal_id = terminal.terminal_id if terminal else result.get("terminal_id", "")
+			if grid_pos != GridSentinel.INVALID_POSITION:
+				var reading := PlotRegisterResolver.resolve(self, grid_pos)
+				if reading.biome_name == time_history.graph and int(reading.register_id) >= 0:
+					time_history.add_mark("strike", str(result.get("outcome", "")), reading.biome_name, reading.register_id)
 			terminal_measured.emit(grid_pos, terminal_id,
 				result.get("outcome", ""), result.get("probability", 0.0))
 
@@ -265,6 +379,10 @@ func emit_action_signal(action: String, result: Dictionary, grid_pos: Vector2i =
 				int(result.get("credits", 0)))
 
 		"reap":
+			# Reap uses run_additional_cycles directly, outside time_skip_phrames.
+			var skipped: Dictionary = result.get("fast_forward", {})
+			if int(skipped.get("evolved_steps", 0)) > 0:
+				time_history.advance(int(skipped.get("cycles", 0)) * PhysicsConfig.PHRAME_SIM_DT, true)
 			var harvest_results = result.get("harvest_results", [])
 			if harvest_results is Array and not harvest_results.is_empty():
 				for harvest in harvest_results:
@@ -990,6 +1108,11 @@ func enable_simulation() -> void:
 
 
 func _process(delta: float):
+	if is_historical():
+		time_history.tick(delta)
+		if not is_historical():
+			transport_now()
+		return
 	# Visual updates only - runs at 60+ FPS independent of quantum simulation
 	var t0 = Time.get_ticks_usec()
 	# Process grid UI updates (mills, markets, kitchens, etc.)
@@ -1012,10 +1135,7 @@ var _player_shell_cache = null  # Cached PlayerShell ref for pause flag.
 
 
 func _physics_process(delta: float) -> void:
-	# Physics simulation - runs at fixed 20Hz.
-
-	# Short-circuits when PlayerShell.paused is true (E key sets pause,
-	# F key clears it). See UI/Core/KEYBOARD_GRAMMAR.md.
+	# Only active world ticks advance the session clock.
 	# Any halt tells the evolution layer it is not stepping; the batcher's
 	# evolution_running signal is the one thing music follows.
 	if _is_globally_paused():
@@ -1037,7 +1157,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# BATCHED QUANTUM EVOLUTION (moved here for visual/physics separation)
-	# Runs at fixed 20Hz, independent of visual framerate (60+ FPS)
+	time_history.advance(PhysicsConfig.sim_dt(delta))
 	if biome_evolution_batcher:
 		biome_evolution_batcher.physics_process(delta)
 
@@ -1069,11 +1189,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _is_globally_paused() -> bool:
-	if _player_shell_cache == null or not is_instance_valid(_player_shell_cache):
-		_player_shell_cache = InstrumentLocator.resolve_player_shell(self)
-	if _player_shell_cache and "paused" in _player_shell_cache:
-		return bool(_player_shell_cache.paused)
-	return false
+	if is_historical():
+		return true
+	var shell = _pause_shell()
+	return bool(shell.paused) if shell and "paused" in shell else _headless_pause
 
 
 # ── identity band watch ──────────────────────────────────────────────────────
@@ -1120,6 +1239,8 @@ func _poll_identity_band(delta: float) -> void:
 
 func time_skip_phrames(phrames: int, delta: float = PhysicsConfig.PHRAME_DT) -> Dictionary:
 	# Advance farm physics/evolution synchronously for deterministic headless rig control.
+	if is_historical():
+		return {"ok": false, "success": false, "error": "historical", "phrames": 0}
 	var steps = max(0, int(phrames))
 	var dt = max(0.000001, float(delta))
 	var debug_time_skip = RuntimeEnv.debug_timeskip()
@@ -1135,6 +1256,8 @@ func time_skip_phrames(phrames: int, delta: float = PhysicsConfig.PHRAME_DT) -> 
 	var evolve_mode = "?"   # which engine actually evolved: "native" (C++) or "direct" (GDScript ref)
 	if biome_evolution_batcher and biome_evolution_batcher.has_method("run_time_skip_cycles"):
 		var direct_result = biome_evolution_batcher.run_time_skip_cycles(steps, dt)
+		if not direct_result.get("success", false):
+			return {"ok": false, "success": false, "phrames": 0, "error": direct_result.get("error", "skip_failed")}
 		evolved_steps = int(direct_result.get("evolved_steps", 0))
 		skipped_steps = int(direct_result.get("skipped_biomes", 0))
 		evolve_mode = str(direct_result.get("mode", "?"))
@@ -1142,16 +1265,18 @@ func time_skip_phrames(phrames: int, delta: float = PhysicsConfig.PHRAME_DT) -> 
 			_log_debug("[TIME_SKIP] direct_result=%s" % str(direct_result))
 	elif biome_evolution_batcher and biome_evolution_batcher.has_method("run_additional_cycles"):
 		var batch_result = biome_evolution_batcher.run_additional_cycles(steps)
+		if not batch_result.get("success", false):
+			return {"ok": false, "success": false, "phrames": 0, "error": batch_result.get("error", "skip_failed")}
 		evolved_steps = int(batch_result.get("evolved_steps", 0))
 		skipped_steps = int(batch_result.get("skipped_due_empty_buffer", 0))
 		if debug_time_skip:
 			_log_debug("[TIME_SKIP] additional_cycles_result=%s" % str(batch_result))
 	else:
-		for _i in range(steps):
-			if biome_evolution_batcher:
-				biome_evolution_batcher.physics_process(dt)
-				evolved_steps += 1
+		return {"ok": false, "success": false, "phrames": 0, "error": "no_batcher"}
 
+	# One elapsed interval regardless of biome count or observation stride.
+	time_history.advance(steps * PhysicsConfig.sim_dt(dt), true)
+	time_history.paused_skip = _is_globally_paused()
 	# Lindblad accumulation is farm-level and should track skipped phrames as well.
 	if not skip_lindblad:
 		if debug_time_skip:
@@ -1626,7 +1751,7 @@ func _get_loaded_biome_ref(biome_name: String):
 
 
 func _clear_loaded_biome_ref(biome_name: String) -> void:
-	var meta_name = biome_name.to_lower() + "_biome"
+	var meta_name := WorldBuilder.biome_meta_key(biome_name)
 	if has_meta(meta_name):
 		remove_meta(meta_name)
 
@@ -1767,51 +1892,12 @@ func get_biome_for_row(row: int) -> String:
 ## Public API - Game Operations
 
 func can_discover_biome() -> Dictionary:
-	# Check if a new biome can be explored (slots + availability).
-	var observation_frame = get_node_or_null("/root/ObservationFrame")
-	if not observation_frame:
-		return {"ok": false, "message": "ObservationFrame not available"}
-
-	var biome_router = _get_active_biome_router()
-	if not biome_router:
-		return {"ok": false, "message": "ActiveBiomeManager not available"}
-	if biome_router.has_method("has_open_biome_slot") and not biome_router.has_open_biome_slot():
-		return {"ok": false, "message": "Biome slots full"}
-
-	var unexplored = observation_frame.get_unexplored_biomes()
-
-	# Captain Chart (owner decision): while a story door is open and its biome
-	# is not on the spindle, R charts THAT biome — deterministic, not a draw —
-	# at the chart price. Checked before the empty-pool refusal: the story
-	# biome need not sit in the curated random pool to be charted.
-	var chart := chart_target()
-	if not chart.is_empty():
-		var chart_biome := str(chart.get("biome", ""))
-		var chart_cost: Dictionary = CampaignRuntime.chart_cost()
-		var chart_gate = ActionCostRuntime.preflight_cost(economy, chart_cost)
-		if not chart_gate.get("ok", true):
-			return {"ok": false, "chart": chart_biome, "chart_short": true,
-				"cost": chart_cost, "message": chart_shortfall_message(chart_biome, chart_cost)}
-		return {"ok": true, "chart": chart_biome, "chart_beat": str(chart.get("beat", "")),
-			"cost": chart_cost, "unexplored": unexplored}
-
-	if unexplored.is_empty():
-		return {"ok": false, "message": "All biomes already explored!"}
-
-	var cost_gate = ActionCostRuntime.preflight_action(economy, "discover_biome")
-	if not cost_gate.get("ok", true):
-		# d1-03: the preflight already carries a shortfall message ("needs 3🌾 (have 1)")
-		# from EconomyConstants — quote the rule instead of a bare "Insufficient resources".
-		return {"ok": false, "message": str(cost_gate.get("message", "Insufficient resources"))}
-
-	return {"ok": true, "unexplored": unexplored}
+	if is_historical() or not instrument or instrument.current_plot_idx < 0:
+		return {"ok": false, "message": "Select an icon at the live edge."}
+	return {"ok": true, "cost": {}}
 
 
-## The story biome Captain R will CHART right now: {beat, biome}, or {} when R
-## stays the random Add Biome. A door beat (CampaignRuntime.charts(): beat ->
-## biome) is OPEN while its flag has fired and its arc quest is not yet
-## claimed/dismissed (QuestManager.flag_door_is_resolved). The first open door
-## in story-flag file order whose biome is not on the spindle wins.
+## A story suggestion for the Guide. The selected seat always decides where R goes.
 func chart_target() -> Dictionary:
 	var charts: Dictionary = CampaignRuntime.charts()
 	if charts.is_empty() or story_flags_fired.is_empty():
@@ -1879,24 +1965,6 @@ func chart_target_biome() -> String:
 
 
 ## "Chart Lanternfall needs 5📜 — you hold 2📜" (every short resource).
-func chart_shortfall_message(biome_name: String, cost: Dictionary) -> String:
-	var need_parts: Array[String] = []
-	var have_parts: Array[String] = []
-	for emoji in cost:
-		var need := int(round(float(cost[emoji])))
-		var have := 0
-		# Costs are emoji-credits (what spend_cost debits) — read the same.
-		if economy != null and economy.has_method("get_resource"):
-			have = int(floor(float(economy.get_resource(str(emoji)))))
-		if have < need:
-			need_parts.append(GlyphLanguage.count(str(emoji), need))
-			have_parts.append(GlyphLanguage.count(str(emoji), have))
-	if need_parts.is_empty():
-		return "Chart %s: cannot pay the chart price" % biome_name
-	return "Chart %s needs %s — you hold %s" % [
-		biome_name, ", ".join(need_parts), ", ".join(have_parts)]
-
-
 func can_remove_biome() -> Dictionary:
 	# Check if the current active biome can be liquidated and removed.
 	var observation_frame = get_node_or_null("/root/ObservationFrame")
@@ -2070,72 +2138,13 @@ func identity_biome_name() -> String:
 	return home
 
 func discover_biome() -> Dictionary:
-	# Captain R. While a story door is open (chart_target), CHART its biome —
-	# deterministic, charged CampaignRuntime.chart_cost(). Otherwise explore
-	# and unlock a random (affinity-weighted) new biome.
-
-	# Returns:
-	# Dictionary with:
-	# - success: bool
-	# - biome_name: String (if successful)
-	# - message: String (error or success message)
-	_log_debug("🗺️ discover_biome() called!")
-
-	var gate = can_discover_biome()
-	if not gate.get("ok", false):
-		var msg = gate.get("message", "Biome exploration blocked")
-		_log_debug("❌ %s" % msg)
-		return {"success": false, "blocked": true, "message": msg}
-
-	var observation_frame = get_node_or_null("/root/ObservationFrame")
-	if not observation_frame:
-		_log_debug("❌ ObservationFrame not found")
-		return {"success": false, "message": "ObservationFrame not available"}
-
-	# Get unexplored biomes
-	var unexplored = gate.get("unexplored", observation_frame.get_unexplored_biomes())
-	_log_debug("🗺️ Unexplored biomes: %s" % str(unexplored))
-
-	var charted := str(gate.get("chart", ""))
-	if unexplored.is_empty() and charted == "":
-		_log_debug("❌ All biomes already explored")
-		return {"success": false, "message": "All biomes already explored!"}
-
-	var new_biome
-	if charted != "":
-		# Captain Chart: the open door's biome, not a draw.
-		new_biome = charted
-		_log_debug("🗺️ Charting biome: %s (door %s)" % [new_biome, str(gate.get("chart_beat", ""))])
-	else:
-		var weights = BiomeDiscoveryForecastService.compute_weights(self, unexplored)
-		new_biome = BiomeDiscoveryForecastService.weighted_random_pick(unexplored, weights)
-		_log_debug("🗺️ Selected biome: %s (weighted discovery)" % new_biome)
-
-	var opened := open_biome(str(new_biome), true)
-	if not opened.get("success", false):
-		return opened
-
-	if charted != "":
-		# Same preflight→commit economy path as discovery, at the chart price.
-		var chart_cost: Dictionary = gate.get("cost", CampaignRuntime.chart_cost())
-		if economy and not ActionCostRuntime.commit_cost(economy, chart_cost, "chart_biome"):
-			return {"success": false, "biome_name": new_biome, "message": "Chart %s failed: unable to spend cost." % new_biome}
-		_log_debug("🗺️ Chart complete: %s" % new_biome)
-		return {"success": true, "biome_name": new_biome, "charted": true,
-			"chart_beat": str(gate.get("chart_beat", "")), "cost": chart_cost,
-			"message": "Charted %s!" % new_biome}
-
-	if economy and not ActionCostRuntime.commit_action(economy, "discover_biome"):
-		return {"success": false, "biome_name": new_biome, "message": "Explore biome failed: unable to spend cost."}
-
-	_log_debug("🗺️ Exploration complete: %s" % new_biome)
-	return {"success": true, "biome_name": new_biome, "message": "Discovered %s!" % new_biome}
+	var gate := can_discover_biome()
+	if not gate.ok:
+		return {"success": false, "blocked": true, "message": gate.message}
+	return instrument.action_enter_icon("", instrument.current_plot_idx)
 
 
-## Unlock + load one named biome — the deterministic tail of discover_biome()
-## (which picks the name by weighted draw, then calls this). No cost, no slot
-## check: callers that need either (discover_biome, CampaignFixture) gate first.
-## switch_to slides the view onto the new biome, as a discovery does.
+## Loading is separate from viewing so a failed crossing keeps the old focus.
 func open_biome(biome_name: String, switch_to: bool = false) -> Dictionary:
 	var observation_frame = get_node_or_null("/root/ObservationFrame")
 	if not observation_frame:
@@ -2145,7 +2154,7 @@ func open_biome(biome_name: String, switch_to: bool = false) -> Dictionary:
 		return {"success": true, "biome_name": biome_name, "already_loaded": true}
 
 	# Unlock it (false when already unlocked — still load below).
-	observation_frame.unlock_biome(biome_name)
+	var newly_unlocked: bool = observation_frame.unlock_biome(biome_name)
 	if not (biome_name in observation_frame.get_unlocked_biomes()):
 		_log_debug("❌ Failed to unlock biome")
 		return {"success": false, "message": "Failed to unlock biome"}
@@ -2158,8 +2167,10 @@ func open_biome(biome_name: String, switch_to: bool = false) -> Dictionary:
 	_log_debug("🗺️ Loading biome dynamically...")
 	var biome_load_ok = _load_biome_dynamically(biome_name)
 	if not biome_load_ok:
-		_log_debug("❌ Biome failed to load")
-		return {"success": false, "biome_name": biome_name, "message": "Biome unlocked but failed to load"}
+		if newly_unlocked:
+			observation_frame.lock_biome(biome_name)
+			refresh_grid_for_biomes()
+		return {"success": false, "biome_name": biome_name, "message": "Could not open " + biome_name}
 	_log_debug("✅ Biome loaded successfully")
 
 	# Sync with ActiveBiomeManager

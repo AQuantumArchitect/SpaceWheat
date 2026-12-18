@@ -21,6 +21,26 @@ extends RefCounted
 ## pending-confirmation guard), and open/close/input-swallow wiring
 ## (per-overlay, with z-order/input-routing regression history #197/#243).
 
+# UILayoutManager supplies the touch floor in canvas units after scaling.
+class PageButton extends Label:
+	func apply_tablet_metrics(_floor_px: int, hit: float) -> void:
+		custom_minimum_size = Vector2(maxf(60.0, hit), maxf(44.0, hit))
+
+
+## Kept in the fixed title row so a long body never scrolls the exit away.
+static func page_button(text: String, hint: String, action: Callable) -> Label:
+	var chip := PageButton.new()
+	chip.text = text
+	chip.tooltip_text = hint
+	chip.apply_tablet_metrics(0, 0.0)
+	chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	chip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	chip.add_theme_font_size_override("font_size", 18)
+	chip.add_theme_stylebox_override("normal", UIStyleFactory.create_card_style())
+	ClickWire.attach(chip, action)
+	return chip
+
+
 ## "[K]" key chip label.
 static func key_chip(
 	key_str: String,

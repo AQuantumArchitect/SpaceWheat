@@ -17,7 +17,9 @@ STRIKE = sr.verb_key("ace", "measure")
 GATHER = sr.verb_key("captain", "pop")
 ICON = sr.hat_key("icon")
 TRACK = sr.verb_key("icon", "toggle_berry_track")
-INJECT = sr.verb_key("icon", "inject_icon")
+INCORPORATE = sr.verb_key("icon", "incorporate_icon")
+GROW = sr.verb_key("captain", "inject_icon")
+SHAPE = sr.captain_mode_key("shaping")
 DRUID = sr.hat_key("druid")
 HADAMARD = sr.verb_key("druid", "hadamard")
 CAPTAIN = sr.hat_key("captain")
@@ -77,23 +79,62 @@ def test_village_to_mill_kinds():
     voices = sr.compile_flag(flags["new_voices"])
     breath = sr.compile_flag(flags["first_breath"])
     assert breath["kind"] == "berry"
-    assert set(breath["keys"]) >= {ICON, TRACK, INJECT}
+    assert set(breath["keys"]) >= {"U", ICON, TRACK, INCORPORATE}
+    assert SHAPE not in breath["keys"]
     assert voices["kind"] == "gate"
-    assert ICON in voices["keys"] and INJECT in voices["keys"]
+    assert set(voices["keys"]) >= {"Y", CAPTAIN, SHAPE, GROW}
+    assert ICON not in voices["keys"]
+    timber = sr.compile_flag(flags["woodlot_wakes"])
+    assert set(timber["keys"]) >= {"Y", CAPTAIN, SHAPE, GROW}
+    assert ICON not in timber["keys"]
     door = sr.compile_flag(flags["woodlot_door"])
     assert door["kind"] == "discover"
-    assert CAPTAIN in door["keys"] and DISCOVER in door["keys"]
+    assert set(door["keys"]) >= {"Y", "G", CAPTAIN, "1", DISCOVER}
+    assert SHAPE not in door["keys"]
     mill = sr.compile_flag(flags["mill_wakes"])
     assert mill["kind"] == "mixed"
     assert mill["teaches"] == []
-    assert set(mill["keys"]) >= {ICON, TRACK, INJECT, ACE, "X", "U", "C", "Y"}
+    assert set(mill["keys"]) >= {CAPTAIN, SHAPE, GROW, ICON, TRACK, INCORPORATE, ACE, "X", "U", "C", "Y"}
+
+
+def test_web_routes_follow_bookmarks_and_chart_each_seat():
+    assert sr.route_keys("TheDemos") == ["T"]
+    assert sr.route_keys("PastoralCommons") == ["I"]
+    assert sr.route_keys("BloodLedger") == ["O"]
+    assert sr.route_keys("Woodlot") == ["Y", CAPTAIN, "1", "G", DISCOVER]
+    assert sr.route_keys("FreshwaterSpring") == ["Y", CAPTAIN, "1", "H", DISCOVER]
+    assert sr.route_keys("ZenoLatch") == ["O", CAPTAIN, "1", "H", DISCOVER, "G", DISCOVER]
+    assert sr.route_keys("NullingChamber") == ["O", CAPTAIN, "1", "H", DISCOVER, "H", DISCOVER]
+    assert sr.route_keys("unmapped") == []
+    assert sr.kind({"state_predicates": [{"type": "biome_evolving", "biome": "BloodLedger"}]}) == "travel"
+    spring = sr.compile_flag(_flags()["spring_door"], unlocked_biomes=["FreshwaterSpring"])
+    assert set(spring["keys"]) >= {"Y", "H", CAPTAIN, DISCOVER}
+    assert not sr.gold_off_spine(spring, ["H"])
+    assert sr.gold_off_spine(spring, ["J"])
+
+
+def test_growth_and_incorporation_do_not_borrow_the_arc_accept_key():
+    assert sr.GROW_KEYS == (CAPTAIN, "2", GROW)
+    assert sr.BERRY_KEYS == (ICON, TRACK, INCORPORATE)
+    assert all(sr.GROW_KEYS + sr.BERRY_KEYS)
+    assert sr.hat_for_verb("inject_icon") == "captain"
+    assert sr.hat_for_verb("incorporate_icon") == "icon"
+    assert sr.verb_key("icon", "inject_icon") == ""
+    for pred in ({"type": "gate_sequence_contains", "gate": "inject_icon"},
+                 {"type": "atom_in_biome"}, {"type": "home_biome_has_emoji"}):
+        assert set(sr.pred_keys(pred)) >= set(sr.GROW_KEYS)
+        assert ICON not in sr.pred_keys(pred)
+    assert set(sr.pred_keys({"type": "icon_incorporated"})) == set(sr.BERRY_KEYS)
 
 
 def test_hint_keys_subset_of_recipe():
     flags = _flags()
-    for fid in ("village_stirs", "new_voices", "woodlot_door", "mill_wakes", "arc_handover", "first_breath"):
+    for fid in ("village_stirs", "new_voices", "woodlot_door", "mill_wakes", "arc_handover", "first_breath",
+                "woodlot_contact", "woodlot_wakes", "spring_door", "spring_contact", "ledger_opens",
+                "lantern_door", "lantern_wakes", "watching_keeps", "hiding_in_the_light"):
         aq = flags[fid]["arc_quest"]
-        stray = sr.hint_off_recipe({**aq, "source": "story"}, aq.get("hint") or "")
+        quest = {**aq, "source": "story", "scope": flags[fid].get("scope")}
+        stray = sr.hint_off_recipe(quest, aq.get("hint") or "")
         assert stray == [], "%s hint names %s outside the compiled keys" % (fid, stray)
     steps = _tutorial()
     for name, step in steps.items():
@@ -177,7 +218,8 @@ def test_mermaid_names_the_village_band():
 
 
 def test_the_table_parse_names_every_hat_and_the_ace_verbs():
-    assert set(sr.HAT_FRAME_TO_KEY) == {"spark", "icon", "merchant", "captain", "ace", "operator", "druid"}
+    assert set(sr.HAT_FRAME_TO_KEY) == {"spark", "icon", "merchant", "captain", "ace", "operator", "druid", "demos"}
+    assert sr.hat_key("demos") == "`"
     assert all(sr.FARM_KEYS) and all(sr.DISCOVER_KEYS)
     assert sr.verb_key("captain", "attend", "shift") and sr.verb_key("captain", "reap", "ctrl+shift")
     assert sr.verb_key("ace", "measure", "shift") and not sr.verb_key("ace", "attend")

@@ -6,7 +6,7 @@ extends SceneTree
 ## One VD line per check; tests/test_chord_rule.py, tests/test_pause_verbs.py and
 ## tests/test_pointer_any_hat.py read them.
 ##   chords   Ctrl+Shift and Shift on the keys of the Captain and the Ace, by dispatch
-##   pause    E toggles pause on the hat that carries Pause; no other hat's E or F
+##   pause    E holds pause on the hat that carries Pause; no other hat's E or F
 ##            touches the flag; Fast-Fwd resumes
 ##   pointer  every hat in turn: a tap selects, the next taps attend then strike,
 ##            a hold gathers, with no hat switch
@@ -145,7 +145,8 @@ func _run() -> void:
 	await _frames(3)
 	chord_rows["captain shift+Q"] = performed.duplicate()
 	inst.set_checked_plots([])
-	_emit("chords", {"captain": captain, "ace": ace, "rows": chord_rows})
+	_emit("chords", {"captain": captain, "ace": ace, "rows": chord_rows,
+		"registers": live_cells.size(), "marked": mini(2, live_cells.size())})
 
 	# --- pause: only the pause verb and the verbs that play time on touch the flag.
 	shell.play_on()
@@ -182,7 +183,7 @@ func _run() -> void:
 	# through the entry the player's keyboard uses (the viewport's input: PlayerShell._input,
 	# then the instrument's _unhandled_key_input). On every hat that does not carry the
 	# pause verb the flag is left as found, from both start states; on the hat that does
-	# (ToolConfig.hat_for_action("pause")) E toggles it and F resumes.
+	# (ToolConfig.hat_for_action("pause")) E holds and F resumes.
 	var carrier: String = ToolConfig.hat_for_action("pause")
 	var raw := {}
 	for hat in ToolConfig.FRAME_IDS:
@@ -201,7 +202,7 @@ func _run() -> void:
 	await _press(KEY_E)
 	rows["raw_carrier_E_pauses"] = shell.paused
 	await _press(KEY_E)
-	rows["raw_carrier_E_toggles_back"] = shell.paused
+	rows["raw_carrier_E_stays_paused"] = shell.paused
 	await _press(KEY_E)
 	await _press(KEY_F)
 	rows["raw_carrier_F_resumes"] = shell.paused
@@ -209,13 +210,16 @@ func _run() -> void:
 	ToolConfig.select_frame(ToolConfig.default_frame())
 	_emit("pause", rows)
 
-	# --- pointer: whichever hat is worn, tap selects then attends then strikes, hold gathers.
+	# The sweep may have bound several other plots. Test one plot's lifecycle
+	# independently of the count still attended elsewhere.
+	# Demos refuses every pointer action.
 	var pointer := {}
 	for hat in ToolConfig.FRAME_IDS:
 		ToolConfig.select_frame(hat)
 		var pos: Vector2i = live_cells[0]
 		# leave the plot as found: nothing attended
 		inst.action_pop(pos)
+		var attended_before: int = farm.terminal_pool.get_attended_count()
 		qii._tap_armed_pos = GridSentinel.INVALID_POSITION
 		qii._tap_last_verb = ""
 		performed.clear()
@@ -228,7 +232,27 @@ func _run() -> void:
 			"tap1": str(t1.get("action", "")), "tap2_ok": bool(t2.get("success", false)),
 			"tap3_ok": bool(t3.get("success", false)), "hold_ok": bool(h1.get("success", false)),
 			"performed": performed.duplicate(),
-			"attended_after": farm.terminal_pool.get_attended_count(),
+			"attended_before": attended_before, "attended_after": farm.terminal_pool.get_attended_count(),
+			"tap1_ok": bool(t1.get("success", false)),
 		}
 	_emit("pointer", {"hats": pointer})
+
+	ToolConfig.select_frame(ace)
+	farm.transport_now()
+	var now: float = farm.sim_time_s
+	var bread: int = farm.economy.get_resource("🍞")
+	qii.invoke_action("Q")
+	var back: int = farm.time_history.rate
+	qii.invoke_action("Q")
+	var faster: int = farm.time_history.rate
+	qii.invoke_action("E")
+	var held: bool = farm.is_historical() and farm.time_history.rate == 0 and shell.paused
+	performed.clear()
+	qii.invoke_action("R")
+	qii.invoke_action("F")
+	var replay: int = farm.time_history.rate
+	qii.invoke_action("F")
+	_emit("history", {"back": back, "faster": faster, "held": held, "replay": replay,
+		"accelerated": farm.time_history.rate, "verbs": performed,
+		"unchanged": farm.sim_time_s == now and farm.economy.get_resource("🍞") == bread})
 	quit(0)

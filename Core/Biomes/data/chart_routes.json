@@ -1,0 +1,1002 @@
+{
+  "home": [
+    {
+      "name": "Subsistence",
+      "pole_0": "👥",
+      "pole_1": "🌾",
+      "target": "TheDemos"
+    },
+    {
+      "name": "Capital",
+      "pole_0": "💰",
+      "pole_1": "⚙",
+      "target": "Village"
+    },
+    {
+      "name": "Raptor",
+      "pole_0": "🦅",
+      "pole_1": "🐇",
+      "target": "StarterForest"
+    },
+    {
+      "name": "Predation",
+      "pole_0": "🐺",
+      "pole_1": "🐑",
+      "target": "PastoralCommons"
+    },
+    {
+      "name": "Predation",
+      "pole_0": "🦅",
+      "pole_1": "🩸",
+      "target": "BloodLedger"
+    }
+  ],
+  "routes": {
+    "Village": {
+      "0": {
+        "pole_0": "👥",
+        "pole_1": "🍞",
+        "target": "Woodlot"
+      },
+      "1": {
+        "pole_0": "🔥",
+        "pole_1": "❄",
+        "target": "FreshwaterSpring"
+      },
+      "2": {
+        "pole_0": "💰",
+        "pole_1": "⚙",
+        "target": "MarketDistrict"
+      }
+    },
+    "Woodlot": {
+      "0": {
+        "pole_0": "🔥",
+        "pole_1": "🍂",
+        "target": "ShrineOfAshes"
+      },
+      "1": {
+        "pole_0": "🌱",
+        "pole_1": "🌲",
+        "target": "Wildwood"
+      }
+    },
+    "FreshwaterSpring": {
+      "0": {
+        "pole_0": "🔥",
+        "pole_1": "💧",
+        "target": "HearthKeepers"
+      },
+      "1": {
+        "pole_0": "🫧",
+        "pole_1": "🌿",
+        "target": "TidalPools"
+      }
+    },
+    "PastoralCommons": {
+      "0": {
+        "pole_0": "🐝",
+        "pole_1": "🌿",
+        "target": "Apiary"
+      },
+      "1": {
+        "pole_0": "🐺",
+        "pole_1": "🐑",
+        "target": "TrappersCamp"
+      },
+      "2": {
+        "pole_0": "🥣",
+        "pole_1": "🫙",
+        "target": "Reality Midwives"
+      },
+      "3": {
+        "pole_0": "🤲",
+        "pole_1": "🌾",
+        "target": "Granary Guilds"
+      }
+    },
+    "BloodLedger": {
+      "0": {
+        "pole_0": "🦅",
+        "pole_1": "🩸",
+        "target": "Carrion Throne"
+      },
+      "1": {
+        "pole_0": "🏰",
+        "pole_1": "📜",
+        "target": "Lanternfall"
+      },
+      "2": {
+        "pole_0": "⚜",
+        "pole_1": "👥",
+        "target": "GildedRot"
+      },
+      "3": {
+        "pole_0": "⚖",
+        "pole_1": "💰",
+        "target": "TradingFloor"
+      }
+    },
+    "Lanternfall": {
+      "0": {
+        "pole_0": "🪔",
+        "pole_1": "🗼",
+        "target": "ZenoLatch"
+      },
+      "1": {
+        "pole_0": "📯",
+        "pole_1": "🏁",
+        "target": "NullingChamber"
+      }
+    },
+    "StarterForest": {
+      "0": {
+        "pole_0": "🐺",
+        "pole_1": "🦌",
+        "target": "Pack Lords"
+      },
+      "1": {
+        "pole_0": "🦅",
+        "pole_1": "🐇",
+        "target": "Swift Herd"
+      },
+      "2": {
+        "pole_0": "💀",
+        "pole_1": "🌱",
+        "target": "BioticFlux"
+      },
+      "3": {
+        "pole_0": "☀",
+        "pole_1": "🌙",
+        "target": "WheelOfHours"
+      },
+      "4": {
+        "pole_0": "🍂",
+        "pole_1": "🌿",
+        "target": "FungalNetworks"
+      }
+    },
+    "Apiary": {
+      "0": {
+        "pole_0": "🐝",
+        "pole_1": "🌿",
+        "target": "Pollinator Guild"
+      }
+    },
+    "GildedRot": {
+      "0": {
+        "pole_0": "🌹",
+        "pole_1": "🥀",
+        "target": "Rose Wardens"
+      },
+      "1": {
+        "pole_0": "🎭",
+        "pole_1": "💃",
+        "target": "Laughing Court"
+      },
+      "3": {
+        "pole_0": "👑",
+        "pole_1": "⚜",
+        "target": "House of Thorns"
+      },
+      "2": {
+        "pole_0": "🦅",
+        "pole_1": "🩸",
+        "target": "AshPatch"
+      }
+    },
+    "WheelOfHours": {
+      "0": {
+        "pole_0": "⌛",
+        "pole_1": "⏳",
+        "target": "Timekeepers"
+      }
+    },
+    "TradingFloor": {
+      "0": {
+        "pole_0": "🐂",
+        "pole_1": "🐻",
+        "target": "Market Spirits"
+      },
+      "1": {
+        "pole_0": "📊",
+        "pole_1": "💱",
+        "target": "Order of the Crimson Scale"
+      }
+    },
+    "FungalNetworks": {
+      "1": {
+        "pole_0": "🦗",
+        "pole_1": "🐜",
+        "target": "Locusts"
+      },
+      "0": {
+        "pole_0": "☀",
+        "pole_1": "🌙",
+        "target": "Celestial Archons"
+      },
+      "3": {
+        "pole_0": "🌧",
+        "pole_1": "🧫",
+        "target": "Mossline Brokers"
+      },
+      "2": {
+        "pole_0": "🍄",
+        "pole_1": "💀",
+        "target": "Plague Vectors"
+      }
+    },
+    "BioticFlux": {
+      "1": {
+        "pole_0": "🍂",
+        "pole_1": "💀",
+        "target": "Mycelial Web"
+      },
+      "0": {
+        "pole_0": "🌙",
+        "pole_1": "🍄",
+        "target": "WeaversLoft"
+      }
+    },
+    "TidalPools": {
+      "3": {
+        "pole_0": "👁",
+        "pole_1": "✨",
+        "target": "Vortex Readers"
+      },
+      "1": {
+        "pole_0": "🪸",
+        "pole_1": "🦀",
+        "target": "The Submersed"
+      },
+      "4": {
+        "pole_0": "🐚",
+        "pole_1": "🧂",
+        "target": "Salt Scribes"
+      },
+      "5": {
+        "pole_0": "🪨",
+        "pole_1": "📜",
+        "target": "Harbor"
+      },
+      "2": {
+        "pole_0": "🌀",
+        "pole_1": "🐙",
+        "target": "EchoingChasm"
+      }
+    },
+    "NullingChamber": {
+      "0": {
+        "pole_0": "🔭",
+        "pole_1": "📍",
+        "target": "Cartographers of the Impossible"
+      }
+    },
+    "HearthKeepers": {
+      "0": {
+        "pole_0": "🔥",
+        "pole_1": "❄",
+        "target": "Hearth Keepers"
+      },
+      "1": {
+        "pole_0": "🍞",
+        "pole_1": "👥",
+        "target": "Yeast Prophets"
+      }
+    },
+    "Wildwood": {
+      "4": {
+        "pole_0": "🍂",
+        "pole_1": "🌿",
+        "target": "Verdant Pulse"
+      },
+      "2": {
+        "pole_0": "💀",
+        "pole_1": "🌱",
+        "target": "Wildfire"
+      },
+      "3": {
+        "pole_0": "☀",
+        "pole_1": "🌙",
+        "target": "SporeLibrary"
+      },
+      "1": {
+        "pole_0": "🦅",
+        "pole_1": "🐇",
+        "target": "ScrapYard"
+      },
+      "0": {
+        "pole_0": "🐺",
+        "pole_1": "🦌",
+        "target": "AbandonedQuarter"
+      }
+    },
+    "Pollinator Guild": {
+      "0": {
+        "pole_0": "🌿",
+        "pole_1": "🌾",
+        "target": "Hearth Witches"
+      }
+    },
+    "ZenoLatch": {
+      "0": {
+        "pole_0": "🪔",
+        "pole_1": "📯",
+        "target": "Lamplighters"
+      }
+    },
+    "TrappersCamp": {
+      "2": {
+        "pole_0": "🐇",
+        "pole_1": "🦴",
+        "target": "Bone Merchants"
+      },
+      "1": {
+        "pole_0": "🪤",
+        "pole_1": "🪝",
+        "target": "Clan of the Hidden Root"
+      },
+      "0": {
+        "pole_0": "💀",
+        "pole_1": "🌱",
+        "target": "Battlefield"
+      }
+    },
+    "MarketDistrict": {
+      "2": {
+        "pole_0": "📦",
+        "pole_1": "🏷",
+        "target": "The Sovereign Ukase"
+      },
+      "1": {
+        "pole_0": "💰",
+        "pole_1": "💳",
+        "target": "Umbra Exchange"
+      },
+      "3": {
+        "pole_0": "💱",
+        "pole_1": "🕴",
+        "target": "Debt Wardens"
+      },
+      "0": {
+        "pole_0": "🐂",
+        "pole_1": "🐻",
+        "target": "Clinic"
+      }
+    },
+    "ShrineOfAshes": {
+      "0": {
+        "pole_0": "💀",
+        "pole_1": "⚱",
+        "target": "Brotherhood of Ash"
+      }
+    },
+    "Carrion Throne": {
+      "1": {
+        "pole_0": "🏰",
+        "pole_1": "📜",
+        "target": "ForgottenCastle"
+      },
+      "0": {
+        "pole_0": "🦅",
+        "pole_1": "🩸",
+        "target": "BureaucraticAbyss"
+      }
+    },
+    "ForgottenCastle": {
+      "0": {
+        "pole_0": "🏰",
+        "pole_1": "📜",
+        "target": "The Indelible Precept"
+      }
+    },
+    "Debt Wardens": {
+      "0": {
+        "pole_0": "💸",
+        "pole_1": "⛓",
+        "target": "CyberDebtMegacity"
+      }
+    },
+    "CyberDebtMegacity": {
+      "3": {
+        "pole_0": "✊",
+        "pole_1": "🚩",
+        "target": "Children of the Ember"
+      },
+      "4": {
+        "pole_0": "🩸",
+        "pole_1": "🚀",
+        "target": "Station Lords"
+      },
+      "0": {
+        "pole_0": "💸",
+        "pole_1": "⛓",
+        "target": "Obsidian Will"
+      },
+      "2": {
+        "pole_0": "🗝",
+        "pole_1": "💰",
+        "target": "Chop Docs"
+      },
+      "1": {
+        "pole_0": "👥",
+        "pole_1": "💀",
+        "target": "Fencebreakers"
+      }
+    },
+    "Cartographers of the Impossible": {
+      "1": {
+        "pole_0": "🔭",
+        "pole_1": "📍",
+        "target": "HorizonFracture"
+      }
+    },
+    "HorizonFracture": {
+      "1": {
+        "pole_0": "🌀",
+        "pole_1": "⚫",
+        "target": "Black Horizon"
+      },
+      "3": {
+        "pole_0": "🔭",
+        "pole_1": "📍",
+        "target": "Cartographers"
+      },
+      "4": {
+        "pole_0": "🌠",
+        "pole_1": "🫥",
+        "target": "Void Emperors"
+      },
+      "0": {
+        "pole_0": "🕳",
+        "pole_1": "🪐",
+        "target": "ThePrecession"
+      }
+    },
+    "Battlefield": {
+      "0": {
+        "pole_0": "⚔",
+        "pole_1": "🛡",
+        "target": "Iron Shepherds"
+      },
+      "1": {
+        "pole_0": "💥",
+        "pole_1": "🩸",
+        "target": "OrbitalStrike"
+      }
+    },
+    "Iron Shepherds": {
+      "0": {
+        "pole_0": "⚔",
+        "pole_1": "🛡",
+        "target": "Scythe Provosts"
+      }
+    },
+    "Children of the Ember": {
+      "0": {
+        "pole_0": "✊",
+        "pole_1": "🚩",
+        "target": "RevolutionSquare"
+      }
+    },
+    "RevolutionSquare": {
+      "1": {
+        "pole_0": "⛓",
+        "pole_1": "👥",
+        "target": "Void Serfs"
+      }
+    },
+    "AshPatch": {
+      "0": {
+        "pole_0": "🔥",
+        "pole_1": "⚫",
+        "target": "Sacred Flame Keepers"
+      },
+      "1": {
+        "pole_0": "⚜",
+        "pole_1": "🩸",
+        "target": "DemolitionSite"
+      }
+    },
+    "Black Horizon": {
+      "1": {
+        "pole_0": "🌀",
+        "pole_1": "⚫",
+        "target": "AntimatterFoundry"
+      }
+    },
+    "AntimatterFoundry": {
+      "0": {
+        "pole_0": "🌀",
+        "pole_1": "⚫",
+        "target": "The Opalescent Hegemon"
+      }
+    },
+    "BureaucraticAbyss": {
+      "2": {
+        "pole_0": "🕰",
+        "pole_1": "🪦",
+        "target": "Chronicle Keepers"
+      },
+      "0": {
+        "pole_0": "📜",
+        "pole_1": "🖋",
+        "target": "Ink Wardens"
+      },
+      "1": {
+        "pole_0": "🗃",
+        "pole_1": "⛓",
+        "target": "EnforcementPost"
+      }
+    },
+    "Reality Midwives": {
+      "0": {
+        "pole_0": "🍼",
+        "pole_1": "✨",
+        "target": "StellarSeed"
+      },
+      "1": {
+        "pole_0": "🤲",
+        "pole_1": "💫",
+        "target": "ResonanceHall"
+      }
+    },
+    "StellarSeed": {
+      "0": {
+        "pole_0": "🌠",
+        "pole_1": "🛰",
+        "target": "Star-Charter Enclave"
+      },
+      "1": {
+        "pole_0": "📡",
+        "pole_1": "✨",
+        "target": "Starforge Reliquary"
+      }
+    },
+    "Star-Charter Enclave": {
+      "0": {
+        "pole_0": "🔭",
+        "pole_1": "📡",
+        "target": "ColdLab"
+      }
+    },
+    "ColdLab": {
+      "1": {
+        "pole_0": "❄",
+        "pole_1": "⚙",
+        "target": "Symphony Smiths"
+      },
+      "0": {
+        "pole_0": "🔭",
+        "pole_1": "📡",
+        "target": "The Vitreous Scrutiny"
+      }
+    },
+    "Symphony Smiths": {
+      "0": {
+        "pole_0": "🎵",
+        "pole_1": "🔊",
+        "target": "BroadcastTower"
+      }
+    },
+    "BroadcastTower": {
+      "0": {
+        "pole_0": "📡",
+        "pole_1": "📶",
+        "target": "Relay Lattice"
+      },
+      "1": {
+        "pole_0": "🎵",
+        "pole_1": "🔊",
+        "target": "The Liminal Osmosis"
+      }
+    },
+    "Relay Lattice": {
+      "0": {
+        "pole_0": "📡",
+        "pole_1": "📶",
+        "target": "Engram Freighters"
+      }
+    },
+    "Clinic": {
+      "1": {
+        "pole_0": "🧪",
+        "pole_1": "🧬",
+        "target": "Seedvault Curators"
+      },
+      "0": {
+        "pole_0": "🩺",
+        "pole_1": "🚫",
+        "target": "Quarantine Sealwrights"
+      },
+      "2": {
+        "pole_0": "💉",
+        "pole_1": "💊",
+        "target": "Helix Conservatory"
+      }
+    },
+    "ThePrecession": {
+      "0": {
+        "pole_0": "⭐",
+        "pole_1": "🕳",
+        "target": "Cult of the Drowned Star"
+      }
+    },
+    "Mycelial Web": {
+      "0": {
+        "pole_0": "🍂",
+        "pole_1": "💀",
+        "target": "EukaryoticEucharist"
+      }
+    },
+    "Harbor": {
+      "0": {
+        "pole_0": "🛶",
+        "pole_1": "💧",
+        "target": "Salt-Runners"
+      },
+      "2": {
+        "pole_0": "⚓",
+        "pole_1": "🪝",
+        "target": "Quay Rooks"
+      },
+      "1": {
+        "pole_0": "🪣",
+        "pole_1": "🌾",
+        "target": "Irrigation Jury"
+      }
+    },
+    "Quay Rooks": {
+      "0": {
+        "pole_0": "⚓",
+        "pole_1": "🪝",
+        "target": "QuayRooks"
+      }
+    },
+    "Salt-Runners": {
+      "1": {
+        "pole_0": "🧂",
+        "pole_1": "🔓",
+        "target": "SaltRunners"
+      }
+    },
+    "Irrigation Jury": {
+      "1": {
+        "pole_0": "🌱",
+        "pole_1": "🪣",
+        "target": "IrrigationJury"
+      }
+    },
+    "EchoingChasm": {
+      "0": {
+        "pole_0": "🎶",
+        "pole_1": "🔔",
+        "target": "Chorus of Oblivion"
+      },
+      "2": {
+        "pole_0": "🕸",
+        "pole_1": "🌑",
+        "target": "Memory Weavers"
+      },
+      "3": {
+        "pole_0": "💫",
+        "pole_1": "🌀",
+        "target": "Void Troubadours"
+      },
+      "1": {
+        "pole_0": "🫥",
+        "pole_1": "🕯",
+        "target": "MirrorChamber"
+      }
+    },
+    "MirrorChamber": {
+      "0": {
+        "pole_0": "🪞",
+        "pole_1": "👤",
+        "target": "Veiled Sisters"
+      },
+      "1": {
+        "pole_0": "🕯",
+        "pole_1": "🌑",
+        "target": "Lantern Cant"
+      }
+    },
+    "Lantern Cant": {
+      "0": {
+        "pole_0": "🏮",
+        "pole_1": "🕯",
+        "target": "OccultSanctum"
+      }
+    },
+    "ResonanceHall": {
+      "0": {
+        "pole_0": "💃",
+        "pole_1": "🎼",
+        "target": "Resonance Dancers"
+      },
+      "2": {
+        "pole_0": "💫",
+        "pole_1": "🔊",
+        "target": "PowerStation"
+      }
+    },
+    "Hearth Witches": {
+      "1": {
+        "pole_0": "🕯",
+        "pole_1": "🧿",
+        "target": "WeaversCant"
+      }
+    },
+    "WeaversCant": {
+      "0": {
+        "pole_0": "🕯",
+        "pole_1": "🧵",
+        "target": "The Liminal Taper"
+      },
+      "1": {
+        "pole_0": "🧿",
+        "pole_1": "🏮",
+        "target": "Loom Priests"
+      }
+    },
+    "The Liminal Taper": {
+      "0": {
+        "pole_0": "🕯",
+        "pole_1": "🧵",
+        "target": "BindingCircle"
+      }
+    },
+    "BindingCircle": {
+      "0": {
+        "pole_0": "🪢",
+        "pole_1": "📿",
+        "target": "Knot-Shriners"
+      }
+    },
+    "Bone Merchants": {
+      "1": {
+        "pole_0": "🔧",
+        "pole_1": "💉",
+        "target": "Workshop"
+      }
+    },
+    "Workshop": {
+      "2": {
+        "pole_0": "🔧",
+        "pole_1": "🔨",
+        "target": "Forgewright Union"
+      },
+      "0": {
+        "pole_0": "🪛",
+        "pole_1": "🧰",
+        "target": "Tinker Team"
+      }
+    },
+    "Forgewright Union": {
+      "0": {
+        "pole_0": "⚙",
+        "pole_1": "🔩",
+        "target": "Gearwright Circle"
+      }
+    },
+    "Granary Guilds": {
+      "0": {
+        "pole_0": "🧺",
+        "pole_1": "💰",
+        "target": "Ledger Bailiffs"
+      }
+    },
+    "Ledger Bailiffs": {
+      "1": {
+        "pole_0": "📒",
+        "pole_1": "🚔",
+        "target": "Archives"
+      }
+    },
+    "Archives": {
+      "0": {
+        "pole_0": "📘",
+        "pole_1": "📐",
+        "target": "Measure Scribes"
+      }
+    },
+    "Clan of the Hidden Root": {
+      "1": {
+        "pole_0": "🪨",
+        "pole_1": "🪤",
+        "target": "VolcanicWorlds"
+      }
+    },
+    "VolcanicWorlds": {
+      "1": {
+        "pole_0": "💎",
+        "pole_1": "⛏",
+        "target": "The Gilded Legacy"
+      },
+      "0": {
+        "pole_0": "🌫",
+        "pole_1": "🪨",
+        "target": "Volcanic Foundry"
+      }
+    },
+    "EnforcementPost": {
+      "1": {
+        "pole_0": "⛓",
+        "pole_1": "📋",
+        "target": "Nexus Wardens"
+      },
+      "0": {
+        "pole_0": "🚔",
+        "pole_1": "🔓",
+        "target": "Iron Confessors"
+      }
+    },
+    "Volcanic Foundry": {
+      "0": {
+        "pole_0": "🌫",
+        "pole_1": "✨",
+        "target": "VolcanicFoundry"
+      }
+    },
+    "PowerStation": {
+      "0": {
+        "pole_0": "🔋",
+        "pole_1": "⚙",
+        "target": "Kilowatt Collective"
+      },
+      "1": {
+        "pole_0": "🔌",
+        "pole_1": "⚡",
+        "target": "MagneticAnomaly"
+      }
+    },
+    "Kilowatt Collective": {
+      "0": {
+        "pole_0": "🔋",
+        "pole_1": "⚙",
+        "target": "StellarForges"
+      }
+    },
+    "StellarForges": {
+      "1": {
+        "pole_0": "🚀",
+        "pole_1": "⚡",
+        "target": "Rocketwright Institute"
+      }
+    },
+    "WeaversLoft": {
+      "0": {
+        "pole_0": "🧵",
+        "pole_1": "🪡",
+        "target": "Seamstress Syndicate"
+      },
+      "1": {
+        "pole_0": "👘",
+        "pole_1": "🧷",
+        "target": "MothGarden"
+      }
+    },
+    "Order of the Crimson Scale": {
+      "1": {
+        "pole_0": "🐉",
+        "pole_1": "🩸",
+        "target": "Flesh Architects"
+      }
+    },
+    "OrbitalStrike": {
+      "1": {
+        "pole_0": "🚀",
+        "pole_1": "⭐",
+        "target": "SatelliteGraveyard"
+      },
+      "0": {
+        "pole_0": "🛸",
+        "pole_1": "💥",
+        "target": "LaserGlint"
+      }
+    },
+    "SatelliteGraveyard": {
+      "0": {
+        "pole_0": "📼",
+        "pole_1": "🧩",
+        "target": "Memory Merchants"
+      }
+    },
+    "Mossline Brokers": {
+      "0": {
+        "pole_0": "🌿",
+        "pole_1": "🦠",
+        "target": "Terrarium Collective"
+      }
+    },
+    "Iron Confessors": {
+      "0": {
+        "pole_0": "🧘",
+        "pole_1": "📿",
+        "target": "MeditationGarden"
+      }
+    },
+    "MeditationGarden": {
+      "0": {
+        "pole_0": "🧘",
+        "pole_1": "🕯",
+        "target": "Keepers of Silence"
+      }
+    },
+    "SporeLibrary": {
+      "1": {
+        "pole_0": "🌰",
+        "pole_1": "🫚",
+        "target": "Archivists"
+      }
+    },
+    "Archivists": {
+      "1": {
+        "pole_0": "📗",
+        "pole_1": "📓",
+        "target": "MnemonicHive"
+      }
+    },
+    "ScrapYard": {
+      "0": {
+        "pole_0": "🧤",
+        "pole_1": "🗑",
+        "target": "The Scavenged Psithurism"
+      }
+    },
+    "AbandonedQuarter": {
+      "1": {
+        "pole_0": "🏺",
+        "pole_1": "🪨",
+        "target": "Monolith Masons"
+      }
+    },
+    "Swift Herd": {
+      "0": {
+        "pole_0": "🐇",
+        "pole_1": "🦌",
+        "target": "Syndicate of Glass"
+      }
+    },
+    "LaserGlint": {
+      "0": {
+        "pole_0": "🌟",
+        "pole_1": "🌈",
+        "target": "Prismatic Cascade"
+      }
+    },
+    "MothGarden": {
+      "0": {
+        "pole_0": "🐛",
+        "pole_1": "🦋",
+        "target": "CycleKeepers"
+      }
+    },
+    "Pack Lords": {
+      "1": {
+        "pole_0": "🦅",
+        "pole_1": "🐇",
+        "target": "TwofacedTide"
+      },
+      "0": {
+        "pole_0": "🐺",
+        "pole_1": "🦌",
+        "target": "Millwright's Union"
+      }
+    },
+    "TwofacedTide": {
+      "0": {
+        "pole_0": "🌕",
+        "pole_1": "🌘",
+        "target": "Phase Keepers"
+      }
+    },
+    "Phase Keepers": {
+      "0": {
+        "pole_0": "🌕",
+        "pole_1": "🌘",
+        "target": "BrittleDawn"
+      }
+    }
+  }
+}

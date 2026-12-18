@@ -45,7 +45,7 @@ def _rows(out, prefix):
 @pytest.fixture(scope="module")
 def smoke(tmp_path_factory):
     user = str(tmp_path_factory.mktemp("verb_glyph"))
-    env = dict(os.environ, APPDATA=user, XDG_DATA_HOME=user, PYTHONUTF8="1")
+    env = dict(os.environ, APPDATA=user, XDG_DATA_HOME=user, SW_PROBE_USER_DIR_PREFIX=user, PYTHONUTF8="1")
     r = _godot(SMOKE, env, 120)
     out = r.stdout + r.stderr
     assert "SCRIPT ERROR" not in out and "VERB_GLYPH_DONE" in out, out[-3000:]
@@ -67,6 +67,7 @@ def probe(tmp_path_factory):
         "null": _rows(out, "VERB_CHIP_NULL")[0],
         "charges": {c["verb"]: c for c in _rows(out, "VERB_CHIP_CHARGE")},
         "f": _rows(out, "VERB_CHIP_F")[0],
+        "time": _rows(out, "VERB_CHIP_TIME")[0],
         "dynamic": {d["verb"]: d for d in _rows(out, "VERB_CHIP_DYNAMIC")[0]},
         "wallet": _rows(out, "VERB_CHIP_WALLET")[0],
         "font": _rows(out, "VERB_CHIP_FONT")[0],
@@ -165,9 +166,13 @@ def test_every_drawn_chip_text_parses(probe):
 
 def test_shown_cost_is_the_quoted_cost_for_every_chip(probe):
     """Every chip of every hat and mode, with and without a plot: the counts drawn are the
-    ActionCostRuntime quote for the chip's action and target, unit for unit."""
+    target quote, unit for unit. Travel and initial playback bypass the cost board."""
     for c in probe["chips"]:
         quoted = {k: int(round(v)) for k, v in c["quoted"].items() if int(round(v)) > 0}
+        # The sweep runs before the first Forward press. Only a live repeat
+        # incurs the scheduled skip price, checked against the wallet below.
+        if c["action"] in ("discover_biome", "forecast_biome_discovery", "fast_forward"):
+            quoted = {}
         shown = {e: int(n) for e, n in c["counts"]}
         if c["action"] and c["action"] not in ("remove_icon", "inject_icon"):
             assert shown == quoted == {k: int(v) for k, v in c["cost"].items() if v}, c
@@ -201,10 +206,32 @@ def test_the_F_chip_is_attend_on_the_Captain_fast_forward_on_the_Ace_and_track_o
     # An attended plot keeps the Attend chip: attending again is a free no-op, so the
     # chip is honest; its hint says where the plot goes next.
     assert after["action"] == "attend" and "Attend" in after["label"]
-    assert ace["action"] == "fast_forward" and "Fast-Fwd" in ace["label"]
+    assert after["counts"] == [] and after["cost"] == {}
+    assert ace["action"] == "fast_forward" and "Forward" in ace["label"]
+    assert ace["counts"] == [] and ace["glyph"] == ""
     assert icon["action"] == "toggle_berry_track" and "Track" in icon["label"]
     assert icon["counts"] == [] and icon["glyph"] == ""
     assert len({before["label"], ace["label"], icon["label"]}) == 3
+
+
+def test_forward_only_charges_on_a_repeated_live_press(probe):
+    first, repeat, pause, resume = probe["time"]
+    assert pause["action"] == "pause"
+    for press in (first, pause, resume):
+        assert press["cost"] == {} and press["glyph"] == "" and press["spent"] == 0, press
+    assert first["action"] == repeat["action"] == resume["action"] == "fast_forward"
+    assert repeat["cost"] == repeat["quoted"] == {"🍞": 1}
+    assert repeat["glyph"] == "-1🍞" and repeat["spent"] == 1, repeat
+
+
+def test_chart_and_up_are_free_captain_actions(probe):
+    for key, action, label in (("R", "discover_biome", "Chart"), ("E", "forecast_biome_discovery", "Up")):
+        chips = [c for c in probe["chips"] if c["frame"] == "captain" and c["key"] == key
+                 and (key == "E" or c["mode"] == "tending")]
+        assert {c["state"] for c in chips} == {"null", "plot"}
+        for chip in chips:
+            assert chip["action"] == action and label in chip["label"], chip
+            assert chip["cost"] == {} and chip["glyph"] == "", chip
 
 
 def test_null_focus_shows_the_plot_verbs_unavailable(probe):

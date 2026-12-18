@@ -103,6 +103,8 @@ func first_native_faction() -> String:
 ## The canonical icon authority lives on factions. This accessor keeps the
 ## neighborhood loadout shape in one place for current readers.
 func get_neighborhood_icons() -> Array:
+	if name == "TheDemos":
+		return preload("res://Core/Instrumentation/ChartRoutes.gd").home().duplicate(true)
 	var lexicon = (Engine.get_main_loop().root.get_node_or_null("/root/IconRegistry") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
 	if lexicon == null:
 		if _fallback_icon_registry == null:
@@ -142,7 +144,18 @@ func get_neighborhood_icons() -> Array:
 			claimed[p1] = true
 			var entry := {"name": str(icon.get("name", "")), "pole_0": p0, "pole_1": p1}
 			out.append(entry)
-	return out
+	# A new local word must never displace a path or change its address.
+	var routes = preload("res://Core/Instrumentation/ChartRoutes.gd")
+	var seats: Dictionary = routes.data().routes.get(name, {})
+	for seat in seats:
+		var row: Dictionary = seats[seat]
+		for i in range(out.size()):
+			if out[i].pole_0 == row.pole_0 and out[i].pole_1 == row.pole_1 and int(seat) < out.size():
+				var word = out[i]
+				out[i] = out[int(seat)]
+				out[int(seat)] = word
+				break
+	return out.slice(0, 6)
 
 
 ## Canonical neighborhood signature: the icons (dual-emoji axes) associated

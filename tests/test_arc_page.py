@@ -46,9 +46,19 @@ def test_the_first_breath_line_names_the_word_it_wants(drawn):
 def test_the_page_groups_by_compiled_arc():
     runtime = json.loads(read_source("Core/Quests/data/campaign_runtime.json"))
     arcs = {a["id"]: a for a in runtime["arcs"]}
-    assert "first_breath" in arcs["first_breath"]["beats"]
+    local = arcs[runtime["beat_arcs"]["first_breath"]["arc"]]
+    assert "first_breath" in local["beats"]
+    chapter = arcs[local["parent"]]
+    assert chapter["chapter"] == local["chapter"] == "first_taste"
+    assert chapter["steps"][1] == [{"arc": "a1_glow"}, {"arc": "a1_milk"}]
     src = read_source("Core/Story/ArcPage.gd")
     assert "CampaignRuntime.arc_of(" in src and "CampaignRuntime.arc(" in src
+
+
+def test_local_headers_keep_chapter_context_on_every_page(drawn):
+    for path in ("First Breath › Raptor", "First Breath › The Second Word",
+                 "First Breath › The Empty Cup", "Six Lessons › Out and Back"):
+        assert any(line.startswith(f"ledger/{path}@") for line in drawn), path
 
 
 def test_one_tab_replaces_arc_and_charge():

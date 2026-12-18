@@ -284,10 +284,18 @@ func _font() -> Font:
 	return get_theme_default_font()
 
 
+var _font_floor := 0
+
+
+func apply_tablet_metrics(floor_px: int, _hit: float) -> void:
+	if _font_floor != floor_px:
+		_font_floor = floor_px
+		_relayout()
+
+
 func font_px() -> int:
-	if font_size_override > 0:
-		return font_size_override
-	return maxi(get_theme_default_font_size(), 8)
+	var base := font_size_override if font_size_override > 0 else get_theme_default_font_size()
+	return maxi(base, maxi(8, _font_floor))
 
 
 func _emoji_px() -> float:

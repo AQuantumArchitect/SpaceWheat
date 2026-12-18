@@ -36,9 +36,6 @@ func _run() -> void:
 	root.get_node("ActiveBiomeManager").set_active_biome("StarterForest")
 	await process_frame
 	input._select_plot(0, "G")
-	input.invoke_action("F") # Attend first so the next F resolves to Fast-Fwd.
-
-	var chip: Dictionary = shell.ui_context_controller._build_frame_actions("ace")["F"]
 	var skips: Array = []
 	var presses: Array = []
 	instrument.action_performed.connect(func(action, result):
@@ -49,6 +46,16 @@ func _run() -> void:
 			presses.append(result))
 
 	economy.set_resource("🍞", 3, "probe")
+	input.invoke_action("E")
+	var free_chip: Dictionary = shell.ui_context_controller._build_frame_actions("ace")["F"]
+	var free: bool = not input.forward_will_skip()
+	input.invoke_action("F")
+	var resumed := _sample(economy, skips, presses)
+	resumed["free"] = free
+	resumed["chip"] = free_chip
+	resumed["paused"] = shell.paused
+	var chip: Dictionary = shell.ui_context_controller._build_frame_actions("ace")["F"]
+	var paid: bool = input.forward_will_skip()
 	input.invoke_action("F")
 	var single := _sample(economy, skips, presses)
 
@@ -59,6 +66,10 @@ func _run() -> void:
 	var tracked := _sample(economy, skips, presses)
 
 	economy.set_resource("🍞", 0, "probe")
+	input.invoke_action("E")
+	input.invoke_action("F")
+	var empty_resume := _sample(economy, skips, presses)
+	empty_resume["paused"] = shell.paused
 	input.invoke_action("F")
 	var refused := _sample(economy, skips, presses)
 	var toast = shell._topmost_toast()
@@ -69,8 +80,8 @@ func _run() -> void:
 	var direct := _sample(economy, skips, presses)
 	var restored_costs := await _restore_older_graph(farm)
 	print("FAST_FORWARD_COST ", JSON.stringify({
-		"chip": chip, "single": single, "tracked": tracked, "refused": refused, "direct": direct,
-		"restored_costs": restored_costs,
+		"resumed": resumed, "paid": paid, "chip": chip, "single": single, "tracked": tracked, "refused": refused, "direct": direct,
+		"restored_costs": restored_costs, "empty_resume": empty_resume,
 	}))
 	quit()
 

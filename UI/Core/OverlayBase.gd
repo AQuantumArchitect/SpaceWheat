@@ -91,6 +91,7 @@ var _center: CenterContainer
 var _panel: PanelContainer
 var _main_vbox: VBoxContainer
 var _title_label: Label
+var _menu_navigation: HBoxContainer
 var _scroll_container: ScrollContainer
 var _content_container: VBoxContainer
 var _resolved_panel_size: Vector2 = Vector2.ZERO
@@ -202,6 +203,34 @@ func _build_panel() -> void:
 	_build_content(_content_container)
 
 
+## Only registered information panels get the pager. The farm menu row
+## is pointer-blocked behind a modal, so these controls belong to the panel.
+func install_menu_navigation(step: Callable, go_home: Callable) -> void:
+	if not _title_label or _menu_navigation:
+		return
+	var row := HBoxContainer.new()
+	_menu_navigation = row
+	row.name = "MenuPages"
+	_main_vbox.add_child(row)
+	_main_vbox.move_child(row, 0)
+	row.add_child(OverlayChrome.page_button("‹", "Previous page", step.bind(-1)))
+	_title_label.reparent(row, false)
+	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_label.clip_text = true
+	_title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(OverlayChrome.page_button("Farm", "Return to Farm", go_home))
+	row.add_child(OverlayChrome.page_button("›", "Next page", step.bind(1)))
+	if _scroll_container:
+		# The panel already owns the desired height. Let the body fill the
+		# remainder after the 44px header instead of expanding the panel.
+		_scroll_container.custom_minimum_size.y = 0
+
+
+func scroll_menu_to_top() -> void:
+	if _scroll_container:
+		_scroll_container.scroll_vertical = 0
+
+
 func _build_content(_container: Control) -> void:
 	# Override to add content. Called during _ready().
 	pass
@@ -215,8 +244,7 @@ func activate() -> void:
 	# Called when overlay opens.
 	is_active = true
 	visible = true
-	if _scroll_container:
-		_scroll_container.scroll_vertical = 0
+	scroll_menu_to_top()
 	if selectable_count > 0 and selected_index < 0:
 		selected_index = 0
 	_update_selection_visual()
@@ -363,6 +391,8 @@ func handle_action(action_key: String) -> bool:
 ## E stays live whenever inspect text exists — the universal "tell me more"
 ## is its own honest feedback.
 func _action_key_declared_live(key: String) -> bool:
+	if _read_only_blocks_key(key):
+		return false
 	if _action_infos.is_empty():
 		return true
 	if key == "E" and get_inspect_text() != "":
@@ -459,7 +489,25 @@ func set_action_info(key: String, info: Dictionary) -> void:
 	action_labels[key] = str(info.get("label", ""))  # keep string path in sync
 
 
+# Direct shortcuts can reach a different hat's tabs. Keep inspection,
+# navigation and the system menu available while suppressing write verbs.
+
+
+
+func _read_only_blocks_key(key: String) -> bool:
+	if not MenuRegistry.read_only_hat() and not (is_instance_valid(_icons_farm) and _icons_farm.has_method("is_historical") and _icons_farm.is_historical()):
+		return false
+	match overlay_name:
+		"controls", "icon", "inspector":
+			return key in ["Q", "R"]
+		"quests":
+			return key != "E" or get("frame_id") == "manifold"
+	return false
+
+
 func get_action_info(key: String) -> Dictionary:
+	if _read_only_blocks_key(key):
+		return {"label": "—", "disabled": true}
 	return _action_infos.get(key, {})
 
 
@@ -518,7 +566,8 @@ func _apply_panel_size() -> void:
 		return
 	_panel.custom_minimum_size = _resolved_panel_size
 	if _scroll_container:
-		_scroll_container.custom_minimum_size = Vector2(_resolved_panel_size.x - 40, _resolved_panel_size.y - 80)
+		var body_height := 0.0 if _menu_navigation else _resolved_panel_size.y - 80
+		_scroll_container.custom_minimum_size = Vector2(_resolved_panel_size.x - 40, body_height)
 
 
 # =============================================================================

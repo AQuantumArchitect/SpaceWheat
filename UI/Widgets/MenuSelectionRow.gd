@@ -1,10 +1,8 @@
 class_name MenuSelectionRow
 extends "res://UI/Widgets/SelectionButtonRow.gd"
 
-## MenuSelectionRow — Top bar that surfaces every surface-ring menu as a button,
-## using the same SelectionButtonRow chrome as the other action bar rows.
-## One button per entry in MenuRegistry.TOP_LEVEL_MENUS; clicking toggles
-## the corresponding overlay. Keyless entries (e.g. FarmView) render first.
+## Farm entry to the hat pager. Keep the direct chips for the existing
+## campaign guide, objective spotlight and touch shortcuts during migration.
 
 
 ## Button id → menu entry. Lets us look up the overlay name on selection.
@@ -85,7 +83,20 @@ func _rebuild_buttons() -> void:
 		_entry_by_id[idx] = entry
 		idx += 1
 
+	# Append so existing shortcut ids and ObjectiveSpotlight targets stay stable.
+	for direction in [-1, 1]:
+		var caption := "Prev" if direction < 0 else "Next"
+		_entry_by_id[idx] = {"step": direction}
+		specs.append({"id": idx, "text": "‹" if direction < 0 else "›",
+				"tooltip": caption + " page", "caption": caption})
+		idx += 1
+
 	build_buttons(specs)
+	for button in buttons:
+		if _entry_by_id[button.id].has("step"):
+			var chip: Control = button.container
+			chip.custom_minimum_size = chip.custom_minimum_size.max(Vector2(44, 44))
+			button.label.add_theme_font_size_override("font_size", 24)
 
 
 ## The visible glyph node for key_label (e.g. "X"/"C") — the Label, NOT the
@@ -107,6 +118,9 @@ func _on_button_selected(button_id: int) -> void:
 	if not overlay_manager or not _entry_by_id.has(button_id):
 		return
 	var entry: Dictionary = _entry_by_id[button_id]
+	if entry.has("step"):
+		overlay_manager.step_menu_page(int(entry.step))
+		return
 	# "play" group: close all registered overlays → FarmView becomes top.
 	if str(entry.get("menu_group", "")) == "play":
 		if overlay_manager.has_method("close_all_overlays"):

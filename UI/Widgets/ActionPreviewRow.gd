@@ -17,6 +17,7 @@ var action_buttons: Dictionary = {}  # "Q", "E", "R", "F" -> {container, texture
 var current_tool: int = 3
 var current_submenu: String = ""
 var current_projection: Dictionary = {}
+var _hat_reading: Label
 
 # Styling - colors applied via modulate on the TextureRect (matches ToolSelectionRow)
 var button_color: Color = Color(1.0, 1.0, 1.0)  # Normal state (texture's natural color)
@@ -82,6 +83,19 @@ func _ready():
 	# (ResourcePanel idiom).
 	resized.connect(queue_redraw)
 
+	# Share the dock horizontally. The layout manager scales this label
+	# alongside the action text without changing chip height or hit targets.
+	_hat_reading = Label.new()
+	_hat_reading.name = "HatReading"
+	_hat_reading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hat_reading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hat_reading.size_flags_stretch_ratio = 0.65
+	_hat_reading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hat_reading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hat_reading.add_theme_font_size_override("font_size", 16)
+	_hat_reading.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD)
+	add_child(_hat_reading)
+
 	# Create Q, E, R, F action buttons (matches 1234 button style)
 	for action_key in ACTION_KEYS:
 		var btn_data = _create_action_button(action_key)
@@ -116,10 +130,31 @@ func render_projection(projection: Dictionary) -> void:
 	current_tool = int(current_projection.get("tool", current_tool))
 	current_submenu = str(current_projection.get("submenu_name", ""))
 
+	var read_only := bool(current_projection.get("read_only", false))
+	var reading := str(current_projection.get("reading", ""))
+	if _hat_reading:
+		_hat_reading.text = "The Demos · %s · Read only" % reading if read_only else reading
+		_hat_reading.visible = reading != ""
 	var actions: Dictionary = current_projection.get("actions", {})
 	for action_key in ACTION_KEYS:
+		if action_buttons.has(action_key):
+			action_buttons[action_key].container.visible = not read_only
 		var action_info: Dictionary = actions.get(action_key, {})
-		_apply_button_projection(action_key, action_info)
+		_apply_button_projection(action_key, {"disabled": true} if read_only else action_info)
+
+
+var _font_floor := 0
+
+
+func apply_tablet_metrics(floor_px: int, hit: float) -> void:
+	if floor_px == _font_floor:
+		return
+	_font_floor = floor_px
+	for btn in action_buttons.values():
+		# Measure the actual glyph line before reserving its lane on resize.
+		btn.glyph.apply_tablet_metrics(floor_px, hit)
+		btn.container.custom_minimum_size.y = maxf(CHIP_HEIGHT * scale_factor, floor_px * 3.0)
+	render_projection(current_projection)
 
 
 func set_layout_manager(mgr) -> void:
@@ -156,7 +191,8 @@ func get_snapshot() -> Dictionary:
 			continue
 		var btn = action_buttons[key]
 		actions[key] = {"label": btn.label.text, "disabled": btn.disabled, "glyph": str(btn.get("glyph_text", ""))}
-	return {"current_tool": current_tool, "submenu": current_submenu, "actions": actions}
+	return {"current_tool": current_tool, "submenu": current_submenu, "actions": actions,
+			"reading": _hat_reading.text if _hat_reading else ""}
 
 
 func debug_layout() -> String:
@@ -443,6 +479,8 @@ func glyph_tokens(action: String, poles: Array, cost: Dictionary, bank: Dictiona
 
 
 func _on_action_button_input(event: InputEvent, action_key: String) -> void:
+	if current_projection.get("read_only", false):
+		return
 	var btn_data = action_buttons.get(action_key)
 	if not btn_data:
 		return
