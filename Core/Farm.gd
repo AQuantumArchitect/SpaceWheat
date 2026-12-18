@@ -1751,7 +1751,7 @@ func _get_loaded_biome_ref(biome_name: String):
 
 
 func _clear_loaded_biome_ref(biome_name: String) -> void:
-	var meta_name = biome_name.to_lower() + "_biome"
+	var meta_name := WorldBuilder.biome_meta_key(biome_name)
 	if has_meta(meta_name):
 		remove_meta(meta_name)
 

@@ -87,10 +87,14 @@ def test_base_submenu_prefers_preflight_cost_surface() -> None:
     assert "economy.preflight_cost(cost)" in src
 
 
-def test_farm_biome_explore_uses_action_cost_runtime() -> None:
+def test_captain_charts_the_focused_seat_without_a_discovery_charge() -> None:
     src = FARM.read_text(encoding="utf-8")
-    assert 'ActionCostRuntime.preflight_action(economy, "discover_biome")' in src
-    assert 'ActionCostRuntime.commit_action(economy, "discover_biome")' in src
+    preview = src.split("func can_discover_biome()", 1)[1].split("\nfunc ", 1)[0]
+    enter = src.split("func discover_biome()", 1)[1].split("\nfunc ", 1)[0]
+    assert 'return {"ok": true, "cost": {}}' in preview
+    assert 'instrument.action_enter_icon("", instrument.current_plot_idx)' in enter
+    assert 'ActionCostRuntime.preflight_action(economy, "discover_biome")' not in src
+    assert 'ActionCostRuntime.commit_action(economy, "discover_biome")' not in src
 
 
 def test_no_direct_cost_preflight_commit_calls_in_runtime_surfaces() -> None:
