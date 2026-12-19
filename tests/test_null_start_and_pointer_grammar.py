@@ -153,6 +153,20 @@ def test_boot_is_null_and_g_brings_the_circle(seat):
     st = seat.state()
     assert st["current_plot_idx"] == 0, st
     assert st["field_sel_plot"] == 0, st       # G brings it back
+    assert st["cursor_layer"] == 3, st
+    assert st["checked_plots"] == [], st       # the first press only focuses
+    seat.key("g")
+    st = seat.state()
+    assert st["current_plot_idx"] == 0, st
+    assert st["checked_plots"] == [PLOT], st   # the second marks it for a batch
+
+    seat.key("'")
+    seat.key("8")                             # leave the plot ring
+    seat.key("g", shift=True)
+    st = seat.state()
+    assert st["checked_plots"] == [PLOT], st
+    assert st["current_plot_idx"] == -1, st   # Shift checks without focusing
+    assert st["field_sel_plot"] == -1, st
 
 
 def test_apostrophe_returns_to_null_and_shift_apostrophe_bulk_checks(seat):

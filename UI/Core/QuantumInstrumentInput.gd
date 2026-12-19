@@ -481,8 +481,11 @@ func _handle_plot_row_input(event: InputEvent) -> bool:
 		# Shift+GHJKL; — toggle checkbox without moving highlight
 		_toggle_check_at_plot_idx(i)
 	else:
-		# Plain GHJKL; — move highlight only (re-press on current plot toggles check)
+		# Pick first. The ring's default plot is only for a W/S crawl.
+		# Entering before the pick turned the first G into a second press.
 		_select_plot(i, InputBindingRegistry.HOMEROW_ACTIONS[i])
+		if _instrument and _instrument.current_plot_idx == i:
+			set_cursor_layer(3)
 	return true
 
 
