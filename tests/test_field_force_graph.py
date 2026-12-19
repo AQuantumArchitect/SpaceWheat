@@ -366,11 +366,8 @@ def test_a_struck_plot_stays_a_node_and_a_gathered_plot_leaves_for_its_shelf_slo
     # bank badge shows, and the others have not moved in membership.
     turn("press_key", key="g")
     turn("press_key", key="r")
-    # The focused and checked plots wear a dial, not the cage. R leaves the plot checked: move
-    # the focus off it, then press its key twice to uncheck it, then move the focus off again.
-    turn("press_key", key="h")
-    turn("press_key", key="g")
-    turn("press_key", key="g")
+    # The initial G in drive() only focused the plot. Move the dial away to see its cage.
+    assert turn("instrument_state")["checked_plots"] == []
     turn("press_key", key="h")
     bubbles, field = look(settle=30)
     struck = bubbles[0]

@@ -365,6 +365,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## Q/E/R/F while open" rule can never diverge between them (#266: chip clicks
 ## bypassed the submenu branch and fired the frame verb underneath the picker).
 func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) -> void:
+	# A latched MULTI bar promises the same press to keyboard and pointer.
+	shift = shift or (multi_select_mode and not ctrl)
 	# Keyboard's own cancel-on-any-non-F-key already ran by the time this is
 	# reached via _unhandled_key_input (harmless no-op here, second time).
 	# Pointer/touch chips reach this DIRECTLY with no such upstream check, so
@@ -481,8 +483,11 @@ func _handle_plot_row_input(event: InputEvent) -> bool:
 		# Shift+GHJKL; — toggle checkbox without moving highlight
 		_toggle_check_at_plot_idx(i)
 	else:
-		# Plain GHJKL; — move highlight only (re-press on current plot toggles check)
+		# Pick first. The ring's default plot is only for a W/S crawl.
+		# Entering before the pick turned the first G into a second press.
 		_select_plot(i, InputBindingRegistry.HOMEROW_ACTIONS[i])
+		if _instrument and _instrument.current_plot_idx == i:
+			set_cursor_layer(3)
 	return true
 
 
@@ -1931,12 +1936,13 @@ func _selection_here() -> Array:
 	return []
 
 
-## Shift+F (Ace): attend every checked plot, or — none checked — every
-## unattended plot of the biome you stand in. One press opens a whole field.
-func _mass_attend() -> void:
-	if not UIProgression.is_verb_active(ToolConfig.get_current_frame(), "F"):
-		UIProgression.redirect_locked(VerbGrammar.MASS_ATTEND_LABEL)
-		return
+## Shared by the live MULTI bar and the press. Q/E/R retain check order
+## across biomes. Shift+F stays here and sweeps the field only at null.
+func batch_positions(action_name: String) -> Array:
+	if not _instrument:
+		return []
+	if action_name != "attend":
+		return _instrument.checked_plots.duplicate() if not _instrument.checked_plots.is_empty() else _selection_here()
 	var positions: Array = _selection_here()
 	var here := str(_instrument.current_biome) if _instrument else ""
 	if positions.is_empty() and farm and farm.grid and farm.grid.has_method("get_plot_biome_assignments"):
@@ -1957,6 +1963,14 @@ func _mass_attend() -> void:
 		var nq := _biome_register_count(here)
 		if nq > 0:
 			positions = positions.filter(func(p): return int(p.x) < nq)
+	return positions
+
+
+func _mass_attend() -> void:
+	if not UIProgression.is_verb_active(ToolConfig.get_current_frame(), "F"):
+		UIProgression.redirect_locked(VerbGrammar.MASS_ATTEND_LABEL)
+		return
+	var positions := batch_positions("attend")
 	if positions.is_empty():
 		# Everything here is already attended: nothing to do, nothing to say.
 		_verbose.info("input", "•", "Mass Attend: every plot here is already attended")
@@ -2608,10 +2622,7 @@ func _perform_shift_key_action(action_key: String) -> void:
 	var symbol = "⇧%s" % action_key
 	var log_label = action_info.get("shift_label", action_info.get("label", action_name))
 
-	# Use checked plots instead of entire homerow (ORDER PRESERVED from selection)
-	var positions = _instrument.checked_plots.duplicate()
-	if positions.is_empty():
-		positions = _selection_here()  # the tapped plot is the selection
+	var positions := batch_positions(action_name)
 	if positions.is_empty():
 		# Honest refusal (anti-gating law): a silent mass-op reads as a dead key.
 		_toast_player("%s needs checked plots — Shift+click plots (or Shift+G H J K L ;) to mark them first." % log_label)
@@ -2644,13 +2655,15 @@ func _perform_shift_key_action(action_key: String) -> void:
 ## The actual batch-apply body (gate path + non-gate path), shared by the
 ## immediate (non-destructive) dispatch and the QF-confirmed destructive one.
 func _run_shift_batch(action_name: String, positions: Array, symbol: String, log_label: String) -> void:
+	# Snapshot the full quote before the first plot changes its neighbours.
+	var quote: Dictionary = ActionCostRuntime.quote_batch(farm, action_name, positions, _merchant_channel_kind()).cost
 	var original_selection := {
 		"plot_idx": int(_instrument.current_plot_idx),
 		"biome": str(_instrument.current_biome),
 	}
 
 	if _is_gate_action(action_name):
-		_perform_batch_gate_action(action_name, positions, symbol, log_label)
+		_perform_batch_gate_action(action_name, positions, symbol, log_label, quote)
 		_restore_selection(original_selection)
 		return
 
@@ -2658,17 +2671,19 @@ func _run_shift_batch(action_name: String, positions: Array, symbol: String, log
 	_verbose.info("input", symbol, "Batch %s on %d checked plots" % [log_label, positions.size()])
 
 	var fired := 0
+	var refusal := ""
 	for pos in positions:
 		_set_selection_for_grid_pos(pos)
 		if not ActionValidator.can_execute_action_name(
 			action_name, farm, _get_selected_positions(), _get_grid_position()
 		):
 			continue
-		if action_name == "pop":
-			_run_cleanup_action(action_name, symbol, log_label)
-		else:
-			_run_action(action_name, symbol, log_label)
-		fired += 1
+		var result := _run_cleanup_action(action_name, symbol, log_label) if action_name == "pop" \
+			else _run_action(action_name, symbol, log_label)
+		if result.get("success", false):
+			fired += 1
+		elif refusal == "":
+			refusal = str(result.get("message", "action refused"))
 		_refresh_plot_tiles([pos])
 	_restore_selection(original_selection)
 	# Quest-visible: wayfinding's mass asks (Shift+R strike, Shift+Q gather) are
@@ -2676,23 +2691,31 @@ func _run_shift_batch(action_name: String, positions: Array, symbol: String, log
 	var mass_gate := {"measure": "batch_strike", "pop": "batch_gather"}.get(action_name, "") as String
 	if mass_gate != "" and fired >= 2 and _instrument != null and _instrument.has_method("_notify_quest_projection"):
 		_instrument._notify_quest_projection(mass_gate, {"biome": str(_instrument.current_biome), "count": fired})
-	if fired == 0:
+	if fired == 0 and refusal == "":
 		# Every checked plot refused — say so instead of pretending nothing happened.
 		_toast_player("%s: no valid targets among %d checked plots." % [log_label, positions.size()])
 	elif fired < positions.size():
-		_toast_partial_batch(log_label, fired, positions.size(), "not valid targets")
+		var route := _supply_route_for(action_name, refusal) if refusal != "" else ""
+		_toast_partial_batch(log_label, fired, positions.size(), refusal if refusal != "" else "not valid targets", quote, route)
 
 
-func _toast_partial_batch(log_label: String, fired: int, total: int, reason: String) -> void:
-	_toast_player("%s: %d of %d checked plots — %d skipped (%s)." % [
-		log_label, fired, total, total - fired, reason])
+func _toast_partial_batch(log_label: String, fired: int, total: int, reason: String, quote: Dictionary, route: String = "") -> void:
+	var price := preload("res://Core/UI/CostFormat.gd").format_cost(quote, {"pair": "neg_tight", "sorted": true})
+	var suffix := " · full batch %s" % price if price != "" else ""
+	var scope := "checked plots" if _instrument and not _instrument.checked_plots.is_empty() else "plots"
+	var summary := "%s: %d of %d %s — %d skipped (%s)%s" % [
+		log_label, fired, total, scope, total - fired, reason, suffix]
+	if fired == 0:
+		_toast_refusal(log_label, {"message": summary}, route)
+	else:
+		_toast_player(summary, route)
 
 
 func _is_gate_action(action_name: String) -> bool:
 	return action_name in ["hadamard", "rotate_up", "rotate_down"]
 
 
-func _perform_batch_gate_action(action_name: String, positions: Array, symbol: String, log_label: String) -> Dictionary:
+func _perform_batch_gate_action(action_name: String, positions: Array, symbol: String, log_label: String, quote: Dictionary) -> Dictionary:
 	var results: Array = []
 	var order: Array = []
 	var refusal: Dictionary = {}
@@ -2722,10 +2745,9 @@ func _perform_batch_gate_action(action_name: String, positions: Array, symbol: S
 	}
 	if applied == 0:
 		result.merge(refusal)
-		_toast_refusal(log_label, result)
-	elif applied < positions.size():
-		var reason := str(refusal["message"]) if shortfall else "not valid targets"
-		_toast_partial_batch(log_label, applied, positions.size(), reason)
+	if applied < positions.size():
+		var reason := str(refusal.get("message", "not valid targets")) if shortfall or applied == 0 else "not valid targets"
+		_toast_partial_batch(log_label, applied, positions.size(), reason, quote)
 	_log_action_result(action_name, symbol, log_label, result)
 	_refresh_plot_tiles(positions)
 	return result
@@ -2829,12 +2851,13 @@ func _toast_refusal(action_label: String, result: Dictionary, route: String = ""
 		shell.show_hint("[color=#ff9966]✗ %s[/color]" % msg, 3, "", route)
 
 
-func _run_cleanup_action(action_name: String, log_symbol: String, action_label: String) -> void:
+func _run_cleanup_action(action_name: String, log_symbol: String, action_label: String) -> Dictionary:
 	# Execute a cleanup version of an action (e.g., pop cleanup).
 	var result = _execute_cleanup_action(action_name)
 	_log_action_result(action_name, log_symbol, action_label, result)
 	if not bool(result.get("success", true)):
 		_toast_refusal(action_label, result)
+	return result
 
 
 func _execute_cleanup_action(action_name: String) -> Dictionary:

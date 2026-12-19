@@ -1,4 +1,4 @@
-"""Compare resolved Ace chip quotes with actual bread spent by F and Shift+F."""
+"""Compare real Ace and Druid chip quotes with wallet deltas on the same field."""
 import json
 import os
 import shutil
@@ -39,6 +39,8 @@ def test_fresh_attend_badge_matches_single_press(attend_rows):
 def test_mass_attend_spends_the_sum_of_fresh_plot_quotes(attend_rows):
     row = attend_rows["mass"]
     assert row["revealed"] == row["spent"] == 3
+    assert row["available"] and row["action"] == "attend"
+    assert row["cost"] == {"🍞": row["spent"]}
     assert all(chip["action"] == "attend" for chip in row["chips"])
     assert row["spent"] == sum(chip["cost"]["🍞"] for chip in row["chips"])
 
@@ -49,7 +51,7 @@ def test_shift_f_on_held_fogged_plot_heals_for_free(attend_rows):
     assert row["revealed"]
     assert row["healed"]
     assert row["spent"] == 0
-    assert row["attend_quote"] == {}
+    assert row["mass_cost"] == row["attend_quote"] == {}
 
 
 def test_plain_f_chip_on_held_fogged_plot_is_honest_fast_forward(attend_rows):
@@ -59,5 +61,38 @@ def test_plain_f_chip_on_held_fogged_plot_is_honest_fast_forward(attend_rows):
     assert chip["cost"] == {"🍞": 1}
 
 
-# There is no dark held plot to re-attend any more: an attended plot is bound, and
-# plain F on it is Fast-Fwd (covered above), never a free "relight".
+def test_strike_and_gather_charge_only_the_payable_checks(attend_rows):
+    strike, gather = attend_rows["strike"], attend_rows["gather"]
+    assert strike["dark"] and strike["available"]
+    assert strike["banked"] == strike["spent"] == 3
+    assert strike["cost"] == {"👥": strike["spent"]}
+    assert gather["empty_bank"] and gather["available"]
+    assert gather["released"] == 4 and gather["spent"] == 3
+    assert gather["cost"] == {"🧺": gather["spent"]}
+
+
+def test_without_marks_only_attend_sweeps_the_field(attend_rows):
+    attend, empty, full = (attend_rows[k] for k in ("fallback", "unmarked", "full"))
+    assert attend["available"] and attend["attended"] == attend["spent"] >= 5
+    assert attend["cost"] == {"🍞": attend["spent"]}
+    assert not empty["available"] and empty["spent"] == 0 and empty["cost"] == {}
+    assert full["available"] and full["spent"] == 5
+    assert full["cost"] == {"👥": full["spent"]}
+    assert "full batch −5👥" in full["guide"]
+    assert full["walk"] == "mass strike"  # No trip to a closed rescue stall.
+
+
+@pytest.mark.parametrize(("phase", "currency"), [
+    ("druid_3", "🔥"), ("spin_down", "🏜"), ("spin_up", "⛰"),
+])
+def test_druid_chips_show_the_whole_gate_batch(attend_rows, phase, currency):
+    row = attend_rows[phase]
+    assert row["available"] and row["spent"] == 3
+    assert row["cost"] == {currency: row["spent"]}
+
+
+def test_druid_short_wallet_keeps_the_full_quote(attend_rows):
+    row = attend_rows["druid_1"]
+    assert row["cost"] == {"🔥": 3}
+    assert not row["available"]
+    assert row["spent"] == 1  # Shift still applies the paid prefix.

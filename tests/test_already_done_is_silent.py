@@ -66,8 +66,8 @@ def test_shift_verbs_act_on_the_selection_not_the_field():
     u = src("UI/Core/QuantumInstrumentInput.gd")
     sel = _fn(u, "func _selection_here(")
     assert "_tap_armed_pos" in sel and "checked_plots" in sel
-    assert "_selection_here()" in _fn(u, "func _mass_attend(")
-    assert "_selection_here()" in _fn(u, "func _perform_shift_key_action(")
+    assert 'batch_positions("attend")' in _fn(u, "func _mass_attend(")
+    assert "batch_positions(action_name)" in _fn(u, "func _perform_shift_key_action(")
     # the whole-biome fallback sits behind the empty-selection check
-    mass = _fn(u, "func _mass_attend(")
+    mass = _fn(u, "func batch_positions(")
     assert mass.index("_selection_here()") < mass.index("if positions.is_empty() and farm")

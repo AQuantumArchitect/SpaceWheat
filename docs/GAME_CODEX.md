@@ -205,12 +205,12 @@ A four-layer cylinder; the active layer decides what a letter row selects.
 | 2 | biome | `T Y U I O P` | which biome |
 | 3 | plot | `G H J K L ;` | which plot/qubit |
 
-`W/S` spin the cylinder (change layer); `A/D` step within a layer; the letter rows
-are direct-jump. Cursor-layer ownership lives in `QuantumInstrumentInput`
-(`set_cursor_layer`), which runs the plot-ring lifecycle (enter → auto-select
-plot 0; leave → clear selection). *(Note: leaving the plot ring clears the live
-plot cursor but preserves `last_selected_position`, so single-plot actions fall
-back to the last-focused qubit — see the #9 fix in git history.)*
+`W/S` change layers and `A/D` step within a layer. Entering the plot ring
+with `W/S` and no focus selects plot 0. Direct plot keys pick the requested
+plot first. From a fresh start, `G` focuses plot 0, a second `G` checks it,
+and `Shift+G` toggles its check without moving focus. Leaving the ring clears
+the live cursor. `QuantumInstrumentInput` keeps `last_selected_position`
+for single-plot actions.
 
 ### 5.2 The archetype frames (the hats)
 Hat row `4–0` selects a tool; `1/2/3` pick a sub-mode; `Q/E/R/F` are the verbs.
@@ -243,6 +243,12 @@ rest. A hat that is still locked on a fresh save is the campaign, not a bug.
 - **E** = pause + inspect. **F** = play + advance (also confirms armed destructive
   actions, and closes submenus).
 Meaning is contextual: the active **hat** and **surface** decide what Q/E/R/F do.
+
+**Shift or MULTI** shows the full price at the current state of the field.
+Five checked, measurable plots cost 5👥 to strike. If one of them is dark,
+the same press costs 4👥. Gathering releases an empty bank for free. With
+no marks or tapped plot, Mass Attend sweeps the current biome. A partial
+batch reports how many plots ran and what the whole batch would have cost.
 
 ### 5.4 Surfaces (the ZXCVBNM ring)
 All extend `UI/Core/Surface.gd` and emit one snapshot contract the action bar reads.

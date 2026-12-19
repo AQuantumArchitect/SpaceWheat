@@ -155,12 +155,9 @@ func _input(event: InputEvent) -> void:
 			_mark_input_handled()
 			return
 
-	# Direct-pick keys anchor the instrument's internal cursor_layer (it drives
-	# the plot-ring lifecycle: entering layer 3 auto-selects a plot, which
-	# REVEALS its bubble). This must run only when the key actually reaches
-	# gameplay — placed BEFORE overlay routing it fired behind open menus
-	# (owner: "pressed G in X>I and the bubble appeared in the background").
-	# Anchors do NOT mark the event as handled.
+	# Anchor surface and biome picks only after an overlay has had its turn.
+	# QII anchors plot picks itself. Entering the ring here would select
+	# plot 0 before the requested key reached the instrument.
 	if event is InputEventKey and instrument_input:
 		var kc = event.keycode
 		if kc in [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_N, KEY_M]:
@@ -174,8 +171,6 @@ func _input(event: InputEvent) -> void:
 			# keep_plot_selection: the biome-switch handler re-maps the SAME
 			# slot letter into the new biome; clearing here forced it to G.
 			instrument_input.set_cursor_layer(2, true)
-		elif kc in [KEY_G, KEY_H, KEY_J, KEY_K, KEY_L, KEY_SEMICOLON]:
-			instrument_input.set_cursor_layer(3)
 
 	# LAYER 2: Shell actions
 	if _handle_shell_action(event):

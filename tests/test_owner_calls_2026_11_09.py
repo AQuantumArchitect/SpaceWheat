@@ -120,7 +120,7 @@ def test_focus_biome_follows_the_active_biome_after_a_load():
     qii = src("UI/Core/QuantumInstrumentInput.gd")
     keys = qii.split("func _unhandled_key_input(")[1].split("\nfunc ")[0]
     assert "_sync_focus_biome()" in keys
-    mass = qii.split("func _mass_attend(")[1].split("\nfunc ")[0]
+    mass = qii.split("func batch_positions(")[1].split("\nfunc ")[0]
     assert "not farm.is_plot_revealed(pos)" in mass
 
 
