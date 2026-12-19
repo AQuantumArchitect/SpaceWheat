@@ -418,7 +418,16 @@ func _build_frame_actions(frame_name: String) -> Dictionary:
 			action_info.disabled = true
 			if not str(action_info.get("label", "")).begins_with("🔒"):
 				action_info.label = "🔒 " + str(action_info.get("label", ""))
+		var batch := {}
+		var verb := str(action_info.get("action", ""))
+		if batch_chip and verb != "" and quantum_input and quantum_input.has_method("batch_positions"):
+			batch = ActionCostRuntime.quote_batch(chip_ctx.farm, verb, quantum_input.batch_positions(verb),
+				str(chip_ctx.cost_target.get("channel_kind", "damp")))
+			# Even {} is authoritative. No targets must never inherit the cursor's fee.
+			action_info["cost"] = batch.cost
 		actions[action_key] = _project_action_info(action_info, chip_ctx)
+		if not batch.is_empty():
+			actions[action_key]["batch_available"] = batch.available
 
 	if not _multi_live and frame_name == ToolConfig.FRAME_ACE and ToolConfig.get_frame_mode_name(frame_name) == "probe":
 		_apply_probe_preview(actions)
@@ -578,7 +587,9 @@ func _apply_runtime_state(actions: Dictionary, chip_ctx: ChipContext) -> void:
 			action_info.available = false
 			continue
 
-		if action_key == "F":
+		if action_info.has("batch_available"):
+			action_info.available = action_info.batch_available
+		elif action_key == "F":
 			# F sits unused unless the active frame defines an explicit
 			# F action. Mode cycling lives on Tab, never on F.
 			var f_action_name := str(action_info.get("action", ""))

@@ -59,28 +59,84 @@ func _run() -> void:
 		input._set_selection_for_grid_pos(target)
 		chips.append(_f_chip(controller))
 	input._instrument.checked_plots.assign(targets)
-	before = _bread(farm)
-	input._dispatch_action_key("F", true)
-	_trace("mass", {
-		"chips": chips, "spent": before - _bread(farm),
-		"revealed": targets.filter(func(p): return farm.is_plot_revealed(p)).size(),
-	})
+	var mass := _mass_press(farm, controller, input, "F", BREAD)
+	mass.chips = chips
+	mass.revealed = targets.filter(func(p): return farm.is_plot_revealed(p)).size()
+	_trace("mass", mass)
 
 	# An attended terminal can be held in fog after load. Shift+F re-seats it for free.
 	input._set_selection_for_grid_pos(pos)
 	input._instrument.checked_plots.assign([pos])
 	farm.unreveal_plot(pos)
-	before = _bread(farm)
 	var fog_chip := _f_chip(controller)
 	var quote := ActionCostRuntime.get_target_action_cost(farm, "attend", input.build_chip_context().cost_target)
-	input._dispatch_action_key("F", true)
+	var heal := _mass_press(farm, controller, input, "F", BREAD)
 	_trace("heal", {
-		"chip": fog_chip, "attend_quote": quote, "spent": before - _bread(farm),
+		"chip": fog_chip, "attend_quote": quote, "spent": heal.spent, "mass_cost": heal.cost,
 		"healed": attend_result.get("healed", false),
 		"revealed": farm.is_plot_revealed(pos),
 	})
 
+	# Put the cursor on the exception. Three other plots can strike and gather.
+	farm.economy.set_resource("👥", 30, "strike probe")
+	farm.economy.set_resource("🧺", 30, "gather probe")
+	var dark: Vector2i = positions[4]
+	input._set_selection_for_grid_pos(dark)
+	input.set_checked_plots([dark] + targets)
+	var strike := _mass_press(farm, controller, input, "R", "👥")
+	strike.dark = farm.grid.get_plot(dark).terminal == null
+	strike.banked = targets.filter(func(p): return farm.grid.get_plot(p).terminal.has_banked()).size()
+	_trace("strike", strike)
+
+	input._set_selection_for_grid_pos(pos)
+	input.set_checked_plots([pos] + targets)
+	var empty_bank: bool = not farm.grid.get_plot(pos).terminal.has_banked()
+	var gather := _mass_press(farm, controller, input, "Q", "🧺")
+	gather.empty_bank = empty_bank
+	gather.released = positions.slice(0, 4).filter(func(p): return farm.grid.get_plot(p).terminal == null).size()
+	_trace("gather", gather)
+
+	# No marks. Shift+F must find the actual unattended registers of this biome.
+	input.clear_all_checks()
+	var fallback := _mass_press(farm, controller, input, "F", BREAD)
+	fallback.attended = positions.filter(func(p): return farm.grid.get_plot(p).terminal != null).size()
+	_trace("fallback", fallback)
+	_trace("unmarked", _mass_press(farm, controller, input, "R", "👥"))
+	input.set_checked_plots(positions.slice(0, 5))
+	farm.economy.set_resource("👥", 4, "below the batch price but above rescue stock")
+	var walk := Guide._mass({"type": "gate_sequence_contains", "gate": "batch_strike"},
+		{}, "batch_strike", "strike", "strike")
+	farm.economy.set_resource("👥", 5, "exact batch price")
+	# A plain key under latched MULTI fires what the bar promises.
+	input.set_multi_select_mode(true)
+	var full := _mass_press(farm, controller, input, "R", "👥", false)
+	input.set_multi_select_mode(false)
+	full.guide = walk.get("text", "")
+	full.walk = walk.get("why", "")
+	_trace("full", full)
+
+	input._select_frame_hat(ToolConfig.FRAME_DRUID)
+	ToolConfig.set_frame_mode(ToolConfig.FRAME_DRUID, 0)
+	input.set_checked_plots(targets)
+	for balance in [3, 1]:
+		farm.economy.set_resource("🔥", balance, "Superpose probe")
+		_trace("druid_%d" % balance, _mass_press(farm, controller, input, "E", "🔥"))
+	farm.economy.set_resource("🏜", 3, "spin probe")
+	farm.economy.set_resource("⛰", 3, "spin probe")
+	_trace("spin_down", _mass_press(farm, controller, input, "Q", "🏜"))
+	_trace("spin_up", _mass_press(farm, controller, input, "R", "⛰"))
+
 	quit()
+
+
+func _mass_press(farm, controller, input, key: String, currency: String, shift := true) -> Dictionary:
+	controller._multi_live = true
+	var chip: Dictionary = controller._build_frame_actions(ToolConfig.get_current_frame())[key]
+	var balance: int = farm.economy.get_resource(currency)
+	input._dispatch_action_key(key, shift)
+	controller._multi_live = false
+	return {"action": chip.action, "cost": chip.cost, "available": chip.available,
+		"spent": balance - farm.economy.get_resource(currency)}
 
 
 func _bread(farm) -> int:

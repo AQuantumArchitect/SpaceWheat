@@ -112,7 +112,7 @@ def test_strike_known_is_the_glow_check():
 
 
 def test_mass_attend_ignores_marks_from_another_country():
-    qii = src("UI/Core/QuantumInstrumentInput.gd").split("func _mass_attend(")[1].split("\nfunc ")[0]
+    qii = src("UI/Core/QuantumInstrumentInput.gd").split("func batch_positions(")[1].split("\nfunc ")[0]
     assert "_selection_here()" in qii
     sel = src("UI/Core/QuantumInstrumentInput.gd").split("func _selection_here(")[1].split("\nfunc ")[0]
     assert ".filter(" in sel and "== here" in sel

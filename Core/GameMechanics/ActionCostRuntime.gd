@@ -80,6 +80,42 @@ static func get_target_action_cost(farm, action_name: String, target: Dictionary
 	return get_action_cost(farm, action_name)
 
 
+## Full price at this instant, before any target spends or pays out. Never move
+## the cursor to quote a plot. A batch can have more targets than free probes.
+static func quote_batch(farm, action_name: String, positions: Array, channel_kind: String = "damp") -> Dictionary:
+	var total := {}
+	var quote := {"cost": total, "available": false}
+	if not farm or not farm.grid or positions.is_empty() or action_name == "":
+		return quote
+	var attending := action_name == "attend"
+	var free := int(farm.terminal_pool.get_unbound_count()) if attending and farm.terminal_pool else 0
+	var eligible := false
+	for pos in positions:
+		if attending and free == 0:
+			break
+		if not ActionValidator.can_execute_action_name(action_name, farm, [pos], pos):
+			continue
+		var target := {"target_position": pos, "cursor_position": pos, "channel_kind": channel_kind}
+		if attending:
+			var binding := PlotRegisterResolver.resolve(farm, pos)
+			if binding.register_id < 0:
+				continue
+			if farm.terminal_pool.is_register_bound(binding.register_id, binding.biome_name):
+				# A held plot in fog can be re-seated without buying another probe.
+				eligible = eligible or not farm.is_plot_revealed(pos)
+				continue
+			target["target_biome"] = binding.biome_name
+			free -= 1
+		eligible = true
+		var cost := get_target_action_cost(farm, action_name, target)
+		for emoji in cost:
+			var units := int(round(float(cost[emoji])))
+			if units > 0:
+				total[emoji] = int(total.get(emoji, 0)) + units
+	quote.available = eligible and bool(preflight_cost(farm, total).get("ok", false))
+	return quote
+
+
 static func preflight_action(source, action_name: String, context: Dictionary = {}, allow_missing_economy: bool = false) -> Dictionary:
 	var economy = resolve_economy(source)
 	if not economy:
