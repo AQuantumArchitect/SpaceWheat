@@ -69,9 +69,9 @@ func _get_current_biome(farm_ref):
 		return null
 
 	var current_biome_name := ""
-	var observation = farm_ref.observation_frame if "observation_frame" in farm_ref else null
-	if observation and observation.has_method("get_neutral_biome"):
-		current_biome_name = observation.get_neutral_biome()
+	var active_manager = get_node_or_null("/root/ActiveBiomeManager")
+	if active_manager and active_manager.has_method("get_active_biome"):
+		current_biome_name = active_manager.get_active_biome()
 	elif farm_ref and farm_ref.has_method("get_current_biome"):
 		var biome = farm_ref.get_current_biome()
 		if biome and "biome_name" in biome:
@@ -695,8 +695,7 @@ func open_board_on_supply(emoji: String) -> void:
 			biome = b
 	if biome != "":
 		var abm = get_node_or_null("/root/ActiveBiomeManager")
-		if abm != null and abm.has_method("get_slot_for_biome") \
-				and int(abm.get_slot_for_biome(biome)) >= 0 and abm.has_method("set_active_biome"):
+		if abm != null and UIProgression._biome_charted(biome) and abm.has_method("set_active_biome"):
 			abm.set_active_biome(biome)
 	if not overlays.has("quests"):
 		return
@@ -717,21 +716,19 @@ func scoot_toward(biome: String = "") -> void:
 		target = str(UIProgression.objective_target().get("biome", "")).strip_edges()
 	if target != "":
 		var abm = get_node_or_null("/root/ActiveBiomeManager")
-		# Only stand in a country that's already on the rail. Woodlot is in
-		# BIOME_ORDER, so set_active_biome would dump a player into an empty
-		# field before Captain has discovered it — the loom-then-lumber-yard
-		# stall. Close the catalog anyway; the spotlight names the tool.
-		var on_rail := true
-		if abm != null and abm.has_method("get_slot_for_biome"):
-			on_rail = int(abm.get_slot_for_biome(target)) >= 0
+		# Only stand in a country that is already charted: set_active_biome
+		# would refuse an uncharted one anyway. Close the catalog regardless;
+		# the spotlight names the tool.
+		var on_rail := UIProgression._biome_charted(target)
 		if on_rail and abm != null and abm.has_method("set_active_biome"):
 			var previous: String = abm.get_active_biome()
+			var rail_key := UIProgression._rail_key_for(target)
 			abm.set_active_biome(target)
 			if target != previous and abm.get_active_biome() == target:
 				var shell = InstrumentLocator.resolve_player_shell(self)
 				var input = shell.instrument_input if shell != null else null
 				if input != null:
-					input.confirm_biome_switch(previous, target, abm.get_slot_key(abm.get_slot_for_biome(target)))
+					input.confirm_biome_switch(previous, target, rail_key)
 	close_all_overlays()
 
 

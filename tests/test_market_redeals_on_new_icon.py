@@ -14,7 +14,7 @@ from hat_keys import Hats  # noqa: E402
 @pytest.fixture
 def village_market(rig_boot):
     rig, _ = rig_boot(scenario_id="demos_normal", allow_resource_injection=True)
-    turn = 0
+    turn = 10_000
 
     def step(action, **kwargs):
         nonlocal turn
@@ -33,8 +33,10 @@ def village_market(rig_boot):
         return {row["resource"] for row in board["offers"] if not row["supply_trade"]}
 
     step("start_at_beat", id="first_breath", wait_frames=0)
-    village = next(row for row in step("biome_slots")["slots"] if row["biome"] == "Village")
-    press(village["key"])
+    from honest_opening import HonestDrive
+    walker = HonestDrive(rig, log=lambda *_a, **_k: None)
+    walker.n = 5000  # the fixture's own turn ids stay distinct from the walk's
+    walker.to_biome("Village")
     return step, press, market
 
 

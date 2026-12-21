@@ -74,11 +74,12 @@ def test_hint_never_accepts():
 
 
 def test_banner_and_spotlight_read_the_hat_and_mode_from_the_table():
-    # A verb is "worn" only on its hat AND in its mode; the spotlight's Cull and Chart
-    # keys come from the table, and a hat left in the wrong mode is sent to the mode key.
+    # A verb is "worn" only on its hat AND in its mode; the spotlight's Chart
+    # key comes from the table, and a hat left in the wrong mode is sent to the mode key.
+    # (The Cull cue went with the slot row: the cap refusal names Cull, nothing is walked.)
     carrier = _func(PROG, "_wearing_carrier")
     assert "get_frame_mode_name" in carrier and "verb_slot" in carrier
     target = _func(PROG, "objective_target")
-    assert '_mode_prompt("remove_biome")' in target and '_mode_prompt("chart")' in target
-    assert '_verb_key_of("remove_biome")' in target and '_verb_key_of("chart")' in target
+    assert '_mode_prompt("chart")' in target and '_verb_key_of("chart")' in target
+    assert '_mode_prompt("remove_biome")' not in target
     assert '"key": "Q", "hat": cap' not in target and '"key": "R", "hat": cap' not in target

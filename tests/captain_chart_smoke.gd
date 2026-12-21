@@ -50,9 +50,8 @@ func _set_scrolls(farm, n: int) -> void:
 func _run() -> void:
 	print("\n=== Captain chart smoke ===")
 	var gsm = root.get_node_or_null("/root/GameStateManager")
-	var observation_frame = root.get_node_or_null("/root/ObservationFrame")
 	var boot_manager = root.get_node_or_null("/root/BootManager")
-	if gsm == null or observation_frame == null or boot_manager == null:
+	if gsm == null or boot_manager == null:
 		_fail("autoloads available")
 		_finish("Captain chart smoke")
 		return
@@ -68,20 +67,11 @@ func _run() -> void:
 	_check(CampaignRuntime.door_for("woodlot_door") == "Woodlot", "the tree's rows say woodlot_door opens Woodlot")
 
 	var state = gsm.save_load.new_game()
+	# A new game: the tree charts the root and the Forest and the Village at boot.
 	state.unlocked_biomes.clear()
-	state.unlocked_biomes.append("StarterForest")
-	state.unlocked_biomes.append("Village")
 	state.active_biome_name = "Village"
 	gsm.current_state = state
 	gsm.current_scenario_id = "new_game_easy"
-	observation_frame.BIOME_ORDER.clear()
-	observation_frame.BIOME_ORDER.append("StarterForest")
-	observation_frame.BIOME_ORDER.append("Village")
-	if observation_frame.has_method("set_neutral_biome"):
-		observation_frame.set_neutral_biome("Village")
-	var abm = root.get_node_or_null("/root/ActiveBiomeManager")
-	if abm and abm.has_method("set_biome_order"):
-		abm.set_biome_order(["StarterForest", "Village"])
 
 	gsm.active_farm = gsm.session_lifecycle.create_farm()
 	var farm = gsm.active_farm
@@ -136,7 +126,7 @@ func _run() -> void:
 	var r2: Dictionary = farm.chart(woodlot)
 	_check(not bool(r2.get("success", true)) and bool(r2.get("blocked", false)), "short chart is blocked")
 	_check(_scrolls(farm) == 2, "short chart spent nothing")
-	_check(not tree.is_charted(woodlot) and not observation_frame.get_unlocked_biomes().has("Woodlot"), "Woodlot not opened on refusal")
+	_check(not tree.is_charted(woodlot) and not farm.world_tree.charted_names().has("Woodlot"), "Woodlot not opened on refusal")
 
 	# --- 3. woodlot_door open, 📜 ≥ 5: Chart opens Woodlot ------------------
 	_set_scrolls(farm, 8)
@@ -153,7 +143,7 @@ func _run() -> void:
 	_check(_scrolls(farm) == 3, "chart spent 5📜 (8→%d)" % _scrolls(farm))
 	_check(int(farm.economy.get_resource("🦅")) == eagles_before, "chart spent no 🦅")
 	_check(tree.is_charted(woodlot), "Woodlot is charted on the tree")
-	_check(observation_frame.get_unlocked_biomes().has("Woodlot"), "Woodlot is on the spindle")
+	_check(farm.world_tree.charted_names().has("Woodlot"), "Woodlot is charted in the tree")
 	_check(tree.current() == woodlot, "chart stood the player in Woodlot")
 	_check(farm.open_doors().is_empty(), "the opened door no longer points anywhere")
 

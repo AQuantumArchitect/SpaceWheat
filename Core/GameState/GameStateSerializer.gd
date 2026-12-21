@@ -143,17 +143,15 @@ func capture_state_from_farm(farm: Node, current_state: GameState, scenario_id: 
 	if "revealed_plots" in farm:
 		state.revealed_plots = farm.revealed_plots.keys()
 
-	# Biome progression state (unlocked/unexplored/active spindle position)
-	_capture_biome_progression_state(state, current_state)
-
-	# The world tree: every node, which are charted, where the player stands. The
-	# authored places still read their charted flag from the progression store
-	# captured just above, so both agree.
+	# The world tree: every node, which are charted, where the player stands.
+	# It is the one record of the world; the old lists of unlocked places, the
+	# undrawn pool and the active place are written empty (a version 11 save
+	# still carries them, and loads through them).
+	state.unlocked_biomes.assign([])
+	state.unexplored_biome_pool.assign([])
+	state.active_biome_name = ""
 	if "world_tree" in farm and farm.world_tree != null:
 		state.world_tree = farm.world_tree.to_dict()
-		var here: String = farm.world_tree.node_for_biome(state.active_biome_name)
-		if here != "":
-			state.world_tree["path"] = farm.world_tree.path_to(here)
 
 	# IconMap snapshot (tooling cache only; known_icons remain canonical truth)
 	var icon_snapshot = _capture_atom_map_snapshot(farm, known_emojis)
@@ -298,6 +296,9 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 	for emoji in economy.emoji_credits.keys():
 		economy._emit_resource_change(emoji)
 
+	if state.save_version < 12:
+		_drop_retired_action_costs(state)
+
 	# Seed current defaults so older saved graphs inherit newly added rows.
 	var def_result = BalanceService.load_farm_variable_graph_file(
 		farm, FarmVariableGraph.DEFAULT_GRAPH_PATH, "default_graph"
@@ -433,8 +434,7 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 		if farm.has_method("normalize_active_icon_slots"):
 			farm.normalize_active_icon_slots()
 
-	# Restore biome unlock/exploration progression before grid refresh so layout sync is correct.
-	_restore_biome_progression_state(state)
+
 	# The world tree and the inner worlds it holds come back before the grid
 	# refresh, so their plots have positions to restore into and their ρ has a
 	# biome to land in.
@@ -560,6 +560,10 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 	var has_register_infra = false
 	if state.biome_states:
 		await _restore_all_biome_states(farm, state.biome_states)
+		# A place an older save charted that the world has no row for pays out and closes.
+		if farm.has_method("close_unplaced_biomes"):
+			for closed_name in farm.close_unplaced_biomes():
+				RefusalVoice.note("%s is not part of the world tree any more; it was closed and paid out." % closed_name)
 		for bs in state.biome_states.values():
 			if bs.has("register_infrastructure"):
 				has_register_infra = true
@@ -708,62 +712,6 @@ func _migrate_incorporated_icons_from_biome_states(biome_states: Dictionary) -> 
 			out.append({"north": north, "south": south})
 			break
 	return out
-
-
-func _capture_biome_progression_state(state: GameState, current_state: GameState) -> void:
-	var observation_frame = _get_autoload("ObservationFrame")
-	if observation_frame and observation_frame.has_method("get_unlocked_biomes"):
-		state.unlocked_biomes = observation_frame.get_unlocked_biomes()
-	elif current_state:
-		state.unlocked_biomes = current_state.unlocked_biomes.duplicate()
-	else:
-		state.unlocked_biomes = []
-
-	# There is no draw any more, so there is no pool to save.
-	state.unexplored_biome_pool = []
-
-	var active_biome_manager = _get_autoload("ActiveBiomeManager")
-	if active_biome_manager and active_biome_manager.has_method("get_active_biome"):
-		state.active_biome_name = str(active_biome_manager.get_active_biome())
-	elif observation_frame and observation_frame.has_method("get_neutral_biome"):
-		state.active_biome_name = str(observation_frame.get_neutral_biome())
-	elif current_state:
-		state.active_biome_name = str(current_state.active_biome_name)
-	else:
-		state.active_biome_name = ""
-
-
-func _restore_biome_progression_state(state: GameState) -> void:
-	var unlocked_biomes = state.unlocked_biomes.duplicate()
-
-	var active_biome = str(state.active_biome_name)
-	if (active_biome == "" or not (active_biome in unlocked_biomes)) and not unlocked_biomes.is_empty():
-		active_biome = str(unlocked_biomes[0])
-
-	var gsm = _get_autoload("GameStateManager")
-	if gsm and gsm.current_state:
-		gsm.current_state.unlocked_biomes = unlocked_biomes.duplicate()
-		gsm.current_state.unexplored_biome_pool = state.unexplored_biome_pool.duplicate()
-		gsm.current_state.active_biome_name = active_biome
-
-	# ObservationFrame is the single authority for biome order (slop-patrol
-	# Tier 3); its biome_order_changed signal fans out to ActiveBiomeManager.
-	var observation_frame = _get_autoload("ObservationFrame")
-	if observation_frame:
-		if observation_frame.has_method("set_biome_order"):
-			observation_frame.set_biome_order(unlocked_biomes)
-		if observation_frame.has_method("set_neutral_biome") and active_biome != "":
-			observation_frame.set_neutral_biome(active_biome)
-
-	var active_biome_manager = _get_autoload("ActiveBiomeManager")
-	if active_biome_manager:
-		if active_biome_manager.has_method("set_biome_order"):
-			# Idempotent: the mirror applies locally and only writes back to
-			# the authority if it has diverged (covers partial headless boots
-			# and the window before ABM's deferred signal connect).
-			active_biome_manager.set_biome_order(unlocked_biomes)
-		# Standing where the save left you waits for the world tree
-		# (_restore_worlds): Farm.stand_in is the only mover.
 
 
 ## Canonical autoload accessor. Static so any class can call GameStateSerializer.get_autoload().
@@ -981,6 +929,31 @@ func _capture_single_biome_state(biome: Node, _biome_name: String) -> Dictionary
 	return state_dict
 
 
+## An older save carries cost rows for actions that no longer exist (the random
+## draw, Cull a biome, Trim): drop them so loading does not bring the rows back.
+const RETIRED_COST_PREFIXES := ["action_costs.discover_biome.", "action_costs.remove_biome.", "action_costs.remove_icon."]
+const RETIRED_COST_IDS := ["discover_biome", "remove_biome", "remove_icon"]
+
+
+func _drop_retired_action_costs(state: GameState) -> void:
+	if state.farm_variable_graph_jsonl is Array:
+		var kept: Array[String] = []
+		for line in state.farm_variable_graph_jsonl:
+			var op = JSON.parse_string(str(line))
+			var path := str(op.get("path", "")) if op is Dictionary else ""
+			var retired := false
+			for prefix in RETIRED_COST_PREFIXES:
+				if path.begins_with(prefix):
+					retired = true
+			if not retired:
+				kept.append(str(line))
+		state.farm_variable_graph_jsonl = kept
+	var costs = state.balance_workbench_config.get("action_costs", null) if state.balance_workbench_config is Dictionary else null
+	if costs is Dictionary:
+		for action_id in RETIRED_COST_IDS:
+			costs.erase(action_id)
+
+
 ## The world tree comes back whole from a version 12 save. A version 11 save
 ## carries no tree: the authored places come from the campaign and the generated
 ## insides are recovered from the saved biome states. Every charted generated
@@ -989,27 +962,22 @@ func _capture_single_biome_state(biome: Node, _biome_name: String) -> Dictionary
 func _restore_worlds(state: GameState, farm: Node) -> void:
 	if farm == null or farm.grid == null or not ("world_tree" in farm):
 		return
-	var tree: WorldTree
+	var tree: WorldTree = WorldTree.from_state(state)
 	if state.save_version == 11:
-		tree = WorldTree.from_campaign(CampaignRuntime.tree_rows())
 		_migrate_v11_atlas(tree, state)
-	else:
-		tree = WorldTree.from_dict(state.world_tree)
 	tree.bind_farm(farm)
 	farm.world_tree = tree
-	for id in tree.charted_generated_ids():
+	# Every charted place is built, parents first (an authored place booted
+	# already; a generated one is rebuilt from its seed).
+	for id in tree.charted_ids():
 		if farm.build_inside(str(id)) == null:
 			push_warning("Inner world %s could not be rebuilt" % str(tree.nodes[id].get("name", id)))
-		else:
+		elif not tree.is_authored(str(id)):
 			_log("info", "save", "🌀", "Rebuilt inner world %s from its seed" % str(tree.nodes[id].get("name", id)))
-	# Stand where the save left you (the loaded state names it).
-	var standing := str(state.active_biome_name)
-	var here: String = tree.node_for_biome(standing)
-	if here != "":
-		var stood: Dictionary = farm.stand_in(here)
-		if not bool(stood.get("success", false)):
-			push_warning("Could not stand in %s after the load: %s" % [standing, str(stood.get("message", ""))])
-
+	# Stand where the save left you.
+	var stood: Dictionary = farm.stand_in(tree.current())
+	if not bool(stood.get("success", false)):
+		push_warning("Could not stand in %s after the load: %s" % [tree.current(), str(stood.get("message", ""))])
 
 ## A generated world's seed as a save recorded it: the seed itself, else the
 ## opening icon on register 0 (saves from before the seed was written).
@@ -1068,6 +1036,10 @@ func _migrate_v11_atlas(tree: WorldTree, state: GameState) -> void:
 		state.biome_states.erase(bname)
 		push_warning("Could not recover where inner world %s hangs from; it was not loaded." % bname)
 		RefusalVoice.note("An inner world from this save could not be placed in the world tree and was left out (%s)." % bname)
+	# A recovered world the save stood in is where the player stands.
+	var standing: String = tree.node_for_biome(str(state.active_biome_name))
+	if standing != "" and tree.is_charted(standing):
+		tree.path = tree.path_to(standing)
 
 
 ## Where a saved plot sits now: its column, on the row its biome has today.

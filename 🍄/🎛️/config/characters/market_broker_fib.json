@@ -16,7 +16,7 @@
     { "north": "📜", "south": "👥" },
     { "north": "🌹", "south": "🪷" }
   ],
-  "unlocked_biomes": [
+  "charted": [
     "StarterForest",
     "Village",
     "MarketDistrict"

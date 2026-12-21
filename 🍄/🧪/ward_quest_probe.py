@@ -38,7 +38,7 @@ def main():
             return t("press_key", key=k, settle_frames=settle)
 
         def grid():
-            return [s["biome"] for s in t("biome_slots").get("slots", []) if s.get("biome")]
+            return list(t("biome_slots").get("charted", []))
 
         def offers_for_active():
             r = t("offer_quests")
@@ -60,8 +60,8 @@ def main():
         def cull(name):
             # Captain hat 7, Q arms (destructive), F confirms — the first F
             # flattens the hint toast, a later F confirms (act3_5 workaround).
-            bk = next((str(s2["key"]).lower() for s2 in t("biome_slots").get("slots", [])
-                       if s2["biome"] == name), "")
+            bk = next((str(s2["key"]).lower() for s2 in t("biome_slots").get("parent_ring", [])
+                       if s2["name"] == name and s2["charted"]), "")
             if not bk:
                 return False
             press(bk, settle=8)
@@ -101,8 +101,8 @@ def main():
             return 1
 
         # Switch to it and read its pool.
-        key = next(str(s["key"]).lower() for s in t("biome_slots").get("slots", [])
-                   if s["biome"] == wet_on_grid)
+        key = next(str(s["key"]).lower() for s in t("biome_slots").get("parent_ring", [])
+                   if s["name"] == wet_on_grid and s["charted"])
         press(key, settle=12)
         pool = offers_for_active()
         wards = [q for q in pool if int(q.get("type", 0)) == 8]

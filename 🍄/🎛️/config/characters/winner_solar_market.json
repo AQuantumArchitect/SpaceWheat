@@ -17,7 +17,7 @@
     {"north": "💳", "south": "💰"},
     {"north": "🤲", "south": "🍼"}
   ],
-  "unlocked_biomes": ["StarterForest", "Village", "MarketDistrict"],
+  "charted": ["StarterForest", "Village", "MarketDistrict"],
   "active_biome": "MarketDistrict",
   "policies": {
     "quantum_register": {

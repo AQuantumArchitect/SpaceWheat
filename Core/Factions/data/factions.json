@@ -6242,10 +6242,10 @@
       "operator",
       "druid"
     ],
-    "governing_biome_slots": {
-      "T": "StarterForest",
-      "Y": "Village"
-    },
+    "governs": [
+      "StarterForest",
+      "Village"
+    ],
     "icons": [
       {
         "name": "Subsistence",

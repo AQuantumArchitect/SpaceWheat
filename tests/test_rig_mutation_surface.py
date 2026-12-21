@@ -118,7 +118,8 @@ def test_rig_listener_uses_policy_snapshot_bundle_for_policy_state() -> None:
 def test_seed_state_mutation_can_set_policy_graph_path() -> None:
     listener = RIG_LISTENER.read_text(encoding="utf-8")
     instrument = QUANTUM_INSTRUMENT.read_text(encoding="utf-8")
-    assert 'var policy_graph_path = str(cmd.get("policy_graph_path", ""))' in listener
-    assert 'gsm.current_state.policy_graph_path = policy_graph_path' in listener
+    # The rig forwards the seed verb to the instrument: no second copy of the writer.
+    assert '_instrument.configure_seed_state(cmd)' in listener
+    assert 'var policy_graph_path = str(cmd.get("policy_graph_path", ""))' not in listener
     assert 'var policy_graph_path = str(cmd.get("policy_graph_path", ""))' in instrument
     assert 'gsm.current_state.policy_graph_path = policy_graph_path' in instrument

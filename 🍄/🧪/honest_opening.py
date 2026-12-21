@@ -81,6 +81,7 @@ class HonestDrive:
         self._in_loop = False
         self._hat_key_set = None
         self.nav_keys = {}                             # key -> presses of kind "nav"
+        self._ring_keys = set()                        # T Y U I O P keys the walks pressed
         # What the patient wait keeps (patient_pick starts it afresh for each purchase); here so
         # let_clock_run can be called on its own.
         self._sim_elapsed, self._sim_last = 0.0, None
@@ -185,11 +186,19 @@ class HonestDrive:
     def lines(self):
         return [str(x.get("text", "")).strip() for x in (self.t("overlay_text").get("lines", []) or [])]
 
-    def biome_key(self, name):
-        for s in self.t("biome_slots").get("slots", []):
-            if s.get("biome") == name:
-                return str(s.get("key")).lower()
-        return ""
+    def seated(self, name):
+        """Whether `name` is a charted place the player can stand in now."""
+        return name in self.t("biome_slots").get("seated", [])
+
+    def to_biome(self, name, settle=10):
+        """Stand in `name` by the presses a player makes (tree_walk.walk_to reads the
+        report, presses through the hat table and the ring keys, re-reads after each).
+        The presses are printed in the log."""
+        presses = tree_walk.walk_to(self, name)
+        self._ring_keys.update(str(v).lower() for k, v in presses if k == "ring")
+        if presses:
+            self.log("  walk to %s: %s" % (name, " ".join("%s:%s" % (k, v) for k, v in presses)))
+        return presses
 
     def reached(self, stage):
         self.log("  ✓ %s" % stage)
@@ -309,8 +318,8 @@ class HonestDrive:
         return True
 
     # ---- verbs -------------------------------------------------------------
-    def strike_gather(self, biome_key, plot):
-        self.go_biome(biome_key)
+    def strike_gather(self, biome, plot):
+        self.to_biome(biome)
         self.select_plot(plot)
         self.attend()
         self.strike()
@@ -334,9 +343,8 @@ class HonestDrive:
                     return False
                 self.report["notes"].append("basket rescue: Hearth Keepers 👥→🧺 trade kept")
             for b in biome_names:
-                k = self.biome_key(b)
-                if k:
-                    self.strike_gather(k, SEL_KEYS[rnd % 6])
+                if self.seated(b):
+                    self.strike_gather(b, SEL_KEYS[rnd % 6])
         return float(self.wallet().get(resource, 0)) >= quantity
 
     # ---- act 0 ------------------------------------------------------------
@@ -387,8 +395,8 @@ class HonestDrive:
                 self.attend()
         return [p["key"] for p in self.field_plots(biome) if not p.get("attended")]
 
-    def wayfinding(self, forest_key):
-        self.go_biome(forest_key, settle=10)
+    def wayfinding(self):
+        self.to_biome("StarterForest")
         plots = self.field_plots("StarterForest")
         if len(plots) < 2:
             return "StarterForest has fewer than two selectable plots"
@@ -411,7 +419,7 @@ class HonestDrive:
 
     def act0(self):
         self.act = "act0"
-        dk, fk = self.biome_key("TheDemos"), self.biome_key("StarterForest")
+        dk, fk = "TheDemos", "StarterForest"
 
         def core_loop(rnd):
             self.strike_gather(dk, SEL_KEYS[rnd % len(SEL_KEYS)])
@@ -426,16 +434,16 @@ class HonestDrive:
 
         def wayfinding(rnd):
             if rnd == 0:
-                return self.wayfinding(fk)
+                return self.wayfinding()
 
         def superposition(rnd):
-            self.go_biome(fk, settle=8)
+            self.to_biome(fk)
             self.select_plot(SEL_KEYS[rnd % len(SEL_KEYS)])
             self.attend()
             self.hats.verb("druid", "hadamard", settle=8)
 
         def entanglement(_rnd):
-            self.go_biome(fk, settle=8)
+            self.to_biome(fk)
             self.hats.wear("operator", settle=4)
             self.clear_marks()
             self.select_plot("g", settle=6, mark=True)
@@ -446,8 +454,8 @@ class HonestDrive:
 
         def reap_season(rnd):
             if rnd == 0:
-                for biome, key in (("StarterForest", fk), ("TheDemos", dk)):
-                    self.go_biome(key, settle=8)
+                for biome in (fk, dk):
+                    self.to_biome(biome)
                     dark = self.attend_field(biome)
                     if dark:
                         return f"{biome} plots still dark before the reap: {dark}"
@@ -533,7 +541,7 @@ class HonestDrive:
         return q
 
     def open_deals(self, biome):
-        self.go_biome(self.biome_key(biome), settle=10)
+        self.to_biome(biome)
         self.menu.open_market(8)
         self.menu.pick_tab("y", settle=8)  # the Deals tab
 
@@ -826,7 +834,7 @@ class HonestDrive:
         With `axis`, the ritual works only the plot wearing that word (the
         beat names it: "[F] tracks the 🦅/🐇 plot"); any other berry would
         satisfy the count and miss the word."""
-        self.go_biome(self.biome_key(biome), settle=10)
+        self.to_biome(biome)
         self.wear("icon")
         for _ in range(5):
             self.menu.clock_faster()  # clock to max
@@ -898,8 +906,7 @@ class HonestDrive:
             why = self.millwright_delivery("Hearth Keepers", pays="🌱")
             if why:
                 return "could not buy 🌱×5 for the plant: " + why
-        vk = self.biome_key("Village")
-        self.go_biome(vk, settle=10)
+        self.to_biome("Village")
         self.wear("icon")
         empty = [p["key"] for p in self.t("plot_glance").get("plots", [])
                  if p.get("biome") == "Village" and p.get("empty")]
@@ -1043,8 +1050,8 @@ class HonestDrive:
         finally:
             self.report["presses"] = self.press_report()
             try:
-                self.report["slot_keys"] = sorted(str(sl["key"]).lower()
-                                                  for sl in self.t("biome_slots").get("slots", []))
+                self.report["slot_keys"] = sorted(self._ring_keys | {
+                    str(sl["key"]).lower() for sl in self.t("biome_slots").get("parent_ring", []) if sl.get("charted")})
             except Exception:
                 self.report["slot_keys"] = []
             self.report["hat_keys"] = sorted(str(k).lower() for k in self._hat_keys()) if self._hat_key_set is not None else []

@@ -72,8 +72,8 @@ def main():
         t("add_resource", emoji="🏜", amount=100)
 
         # biome key ring: [{slot, key, biome}]
-        slots = t("biome_slots").get("slots", [])
-        biome_keys = {s["biome"]: str(s["key"]).lower() for s in slots if s.get("biome") and s.get("key")}
+        ring = t("biome_slots").get("parent_ring", [])
+        biome_keys = {s["name"]: str(s["key"]).lower() for s in ring if s.get("charted") and s.get("key")}
         for biome, bkey in sorted(biome_keys.items()):
             press(k=bkey, settle=8)
             z0 = bloch_z(biome)

@@ -52,7 +52,7 @@ static func milk_short(farm) -> bool:
 
 
 ## The player faction's home biomes: the biomes it governs
-## (factions.json governing_biome_slots; for The Demos, StarterForest and
+## (factions.json governs; for The Demos, StarterForest and
 ## Village). Pinned faction first, The Demos when no pin is readable.
 static func home_biomes(farm) -> Array:
 	var fname := "The Demos"
@@ -64,8 +64,8 @@ static func home_biomes(farm) -> Array:
 	if faction == null:
 		return []
 	var out: Array = []
-	for slot in faction.governing_biome_slots:
-		var b := str(faction.governing_biome_slots[slot])
+	for governed in faction.governs:
+		var b := str(governed)
 		if b != "" and not out.has(b):
 			out.append(b)
 	return out

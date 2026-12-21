@@ -134,6 +134,15 @@ def test_the_layout_maths_headless():
 
 # ------------------------------------------------------------------- the drive
 
+def _stand_in_the_forest(rig):
+    """A new game stands in the root; the test reads a booted Forest, so walk there by key."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "\U0001F344" / "\U0001F9EA"))
+    from honest_opening import HonestDrive
+    HonestDrive(rig, log=lambda *_a, **_k: None).to_biome("StarterForest")
+
+
 def drive(rig_boot, tmp_path, attend, listeners=None):
     rig, proc = rig_boot(
         scenario_id="new_game_easy",
@@ -143,7 +152,8 @@ def drive(rig_boot, tmp_path, attend, listeners=None):
     )
     if listeners is not None:
         listeners.append((type(rig), proc))
-    turns = count(1)
+    _stand_in_the_forest(rig)
+    turns = count(10_000)
 
     def turn(action, **kwargs):
         kwargs.setdefault("timeout_s", 60)

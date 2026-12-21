@@ -70,18 +70,6 @@ func _run() -> void:
 	gsm.current_state = state
 	gsm.current_scenario_id = "new_game_easy"
 
-	var observation_frame = root.get_node_or_null("/root/ObservationFrame")
-	if observation_frame:
-		observation_frame.BIOME_ORDER.clear()
-		observation_frame.BIOME_ORDER.append("StarterForest")
-		if observation_frame.has_method("set_neutral_biome"):
-			observation_frame.set_neutral_biome("StarterForest")
-	var abm = root.get_node_or_null("/root/ActiveBiomeManager")
-	if abm and abm.has_method("set_biome_order"):
-		abm.set_biome_order(["StarterForest"])
-		if abm.has_method("set_active_biome"):
-			abm.set_active_biome("StarterForest")
-
 	gsm.active_farm = gsm.session_lifecycle.create_farm()
 	var farm = gsm.active_farm
 	await gsm.session_lifecycle.await_farm_ready(farm)

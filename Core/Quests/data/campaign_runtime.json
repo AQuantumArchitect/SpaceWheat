@@ -352,7 +352,8 @@
   "world_tree": {
     "generated": {
       "depth_cap": 3,
-      "incorporate_gate": true
+      "incorporate_gate": true,
+      "max_charted": 6
     },
     "nodes": [
       {

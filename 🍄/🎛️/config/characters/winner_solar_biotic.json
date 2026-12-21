@@ -17,7 +17,7 @@
     {"north": "🍄", "south": "🌌"},
     {"north": "🤲", "south": "🍼"}
   ],
-  "unlocked_biomes": ["StarterForest", "Village", "FungalNetworks"],
+  "charted": ["StarterForest", "Village", "FungalNetworks"],
   "active_biome": "FungalNetworks",
   "policies": {
     "quantum_register": {

@@ -194,7 +194,7 @@ def test_f_on_operator_does_not_secretly_reap():
     assert "ChipResolvers.resolve_f" not in dispatch
     scoot = src(ROOT / "UI" / "Managers" / "OverlayManager.gd")
     toward = scoot.split("func scoot_toward")[1].split("func toggle_overlay")[0]
-    assert "get_slot_for_biome" in toward
+    assert "_rail_key_for" in toward  # the ring key of a sibling, read from the tree
 
 
 def _arc_titles(fired, completed, offers, live_tutorial=None, chapter_act=None):

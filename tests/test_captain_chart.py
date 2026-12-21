@@ -71,8 +71,14 @@ def test_chart_gates_on_the_tree_not_on_a_draw():
         assert retired not in farm, retired
     can = farm.split("func can_chart(node_id: String) -> Dictionary:")[1].split("\nfunc ")[0]
     assert "world_tree.can_chart(node_id, self)" in can
-    # Slots-full guidance wins over the price (cull first).
-    assert can.index("Biome slots full") < can.index("preflight_action")
+    # The tree's gate (the door, the parent, the cap on charted insides) speaks before the
+    # price does: a refusal that is data wins over a shortfall.
+    assert can.index("world_tree.can_chart(node_id, self)") < can.index("preflight_action")
+    assert "Biome slots full" not in can
+    tree = src(ROOT / "Core" / "Instrumentation" / "WorldTree.gd")
+    tree_can = tree.split("func can_chart(")[1].split("\nfunc ")[0]
+    assert "too_many_charted" in tree_can and "charted_generated_count()" in tree_can
+    assert "Cull one to chart another" in tree
     assert 'ActionCostRuntime.preflight_action(self, "chart"' in can
     assert '"short": true' in can
     door = farm.split("func door_is_open(node_id: String) -> bool:")[1].split("\nfunc ")[0]
@@ -110,7 +116,7 @@ def test_chart_refusal_names_held_vs_needed_and_the_village_walk():
     qii = src(QII)
     arm = qii.split('"chart":')[1].split('"remove_biome":')[0]
     assert "chart_short" in arm
-    assert arm.index("chart_short") < arm.index("slots_full_refusal")
+    assert "slots_full_refusal" not in arm, "the slot cap is retired; the tree's cap refusal reaches the toast as data"
     assert "chart_short_refusal" in arm
     assert "21🦅" not in arm
     assert "nothing opens inside this icon" in arm
@@ -125,8 +131,8 @@ def test_banner_points_at_captain_then_r_chart():
     assert '"▸ [7] Captain, then [R] Chart %s"' in walk
     assert '"▸ [R] Chart %s"' in walk
     target = prog.split("static func objective_target()")[1].split("static func ")[0]
-    paid = target.split("if _slots_full():")[1]
-    assert "_chart_target_biome()" in paid
+    assert "_slots_full" not in prog
+    assert "_chart_target_biome()" in target
     flags = json.loads(src(FLAGS))
     lantern = next(f for f in flags if f.get("id") == "lantern_door")
     hint = str(lantern.get("arc_quest", {}).get("hint", ""))

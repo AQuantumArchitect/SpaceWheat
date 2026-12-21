@@ -4,13 +4,12 @@ extends RefCounted
 ## Materializes the simulation world from a hydrated GameState.
 ##
 ## Owns:
-## - Initial biome loading loop (boot_initial_biomes)
+## - Initial biome loading loop (boot_initial_biomes): the charted places of the world tree
 ## - Single-biome load path used at boot AND runtime (load_biome — called by Farm.build_inside)
 ## - Operator rebuild decisions and execution
 ## - Lookahead buffer priming
 ## - Quantum instrument creation
 ## - Simulation start
-## - BIOME_ORDER sync to ActiveBiomeManager / ObservationFrame
 ##
 ## Pure builder; no view-side concerns. BootManager owns orchestration; WorldBuilder owns materialization.
 
@@ -52,7 +51,7 @@ func should_rebuild_biome_operators(farm: Node) -> bool:
 	return false
 
 
-func boot_initial_biomes(farm: Node, state, session_loader) -> Dictionary:
+func boot_initial_biomes(farm: Node, state, _session_loader = null) -> Dictionary:
 	if not farm:
 		return {"success": false, "error": "farm_null", "message": "Farm not provided"}
 	if not state:
@@ -60,29 +59,35 @@ func boot_initial_biomes(farm: Node, state, session_loader) -> Dictionary:
 	if not farm.get("grid") or not farm.get("grid_config"):
 		return {"success": false, "error": "farm_uninitialized", "message": "Farm core systems not initialized"}
 
-	var resolve_result: Dictionary = session_loader.resolve_initial_biome_names(state)
-	if not bool(resolve_result.get("success", false)):
-		return resolve_result
-	var biome_names: Array[String] = resolve_result.get("biomes", [])
+	# The world tree says which places exist and which are charted: a saved tree
+	# whole, or the campaign's rows with the places an older save named.
+	var tree: WorldTree = WorldTree.from_state(state)
+	tree.bind_farm(farm)
+	farm.world_tree = tree
+	if tree.root == "":
+		return {"success": false, "error": "no_biomes", "message": "The world tree has no root"}
 
-	var active_biome := str(state.active_biome_name) if "active_biome_name" in state else ""
-	if active_biome == "":
-		return {"success": false, "error": "active_biome_empty", "message": "GameState.active_biome_name is empty"}
-	if active_biome not in biome_names:
-		return {
-			"success": false,
-			"error": "active_biome_not_loaded",
-			"message": "Active biome '%s' is not in unlocked_biomes" % active_biome
-		}
-
+	# The authored charted places boot parents first; the generated insides a
+	# saved tree holds are rebuilt from their seeds when the state is applied.
 	var loaded: Array[String] = []
 	var failures: Array[String] = []
-	for biome_name in biome_names:
+	for id in tree.charted_ids():
+		if not tree.is_authored(id):
+			continue
+		var biome_name := str(tree.nodes[id].get("name", ""))
 		var result = load_biome(biome_name, farm)
 		if result.get("success", false):
 			loaded.append(biome_name)
 		else:
 			failures.append("%s: %s" % [biome_name, result.get("message", "unknown error")])
+	# A place an older save charted that the world has no row for is built so its
+	# saved state has somewhere to land, then closed with its payout.
+	for biome_name in tree.unplaced:
+		if _biome_registry.get_by_name(biome_name) == null:
+			continue
+		var unplaced_result = load_biome(biome_name, farm)
+		if unplaced_result.get("success", false):
+			farm.note_unplaced_biome(biome_name)
 
 	if not failures.is_empty():
 		return {
@@ -91,42 +96,14 @@ func boot_initial_biomes(farm: Node, state, session_loader) -> Dictionary:
 			"message": "Initial biome load failed (%s)" % "; ".join(failures)
 		}
 
-	sync_biome_progression_autoloads(state, farm)
+	var stood: Dictionary = farm.stand_in(tree.current())
+	if not bool(stood.get("success", false)):
+		push_warning("WorldBuilder: could not stand in %s at boot: %s" % [tree.current(), str(stood.get("message", ""))])
 	_verbose.info("boot", "✓", "Initial biomes loaded: %s" % ", ".join(loaded))
 	return {
 		"success": true,
 		"loaded": loaded,
 	}
-
-
-func sync_biome_progression_autoloads(state, farm: Node = null) -> void:
-	var loaded: Array[String] = state.unlocked_biomes.duplicate()
-	var active_biome := str(state.active_biome_name)
-
-	# RefCounted has no Node scope; resolve via main loop where available.
-	# ObservationFrame is the single authority for biome order (slop-patrol
-	# Tier 3); its biome_order_changed signal fans out to ActiveBiomeManager.
-	var observation_frame = (Engine.get_main_loop().root.get_node_or_null("/root/ObservationFrame") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
-	if observation_frame:
-		if observation_frame.has_method("set_biome_order"):
-			observation_frame.set_biome_order(loaded)
-		if observation_frame.has_method("set_neutral_biome"):
-			observation_frame.set_neutral_biome(active_biome)
-
-	var active_biome_manager = (Engine.get_main_loop().root.get_node_or_null("/root/ActiveBiomeManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
-	if active_biome_manager:
-		if active_biome_manager.has_method("set_biome_order"):
-			# Idempotent: the mirror applies locally and only writes back to
-			# the authority if it has diverged (covers partial headless boots
-			# and the window before ABM's deferred signal connect).
-			active_biome_manager.set_biome_order(loaded)
-		# Where you stand is the farm's to move (it refuses a place that is not charted).
-		if farm != null and farm.get("world_tree") != null:
-			var stood: Dictionary = farm.stand_in(farm.world_tree.node_for_biome(active_biome))
-			if not bool(stood.get("success", false)):
-				push_warning("WorldBuilder: could not stand in %s at boot: %s" % [active_biome, str(stood.get("message", ""))])
-		elif active_biome_manager.has_method("set_active_biome"):
-			active_biome_manager.set_active_biome(active_biome)
 
 
 func stage_core_systems(farm: Node) -> void:

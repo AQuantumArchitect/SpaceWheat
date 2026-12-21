@@ -83,7 +83,7 @@ def test_win_beat_is_compiled_with_the_home_predicate():
 
 def test_home_milk_is_read_from_the_registers_and_covers_the_reap():
     src = SR.read_text(encoding="utf-8")
-    assert "governing_biome_slots" in _fn(src, "home_biomes")
+    assert "faction.governs" in _fn(src, "home_biomes")
     assert "register_map" in _fn(src, "home_biome_with")
     assert "milk_at_home(farm)" in _fn(src, "milk_short")
     assert 'add_resource(MILK, short, "home_milk", home)' in _fn(src, "draw_home_milk")

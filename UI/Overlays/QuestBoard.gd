@@ -2824,14 +2824,12 @@ func _ensure_biome() -> void:
 	var abm = (Engine.get_main_loop().root.get_node_or_null("/root/ActiveBiomeManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
 	if abm and abm.has_method("get_active_biome"):
 		bname = str(abm.get_active_biome())
-	# Fallbacks: instrument's selected biome, then the farm's neutral/current biome.
+	# Fallback: the instrument's selected biome.
 	if bname == "":
 		var inst = InstrumentLocator.resolve_quantum_instrument(self)
 		if inst and "current_biome" in inst:
 			bname = str(inst.current_biome)
-	var obs = farm.observation_frame if "observation_frame" in farm else null
-	if bname == "" and obs and obs.has_method("get_neutral_biome"):
-		bname = str(obs.get_neutral_biome())
+
 	if bname != "" and farm.grid and farm.grid.has_biome(bname):
 		current_biome = farm.grid.get_biome(bname)
 

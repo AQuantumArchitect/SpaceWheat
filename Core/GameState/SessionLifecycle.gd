@@ -273,9 +273,7 @@ func reset_runtime_singletons() -> void:
 	if abm and abm.has_method("reset"):
 		abm.reset()
 
-	var obs = get_node_or_null("/root/ObservationFrame")
-	if obs and obs.has_method("reset"):
-		obs.reset()
+
 
 	var music = get_node_or_null("/root/MusicManager")
 	if music and music.has_method("reset"):

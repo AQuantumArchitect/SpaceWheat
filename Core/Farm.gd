@@ -44,10 +44,6 @@ var revealed_plots: Dictionary = {}    # Vector2i -> true; plots the player has 
 var player_alignment = AlignmentGraphCls.from_uniform_superposition()
 var market_lattice: MarketLattice = null    # Canonical tensor-pair market (commodity-to-commodity, biome ⊗ biome)
 var grid_config: GridConfig = null  # Single source of truth for grid layout
-# Resolved home biome for identity_biome_name(). Unrelated to _identity_band below,
-# which is a story-tone reading, not a place.
-var _identity_biome_cache: String = ""
-var _identity_biome_resolved: bool = false
 var _bootstrap_pool: TerminalPoolClass = null  # Created at boot, transferred to instrument via set_instrument()
 var instrument = null  # QuantumInstrument (set via set_instrument() after boot)
 var world_tree: WorldTree = null  # The world as one tree of graphs: authored rows plus the generated insides; saved whole
@@ -176,6 +172,7 @@ const RAINBOW_DRAIN_MODE_DEFAULT = false
 
 # Dynamic row mappings (built from explored biome order)
 var biome_row_map: Dictionary = {}  # biome_name -> row index
+var _unplaced_biomes: Array[String] = []  # places an older save charted that the world has no row for
 var row_biome_map: Dictionary = {}  # row index -> biome_name
 var lindblad_rainbow_accumulators: Dictionary = {}  # emoji -> fractional credits remainder
 
@@ -1571,25 +1568,21 @@ func _create_grid_config() -> GridConfig:
 	return config
 
 
-func _get_explored_biomes() -> Array[String]:
-	# Get explored biomes (preferred terminology).
-	var observation_frame = get_node_or_null("/root/ObservationFrame")
-	if observation_frame and observation_frame.has_method("get_explored_biomes"):
-		return observation_frame.get_explored_biomes()
-	if observation_frame and observation_frame.has_method("get_unlocked_biomes"):
-		return observation_frame.get_unlocked_biomes()
-	var gsm = _get_gsm()
-	if gsm and gsm.current_state and "unlocked_biomes" in gsm.current_state:
-		return gsm.current_state.unlocked_biomes
-	return []
-
-
+## The rows of the grid: the rows already laid keep their place (a plot sits on
+## its row), then the charted places not yet laid follow in tree order, then any
+## other biome the grid holds. Rows are the tree's charted places and nothing else
+## decides which places exist.
 func _get_loaded_biomes_in_order() -> Array[String]:
-	# Return loaded biomes, preserving observation order when available.
-	var explored = _get_explored_biomes()
+	var charted: Array[String] = world_tree.charted_names() if world_tree != null else []
 	var loaded: Array[String] = []
-	for biome_name in explored:
-		if _is_biome_loaded(biome_name):
+	var laid: Array = row_biome_map.keys()
+	laid.sort()
+	for row in laid:
+		var laid_name := str(row_biome_map[row])
+		if laid_name in charted and _is_biome_loaded(laid_name) and laid_name not in loaded:
+			loaded.append(laid_name)
+	for biome_name in charted:
+		if _is_biome_loaded(biome_name) and biome_name not in loaded:
 			loaded.append(biome_name)
 	if grid:
 		for biome_name in grid.get_biome_names():
@@ -1788,12 +1781,7 @@ func can_chart(node_id: String) -> Dictionary:
 	if world_tree.is_charted(node_id):
 		return {"ok": true, "node_id": node_id, "name": biome_name, "price": {}, "entered": true}
 	var price: Dictionary = world_tree.price(node_id)
-	# The slots still hold the authored places until the tree is the one store.
-	var router = _get_active_biome_router()
-	if world_tree.is_authored(node_id) and router != null and router.has_method("has_open_biome_slot") \
-			and not router.has_open_biome_slot():
-		return {"ok": false, "error": "slots_full", "message": "Biome slots full",
-			"node_id": node_id, "name": biome_name, "price": price}
+
 	var cost_gate: Dictionary = ActionCostRuntime.preflight_action(self, "chart", {"price": price})
 	if not bool(cost_gate.get("ok", false)):
 		return {"ok": false, "error": "insufficient_funds", "short": true,
@@ -1842,6 +1830,15 @@ func door_is_open(node_id: String) -> bool:
 						and str(pred.get("biome", "")).strip_edges() == want:
 					return true
 	return false
+
+
+## The T ring: the places that sit beside the one you stand in, one entry per
+## ring key (empty at the root, which has no parent).
+func parent_ring() -> Array:
+	if world_tree == null:
+		return []
+	var up := world_tree.parent(world_tree.current())
+	return world_tree.ring(up) if up != "" else []
 
 
 ## The node behind a register of a graph: what Chart opens when the cursor
@@ -1903,75 +1900,11 @@ func open_door_name() -> String:
 
 func can_remove_biome() -> Dictionary:
 	# Check if the current active biome can be liquidated and removed.
-	var observation_frame = get_node_or_null("/root/ObservationFrame")
-	if not observation_frame:
-		return {"ok": false, "message": "ObservationFrame not available"}
-
 	var biome_router = _get_active_biome_router()
 	if not biome_router:
 		return {"ok": false, "message": "ActiveBiomeManager not available"}
 
-	return _cull_gate_for(str(biome_router.get_active_biome()), observation_frame)
-
-
-func named_cull_target() -> Dictionary:
-	# When TYUIOP is full, name one biome the player may cull. Does not cull.
-	# Does not switch active. Same rules as can_remove_biome (identity / seed /
-	# Demos). Prefer the standing biome when it is legal.
-	var observation_frame = get_node_or_null("/root/ObservationFrame")
-	if not observation_frame:
-		return {"ok": false, "message": "ObservationFrame not available"}
-	var biome_router = _get_active_biome_router()
-	if not biome_router:
-		return {"ok": false, "message": "ActiveBiomeManager not available"}
-	var names: Array[String] = []
-	var active := str(biome_router.get_active_biome())
-	if active != "":
-		names.append(active)
-	for b in observation_frame.get_unlocked_biomes():
-		var n := str(b)
-		if n != "" and not names.has(n):
-			names.append(n)
-	# Prefer a dry leftover over wet country. Spark / Merchant still
-	# need a leaking floor; standing GildedRot was culled to chart
-	# ZenoLatch and Rain on the Fields lost its country.
-	var wet_fallback: Dictionary = {}
-	for biome_name in names:
-		var gate := _cull_gate_for(biome_name, observation_frame)
-		if not bool(gate.get("ok", false)):
-			continue
-		if _biome_is_wet(str(biome_name)):
-			if wet_fallback.is_empty():
-				wet_fallback = gate
-			continue
-		return gate
-	if not wet_fallback.is_empty():
-		return wet_fallback
-	return {"ok": false, "message": "no cullable biome in a slot"}
-
-
-## Every slotted biome the cull rule allows, dry ones first (the order
-## named_cull_target prefers). The banner offers these as a choice instead of
-## naming one (owner call 2026-11-11: a banner-follower culled Freshwater
-## Spring without choosing it).
-func cullable_biomes() -> Array[String]:
-	var out: Array[String] = []
-	var wet: Array[String] = []
-	var observation_frame = get_node_or_null("/root/ObservationFrame")
-	if not observation_frame:
-		return out
-	for b in observation_frame.get_unlocked_biomes():
-		var n := str(b)
-		if n == "" or out.has(n) or wet.has(n):
-			continue
-		if not bool(_cull_gate_for(n, observation_frame).get("ok", false)):
-			continue
-		if _biome_is_wet(n):
-			wet.append(n)
-		else:
-			out.append(n)
-	out.append_array(wet)
-	return out
+	return _cull_gate_for(str(biome_router.get_active_biome()))
 
 
 func _biome_is_wet(biome_name: String) -> bool:
@@ -1983,43 +1916,36 @@ func _biome_is_wet(biome_name: String) -> bool:
 	return false
 
 
-func _cull_gate_for(biome_name: String, observation_frame = null) -> Dictionary:
-	# One cull rule. can_remove_biome asks it for the standing biome;
-	# named_cull_target walks the spindle so a full-slot refusal can name
-	# a target instead of a dead [R].
-	if observation_frame == null:
-		observation_frame = get_node_or_null("/root/ObservationFrame")
-	if not observation_frame:
-		return {"ok": false, "message": "ObservationFrame not available"}
+func _cull_gate_for(biome_name: String) -> Dictionary:
+	# One cull rule. can_remove_biome asks it for the standing biome.
+	if world_tree == null:
+		return {"ok": false, "message": "The world tree is not built"}
 
 	biome_name = str(biome_name)
 	if biome_name == "":
 		return {"ok": false, "message": "No active biome"}
-	if observation_frame.get_unlocked_biomes().size() <= 1:
+	if world_tree.charted_names().size() <= 1:
 		return {"ok": false, "message": "Need at least two biomes before removing one"}
 
 	var biome = _get_loaded_biome_ref(biome_name)
 	if not biome:
 		return {"ok": false, "message": "Biome is not loaded"}
 
-	# HARD RULE (owner ruling 2026-08-10): the biome the run began in is your
+	# HARD RULE (owner ruling 2026-08-10): the place the run began in is your
 	# identity, and you may not erase it. Full stop — not a cost, not a warning.
 	var identity := identity_biome_name()
 	if identity != "" and biome_name == identity:
 		return {"ok": false, "message": "%s is where you began — you cannot cull your own home" % biome_name}
 
-	# ObservationFrame keeps the seed pair loadable as the floor the frame falls
-	# back to. It used to enforce that with a silent `return false` DEEP inside
-	# lock_biome — after remove_biome had already paid out liquidation credits
-	# and released the biome's terminals. Ask it up here instead, before anything
-	# is destroyed, and say so out loud.
-	if observation_frame.has_method("is_seed_biome") and observation_frame.is_seed_biome(biome_name):
-		return {"ok": false, "message": "%s is seed country — the frame needs it to stand on" % biome_name}
+	# The free places the run stands on stay: the tree names them (a row whose
+	# door is boot and whose price is nothing). Said up here, before anything
+	# is destroyed.
+	var node_id := world_tree.node_for_biome(biome_name)
+	if node_id != "" and world_tree.is_seed(node_id):
+		return {"ok": false, "message": "%s is seed country — the world needs it to stand on" % biome_name}
 
-	# Playtest mill law: timber country stays. named_cull_target skipped
-	# Woodlot and gold last-resorted to [C] Contracts; grind ping-ponged
-	# C/ESC on an empty board. Refuse the cull so the mill names the next
-	# legal slot instead of a keyless banner.
+	# Playtest mill law: timber country stays. Refuse the cull so the mill
+	# names the next step instead of a keyless banner.
 	if biome_name == "Woodlot":
 		return {"ok": false, "message": "Woodlot stays — never cull Woodlot"}
 
@@ -2028,8 +1954,7 @@ func _cull_gate_for(biome_name: String, observation_frame = null) -> Dictionary:
 	# masher reached it from a fresh boot in three reflex presses (QA 2026-07-15).
 	# This is a WEAKER rule than the identity rule above and does not replace it:
 	# it is a proxy that silently does nothing whenever the run's home biome is
-	# not native to the player's faction (new_game_easy begins in StarterForest,
-	# which is not Demos-native, so this arm never fires there).
+	# not native to the player's faction.
 	var pinned := get_pinned_faction_name()
 	if pinned != "":
 		var canonical = BiomeRegistry.get_shared().get_by_name(biome_name)
@@ -2039,42 +1964,14 @@ func _cull_gate_for(biome_name: String, observation_frame = null) -> Dictionary:
 	return {"ok": true, "biome_name": biome_name}
 
 
-## The biome this run BEGAN in — the player's home, and under the owner's hard
-## rule the one thing they cannot erase.
-##
-## DERIVED, not stored. The scenario resource already records where a run starts,
-## so there is no new GameState field, no save_version bump, and pre-existing
-## saves resolve to exactly the same answer as fresh ones. Free play with no
-## scenario has no home, and the rule is simply inert there rather than inventing
-## one.
-##
-## Cached because ActionValidator calls can_remove_biome to decide chip greying,
-## which can run every repaint; the scenario a run started from cannot change
-## mid-run.
+## The place this run began in: the root of the world tree, the one place that
+## cannot be culled.
 func identity_biome_name() -> String:
-	if _identity_biome_resolved:
-		return _identity_biome_cache
-	_identity_biome_resolved = true
-	_identity_biome_cache = ""
+	return world_tree.root_name() if world_tree != null else ""
 
-	var gsm = get_node_or_null("/root/GameStateManager")
-	if gsm == null or not ("current_scenario_id" in gsm):
-		return ""
-	var scenario_id := str(gsm.current_scenario_id)
-	if scenario_id == "":
-		return ""
-
-	var scenario = SaveStore.load_scenario(scenario_id)
-	if scenario == null:
-		return ""
-	var home := str(scenario.active_biome_name)
-	if home == "" and not scenario.unlocked_biomes.is_empty():
-		home = str(scenario.unlocked_biomes[0])
-	_identity_biome_cache = home
-	return home
 
 func remove_biome() -> Dictionary:
-	# Liquidate the active biome from its live quantum state, then unregister it.
+	# Liquidate the active biome from its live quantum state and close it.
 	var gate = can_remove_biome()
 	if not gate.get("ok", false):
 		return {
@@ -2088,60 +1985,96 @@ func remove_biome() -> Dictionary:
 	if not biome:
 		return {"success": false, "message": "Biome is not loaded"}
 
-	var observation_frame = get_node_or_null("/root/ObservationFrame")
-	var old_order: Array[String] = observation_frame.get_unlocked_biomes() if observation_frame else []
-	var removed_index := old_order.find(biome_name)
-	var successor := ""
-	for candidate in old_order:
-		var candidate_name := str(candidate)
-		if candidate_name != biome_name:
-			successor = candidate_name
-			break
-	if removed_index > 0 and removed_index - 1 < old_order.size():
-		successor = str(old_order[removed_index - 1])
+	var node_id := world_tree.node_for_biome(biome_name)
+	var successor_id := world_tree.parent(node_id)
+	var successor := str(world_tree.nodes.get(successor_id, {}).get("name", ""))
+	# Step out first: you cannot stand in what is being closed.
+	if world_tree.current() == node_id or node_id in world_tree.path:
+		var stood := stand_in(successor_id)
+		if not bool(stood.get("success", false)):
+			return {"success": false, "message": str(stood.get("message", "Could not step out of %s" % biome_name))}
 
-	# Unregister BEFORE liquidating. This used to run the other way round: the
-	# biome's flux and mass were paid out as credits and every terminal in it was
-	# released, and only THEN did lock_biome get its say — so a refused cull still
-	# banked the payout and left a half-destroyed biome standing. The frame's
-	# answer is the point of no return; nothing irreversible happens above it.
-	if observation_frame and not observation_frame.lock_biome(biome_name):
-		return {"success": false, "message": "Failed to remove biome from observation frame"}
-
-	var liquidation = _liquidate_biome_resources(biome_name, biome)
-	_release_terminals_in_biome(biome_name)
-
-	biome_removed.emit(biome_name)
-
-	if biome_evolution_batcher and biome_evolution_batcher.has_method("unregister_biome"):
-		biome_evolution_batcher.unregister_biome(biome)
-
-	if grid and grid.has_method("unregister_biome"):
-		grid.unregister_biome(biome_name)
-
-	_clear_loaded_biome_ref(biome_name)
-	_loaded_biome_count = maxi(0, _loaded_biome_count - 1)
-
-	if is_instance_valid(biome):
-		biome.queue_free()
-
-	refresh_grid_for_biomes()
-
-	var biome_router = _get_active_biome_router()
-	if biome_router and observation_frame:
-		biome_router.set_biome_order(observation_frame.get_unlocked_biomes())
-		if successor != "":
-			biome_router.set_active_biome(successor, -1)
-
-	_emit_state_changed()
+	var closed := close_inside(node_id)
+	if not bool(closed.get("success", false)):
+		return closed
 
 	return {
 		"success": true,
 		"biome_name": biome_name,
 		"next_biome": successor,
-		"liquidation": liquidation,
+		"liquidation": closed.get("liquidation", {}),
 		"message": "Removed %s" % biome_name
 	}
+
+
+## The one liquidation function: close a node and everything charted inside it,
+## deepest first. Each built place pays out its flux and mass, loses its probes,
+## and leaves the grid and the batcher; the node (and every charted place under
+## it) is charted no more. Authored nodes stay in the tree; only Cull removes one.
+func close_inside(node_id: String) -> Dictionary:
+	if world_tree == null or not world_tree.nodes.has(node_id):
+		return {"success": false, "error": "unknown_world", "message": WorldTree.REFUSALS["unknown_world"] % node_id}
+	var total := {"flux_totals": {}, "icon_totals": {}, "total_flux_credits": 0,
+		"total_icon_credits": 0, "total_credits": 0, "biome_name": str(world_tree.nodes[node_id].get("name", ""))}
+	var closed_names: Array[String] = []
+	for id in world_tree.close(node_id):
+		var name := str(world_tree.nodes[id].get("name", ""))
+		var biome = _get_loaded_biome_ref(name)
+		if biome == null:
+			continue
+		_merge_liquidation(total, _unbuild_biome(name, biome))
+		closed_names.append(name)
+	refresh_grid_for_biomes()
+	_emit_state_changed()
+	world_tree_changed.emit()
+	return {"success": true, "closed": closed_names, "liquidation": total}
+
+
+## Pay out a built place and take it out of the grid and the batcher.
+func _unbuild_biome(biome_name: String, biome) -> Dictionary:
+	var liquidation := _liquidate_biome_resources(biome_name, biome)
+	_release_terminals_in_biome(biome_name)
+	biome_removed.emit(biome_name)
+	if biome_evolution_batcher and biome_evolution_batcher.has_method("unregister_biome"):
+		biome_evolution_batcher.unregister_biome(biome)
+	if grid and grid.has_method("unregister_biome"):
+		grid.unregister_biome(biome_name)
+	_clear_loaded_biome_ref(biome_name)
+	_loaded_biome_count = maxi(0, _loaded_biome_count - 1)
+	if is_instance_valid(biome):
+		biome.queue_free()
+	return liquidation
+
+
+## A place an older save charted that the world has no row for: built at load so
+## its saved state has somewhere to land, closed by close_unplaced_biomes.
+func note_unplaced_biome(biome_name: String) -> void:
+	if biome_name not in _unplaced_biomes:
+		_unplaced_biomes.append(biome_name)
+
+
+## Close those places with the usual payout. Returns the names closed.
+func close_unplaced_biomes() -> Array[String]:
+	var closed: Array[String] = []
+	for biome_name in _unplaced_biomes:
+		var biome = _get_loaded_biome_ref(biome_name)
+		if biome == null:
+			continue
+		_unbuild_biome(biome_name, biome)
+		closed.append(biome_name)
+	_unplaced_biomes.clear()
+	if not closed.is_empty():
+		refresh_grid_for_biomes()
+		_emit_state_changed()
+	return closed
+
+
+func _merge_liquidation(total: Dictionary, part: Dictionary) -> void:
+	for key in ["flux_totals", "icon_totals"]:
+		for emoji in part.get(key, {}):
+			total[key][emoji] = int(total[key].get(emoji, 0)) + int(part[key][emoji])
+	for key in ["total_flux_credits", "total_icon_credits", "total_credits"]:
+		total[key] = int(total[key]) + int(part.get(key, 0))
 
 
 ## Chart: the one way into a graph. Gate, price, pay, build the inside, stand
@@ -2190,6 +2123,27 @@ func go_up() -> Dictionary:
 		result["parent_world_id"] = up
 		world_tree_changed.emit()
 	return result
+
+
+## Step to the place that sits beside this one on the parent ring (T = ring
+## index 0 .. P = 5). Refuses at the root, on an empty key, on a place that is
+## not charted yet, and on the place you already stand in.
+func step_to_sibling(index: int) -> Dictionary:
+	if world_tree == null:
+		return {"success": false, "error": "no_tree", "message": "The world tree is not built"}
+	var up := world_tree.parent(world_tree.current())
+	if up == "":
+		return {"success": false, "error": "at_root", "message": "The root has no parent."}
+	for entry in world_tree.ring(up):
+		if int(entry.get("register", -1)) != index:
+			continue
+		var node_id := str(entry.get("node_id", ""))
+		if not bool(entry.get("charted", false)):
+			return {"success": false, "error": "uncharted", "message": "Chart it from the place above: Up, then Chart."}
+		if node_id == world_tree.current():
+			return {"success": false, "error": "here", "message": "You are already in %s." % str(entry.get("name", ""))}
+		return stand_in(node_id)
+	return {"success": false, "error": "empty", "message": "Nothing sits on that key."}
 
 
 ## The one mover: the only thing that changes where you stand. Refuses a node
@@ -2262,15 +2216,6 @@ func restore_charted(node_id: String) -> Dictionary:
 		return {"success": false, "error": "build_failed", "biome_name": biome_name,
 			"message": "The world inside %s did not build." % biome_name}
 	world_tree.mark_charted(node_id)
-	if world_tree.is_authored(node_id):
-		# Authored places are still kept in the observation frame (one store at
-		# every commit); the slots follow its order until the tree replaces it.
-		var frame = get_node_or_null("/root/ObservationFrame")
-		if frame != null and biome_name not in frame.get_unlocked_biomes():
-			frame.unlock_biome(biome_name)
-		var router = _get_active_biome_router()
-		if router != null and frame != null and router.has_method("set_biome_order"):
-			router.set_biome_order(frame.get_unlocked_biomes())
 	return {"success": true, "node_id": node_id, "biome_name": biome_name}
 
 

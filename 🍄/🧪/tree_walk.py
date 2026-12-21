@@ -4,7 +4,7 @@ cursor on the register that carries its pair, wear Captain, press Chart.
 
 There is one way in (Core/Farm.gd `chart`), and this is the keyboard road to it.
 The tree comes from the rig's read-only verb `world_tree`; no key is spelled here:
-the biome key comes from `biome_slots`, the plot key from `plot_glance`, and the Chart
+the biome key comes from `biome_slots` (parent_ring), the plot key from `plot_glance`, and the Chart
 key from the hat table (`Hats.verb("captain", "chart")`).
 
     from tree_walk import chart_here, go_up
@@ -43,8 +43,8 @@ def _plot_key(drive, holder: str, register: int) -> Optional[str]:
 
 
 def _slot_key(drive, biome: str) -> Optional[str]:
-    for s in drive.t("biome_slots").get("slots", []):
-        if s.get("biome") == biome:
+    for s in drive.t("biome_slots").get("parent_ring", []):
+        if s.get("name") == biome and s.get("charted") and s.get("key"):
             return str(s.get("key"))
     return None
 
@@ -59,6 +59,72 @@ def stand_in(drive, biome: str, settle: int = 6) -> bool:
         return False
     drive.go_biome(key, settle=settle)
     return drive.t("biome_slots").get("active", "") == biome
+
+
+class WalkError(RuntimeError):
+    """A press did not take the player where the report said it would."""
+
+
+def _report(drive) -> dict:
+    return drive.t("biome_slots")
+
+
+def _chain(parents: dict, name: str) -> list:
+    """name, its parent, ... the root (names)."""
+    out = []
+    while name and name not in out:
+        out.append(name)
+        name = parents.get(name, "")
+    return out
+
+
+def walk_to(drive, name: str, max_presses: int = 24) -> list:
+    """Stand in the charted place `name` by pressing only what a player presses.
+
+    Reads nothing but the rig's `biome_slots` report (active, path, here, parent_ring,
+    inside_ring, charted, seated, parents) and re-reads it after every press. A sibling
+    on the ring is one ring key; anything else is Up toward the place that holds it, then
+    Chart (a charted place is entered, not paid for again) from the plot that carries it.
+    Fails loudly (WalkError) if the name is not charted or seated, or a press does not
+    move the report where it should. Returns the presses: [("ring", key) | ("plot", key) | ("verb", name)].
+    """
+    presses: list = []
+    for _ in range(max_presses):
+        rep = _report(drive)
+        here = rep.get("active", "")
+        if here == name:
+            return presses
+        charted = rep.get("charted", [])
+        if name not in charted:
+            raise WalkError("%s is not charted (charted: %s)" % (name, ", ".join(charted)))
+        if name not in rep.get("seated", []):
+            raise WalkError("%s is charted but not seated, so no press reaches it" % name)
+        for e in rep.get("parent_ring", []):
+            if e.get("name") == name and e.get("charted") and e.get("key"):
+                drive.go_biome(str(e["key"]).lower())
+                presses.append(("ring", str(e["key"])))
+                break
+        else:
+            path = rep.get("path", [])
+            chain = _chain(rep.get("parents", {}), name)
+            if here in chain[1:]:
+                child = chain[chain.index(here) - 1]
+                plot = next((i for i in rep.get("inside_ring", []) if i.get("name") == child), None)
+                if plot is None or not plot.get("key"):
+                    raise WalkError("%s sits on no plot of %s" % (child, here))
+                drive.select_plot(str(plot["key"]).lower(), settle=4)
+                presses.append(("plot", str(plot["key"])))
+                drive.hats.verb("captain", "chart", settle=30)
+                presses.append(("verb", "chart"))
+            elif len(path) > 1:
+                drive.hats.verb("captain", "ascend", settle=20)
+                presses.append(("verb", "ascend"))
+            else:
+                raise WalkError("the root has no parent; %s is not below %s" % (name, here))
+        after = _report(drive)
+        if after.get("active") == here and after.get("path") == rep.get("path"):
+            raise WalkError("the press did not move you from %s toward %s: %s" % (here, name, presses[-1]))
+    raise WalkError("%s not reached after %d presses: %s" % (name, max_presses, presses))
 
 
 def chart_here(drive, name: str, settle: int = 30) -> Optional[str]:

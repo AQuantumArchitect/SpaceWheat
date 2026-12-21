@@ -24,6 +24,8 @@ extends SceneTree
 ##   POSITION {...}   a saved probe follows its biome when the rows are reordered
 ##   REINDEX {...}    removing a lower register keeps every node id, moves its register
 ##   PRICE_ROUTE {...} price(), is_kept(), cull_refusal(), route(), ring()
+##   CAP_AND_CLOSE {...} the max_charted cap refuses a seventh chart with a line naming Cull;
+##                    close_inside un-charts, unbuilds and keeps the node
 ##
 ##   godot --headless --script tests/world_tree_probe.gd
 ##
@@ -183,12 +185,11 @@ func _run() -> void:
 	for row in CampaignRuntime.tree_rows():
 		rows.append(str(row.name))
 	rows.sort()
-	var frame = get_root().get_node("/root/ObservationFrame")
 	_emit("FRESH", {
 		"authored": authored, "rows": rows, "generated": generated,
 		"root": tree.root_name(), "root_charted": tree.is_charted(root_id),
 		"path": tree.path.map(func(i): return tree.nodes[i].name),
-		"charted": tree.charted_names(), "unlocked": frame.get_unlocked_biomes(),
+		"charted": tree.charted_names(),
 		"schema": tree.to_dict().schema,
 	})
 
@@ -314,7 +315,7 @@ func _run() -> void:
 	_emit("SAVED", {"ok": saved_ok == OK, "loaded": from_file != null,
 		"version": from_file.save_version if from_file else -1,
 		"world_tree_saved": from_file != null and not from_file.world_tree.is_empty(),
-		"unlocked_still_saved": from_file != null and from_file.unlocked_biomes.size() > 0})
+		"unlocked_written_empty": from_file != null and from_file.unlocked_biomes.size() == 0})
 	await _drop_insides([id1, id2])
 	for _f in range(5):
 		await process_frame
@@ -338,6 +339,9 @@ func _run() -> void:
 	var v11 = from_file.duplicate(true)
 	v11.save_version = 11
 	v11.world_tree = {}
+	# A version 11 save names its charted places and where it stands; the tree is rebuilt from them.
+	v11.unlocked_biomes.assign(["TheDemos", "StarterForest", "Village"])
+	v11.active_biome_name = str(tree.nodes[id2].name)
 	for id in seeds:
 		v11.biome_states[str(tree.nodes[id].name)]["fractal_seed"] = seeds[id]
 	var orphan := "FX_0000000000000000"
@@ -411,32 +415,75 @@ func _run() -> void:
 	tree.remove(free_generated)
 
 	# --- A plot restores onto the row its biome has now ---
-	# Attend a plot in StarterForest, save, then swap StarterForest and Village in the
-	# saved order so every row moves. The probe must follow its biome, not its old row.
-	var forest_plots: Array = farm.grid.get_plot_positions_for_biome(forest_name)
-	var attended: Dictionary = inst.action_attend(forest_name, forest_plots[0])
+	# Attend a plot in Village, save, then un-chart StarterForest in the saved tree so
+	# every row after it moves up. The probe must follow its biome, not its old row.
+	var moving_name := "Village"
+	var forest_plots: Array = farm.grid.get_plot_positions_for_biome(moving_name)
+	var attended: Dictionary = inst.action_attend(moving_name, forest_plots[0])
 	var column: int = int(forest_plots[0].x)
-	var old_row: int = farm.get_biome_row(forest_name)
+	var old_row: int = farm.get_biome_row(moving_name)
 	var attended_plot = farm.grid.get_plot(Vector2i(column, old_row))
 	var bound_register: int = int(attended_plot.bound_register_id)
 	var moved = gsm.capture_state_from_game()
-	var order: Array = moved.unlocked_biomes.duplicate()
-	var fi: int = order.find(forest_name)
-	var vi: int = order.find("Village")
-	order[fi] = "Village"
-	order[vi] = forest_name
-	moved.unlocked_biomes.clear()
-	for n in order:
-		moved.unlocked_biomes.append(n)
+	var forest_id: String = farm.world_tree.node_for_biome(forest_name)
+	moved.world_tree["nodes"][forest_id]["charted"] = false
 	await gsm.apply_state_to_game(moved)
-	var new_row: int = farm.get_biome_row(forest_name)
+	var new_row: int = farm.get_biome_row(moving_name)
 	var followed = farm.grid.get_plot(Vector2i(column, new_row))
 	var left_behind = farm.grid.get_plot(Vector2i(column, old_row))
 	_emit("POSITION", {
 		"attended": bool(attended.get("success", false)), "row_moved": new_row != old_row,
 		"followed_biome": str(followed.bound_biome_name), "followed_register": int(followed.bound_register_id),
 		"register_before": bound_register,
-		"assignment_follows": farm.grid.get_plot_biome_assignment(Vector2i(column, new_row)) == forest_name,
+		"assignment_follows": farm.grid.get_plot_biome_assignment(Vector2i(column, new_row)) == moving_name,
 		"left_behind_biome": str(left_behind.bound_biome_name), "left_behind_active": bool(left_behind.is_active()),
+	})
+
+	# --- The cap on charted insides, and Close ---
+	# The cap is one number in data (world_tree.generated.max_charted); a seventh chart refuses
+	# with a line that names Cull, and an inside already charted is never refused.
+	var t2: WorldTree = farm.world_tree
+	var cap_n: int = int(t2._generated_rules().get("max_charted", -1))
+	var base_count: int = t2.charted_generated_count()
+	var minted: Array = []
+	var seat_i := 0
+	while t2.charted_generated_count() < cap_n and seat_i < 40:
+		var mid: String = t2.mint_generated(t2.root, 9000 + seat_i, "A%d" % seat_i, "B%d" % seat_i)
+		t2.nodes[mid]["charted"] = true
+		minted.append(mid)
+		seat_i += 1
+	var over: String = t2.mint_generated(t2.root, 9999, "OVER", "FLOW")
+	var refused: Dictionary = t2.can_chart(over, farm)
+	var already: Dictionary = t2.can_chart(minted[0], farm)
+	t2.nodes[minted[0]]["charted"] = false
+	var room_again: Dictionary = t2.can_chart(minted[0], farm)
+	for stray in minted + [over]:
+		t2.remove(stray)
+
+	# Close: the inside and everything under it are un-charted, built places are taken out of
+	# the grid, the nodes stay (the pairs keep their place), and Up/Chart can open them again.
+	var close_id := ""
+	var close_name := ""
+	for cid in t2.charted_ids():
+		if not t2.is_authored(cid) and t2.parent(cid) == t2.root:
+			close_id = cid
+			close_name = str(t2.nodes[cid].get("name", ""))
+			break
+	var had_built: bool = close_id != "" and farm.grid.get_biome(close_name) != null
+	var subtree_before: int = t2.nodes.size()
+	var closed: Dictionary = farm.close_inside(close_id) if close_id != "" else {}
+	_emit("CAP_AND_CLOSE", {
+		"cap": cap_n, "cap_is_six": cap_n == 6, "base_count": base_count,
+		"minted_to_cap": minted.size() == cap_n - base_count and cap_n > base_count, "refused": str(refused.get("error", "")),
+		"refusal_names_cull": str(refused.get("message", "")).contains("Cull"),
+		"already_charted_ok": bool(already.get("ok", false)),
+		"room_again": str(room_again.get("error", "")) != "too_many_charted",
+		"had_close_target": close_id != "", "had_built": had_built,
+		"close_success": bool(closed.get("success", false)),
+		"close_unbuilt": close_id != "" and farm.grid.get_biome(close_name) == null,
+		"close_uncharted": close_id != "" and not t2.is_charted(close_id),
+		"close_kept_node": close_id != "" and t2.nodes.has(close_id) and t2.nodes.size() == subtree_before,
+		"close_names_it": close_name in closed.get("closed", []),
+		"close_unknown": str(farm.close_inside("icon:nothing").get("error", "")),
 	})
 	quit(0)

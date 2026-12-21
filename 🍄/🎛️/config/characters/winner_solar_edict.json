@@ -17,7 +17,7 @@
     {"north": "📜", "south": "🌹"},
     {"north": "🤲", "south": "🍼"}
   ],
-  "unlocked_biomes": ["StarterForest", "Village", "PastoralCommons"],
+  "charted": ["StarterForest", "Village", "PastoralCommons"],
   "active_biome": "PastoralCommons",
   "policies": {
     "quantum_register": {

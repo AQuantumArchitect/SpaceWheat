@@ -1192,20 +1192,6 @@ func action_remove_biome() -> Dictionary:
 	return result
 
 
-func action_cycle_biome() -> Dictionary:
-	var active_biome_mgr = _get_autoload("ActiveBiomeManager")
-	if not active_biome_mgr:
-		return {"success": false, "error": "no_biome_manager", "message": "ActiveBiomeManager not available"}
-
-	var old_biome = active_biome_mgr.get_active_biome()
-	active_biome_mgr.cycle_next()
-	var new_biome = active_biome_mgr.get_active_biome()
-
-	var result = {"success": true, "old_biome": old_biome, "new_biome": new_biome}
-	action_performed.emit("cycle_biome", result)
-	return result
-
-
 # ============================================================================
 # QUEST API (shared by UI + rig adapters)
 # ============================================================================
@@ -1693,7 +1679,7 @@ func probe_cycle(biome_name: String, register_id: int = -1) -> Dictionary:
 		return {"success": false, "error": "unknown_biome"}
 
 	_notify_autoload("ActiveBiomeManager", "set_active_biome", [biome_name])
-	_notify_autoload("ObservationFrame", "set_neutral_biome", [biome_name])
+
 
 	var attend = ProbeActions.action_attend(terminal_pool, biome, economy, register_id)
 	if not attend.get("success", false):
@@ -1927,19 +1913,29 @@ func configure_seed_state(cmd: Dictionary) -> Dictionary:
 		gsm.current_state.known_icons = known_icons.duplicate(true)
 		out["known_icons"] = known_icons
 
-	var unlocked_biomes = _sanitize_biomes(cmd.get("unlocked_biomes", []))
-	if not unlocked_biomes.is_empty():
-		gsm.current_state.unlocked_biomes = unlocked_biomes.duplicate()
-		if unlocked_biomes.size() > 0 and str(gsm.current_state.active_biome_name) == "":
-			gsm.current_state.active_biome_name = str(unlocked_biomes[0])
-		out["unlocked_biomes"] = unlocked_biomes
-		gsm.current_state.unexplored_biome_pool = []
-		_notify_autoload("ActiveBiomeManager", "set_biome_order", [unlocked_biomes])
+	# Charted places are restored through the tree, in list order, with no gate and
+	# no price. A name the tree has no row for, or whose parent is not charted, is
+	# reported and not loaded.
+	var charted = _sanitize_biomes(cmd.get("charted", []))
+	if not charted.is_empty() and farm and farm.world_tree != null:
+		var restored: Array[String] = []
+		var not_in_tree: Array[String] = []
+		for biome_name in charted:
+			var node_id: String = farm.world_tree.node_for_biome(biome_name)
+			var up: String = farm.world_tree.parent(node_id)
+			if node_id == "" or (up != "" and not farm.world_tree.is_charted(up)):
+				not_in_tree.append(biome_name)
+				continue
+			if bool(farm.restore_charted(node_id).get("success", false)):
+				restored.append(biome_name)
+			else:
+				not_in_tree.append(biome_name)
+		out["charted"] = restored
+		if not not_in_tree.is_empty():
+			out["not_in_tree"] = not_in_tree
 
 	var active_biome = str(cmd.get("active_biome", ""))
 	if active_biome != "":
-		gsm.current_state.active_biome_name = active_biome
-		_notify_autoload("ObservationFrame", "set_neutral_biome", [active_biome])
 		_notify_autoload("ActiveBiomeManager", "set_active_biome", [active_biome])
 		out["active_biome"] = active_biome
 
@@ -2060,10 +2056,7 @@ func _resolve_current_biome_for_quests():
 		var active_biome_mgr = _get_autoload("ActiveBiomeManager")
 		if active_biome_mgr and active_biome_mgr.has_method("get_active_biome"):
 			biome_name = str(active_biome_mgr.get_active_biome())
-	if biome_name == "":
-		var obs = _get_autoload("ObservationFrame")
-		if obs and obs.has_method("get_neutral_biome"):
-			biome_name = str(obs.get_neutral_biome())
+
 	if farm and farm.grid and farm.grid.has_biomes():
 		if biome_name != "" and farm.grid.has_biome(biome_name):
 			return farm.grid.get_biome(biome_name)

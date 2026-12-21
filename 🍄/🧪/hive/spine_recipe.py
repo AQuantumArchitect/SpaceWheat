@@ -19,7 +19,12 @@ TUTORIAL = ROOT / "Core" / "Quests" / "data" / "tutorial_arc.json"
 GLOSS = ROOT / "Core" / "Quests" / "PredicateGloss.gd"
 TOOLCONFIG = ROOT / "Core" / "GameState" / "ToolConfig.gd"
 
-BOOT_BIOMES = ("TheDemos", "Village", "StarterForest")
+RUNTIME = ROOT / "Core" / "Quests" / "data" / "campaign_runtime.json"
+# The places a fresh run stands on: the world tree's rows whose door is boot and whose price is nothing.
+BOOT_BIOMES = tuple(
+    r["name"] for r in json.loads(RUNTIME.read_text(encoding="utf-8"))["world_tree"]["nodes"]
+    if r.get("door") == ["boot"] and not r.get("price")
+)
 UNSIGNED_KEYS = ("X", "Y", "R", "G")
 MARKET_KEYS = ("C", "Y", "U", "R", "G")
 PLOT_KEYS = ("G", "H", "J", "K", "L", ";")
@@ -240,12 +245,12 @@ def _hat_key(frame: str) -> str:
     return HAT_FRAME_TO_KEY.get(frame, "")
 
 
-def pred_keys(pred: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
+def pred_keys(pred: dict, charted: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
     t = str(pred.get("type") or "")
     keys: list[str] = []
     if t == "biome_evolving":
         b = str(pred.get("biome") or "")
-        if b and b not in unlocked and b not in BOOT_BIOMES:
+        if b and b not in charted and b not in BOOT_BIOMES:
             keys.extend(CHART_KEYS)
             keys.extend(FARM_KEYS)
             return _uniq(keys)
@@ -308,7 +313,7 @@ def _uniq(keys: list[str]) -> list[str]:
     return out
 
 
-def allowed_keys(quest: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
+def allowed_keys(quest: dict, charted: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
     keys: list[str] = []
     k = kind(quest)
     if is_delivery(quest) or k == "standing":
@@ -321,18 +326,18 @@ def allowed_keys(quest: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[s
             keys.append("U")
     for p in quest.get("state_predicates") or []:
         if isinstance(p, dict):
-            keys.extend(pred_keys(p, unlocked))
+            keys.extend(pred_keys(p, charted))
     return _uniq(keys)
 
 
 def compile_quest(quest: dict, **ctx) -> dict:
-    unlocked = tuple(ctx.get("unlocked_biomes") or BOOT_BIOMES)
+    charted = tuple(ctx.get("charted") or BOOT_BIOMES)
     return {
         "kind": kind(quest),
         "auto_accept": auto_accept_of(quest),
         "auto_claim": auto_claim_of(quest),
         "pair": list(taught_pair(quest)),
-        "keys": allowed_keys(quest, unlocked),
+        "keys": allowed_keys(quest, charted),
         "predicates": [
             str(p.get("type"))
             for p in (quest.get("state_predicates") or [])
@@ -354,7 +359,7 @@ def compile_flag(flag: dict, **ctx) -> dict:
         rec["keys"] = []
         for p in flag.get("predicates") or []:
             if isinstance(p, dict) and p.get("type") != "story_flag_set":
-                rec["keys"].extend(pred_keys(p, tuple(ctx.get("unlocked_biomes") or BOOT_BIOMES)))
+                rec["keys"].extend(pred_keys(p, tuple(ctx.get("charted") or BOOT_BIOMES)))
         rec["keys"] = _uniq(rec["keys"])
     return rec
 
@@ -501,7 +506,7 @@ def hint_keys(text: str) -> list[str]:
 
 
 def hint_off_recipe(quest: dict, hint: str, **ctx) -> list[str]:
-    allowed = set(allowed_keys(quest, tuple(ctx.get("unlocked_biomes") or BOOT_BIOMES)))
+    allowed = set(allowed_keys(quest, tuple(ctx.get("charted") or BOOT_BIOMES)))
     # G is gold markup on Accept rows, not always a press.
     allowed.add("G")
     # SHIFT is a modifier, not a room key.

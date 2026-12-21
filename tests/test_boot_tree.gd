@@ -63,21 +63,23 @@ func _run() -> void:
 		return
 
 	# Order-insensitive: the registry lists biomes alphabetically while the
-	# scenario lists them in authoring order — the SET is the contract.
+	# tree lists them root first — the SET is the contract: the places the world
+	# tree holds charted, not a list the state carries.
 	var loaded_names: Array = farm.grid.get_biome_names().duplicate()
-	var expected_names: Array = (state.unlocked_biomes as Array).duplicate()
+	var expected_names: Array = farm.world_tree.charted_names().duplicate()
 	loaded_names.sort()
 	expected_names.sort()
 	if loaded_names != expected_names:
-		printerr("loaded biomes do not match scenario/save state: loaded=%s state=%s" % [
+		printerr("loaded biomes do not match the charted places of the world tree: loaded=%s state=%s" % [
 			str(loaded_names),
 			str(expected_names)
 		])
 		quit(14)
 		return
 
-	if str(state.active_biome_name) == "" or not farm.grid.has_biome(str(state.active_biome_name)):
-		printerr("active biome is not loaded: %s" % str(state.active_biome_name))
+	var standing: String = str(farm.world_tree.nodes[farm.world_tree.current()].get("name", ""))
+	if standing == "" or not farm.grid.has_biome(standing):
+		printerr("the place the tree stands in is not loaded: %s" % standing)
 		quit(15)
 		return
 

@@ -109,9 +109,9 @@ def main():
         return tree_walk.chart_here(tree_walk.Walker(go, press, hats), name, settle=6)
 
     def biome_key(name):
-        # Use the TRUE slot→key map (grid_snapshot is sorted differently).
-        for s in go("biome_slots").get("slots", []):
-            if s.get("biome") == name:
+        # The ring beside where you stand (grid_snapshot is sorted differently).
+        for s in go("biome_slots").get("parent_ring", []):
+            if s.get("charted") and s.get("name") == name:
                 return s.get("key")
         return None
 

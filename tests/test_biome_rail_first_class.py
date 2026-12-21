@@ -61,17 +61,21 @@ def test_rail_orbs_say_their_name_and_key() -> None:
     assert '"label"' in field.split("func _clear_portals", 1)[1].split("func ", 1)[0]
 
 
-def test_rail_covers_every_assigned_slot() -> None:
+def test_rail_covers_every_place_on_the_parent_ring() -> None:
     field = _field()
-    # Slot-ordered iteration (rail order = TYUIOP order) ...
-    assert "for si in range(int(abm.get_slot_count())):" in field
-    assert "abm.get_biome_for_slot(si)" in field
-    # ... with a placeholder orb when the assigned biome isn't renderable yet.
+    # Ring-ordered iteration (rail order = TYUIOP order, the register of each sibling) ...
+    rebuild = field.split("func _rebuild_portals", 1)[1].split("\nfunc ", 1)[0]
+    assert "farm_ref.parent_ring()" in rebuild
+    assert 'bool(entry.get("charted", false))' in rebuild
+    assert 'str(entry.get("key", ""))' in rebuild
+    assert "abm.get_slot_count" not in field and "get_biome_for_slot" not in field
+    # ... with a placeholder orb when the charted place isn't renderable yet.
     assert "func _spawn_placeholder_portal(nm: String, pos: Vector3, key: String) -> void:" in field
     assert "_spawn_placeholder_portal(str(e.name), pos, str(e.key))" in field
-    # Slot reshuffles reflow the rail even when the active biome stays put.
-    assert "biome_order_changed.connect" in field
-    assert "slot_assignment_changed.connect" in field
+    # Charting or culling reflows the rail even when the active biome stays put.
+    assert "world_tree_changed.connect(_on_world_tree_changed)" in field
+    assert "world_tree_changed.disconnect(_on_world_tree_changed)" in field
+    assert "biome_order_changed" not in field and "slot_assignment_changed" not in field
 
 
 def test_cross_biome_spotlight_reaches_the_rail() -> None:

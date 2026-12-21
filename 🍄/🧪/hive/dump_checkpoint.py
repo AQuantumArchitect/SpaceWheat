@@ -216,9 +216,9 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
         village_berries = int(village_bs.get("consumed_count") or 0)
     except (TypeError, ValueError):
         village_berries = 0
-    tabs = [{"key": s.get("key"), "biome": s.get("biome"),
+    tabs = [{"key": s.get("key"), "biome": s.get("name"),
              "orb_center": s.get("orb_center")}
-            for s in (slots.get("slots") or []) if s.get("biome")]
+            for s in (slots.get("parent_ring") or []) if s.get("charted")]
     plots = []
     for p in (glance.get("plots") or [])[:42]:
         if not isinstance(p, dict):

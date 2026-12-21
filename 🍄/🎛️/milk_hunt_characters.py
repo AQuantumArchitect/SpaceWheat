@@ -124,9 +124,9 @@ def get_character(name_or_path: str) -> CharacterDict:
     data.setdefault("strict_biome_economy", True)
     data.setdefault("resources", {})
     data.setdefault("known_icons", [])
-    data.setdefault("unlocked_biomes", ["StarterForest", "Village"])
+    data.setdefault("charted", ["StarterForest", "Village"])
     if not data.get("active_biome"):
-        biomes = data.get("unlocked_biomes", [])
+        biomes = data.get("charted", [])
         data["active_biome"] = str(biomes[-1]) if biomes else "Village"
     data.setdefault("policies", {})
     data["_path"] = str(path)
@@ -142,7 +142,7 @@ def resolve_character_world_state(character: CharacterDict) -> Dict[str, Any]:
         "strict_biome_economy": bool(character.get("strict_biome_economy", True)),
         "resources": dict(character.get("resources", {})),
         "known_icons": list(character.get("known_icons", [])),
-        "unlocked_biomes": list(character.get("unlocked_biomes", [])),
+        "charted": list(character.get("charted", [])),
         "active_biome": str(character.get("active_biome", "")),
         "economy_overrides": dict(character.get("economy_overrides", {})),
     }

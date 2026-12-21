@@ -164,7 +164,12 @@ class _ScriptedRig:
         if action == "resource_snapshot":
             return {"resources": {"resources": {"\U0001F465": 85, "\U0001F35E": 100}}}
         if action == "biome_slots":
-            return {"slots": [{"biome": "Village", "key": "y"}]}
+            names = ["TheDemos", "StarterForest", "Village"]
+            return {"active": "Village", "path": ["TheDemos", "Village"], "charted": names, "seated": names,
+                    "parents": {"StarterForest": "TheDemos", "Village": "TheDemos", "TheDemos": ""},
+                    "parent_ring": [{"register": 0, "key": "T", "name": "StarterForest", "charted": True},
+                                    {"register": 1, "key": "Y", "name": "Village", "charted": True, "here": True}],
+                    "inside_ring": []}
         if action == "overlay_text":
             cheap = self.cheap_after is not None and self.escapes >= self.cheap_after
             row = "|\U0001F35E\u27e9\u27e88~\U0001F35E|" if cheap else "|\U0001F35E\u27e9\u27e8250~\U0001F465|"

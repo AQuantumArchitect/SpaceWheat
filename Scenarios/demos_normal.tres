@@ -27,9 +27,9 @@ known_icons = [{
 "north": "🌾",
 "south": "👥"
 }]
-unlocked_biomes = Array[String](["TheDemos", "Village", "StarterForest"])
-unexplored_biome_pool = ["FreshwaterSpring", "Woodlot", "Harbor", "PowerStation", "MarketDistrict", "Workshop", "ColdLab", "StellarForges", "CyberDebtMegacity", "BloodLedger", "BureaucraticAbyss", "RevolutionSquare", "VolcanicWorlds", "DemolitionSite", "AshPatch", "Lanternfall", "GildedRot", "ZenoLatch", "ShrineOfAshes", "NullingChamber"]
-active_biome_name = "TheDemos"
+unlocked_biomes = Array[String]([])
+unexplored_biome_pool = Array[String]([])
+active_biome_name = ""
 grid_width = 6
 grid_height = 1
 plots = [{ "position": Vector2i(0, 0), "type_name": "wheat", "is_planted": false, "has_been_measured": false, "theta_frozen": false, "entangled_with": [], "persistent_gates": [], "lindblad_pump_active": false, "lindblad_drain_active": false, "lindblad_pump_rate": 0.5, "lindblad_drain_rate": 0.5 }, { "position": Vector2i(1, 0), "type_name": "wheat", "is_planted": false, "has_been_measured": false, "theta_frozen": false, "entangled_with": [], "persistent_gates": [], "lindblad_pump_active": false, "lindblad_drain_active": false, "lindblad_pump_rate": 0.5, "lindblad_drain_rate": 0.5 }, { "position": Vector2i(2, 0), "type_name": "wheat", "is_planted": false, "has_been_measured": false, "theta_frozen": false, "entangled_with": [], "persistent_gates": [], "lindblad_pump_active": false, "lindblad_drain_active": false, "lindblad_pump_rate": 0.5, "lindblad_drain_rate": 0.5 }, { "position": Vector2i(3, 0), "type_name": "wheat", "is_planted": false, "has_been_measured": false, "theta_frozen": false, "entangled_with": [], "persistent_gates": [], "lindblad_pump_active": false, "lindblad_drain_active": false, "lindblad_pump_rate": 0.5, "lindblad_drain_rate": 0.5 }, { "position": Vector2i(4, 0), "type_name": "wheat", "is_planted": false, "has_been_measured": false, "theta_frozen": false, "entangled_with": [], "persistent_gates": [], "lindblad_pump_active": false, "lindblad_drain_active": false, "lindblad_pump_rate": 0.5, "lindblad_drain_rate": 0.5 }, { "position": Vector2i(5, 0), "type_name": "wheat", "is_planted": false, "has_been_measured": false, "theta_frozen": false, "entangled_with": [], "persistent_gates": [], "lindblad_pump_active": false, "lindblad_drain_active": false, "lindblad_pump_rate": 0.5, "lindblad_drain_rate": 0.5 }]

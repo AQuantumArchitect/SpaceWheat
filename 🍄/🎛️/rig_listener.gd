@@ -42,7 +42,7 @@ extends SceneTree
 ## - recommend_timescale: {biome: String, top_k?: int}
 ## - auto_timescale: {biome: String, top_k?: int}
 ## - configure_economy: {overrides: {action_costs?, gate_costs?, quest_rewards?, production?}}
-## - configure_seed_state: {known_icons, unlocked_biomes, active_biome, policy_graph_path?, policy_graph_jsonl?}
+## - configure_seed_state: {known_icons, charted, active_biome, policy_graph_path?, policy_graph_jsonl?}
 ## - probe_cycle: {biome: String}
 ## - chart {biome, register_id} / ascend / world_tree — the one way in, and the tree
 ## - victory_lap
@@ -1494,13 +1494,13 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				var pt_orbs: Dictionary = {}
 				for pt_p in pt_field.rig_portals():
 					pt_orbs[str(pt_p.get("name", ""))] = pt_p
-				var pt_letters: Array = ["T", "Y", "U", "I", "O", "P"]
-				for pt_s in range(pt_letters.size()):
-					var pt_bn := str(pt_abm.get_biome_for_slot(pt_s))
-					if pt_bn != "" and pt_orbs.has(pt_bn):
+				var pt_ring: Array = _farm.parent_ring() if _farm != null and _farm.has_method("parent_ring") else []
+				for pt_e in pt_ring:
+					var pt_bn := str(pt_e.get("name", ""))
+					if bool(pt_e.get("charted", false)) and pt_orbs.has(pt_bn) and str(pt_e.get("key", "")) != "":
 						var pt_sp: Array = pt_orbs[pt_bn].get("screen_pos", [-1, -1])
 						if int(pt_sp[0]) >= 0:
-							pt[pt_letters[pt_s]] = {"screen": pt_sp, "label": pt_bn}
+							pt[str(pt_e.get("key", ""))] = {"screen": pt_sp, "label": pt_bn}
 				var pt_status: Dictionary = pt_field.rig_field_status()
 				var pt_plot_keys: Array = ["G", "H", "J", "K", "L", ";"]
 				for pt_pl in pt_status.get("plots", []):
@@ -1743,19 +1743,22 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			result["count"] = ul_out.size()
 
 		"biome_slots":
-			# Read-only: the TYUIOP slot → biome mapping. grid_snapshot lists biomes in a
-			# different (sorted) order, so a driver must use THIS to press the right biome key.
-			# Each slot also carries `orb_center` — the live screen point of that biome's rail
-			# orb (the 3D field's portal rail, the MOUSE path to a biome switch; the rail is
-			# 3D meshes, so the Control-walking `clickables` verb cannot list it by design).
-			# `portals` appends any non-slot orbs (fractal children). orb_center is absent for
-			# the ACTIVE biome (its orb leaves the rail) and for a slot with no live orb.
-			var bsl_abm = get_root().get_node_or_null("/root/ActiveBiomeManager")
-			if bsl_abm == null:
-				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_active_biome_manager"}
+			# Read-only: where the player stands in the world tree and what it can press.
+			#   active       the biome name you stand in
+			#   path         names from the root to here
+			#   here         {name, register, key} (key is the G ring plot key for a place with a register)
+			#   parent_ring  one entry per register of the ring beside you (the T Y U I O P keys):
+			#                {register, key, name, charted, seated, here, orb_center?, orb_placeholder?}
+			#   inside_ring  the ring of the place you stand in: {register, key (plot key), name, charted, seated}
+			#   parents      {charted name: its parent name}
+			#   charted      every charted name, in tree order
+			#   seated       the charted names that are built places
+			# orb_center is the live screen point of that sibling's rail orb (the MOUSE path).
+			var bsl_tree = _farm.world_tree if _farm != null and "world_tree" in _farm else null
+			if bsl_tree == null:
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_world_tree"}
 			else:
 				var bsl_orbs: Dictionary = {}
-				var bsl_extra: Array = []
 				var bsl_stack: Array = [get_root()]
 				while not bsl_stack.is_empty():
 					var bsl_n: Node = bsl_stack.pop_back()
@@ -1765,29 +1768,53 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 						for bsl_p in bsl_n.rig_portals():
 							bsl_orbs[str(bsl_p.get("name", ""))] = bsl_p
 						break
-				var bsl_slots: Array = []
-				var n_slots: int = InputBindingRegistry.get_biome_keys().size()
-				for si in range(n_slots):
-					var bn := str(bsl_abm.get_biome_for_slot(si)) if bsl_abm.has_method("get_biome_for_slot") else ""
-					var sk := str(bsl_abm.get_slot_key(si)) if bsl_abm.has_method("get_slot_key") else ""
-					if bn != "":
-						var bsl_row := {"slot": si, "key": sk, "biome": bn}
-						if bsl_orbs.has(bn):
-							bsl_row["orb_center"] = bsl_orbs[bn].get("screen_pos", [-1, -1])
-							bsl_row["orb_placeholder"] = bool(bsl_orbs[bn].get("placeholder", false))
-						bsl_slots.append(bsl_row)
-				for bsl_nm in bsl_orbs.keys():
-					var bsl_in_slot := false
-					for bsl_row2 in bsl_slots:
-						if str(bsl_row2.get("biome", "")) == str(bsl_nm):
-							bsl_in_slot = true
-							break
-					if not bsl_in_slot:
-						bsl_extra.append(bsl_orbs[bsl_nm])
-				result["slots"] = bsl_slots
-				if not bsl_extra.is_empty():
-					result["portals"] = bsl_extra
-				result["active"] = str(bsl_abm.get_active_biome()) if bsl_abm.has_method("get_active_biome") else ""
+				var bsl_ring: Array = []
+				for bsl_e in _farm.parent_ring():
+					var bsl_row: Dictionary = {
+						"register": int(bsl_e.get("register", -1)),
+						"key": str(bsl_e.get("key", "")),
+						"name": str(bsl_e.get("name", "")),
+						"charted": bool(bsl_e.get("charted", false)),
+						"seated": _farm.grid != null and _farm.grid.get_biome(str(bsl_e.get("name", ""))) != null,
+						"here": str(bsl_e.get("node_id", "")) == bsl_tree.current(),
+					}
+					var bsl_nm: String = bsl_row["name"]
+					if bsl_orbs.has(bsl_nm):
+						bsl_row["orb_center"] = bsl_orbs[bsl_nm].get("screen_pos", [-1, -1])
+						bsl_row["orb_placeholder"] = bool(bsl_orbs[bsl_nm].get("placeholder", false))
+					bsl_ring.append(bsl_row)
+				var bsl_seated: Array = []
+				for bsl_c in bsl_tree.charted_names():
+					if _farm.grid != null and _farm.grid.get_biome(str(bsl_c)) != null:
+						bsl_seated.append(str(bsl_c))
+				var bsl_path: Array = []
+				for bsl_id in bsl_tree.path:
+					bsl_path.append(str(bsl_tree.nodes[bsl_id].get("name", "")))
+				var bsl_here_reg: int = bsl_tree.register_of(bsl_tree.current())
+				var bsl_plot_keys: Array = InputBindingRegistry.get_plot_keys()
+				result["active"] = str(bsl_path.back()) if not bsl_path.is_empty() else ""
+				result["path"] = bsl_path
+				result["here"] = {"name": result["active"], "register": bsl_here_reg,
+					"key": str(bsl_plot_keys[bsl_here_reg]) if bsl_here_reg >= 0 and bsl_here_reg < bsl_plot_keys.size() else ""}
+				result["parent_ring"] = bsl_ring
+				result["charted"] = bsl_tree.charted_names()
+				result["seated"] = bsl_seated
+				var bsl_inside: Array = []
+				for bsl_i in bsl_tree.ring(bsl_tree.current()):
+					var bsl_reg: int = int(bsl_i.get("register", -1))
+					bsl_inside.append({
+						"register": bsl_reg,
+						"key": str(bsl_plot_keys[bsl_reg]) if bsl_reg >= 0 and bsl_reg < bsl_plot_keys.size() else "",
+						"name": str(bsl_i.get("name", "")),
+						"charted": bool(bsl_i.get("charted", false)),
+						"seated": _farm.grid != null and _farm.grid.get_biome(str(bsl_i.get("name", ""))) != null,
+					})
+				var bsl_parents: Dictionary = {}
+				for bsl_cid in bsl_tree.charted_ids():
+					var bsl_pid: String = bsl_tree.parent(bsl_cid)
+					bsl_parents[str(bsl_tree.nodes[bsl_cid].get("name", ""))] = str(bsl_tree.nodes[bsl_pid].get("name", "")) if bsl_pid != "" else ""
+				result["inside_ring"] = bsl_inside
+				result["parents"] = bsl_parents
 
 		"board_visible":
 			# Read-only: the live QuestBoard market's SORTED visible offers (the order the plot
@@ -3435,9 +3462,6 @@ func _probe_cycle(biome_name: String) -> Dictionary:
 	var active_biome_manager = get_root().get_node_or_null("ActiveBiomeManager")
 	if active_biome_manager and active_biome_manager.has_method("set_active_biome"):
 		active_biome_manager.set_active_biome(biome_name)
-	var obs = get_root().get_node_or_null("ObservationFrame")
-	if obs and obs.has_method("set_neutral_biome"):
-		obs.set_neutral_biome(biome_name)
 
 	var attend = ProbeActions.action_attend(_farm.terminal_pool, biome, _farm.economy)
 	if not attend.get("success", false):
@@ -3456,59 +3480,6 @@ func _probe_cycle(biome_name: String) -> Dictionary:
 	var out = {"success": true, "attend": attend, "measure": measure, "pop": pop, "active_biome": biome_name}
 	if _snapshot_service and _snapshot_service.has_method("show_probe_cycle_status"):
 		_snapshot_service.show_probe_cycle_status(biome_name, out)
-	return out
-
-
-func _configure_seed_state(cmd: Dictionary) -> Dictionary:
-	var out: Dictionary = {"ok": true}
-	var gsm = get_root().get_node_or_null("GameStateManager")
-	if not gsm or not gsm.current_state:
-		return {"ok": false, "error": "no_game_state"}
-
-	var known_icons = _sanitize_known_icons(cmd.get("known_icons", []))
-	if not known_icons.is_empty():
-		if _farm and _farm.has_method("set_known_icons"):
-			_farm.set_known_icons(known_icons)
-		gsm.current_state.known_icons = known_icons.duplicate(true)
-		out["known_icons"] = known_icons
-
-	var unlocked_biomes = _sanitize_biomes(cmd.get("unlocked_biomes", []))
-	if not unlocked_biomes.is_empty():
-		gsm.current_state.unlocked_biomes = unlocked_biomes.duplicate()
-		if unlocked_biomes.size() > 0 and str(gsm.current_state.active_biome_name) == "":
-			gsm.current_state.active_biome_name = str(unlocked_biomes[0])
-		out["unlocked_biomes"] = unlocked_biomes
-		var active_biome_manager = get_root().get_node_or_null("ActiveBiomeManager")
-		if active_biome_manager and active_biome_manager.has_method("set_biome_order"):
-			active_biome_manager.set_biome_order(unlocked_biomes)
-
-	var active_biome = str(cmd.get("active_biome", ""))
-	if active_biome != "":
-		gsm.current_state.active_biome_name = active_biome
-		var obs2 = get_root().get_node_or_null("ObservationFrame")
-		if obs2 and obs2.has_method("set_neutral_biome"):
-			obs2.set_neutral_biome(active_biome)
-		var active_biome_manager2 = get_root().get_node_or_null("ActiveBiomeManager")
-		if active_biome_manager2 and active_biome_manager2.has_method("set_active_biome"):
-			active_biome_manager2.set_active_biome(active_biome)
-		out["active_biome"] = active_biome
-
-	var policy_graph_path = str(cmd.get("policy_graph_path", ""))
-	if policy_graph_path != "":
-		gsm.current_state.policy_graph_path = policy_graph_path
-		out["policy_graph_path"] = policy_graph_path
-
-	var policy_graph_jsonl = cmd.get("policy_graph_jsonl", [])
-	if policy_graph_jsonl is Array:
-		var typed_lines: Array[String] = []
-		for raw_line in policy_graph_jsonl:
-			var line = str(raw_line).strip_edges()
-			if line != "":
-				typed_lines.append(line)
-		gsm.current_state.policy_graph_jsonl = typed_lines
-		if not typed_lines.is_empty():
-			out["policy_graph_jsonl"] = typed_lines
-
 	return out
 
 
@@ -3848,16 +3819,17 @@ func _select_biome_via_input(biome_name: String) -> Dictionary:
 		return {"ok": false, "error": "no_active_biome_manager", "biome": biome_name}
 	if str(active_biome_mgr.get_active_biome()) == biome_name:
 		return {"ok": true, "biome": biome_name, "already_active": true}
-	for slot_idx in range(int(active_biome_mgr.get_slot_count())):
-		if str(active_biome_mgr.get_biome_for_slot(slot_idx)) != biome_name:
+	var ring: Array = _farm.parent_ring() if _farm != null and _farm.has_method("parent_ring") else []
+	for entry in ring:
+		if str(entry.get("name", "")) != biome_name or not bool(entry.get("charted", false)):
 			continue
-		var key_name = str(active_biome_mgr.get_slot_key(slot_idx))
+		var key_name := str(entry.get("key", ""))
 		var keycode = _keycode_from_name(key_name)
 		if keycode == KEY_UNKNOWN:
 			return {"ok": false, "error": "unknown_biome_key", "biome": biome_name, "key": key_name}
 		await _press_key(keycode, false, 2)
 		return {"ok": str(active_biome_mgr.get_active_biome()) == biome_name, "biome": biome_name, "key": key_name}
-	return {"ok": false, "error": "biome_not_on_slot_bar", "biome": biome_name}
+	return {"ok": false, "error": "biome_not_on_ring", "biome": biome_name}
 
 
 func _select_plot_via_input(plot_idx: int) -> Dictionary:

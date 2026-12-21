@@ -164,11 +164,7 @@ def test_ready_claim_outranks_leftover_arc_accept():
     coast = src(PROG).split("static func _coast_field_walk_line")[1].split("static func ")[0]
     assert "[0] Druid" in coast
     assert "[E] Superpose" in coast
-    assert "Never cull Woodlot" in obj or "keep Woodlot" in src(PROG)
-    cull = src(PROG).split("static func _cull_walk_line")[1].split("static func ")[0]
-    assert 'want == "Woodlot"' in cull
-    assert "keep Woodlot" in cull
-    assert 'return "▸ [C] Contracts"' not in cull
+    assert "_cull_walk_line" not in src(PROG), "the cull walk is retired with the slot row"
     farm_src = src(ROOT / "Core" / "Farm.gd")
     gate = farm_src.split("func _cull_gate_for(")[1].split("\nfunc ")[0]
     assert 'biome_name == "Woodlot"' in gate
@@ -290,9 +286,6 @@ def test_ready_claim_outranks_leftover_arc_accept():
     assert "_plot_bound" not in spark_walk
     obj_fn = src(PROG).split("static func objective_text")[1].split("static func waiting_arc_offer")[0]
     assert "_spark_walk_line" in obj_fn
-    farm_cull = src(ROOT / "Core" / "Farm.gd").split("func named_cull_target")[1].split("func _cull_gate_for")[0]
-    assert "_biome_is_wet" in farm_cull
-    assert "wet_fallback" in farm_cull
     assert "_glyph_plot_key(\"🌉\", \"GildedRot\", false)" in wet or '_glyph_plot_key("🌉", "GildedRot", false)' in wet
     assert "_register_plot_key" in wet
     assert "scout: bool = true" in src(PROG)
@@ -367,9 +360,9 @@ def test_ready_claim_outranks_leftover_arc_accept():
     coast_ask = src(PROG).split("static func _is_coast_field_ask")[1].split("static func ")[0]
     assert "_leftover_flag_fired_handshake" in coast_ask
     berry = src(PROG).split("static func _berry_walk_line")[1].split("static func ")[0]
-    assert "_biome_unlocked(want)" in berry
+    assert "_biome_charted(want)" in berry
     assert "Chart %s" in berry
-    assert "_cull_walk_line" in berry
+    assert "_cull_walk_line" not in berry
     assert "_berry_qubit_live" in berry
     assert "_living_berry_plot_key" in berry
     assert "_plot_bound(_focused_col())" not in berry
@@ -510,7 +503,7 @@ def test_chart_short_names_the_village_walk():
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     disc_arm = qii.split('"chart":')[1].split('"remove_biome":')[0]
     assert "chart_short_refusal" in disc_arm
-    assert disc_arm.index("chart_short_refusal") < disc_arm.index("slots_full_refusal")
+    assert "slots_full_refusal" not in disc_arm
     flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
     lantern = next(f for f in flags if f.get("id") == "lantern_door")
     hint = str(lantern.get("arc_quest", {}).get("hint", ""))
@@ -899,49 +892,6 @@ def test_braid_order_operator_after_hadamard_names_cnot():
     )
 
 
-def test_slots_full_names_cull_target_and_q():
-    """lantern_door: biome slots full; ▸ still [R]; no named cull target.
-    Refusal names the cull and the one key that does it. Do not cull for them."""
-    prog = src(PROG)
-    assert "func _slots_full" in prog
-    assert "func _named_cull_target" in prog
-    assert "func _cull_walk_line" in prog
-    assert "func slots_full_refusal" in prog
-    disc = prog.split("static func _discover_walk_line()")[1].split("\nstatic func ")[0]
-    assert "_slots_full" in disc
-    assert "_cull_walk_line" in disc
-    cull = prog.split("func _cull_walk_line")[1].split("\nstatic func ")[0]
-    assert "[Q] culls" in cull
-    assert "[F] confirms cull" in cull
-    assert "_cull_confirm_pending" in cull
-    assert "[7] Captain" in cull
-    assert "[R] Add Biome" not in cull
-    assert "_waiting_arc_line" in cull
-    assert 'want == "Woodlot"' in cull
-    assert "keep Woodlot" in cull
-    assert 'return "▸ [C] Contracts"' not in cull
-    target = prog.split("static func objective_target()")[1].split("static func ")[0]
-    assert "_slots_full()" in target
-    assert '"Q"' in target
-    farm = src(ROOT / "Core" / "Farm.gd")
-    assert "func named_cull_target()" in farm
-    assert "func _cull_gate_for(" in farm
-    can = farm.split("func can_remove_biome()")[1].split("\nfunc ")[0]
-    assert "_cull_gate_for(" in can
-    qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
-    disc_arm = qii.split('"chart":')[1].split('"remove_biome":')[0]
-    assert "Biome slots full" in disc_arm
-    assert "slots_full_refusal" in disc_arm
-    flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
-    lantern = next(f for f in flags if f.get("id") == "lantern_door")
-    hint = str(lantern.get("arc_quest", {}).get("hint", ""))
-    # Captain Chart hint names [7] then [R] Chart; the cull is the banner's.
-    assert "[7]" in hint
-    assert "[R] Chart" in hint
-    assert "F reads" not in hint
-    assert len(hint.split(". ")[0]) <= 70  # the first sentence stands alone; the cursor clause follows
-
-
 def test_paid_eagles_name_lanternfall_and_the_chart_key():
     """lantern_door: eagles paid, slots open, Captain [R] landed GildedRot and the
     banner named no coast. Captain R now CHARTS the icon under the cursor; the live
@@ -958,14 +908,13 @@ def test_paid_eagles_name_lanternfall_and_the_chart_key():
     named = prog.split("static func _named_discover_target()")[1].split("\nstatic func ")[0]
     assert "biome_evolving" in named
     assert "biome_state_gte" in named
-    assert "_biome_unlocked" in named
+    assert "_biome_charted" in named
     disc_ask = prog.split("static func _is_discover_ask")[1].split("\nstatic func ")[0]
     assert "biome_evolving" in disc_ask
     assert "biome_state_gte" in disc_ask
     target = prog.split("static func objective_target()")[1].split("static func ")[0]
-    paid = target.split("if _slots_full():")[1]
-    assert "_named_discover_target()" in paid
-    assert '"R"' in paid
+    assert "_named_discover_target()" in target
+    assert '"R"' in target
     # The open-door rule is the one place a door is read: the fired beat, its arc quest
     # not resolved, live (the retired forecast service's pressure read, now Farm's).
     door = src(ROOT / "Core" / "Farm.gd").split("func door_is_open")[1].split("\nfunc ")[0]

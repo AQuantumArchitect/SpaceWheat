@@ -148,8 +148,8 @@ def main():
         return tree_walk.chart_here(tree_walk.Walker(go, press, hats), name, settle=6)
 
     def biome_key(name):
-        for s in go("biome_slots").get("slots", []):
-            if s.get("biome") == name:
+        for s in go("biome_slots").get("parent_ring", []):
+            if s.get("charted") and s.get("name") == name:
                 return s.get("key")
         return None
 
@@ -157,23 +157,20 @@ def main():
         return go("biome_slots").get("active", "")
 
     def goto_biome(name):
-        """Switch active biome to `name`, VERIFYING it landed. The rig's first biome-key
-        press after some states is a no-op (switch lag) — so a plant that assumed it was on
-        Village could open the inject submenu for whatever biome was actually active. Retry."""
-        bk = biome_key(name)
-        if not bk:
+        """Stand in `name` by the presses a player makes (tree_walk.walk_to re-reads the
+        report after every press and fails loudly); False when it cannot be reached."""
+        try:
+            tree_walk.walk_to(tree_walk.Walker(go, press, hats), name)
+        except tree_walk.WalkError as err:
+            print("    goto_biome %s: %s" % (name, err))
             return False
-        for _ in range(4):
-            if active_biome() == name:
-                return True
-            press(bk, 3)
         return active_biome() == name
 
     def goto_key(bk):
         """goto_biome but addressed by biome KEY (what the plant helpers carry)."""
-        for s in go("biome_slots").get("slots", []):
+        for s in go("biome_slots").get("parent_ring", []):
             if s.get("key") == bk:
-                return goto_biome(s.get("biome"))
+                return goto_biome(s.get("name"))
         press(bk)
         return False
 

@@ -242,19 +242,19 @@ func _rebuild_biome_row() -> void:
 	if not abm:
 		return
 	var active_name: String = abm.get_active_biome() if abm.has_method("get_active_biome") else ""
-	var slot_count: int = abm.get_slot_count() if abm.has_method("get_slot_count") else 0
-	const BIOME_KEYS: Array = ["T", "Y", "U", "I", "O", "P"]
-	for i in range(slot_count):
-		var bname: String = abm.get_biome_for_slot(i) if abm.has_method("get_biome_for_slot") else ""
-		if bname.is_empty():
+	var farm = InstrumentLocator.resolve_active_farm_main_loop()
+	var ring: Array = farm.parent_ring() if farm != null and farm.has_method("parent_ring") else []
+	for entry in ring:
+		if not bool(entry.get("charted", false)):
 			continue
+		var bname: String = str(entry.get("name", ""))
 		var lbl := Label.new()
 		lbl.add_theme_font_size_override("font_size", 12)
-		var key: String = BIOME_KEYS[i] if i < BIOME_KEYS.size() else "?"
-		lbl.text = "[%s] %s" % [key, bname]
+		lbl.text = "[%s] %s" % [str(entry.get("key", "?")), bname]
 		lbl.add_theme_color_override("font_color",
 			UIStyleFactory.COLOR_TAB_ACTIVE if bname == active_name else UIStyleFactory.COLOR_TAB_IDLE)
 		_biome_row_box.add_child(lbl)
+
 
 func _rebuild_icon_row() -> void:
 	if not _icon_row_box:

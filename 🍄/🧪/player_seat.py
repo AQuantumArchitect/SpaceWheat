@@ -193,8 +193,8 @@ def cmd_look(seat: str, graph: bool = True) -> dict:
             else "headless: no bubble field — read the chips/toasts"
     rs = _turn(seat, st, c, "resource_snapshot")
     slots = _turn(seat, st, c, "biome_slots")
-    tabs = [{"key": s.get("key"), "biome": s.get("biome")}
-            for s in slots.get("slots", []) if s.get("biome")]
+    tabs = [{"key": s.get("key"), "biome": s.get("name")}
+            for s in slots.get("parent_ring", []) if s.get("charted")]
     # De-dup consecutive repeats to keep the read short.
     seen, screen = set(), []
     for ln in text:

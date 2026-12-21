@@ -487,7 +487,6 @@ const TIER_EMOJI := "emoji"
 const TIER_ICON := "icon"
 const MULT_EMOJI := 2.0
 const MULT_ICON_ON_TOP := 2.0
-const HOME_BIOME := "TheDemos"
 const _IconRegistryScript = preload("res://Core/Factions/IconRegistry.gd")
 
 
@@ -508,12 +507,12 @@ static func vocabulary_tier(farm, north: String, south: String) -> Dictionary:
 	return none
 
 
-## The player's words: [{north, south}], the home biome's axes then the ledger.
+## The player's words: [{north, south}], the root place's axes then the ledger.
 static func vocabulary_words(farm) -> Array:
 	var out: Array = []
 	if farm == null:
 		return out
-	var home = farm.grid.get_biome(HOME_BIOME) if ("grid" in farm and farm.grid != null) else null
+	var home = farm.grid.get_biome(farm.world_tree.root_name()) if ("grid" in farm and farm.grid != null and farm.get("world_tree") != null) else null
 	if home != null and home.quantum_computer != null and home.quantum_computer.register_map != null:
 		var rm = home.quantum_computer.register_map
 		for q in range(int(rm.num_qubits)):
@@ -1214,21 +1213,21 @@ static func _set_reap_count(farm, value: int) -> void:
 		farm.reap_count = value
 
 
-## Biome-rail key that crosses to `emoji`'s Village rescue trade ("" when
-## already there or unknown). Core-side: reads the ActiveBiomeManager autoload.
+## Ring key that crosses to `emoji`'s Village rescue trade ("" when
+## already there or not a charted sibling). Core-side: reads the world tree.
 static func _rail_key_for_trade(emoji: String) -> String:
 	var t := CampaignRuntime.rescue_trade(emoji)
 	var ml := Engine.get_main_loop()
 	if t.is_empty() or not (ml is SceneTree):
 		return ""
 	var abm = (ml as SceneTree).root.get_node_or_null("/root/ActiveBiomeManager")
-	if abm == null or not abm.has_method("get_slot_for_biome"):
+	var farm = InstrumentLocator.resolve_active_farm_main_loop()
+	if abm == null or farm == null or farm.get("world_tree") == null:
 		return ""
 	var biome := str(t.get("biome", ""))
 	if str(abm.get_active_biome()) == biome:
 		return ""
-	var slot := int(abm.get_slot_for_biome(biome))
-	return str(abm.get_slot_key(slot)).to_upper() if slot >= 0 else ""
+	return farm.world_tree.rail_key(farm.world_tree.node_for_biome(biome))
 
 
 static func _format_cost(cost: Dictionary) -> String:

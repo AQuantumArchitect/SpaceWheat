@@ -70,10 +70,14 @@ def test_game_state_and_rig_listener_persist_policy_graph() -> None:
     assert '"policy_graph_jsonl": state.policy_graph_jsonl' in sidecar
     assert 'payload["policy_graph_path"] = policy_graph_path_value' in seed
     assert 'payload["policy_graph_jsonl"] = policy_graph_jsonl_value' in seed
-    assert 'var policy_graph_path = str(cmd.get("policy_graph_path", ""))' in listener
-    assert 'gsm.current_state.policy_graph_path = policy_graph_path' in listener
-    assert 'var policy_graph_jsonl = cmd.get("policy_graph_jsonl", [])' in listener
-    assert 'gsm.current_state.policy_graph_jsonl = typed_lines' in listener
+    # The rig forwards the seed verb; the one writer lives in the instrument.
+    assert '_instrument.configure_seed_state(cmd)' in listener
+    assert 'var policy_graph_path = str(cmd.get("policy_graph_path", ""))' not in listener
+    instrument = _read("Core/Instrumentation/QuantumInstrument.gd")
+    assert 'var policy_graph_path = str(cmd.get("policy_graph_path", ""))' in instrument
+    assert 'gsm.current_state.policy_graph_path = policy_graph_path' in instrument
+    assert 'var policy_graph_jsonl = cmd.get("policy_graph_jsonl", [])' in instrument
+    assert 'gsm.current_state.policy_graph_jsonl = typed_lines' in instrument
     assert '"known_emojis": state.get_known_emojis(),' not in sidecar
 
 

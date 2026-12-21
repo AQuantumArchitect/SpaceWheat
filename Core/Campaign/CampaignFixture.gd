@@ -260,34 +260,9 @@ static func _load_charted_biomes(farm, index: Dictionary, anc: Array, beat_id: S
 			charted.append(b)
 	if charted.is_empty():
 		return
-	var router = farm._get_active_biome_router() if farm.has_method("_get_active_biome_router") else null
-	var free := 99
-	if router != null and router.has_method("get_open_slot_count"):
-		free = int(router.get_open_slot_count())
-	# Priority: biomes the target beat itself reads, then most recently charted.
-	var wanted := _biomes_in(objective_of(index[beat_id]) + trigger_of(index[beat_id]))
-	var order: Array = []
-	for b in wanted:
-		if b in charted:
-			order.append(b)
-	var rev := charted.duplicate()
-	rev.reverse()
-	for b in rev:
-		if not (b in order):
-			order.append(b)
-	var chosen: Array = []
-	for b in order:
-		if farm.grid != null and farm.grid.get_biome(b) != null:
-			chosen.append(b)  # already loaded: no slot needed
-		elif free > 0:
-			chosen.append(b)
-			free -= 1
-		else:
-			report["biomes_skipped"].append(b)
-	# Load in story order, so the slot row reads the way the road went.
+	# Every charted place is built, in story order (parents first): authored
+	# places are bounded by the tree, so there is no slot to run out of.
 	for b in charted:
-		if not (b in chosen):
-			continue
 		var node_id: String = farm.world_tree.node_for_biome(b)
 		var up: String = farm.world_tree.parent(node_id)
 		if up != "" and not farm.world_tree.is_charted(up):

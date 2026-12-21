@@ -2935,7 +2935,7 @@ def main() -> int:
             "policy_trace_limit": policy_trace_limit,
             "biome_discovery_order": newly_discovered_biomes,
             "biome_visit_order": discovered_biomes,
-            "initial_unlocked_biomes": initial_biomes,
+            "initial_charted": initial_biomes,
             "biome_projection_counts": biome_probe_counts,
             "biome_resource_hits": biome_resource_hits,
             "biome_probe_events": biome_probe_events,

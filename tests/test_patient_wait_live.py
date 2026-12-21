@@ -107,7 +107,7 @@ def test_a_paused_world_is_resumed_by_the_pause_verb_and_the_board_comes_back(st
     d = stand
     d.act = "act1"
     # One plot attended by the keys a player presses: the plot, then the Captain's Attend.
-    d.go_biome(d.biome_key(BIOME), settle=10)
+    d.to_biome(BIOME)
     plot = next(p for p in d.field_plots(BIOME))
     d.select_plot(plot["key"].lower())
     d.attend()

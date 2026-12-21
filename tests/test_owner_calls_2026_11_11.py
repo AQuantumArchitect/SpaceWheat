@@ -103,14 +103,6 @@ def test_walkless_rituals_have_walks():
     assert '"fence", "braid", "fuse"' in validate
 
 
-def test_cull_is_the_players_choice():
-    farm = _read("Core/Farm.gd")
-    assert "func cullable_biomes() -> Array[String]:" in farm
-    cull = _read("Core/Campaign/Guide.gd").split("static func _cull(", 1)[1].split("\nstatic func ", 1)[0]
-    assert "pick one to let go" in cull
-    assert "farm.cullable_biomes()" in cull
-
-
 def test_captain_f_on_an_attended_plot_stays_attend_and_says_where_the_plot_goes_next():
     # Stage 1b: F is Attend on the Captain and fast-forward alone on the Ace. A struck plot stays
     # attended, and attending an attended plot is a free no-op, so the chip keeps the verb

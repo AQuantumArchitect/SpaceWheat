@@ -180,6 +180,6 @@ def test_the_tier_rule_is_one_function_with_exact_numbers():
     tier = probe.split("static func vocabulary_tier(")[1].split("\nstatic func ")[0]
     assert "MULT_EMOJI * MULT_ICON_ON_TOP" in tier and "bloch" not in tier
     vocab = probe.split("static func vocabulary_words(")[1].split("\nstatic func ")[0]
-    assert "HOME_BIOME" in vocab and "incorporated_icons" in vocab and "known_icons" not in vocab
+    assert "root_name()" in vocab and "incorporated_icons" in vocab and "known_icons" not in vocab
     assert "vocabulary_tier(" in read_source("UI/PlotGridDisplay.gd")
     assert "vocabulary_tier(" in read_source("Core/Visualization/QuantumField3D.gd")

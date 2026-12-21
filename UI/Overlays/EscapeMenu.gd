@@ -788,7 +788,7 @@ func _make_scenario_peek_panel(idx: int) -> Control:
 		credits_text = "  ".join(top)
 	panel.add_child(_make_kv_row("credits", credits_text if credits_text != "" else "—"))
 	panel.add_child(_make_kv_row("grid", "%d×%d" % [state.grid_width, state.grid_height]))
-	panel.add_child(_make_kv_row("biomes", "%d charted" % state.unlocked_biomes.size()))
+	panel.add_child(_make_kv_row("biomes", "%d charted" % WorldTree.from_state(state).charted_names().size()))
 	return panel
 
 func _toggle_new_peek() -> void:

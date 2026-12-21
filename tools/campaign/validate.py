@@ -124,7 +124,7 @@ def scenario_start(path: Path) -> dict:
 
 
 def scenario_biomes(path: Path) -> list:
-    """The biomes the scenario file unlocks at boot (checked against the tree's start set)."""
+    """The biomes a scenario file names at boot: none. The world tree holds which places are charted."""
     m = re.search(r'unlocked_biomes = Array\[String\]\(\[(.*?)\]\)', path.read_text(encoding="utf-8"))
     return re.findall(r'"([^"]+)"', m.group(1)) if m else []
 
@@ -226,9 +226,9 @@ def check_world_tree(spec: dict, R: "Report", index: dict) -> None:
             biome = pred.get("biome") if isinstance(pred, dict) else None
             if isinstance(biome, str) and biome not in rowed:
                 R.err(b["id"], f"{biome} is not part of the world tree")
-    # 8: the scenario file boots the graphs the tree says are charted at boot
-    if sorted(scenario_biomes(ROOT / "Scenarios" / "demos_normal.tres")) != sorted(S.start_biomes(spec)):
-        R.err("world_tree", "the starting graphs differ from Scenarios/demos_normal.tres unlocked_biomes")
+    # 8: the scenario file names no charted places; the tree's boot rows are the start set
+    if scenario_biomes(ROOT / "Scenarios" / "demos_normal.tres"):
+        R.err("world_tree", "Scenarios/demos_normal.tres names unlocked_biomes; the world tree holds the start set")
 
 
 TOOL_CONFIG = ROOT / "Core" / "GameState" / "ToolConfig.gd"

@@ -84,6 +84,14 @@ def _boot_and_load(rig_boot, fixture: Path):
     r = rig.run_turn(1, "load_game_path", path=str(fixture), timeout_s=120)
     assert r.get("loaded"), r
     terms = rig.run_turn(2, "terminal_state", timeout_s=60)["terminals"]
+    # The version 11 branch rebuilds the tree from the names the save charted: the Demos (the
+    # root, first), the Forest and the Village are charted, and where the save stood is where
+    # the load stands. Every probe is then found by its (biome, register).
+    report = rig.run_turn(3, "biome_slots", timeout_s=60)
+    assert report["charted"][0] == "TheDemos", report
+    assert set(report["charted"]) == {"TheDemos", "StarterForest", "Village"}, report
+    assert set(report["seated"]) == set(report["charted"]), report
+    assert report["path"][0] == "TheDemos" and report["active"] == "TheDemos", report
     return {(t["biome"], t["register"]): t for t in terms if t["bound"]}
 
 

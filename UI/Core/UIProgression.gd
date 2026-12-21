@@ -797,20 +797,7 @@ static func objective_target() -> Dictionary:
 		return _chart_supply_target()
 	if _is_discover_ask(best):
 		var cap := _hat_key_for_frame("captain")
-		if _slots_full():
-			var cull := _named_cull_target()
-			if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_CAPTAIN:
-				return {"key": cap, "hat": cap, "biome": cull}
-			if _mode_prompt("remove_biome") != "":
-				return {"key": _mode_key("remove_biome"), "hat": cap, "biome": cull}
-			if cull != "":
-				var abm := _active_biome_manager()
-				if abm != null and str(abm.get_active_biome()) != cull:
-					var slot := int(abm.get_slot_for_biome(cull))
-					var rail := str(abm.get_slot_key(slot)).to_upper() if slot >= 0 else ""
-					return {"key": rail, "hat": cap, "biome": cull}
-				return {"key": _verb_key_of("remove_biome"), "hat": cap, "biome": cull}
-		# lantern_door: chart paid + open slots still named no coast.
+		# lantern_door: chart paid, and still no coast named.
 		# Chart names the door's biome first (what R will load).
 		var coast := _chart_target_biome()
 		if coast == "":
@@ -1038,12 +1025,9 @@ static func _travel_line(q: Dictionary) -> String:
 		return ""
 	if str(abm.get_active_biome()) == want:
 		return ""
-	var slot := int(abm.get_slot_for_biome(want))
-	if slot < 0:
-		return ""
-	var key := str(abm.get_slot_key(slot)).to_upper()
+	var key := _rail_key_for(want)
 	if key == "":
-		# No slot key reaches it yet. Stay silent rather than name a key that
+	# No ring key reaches it from here. Stay silent rather than name a key that
 		# isn't there — a lie costs more than the missing nudge.
 		return ""
 	# Keyboard-first (wave 4 mill chip named C). If a menu is open, name
@@ -1182,7 +1166,7 @@ static func _is_discover_ask(q: Dictionary) -> bool:
 		if t != "biome_evolving" and t != "biome_state_gte":
 			continue
 		var b := str(pred.get("biome", "")).strip_edges()
-		if b != "" and not _biome_unlocked(b):
+		if b != "" and not _biome_charted(b):
 			return true
 	return false
 
@@ -1234,7 +1218,7 @@ static func _is_coast_field_ask(q: Dictionary) -> bool:
 		if str(pred.get("type", "")) != "biome_evolving":
 			continue
 		var b := str(pred.get("biome", "")).strip_edges()
-		if b != "" and _biome_unlocked(b):
+		if b != "" and _biome_charted(b):
 			return true
 	return false
 
@@ -1576,7 +1560,7 @@ static func _spark_walk_line() -> String:
 	var here := _active_biome_name()
 	if not _biome_is_open_here(here):
 		for name in ["ZenoLatch", "GildedRot", "ShrineOfAshes"]:
-			if _biome_unlocked(name):
+			if _biome_charted(name):
 				var cross := _cross_to(name)
 				if cross != "":
 					return cross
@@ -1833,11 +1817,11 @@ static func _berry_ask_biome(q: Dictionary) -> String:
 	return ""
 
 
-static func _biome_unlocked(bname: String) -> bool:
-	var abm := _active_biome_manager()
-	if abm == null or not abm.has_method("get_slot_for_biome"):
+static func _biome_charted(bname: String) -> bool:
+	var farm = _active_farm()
+	if farm == null or farm.get("world_tree") == null:
 		return false
-	return int(abm.get_slot_for_biome(bname)) >= 0
+	return farm.world_tree.is_charted(farm.world_tree.node_for_biome(bname))
 
 
 const PLOT_HOMEROW := "GHJKL;"
@@ -1884,10 +1868,7 @@ static func _cross_to(want: String) -> String:
 		return ""
 	if str(abm.get_active_biome()) == want:
 		return ""
-	var slot := int(abm.get_slot_for_biome(want))
-	if slot < 0:
-		return ""
-	var key := str(abm.get_slot_key(slot)).to_upper()
+	var key := _rail_key_for(want)
 	if key == "":
 		return ""
 	return "▸ [%s] crosses to %s" % [key, want]
@@ -2644,9 +2625,7 @@ static func _berry_walk_line(q: Dictionary = {}) -> String:
 		# the_rite: GildedRot was culled to Chart later coasts. Cross is
 		# empty off-spindle; mill Superpose on leftover 🔭 is the wrong
 		# country. Chart (cull first if TYUIOP is full). Never cull Woodlot.
-		if not _biome_unlocked(want):
-			if _slots_full():
-				return _cull_walk_line()
+		if not _biome_charted(want):
 			var wearing_chart := str(ToolConfig.get_current_frame())
 			if wearing_chart != ToolConfig.FRAME_CAPTAIN:
 				return "▸ [7] Captain, then [R] Chart %s" % want
@@ -2843,10 +2822,11 @@ static func _supply_short(emoji: String, cost: int) -> bool:
 
 static func _rail_key_for(biome_name: String) -> String:
 	var abm := _active_biome_manager()
-	if abm == null or biome_name == "" or str(abm.get_active_biome()) == biome_name:
+	var farm = _active_farm()
+	if abm == null or farm == null or farm.get("world_tree") == null or biome_name == "" \
+	or str(abm.get_active_biome()) == biome_name:
 		return ""
-	var slot := int(abm.get_slot_for_biome(biome_name))
-	return str(abm.get_slot_key(slot)).to_upper() if slot >= 0 else ""
+	return farm.world_tree.rail_key(farm.world_tree.node_for_biome(biome_name))
 
 
 static func _board_open() -> bool:
@@ -3170,7 +3150,7 @@ static func _named_discover_target() -> String:
 		if t != "biome_evolving" and t != "biome_state_gte":
 			continue
 		var b := str(pred.get("biome", "")).strip_edges()
-		if b != "" and not _biome_unlocked(b):
+		if b != "" and not _biome_charted(b):
 			return b
 	return ""
 
@@ -3187,7 +3167,6 @@ static func _chart_target_biome() -> String:
 static func _discover_walk_line() -> String:
 	# Captain R charts the icon under the cursor; an open door names the place.
 	# Buy the 📜 first. Do not chart for them.
-	# lantern_door: slots full made ▸ still [R] with no named cull.
 	# lantern_door: unreadable wallet is chart-short — fail toward the walk.
 	if _chart_short():
 		return _chart_supply_line()
@@ -3198,8 +3177,6 @@ static func _discover_walk_line() -> String:
 		return _waiting_arc_line()
 	if _in_icon_submenu() or _menu_open():
 		return "▸ ESC closes"
-	if _slots_full():
-		return _cull_walk_line()
 	var chart := _chart_target_biome()
 	var coast := chart if chart != "" else _named_discover_target()
 	var wearing := str(ToolConfig.get_current_frame())
@@ -3261,9 +3238,7 @@ static func _teaching_target() -> Dictionary:
 		return {"key": "", "hat": druid, "biome": coast}
 	var abm := _active_biome_manager()
 	if abm != null and str(abm.get_active_biome()) != coast:
-		var slot := int(abm.get_slot_for_biome(coast))
-		var rail := str(abm.get_slot_key(slot)).to_upper() if slot >= 0 else ""
-		return {"key": rail, "hat": druid, "biome": coast}
+		return {"key": _rail_key_for(coast), "hat": druid, "biome": coast}
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
 		return {"key": druid, "hat": druid, "biome": coast}
 	var want := _glyph_plot_key("🪔")
@@ -3292,69 +3267,9 @@ static func teaching_wrong_hat_refusal() -> String:
 	return "The Bridge Teaching holds the lamp — %s" % rest
 
 
-static func _slots_full() -> bool:
-	var abm := _active_biome_manager()
-	if abm == null or not abm.has_method("has_open_biome_slot"):
-		return false
-	return not bool(abm.has_open_biome_slot())
-
-
-static func _named_cull_target() -> String:
-	var farm = _active_farm()
-	if farm == null or not farm.has_method("named_cull_target"):
-		return ""
-	var gate = farm.named_cull_target()
-	if not (gate is Dictionary) or not bool(gate.get("ok", false)):
-		return ""
-	return str(gate.get("biome_name", "")).strip_edges()
-
-
-static func _cull_walk_line() -> String:
-	# One next key. Name the cull target. Do not cull for them.
-	# Captain Q is Cull (second mode); F confirm stays on the destructive chord.
-	var want := _named_cull_target()
-	if want == "Woodlot":
-		var plant := _live_atom_plant_line()
-		if plant != "":
-			return plant
-		# Demos 40/40: leftover discover mill named keep Woodlot with no
-		# followable key. Unsigned Arc is the live catalog. Never cull Woodlot.
-		# Menu-open ESC here ping-ponged grind X/I/ESC and never Accepted.
-		var arc := _waiting_arc_line()
-		if arc != "":
-			return arc
-		# island_free / Demos 40/40: leftover OPEN Arc rows are fired flags.
-		# Keep Woodlot (never cull). An empty board last-resort [C]
-		# ping-ponged grind C/ESC and never named a door.
-		var board := _unsigned_board_offer()
-		if not board.is_empty():
-			return _board_walk_line(board)
-		if _in_icon_submenu() or _menu_open():
-			return "▸ ESC closes"
-		return "▸ slots full — keep Woodlot"
-	if _cull_confirm_pending():
-		if want == "":
-			return "▸ [F] confirms cull"
-		return "▸ [F] confirms cull %s" % want
-	if _in_icon_submenu() or _menu_open():
-		return "▸ ESC closes"
-	if want == "":
-		return "▸ slots full — no named cull"
-	var wearing := str(ToolConfig.get_current_frame())
-	if wearing != ToolConfig.FRAME_CAPTAIN:
-		return "▸ [7] Captain — cull %s" % want
-	var cross := _cross_to(want)
-	if cross != "":
-		return cross
-	if _mode_prompt("remove_biome") != "":
-		return "▸ %s — cull %s" % [_mode_prompt("remove_biome"), want]
-	return "▸ [Q] culls %s" % want
-
-
 static func chart_short_refusal() -> String:
-	# Captain-R Chart / Add Biome while the 📜 price is short. Name the walk,
-	# not a dead [R]. Only when it really is short — a full spindle keeps its
-	# own (cull) reason. Baskets are named only when a gather is the walk.
+	# Captain-R Chart while the 📜 price is short. Name the walk,
+	# not a dead [R]. Only when it really is short. Baskets are named only when a gather is the walk.
 	if not _chart_short():
 		return ""
 	var res := _chart_resource()
@@ -3382,14 +3297,6 @@ static func chart_need_words() -> String:
 static func basket_short_refusal() -> String:
 	# Banner-side: unaffordable OR under the 🧺 reserve. Names the trade walk.
 	return supply_refusal("🧺", gather_price())
-
-
-static func slots_full_refusal() -> String:
-	# Captain-R Chart / Add Biome when the spindle is full. Name the cull, not a dead [R].
-	var rest := _cull_walk_line().replace("▸ ", "").strip_edges()
-	if rest == "" or rest == "ESC closes":
-		return "Biome slots full"
-	return "slots full — %s" % rest
 
 
 static func plant_full_refusal() -> String:
@@ -3451,11 +3358,9 @@ static func _board_walk_line(q: Dictionary) -> String:
 		if abm != null and str(abm.get_active_biome()) != want:
 			if _menu_open():
 				return "▸ ESC closes"
-			var slot := int(abm.get_slot_for_biome(want))
-			if slot >= 0:
-				var key := str(abm.get_slot_key(slot)).to_upper()
-				if key != "":
-					return "▸ [%s] crosses to %s" % [key, want]
+			var key := _rail_key_for(want)
+			if key != "":
+				return "▸ [%s] crosses to %s" % [key, want]
 	var board = _quest_board()
 	if board != null and board.has_method("fill_shortfall_cue"):
 		var short := str(board.fill_shortfall_cue(q)).strip_edges()

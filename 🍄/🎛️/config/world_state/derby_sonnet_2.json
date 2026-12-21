@@ -4,7 +4,7 @@
   "scenario_id": "default",
   "resource_mode": "set",
   "resources": {"👥": 350, "🌾": 280, "🍞": 300, "❄️": 200, "🌱": 150, "⚙": 140, "🔥": 130},
-  "unlocked_biomes": ["StarterForest", "Village", "WildHill"],
+  "charted": ["StarterForest", "Village", "WildHill"],
   "active_biome": "Village",
   "known_icons": [{"north": "🌾", "south": "👥"}, {"north": "🍞", "south": "⚙"}],
   "strict_biome_economy": true

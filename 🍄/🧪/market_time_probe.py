@@ -127,7 +127,7 @@ def pause_verb(d):
 def act(d, name):
     """One honest action alone. Keys only, each pressed by hat and verb name."""
     d.menu.close()                        # the board is open: its keys are not the field's
-    d.go_biome(d.biome_key("Village"), settle=10)
+    d.to_biome("Village")
     plots = village_plots(d)
     if name == "strike":          # attend then strike each Village plot
         for k in plots:

@@ -50,7 +50,7 @@ const ACE_FAST_FORWARD_PHRAMES := 120
 
 # Access autoloads safely
 @onready var _verbose = get_node_or_null("/root/VerboseConfig")
-@onready var _observation_frame = get_node_or_null("/root/ObservationFrame")
+
 @onready var _chain_tracker = get_node_or_null("/root/ActionChainTracker")
 @onready var _active_biome_mgr = get_node_or_null("/root/ActiveBiomeManager")
 
@@ -554,11 +554,7 @@ func _handle_biome_row_input(event: InputEvent) -> bool:
 	if i < 0:
 		return false
 	var key_label: String = InputBindingRegistry.BIOME_ACTIONS[i]
-	if _active_biome_mgr:
-		var slot_key = _active_biome_mgr.get_slot_key(i)
-		if slot_key != "":
-			key_label = slot_key
-	_select_biome(i, key_label)
+	_step_to_sibling(i, key_label)
 	return true
 
 
@@ -1455,27 +1451,19 @@ func apply_chain_gate(positions) -> void:
 ## BIOME SELECTION (TYUIOP Row)
 ## ============================================================================
 
-func _select_biome(biome_idx: int, key: String) -> void:
-	# Select a biome from the TYUIOP row.
-
-	# Args:
-	# biome_idx: Which biome (0-5) was selected (T=0, Y=1, U=2, I=3, O=4, P=5)
-	# key: The key that was pressed (for logging)
-	if not _active_biome_mgr:
-		_verbose.warn("input", "~", "ActiveBiomeManager not available")
+func _step_to_sibling(index: int, key: String) -> void:
+	# Step to the place that sits beside this one on the parent ring (T = 0 .. P = 5).
+	# The tree decides whether it can be done and what to say when it cannot.
+	if not farm:
 		return
-
-	var new_biome = _active_biome_mgr.get_biome_for_slot(biome_idx)
-	if new_biome == "":
-		_verbose.info("input", "•", "Biome slot %s unassigned" % key)
-		RefusalVoice.note("no biome in slot %s yet — Captain hat (7): R discovers one" % key)
+	var old_biome := str(_active_biome_mgr.get_active_biome()) if _active_biome_mgr else ""
+	var result: Dictionary = farm.step_to_sibling(index)
+	if not bool(result.get("success", false)):
+		_verbose.info("input", "•", "Ring key %s: %s" % [key, str(result.get("message", ""))])
+		RefusalVoice.note(str(result.get("message", "nothing there")))
 		return
-
-	var old_biome = _active_biome_mgr.get_active_biome()
-
-	# Switch active biome, then repoint the Focus (same slot, keep checks, no action).
-	_active_biome_mgr.set_active_biome(new_biome)
-	confirm_biome_switch(old_biome, new_biome, key)
+	# Repoint the Focus (same slot, keep checks, no action).
+	confirm_biome_switch(old_biome, str(result.get("biome_name", "")), key)
 
 
 ## Shared tail for any biome-switch trigger (TYUIOP direct-pick here, and mouse
@@ -1767,6 +1755,26 @@ func cycle_frame_hat(delta: int) -> void:
 	_verbose.debug("input", "~", "Frame → %s" % ToolConfig.get_current_frame())
 
 
+## The A/D crawl on the biome layer: the next (D) or previous (A) charted place
+## on the parent ring, wrapping, skipping the one you stand in.
+func _step_ring(delta: int) -> void:
+	if not farm or not farm.has_method("parent_ring"):
+		return
+	var ring: Array = farm.parent_ring()
+	var here := str(_active_biome_mgr.get_active_biome()) if _active_biome_mgr else ""
+	var at := -1
+	for i in range(ring.size()):
+		if str(ring[i].get("name", "")) == here:
+			at = i
+	if at < 0:
+		return
+	for step in range(1, ring.size()):
+		var i := posmod(at + step * (1 if delta > 0 else -1), ring.size())
+		if bool(ring[i].get("charted", false)):
+			_step_to_sibling(int(ring[i].get("register", i)), "D" if delta > 0 else "A")
+			return
+
+
 func step_active_layer(layer: int, delta: int) -> void:
 	# A/D crawl dispatched by PlayerShell's cursor_layer.
 	# 0 (surface) → surface_ring_step_requested  → PlayerShell cycles overlay
@@ -1779,15 +1787,7 @@ func step_active_layer(layer: int, delta: int) -> void:
 		1:
 			cycle_frame_hat(delta)
 		2:
-			if not _active_biome_mgr:
-				return
-			var old_biome: String = _active_biome_mgr.get_active_biome()
-			if delta > 0:
-				_active_biome_mgr.cycle_next()
-			else:
-				_active_biome_mgr.cycle_prev()
-			var new_biome: String = _active_biome_mgr.get_active_biome()
-			_apply_biome_switch(old_biome, new_biome, "D" if delta > 0 else "A")
+			_step_ring(delta)
 		3:
 			step_active_plot(delta)
 
@@ -1931,43 +1931,6 @@ func _toggle_bulk_check_active_biome() -> void:
 		_instrument.checked_plots.append(grid_pos)
 		plot_checked.emit(grid_pos, true)
 	_verbose.debug("input", "☑", "Bulk-checked %d plots in %s" % [_instrument.checked_plots.size(), biome_name])
-
-
-func _clear_checks_and_cycle_biome() -> void:
-	# Shift+4E: Full quantum reset + cycle to next biome (fresh start).
-
-	# Performs:
-	# - Clear all checkmarks
-	# - Deselect all plots
-	# - Reset selection state
-	# - Reset quantum simulation (if available)
-	# - Cycle to next biome
-	_verbose.info("input", "⇧4E", "QUANTUM RESET + CYCLE - Clearing selections and cycling biome")
-
-	# Clear all checkmarks
-	clear_all_checks()
-
-	# Deselect all plots visually
-	if plot_grid_display:
-		plot_grid_display.set_selected_plot(GridSentinel.INVALID_POSITION)
-
-	# Reset current selection state (instrument is the single source of truth)
-	_instrument.clear_plot()
-	_instrument.set_last_selected_position(GridSentinel.INVALID_POSITION)
-
-	# Reset quantum simulation (if farm has reset method)
-	if farm and farm.has_method("reset_quantum_state"):
-		farm.reset_quantum_state()
-		_verbose.info("input", "⚛️", "Quantum state reset")
-	else:
-		_verbose.debug("input", "~", "No quantum reset method available (farm.reset_quantum_state)")
-
-	# Cycle to next biome
-	var result = _instrument.action_cycle_biome() if _instrument else {"success": false}
-	if result.get("success", false):
-		_verbose.info("input", "✓", "Reset complete + cycled to %s" % result.get("new_biome", "next biome"))
-	else:
-		_verbose.warn("input", "⚠️", "Failed to cycle biome: %s" % result.get("message", "unknown"))
 
 
 ## ============================================================================
@@ -2541,12 +2504,7 @@ func _block_reason_for_player(action_name: String) -> String:
 				return chart_walk
 			if not gate.is_empty():
 				var gmsg := str(gate.get("message", ""))
-				# lantern_door: "Biome slots full" named no cull target and no
-				# key. Banner and toast share UIProgression.slots_full_refusal.
-				if not bool(gate.get("ok", false)) and gmsg == "Biome slots full":
-					var named := UIProgression.slots_full_refusal()
-					if named != "":
-						return named
+
 				# "Insufficient resources" without the number cost marathon #6
 				# three legs — name the cost and the holdings.
 				if not bool(gate.get("ok", false)) and gmsg != "" and gmsg != "Insufficient resources":
@@ -3058,7 +3016,7 @@ func _get_target_biome_for_granularity() -> Dictionary:
 
 ## Verbs that act on the focused plot. At NULL they refuse (see _execute_action).
 ## The biome-wide and global verbs (reap, fast_forward, discover/remove biome,
-## cycle_biome, gauge_fix/scramble, clear_all, forecast) are not here, nor are
+## gauge_fix/scramble, clear_all, forecast) are not here, nor are
 ## inject_icon (grows the biome by a new register) and inspect_qubit (reads the
 ## biome's loop card): neither needs a plot.
 const PLOT_VERBS := [
@@ -3194,8 +3152,7 @@ func _execute_action(action_name: String) -> Dictionary:
 				_select_frame_hat(ToolConfig.default_frame())
 		"ascend":
 			result = _instrument.action_ascend()
-		"cycle_biome", "toggle_view":
-			result = _instrument.action_cycle_biome()
+
 		"remove_icon":
 			result = MacroActions.dispatch(_instrument, MacroActions.KIND_REMOVE_ICON, {"biome_name": biome_name, "grid_pos": grid_pos})
 			# (story notification now fires inside QuantumInstrument.action_remove_icon)

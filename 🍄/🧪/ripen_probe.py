@@ -27,9 +27,9 @@ def main():
     base = (ROOT / "Scenarios/demos_normal.tres").read_text()
     base = base.replace('scenario_id = "demos_normal"', f'scenario_id = "{SCEN_ID}"')
     base = base.replace(
-        'unlocked_biomes = Array[String](["StarterForest", "Village", "TheDemos"])',
+        'unlocked_biomes = Array[String]([])',
         f'unlocked_biomes = Array[String](["StarterForest", "{TARGET}"])')
-    base = base.replace('active_biome_name = "StarterForest"', f'active_biome_name = "{TARGET}"')
+    base = base.replace('active_biome_name = ""', f'active_biome_name = "{TARGET}"')
     SCEN_PATH.write_text(base)
 
     xdg = Path(tempfile.mkdtemp(prefix="sw_ripen_"))

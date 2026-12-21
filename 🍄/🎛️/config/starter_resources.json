@@ -31,7 +31,7 @@
     {"north": "🌾", "south": "👥"}
   ],
 
-  "unlocked_biomes": ["StarterForest", "Village"],
+  "charted": ["StarterForest", "Village"],
   "active_biome": "Village",
 
   "economy_notes": {

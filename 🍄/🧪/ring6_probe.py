@@ -45,8 +45,8 @@ def main():
         return g.get("biomes", g)
 
     def biome_key(name):
-        for s in go("biome_slots").get("slots", []):
-            if s.get("biome") == name:
+        for s in go("biome_slots").get("parent_ring", []):
+            if s.get("charted") and s.get("name") == name:
                 return s.get("key")
         return None
 

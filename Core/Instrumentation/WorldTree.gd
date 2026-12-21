@@ -12,6 +12,7 @@ extends RefCounted
 
 const SCHEMA := "world_tree/v1"
 const DEFAULT_DEPTH_CAP := 3
+const DEFAULT_MAX_CHARTED := 6
 
 ## One voice for every refusal this tree makes.
 const REFUSALS := {
@@ -19,6 +20,7 @@ const REFUSALS := {
 	"parent_uncharted": "The place that holds this icon is not charted yet.",
 	"uncharted": "Chart it from the place above first: Up, then Chart.",
 	"door_closed": "No door opens into this place yet.",
+	"too_many_charted": "%d inner worlds are charted already. Cull one to chart another.",
 	"depth_cap": "Depth %d exceeds depth_cap %d",
 	"not_incorporated": "This world only opens to icons you've truly incorporated — track it (Icon-hat F), then incorporate it (R) once ripe.",
 	"cull_root": "The root cannot be culled.",
@@ -28,9 +30,9 @@ const REFUSALS := {
 
 ## node_id -> {parent: node_id|"", register: int, pair: "N/S", name: String,
 ## authored: bool, depth: int, charted: bool, seed: Dictionary}.
-## An authored node's register is -1 (the pair names it in its parent) and its
-## charted flag is read from the one store of authored places (see
-## _authored_charted); only generated nodes keep their own flag.
+## An authored node's register is -1 until it is asked for (the pair names it in
+## its parent). Every node, authored or generated, keeps its own charted flag:
+## this tree is the one store of which places are charted.
 var nodes: Dictionary = {}
 var root: String = ""
 var path: Array = []
@@ -38,6 +40,9 @@ var writer: String = "spacewheat"
 var farm: Node = null
 
 var _rows: Dictionary = {}  # authored name -> campaign row
+
+## Names an older save charted that the world has no row for (a drawn biome).
+var unplaced: Array[String] = []
 
 
 static func _sha16(text: String) -> String:
@@ -80,7 +85,7 @@ static func from_campaign(rows: Array) -> WorldTree:
 			"name": name,
 			"authored": true,
 			"depth": 0,
-			"charted": false,
+			"charted": parent_name == "" or bool(row.get("boot_charted", false)),
 			"seed": {},
 		}
 		if parent_name == "" and t.root == "":
@@ -148,25 +153,24 @@ func is_authored(node_id: String) -> bool:
 
 
 func is_charted(node_id: String) -> bool:
-	var n: Dictionary = nodes.get(node_id, {})
-	if n.is_empty():
-		return false
-	if bool(n.get("authored", false)):
-		return _authored_charted(str(n.get("name", "")))
-	return bool(n.get("charted", false))
+	return bool(nodes.get(node_id, {}).get("charted", false))
 
 
-## The one store of authored charted places until the tree owns it: the root
-## is always charted, every other authored place is charted while the
-## observation frame lists it as unlocked.
-func _authored_charted(biome_name: String) -> bool:
-	if biome_name == root_name():
-		return true
-	var loop = Engine.get_main_loop()
-	var frame = loop.root.get_node_or_null("/root/ObservationFrame") if loop and loop.root else null
-	if frame == null or not frame.has_method("get_unlocked_biomes"):
+## A free boot place that hangs from the root: the places the run stands on
+## and may not cull (a row whose door is boot and whose price is nothing).
+func is_seed(node_id: String) -> bool:
+	if not is_authored(node_id) or parent(node_id) == "":
 		return false
-	return biome_name in frame.get_unlocked_biomes()
+	return door_beats(node_id) == ["boot"] and price(node_id).is_empty()
+
+
+## How many generated insides are charted now (what the cap counts).
+func charted_generated_count() -> int:
+	var count := 0
+	for id in nodes:
+		if not is_authored(str(id)) and is_charted(str(id)):
+			count += 1
+	return count
 
 
 func _generated_rules() -> Dictionary:
@@ -296,10 +300,13 @@ func ring(graph_id: String) -> Array:
 			continue
 		var id := node_at(graph_id, register)
 		var authored := is_authored(id)
+		var keys: Array = InputBindingRegistry.get_biome_keys()
 		out.append({
 			"register": register,
+			"key": str(keys[register]).to_upper() if register < keys.size() else "",
 			"pair": _pair_at(graph_id, register),
 			"node_id": id,
+			"name": str(nodes[id].get("name", "")),
 			"inside": str(nodes[id].get("name", "")) if authored else "",
 			"charted": is_charted(id),
 			"kept": is_kept(graph_id, register),
@@ -364,6 +371,9 @@ func can_chart(node_id: String, farm_ref: Node) -> Dictionary:
 			return {"ok": false, "error": "door_closed", "message": REFUSALS["door_closed"]}
 		return {"ok": true, "node": n}
 	var rules := _generated_rules()
+	var max_charted := int(rules.get("max_charted", DEFAULT_MAX_CHARTED))
+	if charted_generated_count() >= max_charted:
+		return {"ok": false, "error": "too_many_charted", "message": REFUSALS["too_many_charted"] % max_charted}
 	var cap := int(rules.get("depth_cap", DEFAULT_DEPTH_CAP))
 	if int(n.get("depth", 0)) > cap:
 		return {"ok": false, "error": "depth_cap",
@@ -384,7 +394,7 @@ func can_chart(node_id: String, farm_ref: Node) -> Dictionary:
 
 
 func mark_charted(node_id: String) -> void:
-	if nodes.has(node_id) and not is_authored(node_id):
+	if nodes.has(node_id):
 		nodes[node_id]["charted"] = true
 
 
@@ -396,14 +406,13 @@ func stand_at(node_id: String) -> void:
 
 
 ## The charted ids of a node's subtree, the node last (deepest first), each
-## marked uncharted. Authored nodes are reported but their flag is not ours.
+## marked uncharted.
 func close(node_id: String) -> Array:
 	var closed: Array = []
 	for id in _subtree(node_id):
 		if is_charted(id):
 			closed.append(id)
-			if not is_authored(id):
-				nodes[id]["charted"] = false
+			nodes[id]["charted"] = false
 	return closed
 
 
@@ -489,17 +498,39 @@ func route(from_id: String, to_id: String) -> Array:
 	return steps
 
 
-## Charted names, depth first from the root, register order.
-func charted_names() -> Array[String]:
+## The ring key (T Y U I O P) that steps to this node from where you stand: it
+## must be charted and a sibling of the place you stand in. "" otherwise.
+func rail_key(node_id: String) -> String:
+	if node_id == "" or not is_charted(node_id) or node_id == current():
+		return ""
+	var up := parent(current())
+	if up == "" or parent(node_id) != up:
+		return ""
+	var keys: Array = InputBindingRegistry.get_biome_keys()
+	var register := register_of(node_id)
+	return str(keys[register]).to_upper() if register >= 0 and register < keys.size() else ""
+
+
+## Charted ids, depth first from the root, register order: parents before
+## their insides. The grid's rows and every list of the world come from here.
+func charted_ids() -> Array[String]:
 	var out: Array[String] = []
 	_collect_charted(root, out)
+	return out
+
+
+## Charted names in the same order.
+func charted_names() -> Array[String]:
+	var out: Array[String] = []
+	for id in charted_ids():
+		out.append(str(nodes[id].get("name", "")))
 	return out
 
 
 func _collect_charted(node_id: String, out: Array[String]) -> void:
 	if node_id == "" or not is_charted(node_id):
 		return
-	out.append(str(nodes[node_id].get("name", "")))
+	out.append(node_id)
 	for child in _children(node_id):
 		_collect_charted(child, out)
 
@@ -534,7 +565,6 @@ func to_dict() -> Dictionary:
 	var saved := nodes.duplicate(true)
 	for id in saved:
 		if bool(saved[id].get("authored", false)):
-			saved[id]["charted"] = is_charted(str(id))
 			saved[id]["register"] = register_of(str(id))
 	return {
 		"schema": SCHEMA,
@@ -558,7 +588,12 @@ static func from_dict(data: Dictionary) -> WorldTree:
 	if saved is Dictionary:
 		for id in saved:
 			var n = saved[id]
-			if not (n is Dictionary) or bool(n.get("authored", false)):
+			if not (n is Dictionary):
+				continue
+			if bool(n.get("authored", false)):
+				# An authored row comes from the campaign; the save says whether it is charted.
+				if t.nodes.has(str(id)):
+					t.nodes[str(id)]["charted"] = bool(n.get("charted", false)) or str(id) == t.root
 				continue
 			t.nodes[str(id)] = {
 				"parent": str(n.get("parent", "")),
@@ -587,4 +622,31 @@ static func from_dict(data: Dictionary) -> WorldTree:
 				kept.append(str(id))
 	if not kept.is_empty() and kept[0] == t.root:
 		t.path = kept
+	return t
+
+
+# ── From a loaded state ─────────────────────────────────────────────────────
+
+## The tree a loaded state describes. A version 12 save carries it whole. A
+## version 11 save (and a scenario) names its charted places in unlocked_biomes
+## instead: each name that has a row is charted, with the places above it; a name
+## with no row is in `unplaced` for the loader to close. Where you stand is the
+## saved path, or the place the old state named, or the root.
+static func from_state(state) -> WorldTree:
+	var saved = state.world_tree if "world_tree" in state else {}
+	if saved is Dictionary and not saved.is_empty() and int(state.save_version) >= 12:
+		return from_dict(saved)
+	var t := from_campaign(CampaignRuntime.tree_rows())
+	var names: Array = state.unlocked_biomes if "unlocked_biomes" in state else []
+	for raw in names:
+		var id := t.node_for_biome(str(raw))
+		if id == "":
+			if str(raw) != "" and str(raw) not in t.unplaced:
+				t.unplaced.append(str(raw))
+			continue
+		for up in t.path_to(id):
+			t.nodes[up]["charted"] = true
+	var standing := t.node_for_biome(str(state.active_biome_name) if "active_biome_name" in state else "")
+	if standing != "" and t.is_charted(standing):
+		t.path = t.path_to(standing)
 	return t

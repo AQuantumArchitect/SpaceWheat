@@ -219,15 +219,7 @@ func _ready() -> void:
 	stretch = true
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	# The rail is slot-ordered (TYUIOP): a slot rebind or unlock must reflow the orbs
-	# even while the active biome stays put. Blanking _last_biome forces the next tick's
-	# full rebuild (the fade-in guard reads _last_biome != "", so no spurious fade).
-	var abm_boot = get_node_or_null("/root/ActiveBiomeManager")
-	if abm_boot != null:
-		if abm_boot.has_signal("biome_order_changed"):
-			abm_boot.biome_order_changed.connect(func(_order): _last_biome = "")
-		if abm_boot.has_signal("slot_assignment_changed"):
-			abm_boot.slot_assignment_changed.connect(func(_i, _n): _last_biome = "")
+
 	_sv = SubViewport.new()
 	_sv.own_world_3d = true
 	_sv.transparent_bg = false
@@ -341,6 +333,16 @@ func _connect_reveal_signals(farm: Node) -> void:
 		farm.terminal_released.connect(_on_terminal_released)
 	if farm.has_signal("biome_icons_changed") and not farm.biome_icons_changed.is_connected(_on_biome_icons_changed):
 		farm.biome_icons_changed.connect(_on_biome_icons_changed)
+	# The rail is the parent ring (TYUIOP): charting or culling a place must reflow
+	# the orbs even while the active biome stays put. Blanking _last_biome forces the
+	# next tick's full rebuild (the fade-in guard reads _last_biome != "", so no
+	# spurious fade).
+	if farm.has_signal("world_tree_changed") and not farm.world_tree_changed.is_connected(_on_world_tree_changed):
+		farm.world_tree_changed.connect(_on_world_tree_changed)
+
+
+func _on_world_tree_changed() -> void:
+	_last_biome = ""
 
 
 ## A biome's icon set changed: forget what was drawn so the next tick redraws.
@@ -357,6 +359,8 @@ func _disconnect_reveal_signals(farm: Node) -> void:
 		farm.terminal_released.disconnect(_on_terminal_released)
 	if farm.has_signal("biome_icons_changed") and farm.biome_icons_changed.is_connected(_on_biome_icons_changed):
 		farm.biome_icons_changed.disconnect(_on_biome_icons_changed)
+	if farm.has_signal("world_tree_changed") and farm.world_tree_changed.is_connected(_on_world_tree_changed):
+		farm.world_tree_changed.disconnect(_on_world_tree_changed)
 
 
 ## Cosmetic reveal state (mirrors QuantumForceGraph._is_plot_revealed). Fail OPEN
@@ -996,20 +1000,19 @@ func _rebuild_portals(active_name: String) -> void:
 		var loaded_nm := str(bb.get_biome_type()) if bb != null and bb.has_method("get_biome_type") else ""
 		if loaded_nm != "":
 			by_name[loaded_nm] = bb
-	var abm = get_node_or_null("/root/ActiveBiomeManager")
 	var entries := []   # {name, key, biome (null → placeholder)}
 	var slotted := {}
-	if abm != null and abm.has_method("get_slot_count"):
-		for si in range(int(abm.get_slot_count())):
-			var nm := str(abm.get_biome_for_slot(si))
-			if nm == "":
-				continue
-			slotted[nm] = true
-			if nm == active_name:
-				continue
-			var bb2 = by_name.get(nm)
-			entries.append({"name": nm, "key": str(abm.get_slot_key(si)),
-				"biome": bb2 if _biome_ok(bb2) else null})
+	var ring: Array = farm_ref.parent_ring() if farm_ref != null and is_instance_valid(farm_ref) and farm_ref.has_method("parent_ring") else []
+	for entry in ring:
+		if not bool(entry.get("charted", false)):
+			continue
+		var nm := str(entry.get("name", ""))
+		slotted[nm] = true
+		if nm == active_name:
+			continue
+		var bb2 = by_name.get(nm)
+		entries.append({"name": nm, "key": str(entry.get("key", "")),
+			"biome": bb2 if _biome_ok(bb2) else null})
 	for nm3 in by_name.keys():
 		if str(nm3) == active_name or slotted.has(nm3):
 			continue
@@ -2488,12 +2491,15 @@ func _dive_to_biome(nm: String) -> void:
 	if abm == null or not abm.has_method("set_active_biome"):
 		return
 	var old := str(abm.get_active_biome()) if abm.has_method("get_active_biome") else ""
+	# The ring key is read before the move: the ring is the one beside where you stand now.
+	var key := ""
+	if farm_ref != null and is_instance_valid(farm_ref) and farm_ref.has_method("parent_ring"):
+		for entry in farm_ref.parent_ring():
+			if str(entry.get("name", "")) == nm:
+				key = str(entry.get("key", ""))
 	abm.set_active_biome(nm)
 	var now := str(abm.get_active_biome()) if abm.has_method("get_active_biome") else nm
 	if now == nm and nm != old:
-		var key := ""
-		if abm.has_method("get_slot_for_biome") and abm.has_method("get_slot_key"):
-			key = str(abm.get_slot_key(int(abm.get_slot_for_biome(nm))))
 		biome_confirmed.emit(old, nm, key)
 	elif now != nm:
 		_toast("mid-crossing — tap %s again in a moment" % nm)

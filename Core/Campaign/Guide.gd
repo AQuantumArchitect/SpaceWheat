@@ -791,14 +791,32 @@ static func _travel(biome: String, q: Dictionary) -> Dictionary:
 	_t("travel %s" % biome)
 	if biome == "" or UIP._active_biome_name() == biome:
 		return {}
-	var abm := UIP._active_biome_manager()
-	if abm == null:
-		return {}
-	var slot := int(abm.get_slot_for_biome(biome))
-	if slot < 0:
+	var farm = UIP._active_farm()
+	var tree = farm.world_tree if farm != null and farm.get("world_tree") != null else null
+	var node_id: String = tree.node_for_biome(biome) if tree != null else ""
+	if node_id == "" or not tree.is_charted(node_id):
 		return _chart(biome, q)
-	var key := str(abm.get_slot_key(slot)).to_upper()
-	return _chord(_close_first() + [["to " + biome_label(biome), key]], q, "travel")
+	# The tree's own route: Up for each level out, a ring key for a charted
+	# sibling, a plot key and Chart for each level in.
+	var route: Array = tree.route(tree.current(), node_id)
+	if route.is_empty():
+		return {}
+	var parts: Array = _close_first()
+	for step in route:
+		var verb := str(step.get("verb", ""))
+		if verb == "ascend":
+			parts.append_array(_wear_for("ascend"))
+			parts.append(["Up", _verb("up")])
+		elif verb == "step":
+			parts.append(["to " + biome_label(biome), tree.rail_key(node_id)])
+		else:
+			var plot_keys: Array = InputBindingRegistry.get_plot_keys()
+			var index := int(step.get("index", -1))
+			if index >= 0 and index < plot_keys.size():
+				parts.append(["pick the icon", str(plot_keys[index]).to_upper()])
+			parts.append_array(_wear_for("chart"))
+			parts.append(["Chart", _verb("chart")])
+	return _chord(parts, q, "travel")
 
 
 ## The plot the field cursor is on right now. Ace's F/R/Q act on this one
@@ -1166,7 +1184,7 @@ static func _gather(res: String, need: int, q: Dictionary, depth: int = 0) -> Di
 		where = UIP._active_biome_name()
 	else:
 		for b in plots:
-			if abm != null and int(abm.get_slot_for_biome(str(b))) >= 0:
+			if UIP._biome_charted(str(b)):
 				where = str(b)
 				break
 	if where == "":
@@ -1299,7 +1317,7 @@ static func _biome_carrying(glyph: String) -> String:
 		if not b in names:
 			names.append(b)
 	for b in names:
-		if int(abm.get_slot_for_biome(str(b))) < 0:
+		if not UIP._biome_charted(str(b)):
 			continue
 		var biome = farm.grid.get_biome(str(b))
 		if biome != null and biome.quantum_computer != null and biome.quantum_computer.register_map != null \
@@ -1352,7 +1370,7 @@ static func _supply(res: String, q: Dictionary, depth: int) -> Dictionary:
 		if _trade_ruled_out(res, home):
 			continue
 		var rank := 0
-		if abm == null or int(abm.get_slot_for_biome(home)) < 0:
+		if not UIP._biome_charted(home):
 			rank += 2
 		var give: Dictionary = CampaignRuntime.trade_give(tr)
 		for g in give:
@@ -1426,8 +1444,7 @@ static func _chart(biome: String, q: Dictionary) -> Dictionary:
 	for res in price:
 		if UIP._wallet(str(res)) < float(price[res]):
 			return _gather(str(res), int(price[res]), q)
-	if UIP._slots_full():
-		return _cull(q)
+
 	var parts: Array = _close_first()
 	parts.append_array(_wear_for("chart"))
 	parts.append(["Chart " + biome_label(biome), _verb("chart")])
@@ -1550,7 +1567,7 @@ static func _learn_word(q: Dictionary) -> Dictionary:
 		return {}
 	var names: Array = [UIP._active_biome_name(), "Village", "StarterForest", "TheDemos", "Woodlot", "FreshwaterSpring"]
 	for b in names:
-		if int(abm.get_slot_for_biome(str(b))) < 0:
+		if not UIP._biome_charted(str(b)):
 			continue
 		if not _unknown_cols(str(b)).is_empty():
 			# A fogged word costs an Attend (🍞): buy it before the trip, or
@@ -1866,15 +1883,15 @@ static func _last_action_ms(action: String) -> int:
 static func _gray(pred: Dictionary, q: Dictionary) -> Dictionary:
 	# Purity is read where you stand, and closed country is pure by law
 	# (Tr ρ² ≡ 1: dx5 stood in Lanternfall superposing at purity 1.0). Gray
-	# in open country: here, else the beat's own biome, else any open slot.
+	# in open country: here, else the beat's own biome, else any charted place.
 	var biome := ""
 	var want: Array = [UIP._active_biome_name()]
 	for p in q.get("state_predicates", []):
 		if p is Dictionary and str(p.get("biome", "")) != "":
 			want.append(str(p.get("biome", "")))
-	var ofr = Engine.get_main_loop().root.get_node_or_null("/root/ObservationFrame") if Engine.get_main_loop() is SceneTree else null
-	if ofr != null and ofr.has_method("get_unlocked_biomes"):
-		for b in ofr.get_unlocked_biomes():
+	var farm_now = UIP._active_farm()
+	if farm_now != null and farm_now.get("world_tree") != null:
+		for b in farm_now.world_tree.charted_names():
 			want.append(str(b))
 	# The most mixed open country grays fastest. The first open one could be
 	# the Shrine, whose basin pulls it back to a pure pole (pr1 waited there).
@@ -2588,57 +2605,6 @@ static func _make_room(biome: String, atom: String, q: Dictionary) -> Dictionary
 	parts.append(["Trim %s/%s" % [str(ax.get("north", "")), str(ax.get("south", ""))], "Q"])
 	parts.append(["confirm", "F"])
 	return _chord(parts, q, "make room")
-
-
-## Every biome slot is taken: the farm names the land to let go of (its own
-## cull rule). Captain hat, go there, Cull [Q], confirm [F].
-static func _cull(q: Dictionary) -> Dictionary:
-	var want := UIP._named_cull_target()
-	if want == "":
-		return {}
-	# Same trap as the Trim (befa861c): Q arms the cull, the armed confirm
-	# read as an open surface, the chord led with ESC, ESC cancelled it. A
-	# strict follower from zero hit it at 37 flags and alternated Q/ESC.
-	if UIP._cull_confirm_pending():
-		var qii = UIP._instrument_input()
-		var lbl := str(qii.pending_confirm_label()) if qii != null and qii.has_method("pending_confirm_label") else ""
-		if lbl.begins_with("Cull"):
-			return _chord(["biome slots full", ["confirm " + lbl, "F"]], q, "cull confirm")
-	# The choice is the player's (owner call 2026-11-11): away from every
-	# cullable biome, offer them all by their travel keys; standing in one,
-	# that one is the pick (the farm's own rule prefers where you stand), and
-	# the others stay named as the alternative.
-	var farm = UIP._active_farm()
-	var options: Array = farm.cullable_biomes() if farm != null and farm.has_method("cullable_biomes") else []
-	var abm := UIP._active_biome_manager()
-	var here := UIP._active_biome_name()
-	if not options.is_empty() and abm != null:
-		var keyed: Array = []
-		var keyed_keys: Array = []
-		for n in options:
-			var slot := int(abm.get_slot_for_biome(str(n)))
-			if slot >= 0 and str(n) != here:
-				keyed.append("%s [%s]" % [biome_label(str(n)), str(abm.get_slot_key(slot)).to_upper()])
-				keyed_keys.append(str(abm.get_slot_key(slot)).to_upper())
-		if not options.has(here):
-			if not keyed.is_empty():
-				# One segment joined by "or": as chord steps the options read as
-				# a sequence ("Zeno Latch [O] → Shrine Of Ashes [P]", kd run).
-				# Say what letting go costs (orchestrator earn6 culled the Spring
-				# blind): remove_biome liquidates it, lock_biome re-pools it.
-				var choose := _chord(_close_first() + ["biome slots full — pick one to let go (its stock is paid out, and you can find it again): " + " or ".join(PackedStringArray(keyed.slice(0, 3)))], q, "cull choose")
-				(choose["keys"] as Array).append_array(keyed_keys.slice(0, 3))
-				return choose
-		else:
-			want = here
-	var t := _travel(want, q)
-	if not t.is_empty():
-		return t
-	var parts: Array = _close_first() + ["biome slots full"]
-	parts.append_array(_wear_for("remove_biome"))
-	parts.append(["Cull " + want, ToolConfig.verb_key(_carrier("remove_biome"), "remove_biome")])
-	parts.append(["confirm", "F"])
-	return _chord(parts, q, "cull")
 
 
 ## Some probe is already out on `biome` (a plot there is attended).

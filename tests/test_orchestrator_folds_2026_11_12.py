@@ -22,11 +22,6 @@ def test_an_unaffordable_option_names_where_the_resource_comes_from():
     assert '_short_resource_sources(action_data.get("cost", {}))' in disabled
 
 
-def test_the_cull_choice_says_what_letting_go_costs():
-    cull = _read("Core/Campaign/Guide.gd").split("static func _cull(", 1)[1].split("\nstatic func ", 1)[0]
-    assert "pick one to let go (its stock is paid out, and you can find it again)" in cull
-
-
 def _fn(src: str, name: str) -> str:
     return src.split("static func %s(" % name, 1)[1].split("\nstatic func ", 1)[0]
 

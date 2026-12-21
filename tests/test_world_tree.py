@@ -16,7 +16,7 @@ load are only proved by the engine.
 - TREE_SAME: the tree after the load is the tree before the save, byte for byte.
 - V11_LOAD: a version 11 save (no tree; the seeds on the biome states) loads the same generated
   worlds back under the same ids; an orphan no parent reproduces is dropped.
-- POSITION: a probe saved in StarterForest is restored on StarterForest's row after the saved order
+- POSITION: a probe saved in Village is restored on Village's row after StarterForest is un-charted in the saved tree
   swaps it with the Village's: plots restore by biome, not by row index.
 - REINDEX: removing a lower register moves the registers above it and keeps every node id.
 """
@@ -31,7 +31,7 @@ from conftest import ROOT
 
 PROBE = "tests/world_tree_probe.gd"
 TAGS = ("CHILD_ID", "FRESH", "FLOW", "DEPTH", "REFUSALS", "SAVED", "LOAD_STATE", "TREE_SAME",
-        "V11_LOAD", "REINDEX", "PRICE_ROUTE", "POSITION")
+        "V11_LOAD", "REINDEX", "PRICE_ROUTE", "POSITION", "CAP_AND_CLOSE")
 
 
 def _godot_env(tmp):
@@ -74,8 +74,8 @@ def test_fresh_boot_tree_is_the_authored_rows(probe):
     assert f["authored"] == f["rows"] and len(f["rows"]) == 11, f
     assert f["generated"] == 0, f
     assert f["root"] == "TheDemos" and f["root_charted"] and f["path"] == ["TheDemos"], f
-    # Until the tree owns the charted set, an authored place is charted while it is unlocked.
-    assert set(f["charted"]) == set(f["unlocked"]), f
+    # The tree owns the charted set: the root and the boot places that hang from it.
+    assert set(f["charted"]) == {"TheDemos", "StarterForest", "Village"}, f
     assert f["charted"][0] == "TheDemos", f
 
 
@@ -180,6 +180,19 @@ def test_price_kept_cull_route_and_ring(probe):
 def test_a_saved_probe_follows_its_biome_when_the_rows_move(probe):
     p = probe["POSITION"]
     assert p["attended"] and p["row_moved"], p
-    assert p["followed_biome"] == "StarterForest" and p["followed_register"] == p["register_before"], p
+    assert p["followed_biome"] == "Village" and p["followed_register"] == p["register_before"], p
     assert p["assignment_follows"], p
-    assert p["left_behind_biome"] != "StarterForest" and not p["left_behind_active"], p
+    assert p["left_behind_biome"] != "Village" and not p["left_behind_active"], p
+
+
+def test_a_seventh_inside_refuses_and_names_cull_and_close_keeps_the_node(probe):
+    c = probe["CAP_AND_CLOSE"]
+    # The cap is data (world_tree.generated.max_charted = 6); the refusal says what to do.
+    assert c["cap_is_six"] and c["minted_to_cap"], c
+    assert c["refused"] == "too_many_charted" and c["refusal_names_cull"], c
+    assert c["already_charted_ok"] and c["room_again"], c
+    # Close un-charts and unbuilds an inside and keeps its node.
+    assert c["had_close_target"] and c["had_built"], c
+    assert c["close_success"] and c["close_names_it"], c
+    assert c["close_unbuilt"] and c["close_uncharted"] and c["close_kept_node"], c
+    assert c["close_unknown"] == "unknown_world", c

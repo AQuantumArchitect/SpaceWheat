@@ -10,7 +10,7 @@ extends RefCounted
 const PredicateGloss = preload("res://Core/Quests/PredicateGloss.gd")
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 
-const BOOT_BIOMES := ["TheDemos", "Village", "StarterForest"]
+
 const UNSIGNED_KEYS := ["X", "Y", "R", "G"]
 const MARKET_KEYS := ["C", "Y", "U", "R", "G"]
 const PLOT_KEYS := ["G", "H", "J", "K", "L", ";"]
@@ -115,7 +115,7 @@ static func _kind_for_pred(pred: Dictionary) -> String:
 			return "plant"
 		"biome_evolving":
 			var b := str(pred.get("biome", ""))
-			return "discover" if b != "" and b not in BOOT_BIOMES else "travel"
+			return "discover" if b != "" and b not in boot_biomes() else "travel"
 		"active_biome_is":
 			return "travel"
 		"biome_explored":
@@ -135,9 +135,19 @@ static func _kind_for_pred(pred: Dictionary) -> String:
 	return t if t != "" else "unknown"
 
 
+## The places a fresh run stands on: the world tree's rows whose door is boot and
+## whose price is nothing (the root and the free places beside it).
+static func boot_biomes() -> Array:
+	var out: Array = []
+	for row in CampaignRuntime.tree_rows():
+		if row is Dictionary and row.get("door", []) == ["boot"] and (row.get("price", {}) as Dictionary).is_empty():
+			out.append(str(row.get("name", "")))
+	return out
+
+
 static func work_keys(quest: Dictionary, ctx: Dictionary = {}) -> PackedStringArray:
 	var keys: PackedStringArray = []
-	var unlocked: Array = ctx.get("unlocked_biomes", BOOT_BIOMES)
+	var charted: Array = ctx.get("charted", boot_biomes())
 	if is_delivery(quest) or kind(quest) == "standing":
 		_append_all(keys, MARKET_KEYS)
 		_append_all(keys, farm_keys())
@@ -148,17 +158,17 @@ static func work_keys(quest: Dictionary, ctx: Dictionary = {}) -> PackedStringAr
 	for p in preds:
 		if not (p is Dictionary):
 			continue
-		_append_pred_keys(keys, p, unlocked)
+		_append_pred_keys(keys, p, charted)
 	if keys.is_empty() and kind(quest) == "handshake":
 		_append_all(keys, UNSIGNED_KEYS)
 	return keys
 
 
-static func _append_pred_keys(keys: PackedStringArray, pred: Dictionary, unlocked: Array) -> void:
+static func _append_pred_keys(keys: PackedStringArray, pred: Dictionary, charted: Array) -> void:
 	var t := str(pred.get("type", ""))
 	if t == "biome_evolving":
 		var b := str(pred.get("biome", ""))
-		if b != "" and b not in unlocked and b not in BOOT_BIOMES:
+		if b != "" and b not in charted and b not in boot_biomes():
 			_append_all(keys, discover_keys())
 			_append_all(keys, farm_keys())
 			return

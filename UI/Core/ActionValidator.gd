@@ -220,8 +220,7 @@ static func _can_execute_tool_action(
 			return _can_execute_remove_biome(farm)
 		"cycle_mode":
 			return true
-		"toggle_view", "cycle_biome":
-			return true  # Available if plots selected
+
 		"system_reset", "system_snapshot", "system_debug":
 			return true  # Available if plots selected
 

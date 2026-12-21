@@ -43,9 +43,14 @@ def test_demos_normal_is_the_packed_new_game() -> None:
     deck for Act-0 travel. Wayfinding and Superpose take place in StarterForest.
     """
     text = _read("Scenarios/demos_normal.tres")
-    unlocked = _scenario_arrays(text, "unlocked_biomes")
-    assert unlocked == ["TheDemos", "Village", "StarterForest"], unlocked
-    assert 'active_biome_name = "TheDemos"' in text
+    # The scenario names no charted place: the world tree's boot rows do (the root, then the
+    # Forest and the Village charted at boot), and a new game stands in the root.
+    assert _scenario_arrays(text, "unlocked_biomes") == []
+    assert 'active_biome_name = ""' in text
+    rows = json.loads(_read("Core/Quests/data/campaign_runtime.json"))["world_tree"]["nodes"]
+    boot = sorted(r["name"] for r in rows if r.get("door") == ["boot"] and not r.get("price"))
+    assert boot == ["StarterForest", "TheDemos", "Village"], boot
+    assert [r["name"] for r in rows if not r.get("parent")] == ["TheDemos"]
     assert '"🌾": 34' in text
     assert '"🧺": 21' in text
     assert '"❄️": 13' in text

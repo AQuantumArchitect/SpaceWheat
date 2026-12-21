@@ -71,8 +71,8 @@ def main():
             slots = go("biome_slots")
             if slots.get("active") == name:
                 return True
-            bk = next((s.get("key") for s in slots.get("slots", [])
-                       if s.get("biome") == name), None)
+            bk = next((s.get("key") for s in slots.get("parent_ring", [])
+                       if s.get("charted") and s.get("name") == name), None)
             if not bk:
                 return False
             press(bk, 3)

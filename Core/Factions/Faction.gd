@@ -85,11 +85,9 @@ var tags: Array = []
 ## everything" runtime.
 var invested_hats: Array = []
 
-## Per-faction governance of TYUIOP biome slots. Maps slot_key (T/Y/U/I/O/P)
-## → biome_name. An attached player may only switch to biomes their faction
-## governs (gating lands later). The Demos governs all currently-unlocked
-## biome slots in the current runtime.
-var governing_biome_slots: Dictionary = {}
+## The places this faction governs, by biome name (gating lands later). The
+## Demos governs the Forest and the Village.
+var governs: Array = []
 
 ## Authored neighborhoods — (biome, signature) pairs this faction has
 ## explicitly configured. Each entry: {biome: String, signature: [{name, pole_0, pole_1}]}.
@@ -129,12 +127,6 @@ func get_all_emojis() -> Array:
 ## ToolConfig.FRAME_IDS). Read-only authority-tree query; gating not yet wired.
 func has_invested_hat(frame_id: String) -> bool:
 	return frame_id in invested_hats
-
-
-## Returns the biome name this faction governs at the given TYUIOP slot key,
-## or "" if not governed. Read-only authority-tree query; gating not yet wired.
-func biome_at_slot(slot_key: String) -> String:
-	return String(governing_biome_slots.get(slot_key, ""))
 
 
 ## Validate that the cloud contains no empty or duplicate atoms.
@@ -218,7 +210,7 @@ func load_from_dict(data: Dictionary) -> void:
 	alignment_couplings = EmojiUtil.normalize_nested_keys(data.get("alignment_couplings", {}))
 
 	invested_hats = _coerce_string_array(data.get("invested_hats", []))
-	governing_biome_slots = data.get("governing_biome_slots", {}) if data.get("governing_biome_slots") is Dictionary else {}
+	governs = _coerce_string_array(data.get("governs", []))
 	neighborhoods = data.get("neighborhoods", []) if data.get("neighborhoods") is Array else []
 
 

@@ -15,7 +15,7 @@
   "known_icons": [
     { "north": "🌾", "south": "🌱" }
   ],
-  "unlocked_biomes": [
+  "charted": [
     "StarterForest",
     "Village"
   ],

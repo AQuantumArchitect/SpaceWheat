@@ -786,7 +786,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			return _state_projection.evaluate_predicate(pred) if _state_projection else 0.0
 		"home_biome_has_emoji":
 			# A planted icon carrying this emoji stands in one of the player
-			# faction's home biomes (governing_biome_slots). The milk win
+			# faction's home biomes (governs). The milk win
 			# (#123) rides it. Structural 1/0, read from the live registers.
 			return 1.0 if StapleRescue.home_biome_with(farm, str(pred.get("emoji", ""))) != "" else 0.0
 		"biome_explored":

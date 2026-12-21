@@ -15,7 +15,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 
 FARM = ROOT / "Core/Farm.gd"
-FRAME = ROOT / "Core/GameState/ObservationFrame.gd"
+TREE = ROOT / "Core/Instrumentation/WorldTree.gd"
 QUEST = ROOT / "Core/Quests/Quest.gd"
 QM = ROOT / "Core/Quests/QuestManager.gd"
 PIPELINE = ROOT / "Core/Quests/QuestPipeline.gd"
@@ -35,10 +35,10 @@ def test_identity_biome_has_one_accessor() -> None:
         "Without it every guard re-derives home differently, which is how the old "
         "faction-proxy guard ended up a no-op in new_game_easy."
     )
-    # Derived from the scenario, so no GameState field and no save_version bump.
-    assert "SaveStore.load_scenario(" in farm, (
-        "identity must be derived from the scenario the run started from"
-    )
+    # Derived from the world tree's root: no GameState field, no scenario read, no save_version bump.
+    body = farm.split("func identity_biome_name() -> String:")[1].split("\nfunc ")[0]
+    assert "world_tree.root_name()" in body, "identity is the root of the world tree"
+    assert "SaveStore.load_scenario(" not in farm
 
 
 def test_cull_gate_refuses_the_identity_biome() -> None:
@@ -50,47 +50,38 @@ def test_cull_gate_refuses_the_identity_biome() -> None:
         "(ActionValidator pre-press) and that remove_biome re-checks."
     )
     gate = farm.split("func _cull_gate_for(")[1].split("\nfunc ")[0]
-    assert "identity_biome_name()" in gate, (
-        "the identity rule belongs in _cull_gate_for so named_cull_target "
-        "cannot pick a home biome when slots are full"
-    )
+    assert "identity_biome_name()" in gate, "the identity rule lives in _cull_gate_for"
     assert "cannot cull your own home" in gate, "the refusal must say why, in player words"
     assert 'biome_name == "Woodlot"' in gate, "Woodlot is mill-protected timber country"
     assert "never cull Woodlot" in gate
-    named = farm.split("func named_cull_target()")[1].split("\nfunc ")[0]
-    assert "_cull_gate_for(" in named, "the picker must reuse the same cull rule"
+    assert "named_cull_target" not in farm, "the picker is retired with the slot row"
 
 
-def test_seed_biomes_are_declared_once() -> None:
-    frame = src(FRAME)
-    assert "const SEED_BIOMES" in frame, "the seed pair needs one declaration"
-    assert "func is_seed_biome(" in frame, (
-        "Farm.can_remove_biome asks ObservationFrame rather than keeping its own copy"
-    )
-    # The pair was spelled out four times and was free to drift; three of those were
-    # replaced by SEED_BIOMES and the fourth (lock_biome's veto) by is_seed_biome().
-    literal_pairs = frame.count('"StarterForest", "Village"')
-    assert literal_pairs <= 1, (
-        f'"StarterForest", "Village" appears {literal_pairs}x — it must live only in '
-        "SEED_BIOMES, or the lists drift apart again"
-    )
+def test_seed_places_are_declared_once() -> None:
+    tree = src(TREE)
+    assert "func is_seed(" in tree, "the seed places have one predicate, on the tree"
+    seed = tree.split("func is_seed(")[1].split("\nfunc ")[0]
+    assert 'door_beats(node_id) == ["boot"]' in seed and "price(node_id).is_empty()" in seed
+    assert '"StarterForest", "Village"' not in tree, "no second list of the seed pair"
+    farm = src(FARM)
+    assert "world_tree.is_seed(" in farm.split("func _cull_gate_for(")[1].split("\nfunc ")[0]
+    assert "SEED_BIOMES" not in farm
 
 
-def test_nothing_irreversible_happens_before_the_frame_agrees() -> None:
-    """The ordering bug: liquidation used to run BEFORE lock_biome's veto, so a
-    refused cull still banked the payout and released the biome's terminals."""
+def test_nothing_irreversible_happens_before_the_gate_agrees() -> None:
+    """The ordering bug: liquidation used to run BEFORE the veto, so a refused cull
+    still banked the payout and released the biome's terminals. Now the gate is read
+    first, you step out of the place second, and only then is it closed."""
     body = src(FARM).split("func remove_biome()")[1].split("\nfunc ")[0]
-    lock_at = body.find("lock_biome(")
-    liquidate_at = body.find("_liquidate_biome_resources(")
-    release_at = body.find("_release_terminals_in_biome(")
-    assert lock_at != -1 and liquidate_at != -1 and release_at != -1, "remove_biome shape changed"
-    assert lock_at < liquidate_at, (
-        "lock_biome must be consulted BEFORE credits are liquidated — otherwise a refusal "
-        "leaves a half-destroyed biome and a paid-out player"
+    gate_at = body.find("can_remove_biome()")
+    step_out_at = body.find("stand_in(")
+    close_at = body.find("close_inside(")
+    assert gate_at != -1 and step_out_at != -1 and close_at != -1, "remove_biome shape changed"
+    assert gate_at < step_out_at < close_at, (
+        "the gate must be consulted BEFORE you step out, and you step out BEFORE the place is closed"
     )
-    assert lock_at < release_at, (
-        "lock_biome must be consulted BEFORE terminals are released"
-    )
+    close = src(FARM).split("func close_inside(")[1].split("\nfunc ")[0]
+    assert "_liquidate_biome_resources(" in close or "_unbuild_biome(" in close
 
 
 def test_cull_refusal_quotes_the_real_reason() -> None:

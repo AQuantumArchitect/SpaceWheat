@@ -74,17 +74,10 @@ func _run() -> void:
 	if abm == null:
 		_fail("no ActiveBiomeManager")
 		return
-	# The biome's slot key (TYUIOP), pressed like a player.
-	var slot_key := ""
-	for si in range(InputBindingRegistry.get_biome_keys().size()):
-		if str(abm.get_biome_for_slot(si)) == BIOME:
-			slot_key = str(abm.get_slot_key(si))
-	if slot_key == "":
-		_fail("%s has no biome slot" % BIOME)
-		return
-	await _press(OS.find_keycode_from_string(slot_key), 10)
-	if str(abm.get_active_biome()) != BIOME:
-		_fail("slot key %s did not open %s" % [slot_key, BIOME])
+	# Stand in the biome: the tree's one mover, the same call a ring key or Chart ends in.
+	var stood: Dictionary = farm.stand_in(farm.world_tree.node_for_biome(BIOME))
+	if not bool(stood.get("success", false)) or str(abm.get_active_biome()) != BIOME:
+		_fail("could not stand in %s: %s" % [BIOME, str(stood)])
 		return
 	var forest = farm.grid.get_biome(BIOME)
 	var qc = forest.quantum_computer

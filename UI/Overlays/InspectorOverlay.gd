@@ -79,11 +79,7 @@ const NETWORK_KEYCODES := {
 }
 const NETWORK_MAX_VISIBLE: int = 6
 
-# TYUIOP slot keycodes — Map frame consumes these for slot selection
-# (frame-local override; see KEYBOARD_GRAMMAR.md "Action × Selection algebra").
-const SLOT_KEYCODES := {
-	KEY_T: 0, KEY_Y: 1, KEY_U: 2, KEY_I: 3, KEY_O: 4, KEY_P: 5,
-}
+
 const COLOR_MUTED := Color(0.55, 0.6, 0.7)
 const COLOR_HIGHLIGHT := Color(1.0, 0.95, 0.7)
 const COLOR_CARD_BG := Color(0.15, 0.17, 0.22, 0.85)
@@ -208,17 +204,13 @@ func _update_action_labels() -> void:
 		})
 		set_action_info("F", {"label": "—"})
 	elif frame_id == FRAME_MAP:
-		var has_cursor := _map_biome_idx >= 0 and _map_biome_idx < _map_unlocked_biomes.size()
-		set_action_info("Q", {
-			"label": "Clear slot",
-			"emoji": "✕",
-			"hint": "Remove biome from this selector slot",
-		})
+		var has_cursor := _map_biome_idx >= 0 and _map_biome_idx < _map_charted_biomes.size()
+		set_action_info("Q", {"label": "—"})
 		set_action_info("E", {"label": "—"})
 		set_action_info("R", {
-			"label": "Bind to slot" if has_cursor else "—",
-			"emoji": "📌" if has_cursor else "",
-			"hint": "Assign selected biome to this selector slot",
+		"label": "Stand here" if has_cursor else "—",
+		"emoji": "📍" if has_cursor else "",
+		"hint": "Stand in the charted place under the cursor",
 		})
 		set_action_info("F", {"label": "—"})
 	else:
@@ -293,103 +285,64 @@ func _rebuild_body() -> void:
 ## which biome lives on each TYUIOP key (a vertex binding). Together they edit
 ## the inter-biome topology: nodes here, edges there.
 ##
-## Keys (Map frame only — TYUIOP is consumed for slot picking instead of
-## frame-jumping; see KEYBOARD_GRAMMAR.md "Frame-local TYUIOP override"):
-##   TYUIOP   pick the target slot (T = slot 0 .. P = slot 5)
-##   GHJKL;   cursor over the unlocked biome list
-##   W / S    page biomes (when more than 6 unlocked)
-##   R        bind cursor biome → target slot (commit)
-##   Q        clear target slot
-##   ESC      close N entirely (the only key exit — Map deliberately eats
-##            TYUIOP for slot picking, so the frame row is keyboard-dead here;
-##            click a tab to switch frames instead)
+## Keys (Map frame only):
+##   GHJKL;   cursor over the charted places (tree order)
+##   W / S    page the places (when more than 6 are charted)
+##   R        stand in the place under the cursor
+##   ESC      close N entirely
 func _build_map_view() -> void:
-	_ensure_slot_signal_wired()
 	var biomes := _get_all_biomes()
 	var abm = _resolve_abm()
+	var farm = InstrumentLocator.resolve_active_farm_main_loop()
 
-	# Cache unlocked biome list (biome rebinding only operates on unlocked).
-	_map_unlocked_biomes = []
-	if abm != null and abm.has_method("get_biome_order"):
-		_map_unlocked_biomes = abm.get_biome_order()
-	if _map_unlocked_biomes.is_empty():
+	# The places the world tree has charted, parents before their insides.
+	_map_charted_biomes = []
+	if farm != null and farm.get("world_tree") != null:
+		_map_charted_biomes = farm.world_tree.charted_names()
+	if _map_charted_biomes.is_empty():
 		# Fall back to anything BiomeRegistry knows about (covers headless).
 		var names: Array = biomes.keys()
 		names.sort()
 		for n in names:
-			_map_unlocked_biomes.append(str(n))
-	_map_biome_idx = clampi(_map_biome_idx, 0, maxi(0, _map_unlocked_biomes.size() - 1))
-	var slot_count: int = abm.get_slot_count() if abm != null and abm.has_method("get_slot_count") else 6
-	_map_target_slot = clampi(_map_target_slot, 0, maxi(0, slot_count - 1))
+			_map_charted_biomes.append(str(n))
+	_map_biome_idx = clampi(_map_biome_idx, 0, maxi(0, _map_charted_biomes.size() - 1))
 
 	var hdr := Label.new()
-	hdr.text = "TYUIOP bindings  ·  %d slots  ·  %d unlocked biomes" % [slot_count, _map_unlocked_biomes.size()]
+	hdr.text = "%d charted places" % _map_charted_biomes.size()
 	hdr.add_theme_font_size_override("font_size", 14)
 	hdr.add_theme_color_override("font_color", Color(0.9, 0.85, 0.5))
 	_body_box.add_child(hdr)
 
 	var sub := Label.new()
-	sub.text = "TYUIOP pick slot  ·  GHJKL; pick biome  ·  R bind  ·  Q clear  ·  ESC leave Map"
+	sub.text = "GHJKL; pick place  ·  R stand here  ·  ESC leave Map"
 	sub.add_theme_font_size_override("font_size", 11)
 	sub.add_theme_color_override("font_color", COLOR_MUTED)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body_box.add_child(sub)
 
-	# Slot strip — one row per TYUIOP slot, target highlighted.
-	_body_box.add_child(_map_make_spacer(4))
-	for s in range(slot_count):
-		_body_box.add_child(_make_map_slot_row(s, abm))
-
-	# Biome list — GHJKL; cursor.
+	# Place list — GHJKL; cursor.
 	_body_box.add_child(_map_make_spacer(8))
-	if _map_unlocked_biomes.is_empty():
+	if _map_charted_biomes.is_empty():
 		var empty := Label.new()
-		empty.text = "No unlocked biomes yet."
+		empty.text = "No charted places yet."
 		empty.add_theme_font_size_override("font_size", 12)
 		empty.add_theme_color_override("font_color", COLOR_MUTED)
 		_body_box.add_child(empty)
 		return
 
-	var visible_count: int = mini(_map_unlocked_biomes.size(), NETWORK_HOMEROW.size())
+	var visible_count: int = mini(_map_charted_biomes.size(), NETWORK_HOMEROW.size())
 	var page_start: int = int(float(_map_biome_idx) / float(NETWORK_HOMEROW.size())) * NETWORK_HOMEROW.size()
-	var page_end: int = mini(page_start + NETWORK_HOMEROW.size(), _map_unlocked_biomes.size())
+	var page_end: int = mini(page_start + NETWORK_HOMEROW.size(), _map_charted_biomes.size())
 	visible_count = page_end - page_start
 	for i in range(visible_count):
 		var idx: int = page_start + i
 		_body_box.add_child(_make_map_biome_row(idx, NETWORK_HOMEROW[i], biomes, abm))
 
-func _make_map_slot_row(slot_idx: int, abm) -> Control:
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 10)
-	var is_target := (slot_idx == _map_target_slot)
-	var slot_key: String = abm.get_slot_key(slot_idx) if abm != null and abm.has_method("get_slot_key") else "?"
-	var bound: String = abm.get_biome_for_slot(slot_idx) if abm != null and abm.has_method("get_biome_for_slot") else ""
-	var key_lbl := Label.new()
-	key_lbl.text = "[%s]" % slot_key
-	key_lbl.add_theme_font_size_override("font_size", 12)
-	key_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_KEY_CHIP if is_target else COLOR_MUTED)
-	key_lbl.custom_minimum_size = Vector2(40, 0)
-	hbox.add_child(key_lbl)
-	var name_lbl := Label.new()
-	name_lbl.text = ("▸ " if is_target else "  ") + (bound if bound != "" else "—")
-	name_lbl.add_theme_font_size_override("font_size", 13)
-	if is_target:
-		name_lbl.add_theme_color_override("font_color", COLOR_HIGHLIGHT)
-	elif bound == "":
-		name_lbl.add_theme_color_override("font_color", COLOR_MUTED)
-	else:
-		name_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_HEADER)
-	hbox.add_child(name_lbl)
-	return hbox
-
-func _make_map_biome_row(idx: int, slot_key: String, _biomes: Dictionary, abm) -> Control:
+func _make_map_biome_row(idx: int, slot_key: String, _biomes: Dictionary, _abm) -> Control:
 	var hbox := HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 10)
 	var is_selected := (idx == _map_biome_idx)
-	var biome_name: String = str(_map_unlocked_biomes[idx])
-	var bound_to: int = -1
-	if abm != null and abm.has_method("get_slot_for_biome"):
-		bound_to = abm.get_slot_for_biome(biome_name)
+	var biome_name: String = str(_map_charted_biomes[idx])
 	var key_lbl := Label.new()
 	key_lbl.text = "[%s]" % slot_key
 	key_lbl.add_theme_font_size_override("font_size", 12)
@@ -403,13 +356,6 @@ func _make_map_biome_row(idx: int, slot_key: String, _biomes: Dictionary, abm) -
 	name_lbl.add_theme_color_override("font_color", COLOR_HIGHLIGHT if is_selected else UIStyleFactory.COLOR_HEADER)
 	name_lbl.custom_minimum_size = Vector2(220, 0)
 	hbox.add_child(name_lbl)
-	if bound_to >= 0:
-		var bound_lbl := Label.new()
-		var bound_key: String = abm.get_slot_key(bound_to) if abm != null and abm.has_method("get_slot_key") else "?"
-		bound_lbl.text = "(on %s)" % bound_key
-		bound_lbl.add_theme_font_size_override("font_size", 11)
-		bound_lbl.add_theme_color_override("font_color", COLOR_MUTED)
-		hbox.add_child(bound_lbl)
 	return hbox
 
 func _map_make_spacer(h: int) -> Control:
@@ -425,22 +371,6 @@ func _resolve_abm():
 	if Engine.get_main_loop() and Engine.get_main_loop().root:
 		return Engine.get_main_loop().root.get_node_or_null("ActiveBiomeManager")
 	return null
-
-func _ensure_slot_signal_wired() -> void:
-	if _map_slot_signal_connected:
-		return
-	var abm = _resolve_abm()
-	if abm == null:
-		return
-	if not abm.has_signal("slot_assignment_changed"):
-		return
-	if not abm.slot_assignment_changed.is_connected(_on_slot_assignment_changed):
-		abm.slot_assignment_changed.connect(_on_slot_assignment_changed)
-	_map_slot_signal_connected = true
-
-func _on_slot_assignment_changed(_slot_idx: int, _biome_name: String) -> void:
-	if frame_id == FRAME_MAP and is_active:
-		_rebuild_body()
 
 # =============================================================================
 # BRIDGES — factions admitted to multiple biomes (lateral structure)
@@ -782,13 +712,10 @@ var _network_detail_open: bool = false
 var _live_selected: int = 0
 var _live_sorted_biomes: Array = []
 
-# Map (Selector) frame: slot-binding editor for the TYUIOP biome row.
-# _map_biome_idx is the cursor position over the unlocked biome list;
-# _map_target_slot is which TYUIOP slot (0..5 = T..P) the next R/Q acts on.
+# Map frame: the charted places of the world tree. _map_biome_idx is the cursor
+# position over that list; R stands in the place under it.
 var _map_biome_idx: int = 0
-var _map_target_slot: int = 0
-var _map_unlocked_biomes: Array = []  # cached during _build_map_view
-var _map_slot_signal_connected: bool = false
+var _map_charted_biomes: Array = []  # cached during _build_map_view
 
 # Bridges sub-section paginator (G=bridges, H=gates, J=links).
 var _bridges_section: int = BRIDGES_SECTION_BRIDGES
@@ -1379,32 +1306,18 @@ func _on_unhandled_key(keycode: int, _event) -> bool:
 				_rebuild_body()
 			return true
 		elif frame_id == FRAME_MAP:
-			if idx < _map_unlocked_biomes.size():
+			if idx < _map_charted_biomes.size():
 				_map_biome_idx = idx
 				_update_action_labels()
 				_rebuild_body()
 			return true
-	# Map frame: TYUIOP is consumed for slot picking — frame-local override
-	# of the surface's normal frame-jump dispatch. Returning true keeps the
-	# press from reaching super._on_unhandled_key (which would jump frames).
-	# Players leave Map via ESC, or by clicking another tab in the frame row.
-	# NOT via [ or ]: [ opens the Neighborhood Graph and ] is a PAID fractal
-	# dive — four on-screen hints used to advertise "[/]" here (2026-08-10).
-	if frame_id == FRAME_MAP and SLOT_KEYCODES.has(keycode):
-		_map_target_slot = int(SLOT_KEYCODES[keycode])
-		_update_action_labels()
-		_rebuild_body()
-		return true
+
 	# Defer to base Surface for TYUIOP frame-jumping on every other frame.
 	return super._on_unhandled_key(keycode, _event)
 
 func _on_action_q() -> void:
-	# Map frame: Q = screw-out / clear the target TYUIOP slot.
-	if frame_id == FRAME_MAP:
-		var abm = _resolve_abm()
-		if abm != null and abm.has_method("clear_slot"):
-			abm.clear_slot(_map_target_slot)
-		# Body rebuilds on slot_assignment_changed signal.
+	# Q has no verb on any frame here yet.
+	pass
 
 func _on_action_e() -> void:
 	# E = pause + inspect inline. Only opens panels; never closes them (F flattens).
@@ -1418,7 +1331,7 @@ func _on_action_e() -> void:
 
 func _on_action_r() -> void:
 	# R = screw in. On Network: open contracts. On Live: drill into B. On Map:
-	# bind the cursor biome to the target TYUIOP slot (commit the binding).
+	# stand in the charted place under the cursor.
 	if frame_id == FRAME_NETWORK:
 		# Advance to the contract board (C) with this edge already scoped.
 		if _network_selected < 0 or _network_selected >= _network_edges.size():
@@ -1433,13 +1346,9 @@ func _on_action_r() -> void:
 		if _live_selected < _live_sorted_biomes.size():
 			_activate_biome(str(_live_sorted_biomes[_live_selected]))
 	elif frame_id == FRAME_MAP:
-		if _map_biome_idx < 0 or _map_biome_idx >= _map_unlocked_biomes.size():
+		if _map_biome_idx < 0 or _map_biome_idx >= _map_charted_biomes.size():
 			return
-		var biome_name := str(_map_unlocked_biomes[_map_biome_idx])
-		var abm = _resolve_abm()
-		if abm != null and abm.has_method("set_slot_assignment"):
-			abm.set_slot_assignment(_map_target_slot, biome_name)
-		# Body rebuilds on slot_assignment_changed signal.
+		_activate_biome(str(_map_charted_biomes[_map_biome_idx]))
 
 func _on_action_f() -> void:
 	if frame_id == FRAME_NETWORK and _network_detail_open:

@@ -58,10 +58,10 @@ def test_fixture_ancestors_are_a_topological_requires_closure(beat):
                 assert pos[r] < pos[b], "%s listed before its parent %s" % (b, r)
 
 
-def test_fixture_plan_keeps_charted_biomes_within_the_slot_row():
+def test_fixture_plan_loads_every_charted_biome():
     for _c, _a, _ch, b in S.iter_beats(S.load()):
         p = FO.plan(b["id"])
-        assert len(p["expected_loaded"]) <= FO.BIOME_SLOTS - len(FO.SEED_BIOMES)
+        assert p["expected_loaded"] == p["charted"], "the fixture loads every place its ancestors chart"
         for need in p["reads_biomes"]:
             if need in p["charted"]:
                 assert need in p["expected_loaded"], (

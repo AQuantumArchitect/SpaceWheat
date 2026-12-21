@@ -1529,11 +1529,11 @@ func _apply_graph_highlight() -> void:
 		_graph_broad_view.set_highlight(str(_graph_selectable[_graph_selected_idx]))
 
 
-## Live/unlocked biomes — the realistic, cheap federation scope (vs all ~160).
+## Live (charted) biomes — the realistic, cheap federation scope (vs all ~160).
 func _live_biome_filter() -> Array:
-	var abm = (Engine.get_main_loop().root.get_node_or_null("/root/ActiveBiomeManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
-	if abm and abm.has_method("get_biome_order"):
-		var order: Array = abm.get_biome_order()
+	var farm = InstrumentLocator.resolve_active_farm_main_loop()
+	if farm != null and farm.get("world_tree") != null:
+		var order: Array = farm.world_tree.charted_names()
 		if not order.is_empty():
 			return order
 	var active := _biome_name()
