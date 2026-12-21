@@ -70,8 +70,8 @@ def arrive(rig):
 
 def open_deals(d):
     d.press(d.biome_key("Village"), settle=10)
-    d.press("c", settle=8)
-    d.press("y", settle=8)
+    d.menu.open_market(settle=8)
+    d.menu.open_deals_tab(settle=8)
 
 
 def sample(d, tag=""):
@@ -103,7 +103,7 @@ def watch(d, secs, tag, every=2.0):
 
 def clock_max(d, presses=5):
     for _ in range(presses):
-        d.press("=", settle=4)
+        d.menu.clock_faster(settle=4)
 
 
 VK = None
@@ -116,51 +116,46 @@ def village_plots(d):
 
 def act(d, name):
     """One honest action alone. Keys only."""
-    d.press("escape", settle=8)           # the board is open: its keys are not the field's
+    d.menu.close(settle=8)           # the board is open: its keys are not the field's
     vk = d.biome_key("Village")
     d.press(vk, settle=10)
     plots = village_plots(d)
-    if name == "strike":          # Ace: attend then strike each Village plot
-        d.press("8", settle=4)
+    if name in ("strike", "strikegather", "attend", "gather"):
+        d.hats.wear("ace", settle=4)
         for k in plots:
-            d.press(k, settle=4); d.press("f", settle=8); d.press("r", settle=10)
-    elif name == "strikegather":  # the drive's own gather: attend, strike, gather on each plot
-        d.press("8", settle=4)
-        for k in plots:
-            d.press(k, settle=4); d.press("f", settle=8); d.press("r", settle=10); d.press("q", settle=8)
-    elif name == "massstrike":    # Ace: shift-select all Village plots, strike
-        d.press("8", settle=4)
+            d.press(k, settle=4)
+            if name != "gather":
+                d.attend()
+            if name in ("strike", "strikegather"):
+                d.strike()
+            if name in ("gather", "strikegather"):
+                d.gather_bank()
+    elif name == "massstrike":
+        d.hats.wear("ace", settle=4)
         d.clear_marks()
         for k in plots:
             d.press(k, settle=6, shift=True)
-        d.press("r", settle=10, shift=True)
-    elif name == "attend":
-        d.press("8", settle=4)
-        for k in plots:
-            d.press(k, settle=4); d.press("f", settle=8)
-    elif name == "gather":
-        d.press("8", settle=4)
-        for k in plots:
-            d.press(k, settle=4); d.press("q", settle=8)
-    elif name in ("spin_up", "spin_down"):   # Druid on the people register (Village plot G)
-        d.press("0", settle=6)
-        d.press("1", settle=4)               # X axis
+        d.strike(mass=True)
+    elif name in ("spin_up", "spin_down"):
+        d.hats.wear("druid")
+        d.hats.select_mode("druid", "X", settle=4)
         d.press("g", settle=4)
-        d.press("r" if name == "spin_up" else "q", settle=10)
-    elif name == "plant":                    # Icon: Add Icon word on an empty Village plot
-        d.press("5", settle=6)
+        verb = "rotate_up" if name == "spin_up" else "rotate_down"
+        d.hats.verb("druid", verb, settle=10)
+    elif name == "plant":
+        d.hats.wear("icon")
         empty = [p["key"] for p in d.t("plot_glance").get("plots", [])
                  if p.get("biome") == "Village" and p.get("empty")]
         if empty:
             d.press(empty[0].lower(), settle=6)
-            d.press("r", settle=10)
+            d.hats.verb("icon", "inject_icon", settle=10)
             sm = d.t("submenu_state")
             print("PLANT picker", json.dumps(sm, ensure_ascii=False)[:600], flush=True)
             sm = d.t("submenu_state")
             if sm.get("in_submenu") and (sm.get("slots") or {}):
-                d.press(sorted(sm["slots"])[0].lower(), settle=12)   # the first word the picker offers
+                d.menu.pick_word(sorted(sm["slots"])[0].lower(), settle=12)   # the first word the picker offers
     elif name == "deliver":                  # a kept Millwright delivery (standing moves)
-        d.press("escape", settle=8)
+        d.menu.close(settle=8)
         d._free = True
         why = d.millwright_delivery()
         d._free = False
@@ -188,7 +183,7 @@ def main(argv):
             clock_max(d, int(argv[3]) if len(argv) > 3 else 3)
             watch(d, secs, "max", every=1.0)
             for i in range(3):
-                d.press("e", settle=8)
+                d.menu.refresh(settle=8)
                 sample(d, "E-refresh%d" % i)
         elif mode == "act":          # one action alone, at the normal clock
             name = argv[2]
@@ -199,30 +194,30 @@ def main(argv):
         elif mode == "fine":         # fine passive sampling at the normal clock, then E and reopen tests
             watch(d, float(argv[2]) if len(argv) > 2 else 60, "fine", every=0.0)
             for i in range(3):
-                d.press("e", settle=8)
+                d.menu.refresh(settle=8)
                 watch(d, 4, "after-E%d" % i, every=1.0)
-            d.press("escape", settle=8)
+            d.menu.close(settle=8)
             watch(d, 3, "closed", every=1.5)
             open_deals(d)
             watch(d, 4, "reopened", every=1.0)
         elif mode == "pause":        # does E on the Deals page pause the world? what resumes it?
             for step in ("E", "E", "E", "close+ace+E", "close+ace+E"):
                 if step == "E":
-                    d.press("e", settle=8)
+                    d.menu.refresh(settle=8)
                 else:
-                    d.press("escape", settle=8)
-                    d.press("8", settle=6)
-                    d.press("e", settle=8)
+                    d.menu.close(settle=8)
+                    d.hats.wear("ace")
+                    d.hats.press(d.hats.key_for_label("ace", "Pause"))
                     open_deals(d)
                 watch(d, 3, "after " + step, every=1.0)
         elif mode == "reroll":       # reopen the board N times: the pool is re-dealt each time
             n = int(argv[2]) if len(argv) > 2 else 15
             for i in range(n):
-                d.press("escape", settle=8)
+                d.menu.close(settle=8)
                 open_deals(d)
                 time.sleep(1.2)
                 sample(d, "reopen%d" % i)
-            d.press("e", settle=8)
+            d.menu.refresh(settle=8)
             watch(d, 2, "E", every=1.0)
             d.press("f", settle=8)
             watch(d, 3, "F", every=1.0)

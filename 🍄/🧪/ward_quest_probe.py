@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "\U0001F39B️"))
+from hat_keys import Hats  # noqa: E402
 from rig_client import RigClient  # noqa: E402
 
 WET = {"GildedRot", "Clinic", "ShrineOfAshes", "NullingChamber", "ZenoLatch",
@@ -57,16 +58,18 @@ def main():
         t("add_resource", emoji="💀", amount=400)
         CORE = {"TheDemos", "Village", "StarterForest"}
 
+        hats = Hats(t)
+
         def cull(name):
-            # Captain hat 7, Q arms (destructive), F confirms — the first F
+            # Cull arms (destructive), F confirms — the first F
             # flattens the hint toast, a later F confirms (act3_5 workaround).
             bk = next((str(s2["key"]).lower() for s2 in t("biome_slots").get("slots", [])
                        if s2["biome"] == name), "")
             if not bk:
                 return False
             press(bk, settle=8)
-            press("7", settle=4)
-            press("q", settle=6)
+            hats.wear("captain", settle=4)
+            hats.verb("captain", "remove_biome", settle=6)
             for _ in range(4):
                 press("f", settle=6)
                 if name not in grid():

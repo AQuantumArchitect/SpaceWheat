@@ -46,6 +46,8 @@ The listener runs the **real** game — no mock. Whatever the rig sees is what a
 ## 🚀 One Turn, End to End
 
 ```python
+from itertools import count
+from hat_keys import Hats                # 🍄/🧪/ on sys.path
 from rig_client import RigClient          # 🍄/🎛️/ is on sys.path
 
 c = RigClient()
@@ -53,12 +55,14 @@ c.clear_rig_files(preserve_live_sentinel=False)
 proc = c.start_listener(scenario_id="demos_normal")   # boots 🍄/🎛️/rig_listener.gd headless
 c.wait_for_ready(proc, timeout_s=300)
 
-c.run_turn(1, "press_key", key="5", settle_frames=5)  # press '5' → Icon hat, let 5 frames pass
-c.run_turn(2, "press_key", key="G", settle_frames=4)  # 'G' → select plot 0
-state = c.run_turn(3, "instrument_state")             # read back the cursor/hat/plot state
-bloch = c.run_turn(4, "viz_bloch", biome="StarterForest")  # per-qubit live Bloch-z
+turns = count(1)
+hats = Hats(lambda action, **kw: c.run_turn(next(turns), action, **kw))
+hats.wear("icon", settle=5)
+c.run_turn(next(turns), "press_key", key="G", settle_frames=4)  # 'G' → select plot 0
+state = c.run_turn(next(turns), "instrument_state")             # read back the cursor/hat/plot state
+bloch = c.run_turn(next(turns), "viz_bloch", biome="StarterForest")  # per-qubit live Bloch-z
 
-c.run_turn(99, "stop"); c.terminate_listener(proc)
+c.run_turn(next(turns), "stop"); c.terminate_listener(proc)
 ```
 
 For a **headed** run (real pixels, WSL uses `opengl3`) pass `display_mode="headed"` and use the

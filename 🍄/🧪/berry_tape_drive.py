@@ -27,6 +27,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
+from hat_keys import Hats  # noqa: E402
 from rig_client import RigClient  # noqa: E402
 
 STEPS = 10
@@ -53,9 +54,14 @@ def record(tape_kind: str, biome: str) -> dict:
             return c.run_turn(t[0], "press_key", key=key, settle_frames=settle)
 
         press("u")  # StarterForest tab in demos_normal order (T/Y/U)
+        hats = Hats(step)
         if tape_kind == "loop":
-            press("0"); press("g"); press("e")   # Druid Hadamard off the pole
-        press("5"); press("g"); press("f")       # Icon-hat Berry tracking on
+            hats.wear("druid")
+            press("g")
+            hats.verb("druid", "hadamard", settle=6)
+        hats.wear("icon")
+        press("g")
+        hats.verb("icon", "toggle_berry_track", settle=6)
 
         samples = [[0, 0.0]]
         threshold = 6.2832
