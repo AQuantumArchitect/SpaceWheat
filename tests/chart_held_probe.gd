@@ -18,7 +18,7 @@ extends SceneTree
 ##   TWICE       charting a node whose hanging register is already attended marks that
 ##               terminal (the same one), binds no second
 ##   LOAD        save -> load: the held probes are bound and held again, a player's probe is not
-##   CULL        closing an inside lets its held probe go
+##   CULL        closing an inside lets its held probe go, paying its bank first
 ##
 ##   godot --headless --script tests/chart_held_probe.gd
 ##
@@ -240,10 +240,16 @@ func _run() -> void:
 		"player_probe_loaded": player_after != null and player_after.is_bound,
 		"player_probe_not_held": player_after != null and not player_after.held_by_chart})
 
-	# --- Cull lets it go ---
+	# --- Cull lets it go, and pays what the held probe had banked ---
 	gen = tree.node_for_biome(str(tree.nodes[gen].name)) if tree.nodes.has(gen) else gen
+	var tg0 = pool.get_terminal_for_register(greg, fname)
+	var had_probe: bool = tg0 != null and bool(tg0.held_by_chart)
+	if had_probe:
+		tg0.bank_strike("🌾", 7, 0.5)
+	var wallet0 := _wallet("🌾")
 	var closed: Dictionary = farm.close_inside(gen)
 	var tg = pool.get_terminal_for_register(greg, fname)
 	_emit("CULL", {"closed": bool(closed.get("success", false)), "probe_gone": tg == null,
+		"had_probe": had_probe, "bank_paid": _wallet("🌾") - wallet0 >= 7,
 		"other_held": pool.get_bound_terminals().filter(func(t): return t.held_by_chart).size()})
 	quit(0)

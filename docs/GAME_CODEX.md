@@ -331,13 +331,15 @@ attention, and there is no third state.
    Gather **never touches ρ**: no
    measurement, no projection. Gather on an attended plot with a bank pays
    the bank for 1🧺 and **releases the probe**; with an empty bank it releases the
-   probe and charges nothing. Gather never leaves the probe bound, so the plot returns
-   to fog. Reap (Captain, hold Shift+Q) pays every bank, runs its rite, then releases every probe the player attended. The keyboard loop crosses hats twice (attend on the Captain, strike on the Ace, gather on the Captain); the pointer loop crosses none.
+   probe and charges nothing. Gather never leaves a probe it releases bound, so the plot
+   returns to fog; a probe the chart holds (below) is paid and stays bound, and Gather
+   on a held plot with an empty bank does nothing. Reap (Captain, hold Shift+Q) pays every bank, runs its rite, then releases every probe the player attended that the chart does not hold. The keyboard loop crosses hats twice (attend on the Captain, strike on the Ace, gather on the Captain); the pointer loop crosses none.
 
 **A charted icon stays attended.** Charting a place (Captain R) makes the chart hold a probe on the
 register of the parent graph that the icon hangs from (`Terminal.held_by_chart`, `Farm.hold_chart_probe`;
 derived on every chart and load, never saved). Gather and Reap pay a held probe's bank and leave it on,
-and a graph attended only by held probes is not in Reap's season. Only Cull lets a held probe go.
+and a graph attended only by held probes is not in Reap's season. A held plot wears a small "held" word under its ball. Only closing the place (Cull) lets a
+held probe go, and it pays the bank out first.
 
 **Nothing attended = dormant** (a fresh boot, before anything is charted: a charted world is never
 dormant unless paused). When no plot anywhere is attended, the batcher stops stepping

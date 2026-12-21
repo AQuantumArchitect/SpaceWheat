@@ -2268,6 +2268,13 @@ func release_chart_probe(node_id: String) -> void:
 	var terminal = terminal_pool.get_terminal_for_register(int(held["register"]), str(held["parent_name"]))
 	if terminal == null or not bool(terminal.held_by_chart):
 		return
+	# Letting go never throws a bank away: pay it out first, as Gather does.
+	if economy != null and terminal.has_banked():
+		var bank: Dictionary = terminal.banked_totals()
+		for e in bank:
+			economy.add_resource(str(e), int(bank[e]), "pop")
+		terminal.strikes.clear()
+		terminal.state_changed.emit(terminal)
 	if terminal.grid_position != GridSentinel.INVALID_POSITION and grid != null:
 		var plot = grid.get_plot(terminal.grid_position)
 		if plot and plot.terminal == terminal:

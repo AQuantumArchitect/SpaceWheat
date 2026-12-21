@@ -942,6 +942,24 @@ func _update_attention_visual(b: Dictionary, bname: String) -> void:
 		var term = farm_ref.terminal_pool.get_terminal_for_register(int(b.reg), bname)
 		held = term != null and bool(term.held_by_chart)
 	b["held_by_chart"] = held
+	# The mark: a small word under the ball, made on first need, shown only
+	# while the chart holds the probe.
+	var mark = b.get("held_mark")
+	if held and (mark == null or not is_instance_valid(mark)):
+		var lbl := Label3D.new()
+		lbl.text = "held"
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.no_depth_test = true
+		lbl.font_size = 48
+		lbl.pixel_size = 0.0034
+		lbl.outline_size = 10
+		lbl.modulate = SLOT_LABEL_COLOR
+		lbl.position = b.pos + Vector3(0, -(R + 0.22), 0)
+		_pivot.add_child(lbl)
+		b["held_mark"] = lbl
+		mark = lbl
+	if mark != null and is_instance_valid(mark):
+		mark.visible = held and _bubble_shown(b)
 
 
 func _queue_reticle_redraw() -> void:
@@ -973,7 +991,7 @@ func _clear_bubbles() -> void:
 	_plots.clear()
 	for b in _bubbles:
 		for k in ["mesh", "halo", "np", "spr", "dot", "cage",
-				"slot_lbl"]:
+				"slot_lbl", "held_mark"]:
 			if b.get(k) != null and is_instance_valid(b[k]):
 				b[k].queue_free()
 		for n in b.get("bank_nodes", []):
@@ -1944,6 +1962,9 @@ func _reposition_bubble_visuals(b: Dictionary) -> void:
 	var slot_lbl = b.get("slot_lbl")
 	if slot_lbl != null and is_instance_valid(slot_lbl):
 		slot_lbl.position = pos
+	var held_mark = b.get("held_mark")
+	if held_mark != null and is_instance_valid(held_mark):
+		held_mark.position = pos + Vector3(0, -(R + 0.22), 0)
 
 
 ## Rebuild the manifold edges from live mutual information: a line between two orbs whose
@@ -2762,6 +2783,7 @@ func rig_bubble_state() -> Array:
 			"screen_pos": [int(sp.x), int(sp.y)],
 			"lit": bool(b.get("lit", false)),
 			"held_by_chart": bool(b.get("held_by_chart", false)),
+			"held_mark_shown": b.get("held_mark") != null and is_instance_valid(b.get("held_mark")) and bool(b.get("held_mark").visible),
 			"bank_badge": _rig_bank_badge(b),
 			"cage": _rig_cage(b),
 			"marks": _rig_marks(b),

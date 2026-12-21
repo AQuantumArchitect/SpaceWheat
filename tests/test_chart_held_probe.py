@@ -14,7 +14,8 @@ Village and an inside under the Forest, and reports the facts this file pins:
 - the world is not dormant after that Reap;
 - charting a node whose hanging register is already attended marks that terminal, binds no second;
 - save then load brings the holds back, and a player's probe stays the player's;
-- closing an inside (Cull) lets its held probe go.
+- the field draws a held mark on every held plot it shows and on no other
+- closing an inside (Cull) lets its held probe go, and pays what it had banked first.
 
 A missing Godot is a failure here, not a skip.
 """
@@ -123,6 +124,7 @@ def test_save_and_load_bring_the_holds_back_and_a_players_probe_stays_the_player
 def test_closing_an_inside_lets_its_held_probe_go(probe):
     c = probe["CULL"]
     assert c["closed"] and c["probe_gone"], c
+    assert c["had_probe"] and c["bank_paid"], c
 
 
 def test_the_flag_is_derived_never_saved():
@@ -130,3 +132,22 @@ def test_the_flag_is_derived_never_saved():
     state = src.split("func get_state(")[1].split("\nfunc ")[0]
     assert "held_by_chart" not in state
     assert "held_by_chart" not in read_source("Core/GameState/GameStateSerializer.gd")
+
+
+def test_the_field_marks_held_plots_and_only_those(tmp_path):
+    assert shutil.which("godot") is not None, "godot is not on PATH: this test fails, it does not skip"
+    env = dict(os.environ, APPDATA=str(tmp_path), XDG_DATA_HOME=str(tmp_path),
+               SW_PROBE_USER_DIR_PREFIX=str(tmp_path), RIG_SKIP_WELCOME="1", SW_CLASSIC_2D="0")
+    result = subprocess.run(["godot", "--headless", "--audio-driver", "Dummy", "--fixed-fps", "30",
+                             "--script", "tests/chart_held_mark_probe.gd"],
+                            cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=300, env=env)
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out[-4000:]
+    line = [l for l in out.splitlines() if l.startswith("MARK ")]
+    assert line, out[-4000:]
+    m = json.loads(line[-1][5:])
+    assert m["field"], m
+    for name in (m["root"], "Village", "StarterForest"):
+        assert m[name]["marked_other"] == 0, m
+        assert m[name]["marked_held"] == m[name]["held"], m
+    assert m[m["root"]]["held"] > 0, m  # the root holds the register each charted child hangs from
