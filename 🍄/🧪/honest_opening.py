@@ -219,12 +219,17 @@ class HonestDrive:
 
     # ---- UI rows ---------------------------------------------------------
     def row_key_for(self, snippet):
-        """Row key ([G]/[H]/…) whose rendered text contains snippet."""
+        """Row key ([G]/[H]/…) whose rendered text contains snippet.
+        A row's issuer header (`ledger/<beat name>@tag ...`) is drawn BEFORE its key
+        chip, so scanning it would credit the beat name to the row above; a player
+        reads the title under the chip, so the headers are skipped."""
         cur = None
         for s in self.lines():
             m = re.match(r"^\[([A-Z;])\]$", s)
             if m:
                 cur = m.group(1)
+                continue
+            if re.match(r"^[^\s/]+/.+@[0-9a-f]{4}\b", s):
                 continue
             if cur and snippet in s:
                 return cur
