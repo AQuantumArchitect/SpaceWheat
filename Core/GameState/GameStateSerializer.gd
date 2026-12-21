@@ -1326,7 +1326,12 @@ func _encode_complex_matrix(m) -> Dictionary:
 	# lossless; _decode_complex_matrix re-Packs them before hydrating.
 	if m == null:
 		return {}
-	return m._to_packed_auto()
+	var encoded: Dictionary = m._to_packed_auto()
+	# Dense packing returns the matrix's live store. A capture must own it
+	# even if the simulation writes to the live matrix in place afterwards.
+	if encoded.has("data"):
+		encoded.data = encoded.data.duplicate()
+	return encoded
 
 
 func _decode_complex_matrix(encoded):
@@ -1344,6 +1349,6 @@ func _decode_complex_matrix(encoded):
 		hydrated["values_real"] = PackedFloat64Array(encoded.get("values_real", []))
 		hydrated["values_imag"] = PackedFloat64Array(encoded.get("values_imag", []))
 	else:
-		hydrated["data"] = PackedFloat64Array(encoded.get("data", []))
+		hydrated["data"] = PackedFloat64Array(encoded.get("data", [])).duplicate()
 	m._from_packed_auto(hydrated)
 	return m
