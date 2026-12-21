@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Measure Berry-phase ripening rate in any biome, without campaign discovery.
 
-Writes a throwaway scenario (Scenarios/_ripen_probe.tres — cleaned up after)
-that boots with the target biome unlocked+active, then: Druid-Hadamard plot 0,
+Charts the target place through the world tree with the rig's seed verb (its
+parent must already be charted at boot), then: Druid-Hadamard plot 0,
 Icon-track it, and curve phase vs time. Settles "does this biome ripen?" in
 two minutes flat (used to clear Lanternfall of a suspected content bug:
 phase hit -76 rad in 1800 phrames — the endgame drive's failure was key
@@ -42,7 +42,7 @@ def main():
         # The place is charted through the tree, as the seed verb does; its parent
         # (the Village) is charted at boot.
         seeded = step("configure_seed_state", charted=[TARGET], active_biome=TARGET)
-        assert TARGET in (seeded.get("charted") or []), f"{TARGET} was not charted: {seeded}"
+        assert TARGET in ((seeded.get("seed_state") or {}).get("charted") or []), f"{TARGET} was not charted: {seeded}"
         print(f"── ripening curve: {TARGET} plot 0")
         press("0"); press("G"); press("E")   # Hadamard off the pole
         press("5"); press("G"); press("F")   # Berry tracking on
