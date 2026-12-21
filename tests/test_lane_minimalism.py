@@ -165,10 +165,14 @@ def test_ready_claim_outranks_leftover_arc_accept():
     assert "[0] Druid" in coast
     assert "[E] Superpose" in coast
     assert "_cull_walk_line" not in src(PROG), "the cull walk is retired with the slot row"
+    # Woodlot is never cullable because an authored place hangs from its register (cull_kept),
+    # one rule for every kept register and no name in the gate (step 2d).
     farm_src = src(ROOT / "Core" / "Farm.gd")
-    gate = farm_src.split("func _cull_gate_for(")[1].split("\nfunc ")[0]
-    assert 'biome_name == "Woodlot"' in gate
-    assert "never cull Woodlot" in gate
+    gate = farm_src.split("func can_cull(")[1].split("\nfunc ")[0]
+    assert "Woodlot" not in gate and "world_tree.cull_code(" in gate
+    tree_src = src(ROOT / "Core" / "Instrumentation" / "WorldTree.gd")
+    code = tree_src.split("func cull_code(")[1].split("\nfunc ")[0]
+    assert "is_authored(node_id)" in code and "Woodlot" not in code
     grind = src(ROOT / "🍄" / "🧪" / "hive" / "grind_follow.py")
     assert "banner_c_esc_pong" in grind
     assert '"jolt" in blob.lower()' in grind
@@ -394,9 +398,10 @@ def test_ready_claim_outranks_leftover_arc_accept():
     assert "fast-fwd" in grind
     named = src(PROG).split("static func _named_atom_plant_line")[1].split("static func ")[0]
     assert "[F] Track" not in named
-    assert "[R] plant" in named
+    assert 'Grow %s' in named and '_verb_key_of("inject_icon")' in named
+    assert "_wearing_carrier" in named
     assert "_blank_plant_key" in named
-    assert "_live_plot_key" in named
+    assert "plant_full_refusal_line()" in named
 
 
 def test_mill_apprentice_names_the_board_key():
@@ -501,7 +506,7 @@ def test_chart_short_names_the_village_walk():
     assert "_chart_short" in disc
     assert "_chart_supply_line" in disc
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
-    disc_arm = qii.split('"chart":')[1].split('"remove_biome":')[0]
+    disc_arm = qii.split('"chart":')[1].split('"cull":')[0]
     assert "chart_short_refusal" in disc_arm
     assert "slots_full_refusal" not in disc_arm
     flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
@@ -625,7 +630,7 @@ def test_unreadable_wallet_fails_toward_village_basket():
     chart_ref = prog.split("static func chart_short_refusal()")[1].split("\nstatic func ")[0]
     assert "supply_refusal(\"🧺\", gather_price(), true)" in chart_ref
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
-    disc_arm = qii.split('"chart":')[1].split('"remove_biome":')[0]
+    disc_arm = qii.split('"chart":')[1].split('"cull":')[0]
     assert "chart_short_refusal" in disc_arm
 
 
@@ -747,10 +752,13 @@ def test_lantern_wakes_names_unseat_then_plant():
     assert "_plant_ask_biome" in target
     detail = prog.split("static func objective_detail()")[1].split("static func ")[0]
     assert "_empty_plot_exists" in detail
-    chips = src(ROOT / "Core" / "UI" / "IconChipResolvers.gd")
-    resolve = chips.split("static func resolve_r")[1].split("\nstatic func ")[0]
+    chips = src(ROOT / "Core" / "UI" / "CaptainChipResolvers.gd")
+    resolve = chips.split("static func resolve_grow")[1].split("\nstatic func ")[0]
     assert "plant_full_refusal" in resolve
-    assert "[Q] unseats" in resolve
+    assert '"[%s] Cull"' in resolve
+    assert "func plant_full_refusal_line" in prog
+    line = prog.split("static func plant_full_refusal_line")[1].split("static func ")[0]
+    assert "ring full" in line and '"cull"' in line
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     assert "plant_full_refusal" in qii
     proj = src(ROOT / "Core" / "Quests" / "QuestStateProjectionService.gd")
@@ -771,11 +779,11 @@ def test_lantern_wakes_names_unseat_then_plant():
     assert any(p.get("type") == "gate_sequence_contains" and p.get("gate") == "inject_icon"
                and p.get("biome") == "Lanternfall" for p in sp)
     hint = str(aq.get("hint", ""))
-    assert "[5]" in hint
-    assert "[R]" in hint
-    assert "[Q]" in hint
+    assert "[7]" in hint and "Captain" in hint
+    assert "[R] Grow" in hint
+    assert "[Q] Cull" in hint
     assert "Lanternfall" in hint
-    assert "unseat" in hint.lower()
+    assert "unseat" not in hint.lower()
     assert len(hint) <= 70
     assert "Icon hat (5)" not in hint
     assert "Track first" not in hint
@@ -1028,13 +1036,13 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     hint = str(voices.get("arc_quest", {}).get("hint", ""))
     assert "Forest" in hint
     assert "🌱" in hint
-    assert "[5]" in hint
-    assert "[R]" in hint
+    assert "[7]" in hint and "Captain" in hint
+    assert "[R] Grow" in hint
     assert "GHJKL" not in hint
     assert len(hint) <= 70
     gloss = src(ROOT / "Core" / "Quests" / "PredicateGloss.gd")
     assert "need 5🌱 from Forest" in gloss
-    assert '"plant": "icon"' in gloss
+    assert '"plant": "captain"' in gloss
     voices_pred = voices.get("arc_quest", {}).get("state_predicates", [{}])[0]
     assert voices_pred.get("gate") == "inject_icon"
     inst = src(ROOT / "Core" / "Instrumentation" / "QuantumInstrument.gd")

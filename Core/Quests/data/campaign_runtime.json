@@ -297,7 +297,7 @@
     "reap": {
       "step": 5
     },
-    "remove_biome": {
+    "cull": {
       "flags": [
         "woodlot_door",
         "spring_door"
@@ -324,13 +324,13 @@
     "gauge_fix": {
       "step": 6
     },
-    "remove_icon": {
-      "step": 6
-    },
     "inspect_qubit": {
       "step": 6
     },
     "inject_icon": {
+      "step": 6
+    },
+    "incorporate_icon": {
       "step": 6
     },
     "toggle_berry_track": {
@@ -810,9 +810,10 @@
         "gather": "Q",
         "track": "F",
         "incorporate": "R",
-        "plant": "R",
         "pick_word": "E",
         "chart": "R",
+        "grow": "R",
+        "cull": "Q",
         "up": "E",
         "accept": "R",
         "claim": "R",

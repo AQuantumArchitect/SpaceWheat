@@ -66,7 +66,7 @@ def deviations(rng: random.Random, hats: Hats) -> list[tuple[str, list[tuple[str
         ("faster_clock", [(MENU["clock_faster"], False)]),
         ("slower_clock", [(MENU["clock_slower"], False)]),
         ("track_early", [(hk("icon"), False), (p(), False), vk("icon", "toggle_berry_track")]),
-        ("incorporate_try", [(hk("icon"), False), (p(), False), vk("icon", "inject_icon")]),
+        ("incorporate_try", [(hk("icon"), False), (p(), False), vk("icon", "incorporate_icon")]),
         ("druid_poke", [(hk("druid"), False), (p(), False), vk("druid", rng.choice(druid_verbs))]),
         ("wear_a_hat", [(h(), False)]),
         ("select_a_plot", [(p(), False)]),

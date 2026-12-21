@@ -17,7 +17,8 @@ STRIKE = sr.verb_key("ace", "measure")
 GATHER = sr.verb_key("captain", "pop")
 ICON = sr.hat_key("icon")
 TRACK = sr.verb_key("icon", "toggle_berry_track")
-INJECT = sr.verb_key("icon", "inject_icon")
+INCORPORATE = sr.verb_key("icon", "incorporate_icon")
+GROW = sr.verb_key("captain", "inject_icon")
 DRUID = sr.hat_key("druid")
 HADAMARD = sr.verb_key("druid", "hadamard")
 CAPTAIN = sr.hat_key("captain")
@@ -77,16 +78,16 @@ def test_village_to_mill_kinds():
     voices = sr.compile_flag(flags["new_voices"])
     breath = sr.compile_flag(flags["first_breath"])
     assert breath["kind"] == "berry"
-    assert set(breath["keys"]) >= {ICON, TRACK, INJECT}
+    assert set(breath["keys"]) >= {ICON, TRACK, INCORPORATE}
     assert voices["kind"] == "gate"
-    assert ICON in voices["keys"] and INJECT in voices["keys"]
+    assert CAPTAIN in voices["keys"] and GROW in voices["keys"]
     door = sr.compile_flag(flags["woodlot_door"])
     assert door["kind"] == "discover"
     assert CAPTAIN in door["keys"] and DISCOVER in door["keys"]
     mill = sr.compile_flag(flags["mill_wakes"])
     assert mill["kind"] == "mixed"
     assert mill["teaches"] == []
-    assert set(mill["keys"]) >= {ICON, TRACK, INJECT, ACE, "X", "U", "C", "Y"}
+    assert set(mill["keys"]) >= {ICON, TRACK, INCORPORATE, ACE, "X", "U", "C", "Y"}
 
 
 def test_hint_keys_subset_of_recipe():

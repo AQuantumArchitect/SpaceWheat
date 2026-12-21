@@ -26,7 +26,7 @@ const MIDWIFE_EMOJI: String = "🍼"
 ## Every FIXED cost now lives in the canonical Core/Config/FarmVariableGraph/default.jsonl
 ## (action_costs.* and gate_costs.*), loaded at boot and read via FarmEconomy's
 ## get_overridden_action_cost / get_overridden_gate_cost. There is deliberately NO static
-## cost table here — code holds only the DYNAMIC cost formulas below (inject / remove_icon /
+## cost table here — code holds only the DYNAMIC cost formulas below (inject / cull /
 ## spark / lindblad), whose cost depends on runtime context. One source of truth, no
 ## code-default fallback fighting the JSONL.
 
@@ -301,7 +301,7 @@ static func get_action_cost(action: String, context: Dictionary = {}) -> Diction
 		# (WorldTree.price) become dead code. Don't add that row.
 		var price = context.get("price", {})
 		return price.duplicate() if price is Dictionary else {}
-	if normalized_action == "remove_icon":
+	if normalized_action == "cull":
 		# Always dynamic: get_icon_removal_cost("","") returns the base, context adds poles.
 		return get_icon_removal_cost(context.get("north_emoji", ""), context.get("south_emoji", ""))
 	if normalized_action in [ActionIds.LINDBLAD_PUMP, ActionIds.LINDBLAD_DRAIN]:

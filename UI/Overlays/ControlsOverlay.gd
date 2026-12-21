@@ -667,11 +667,7 @@ func _pick_known_icon(idx: int) -> void:
 
 func _build_our_faction_view(farm) -> void:
 	_body_box.add_child(_make_section_header("the demos"))
-	var biome_name := "TheDemos"
-	if farm != null and farm.has_method("identity_biome_name"):
-		var home := str(farm.identity_biome_name())
-		if home != "":
-			biome_name = home
+	var biome_name: String = farm.world_tree.root_name() if farm != null and farm.get("world_tree") != null else ""
 	var biome = null
 	if farm and farm.grid and farm.grid.has_method("get_biome"):
 		biome = farm.grid.get_biome(biome_name)

@@ -1,0 +1,289 @@
+extends SceneTree
+
+## grow_cull_probe.gd — Grow and Cull on the Captain (stage 2, step 2d).
+##
+## Boots the real game headless (AppRoot, demos_normal), charts the opening, and reports one
+## tagged JSON line per fact:
+##
+##   GROW    Grow (Captain R) in the root, in an authored inside and in a generated inside at
+##           depth 2 costs the Add Icon cost of that pair (EconomyConstants.get_icon_injection_cost)
+##   CULL    Cull of a charted generated node at depth 1 with a charted depth-2 child closes both:
+##           both biomes gone from the grid and the batcher, the liquidation credited is the sum of
+##           what each inside pays, the Trim price is paid once, the held probes let go
+##   REFUSE  the refusals as data: the root, a node on the path, every kept register, the last icon
+##
+##   godot --headless --script tests/grow_cull_probe.gd
+##
+## tests/test_grow_cull.py runs it.
+
+var farm
+var gsm
+
+
+func _emit(tag: String, d: Dictionary) -> void:
+	print("%s %s" % [tag, JSON.stringify(d)])
+
+
+func _has_physics(p0: String, p1: String) -> bool:
+	var reg = get_root().get_node("/root/IconRegistry")
+	var Proc = load("res://Core/Environment/ProceduralIconBiome.gd")
+	return Proc.has_physics(reg.get_icon_physics_by_pair(p0, p1))
+
+
+const WATCH := ["📜", "🧺", "👥", "🍞", "🌱", "⚡", "💧", "🔥", "🌟", "🍼", "💰", "🌾", "🐇", "🦅", "🐺", "💀",
+		"🦌", "🌲", "🪵", "🪓", "❄", "⚙", "💨", "🔨", "🌊", "🏭", "🏰", "🩸", "🌉", "🪔", "🌙", "☀", "🍂", "🌿"]
+
+
+func _fund() -> void:
+	for e in WATCH:
+		farm.economy.add_resource(e, 500, "probe")
+
+
+func _wallet() -> Dictionary:
+	var w := {}
+	for e in WATCH:
+		w[e] = int(farm.economy.get_resource_units(e))
+	return w
+
+
+func _delta(before: Dictionary) -> Dictionary:
+	var d := {}
+	for e in WATCH:
+		var diff: int = int(farm.economy.get_resource_units(e)) - int(before[e])
+		if diff != 0:
+			d[e] = diff
+	return d
+
+
+## An uncharted register of a charted graph, with a pair that has physics, made incorporated.
+func _next_generated(graph_id: String) -> String:
+	var tree = farm.world_tree
+	for entry in tree.ring(graph_id):
+		var cand: String = str(entry.get("node_id", ""))
+		if cand == "" or tree.is_authored(cand) or tree.is_charted(cand):
+			continue
+		var cp := str(entry.get("pair", "")).split("/")
+		if cp.size() == 2 and _has_physics(str(cp[0]), str(cp[1])):
+			farm.incorporated_icons.append({"north": str(cp[0]), "south": str(cp[1])})
+			return cand
+	return ""
+
+
+func _chart(node_id: String) -> Dictionary:
+	var price: Dictionary = farm.world_tree.price(node_id)
+	for k in price:
+		farm.economy.add_resource(str(k), int(price[k]) + 7, "probe")
+	return farm.chart(node_id)
+
+
+## Grow in the graph you stand in; the cost taken is compared with Add Icon's for that pair.
+func _grow(name: String, where: String) -> Dictionary:
+	var inst = farm.instrument
+	var biome = farm.grid.get_biome(name)
+	var before := _wallet()
+	var icons: Array = inst._collect_injectable_icons(farm, biome)
+	var icon: Dictionary = {}
+	for cand in icons:
+		icon = cand
+		break
+	if icon.is_empty():
+		return {"where": where, "error": "no known icon"}
+	var south := str(icon.get("south", ""))
+	var want: Dictionary = EconomyConstants.get_icon_injection_cost(south)
+	var qubits0: int = int(biome.quantum_computer.register_map.num_qubits)
+	var res: Dictionary = inst.action_inject_icon_pair(name, icon)
+	var paid := {}
+	for k in _delta(before):
+		paid[k] = -int(_delta(before)[k])
+	return {"where": where, "biome": name, "depth": int(farm.world_tree.nodes[farm.world_tree.node_for_biome(name)].get("depth", -1)),
+		"success": bool(res.get("success", false)), "error": str(res.get("error", "")),
+		"pair": "%s/%s" % [icon.get("north", ""), south], "want": want, "paid": paid,
+		"qubits_before": qubits0, "qubits_after": int(biome.quantum_computer.register_map.num_qubits)}
+
+
+func _batcher_names() -> Array:
+	var names: Array = []
+	for b in farm.biome_evolution_batcher.biomes:
+		if is_instance_valid(b):
+			names.append(str(farm.biome_evolution_batcher._get_biome_name(b)))
+	return names
+
+
+func _held_count() -> int:
+	return farm.terminal_pool.get_bound_terminals().filter(func(t): return t.held_by_chart).size()
+
+
+func _run() -> void:
+	var prefix := OS.get_environment("SW_PROBE_USER_DIR_PREFIX").replace("\\", "/").to_lower()
+	var user_dir := OS.get_user_data_dir().replace("\\", "/").to_lower()
+	if prefix != "" and not user_dir.begins_with(prefix):
+		printerr("GROW_CULL_PROBE refusing to boot: user:// is not under SW_PROBE_USER_DIR_PREFIX")
+		quit(2)
+		return
+	var app_root = load("res://scenes/AppRoot.gd").new()
+	app_root.name = "AppRoot"
+	get_root().add_child(app_root)
+	gsm = get_root().get_node_or_null("GameStateManager")
+	if gsm and gsm.pending_boot:
+		gsm.pending_boot.requested = true
+		gsm.pending_boot.slot = -1
+		gsm.pending_boot.scenario_id = "demos_normal"
+	var booted := false
+	for _i in range(3000):
+		var gr = app_root.game_root if "game_root" in app_root else null
+		if gr and is_instance_valid(gr) and gr._started and gr.farm != null:
+			booted = true
+			break
+		await process_frame
+	if not booted:
+		printerr("GROW_CULL_PROBE boot did not yield a farm")
+		quit(1)
+		return
+	farm = app_root.game_root.farm
+	for _f in range(10):
+		await process_frame
+	var tree = farm.world_tree
+	var inst = farm.instrument
+	_fund()
+	preload("res://tests/chart_opening.gd").charge(farm)
+	await process_frame
+	var root_id: String = tree.root
+	var root_name: String = tree.root_name()
+	var forest: String = tree.node_for_biome("StarterForest")
+	var village: String = tree.node_for_biome("Village")
+
+	# --- Grow: the root, an authored inside, a generated inside at depth 2 ---
+	var grows: Array = []
+	farm.stand_in(root_id)
+	grows.append(_grow(root_name, "root"))
+	farm.stand_in(village)
+	grows.append(_grow("Village", "authored"))
+	farm.stand_in(forest)
+	var g1: String = _next_generated(forest)
+	var c1: Dictionary = _chart(g1)
+	await process_frame
+	var g1_name: String = str(tree.nodes[g1].name)
+	var g2: String = _next_generated(g1)
+	var c2: Dictionary = _chart(g2)
+	await process_frame
+	var g2_name: String = str(tree.nodes[g2].name)
+	grows.append(_grow(g2_name, "generated_depth_2"))
+	_emit("GROW", {"rows": grows, "charted": [bool(c1.get("success", false)), bool(c2.get("success", false))],
+		"g1_depth": int(tree.nodes[g1].get("depth", -1)), "g2_depth": int(tree.nodes[g2].get("depth", -1))})
+
+	# --- Refusals as data (before the Cull: g1 and g2 are charted, we stand in g2) ---
+	var refuse := {}
+	refuse["root"] = {"code": tree.cull_code(root_id), "message": tree.cull_refusal(root_id)}
+	refuse["on_path_g1"] = {"code": tree.cull_code(g1), "message": tree.cull_refusal(g1)}
+	refuse["on_path_g2"] = {"code": tree.cull_code(g2), "message": tree.cull_refusal(g2)}
+	var kept_rows: Array = []
+	for id in tree.charted_ids():
+		var gname := str(tree.nodes[id].name)
+		var b = farm.grid.get_biome(gname)
+		if b == null or b.quantum_computer == null:
+			continue
+		for r in range(int(b.quantum_computer.register_map.num_qubits)):
+			var nid: String = tree.node_at(id, r)
+			if nid != "" and tree.is_authored(nid):
+				var gate: Dictionary = farm.can_cull(gname, r)
+				kept_rows.append({"graph": gname, "register": r, "ok": bool(gate.get("ok", true)),
+					"error": str(gate.get("error", "")), "message": str(gate.get("message", ""))})
+	refuse["kept"] = kept_rows
+	# the action refuses the same way and changes nothing
+	var kept_action := {}
+	if not kept_rows.is_empty():
+		var kr: Dictionary = kept_rows[0]
+		farm.stand_in(tree.node_for_biome(str(kr["graph"])))
+		var w0 := _wallet()
+		var n0: int = int(farm.grid.biomes.size())
+		var ra: Dictionary = inst.action_cull(str(kr["graph"]), Vector2i(int(kr["register"]), int(farm.get_biome_row(str(kr["graph"])))))
+		kept_action = {"success": bool(ra.get("success", false)), "error": str(ra.get("error", "")),
+			"message": str(ra.get("message", "")), "wallet_same": _delta(w0).is_empty(),
+			"biomes_same": int(farm.grid.biomes.size()) == n0}
+	refuse["kept_action"] = kept_action
+	# the last icon: chart one more generated inside, Cull it down to a single icon through the
+	# real action, and ask for that one
+	var g3: String = _next_generated(forest)
+	var c3: Dictionary = _chart(g3)
+	await process_frame
+	var g3_name: String = str(tree.nodes[g3].name)
+	var g3_row: int = int(farm.get_biome_row(g3_name))
+	var g3_biome = farm.grid.get_biome(g3_name)
+	var culls: Array = []
+	var guard := 0
+	while int(g3_biome.quantum_computer.register_map.num_qubits) > 1 and guard < 12:
+		guard += 1
+		var top: int = int(g3_biome.quantum_computer.register_map.num_qubits) - 1
+		var tax: Dictionary = g3_biome.quantum_computer.register_map.axis(top)
+		var tcost: Dictionary = EconomyConstants.get_icon_removal_cost(str(tax.get("north", "")), str(tax.get("south", "")))
+		for k in tcost:
+			farm.economy.add_resource(str(k), int(tcost[k]) + 5, "probe")
+		var cr: Dictionary = inst.action_cull(g3_name, Vector2i(top, g3_row))
+		culls.append({"register": top, "success": bool(cr.get("success", false)), "error": str(cr.get("error", "")),
+			"node": tree.node_at(g3, top)})
+		if not bool(cr.get("success", false)):
+			break
+	var last_gate: Dictionary = farm.can_cull(g3_name, 0)
+	var w_last := _wallet()
+	var last_act: Dictionary = inst.action_cull(g3_name, Vector2i(0, g3_row))
+	refuse["last"] = {"charted": bool(c3.get("success", false)), "culls": culls,
+		"qubits": int(g3_biome.quantum_computer.register_map.num_qubits),
+		"error": str(last_gate.get("error", "")), "message": str(last_gate.get("message", "")),
+		"action_success": bool(last_act.get("success", false)), "action_error": str(last_act.get("error", "")),
+		"action_message": str(last_act.get("message", "")),
+		"wallet_same": _delta(w_last).is_empty(), "still_charted": tree.is_charted(g3)}
+	farm.stand_in(g2)
+	# no target: nothing focused in this graph
+	var nt: Dictionary = farm.can_cull(g2_name, -1)
+	refuse["no_target"] = {"error": str(nt.get("error", "")), "message": str(nt.get("message", ""))}
+	_emit("REFUSE", refuse)
+
+	# --- Cull g1 (depth 1, with g2 charted under it) from the Forest ---
+	farm.stand_in(forest)
+	await process_frame
+	var forest_name := str(tree.nodes[forest].name)
+	var reg1: int = tree.register_of(g1)
+	var pair1 := str(tree.nodes[g1].get("pair", "")).split("/")
+	var expect_cost: Dictionary = EconomyConstants.get_icon_removal_cost(str(pair1[0]), str(pair1[1]))
+	var expect_icons := {}
+	for nm in [g1_name, g2_name]:
+		var bb = farm.grid.get_biome(nm)
+		var mass_map = ProbeActions._resolve_mass_map_for_biome(bb)
+		var by_emoji: Dictionary = mass_map.get("by_emoji", {})
+		var total_mass := float(mass_map.get("total", 0.0))
+		var base_yield := float(BalanceService.get_tuning_value(farm, "reap_base_yield")) * 0.5
+		if total_mass > 0.0:
+			for emoji in by_emoji:
+				var m := float(by_emoji[emoji])
+				if m <= 0.0:
+					continue
+				var credits := int((m / total_mass) * base_yield * maxf(ProbeActions._resolve_emoji_purity(bb, str(emoji)), 0.25))
+				if credits > 0:
+					expect_icons[emoji] = int(expect_icons.get(emoji, 0)) + credits
+	var held0 := _held_count()
+	var in_grid0 := [farm.grid.has_biome(g1_name), farm.grid.has_biome(g2_name)]
+	var in_batcher0 := [g1_name in _batcher_names(), g2_name in _batcher_names()]
+	var before := _wallet()
+	var res: Dictionary = inst.action_cull(forest_name, Vector2i(reg1, int(farm.get_biome_row(forest_name))))
+	await process_frame
+	var liq: Dictionary = res.get("liquidation", {})
+	var expect_net := {}
+	for e in WATCH:
+		var n: int = -int(expect_cost.get(e, 0)) + int(liq.get("flux_totals", {}).get(e, 0)) + int(liq.get("icon_totals", {}).get(e, 0))
+		if n != 0:
+			expect_net[e] = n
+	_emit("CULL", {"success": bool(res.get("success", false)), "error": str(res.get("error", "")),
+		"closed": res.get("closed", []), "g1": g1_name, "g2": g2_name,
+		"in_grid_before": in_grid0, "in_batcher_before": in_batcher0,
+		"in_grid_after": [farm.grid.has_biome(g1_name), farm.grid.has_biome(g2_name)],
+		"in_batcher_after": [g1_name in _batcher_names(), g2_name in _batcher_names()],
+		"node_removed": not tree.nodes.has(g1), "child_removed": not tree.nodes.has(g2),
+		"icon_totals": liq.get("icon_totals", {}), "expect_icons": expect_icons,
+		"total_credits": int(liq.get("total_credits", 0)),
+		"cost": expect_cost, "net": _delta(before), "expect_net": expect_net,
+		"held_before": held0, "held_after": _held_count(), "stand": str(tree.nodes[tree.current()].name)})
+	quit(0)
+
+
+func _init() -> void:
+	call_deferred("_run")

@@ -783,15 +783,18 @@ static func objective_target() -> Dictionary:
 		if not st.is_empty():
 			return st
 	if _is_plant_ask(best):
-		var icon_hat := _hat_key_for_frame("icon")
+		# Planting is Grow, on the Captain's shaping mode; a full ring makes room with Cull.
+		var grow_hat := _hat_key_carrying("inject_icon")
 		var plant_biome := _plant_ask_biome(best)
 		if plant_biome == "":
 			return {}
-		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ICON:
-			return {"key": icon_hat, "hat": icon_hat, "biome": plant_biome}
+		if str(ToolConfig.get_current_frame()) != ToolConfig.hat_for_action("inject_icon"):
+			return {"key": grow_hat, "hat": grow_hat, "biome": plant_biome}
+		if _mode_prompt("inject_icon") != "":
+			return {"key": _mode_key("inject_icon"), "hat": grow_hat, "biome": plant_biome}
 		if not _empty_plot_exists(plant_biome):
-			return {"key": "Q", "hat": icon_hat, "biome": plant_biome}
-		return {"key": _empty_plot_key(), "hat": icon_hat, "biome": plant_biome}
+			return {"key": _verb_key_of("cull"), "hat": grow_hat, "biome": plant_biome}
+		return {"key": _verb_key_of("inject_icon"), "hat": grow_hat, "biome": plant_biome}
 	if _is_discover_ask(best) and _chart_short():
 		# lantern_door: empty next-key while the chart price was short named no walk.
 		return _chart_supply_target()
@@ -2385,16 +2388,14 @@ static func _named_atom_plant_line(biome: String, atom: String) -> String:
 		return str(_guide().planting_step(pred, {}).get("text", ""))
 	if _menu_open():
 		return "▸ ESC closes"
-	var slot := _empty_plot_key() if _empty_plot_exists(biome) else _blank_plant_key(biome)
-	if slot == "":
-		slot = _non_mill_plot_key(biome)
-	if slot == "":
-		slot = "G"
-	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ICON:
-		return "▸ [5] Icon then plant %s" % atom
-	if _live_plot_key() != slot:
-		return "▸ [%s] then plant %s" % [slot, atom]
-	return "▸ [R] plant %s" % atom
+	# Grow adds an icon to the graph you stand in: no plot to pick, only room to
+	# make (an empty column or a blank axis), else Cull a word first.
+	if not _empty_plot_exists(biome) and _blank_plant_key(biome) == "":
+		return plant_full_refusal_line()
+	var grow := "Grow %s" % atom
+	if not _wearing_carrier("inject_icon"):
+		return _wear_prompt("inject_icon", "[%s] %s" % [_verb_key_of("inject_icon"), grow], ", ")
+	return "▸ [%s] %s" % [_verb_key_of("inject_icon"), grow]
 
 
 static func _plot_axis_pair(biome: String, key: String) -> String:
@@ -2530,9 +2531,9 @@ static func _non_mill_plot_key(biome: String) -> String:
 
 
 static func _plant_walk_line() -> String:
-	# Wave 11: "Icon hat (5)" named no bracketed key. Name [5], then [R].
-	# Wave 18: name the empty-plot key; short 🌱 walks Forest, not Village Q.
-	# lantern_wakes: a full Lanternfall ring is not an empty J. Name [Q] unseat.
+	# Wave 11: the hat named no bracketed key. Name the hat, then the verb.
+	# Wave 18: short 🌱 walks Forest, not Village Q.
+	# lantern_wakes: a full Lanternfall ring has no room to Grow. Name [Q] Cull.
 	# Do not plant for them.
 	if _sprout_short():
 		return _sprout_gather_line()
@@ -3300,8 +3301,8 @@ static func basket_short_refusal() -> String:
 
 
 static func plant_full_refusal() -> String:
-	# lantern_wakes: Icon R Track-first on a full Lanternfall ring. Name [Q]
-	# unseat, then plant. Do not skip to Middle Cannot Hold.
+	# lantern_wakes: a full Lanternfall ring. Name [Q] Cull, then Grow. Do not
+	# skip to Middle Cannot Hold.
 	var q := _banner_quest()
 	if q.is_empty() or not _is_plant_ask(q):
 		return ""
@@ -3312,8 +3313,13 @@ static func plant_full_refusal() -> String:
 		return ""
 	var rest := _plant_walk_line().replace("▸ ", "").strip_edges()
 	if rest == "" or rest == "ESC closes":
-		return "ring full — [Q] unseats"
+		return plant_full_refusal_line().replace("▸ ", "")
 	return rest
+
+
+## What a full ring says: the verb that makes room, from the hat table.
+static func plant_full_refusal_line() -> String:
+	return "▸ ring full — [%s] Cull" % _verb_key_of("cull")
 
 
 static func _quest_board():

@@ -219,9 +219,9 @@ Re-pressing the active hat returns to the Captain. No hat = **Captain** (default
 | Key | Hat | Q / E / R / F | Notes |
 |----:|-----|---------------|-------|
 | 4 | **Spark** ⚡ | pole shift (Lindblad jolt) | unlocks in Act 5 (`edge_of_the_enclave`); fires only on open ground |
-| 5 | **Icon** 📖 | Trim / Inspect / **Add-or-Incorporate** / **Track** (Berry) | the progression tool |
+| 5 | **Icon** 📖 | Loops (inspect) / **Incorporate** / **Track** (Berry) | the progression tool |
 | 6 | **Merchant** 🤝 | Export / Price (order book) / Import / Settle — channels, wet ground only | unlocks in Act 1 (`village_stirs`) |
-| 7 | **Captain** ✳ | Mode 1 (tending): **Gather** (🧺, never measures; Shift+Q mass, hold Shift+Q **Reap**) / **Compass** / **Chart** (a story door's biome, 5📜 bought on the Village board) / **Attend** (🍞; Shift+F mass). Mode 2 (shaping): **Cull** / — / — / — | tends the field; biome lifecycle |
+| 7 | **Captain** ✳ | Mode 1 (tending): **Gather** (🧺, never measures; Shift+Q mass, hold Shift+Q **Reap**) / **Compass** / **Chart** (a story door's biome, 5📜 bought on the Village board) / **Attend** (🍞; Shift+F mass). Mode 2 (shaping): **Cull** (the icon under the cursor and every place charted inside it, one liquidation, the Trim price) / **Up** / **Grow** (a new icon in the graph you stand in, the Add Icon price) / **Attend** | tends the field; biome lifecycle |
 | 8 | **Ace** ○ | — (stage 3) / **Pause** / **Strike (measure, 👥; plot stays attended; Shift+R mass)** / **Fast-Fwd** (🍞) | the vantage over time; works in every mode |
 | 9 | **Operator** ⚙ | Break / Inspect / Build gate / — | entangling gates |
 | 0 | **Druid** V | rot− / **Hadamard** / rot+ / — | single-qubit unitary; `1/2/3` = X/Y/Z axis |
@@ -338,7 +338,7 @@ attention, and there is no third state.
 **A charted icon stays attended.** Charting a place (Captain R) makes the chart hold a probe on the
 register of the parent graph that the icon hangs from (`Terminal.held_by_chart`, `Farm.hold_chart_probe`;
 derived on every chart and load, never saved). Gather and Reap pay a held probe's bank and leave it on,
-and a graph attended only by held probes is not in Reap's season. A held plot wears a small "held" word under its ball. Only closing the place (Cull) lets a
+and a graph attended only by held probes is not in Reap's season. A held plot wears the glyph 📌 (the glyph language's verb commit) under its ball. Only closing the place (Cull) lets a
 held probe go, and it pays the bank out first.
 
 **Nothing attended = dormant** (a fresh boot, before anything is charted: a charted world is never

@@ -21,6 +21,7 @@ A missing Godot is a failure here, not a skip.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 
@@ -154,3 +155,30 @@ def test_the_field_marks_held_plots_and_only_those(tmp_path):
     assert m["plain"]["success"] and m["plain"]["attended"] == 1, m
     assert m["plain"]["marked"] == 0, m
     assert m[m["root"]]["held"] > 0, m  # the root holds the register each charted child hangs from
+
+
+def test_the_held_mark_is_a_glyph_of_the_glyph_language_not_a_word(tmp_path):
+    """The mark is the glyph language's verb commit (GlyphLanguage.VERBS), the chart's pin on
+    a probe, drawn as a picture: no English word is on the field."""
+    verbs = dict(re.findall(r'"(\w+)": "([^"]+)"', read_source("Core/Story/GlyphLanguage.gd").split("const VERBS := {")[1].split("}")[0]))
+    glyph = verbs["commit"]
+    field = read_source("Core/Visualization/QuantumField3D.gd")
+    attention = field.split("func _update_attention_visual", 1)[1].split("\nfunc ", 1)[0]
+    assert "GlyphLanguage.VERBS[HELD_MARK_VERB]" in attention and "_pole_sprite(" in attention
+    assert '"held"' not in attention and "lbl.text" not in attention
+    assert 'HELD_MARK_VERB := "commit"' in field
+    assert shutil.which("godot") is not None, "godot is not on PATH: this test fails, it does not skip"
+    env = dict(os.environ, APPDATA=str(tmp_path), XDG_DATA_HOME=str(tmp_path),
+               SW_PROBE_USER_DIR_PREFIX=str(tmp_path), RIG_SKIP_WELCOME="1", SW_CLASSIC_2D="0")
+    result = subprocess.run(["godot", "--headless", "--audio-driver", "Dummy", "--fixed-fps", "30",
+                             "--script", "tests/chart_held_mark_probe.gd"],
+                            cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=300, env=env)
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out[-4000:]
+    m = json.loads([l for l in out.splitlines() if l.startswith("MARK ")][-1][5:])
+    assert m["glyph_has_picture"], "the glyph has no picture, so the mark would never show: %r" % glyph
+    for name in (m["root"], "Village", "StarterForest"):
+        if m[name]["marked_held"]:
+            assert m[name]["glyphs"] == [glyph], m
+            assert m[name]["classes"] == ["Sprite3D"], m
+    assert m[m["root"]]["marked_held"] > 0, m

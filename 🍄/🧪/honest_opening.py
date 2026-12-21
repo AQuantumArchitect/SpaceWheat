@@ -865,7 +865,7 @@ class HonestDrive:
                     continue
                 if q.get("ripe"):
                     self.select_plot(SEL_KEYS[i])
-                    self.hats.verb("icon", "inject_icon", settle=8, wear=False)
+                    self.hats.verb("icon", "incorporate_icon", settle=8, wear=False)
                 elif not q.get("tracked"):
                     self.reveal_for_track(biome, i)
                     self.select_plot(SEL_KEYS[i])
@@ -910,13 +910,12 @@ class HonestDrive:
             if why:
                 return "could not buy 🌱×5 for the plant: " + why
         self.to_biome("Village")
-        self.wear("icon")
+        self.wear("captain")
         empty = [p["key"] for p in self.t("plot_glance").get("plots", [])
                  if p.get("biome") == "Village" and p.get("empty")]
         if not empty:
             return "no empty Village plot to plant a word in"
-        self.select_plot(empty[0].lower(), settle=6)
-        self.hats.verb("icon", "inject_icon", settle=10, wear=False)   # Add Icon → word picker
+        self.hats.verb("captain", "inject_icon", settle=10, wear=False)   # Grow → word picker
         # A player reads the picker's words and their price (🌱×5 plus 13 of
         # the south emoji) and takes one the wallet covers. The word in the
         # E slot is whichever sorts second by affinity, so it is not fixed.
@@ -926,7 +925,7 @@ class HonestDrive:
         for page in range(4):
             sm = self.t("submenu_state")
             if not sm.get("in_submenu"):
-                return "Add Icon opened no word picker (wallet %s)" % json.dumps(
+                return "Grow opened no word picker (wallet %s)" % json.dumps(
                     self.wallet(), ensure_ascii=False)
             have = self.wallet()
             for slot in ("Q", "E", "R"):
@@ -1058,6 +1057,10 @@ class HonestDrive:
             except Exception:
                 self.report["slot_keys"] = []
             self.report["hat_keys"] = sorted(str(k).lower() for k in self._hat_keys()) if self._hat_key_set is not None else []
+            try:
+                self.report["mode_keys"] = sorted(str(k).lower() for k in self.hats.mode_keys())
+            except Exception:
+                self.report["mode_keys"] = []
             self.log("  presses: " + json.dumps(self.report["presses"], ensure_ascii=False))
 
     def _drive(self, through="act2"):

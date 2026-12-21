@@ -296,9 +296,9 @@ still exists and the row still has four slots. Source of truth:
 | Hat | Frame    | Sub-mode (1/2/3 active?)  | Q (out/less)  | E (pause + inspect)   | R (in/more)   | F (play/flatten) |
 |----|-----------|--------------------------|---------------|-----------------------|---------------|------------------|
 | 4  | Spark     | shift ⚡ / bridge 🌉      | Spark S · Fuse | Gauge 🔍 · Bridge card | Spark N · Span | (global F) · Braid 🪢 |
-| 5  | Icon      | inject 📖 / mirror 🪞    | Trim Icon · Release | (open picker; pause) · Compare 🪞 | Add Icon · Stay Home ⌂ | Track ⌖ · (disabled) |
+| 5  | Icon      | inject 📖 / mirror 🪞    | (none) · Release | Loops 🔍 · Compare 🪞 | Incorporate 🧬 · Stay Home ⌂ | Track ⌖ · (disabled) |
 | 6  | Merchant  | thermal / dephase / damp | Export 📤     | Order book !          | Import 📥 (dephase: refused) | Settle ✔  |
-| 7  | Captain   | biomes (single)          | Cull          | Compass               | Discover      | (global F)       |
+| 7  | Captain   | biomes (single) / shaping | Gather · Cull | Compass · Up          | Chart · Grow  | Attend           |
 | 8  | Ace       | probe (single)           | Gather        | Pause ⏸               | Strike !      | Attend 🧭 / Fast-Fwd ⏩ |
 | 9  | Operator  | gate )( / compass 🧭     | Break gate · Comb 🪮 | Inspect · Loops 🔍 | Build gate · Turn 🧭 | (global F) · Shake 🎲 |
 | 0  | Druid     | X / Y / Z                | rot−          | Hadamard              | rot+          | (global F)       |
@@ -391,7 +391,7 @@ on the verbs that actually matter.
 - **Safe / reversible** (Ace **Gather** — it only cashes out an
   already-collapsed register; load/save slot menus; most navigation) →
   **fire on the first press**, no confirm.
-- **Destructive / irreversible** (Trim icon, Cull biome, Break gate, and
+- **Destructive / irreversible** (Cull an icon, Break gate, and
   the system verbs Quit / Restart / Reset) → **arm a confirm**: the verb
   enters a pending state and waits.
 

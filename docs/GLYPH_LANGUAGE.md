@@ -119,7 +119,7 @@ a qubit in the world. Those two collisions are deliberate.
 | observe | 📏 | **❗** | a strike; `❗ 🦅` ≡ `🦅!1` (the `!` mark made a verb) |
 | attend | 👁 | **❔** | Inspect; chatter; dark stays the ASCII `?` suffix |
 | verify | 🧪 | **🚦** | a gate check: ✅ green, ❌ red, unlit = dark |
-| commit | 📍 | **📌** | gather after a strike (pays the bank) |
+| commit | 📍 | **📌** | gather after a strike (pays the bank); also the mark under a plot whose probe the chart holds (Gather pays it and it stays) |
 | possibility | 🔮 | **⤵** | step into a fractal child world |
 | resonance | 〰 | **🟰** | two readings agree |
 | tension | ⚡ | **⚠** | two readings disagree |

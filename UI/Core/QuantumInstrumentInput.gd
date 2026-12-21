@@ -1293,6 +1293,18 @@ func _node_under_cursor() -> String:
 	return farm.node_at_cursor(_get_current_biome_name(), int(positions[0].x))
 
 
+## The register under the cursor in the graph you stand in (the one Cull acts
+## on), -1 when no plot is picked or the plot belongs to another graph.
+func _cursor_register() -> int:
+	var positions = _get_selected_positions()
+	if farm == null or positions.is_empty():
+		return -1
+	var res: Dictionary = PlotRegisterResolver.resolve(farm, positions[0])
+	if str(res.get("biome_name", "")) != _get_current_biome_name():
+		return -1
+	return int(res.get("register_id", -1))
+
+
 ## Up: free, and the 3D ascend portal's tap (QuantumField3D.ascend_requested -> FarmView).
 func go_up() -> void:
 	if _instrument == null:
@@ -2429,22 +2441,22 @@ func _perform_action(action_key: String) -> void:
 			# Trimming moves the gap too — the island_free hint promises the
 			# player can "unseat a heavy word"; show the what-if at the confirm.
 			var gap_note := ""
-			if action_name == "remove_icon":
+			if action_name == "cull":
 				var trim_biome = _get_current_biome()
-				var qid: int = int(_instrument.current_plot_idx) if _instrument else -1
+				var qid: int = _cursor_register()
 				if trim_biome != null and trim_biome.has_method("spectral_gap_now") and qid >= 0:
 					var cur: float = trim_biome.spectral_gap_now()
 					var after: float = SpectralPreview.preview_gap_without(trim_biome, qid)
 					if cur >= 0.0 and after >= 0.0:
 						var arrow := "▼" if after < cur - 0.005 else ("▲" if after > cur + 0.005 else "→")
 						gap_note = "  ·  gap %.2f→%.2f %s" % [cur, after, arrow]
-			elif action_name in ["remove_biome"]:
 				# Keeper sitting 11 stopped rather than cull blind: the confirm
-				# never said what a cull costs. (Farm.remove_biome: flux and mass
-				# pay out as credits, every probe is released, and the biome goes
-				# back to the unexplored pool.)
-				gap_note = "  ·  %s leaves your slots: its probes come home, its flux pays out, and it can be charted again later" \
-						% _get_current_biome_name()
+				# never said what a cull closes. (Farm.close_inside: flux and mass
+				# pay out as credits, the held probe is paid and let go, and the
+				# icon leaves its graph with everything charted inside it.)
+				var cull_node := _node_under_cursor()
+				if farm != null and cull_node != "" and farm.world_tree.is_charted(cull_node):
+					gap_note += "  ·  the graph inside leaves with it: its probes come home, its flux pays out"
 			shell.show_hint(
 				"[color=#ff9966]⚠ %s[/color]%s  —  press [b]F[/b] to confirm; any other key or tap cancels" \
 				% [action_info.get("label", action_name), gap_note], 3, "", "cancel_confirm")
@@ -2470,7 +2482,7 @@ func _block_reason_for_player(action_name: String) -> String:
 	# not the lamp. Banner and toast share UIProgression.teaching_wrong_hat_refusal.
 	var teach := UIProgression.teaching_wrong_hat_refusal()
 	if teach != "" and action_name in [
-			"measure", "attend", "inject_icon", "remove_icon", "incorporate_icon",
+			"measure", "attend", "inject_icon", "cull", "incorporate_icon",
 			"toggle_berry_track", "mark_reference", "interfere"]:
 		return teach
 	var plant_full := UIProgression.plant_full_refusal()
@@ -2510,22 +2522,23 @@ func _block_reason_for_player(action_name: String) -> String:
 				if not bool(gate.get("ok", false)) and gmsg != "" and gmsg != "Insufficient resources":
 					return gmsg
 			return "nothing opens inside this icon"
-		"remove_biome":
-			# Cull refusals are RULES, not shortfalls — "you cannot cull your own
-			# home", "seed country", "need at least two biomes". Quoting the
-			# generic fallback here made the hard identity rule read as though no
-			# guard existed at all, which is how a tester concludes the rule is
-			# missing and files it as a bug. Same shape as chart above.
-			if farm and farm.has_method("can_remove_biome"):
-				var cull_gate: Dictionary = farm.can_remove_biome()
+		"cull":
+			# Cull refusals are RULES, not shortfalls: the root, the place you
+			# stand in, an icon an authored place hangs from, the last icon.
+			# Quoting the generic fallback here made the hard rules read as
+			# though no guard existed at all, which is how a tester concludes
+			# the rule is missing and files it as a bug. The world says why.
+			var cull_reg := _cursor_register()
+			if farm and cull_reg >= 0:
+				var cull_gate: Dictionary = farm.can_cull(_get_current_biome_name(), cull_reg)
 				var cull_msg := str(cull_gate.get("message", ""))
 				if not bool(cull_gate.get("ok", false)) and cull_msg != "":
 					return cull_msg
 			var short_cull := _cost_shortfall_words(action_name)
 			if short_cull != "":
 				return short_cull
-			return "nothing valid to act on here"
-		"inject_icon", "remove_icon":
+			return WorldTree.REFUSALS["cull_no_target"]
+		"inject_icon":
 			var short2 := _cost_shortfall_words(action_name)
 			if short2 != "":
 				return short2
@@ -3015,7 +3028,7 @@ func _get_target_biome_for_granularity() -> Dictionary:
 
 
 ## Verbs that act on the focused plot. At NULL they refuse (see _execute_action).
-## The biome-wide and global verbs (reap, fast_forward, discover/remove biome,
+## The biome-wide and global verbs (reap, fast_forward,
 ## gauge_fix/scramble, clear_all, forecast) are not here, nor are
 ## inject_icon (grows the biome by a new register) and inspect_qubit (reads the
 ## biome's loop card): neither needs a plot.
@@ -3024,7 +3037,7 @@ const PLOT_VERBS := [
 	"drain", "pump", "settle", "attend", "measure", "pop", "build_gate", "inspect",
 	"remove_gates", "toggle_berry_track", "incorporate_icon", "bridge_anchor",
 	"bridge_braid", "bridge_fuse", "bridge_inspect", "gauge_flip", "wilson_inspect",
-	"mark_reference", "unmark_reference", "interfere", "remove_icon",
+	"mark_reference", "unmark_reference", "interfere", "cull",
 	"read_price", "jolt_inspect",
 ]
 
@@ -3153,11 +3166,9 @@ func _execute_action(action_name: String) -> Dictionary:
 		"ascend":
 			result = _instrument.action_ascend()
 
-		"remove_icon":
-			result = MacroActions.dispatch(_instrument, MacroActions.KIND_REMOVE_ICON, {"biome_name": biome_name, "grid_pos": grid_pos})
-			# (story notification now fires inside QuantumInstrument.action_remove_icon)
-		"remove_biome":
-			result = MacroActions.dispatch(_instrument, MacroActions.KIND_REMOVE_BIOME)
+		"cull":
+			result = MacroActions.dispatch(_instrument, MacroActions.KIND_CULL, {"biome_name": biome_name, "grid_pos": grid_pos})
+			# (story notification now fires inside QuantumInstrument.action_cull)
 		"inspect_qubit":
 			result = _execute_inspect_qubit()
 		"read_price":

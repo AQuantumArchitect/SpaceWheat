@@ -10,6 +10,10 @@ const ToolConfig := preload("res://Core/GameState/ToolConfig.gd")
 ## hint where the plot's next steps are: strike on the hat that carries Strike,
 ## gather on this one. The keys come from the table, never from this file.
 ##
+## Shaping R is Grow: it adds an icon to the graph you stand in. When the
+## graph is full and the live ask is to plant, the chip says where room comes
+## from (Cull), as UIProgression.plant_full_refusal words it.
+##
 ## R is Chart: it opens the graph inside the icon under the cursor. The first
 ## time costs the place's price (WorldTree.price), every time after is a free
 ## step inside. Farm.can_chart is the one authority; the chip, the controls
@@ -27,6 +31,21 @@ static func resolve_f(ctx) -> Dictionary:
 			ToolConfig.get_frame_name_label(strike_hat), ToolConfig.hat_key(strike_hat),
 			ToolConfig.verb_key(strike_hat, "measure"), ToolConfig.verb_key(gather_hat, "pop")],
 	}
+
+
+static func resolve_grow(ctx) -> Dictionary:
+	var Prog = load("res://UI/Core/UIProgression.gd")
+	if Prog == null:
+		return {}
+	# lantern_teaching: the lamp is Druid [0], not a new icon.
+	var teach := str(Prog.teaching_wrong_hat_refusal())
+	if teach != "":
+		return {"action": "", "label": "[0] Druid", "disabled": true, "reason": teach}
+	var plant_full := str(Prog.plant_full_refusal())
+	if plant_full != "":
+		return {"action": "", "label": "[%s] Cull" % ToolConfig.verb_key(ToolConfig.hat_for_action("cull"), "cull"),
+				"disabled": true, "reason": plant_full}
+	return {}
 
 
 static func resolve_r(ctx) -> Dictionary:

@@ -12,9 +12,6 @@ tests/test_mill_plant_honesty.py::test_first_learn_seats_the_word_in_demos
 # The hammer cue check depends on the removed emoji need helper.
 tests/test_mill_plant_honesty.py::test_hammer_need_mills_icon_not_captain
 
-# Icon Q uses different resolver methods from the expected resolve_q.
-tests/test_mill_plant_honesty.py::test_icon_q_trim_disabled_when_wolf_short
-
 # The mill intro voice classifier no longer checks the old atom_in_biome predicate.
 tests/test_mill_plant_honesty.py::test_intro_voice_treats_mill_union_as_plant
 

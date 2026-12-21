@@ -1560,14 +1560,11 @@ static func _plant(pred: Dictionary, fresh: bool, q: Dictionary) -> Dictionary:
 		return t
 	if UIP._active_biome_name() != biome:
 		return {}
-	var h := _hat("icon", q)
-	if not h.is_empty():
-		return h
-	var key := UIP._empty_plot_key()
+	# Grow adds an icon to the graph you stand in: wear the hat and mode that
+	# carry it, no plot to pick.
 	var parts: Array = _close_first()
-	if _plot_key(_live_col()) != key:
-		parts.append(["empty plot", key])
-	parts.append(["Plant in " + biome_label(biome), _verb("plant")])
+	parts.append_array(_wear_for("inject_icon"))
+	parts.append(["Grow in " + biome_label(biome), _verb("grow")])
 	return _chord(parts, q, "plant")
 
 
@@ -2556,10 +2553,11 @@ static func _free_terminal(q: Dictionary, protect: Array = []) -> Dictionary:
 	return _chord(parts, q, "free probe")
 
 
-## The ring is full (six seats): trim a word the story no longer asks for,
+## The ring is full (six seats): Cull a word the story no longer asks for,
 ## so the plant has a seat. A word is kept if any open or unfired beat names
-## either of its poles (or it is the one being planted). Trim costs 🐺 and
-## three of each pole; a shortfall is gathered first.
+## either of its poles (or it is the one being planted), or if the world keeps
+## its register (Farm.can_cull says). Cull costs 🐺 and three of each pole; a
+## shortfall is gathered first.
 static func _make_room(biome: String, atom: String, q: Dictionary) -> Dictionary:
 	var farm = UIP._active_farm()
 	var qm = UIP._quest_manager()
@@ -2588,6 +2586,10 @@ static func _make_room(biome: String, atom: String, q: Dictionary) -> Dictionary
 		var a: Dictionary = rm.axis(c)
 		if keep.has(str(a.get("north", ""))) or keep.has(str(a.get("south", ""))):
 			continue
+		# The world says which registers may go; a charted inside is not spent for a seat.
+		var may_cull: Dictionary = farm.can_cull(biome, c)
+		if not bool(may_cull.get("ok", false)) or bool(may_cull.get("charted", false)):
+			continue
 		col = c
 		ax = a
 		break
@@ -2602,21 +2604,19 @@ static func _make_room(biome: String, atom: String, q: Dictionary) -> Dictionary
 		return t
 	if UIP._active_biome_name() != biome:
 		return {}
-	var h := _hat("icon", q)
-	if not h.is_empty():
-		return h
-	# Q arms the trim; the armed confirm read as "something open", so the
+	# Q arms the cull; the armed confirm read as "something open", so the
 	# chord led with close [ESC] — which cancels it. A first-key follower
 	# alternated Q, ESC for 800 presses (strict follower from zero, 21 flags).
 	if UIP._cull_confirm_pending():
 		var qii = UIP._instrument_input()
 		var lbl := str(qii.pending_confirm_label()) if qii != null and qii.has_method("pending_confirm_label") else ""
-		if lbl.begins_with("Trim"):
+		if lbl.begins_with("Cull"):
 			return _chord(["the ring is full", ["confirm " + lbl, "F"]], q, "make room confirm")
 	var parts: Array = _close_first() + ["the ring is full"]
+	parts.append_array(_wear_for("cull"))
 	if UIP._focused_col() != col:
 		parts.append_array(_pick_plot(col))
-	parts.append(["Trim %s/%s" % [str(ax.get("north", "")), str(ax.get("south", ""))], "Q"])
+	parts.append(["Cull %s/%s" % [str(ax.get("north", "")), str(ax.get("south", ""))], _verb("cull")])
 	parts.append(["confirm", "F"])
 	return _chord(parts, q, "make room")
 

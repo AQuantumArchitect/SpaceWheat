@@ -68,16 +68,16 @@ const TABLE := {
 	"bridge_anchor": {"kind": NON_OPERATOR, "plot": true},
 	"bridge_braid": {"kind": NON_OPERATOR, "plot": true},
 	# Icon
-	"remove_icon": {"kind": NON_OPERATOR, "plot": true},
 	"inspect_qubit": {"kind": NON_OPERATOR, "plot": false},
 	"inject_icon": {"kind": NON_OPERATOR, "plot": true},
+	"incorporate_icon": {"kind": NON_OPERATOR, "plot": true},
 	"toggle_berry_track": {"kind": NON_OPERATOR, "plot": true},
 	"unmark_reference": {"kind": NON_OPERATOR, "plot": false},
 	"interfere": {"kind": NON_OPERATOR, "plot": false},
 	"mark_reference": {"kind": NON_OPERATOR, "plot": true},
 	"mirror_noop": {"kind": NON_OPERATOR, "plot": false},
 	# Captain
-	"remove_biome": {"kind": NON_OPERATOR, "plot": false},
+	"cull": {"kind": NON_OPERATOR, "plot": true},
 	"ascend": {"kind": NON_OPERATOR, "plot": false},
 	"chart": {"kind": NON_OPERATOR, "plot": true},
 	# Operator hat

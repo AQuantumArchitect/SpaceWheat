@@ -387,7 +387,7 @@
   "quests": 1
  },
  "verb_unlocks": {
-  "_doc": "Which verb is live when, by action id (ToolConfig verbs carry their lock to whichever hat and key they sit on). A row names `step` (a tutorial step: live from that step on; \"after_tutorial\" = live once the tutorial is over) and/or `flags` (story flags: any one fired). A verb with no row is always live. Locks hold only while their step or flag is unmet, so a late-game verb never gates once Act 0 ends. Reap waits on the capstone step: it is once-affordable early (the wallet starts with one 🍼) and reaps every biome at once, so an early mash must not spend it on an undeveloped field. Cull (the Captain's biome verb) waits on the first story door, the flag that used to open the Captain hat: the hat is worn from the first frame, Cull is not. Chart and Up have no row: a place's own door is Chart's gate, and Up is free. Icon and ledger verbs are mid-game vocabulary the tutorial does not teach; the destructive Druid, Operator and Icon verbs stay locked through Act 0 on purpose.",
+  "_doc": "Which verb is live when, by action id (ToolConfig verbs carry their lock to whichever hat and key they sit on). A row names `step` (a tutorial step: live from that step on; \"after_tutorial\" = live once the tutorial is over) and/or `flags` (story flags: any one fired). A verb with no row is always live. Locks hold only while their step or flag is unmet, so a late-game verb never gates once Act 0 ends. Reap waits on the capstone step: it is once-affordable early (the wallet starts with one 🍼) and reaps every biome at once, so an early mash must not spend it on an undeveloped field. Cull (the Captain's shaping verb) waits on the first story door, the flag that used to open the Captain hat: the hat is worn from the first frame, Cull is not. Chart and Up have no row: a place's own door is Chart's gate, and Up is free. Icon and ledger verbs are mid-game vocabulary the tutorial does not teach; the destructive Druid and Operator verbs stay locked through Act 0 on purpose.",
   "attend": {
    "step": 0
   },
@@ -403,7 +403,7 @@
   "reap": {
    "step": 5
   },
-  "remove_biome": {
+  "cull": {
    "flags": [
     "woodlot_door",
     "spring_door"
@@ -430,13 +430,13 @@
   "gauge_fix": {
    "step": "after_tutorial"
   },
-  "remove_icon": {
-   "step": "after_tutorial"
-  },
   "inspect_qubit": {
    "step": "after_tutorial"
   },
   "inject_icon": {
+   "step": "after_tutorial"
+  },
+  "incorporate_icon": {
    "step": "after_tutorial"
   },
   "toggle_berry_track": {
@@ -470,7 +470,7 @@
    "bell": "operator",
    "cnot": "operator",
    "swap": "operator",
-   "inject_icon": "icon",
+   "inject_icon": "captain",
    "spark": "spark",
    "drain": "merchant",
    "settle": "merchant",
@@ -967,7 +967,7 @@
          ],
          "offer": {
           "body": "Plant a New Voice — seat a known word where it has yet to grow and hear the biome change key.",
-          "hint": "Need 5🌱 from the Forest. Then Icon [5], empty plot, [R] plants.",
+          "hint": "Need 5🌱 from the Forest. Then Captain [7] shaping, [R] Grow plants.",
           "faction": "Millwright's Union",
           "math_note": "Complete after a successful plant recorded in the durable ledger, or when every loaded biome already holds every word you know. A refused plant never counts."
          }
@@ -1099,7 +1099,7 @@
          ],
          "offer": {
           "body": "Couple the Countries — plant 🪵 into the Village so woodlot and village share one rhythm.",
-          "hint": "Village [Y], Icon [5], empty plot, [R], pick 🪵 (5🌱 + 13🪓).",
+          "hint": "In the Village, Captain [7] shaping, [R] Grow, pick 🪵 (5🌱 + 13🪓).",
           "faction": "Millwright's Union",
           "type": "DELIVER",
           "math_note": "Structural predicate: fires the instant 🪵 appears as a register in the Village biome (1.0), no soft gate."
@@ -1269,7 +1269,7 @@
          ],
          "offer": {
           "body": "Couple the Spring — plant 💧 into the Village so the spring's rhythm phase-locks with the hearth.",
-          "hint": "Village [Y], Icon [5], empty plot, [R], pick 💧 (5🌱 + 13🌊).",
+          "hint": "In the Village, Captain [7] shaping, [R] Grow, pick 💧 (5🌱 + 13🌊).",
           "faction": "Hearth Keepers",
           "type": "DELIVER",
           "math_note": "Structural predicate: fires the instant 💧 appears as a register in the Village biome (1.0), no soft gate."
@@ -1686,7 +1686,7 @@
          ],
          "offer": {
           "body": "Five Keys — 💧 Commons · 🔨 Artisan · 🏭 Manufactory (after Timber Rhythm) · 🦅 Eagle (after The Eagle Overhead) · 💀 Cemetery (after The Serfs' Ledger). Any key seated in the Village ring opens its path.",
-          "hint": "Icon [5], empty plot, [R] plants a key (5🌱 + 13 of its south pole). Six seats in the ring; if all are taken, [Q] unseats a word you can spare (13🐺 + 3 of each pole; Q arms, F confirms)."
+          "hint": "Captain [7] shaping, [R] Grow a key (5🌱 + 13 of its south pole). Six seats in the ring; if all are taken, [Q] Cull a word you can spare (13🐺 + 3 of each pole; Q arms, F confirms)."
          }
         }
        ]
@@ -2119,7 +2119,7 @@
          ],
          "offer": {
           "body": "Stay Many — hold the island loose, varied, and word-rich while the empire holds one shape.",
-          "hint": "Three bars: the Village's gap under {$hub.free_gap_lte} (microscope [B]; if the ring stiffens, Icon [Q] unseats a heavy word, [R] seats a stranger one), {$hub.free_diversity} kinds of atom, {$hub.free_signature} words."
+          "hint": "Three bars: the Village's gap under {$hub.free_gap_lte} (microscope [B]; if the ring stiffens, Captain [7] shaping: [Q] Cull a heavy word, [R] Grow a stranger one; Labor and Hearth stay, they hold the Woodlot and the Spring), {$hub.free_diversity} kinds of atom, {$hub.free_signature} words."
          },
          "ending": true,
          "done": "Your island never collapsed. Where the empire holds one shape, the Village holds many — a dense spectrum of modes that coexist, none able to rule the others, all of them in motion at once. Because nothing here dissipates, that plurality never decays into a single answer; the island stays many, and stays moving, forever. The empire still imposes its one shape upstream; it always will. But the island is not one shape. It is a people — many voices the ground holds at once, and no throne can collapse them to a single configuration. This is ours. The Demos are free."
@@ -2784,7 +2784,7 @@
          ],
          "offer": {
           "body": "Light the Bridge — plant the bridge word (🌉/🪔) into Lanternfall and close the chain.",
-          "hint": "Lanternfall: Icon [5], empty plot, [R] plants 🌉. Full? [Q] unseats.",
+          "hint": "Lanternfall: Captain [7] shaping, [R] Grow plants 🌉. Full? [Q] Cull.",
           "faction": "Lamplighters"
          },
          "on_open": {
@@ -4018,9 +4018,10 @@
     "gather": "Q",
     "track": "F",
     "incorporate": "R",
-    "plant": "R",
     "pick_word": "E",
     "chart": "R",
+    "grow": "R",
+    "cull": "Q",
     "up": "E",
     "accept": "R",
     "claim": "R",

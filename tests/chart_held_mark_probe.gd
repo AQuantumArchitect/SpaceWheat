@@ -14,14 +14,23 @@ func _bubbles(field) -> Dictionary:
 	var held := 0
 	var marked_held := 0
 	var marked_other := 0
+	var glyphs: Array = []
+	var classes: Array = []
 	for bubble in field.rig_bubble_state():
 		if bool(bubble.get("held_by_chart", false)):
 			held += 1
 			if bool(bubble.get("held_mark_shown", false)):
 				marked_held += 1
+				var g := str(bubble.get("held_mark_glyph", ""))
+				var c := str(bubble.get("held_mark_class", ""))
+				if g not in glyphs:
+					glyphs.append(g)
+				if c not in classes:
+					classes.append(c)
 		elif bool(bubble.get("held_mark_shown", false)):
 			marked_other += 1
-	return {"held": held, "marked_held": marked_held, "marked_other": marked_other}
+	return {"held": held, "marked_held": marked_held, "marked_other": marked_other,
+			"glyphs": glyphs, "classes": classes}
 
 
 func _show(biomes, field, biome_name: String) -> void:
@@ -54,7 +63,9 @@ func _run() -> void:
 	preload("res://tests/chart_opening.gd").charge(farm)
 	for _i in range(5):
 		await process_frame
-	var out := {"field": true, "root": str(farm.world_tree.root_name())}
+	var out := {"field": true, "root": str(farm.world_tree.root_name()),
+			"glyph_has_picture": EmojiRegistry.shared().has_texture(
+			preload("res://Core/Story/GlyphLanguage.gd").VERBS["commit"])}
 	for biome_name in [str(farm.world_tree.root_name()), "Village", "StarterForest"]:
 		await _show(biomes, field, biome_name)
 		out[biome_name] = _bubbles(field)

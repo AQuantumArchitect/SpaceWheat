@@ -28,57 +28,53 @@ def src(p: Path) -> str:
 
 # ── Ruling (a): you cannot cull your own home ───────────────────────────────
 
-def test_identity_biome_has_one_accessor() -> None:
+def test_the_root_has_one_accessor_and_one_refusal() -> None:
+    """The place the run began in is the root of the world tree: one accessor, and Cull refuses it
+    through the tree's own code (step 2d retired `identity_biome_name`: the root is not a special
+    case of a name, it is the one node nothing hangs from)."""
     farm = src(FARM)
-    assert "func identity_biome_name() -> String:" in farm, (
-        "Farm.identity_biome_name() is the single authority for 'where did this run begin'. "
-        "Without it every guard re-derives home differently, which is how the old "
-        "faction-proxy guard ended up a no-op in new_game_easy."
-    )
-    # Derived from the world tree's root: no GameState field, no scenario read, no save_version bump.
-    body = farm.split("func identity_biome_name() -> String:")[1].split("\nfunc ")[0]
-    assert "world_tree.root_name()" in body, "identity is the root of the world tree"
+    assert "identity_biome_name" not in farm, "the identity accessor is retired with the old cull gate"
+    tree = src(TREE)
+    assert "func root_name() -> String:" in tree
+    code = tree.split("func cull_code(")[1].split("\nfunc ")[0]
+    assert "node_id == root" in code and '"cull_root"' in code
+    assert "\"cull_root\": \"The root cannot be culled.\"" in tree
     assert "SaveStore.load_scenario(" not in farm
 
 
-def test_cull_gate_refuses_the_identity_biome() -> None:
+def test_cull_gate_refuses_the_root_and_every_kept_register_by_one_rule() -> None:
     farm = src(FARM)
-    can = farm.split("func can_remove_biome()")[1].split("\nfunc ")[0]
-    assert "_cull_gate_for(" in can, (
-        "can_remove_biome must consult the identity rule through _cull_gate_for. "
-        "It is the ONE gate both the keyboard and mouse paths reach "
-        "(ActionValidator pre-press) and that remove_biome re-checks."
+    can = farm.split("func can_cull(")[1].split("\nfunc ")[0]
+    assert "world_tree.cull_code(" in can, (
+        "can_cull consults the tree's one rule. It is the ONE gate both the keyboard and mouse "
+        "paths reach (ActionValidator pre-press) and that action_cull re-checks."
     )
-    gate = farm.split("func _cull_gate_for(")[1].split("\nfunc ")[0]
-    assert "identity_biome_name()" in gate, "the identity rule lives in _cull_gate_for"
-    assert "cannot cull your own home" in gate, "the refusal must say why, in player words"
-    assert 'biome_name == "Woodlot"' in gate, "Woodlot is mill-protected timber country"
-    assert "never cull Woodlot" in gate
+    assert "Woodlot" not in can and "identity" not in can, "no name in the gate: one rule, not a list"
     assert "named_cull_target" not in farm, "the picker is retired with the slot row"
+    inst = src(ROOT / "Core/Instrumentation/QuantumInstrument.gd").split("func action_cull(")[1].split("\nfunc ")[0]
+    assert "farm.can_cull(" in inst
 
 
-def test_seed_places_are_declared_once() -> None:
+def test_seed_places_have_no_list_of_their_own() -> None:
     tree = src(TREE)
-    assert "func is_seed(" in tree, "the seed places have one predicate, on the tree"
-    seed = tree.split("func is_seed(")[1].split("\nfunc ")[0]
-    assert 'door_beats(node_id) == ["boot"]' in seed and "price(node_id).is_empty()" in seed
+    assert "func is_seed(" not in tree, "the seed predicate retired: a place an authored row hangs from is kept"
+    code = tree.split("func cull_code(")[1].split("\nfunc ")[0]
+    assert "is_authored(node_id)" in code and '"cull_kept"' in code
     assert '"StarterForest", "Village"' not in tree, "no second list of the seed pair"
-    farm = src(FARM)
-    assert "world_tree.is_seed(" in farm.split("func _cull_gate_for(")[1].split("\nfunc ")[0]
-    assert "SEED_BIOMES" not in farm
+    assert "SEED_BIOMES" not in src(FARM)
 
 
 def test_nothing_irreversible_happens_before_the_gate_agrees() -> None:
     """The ordering bug: liquidation used to run BEFORE the veto, so a refused cull
     still banked the payout and released the biome's terminals. Now the gate is read
-    first, you step out of the place second, and only then is it closed."""
-    body = src(FARM).split("func remove_biome()")[1].split("\nfunc ")[0]
-    gate_at = body.find("can_remove_biome()")
-    step_out_at = body.find("stand_in(")
+    first, the cost is paid second, and only then is the place closed."""
+    body = src(ROOT / "Core/Instrumentation/QuantumInstrument.gd").split("func action_cull(")[1].split("\nfunc ")[0]
+    gate_at = body.find("farm.can_cull(")
+    cost_at = body.find('commit_action_cost("cull"')
     close_at = body.find("close_inside(")
-    assert gate_at != -1 and step_out_at != -1 and close_at != -1, "remove_biome shape changed"
-    assert gate_at < step_out_at < close_at, (
-        "the gate must be consulted BEFORE you step out, and you step out BEFORE the place is closed"
+    assert gate_at != -1 and cost_at != -1 and close_at != -1, "action_cull shape changed"
+    assert gate_at < cost_at < close_at, (
+        "the gate must be consulted BEFORE the cost is paid, and the cost is paid BEFORE the place is closed"
     )
     close = src(FARM).split("func close_inside(")[1].split("\nfunc ")[0]
     assert "_liquidate_biome_resources(" in close or "_unbuild_biome(" in close
@@ -88,9 +84,9 @@ def test_cull_refusal_quotes_the_real_reason() -> None:
     """A rule refusal that says 'nothing valid to act on here' reads as 'no guard
     exists' — which is how a tester files the hard rule as missing."""
     qii = src(QII)
-    assert '"remove_biome":' in qii, "remove_biome needs its own block-reason arm"
-    arm = qii.split('"remove_biome":')[1].split('"inject_icon"')[0]
-    assert "can_remove_biome()" in arm, (
+    assert '\t\t"cull":\n' in qii, "cull needs its own block-reason arm"
+    arm = qii.split('\t\t"cull":\n')[1].split('"inject_icon"')[0]
+    assert "farm.can_cull(" in arm, (
         "the toast must quote Farm's own gate message, not the generic fallback"
     )
 

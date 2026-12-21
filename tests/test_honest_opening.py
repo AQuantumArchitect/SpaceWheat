@@ -67,10 +67,13 @@ def test_fresh_boot_plays_the_opening_at_player_parity(rig_boot):
         assert pr["by_act"][act]["total"] > 0, act
     # The one way between graphs is a slot key (the rail), Up (ascend) or Chart, the last two
     # reached by wearing their hat. Every navigation press the drive reports is a slot key or
-    # a hat key, never a bracket or an arrow; Up and Chart are pressed as verbs of a hat.
+    # a hat key or the mode key of a hat (Grow and Cull are the Captain's shaping mode, 2), never
+    # a bracket or an arrow; Up and Chart are pressed as verbs of a hat.
     nav = {str(k).lower() for k in pr["nav_keys"]}
     assert nav, "the drive pressed no navigation key"
-    assert nav <= set(rep["slot_keys"]) | set(rep["hat_keys"]), (sorted(nav), rep["slot_keys"], rep["hat_keys"])
+    assert rep["mode_keys"], "the report names no mode key"
+    assert nav <= set(rep["slot_keys"]) | set(rep["hat_keys"]) | set(rep["mode_keys"]), (
+        sorted(nav), rep["slot_keys"], rep["hat_keys"], rep["mode_keys"])
     assert nav & set(rep["slot_keys"]), "the drive never stood in a graph by its slot key"
     # A fresh boot charts the root alone. The Forest and the Village are reached by a free
     # Captain Chart from the cursor on their register in the Demos: the first walk to each is a

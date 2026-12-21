@@ -288,7 +288,7 @@ def pred_keys(pred: dict, charted: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
         if g in ("attend", "measure", "pop", "reap", "batch_attend", "bell_collapse"):
             keys.extend(FARM_KEYS)
     if t in ("atom_in_biome", "atom_count_gte"):
-        keys.extend((hat_key("icon"), verb_key("icon", "inject_icon")))
+        keys.extend((hat_key("captain"), verb_key("captain", "inject_icon")))
     # UIProgression._is_board_ask routes gear objectives to Market.
     gear_market = (
         (t == "biome_attractor_emoji_gte" and pred.get("emoji") == "⚙")
@@ -298,7 +298,7 @@ def pred_keys(pred: dict, charted: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
         keys.extend(MARKET_KEYS)
     if t in ("berry_consumed_count_gte", "berry_total_phase_gte", "icon_incorporated"):
         keys.extend((hat_key("icon"), verb_key("icon", "toggle_berry_track"),
-                     verb_key("icon", "inject_icon")))
+                     verb_key("icon", "incorporate_icon")))
     if t in ("active_biome_is", "biome_explored", "biome_state_gte", "biome_attractor_emoji_gte", "biome_evolving"):
         keys.extend(FARM_KEYS)
     return _uniq(keys)

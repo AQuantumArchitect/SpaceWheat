@@ -198,9 +198,9 @@ static func _append_pred_keys(keys: PackedStringArray, pred: Dictionary, charted
 		"standing_gte":
 			_append_all(keys, MARKET_KEYS)
 		"berry_consumed_count_gte", "berry_total_phase_gte":
-			_append(keys, hat_of("inject_icon"))
+			_append(keys, hat_of("incorporate_icon"))
 			_append(keys, key_of("toggle_berry_track"))
-			_append(keys, key_of("inject_icon"))
+			_append(keys, key_of("incorporate_icon"))
 		"active_biome_is", "biome_explored", "biome_state_gte", "biome_attractor_emoji_gte", "biome_evolving":
 			_append_all(keys, farm_keys())
 

@@ -53,7 +53,7 @@ def test_verb_unlock_step_table_is_retired():
 
 # The Captain's Cull left a hat that used to unlock at a story flag; it carries that flag now
 # (the hat is worn from the first frame, Cull is not).
-FLAGGED = {"remove_biome"}
+FLAGGED = {"cull"}
 
 # RULED CHANGES to the pre-1b oracle (stage 2, step 2b.1). Chart and Up are the one way in:
 # the random draw (`discover_biome`) became `chart` and the compass (`forecast_biome_discovery`)
@@ -61,21 +61,30 @@ FLAGGED = {"remove_biome"}
 # Chart's gate and Up is free, so both are live from the first tutorial step.
 RULED_CHANGES = {"discover_biome": "chart", "forecast_biome_discovery": "ascend"}
 
+# RULED CHANGES to the same oracle (stage 2, step 2d). Cull is its own verb now: the old
+# `remove_biome` row (a biome, at the first story door) is the `cull` row with the same flags.
+# `remove_icon` (Icon-hat Trim) retired: Cull takes its work. Icon-hat R is `incorporate_icon`,
+# its own row on the step the old `inject_icon` row sat on (Add Icon moved to the Captain as
+# Grow, which keeps the `inject_icon` row and its step).
+RENAMED = {"remove_biome": "cull"}
+RETIRED = {"remove_icon"}
+NEW_ROWS = {"incorporate_icon": "inject_icon"}
+
 
 def test_every_verb_unlocks_where_the_old_table_did(probe):
     walked = {row["action"]: row for row in probe["unlock"]}
     old = ORACLE["min_step"]
     # Every verb the old table could name is still in the walk, except the two ruled changes;
     # the new verbs are Pause and the two the ruled changes became.
-    assert set(old) - set(walked) == set(RULED_CHANGES), sorted(set(old) - set(walked))
-    assert set(walked) - set(old) == {"pause"} | set(RULED_CHANGES.values())
+    assert set(old) - set(walked) == set(RULED_CHANGES) | set(RENAMED) | RETIRED, sorted(set(old) - set(walked))
+    assert set(walked) - set(old) == {"pause"} | set(RULED_CHANGES.values()) | set(RENAMED.values()) | set(NEW_ROWS)
     for action, row in walked.items():
         if action in FLAGGED:
             continue
         if action in RULED_CHANGES.values():
             assert all(row["live"].values()), f"{action} has no unlock row (O9) but is locked at some step"
             continue
-        min_step = old.get(action, 0)
+        min_step = old[NEW_ROWS[action]] if action in NEW_ROWS else old.get(action, 0)
         for step, live in row["live"].items():
             want = int(step) >= min_step
             assert live is want, f"{action} at tutorial step {step}: live={live}, the old table said {want}"
@@ -97,6 +106,10 @@ def test_cull_unlocks_at_the_flags_that_opened_the_captain_and_chart_and_up_have
     for action in list(RULED_CHANGES) + list(RULED_CHANGES.values()):
         assert action not in runtime["verb_unlocks"], f"{action} must have no verb-unlock row (O9)"
         assert action not in S.load()["verb_unlocks"], action
+    for action in list(RENAMED) + sorted(RETIRED):
+        assert action not in runtime["verb_unlocks"], f"{action} retired in step 2d"
+        assert action not in S.load()["verb_unlocks"], action
+    assert runtime["verb_unlocks"]["incorporate_icon"] == runtime["verb_unlocks"]["inject_icon"]
     # The hat itself is worn from the first frame: no beat opens it.
     assert "captain" not in runtime["unlocks"]["hats"]
     assert "captain" in S.load()["hat_gates"]["start"] and "ace" in S.load()["hat_gates"]["start"]

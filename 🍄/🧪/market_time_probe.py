@@ -151,13 +151,12 @@ def act(d, name):
         d.hats.select_mode("druid", "X")
         d.select_plot("g")
         d.hats.verb("druid", "rotate_up" if name == "spin_up" else "rotate_down", settle=10, wear=False)
-    elif name == "plant":                    # Icon: Add Icon word on an empty Village plot
-        d.hats.wear("icon", settle=6)
+    elif name == "plant":                    # Captain shaping: Grow a word into the Village
+        d.hats.wear("captain", settle=6)
         empty = [p["key"] for p in d.t("plot_glance").get("plots", [])
                  if p.get("biome") == "Village" and p.get("empty")]
         if empty:
-            d.select_plot(empty[0].lower(), settle=6)
-            d.hats.verb("icon", "inject_icon", settle=10, wear=False)
+            d.hats.verb("captain", "inject_icon", settle=10, wear=False)
             sm = d.t("submenu_state")
             print("PLANT picker", json.dumps(sm, ensure_ascii=False)[:600], flush=True)
             sm = d.t("submenu_state")

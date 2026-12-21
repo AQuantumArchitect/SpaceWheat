@@ -175,9 +175,8 @@ def test_macro_actions_routed_through_facade() -> None:
     src = _read("UI/Core/QuantumInstrumentInput.gd")
     for kind in [
         "KIND_CHART",
-        "KIND_REMOVE_BIOME",
+        "KIND_CULL",
         "KIND_INJECT_ICON",
-        "KIND_REMOVE_ICON",
     ]:
         assert kind in src, f"QuantumInstrumentInput must reference MacroActions.{kind}"
 

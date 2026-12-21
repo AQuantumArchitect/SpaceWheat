@@ -25,6 +25,8 @@ static func resolve(action_info: Dictionary, ctx) -> Dictionary:
 			patch = CaptainChipResolvers.resolve_f(ctx)
 		"captain.r_chart":
 			patch = CaptainChipResolvers.resolve_r(ctx)
+		"captain.r_grow":
+			patch = CaptainChipResolvers.resolve_grow(ctx)
 		_:
 			return action_info
 	if patch.is_empty():

@@ -895,7 +895,13 @@ func _reveal_injected_register(biome_name: String, qubit_index: int) -> void:
 		return
 
 
-func action_remove_icon(biome_name: String, grid_pos: Vector2i) -> Dictionary:
+## Cull: remove the node under the cursor and everything charted inside it.
+## The gate is data (Farm.can_cull: the root, the place you stand on, a register
+## an authored place hangs from, the last icon). It costs the Trim price, pays
+## out the liquidation of every inside it closes (Farm.close_inside, the one
+## liquidation function), lets go of the probe the chart held on the register,
+## and takes the register out of the graph.
+func action_cull(biome_name: String, grid_pos: Vector2i) -> Dictionary:
 	if not farm:
 		return {"success": false, "error": "no_farm", "message": "Farm not initialized"}
 
@@ -906,50 +912,59 @@ func action_remove_icon(biome_name: String, grid_pos: Vector2i) -> Dictionary:
 	var qc = biome.quantum_computer
 	var rm = qc.register_map
 
-	if rm.num_qubits < 2:
-		return {"success": false, "error": "minimum_reached", "message": "Cannot remove last icon"}
-
-	# THE slot→qubit law (PlotRegisterResolver) picks the trim target. The old
-	# path defaulted to the LAST qubit whenever the focused plot's terminal
-	# check failed, so trims removed Beacon / Lumber / the just-planted Eagle
-	# instead of the selected plot (scout run 2026-07-16 — three trims, zero
-	# hit their target). Removing the wrong plot is worse than refusing:
-	# refusal is loud, same law as gate targeting.
+	# THE slot→qubit law (PlotRegisterResolver) picks the target. Removing the
+	# wrong plot is worse than refusing: refusal is loud, same law as gate targeting.
 	var res: Dictionary = PlotRegisterResolver.resolve(farm, grid_pos)
-	if int(res.get("register_id", -1)) < 0 or res.get("biome") != biome:
-		return {"success": false, "error": "no_target",
-				"message": "Trim needs a focused plot in this biome — G H J K L ; picks one."}
-	var target_qubit: int = int(res.get("register_id"))
+	var target_qubit := int(res.get("register_id", -1))
+	if res.get("biome") != biome:
+		target_qubit = -1
+	var gate: Dictionary = farm.can_cull(biome_name, target_qubit)
+	if not bool(gate.get("ok", false)):
+		return {"success": false, "blocked": true, "error": str(gate.get("error", "blocked")),
+			"message": str(gate.get("message", "Cull blocked"))}
+	var node_id := str(gate.get("node_id", ""))
 	var icon_to_remove: Dictionary = _get_icon_for_qubit(rm, target_qubit)
+	if icon_to_remove.is_empty():
+		return {"success": false, "error": "no_icon_found", "message": "Could not find icon to remove"}
 
 	var removal_context = {"north_emoji": icon_to_remove.get("north", ""), "south_emoji": icon_to_remove.get("south", "")}
-	var cost_gate = preflight_action_cost("remove_icon", removal_context)
+	var cost_gate = preflight_action_cost("cull", removal_context)
 	if not cost_gate.get("ok", true):
 		var cost = cost_gate.get("cost", {})
 		return {
 			"success": false,
 			"error": "insufficient_resources",
-			"message": "Need %d %s to remove signature." % [cost.values()[0], cost.keys()[0]] if not cost.is_empty() else "Insufficient resources"
+			"message": "Need %d %s to cull." % [cost.values()[0], cost.keys()[0]] if not cost.is_empty() else "Insufficient resources"
 		}
+	# Pay before anything is closed: a Cull that cannot pay changes nothing.
+	if not bool(commit_action_cost("cull", removal_context, "cull").get("ok", false)):
+		return {"success": false, "error": "cost_commit_failed", "message": "Cull failed: unable to spend cost."}
 
-	if icon_to_remove.is_empty():
-		return {"success": false, "error": "no_icon_found", "message": "Could not find icon to remove"}
-
+	var closed: Dictionary = {}
+	if bool(gate.get("charted", false)):
+		closed = farm.close_inside(node_id)
+		if not bool(closed.get("success", false)):
+			return closed
 	_unbind_terminals_for_register(biome, target_qubit)
+	farm.world_tree.remove(node_id)
 
 	var result = _shrink_quantum_system(biome, target_qubit, icon_to_remove)
-
 	if result.get("success", false):
-		if not bool(commit_action_cost("remove_icon", removal_context, "remove_icon").get("ok", false)):
-			return {"success": false, "error": "cost_commit_failed", "message": "Remove signature failed: unable to spend cost."}
 		_reindex_bound_terminals(biome, target_qubit)
-		_log("info", "instrument", "-", "Removed icon %s/%s from %s" % [
+		farm.world_tree.reindex_after_shrink(str(gate.get("graph_id", "")), target_qubit)
+		farm.world_tree_changed.emit()
+		result["node_id"] = node_id
+		result["closed"] = closed.get("closed", [])
+		result["liquidation"] = closed.get("liquidation", {})
+		result["cost"] = cost_gate.get("cost", {})
+		result["biome"] = biome_name
+		_log("info", "instrument", "-", "Culled icon %s/%s from %s" % [
 			icon_to_remove.get("north", "?"), icon_to_remove.get("south", "?"), biome_name
 		])
 		# Emojis withdrawn from the social fabric — tell the story substrate.
 		_notify_story([icon_to_remove.get("north", ""), icon_to_remove.get("south", "")], "remove")
 
-	action_performed.emit("remove_icon", result)
+	action_performed.emit("cull", result)
 	return result
 
 
@@ -1180,17 +1195,6 @@ func action_set_active_icon_slot(slot_idx: int, icon_idx: int) -> void:
 		return
 	farm.set_active_icon_slot(slot_idx, icon_idx)
 	action_performed.emit("set_active_icon_slot", {"slot": slot_idx, "icon": icon_idx})
-
-
-func action_remove_biome() -> Dictionary:
-	if not farm:
-		return {"success": false, "error": "no_farm", "message": "Farm not ready"}
-	if not farm.has_method("remove_biome"):
-		return {"success": false, "error": "no_method", "message": "Farm cannot remove biomes"}
-
-	var result = farm.remove_biome()
-	action_performed.emit("remove_biome", result)
-	return result
 
 
 # ============================================================================

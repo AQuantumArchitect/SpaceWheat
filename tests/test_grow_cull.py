@@ -1,0 +1,165 @@
+"""Grow and Cull on the Captain (stage 2, step 2d).
+
+tests/grow_cull_probe.gd boots the real game (demos_normal), charts the opening and reports the
+facts this file pins:
+
+- Grow (Captain R) in the root, in an authored inside and in a generated inside at depth 2 costs
+  the Add Icon cost of that pair, taken from the wallet;
+- Cull of a charted generated node at depth 1 with a charted depth-2 child closes both through
+  the one liquidation: both biomes leave the grid and the batcher, the credit is the sum of what
+  each inside pays, the Trim price is paid once, and both held probes let go;
+- the refusals are data, each with its message: the root, a node on the path, every kept
+  register, the last icon, and no target.
+
+The hat table, the retired ids and the one-function rules are source checks below.
+A missing Godot is a failure here, not a skip.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+
+import pytest
+
+from conftest import ROOT, read_source
+
+PROBE = "tests/grow_cull_probe.gd"
+TAGS = ("GROW", "REFUSE", "CULL")
+
+
+@pytest.fixture(scope="module")
+def probe(tmp_path_factory):
+    assert shutil.which("godot") is not None, "godot is not on PATH: this test fails, it does not skip"
+    tmp = tmp_path_factory.mktemp("grow_cull_probe")
+    env = dict(os.environ, APPDATA=str(tmp), XDG_DATA_HOME=str(tmp), SW_PROBE_USER_DIR_PREFIX=str(tmp))
+    result = subprocess.run(["godot", "--headless", "--audio-driver", "Dummy", "--script", PROBE],
+                            cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                            timeout=600, env=env)
+    out = result.stdout + result.stderr
+    lines = {}
+    for line in out.splitlines():
+        tag, _, payload = line.partition(" ")
+        if tag in TAGS:
+            lines[tag] = json.loads(payload)
+    assert "SCRIPT ERROR" not in out, out[-4000:]
+    assert result.returncode == 0, out[-4000:]
+    missing = [t for t in TAGS if t not in lines]
+    assert not missing, (missing, out[-3000:])
+    return lines
+
+
+# ── Grow ────────────────────────────────────────────────────────────────────
+
+def test_grow_costs_the_add_icon_price_in_the_root_an_authored_inside_and_a_generated_inside_at_depth_2(probe):
+    g = probe["GROW"]
+    assert all(g["charted"]), g
+    assert g["g1_depth"] == 1 and g["g2_depth"] == 2, g
+    assert [r["where"] for r in g["rows"]] == ["root", "authored", "generated_depth_2"], g
+    assert [r["depth"] for r in g["rows"]] == [0, 0, 2], g
+    for row in g["rows"]:
+        assert row["success"], row
+        assert row["want"] and row["paid"] == row["want"], row
+        assert row["qubits_after"] == row["qubits_before"] + 1, row
+
+
+# ── Cull: the one liquidation ───────────────────────────────────────────────
+
+def test_culling_a_charted_node_closes_it_and_the_charted_child_inside_it(probe):
+    c = probe["CULL"]
+    assert c["success"], c
+    assert sorted(c["closed"]) == sorted([c["g1"], c["g2"]]), c
+    assert c["in_grid_before"] == [True, True] and c["in_batcher_before"] == [True, True], c
+    assert c["in_grid_after"] == [False, False], c
+    assert c["in_batcher_after"] == [False, False], c
+    assert c["node_removed"] and c["child_removed"], c
+    assert c["stand"] == "StarterForest", c
+
+
+def test_the_credit_is_the_sum_of_what_each_inside_pays_and_the_trim_price_is_paid_once(probe):
+    c = probe["CULL"]
+    assert c["total_credits"] > 0, c
+    assert c["icon_totals"] == c["expect_icons"], c  # both insides' mass, summed
+    assert c["cost"], c
+    assert c["net"] == c["expect_net"], c  # the wallet moved by credit minus one Trim price
+    for emoji, owed in c["cost"].items():
+        assert c["net"].get(emoji, 0) == c["expect_net"][emoji], (emoji, c)
+
+
+def test_the_held_probes_of_both_closed_insides_let_go(probe):
+    c = probe["CULL"]
+    assert c["held_before"] - c["held_after"] == 2, c
+
+
+# ── Refusals as data ────────────────────────────────────────────────────────
+
+def test_the_root_cannot_be_culled(probe):
+    r = probe["REFUSE"]["root"]
+    assert r == {"code": "cull_root", "message": "The root cannot be culled."}, r
+
+
+def test_a_node_on_the_path_cannot_be_culled(probe):
+    for key in ("on_path_g1", "on_path_g2"):
+        r = probe["REFUSE"][key]
+        assert r == {"code": "cull_on_path", "message": "You stand in it or under it. Go up first."}, r
+
+
+def test_every_register_an_authored_place_hangs_from_is_kept(probe):
+    kept = [row for row in probe["REFUSE"]["kept"] if row["error"] == "cull_kept"]
+    assert len(kept) >= 3, probe["REFUSE"]["kept"]
+    for row in kept:
+        assert not row["ok"] and row["message"] == "A place hangs from this icon, so it stays.", row
+    a = probe["REFUSE"]["kept_action"]
+    assert a["success"] is False and a["error"] == "cull_kept", a
+    assert a["wallet_same"] and a["biomes_same"], a
+
+
+def test_the_last_icon_is_refused_and_nothing_is_spent(probe):
+    last = probe["REFUSE"]["last"]
+    assert last["charted"] and last["qubits"] == 1, last
+    assert len(last["culls"]) >= 3 and all(c["success"] for c in last["culls"]), last
+    assert last["error"] == "cull_last" and last["message"] == "Cannot remove last icon", last
+    assert last["action_success"] is False and last["action_error"] == "cull_last", last
+    assert last["action_message"] == "Cannot remove last icon", last
+    assert last["wallet_same"] and last["still_charted"], last
+
+
+def test_no_focused_plot_is_a_refusal_with_its_message(probe):
+    r = probe["REFUSE"]["no_target"]
+    assert r == {"error": "cull_no_target",
+                 "message": "Cull needs a focused plot in this graph. G H J K L ; picks one."}, r
+
+
+# ── The shape of the change: one function, the hat table ────────────────────
+
+def test_the_old_cull_paths_are_gone_from_the_source():
+    farm = read_source("Core/Farm.gd")
+    for retired in ("func remove_biome", "func can_remove_biome", "func _cull_gate_for",
+                    "func identity_biome_name", "func _biome_is_wet"):
+        assert retired not in farm, retired
+    inst = read_source("Core/Instrumentation/QuantumInstrument.gd")
+    assert "func action_remove_icon" not in inst and "func action_remove_biome" not in inst
+    assert "func action_cull(" in inst
+    macro = read_source("Core/GameState/MacroActions.gd")
+    assert "KIND_REMOVE_BIOME" not in macro and "KIND_REMOVE_ICON" not in macro and "KIND_CULL" in macro
+
+
+def test_there_is_one_liquidation_function_and_cull_goes_through_it():
+    farm = read_source("Core/Farm.gd")
+    assert farm.count("func _liquidate_biome_resources(") == 1
+    assert farm.count("_liquidate_biome_resources(") == 2  # its definition and its one caller
+    cull = read_source("Core/Instrumentation/QuantumInstrument.gd").split("func action_cull(")[1].split("\nfunc ")[0]
+    assert "farm.close_inside(" in cull and "_liquidate" not in cull
+
+
+def test_the_captain_wears_cull_on_q_and_grow_on_r_and_the_icon_hat_incorporates_on_r():
+    tool = read_source("Core/GameState/ToolConfig.gd")
+    assert re.search(r'"action":\s*"cull"', tool) and re.search(r'"action":\s*"incorporate_icon"', tool)
+    assert "remove_icon" not in tool and "remove_biome" not in tool
+    campaign = json.loads(read_source("Core/Campaign/campaign.json"))
+    keys = campaign["guide"]["keymap"]["verbs"]
+    assert keys["grow"] == "R" and keys["cull"] == "Q" and "plant" not in keys, keys
+    rows = campaign["verb_unlocks"]
+    assert "cull" in rows and "incorporate_icon" in rows, sorted(rows)
+    assert "remove_biome" not in rows and "remove_icon" not in rows, sorted(rows)
+    assert campaign["hat_gates"]["gate_hat"]["inject_icon"] == "captain"

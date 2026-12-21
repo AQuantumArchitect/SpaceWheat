@@ -114,7 +114,7 @@ def test_chip_and_controls_say_chart_when_r_will_chart():
 
 def test_chart_refusal_names_held_vs_needed_and_the_village_walk():
     qii = src(QII)
-    arm = qii.split('"chart":')[1].split('"remove_biome":')[0]
+    arm = qii.split('"chart":')[1].split('"cull":')[0]
     assert "chart_short" in arm
     assert "slots_full_refusal" not in arm, "the slot cap is retired; the tree's cap refusal reaches the toast as data"
     assert "chart_short_refusal" in arm

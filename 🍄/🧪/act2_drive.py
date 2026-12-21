@@ -143,7 +143,7 @@ def main():
                 press(pk, 3); hv("icon", "toggle_berry_track", 3)
         go("time_skip", phrames=ripen)
         for pk in plots:  # Icon R resolves to incorporate_icon only when ripe
-            press(pk, 3); hv("icon", "inject_icon", 4)
+            press(pk, 3); hv("icon", "incorporate_icon", 4)
 
     def _arc_row_key_for(snippet):
         """Find the Arc-tab row key ([G]/[H]/…) whose body contains `snippet`.

@@ -26,7 +26,15 @@ RULED = {
         "R": ("chart", "", ""),
         "F": ("attend", "attend", ""),
     },
-    ("captain", "shaping"): {"Q": ("remove_biome", "", ""), "E": ("ascend", "", ""), "F": ("attend", "attend", "")},
+    ("captain", "shaping"): {"Q": ("cull", "", ""), "E": ("ascend", "", ""), "R": ("inject_icon", "", ""),
+                             "F": ("attend", "attend", "")},
+    # The Icon hat's Trim and Add Icon rows are gone (Cull and Grow moved to the Captain's
+    # shaping mode); its inject mode is Loops, Incorporate and Track.
+    ("icon", "inject"): {
+        "E": ("inspect_qubit", "inspect_qubit", ""),
+        "R": ("incorporate_icon", "", ""),
+        "F": ("toggle_berry_track", "toggle_berry_track", ""),
+    },
     ("ace", "probe"): {
         "E": ("pause", "", ""),
         "R": ("measure", "measure", ""),
@@ -35,7 +43,8 @@ RULED = {
 }
 LABELS = {
     ("captain", "tending"): {"Q": "Gather", "E": "Up", "R": "Chart", "F": "Attend"},
-    ("captain", "shaping"): {"Q": "Cull", "E": "Up", "F": "Attend"},
+    ("captain", "shaping"): {"Q": "Cull", "E": "Up", "R": "Grow", "F": "Attend"},
+    ("icon", "inject"): {"E": "Loops", "R": "Incorporate", "F": "Track"},
     ("ace", "probe"): {"E": "Pause", "R": "Strike", "F": "Fast-Fwd"},
 }
 

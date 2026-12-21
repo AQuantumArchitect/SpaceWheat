@@ -84,7 +84,7 @@ def main() -> int:
                         break
                     if q.get("ripe"):
                         press(plot_keys[i], settle=4)
-                        hats.verb("icon", "inject_icon", settle=8, wear=False)   # incorporate
+                        hats.verb("icon", "incorporate_icon", settle=8, wear=False)
                     elif not q.get("tracked"):
                         press(plot_keys[i], settle=4)
                         hats.verb("icon", "toggle_berry_track", settle=4, wear=False)   # track

@@ -76,6 +76,7 @@ const CAGE_ALPHA_SPAN := 0.72       # added alpha at the most uncertain reading 
 const CAGE_MIN_BAR := 0.012         # a projected radius below this draws no bar (no direction to show)
 const DOT_PRIORITY := 20            # render_priority: the state dot draws after its bubble's pole emoji (#302)
 const GlyphReading = preload("res://Core/Story/GlyphReading.gd")
+const GlyphLanguage = preload("res://Core/Story/GlyphLanguage.gd")
 const CAGE_PLANES := ["XY", "YZ", "ZX"]
 const FFL = preload("res://Core/Visualization/FieldForceLayout.gd")
 const MI_STRIDE := 6                # recompute mutual-information correlations every N frames
@@ -105,6 +106,8 @@ const FOG_ALPHA := 0.22             # vs 0.12 live: no dot inside, so the shell 
 const PORTAL_LABEL_COLOR := Color(0.88, 0.93, 0.98, 0.85)   # UIStyleFactory.COLOR_HEADER family
 const SLOT_KEYS := ["G", "H", "J", "K", "L", ";"]
 const SLOT_LABEL_COLOR := Color(0.95, 0.97, 0.88, 0.95)
+## The verb of the glyph language the held mark draws (GlyphLanguage.VERBS).
+const HELD_MARK_VERB := "commit"
 const CHECK_CYAN := Color(0.0, 1.0, 1.0, 0.95)
 ## Hover lift on a rail orb — matches the HUD chips' hover_color (SelectionButtonRow 1.35)
 ## so "the pointer is over something clickable" reads identically in 2D and 3D.
@@ -942,22 +945,19 @@ func _update_attention_visual(b: Dictionary, bname: String) -> void:
 		var term = farm_ref.terminal_pool.get_terminal_for_register(int(b.reg), bname)
 		held = term != null and bool(term.held_by_chart)
 	b["held_by_chart"] = held
-	# The mark: a small word under the ball, made on first need, shown only
-	# while the chart holds the probe.
+	# The mark: a glyph of the glyph language under the ball, made on first need,
+	# shown only while the chart holds the probe. The chart commits a probe here and
+	# Gather pays it without letting it go: the verb commit, 📌 (docs/GLYPH_LANGUAGE.md,
+	# §7). No English word is drawn on the field; with no picture for the glyph the
+	# plot wears no mark (dark, never a stand-in word).
 	var mark = b.get("held_mark")
 	if held and (mark == null or not is_instance_valid(mark)):
-		var lbl := Label3D.new()
-		lbl.text = "held"
-		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lbl.no_depth_test = true
-		lbl.font_size = 48
-		lbl.pixel_size = 0.0034
-		lbl.outline_size = 10
-		lbl.modulate = SLOT_LABEL_COLOR
-		lbl.position = b.pos + Vector3(0, -(R + 0.22), 0)
-		_pivot.add_child(lbl)
-		b["held_mark"] = lbl
-		mark = lbl
+		var glyph: String = GlyphLanguage.VERBS[HELD_MARK_VERB]
+		var sp := _pole_sprite(glyph, b.pos + Vector3(0, -(R + 0.22), 0), 0.3)
+		if sp != null:
+			b["held_mark"] = sp
+			b["held_mark_glyph"] = glyph
+			mark = sp
 	if mark != null and is_instance_valid(mark):
 		mark.visible = held and _bubble_shown(b)
 
@@ -2784,6 +2784,8 @@ func rig_bubble_state() -> Array:
 			"lit": bool(b.get("lit", false)),
 			"held_by_chart": bool(b.get("held_by_chart", false)),
 			"held_mark_shown": b.get("held_mark") != null and is_instance_valid(b.get("held_mark")) and bool(b.get("held_mark").visible),
+			"held_mark_glyph": str(b.get("held_mark_glyph", "")),
+			"held_mark_class": str(b.get("held_mark").get_class()) if b.get("held_mark") != null and is_instance_valid(b.get("held_mark")) else "",
 			"bank_badge": _rig_bank_badge(b),
 			"cage": _rig_cage(b),
 			"marks": _rig_marks(b),

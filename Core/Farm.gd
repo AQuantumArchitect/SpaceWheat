@@ -878,9 +878,7 @@ func identity_slot_count() -> int:
 
 
 func _identity_biome_qubit_count() -> int:
-	var biome_name := identity_biome_name()
-	if biome_name == "":
-		biome_name = world_tree.root_name() if world_tree != null else ""
+	var biome_name := world_tree.root_name() if world_tree != null else ""
 	if grid == null or not grid.has_method("get_biome"):
 		return 0
 	var biome = grid.get_biome(biome_name)
@@ -1670,7 +1668,7 @@ func _liquidate_biome_resources(biome_name: String, biome) -> Dictionary:
 		var credits = int(raw_flux * flux_to_credits)
 		if credits <= 0:
 			continue
-		economy.add_resource(str(emoji), credits, "remove_biome_flux")
+		economy.add_resource(str(emoji), credits, "cull_flux")
 		out["flux_totals"][emoji] = int(out["flux_totals"].get(emoji, 0)) + credits
 		out["total_flux_credits"] = int(out["total_flux_credits"]) + credits
 	if qc.has_method("reset_sink_flux"):
@@ -1689,7 +1687,7 @@ func _liquidate_biome_resources(biome_name: String, biome) -> Dictionary:
 			var credits = int(mass_fraction * removal_base_yield * maxf(purity, 0.25))
 			if credits <= 0:
 				continue
-			economy.add_resource(str(emoji), credits, "remove_biome_iconmap")
+			economy.add_resource(str(emoji), credits, "cull_iconmap")
 			out["icon_totals"][emoji] = int(out["icon_totals"].get(emoji, 0)) + credits
 			out["total_icon_credits"] = int(out["total_icon_credits"]) + credits
 
@@ -1898,113 +1896,29 @@ func open_door_name() -> String:
 	return str(world_tree.nodes[doors[0]].get("name", "")) if not doors.is_empty() else ""
 
 
-func can_remove_biome() -> Dictionary:
-	# Check if the current active biome can be liquidated and removed.
-	var biome_router = _get_active_biome_router()
-	if not biome_router:
-		return {"ok": false, "message": "ActiveBiomeManager not available"}
-
-	return _cull_gate_for(str(biome_router.get_active_biome()))
-
-
-func _biome_is_wet(biome_name: String) -> bool:
-	var biome = _get_loaded_biome_ref(biome_name)
-	if biome == null or biome.quantum_computer == null:
-		return false
-	if biome.quantum_computer.has_method("is_open_here"):
-		return bool(biome.quantum_computer.is_open_here())
-	return false
-
-
-func _cull_gate_for(biome_name: String) -> Dictionary:
-	# One cull rule. can_remove_biome asks it for the standing biome.
+## Cull's gate, as data. The register under the cursor of a graph is a node of
+## the world tree; the tree says whether it may go (the root, the place you stand
+## in or under, a register an authored place hangs from), and the graph says the
+## rest: a cursor on a plot, and a graph keeps its last icon. A refusal carries
+## its WorldTree.REFUSALS key as `error`.
+func can_cull(biome_name: String, register_id: int) -> Dictionary:
 	if world_tree == null:
-		return {"ok": false, "message": "The world tree is not built"}
-
-	biome_name = str(biome_name)
-	if biome_name == "":
-		return {"ok": false, "message": "No active biome"}
-	if world_tree.charted_names().size() <= 1:
-		return {"ok": false, "message": "Need at least two biomes before removing one"}
-
+		return {"ok": false, "error": "no_tree", "message": "The world tree is not built"}
+	var graph_id := world_tree.node_for_biome(biome_name)
+	if graph_id == "":
+		return {"ok": false, "error": "unknown_world", "message": WorldTree.REFUSALS["unknown_world"] % biome_name}
 	var biome = _get_loaded_biome_ref(biome_name)
-	if not biome:
-		return {"ok": false, "message": "Biome is not loaded"}
-
-	# HARD RULE (owner ruling 2026-08-10): the place the run began in is your
-	# identity, and you may not erase it. Full stop — not a cost, not a warning.
-	var identity := identity_biome_name()
-	if identity != "" and biome_name == identity:
-		return {"ok": false, "message": "%s is where you began — you cannot cull your own home" % biome_name}
-
-	# The free places the run stands on stay: the tree names them (a row whose
-	# door is boot and whose price is nothing). Said up here, before anything
-	# is destroyed.
-	var node_id := world_tree.node_for_biome(biome_name)
-	if node_id != "" and world_tree.is_seed(node_id):
-		return {"ok": false, "message": "%s is seed country — the world needs it to stand on" % biome_name}
-
-	# Playtest mill law: timber country stays. Refuse the cull so the mill
-	# names the next step instead of a keyless banner.
-	if biome_name == "Woodlot":
-		return {"ok": false, "message": "Woodlot stays — never cull Woodlot"}
-
-	# The player IS a faction (The Demos), and the biome whose native faction
-	# is the player's pin is their own seat. Culling it is self-erasure — a
-	# masher reached it from a fresh boot in three reflex presses (QA 2026-07-15).
-	# This is a WEAKER rule than the identity rule above and does not replace it:
-	# it is a proxy that silently does nothing whenever the run's home biome is
-	# not native to the player's faction.
-	var pinned := get_pinned_faction_name()
-	if pinned != "":
-		var canonical = BiomeRegistry.get_shared().get_by_name(biome_name)
-		if canonical != null and str(canonical.first_native_faction()) == pinned:
-			return {"ok": false, "message": "%s is your own country — The Demos cannot cull themselves" % biome_name}
-
-	return {"ok": true, "biome_name": biome_name}
-
-
-## The place this run began in: the root of the world tree, the one place that
-## cannot be culled.
-func identity_biome_name() -> String:
-	return world_tree.root_name() if world_tree != null else ""
-
-
-func remove_biome() -> Dictionary:
-	# Liquidate the active biome from its live quantum state and close it.
-	var gate = can_remove_biome()
-	if not gate.get("ok", false):
-		return {
-			"success": false,
-			"blocked": true,
-			"message": gate.get("message", "Biome removal blocked")
-		}
-
-	var biome_name := str(gate.get("biome_name", ""))
-	var biome = _get_loaded_biome_ref(biome_name)
-	if not biome:
-		return {"success": false, "message": "Biome is not loaded"}
-
-	var node_id := world_tree.node_for_biome(biome_name)
-	var successor_id := world_tree.parent(node_id)
-	var successor := str(world_tree.nodes.get(successor_id, {}).get("name", ""))
-	# Step out first: you cannot stand in what is being closed.
-	if world_tree.current() == node_id or node_id in world_tree.path:
-		var stood := stand_in(successor_id)
-		if not bool(stood.get("success", false)):
-			return {"success": false, "message": str(stood.get("message", "Could not step out of %s" % biome_name))}
-
-	var closed := close_inside(node_id)
-	if not bool(closed.get("success", false)):
-		return closed
-
-	return {
-		"success": true,
-		"biome_name": biome_name,
-		"next_biome": successor,
-		"liquidation": closed.get("liquidation", {}),
-		"message": "Removed %s" % biome_name
-	}
+	var rm = biome.quantum_computer.register_map if biome != null and biome.quantum_computer != null else null
+	if rm == null or register_id < 0 or register_id >= int(rm.num_qubits):
+		return {"ok": false, "error": "cull_no_target", "message": WorldTree.REFUSALS["cull_no_target"]}
+	var node_id := world_tree.node_at(graph_id, register_id)
+	var code := world_tree.cull_code(node_id)
+	if code != "":
+		return {"ok": false, "error": code, "node_id": node_id, "message": world_tree.cull_refusal(node_id)}
+	if int(rm.num_qubits) < 2:
+		return {"ok": false, "error": "cull_last", "node_id": node_id, "message": WorldTree.REFUSALS["cull_last"]}
+	return {"ok": true, "node_id": node_id, "graph_id": graph_id, "biome_name": biome_name, "register": register_id,
+		"charted": world_tree.is_charted(node_id)}
 
 
 ## The one liquidation function: close a node and everything charted inside it,

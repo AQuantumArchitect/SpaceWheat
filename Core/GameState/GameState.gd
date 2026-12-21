@@ -499,9 +499,8 @@ func _default_balance_workbench_config() -> Dictionary:
 			"pop": "Single terminal payoff from measured outcome, driven by icon-map mass and purity.",
 			"reap": "Season change: fast-forward, collect sink flux, and broad harvest across active biomes.",
 			"chart": "Opens the graph inside an icon; each charted place adds terminal surface area.",
-			"remove_biome": "Liquidates one non-core biome from its live quantum state and frees the slot.",
+			"cull": "Removes the icon under the cursor and closes every graph inside it, paying out their liquidation; expensive by design.",
 			"inject_icon": "Converts known icons into biome terminals and new learning options.",
-			"remove_icon": "Emergency rollback action; expensive by design.",
 			"lindblad_pump": "Raises local population/energy; setup cost for stronger harvest curves.",
 			"lindblad_drain": "Removes unstable population; useful for stabilizing noisy plots.",
 			"quest_reroll": "Short-horizon quest quality control."

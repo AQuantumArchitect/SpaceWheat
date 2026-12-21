@@ -26,6 +26,8 @@ const REFUSALS := {
 	"cull_root": "The root cannot be culled.",
 	"cull_on_path": "You stand in it or under it. Go up first.",
 	"cull_kept": "A place hangs from this icon, so it stays.",
+	"cull_last": "Cannot remove last icon",
+	"cull_no_target": "Cull needs a focused plot in this graph. G H J K L ; picks one.",
 }
 
 ## node_id -> {parent: node_id|"", register: int, pair: "N/S", name: String,
@@ -154,14 +156,6 @@ func is_authored(node_id: String) -> bool:
 
 func is_charted(node_id: String) -> bool:
 	return bool(nodes.get(node_id, {}).get("charted", false))
-
-
-## A free boot place that hangs from the root: the places the run stands on
-## and may not cull (a row whose door is boot and whose price is nothing).
-func is_seed(node_id: String) -> bool:
-	if not is_authored(node_id) or parent(node_id) == "":
-		return false
-	return door_beats(node_id) == ["boot"] and price(node_id).is_empty()
 
 
 ## How many generated insides are charted now (what the cap counts).
@@ -341,16 +335,26 @@ func seat_target(graph_id: String) -> int:
 	return -1
 
 
-func cull_refusal(node_id: String) -> String:
+## Why a node cannot be culled, as a REFUSALS key ("" when it can): the root,
+## the place you stand in or under, a register an authored place hangs from.
+func cull_code(node_id: String) -> String:
 	if not nodes.has(node_id):
-		return REFUSALS["unknown_world"] % node_id
+		return "unknown_world"
 	if node_id == root:
-		return REFUSALS["cull_root"]
+		return "cull_root"
 	if node_id in path:
-		return REFUSALS["cull_on_path"]
+		return "cull_on_path"
 	if is_authored(node_id):
-		return REFUSALS["cull_kept"]
+		return "cull_kept"
 	return ""
+
+
+## The same refusal as a line for the player ("" when the node can be culled).
+func cull_refusal(node_id: String) -> String:
+	var code := cull_code(node_id)
+	if code == "":
+		return ""
+	return REFUSALS[code] % node_id if code == "unknown_world" else REFUSALS[code]
 
 
 # ── Charting ────────────────────────────────────────────────────────────────

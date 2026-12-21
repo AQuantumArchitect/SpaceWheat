@@ -69,8 +69,9 @@ const GATE_FRAMES := {
 	"mark_reference": "icon", "interfere": "icon",
 	# Farm verbs (measure, reap, pop, attend) are not listed: gate_frame() asks the
 	# hat table which hat carries them, so a verb that moves hats moves here.
-	# Wave 22: PLANT ×1 named no hat, so literalist read Ace QERF instead.
-	"plant": "icon", "inject_icon": "icon",
+	# Wave 22: PLANT ×1 named no hat, so literalist read Ace QERF instead. Planting
+	# is Grow, on the Captain's shaping mode; inject_icon is asked of the hat table.
+	"plant": "captain",
 }
 
 
@@ -109,6 +110,12 @@ static func gate_frame(gate: String) -> String:
 ## "Captain hat (7)" for the hat that carries `action`, from the hat table.
 static func _home_of(action: String) -> String:
 	return verb_home(ToolConfig.hat_for_action(action))
+
+
+## "Captain hat (7) shaping" for the hat and mode that carry Grow and Cull.
+static func _grow_home() -> String:
+	var slot := ToolConfig.verb_slot("inject_icon")
+	return "%s %s" % [verb_home(str(slot.get("hat", ""))), str(slot.get("mode", ""))]
 
 
 ## The Q/E/R/F key `action` sits on (plain, Shift or hold-Shift slot), from the hat table.
@@ -236,18 +243,18 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			var acb := str(pred.get("biome", ""))
 			var ac_have := int(qm.atom_count_in(acb)) if (qm and qm.has_method("atom_count_in")) else -1
 			var ac_str := ("%d/%d" % [ac_have, itgt]) if ac_have >= 0 else str(itgt)
-			return "settle %s atoms in %s — Icon hat (5): R on an EMPTY plot plants a word you know" % [ac_str, acb]
+			return "settle %s atoms in %s — %s: %s Grow plants a word you know" % [ac_str, acb, _grow_home(), _key_of("inject_icon")]
 		"atom_diversity_gte":
 			var ad_have := int(qm.atom_diversity_now()) if (qm and qm.has_method("atom_diversity_now")) else -1
 			var ad_str := ("%d/%d" % [ad_have, itgt]) if ad_have >= 0 else str(itgt)
-			return "%s kinds of atom across your lands — plant new icons (%s: R on an EMPTY plot); discover biomes (%s: R)" % [ad_str, verb_home("icon"), verb_home("captain")]
+			return "%s kinds of atom across your lands — grow new icons (%s: %s Grow); chart new places (%s: %s Chart)" % [ad_str, _grow_home(), _key_of("inject_icon"), _home_of("chart"), _key_of("chart")]
 		"atom_in_biome":
 			# The Act-5 fork's actual gate — for months this glossed as bare set
 			# notation ("Village ∋ 💧") with no verb, leaving the game's one
 			# real narrative choice undiscoverable. Teach the plant verb AND
 			# the full-ring escape hatch (Village runs zero-slack).
-			return "seat %s in %s — %s: R on an EMPTY plot plants it; ring full? Q unseats one first" % [
-					str(pred.get("atom", "")), str(pred.get("biome", "")), verb_home("icon")]
+			return "seat %s in %s — %s: %s Grow plants it; ring full? %s Cull one first" % [
+					str(pred.get("atom", "")), str(pred.get("biome", "")), _grow_home(), _key_of("inject_icon"), _key_of("cull")]
 		"biome_attractor_emoji_gte":
 			return "%s attractor[%s] ≥ %.2f" % [str(pred.get("biome", "")), str(pred.get("emoji", "")), tgt]
 		"biome_eigenvalue_gap_gte":

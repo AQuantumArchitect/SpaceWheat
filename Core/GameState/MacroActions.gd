@@ -8,25 +8,22 @@ extends RefCounted
 ## same way:
 ##
 ##   - chart              (open the inside of the icon under the cursor)
-##   - remove_biome       (cull a biome from the live pool)
-##   - inject_icon        (expand a biome's signature / density matrix)
-##   - remove_icon        (trim a biome's signature)
+##   - cull               (remove the icon under the cursor and close what is inside it)
+##   - inject_icon        (grow: add an icon to the graph you stand in)
 ##
 ## Thin wrapper around QuantumInstrument.action_* methods — no policy, only
 ## routing.
 
 const KIND_CHART := "chart"
-const KIND_REMOVE_BIOME := "remove_biome"
+const KIND_CULL := "cull"
 const KIND_INJECT_ICON := "inject_icon"
 const KIND_INJECT_ICON_PAIR := "inject_icon_pair"
-const KIND_REMOVE_ICON := "remove_icon"
 
 const KINDS := [
 	KIND_CHART,
-	KIND_REMOVE_BIOME,
+	KIND_CULL,
 	KIND_INJECT_ICON,
 	KIND_INJECT_ICON_PAIR,
-	KIND_REMOVE_ICON,
 ]
 
 
@@ -39,10 +36,9 @@ static func is_macro_action(action_name: String) -> bool:
 ##
 ## args keys (by kind):
 ##   chart:             biome_name, register_id
-##   remove_biome:            (none)
+##   cull:              biome_name, grid_pos (Vector2i)
 ##   inject_icon:       biome_name
 ##   inject_icon_pair:  biome_name, icon {north, south}
-##   remove_icon:       biome_name, grid_pos (Vector2i)
 ##
 ## Returns the raw instrument result Dictionary (success flag, cost, message).
 static func dispatch(instrument, kind: String, args: Dictionary = {}) -> Dictionary:
@@ -51,8 +47,10 @@ static func dispatch(instrument, kind: String, args: Dictionary = {}) -> Diction
 	match kind:
 		KIND_CHART:
 			return instrument.action_chart(str(args.get("biome_name", "")), int(args.get("register_id", -1)))
-		KIND_REMOVE_BIOME:
-			return instrument.action_remove_biome()
+		KIND_CULL:
+			var cull_biome: String = args.get("biome_name", "")
+			var cull_pos: Vector2i = args.get("grid_pos", Vector2i.ZERO)
+			return instrument.action_cull(cull_biome, cull_pos)
 		KIND_INJECT_ICON:
 			var biome_name: String = args.get("biome_name", "")
 			return instrument.action_inject_icon(biome_name)
@@ -60,9 +58,5 @@ static func dispatch(instrument, kind: String, args: Dictionary = {}) -> Diction
 			var biome_name: String = args.get("biome_name", "")
 			var icon: Dictionary = args.get("icon", {})
 			return instrument.action_inject_icon_pair(biome_name, icon)
-		KIND_REMOVE_ICON:
-			var biome_name: String = args.get("biome_name", "")
-			var grid_pos: Vector2i = args.get("grid_pos", Vector2i.ZERO)
-			return instrument.action_remove_icon(biome_name, grid_pos)
 		_:
 			return {"success": false, "error": "unknown_macro_action", "message": "Unknown macro action: %s" % kind}

@@ -99,7 +99,7 @@ def test_berry_incorporation_preserves_village_ask_vocabulary(village_market):
 
     press("ESCAPE")
     press(plots[ripe[0]])
-    hats.verb("icon", "inject_icon", settle=3, wear=False)
+    hats.verb("icon", "incorporate_icon", settle=3, wear=False)
     assert step("berry_state", biome="Village")["consumed_count"] == berry["consumed_count"] + 1
     assert len(step("known_icons")["icons"]) == known_count + 1
     assert step("nb_probe")["num_qubits"] == before_layout

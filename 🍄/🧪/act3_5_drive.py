@@ -192,8 +192,8 @@ def main():
             if i < len(trk) and not trk[i]:
                 press(pk, 3); hv("icon", "toggle_berry_track", 3)
         go("time_skip", phrames=ripen)
-        for pk in plots:  # Icon R = incorporate_icon when ripe
-            press(pk, 3); hv("icon", "inject_icon", 4)
+        for pk in plots:  # Icon R is Incorporate: it acts when the loop is ripe
+            press(pk, 3); hv("icon", "incorporate_icon", 4)
 
     def farm_berries(target_biome, want, fid, rounds=12):
         # ONE SITE PER ROUND: rigid-H biomes (the SSH chain, the empire monolith)
@@ -212,7 +212,7 @@ def main():
             if idx >= len(trk) or not trk[idx]:
                 hv("icon", "toggle_berry_track", 3)
             go("time_skip", phrames=900)
-            press(pk, 3); hv("icon", "inject_icon", 4)
+            press(pk, 3); hv("icon", "incorporate_icon", 4)
             b = berry(target_biome)
             print(f"  [{target_biome} {rnd}] berry={b} | {fprog(fid)}")
             if isinstance(b, int) and b >= want and fid in flags():
@@ -255,15 +255,15 @@ def main():
 
     def plant_icon(bk, north, south, label=""):
         """Plant a specific known icon (north/south) into an empty plot of biome `bk`.
-        inject_icon costs 4×south-pole + 10×🌱 — bridge them (verified-harvestable grind
+        Grow costs 4×south-pole + 10×🌱 — bridge them (verified-harvestable grind
         currency; keeps the FLAG genuine, same precedent as the other bridges)."""
         bridge(south, 18); bridge("🌱", 10)  # inject = 5×🌱 + 13×south
         goto_key(bk)
         nq = len(qstate(active_biome()))
-        ensure_hat("icon")  # Icon hat ON
+        ensure_hat("captain")  # Captain hat ON; hv selects the shaping mode Grow lives in
         for pk in (PLOT[nq:] + PLOT):  # empties first, then any
             _clear_toasts(pk)          # so an E-slot icon isn't eaten by a live toast
-            press(pk, 3); hv("icon", "inject_icon", 4)
+            press(pk, 3); hv("captain", "inject_icon", 4)
             if not go("submenu_state").get("in_submenu"):
                 continue
             slots = go("submenu_state").get("slots", {})
@@ -281,13 +281,13 @@ def main():
         the Q slot (never toast-intercepted), then R, then E."""
         goto_key(bk)
         nq = len(qstate(active_biome()))
-        ensure_hat("icon")
+        ensure_hat("captain")
         opened = 0
         raw_dump = None
         for pk in (PLOT[nq:] + PLOT):
             # No toast-clear needed: we prefer the Q slot, which PlayerShell never
             # intercepts (only E/F are eaten by the toast grammar).
-            press(pk, 3); hv("icon", "inject_icon", 4)
+            press(pk, 3); hv("captain", "inject_icon", 4)
             sm = go("submenu_state")
             if not sm.get("in_submenu"):
                 continue
@@ -351,53 +351,6 @@ def main():
 
     def bridge(emoji, amount):
         go("add_resource", emoji=emoji, amount=amount)
-
-    # Story landmarks must stay LOADED until their gating flag fires: berry counts
-    # live on the biome's berry_register, and biome_evolving reads the live biome —
-    # culling one mid-arc erases its progress. Protection is DYNAMIC: pending flag
-    # → protected; fired → released (slots are scarce, 6 max). GildedRot maps to
-    # the_rite because it is the LAST GildedRot-gated flag (crossing → gray → rite).
-    LANDMARK_GATE = {"Lanternfall": "chain_flipped", "GildedRot": "the_rite",
-                     "ZenoLatch": "watching_keeps", "ShrineOfAshes": "the_basin",
-                     "NullingChamber": "hiding_in_the_light"}
-
-    def protected_landmarks():
-        fl = flags()
-        return {b for b, fid in LANDMARK_GATE.items() if fid not in fl}
-
-    def cullable_from(grid_now, keep, extra_exclude=()):
-        """Non-protected first; if the grid is ALL keep (protection deadlock —
-        6 slots, 6 protected = no room to discover, the loop starves), release
-        a zero-progress landmark: it holds no berries, and discovery pressure
-        re-pulls it the moment its flag is next-reachable."""
-        cand = [b for b in grid_now if b not in keep and b not in extra_exclude]
-        if cand:
-            return cand
-        return [b for b in grid_now
-                if b in LANDMARK_GATE and b not in extra_exclude
-                and not (isinstance(berry(b), int) and berry(b) > 0)]
-
-    def cull(name):
-        """Cull (remove) a biome to free a slot. Captain hat Q = remove_biome (destructive
-        → F confirms); costs 34×💀, so bridge it. Returns True if the biome left the grid.
-
-        BUG WORKAROUND: the destructive-arm hint is a TOAST, and PlayerShell intercepts F
-        to FLATTEN the topmost toast (consuming it) before QII's confirm handler sees it. So
-        the first F after Q just dismisses the hint toast; a SECOND F actually confirms.
-        Press F until the biome leaves the grid (flush toast(s) → confirm)."""
-        bk2 = biome_key(name)
-        if not bk2:
-            return False
-        bridge("💀", 50)
-        press(bk2); ensure_hat("captain")
-        hv("captain", "remove_biome", 3)              # arm (shows a hint toast)
-        for _ in range(4):
-            press("F", 3)          # 1st F flattens the toast; a later F confirms
-            if name not in grid():
-                break
-        ok = name not in grid()
-        print(f"    culled {name}: {'ok' if ok else 'FAILED'} → grid={grid()}")
-        return ok
 
     def word_known(north, south):
         return any(i.get("north") == north and i.get("south") == south for i in known())
@@ -704,19 +657,10 @@ def main():
             go("time_skip", phrames=120)  # let lumber_flows → spring_door cascade fire
             print("  ", fprog("spring_door"))
 
-            # Beat 1 (door): discover FreshwaterSpring — the compass pressures it #1 now.
-            # Same slot dance as the lantern/BL loops: a full grid REFUSES discovery
-            # (leg 2026-07-14: 8 draws no-oped against 6 held slots and the lane lost
-            # the water word for good — flags latched on, registers never planted).
-            act2_core = {"StarterForest", "TheDemos", "Village", "Woodlot"}
+            # Beat 1 (door): chart FreshwaterSpring from the Village register that holds it.
             for d in range(1, 9):
                 if "FreshwaterSpring" in grid():
                     break
-                if len(grid()) >= 6:
-                    cullable = cullable_from(grid(), act2_core | protected_landmarks(),
-                                             ("FreshwaterSpring",))
-                    if cullable:
-                        cull(cullable[0])
                 bridge("📜", 20)
                 chart_node("FreshwaterSpring")
                 print(f"  chart spring #{d}: grid={grid()} 📜={res().get('📜', 0)}")
@@ -802,20 +746,10 @@ def main():
             go("time_skip", phrames=120)  # mill_wakes → lantern_door cascade
             print("  ", fprog("lantern_door"))
 
-            # Beat 1 (door): discover Lanternfall — chain_ends names it, so once the
-            # door fires the compass pressures the coast. Slots may be full of act-2
-            # land; cull non-core strays (never the act-2 anchors, never TheDemos,
-            # never protected landmarks).
-            act3_core = {"StarterForest", "TheDemos", "Village", "Woodlot",
-                         "FreshwaterSpring"}
+            # Beat 1 (door): chart Lanternfall from the graph that holds it.
             for d in range(1, 10):
                 if "Lanternfall" in grid():
                     break
-                if len(grid()) >= 6:
-                    cullable = cullable_from(grid(), act3_core | protected_landmarks(),
-                                             ("Lanternfall",))
-                    if cullable:
-                        cull(cullable[0])
                 bridge("📜", 20)
                 chart_node("Lanternfall")
                 print(f"  chart lantern #{d}: grid={grid()} 📜={res().get('📜', 0)}")
@@ -916,7 +850,6 @@ def main():
             # reads 13 — ONE more deliberate incorporation fires it). The old 30-round
             # RNG discovery grind is gone; island_free's own diversity-18 bar is carried
             # by the same loaded countries (measured 34 on the canonical build).
-            core = {"StarterForest", "Village", "Woodlot", "FreshwaterSpring"}
             ad0 = go("atom_diversity")
             print(f"  CALIBRATE post-island_lives: village_atoms={ad0.get('per_biome', {}).get('Village')} "
                   f"distinct={ad0.get('distinct')} sig={len(known())} "
@@ -970,12 +903,12 @@ def main():
                 claim_teaching("🩸", "🦅", "Village", "The Eagle's Word")
 
             def trim_village_last():
-                """Icon hat Q = Trim Icon (destructive: Q arms; the confirm toast eats
-                the FIRST F — press F until the qubit count drops, the cull() dance).
+                """Captain shaping Q = Cull (destructive: Q arms; the confirm toast eats
+                the FIRST F — press F until the qubit count drops).
                 Targets the LAST register — deterministic on BOTH lanes: on a fresh
                 run the last Village plant is the mill (natives 0-2, wood 3, pond 4,
                 mill 5), and on a resumed run the plot-terminal binding is not
-                restored so remove_icon falls back to num_qubits-1 anyway. Every
+                restored so the cursor plot is the last register anyway. Every
                 flag that needed 💨/🔨 (mill_wakes, artisan) is long fired — flags
                 latch. Cost: 13🐺 + 3 of each pole — bridged like every grind."""
                 goto_biome("Village")
@@ -984,9 +917,9 @@ def main():
                     print(f"    ✗ trim: too few registers (qubits={before})")
                     return False
                 bridge("🐺", 30); bridge("💨", 6); bridge("🔨", 6)
-                ensure_hat("icon")
+                ensure_hat("captain")
                 press(PLOT[before - 1], 3)
-                hv("icon", "remove_icon", 3)
+                hv("captain", "cull", 3)
                 for _ in range(4):
                     press("F", 3)   # the destructive-confirm key, not a verb
                     if len(qstate("Village")) < before:
@@ -1015,15 +948,10 @@ def main():
 
             # ============ ACT 5: ledger_opens ============
             print("\n== ACT5: ledger_opens (discover BloodLedger + berry≥2) ==")
-            # village_identity must have fired → BloodLedger inherits discovery pressure.
-            # Slots cap ~6: cull the non-core biomes (discovered for sig) to make room, then
-            # the pressured draw lands BloodLedger.
+            # village_identity must have fired → the Ledger's door is open; chart it.
             for d in range(1, 16):
                 if "BloodLedger" in grid():
                     break
-                cullable = cullable_from(grid(), core | protected_landmarks(), ("BloodLedger",))
-                if cullable:
-                    cull(cullable[0])
                 bridge("📜", 20)
                 chart_node("BloodLedger")
                 print(f"  chart BL #{d}: grid={grid()} 📜={res().get('📜', 0)}")
@@ -1097,21 +1025,9 @@ def main():
             print("\n== ACT6-8: the wet country (crossing -> rite -> door) ==")
 
             def discover_target(target, tries=16):
-                # The endgame releases the act-2 anchors (their flags are long fired)
-                # so slots exist for the wet landmarks; landmark protection is dynamic.
-                endgame_core = {"Village", "StarterForest"}
                 for d in range(1, tries + 1):
                     if target in grid():
                         return True
-                    keep = endgame_core | protected_landmarks()
-                    cullable = cullable_from(grid(), keep, (target,))
-                    # Try EVERY cullable candidate, not just the first — TheDemos
-                    # refuses removal outright (2026-08-16: 16/16 tries "FAILED"),
-                    # and always retrying the SAME un-cullable candidate starves
-                    # discovery forever when the grid is full. Move on to the next.
-                    for cand in cullable:
-                        if cull(cand):
-                            break
                     bridge("📜", 20)
                     chart_node(target)
                     print(f"  chart {target} #{d}: grid={grid()}")

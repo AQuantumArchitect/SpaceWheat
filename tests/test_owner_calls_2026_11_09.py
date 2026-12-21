@@ -302,7 +302,9 @@ def test_learn_word_buys_bread_before_the_trip():
 
 def test_cull_confirm_says_what_it_costs():
     qii = src("UI/Core/QuantumInstrumentInput.gd")
-    assert 'action_name in ["remove_biome"]' in qii and "it can be charted again later" in qii
+    confirm = qii.split('if action_name == "cull":')[1].split("shell.show_hint(")[0]
+    assert "the graph inside leaves with it: its probes come home, its flux pays out" in confirm
+    assert "gap %.2f→%.2f %s" in confirm and "SpectralPreview.preview_gap_without(" in confirm and "world_tree.is_charted(cull_node)" in confirm
 
 
 def test_icon_f_chip_names_stopping_a_live_track():

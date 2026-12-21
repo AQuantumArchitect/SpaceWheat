@@ -60,9 +60,9 @@ Four verbs, same directions on every surface:
 | Key | Hat | What it does |
 |-----|-----|--------------|
 | 4 | **Spark** | One-shot Lindblad jolt — wet country only (chips grey on closed ground); the kick that can *re-purify*. **E** reads the gauge. Mode 2 (🌉): Majorana bridges — never sealed. |
-| 5 | **Icon** | The vocabulary hat — **the story runs on it** (see Berries below). Mode **1** is inject: **F tracks** a plot's walk (⌖), **R incorporates** it when ripe. Mode **2** is the mirror 🪞 (see What Turns). R on an empty plot (mode 1) adds an icon, Q trims one. |
+| 5 | **Icon** | The vocabulary hat — **the story runs on it** (see Berries below). Mode **1** is inject: **F tracks** a plot's walk (⌖), **R incorporates** it when ripe. Mode **2** is the mirror 🪞 (see What Turns). Growing and culling icons is the Captain's shaping mode. |
 | 6 | **Merchant** | Channels with the Bath (wet country only), issued by the biome's native faction. 1/2/3 picks the kind — thermal / dephase / damp. Q exports, E reads the order book (the C board's price), R imports, **F settles**. Held channels show on the C board's Commitments. |
-| 7 | **Captain** | The default hat. Mode **1** tends: **F** attends (1🍞), **Q** gathers the bank (🧺, lets the plot go), **E** compass, **R** charts a biome; Shift+Q gathers all marked, Shift+F attends every unattended plot, hold Shift+Q reaps the season. Mode **2** shapes: **Q** culls a biome. |
+| 7 | **Captain** | The default hat. Mode **1** tends: **F** attends (1🍞), **Q** gathers the bank (🧺, lets the plot go), **E** compass, **R** charts a biome; Shift+Q gathers all marked, Shift+F attends every unattended plot, hold Shift+Q reaps the season. Mode **2** shapes the world: **Q** culls the icon under the cursor and everything inside it (the Trim price), **E** goes up, **R** grows an icon (the Add Icon price), **F** attends. |
 | 8 | **Ace** | Time and strike: **E** pauses (again to play on), **R** strikes (banks; strike again when it spreads; Shift+R strikes all marked), **F** fast-forwards (1🍞). |
 | 9 | **Operator** | Gate building: Bell, CNOT, CZ, SWAP, GHZ. Mode **2** is the compass 🧭 (see What Turns). |
 | 0 | **Druid** | Rotations + Hadamard (E); 1/2/3 pick the X/Y/Z axis. |

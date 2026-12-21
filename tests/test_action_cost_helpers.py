@@ -49,7 +49,8 @@ def test_action_validator_uses_icon_runtime_helpers() -> None:
     assert "ActionCostRuntime.preflight_action(" in src
     assert "ActionCostRuntime.get_max_biome_qubits(" in src
     assert '"inject_icon"' in src
-    assert '"remove_icon"' in src
+    assert '"cull"' in src and "farm.can_cull(" in src
+    assert '"remove_icon"' not in src and '"remove_biome"' not in src
     assert "_collect_known_icons(" in src
     assert "_collect_injectable_icons(" in src
     assert "const EconomyConstants" not in src
