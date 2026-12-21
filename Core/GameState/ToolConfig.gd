@@ -281,7 +281,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 		"emoji": "*",
 		"icon": "res://Assets/UI/Icon/Icon.svg",
 		"time_scale": "meta",
-		"description": "The one who tends the field: F attends a plot (🍞), Q gathers its bank (🧺) and lets the plot go, Ctrl+Shift+Q reaps the whole season. E reads the compass, R charts a biome. Mode 2 shapes the world: Q culls a biome.",
+		"description": "The one who tends the field: F attends a plot (🍞), Q gathers its bank (🧺) and lets the plot go, hold Shift+Q reaps the whole season. E reads the compass, R charts a biome. Mode 2 shapes the world: Q culls a biome.",
 		"modes": ["tending", "shaping"],
 		"mode_labels": ["Tend", "Shape"],
 		"mode_emojis": ["🧺", "🌍"],
@@ -289,9 +289,9 @@ const ARCHETYPE_FRAMES: Dictionary = {
 			"tending": {
 				"Q": {"action": "pop", "label": "Gather", "emoji": "^",
 					  "icon": "res://Assets/UI/Science/Pop-Harvest.svg",
-					  "hint": "Gather — pull every strike banked on the plot into inventory. Gather never disturbs the state: no measurement, and an empty bank charges nothing. Gather always lets the probe go, so the plot returns to fog; the gathering costs 🧺, flat. Reward = surprisal −kT·log p (rare collapse pays more; certain ones pay the floor). Shift+Q gathers every attended plot here (or the checked ones); Ctrl+Shift+Q reaps the whole season (biome-wide harvest, 🍼).",
+					  "hint": "Gather — pull every strike banked on the plot into inventory. Gather never disturbs the state: no measurement, and an empty bank charges nothing. Gather always lets the probe go, so the plot returns to fog; the gathering costs 🧺, flat. Reward = surprisal −kT·log p (rare collapse pays more; certain ones pay the floor). Shift+Q gathers every attended plot here (or the checked ones); hold Shift+Q reaps the whole season (biome-wide harvest, 🍼).",
 					  "shift_action": "pop", "shift_label": "Mass Gather",
-					  "ctrl_shift_action": "reap", "ctrl_shift_label": "Reap Season"},
+					  "shift_hold_action": "reap", "shift_hold_label": "Reap Season"},
 				"E": {"action": "forecast_biome_discovery", "label": "Compass", "emoji": "🧭",
 					  "icon": "res://Assets/UI/Science/Explore.svg",
 					  "hint": "Read the discovery compass — see which unexplored biomes your affinity is pulling toward"},
@@ -629,27 +629,62 @@ static func hat_key(frame_name: String) -> String:
 	return ""
 
 
-## One chord rule for Q, E, R and F. A chord is "" (the plain key), "shift" or
-## "ctrl+shift". The plain key runs the entry's `action` (label `label`), Shift
-## runs `shift_action` (label `shift_label`: the batch form, run over the marked
-## plots), Ctrl+Shift runs `ctrl_shift_action` (label `ctrl_shift_label`). A key
-## whose entry lacks the field for a chord does nothing on that chord. Ctrl on its
-## own is the plain key. Nothing else in the code names a chord's verb.
+## One chord rule for Q, E, R and F. A chord is "" (the plain key), "shift", or
+## "shift+hold" (Shift held past the pointer's hold-to-gather time,
+## PlotTile.LONG_PRESS_TIME). The plain key runs the entry's `action` (label
+## `label`), Shift runs `shift_action` (label `shift_label`: the batch form, run
+## over the marked plots), and holding Shift runs `shift_hold_action` (label
+## `shift_hold_label`). An entry with a hold verb for a chord fires its tap verb on
+## release and its hold verb once, when the hold time passes; an entry without one
+## fires on press. A key whose entry lacks the field for a chord does nothing on that
+## chord. Ctrl is not a chord key (browsers own the Ctrl-modified letters). Nothing
+## else in the code names a chord's verb.
 const CHORD_PLAIN := ""
 const CHORD_SHIFT := "shift"
-const CHORD_CTRL_SHIFT := "ctrl+shift"
-const CHORDS := [CHORD_PLAIN, CHORD_SHIFT, CHORD_CTRL_SHIFT]
+const CHORD_SHIFT_HOLD := "shift+hold"
+const CHORDS := [CHORD_PLAIN, CHORD_SHIFT, CHORD_SHIFT_HOLD]
 const _CHORD_FIELDS := {
 	CHORD_PLAIN: ["action", "label"],
 	CHORD_SHIFT: ["shift_action", "shift_label"],
-	CHORD_CTRL_SHIFT: ["ctrl_shift_action", "ctrl_shift_label"],
+	CHORD_SHIFT_HOLD: ["shift_hold_action", "shift_hold_label"],
 }
+## chord -> the chord its hold reaches.
+const _HOLD_OF := {CHORD_SHIFT: CHORD_SHIFT_HOLD}
 
 
-static func chord_of(shift: bool, ctrl: bool) -> String:
-	if shift and ctrl:
-		return CHORD_CTRL_SHIFT
+static func chord_of(shift: bool) -> String:
 	return CHORD_SHIFT if shift else CHORD_PLAIN
+
+
+## The chord reached by holding `chord`'s key past the hold time, "" if none.
+static func hold_chord_of(chord: String) -> String:
+	return str(_HOLD_OF.get(chord, ""))
+
+
+## How a player says `chord` on key `key`: "Q", "Shift+Q", "hold Shift+Q".
+static func chord_phrase(chord: String, key: String) -> String:
+	match chord:
+		CHORD_SHIFT:
+			return "Shift+%s" % key
+		CHORD_SHIFT_HOLD:
+			return "hold Shift+%s" % key
+	return key
+
+
+## How a player says the key that runs verb `action` where the table puts it
+## ("hold Shift+Q" for Reap), "" if no hat carries it.
+static func verb_phrase(action: String) -> String:
+	var slot := verb_slot(action)
+	if slot.is_empty():
+		return ""
+	return chord_phrase(str(slot["chord"]), str(slot["key"]))
+
+
+## True when key `key` of `frame` carries a hold verb on `chord`: its tap then
+## fires on release, and the hold fires once the hold time passes.
+static func has_hold(frame: String, key: String, chord: String) -> bool:
+	var hold := hold_chord_of(chord)
+	return hold != "" and not chord_verb(frame, key, hold).is_empty()
 
 
 ## What `chord` of key `key` runs on `frame` in its current mode: {"action", "label"},
@@ -669,7 +704,7 @@ static func chord_verb(frame: String, key: String, chord: String) -> Dictionary:
 
 
 ## Where verb `action` sits: {"hat", "mode", "key", "chord"} for the first hat (in
-## FRAME_IDS order) that carries it, plain slots before Shift before Ctrl+Shift;
+## FRAME_IDS order) that carries it, plain slots before Shift before hold;
 ## {} if no hat does. The table above is the only place a verb's hat and key are
 ## written; callers ask here ("the hat that carries Attend"), never name a hat.
 static func verb_slot(action: String) -> Dictionary:
@@ -721,7 +756,7 @@ static func default_frame() -> String:
 
 ## The Q/E/R/F key that presses verb `action` on `frame_name`, in the first mode
 ## that offers it. `chord` "" reads the plain slot, "shift" the shift_action,
-## "ctrl+shift" the ctrl_shift_action. "" if the hat has no such verb.
+## "shift+hold" the shift_hold_action. "" if the hat has no such verb.
 static func verb_key(frame_name: String, action: String, chord: String = "") -> String:
 	var slot: String = _CHORD_FIELDS.get(chord, _CHORD_FIELDS[CHORD_PLAIN])[0]
 	var def := get_frame(frame_name)

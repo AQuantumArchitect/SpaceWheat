@@ -504,8 +504,8 @@
          "tutorial_teaches": "reap_season",
          "faction": "Hearth Keepers",
          "biome": "TheDemos",
-         "body": "Attend, strike, gather — three verbs. The fourth turns time itself: reap the season. This is the end of the season. Everything that's attended pays out on its whole state, so the more you attend, the more you reap — one of the best ways to earn 🦅 eagles, which you will need later. This first time, attend every bubble before you reap. Anything you have struck but not gathered is gathered for you. It costs the 🍼 the loom left you. Wear the Captain [7] and press Ctrl+Shift+Q. With a mouse, hold Ctrl and Shift and click the Q chip. Every country ahead runs on these four verbs.",
-         "tutorial_hint": "Captain: Ctrl+Shift+Q reaps the season.",
+         "body": "Attend, strike, gather — three verbs. The fourth turns time itself: reap the season. This is the end of the season. Everything that's attended pays out on its whole state, so the more you attend, the more you reap — one of the best ways to earn 🦅 eagles, which you will need later. This first time, attend every bubble before you reap. Anything you have struck but not gathered is gathered for you. It costs the 🍼 the loom left you. Wear the Captain [7] and hold Shift+Q. With a mouse, hold Shift and hold the Q chip. Every country ahead runs on these four verbs.",
+         "tutorial_hint": "Captain: hold Shift+Q reaps the season.",
          "math_note": "Fires on 1 recorded reap gate — a structural count over the durable gate ledger (survives save/load; a refused reap does not count). Reap only has material when attended plots are still in play (a gathered plot left the season). Reap costs follow the sequence 1,1,2,3,5,8,…🍼; the entanglement step's claim paid your first.",
          "state_predicates": [
           {

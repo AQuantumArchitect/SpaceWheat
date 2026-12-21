@@ -96,20 +96,21 @@ class HonestDrive:
             self.sent += 1
         return self.rig.run_turn(self.n, action, timeout_s=timeout, **kw)
 
-    def press(self, k, settle=8, shift=False, ctrl=False, kind="menu"):
-        """The one place a key is sent. `kind` classifies it: menu, farm or nav."""
+    def press(self, k, settle=8, shift=False, ctrl=False, kind="menu", **how):
+        """The one place a key is sent. `kind` classifies it: menu, farm or nav. `how` is
+        whatever else the table's chord asks of the press; it is passed through."""
         assert kind in PRESS_CLASSES, "unclassified press %r" % kind
         self.counts[self.act][kind] += 1
-        return self.t("press_key", key=("ctrl+" + k) if ctrl else k, shift=shift, settle_frames=settle)
+        return self.t("press_key", key=("ctrl+" + k) if ctrl else k, shift=shift, settle_frames=settle, **how)
 
-    def _hat_press(self, key, settle=8, shift=False, ctrl=False, kind="farm"):
+    def _hat_press(self, key, settle=8, shift=False, ctrl=False, kind="farm", **how):
         # A press of a top-row hat key is a hat switch. Those made inside a farm verb
         # (the keyboard loop: attend, strike, gather, reap) are counted apart.
         if kind == "nav" and key in self._hat_keys():
             self.hat_switches[self.act] += 1
             if self._in_loop:
                 self.loop_hat_switches[self.act] += 1
-        return self.press(key, settle=settle, shift=shift, ctrl=ctrl, kind=kind)
+        return self.press(key, settle=settle, shift=shift, ctrl=ctrl, kind=kind, **how)
 
     def _hat_keys(self):
         if self._hat_key_set is None:
@@ -156,7 +157,7 @@ class HonestDrive:
         return self._loop_verb("captain", "pop", settle, "shift" if mass else None)
 
     def reap_season(self, settle=12):
-        return self._loop_verb("captain", "reap", settle, "ctrl+shift")
+        return self._loop_verb("captain", "reap", settle)
 
     def wait(self, seconds=1.0):
         # Real time passing — the game runs on while nobody touches it.

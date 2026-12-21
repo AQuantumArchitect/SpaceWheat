@@ -179,5 +179,5 @@ def test_mermaid_names_the_village_band():
 def test_the_table_parse_names_every_hat_and_the_ace_verbs():
     assert set(sr.HAT_FRAME_TO_KEY) == {"spark", "icon", "merchant", "captain", "ace", "operator", "druid"}
     assert all(sr.FARM_KEYS) and all(sr.DISCOVER_KEYS)
-    assert sr.verb_key("captain", "attend", "shift") and sr.verb_key("captain", "reap", "ctrl+shift")
+    assert sr.verb_key("captain", "attend", "shift") and sr.verb_key("captain", "reap", "shift+hold")
     assert sr.verb_key("ace", "measure", "shift") and not sr.verb_key("ace", "attend")

@@ -239,16 +239,16 @@ def test_action_chip_click_threads_shift_state_for_reap_season() -> None:
     # mouse event's own shift_pressed (mirroring the keyboard path's
     # event.is_shift_pressed()) and threading it through every hop.
     apr_src = _read("UI/Widgets/ActionPreviewRow.gd")
-    assert "signal action_pressed(action_key: String, shift: bool)" in apr_src
-    assert "action_pressed.emit(action_key, event is InputEventMouseButton and event.shift_pressed)" in apr_src
+    assert "signal action_pressed(action_key: String, shift: bool, held: bool)" in apr_src
+    assert "action_pressed.emit(action_key, event is InputEventMouseButton and event.shift_pressed, held)" in apr_src
 
     shell_src = _read("UI/PlayerShell.gd")
-    assert "func _route_action_key(action_key: String, shift: bool = false) -> void:" in shell_src
-    assert "instrument_input.invoke_action(action_key, shift, shift and VerbGrammar.is_ctrl_live())" in shell_src
+    assert "func _route_action_key(action_key: String, shift: bool = false, held: bool = false) -> void:" in shell_src
+    assert "instrument_input.invoke_action(action_key, shift, shift and held)" in shell_src
 
     qii_src = _read("UI/Core/QuantumInstrumentInput.gd")
-    assert "func invoke_action(action_key: String, shift: bool = false, ctrl: bool = false) -> void:" in qii_src
-    assert "_dispatch_action_key(action_key, shift, ctrl)" in qii_src
+    assert "func invoke_action(action_key: String, shift: bool = false, held: bool = false) -> void:" in qii_src
+    assert "_dispatch_action_key(action_key, shift, held)" in qii_src
 
 
 def test_tutorial_hints_survive_the_objective_banners_truncation() -> None:

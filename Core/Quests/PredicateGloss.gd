@@ -111,7 +111,7 @@ static func _home_of(action: String) -> String:
 	return verb_home(ToolConfig.hat_for_action(action))
 
 
-## The Q/E/R/F key `action` sits on (plain, Shift or Ctrl+Shift slot), from the hat table.
+## The Q/E/R/F key `action` sits on (plain, Shift or hold-Shift slot), from the hat table.
 static func _key_of(action: String) -> String:
 	return str(ToolConfig.verb_slot(action).get("key", ""))
 
@@ -281,7 +281,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 				"measure":
 					return "Strike ×%d — %s: select a live bubble, tap it again (or %s); strike again when it has spread" % [gcount, _home_of("measure"), _key_of("measure")]
 				"reap":
-					return "Reap the season ×%d — %s: Ctrl+Shift+%s" % [gcount, _home_of("reap"), _key_of("reap")]
+					return "Reap the season ×%d — %s: %s" % [gcount, _home_of("reap"), ToolConfig.verb_phrase("reap")]
 				"pop":
 					return "Gather ×%d — %s: select a struck bubble, hold it or right-click it (or %s)" % [gcount, _home_of("pop"), _key_of("pop")]
 				"attend":

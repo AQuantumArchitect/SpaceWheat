@@ -186,7 +186,7 @@ def test_superposition_spotlight_is_e_not_the_druid_hat():
 
 
 def test_f_on_operator_does_not_secretly_reap():
-    """No hat back doors. Reap is the Captain's Ctrl+Shift+Q. Mash F on Operator must not
+    """No hat back doors. Reap is the Captain's held Shift+Q. Mash F on Operator must not
     swap to Ace and reap for them."""
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     dispatch = qii.split("func _dispatch_action_key")[1].split("func _handle_biome_row_input")[0]
@@ -300,7 +300,7 @@ def test_superposition_is_a_hadamard_not_forest_weather():
 
 
 def test_ace_f_on_a_bound_plot_is_not_silently_reap():
-    """Captain F stays Attend. Reap is Ctrl+Shift+Q, named on the banner."""
+    """Captain F stays Attend. Reap is a held Shift+Q, named on the banner."""
     cap = src(CAPTAIN_CHIPS)
     resolve = cap.split("static func resolve_f")[1].split("\nstatic func ")[0]
     assert "reap_season" not in resolve

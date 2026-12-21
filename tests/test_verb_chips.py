@@ -76,7 +76,7 @@ def probe(tmp_path_factory):
 
 def tool_config_verbs_from_source():
     src = read_source("Core/GameState/ToolConfig.gd")
-    return set(re.findall(r'"(?:action|shift_action|ctrl_shift_action)":\s*"([^"]*)"', src))
+    return set(re.findall(r'"(?:action|shift_action|shift_hold_action)":\s*"([^"]*)"', src))
 
 
 # --- the table --------------------------------------------------------------------

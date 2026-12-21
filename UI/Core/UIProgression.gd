@@ -880,7 +880,7 @@ static func objective_target() -> Dictionary:
 				bell["key"] = _verb_key_of("build_gate")
 			return bell
 		if step == 5:
-			return {"key": _verb_key_of("reap", ToolConfig.CHORD_CTRL_SHIFT), "hat": _hat_key_carrying("reap"), "biome": step_biome}
+			return {"key": _verb_key_of("reap", ToolConfig.CHORD_SHIFT_HOLD), "hat": _hat_key_carrying("reap"), "biome": step_biome}
 		var unlocks := verb_unlocks()
 		for unlocked_action in unlocks:
 			if unlocks[unlocked_action] is Dictionary and int(unlocks[unlocked_action].get("step", -1)) == step:
@@ -1088,7 +1088,7 @@ static func _verb_line(q: Dictionary) -> String:
 	var wearing := str(ToolConfig.get_current_frame())
 	if need_frame != "" and wearing != need_frame:
 		return "▸ [%s] %s" % [hat.to_upper(), need_frame.capitalize()]
-	# Reap is Ctrl+Shift+Q on the hat that carries it — never remapped onto a plain key, never a hat swap.
+	# Reap is a held Shift+Q on the hat that carries it — never remapped onto a plain key, never a hat swap.
 	if step == 5:
 		return "▸ %s %s" % [VerbGrammar.reap_chord(), ask]
 	# Bell pair: Operator R opens Gate. Bell sits on Q once two plots are marked.

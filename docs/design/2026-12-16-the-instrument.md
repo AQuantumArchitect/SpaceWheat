@@ -37,7 +37,7 @@ JSON, reorganised.
 - The Ace is time: Q plays backward, E pauses, R strikes, F plays forward. A second tap in the
   same direction rewinds or fast-forwards.
 - Attend and Gather belong to the Captain. Strike no longer unattends. Gather pays the bank and
-  lets the plot go. Reap is the Captain's mega gather on Ctrl+Shift+Q and makes everything dark.
+  lets the plot go. Reap is the Captain's mega gather, a held Shift+Q (Q gathers one, Shift+Q the marked batch, holding Shift+Q the season), and makes everything dark.
 - The Captain moves through layers. Chart drills into a node and makes it traversable. Entering
   an icon gives a biome, as descending does today. Each layer looks like today's farm view.
 - The story takes the same recursive shape. The Membrane Story is retold in this form in a
@@ -102,7 +102,7 @@ Lines 3, 4, 5 (Grow and Cull) and 8 are readings, not rulings (section 10).
 
 | Hat | Key | Today | After stage 1b (and 2, 3) |
 |---|---|---|---|
-| Captain | 7 | Q Cull Biome, E Compass, R Add Biome or Chart (`ToolConfig.gd:296-308`). No F. | **Tending:** Q Gather, E Up (Compass until stage 2), R Chart, F Attend. Shift+Q and Shift+F mass. Ctrl+Shift+Q Reap. **Shaping** (second mode, from stage 2): Q Cull, E Up, R Grow, F Attend. |
+| Captain | 7 | Q Cull Biome, E Compass, R Add Biome or Chart (`ToolConfig.gd:296-308`). No F. | **Tending:** Q Gather, E Up (Compass until stage 2), R Chart, F Attend. Shift+Q and Shift+F mass. Hold Shift+Q Reap. **Shaping** (second mode, from stage 2): Q Cull, E Up, R Grow, F Attend. |
 | Ace | 8 | Q Gather, E Pause (no verb, `:340-343`), R Strike, F Fast-forward or attend a dark plot. Shift+F Mass Attend, Ctrl+Shift+F Reap (`:336-353`). | Q play backward (stage 3), E Pause, R Strike, F play forward or fast-forward. Shift+R mass strike. |
 | Icon | 5 | Inject mode: Q Trim Icon, E Loops, R Add Icon (Incorporate on a tracked, ripe plot), F Track (`ToolConfig.gd:175-185`). Mirror mode: Release, Compare, Stay Home. | Track and Incorporate stay. Add and Trim become the Captain's Grow and Cull. |
 | Others | 4, 6, 9, 0 | As today. | As today. |
@@ -285,9 +285,9 @@ Guide, tutorial text and key hints updated in the same PR. Unmeasured stays dark
 
 ### Stage 1b: verbs on the right hats
 
-- **Lands:** the verb table in section 5. One chord rule: Ctrl+Shift on a verb key reads that
-  key's `ctrl_shift_action`. Today only F does (`UI/Core/QuantumInstrumentInput.gd:423`); Q, E
-  and R ignore Ctrl (`:377-381`). The Captain is the default hat and the one a repeated hat press
+- **Lands:** the verb table in section 5. One chord rule: Shift on a verb key reads that key's
+  `shift_action`, and Shift held past the hold time reads its `shift_hold_action` (as built; first
+  written as a Ctrl+Shift chord, which ran on F alone). Q, E and R read the same fields. The Captain is the default hat and the one a repeated hat press
   returns to. Per-verb unlocks (a tutorial step or a story flag) compiled from `campaign.json`;
   until stage 7, Chart and Cull keep today's flags and Reap its step. Verbs name their plane.
   Pause belongs to the Ace alone.
@@ -297,8 +297,10 @@ Guide, tutorial text and key hints updated in the same PR. Unmeasured stays dark
   pausing on E for every hat whose E has no verb (`UI/PlayerShell.gd:195-232`); hard-coded `"ace"` checks outside the tables;
   `UI/Widgets/ReapButton.gd`, `VerbGrammar.is_reap_chord` (`UI/Core/VerbGrammar.gd:52`).
 - **Proves:** the verb chip, grammar and reap route tests restated; every unlock from the
-  compiled table; the drive green with its hop count. Ctrl+Shift+Q is tried in the Web-Slim build
-  before merge, since a browser may read it as quit. Then a Windows build.
+  compiled table; the drive green with its hop count. Update 2026-12-20: Ctrl+Shift+Q is Firefox's
+  Exit and a page cannot stop it, and every Ctrl+Shift letter on Q, E, R, F belongs to some browser,
+  so the Ctrl+Shift chord is retired: Reap is a held Shift+Q (one hold rule in the chord table).
+  Then a Windows build.
 
 ### Stage 1c: the multiplier, ×6 to ×4
 

@@ -114,7 +114,7 @@ static func poles_known(poles: Array) -> bool:
 	return poles.size() >= 2 and str(poles[0]) != "" and str(poles[1]) != ""
 
 
-## Every action id ToolConfig can put on a chip: the verb, the Shift verb, the Ctrl+Shift verb.
+## Every action id ToolConfig can put on a chip: the verb, the Shift verb, the hold-Shift verb.
 static func tool_config_verbs() -> Array:
 	var seen := {}
 	var out: Array = []
@@ -134,7 +134,7 @@ static func tool_config_verbs() -> Array:
 			for info in infos:
 				if not (info is Dictionary):
 					continue
-				for field in ["action", "shift_action", "ctrl_shift_action"]:
+				for field in ["action", "shift_action", "shift_hold_action"]:
 					if info.has(field):
 						var v := str(info[field])
 						if not seen.has(v):

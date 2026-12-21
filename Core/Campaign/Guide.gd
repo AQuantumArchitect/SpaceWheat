@@ -144,8 +144,8 @@ static func _chord(parts: Array, beat: Dictionary = {}, why: String = "") -> Dic
 			var label := str(p[0])
 			var key := str(p[1])
 			keys.append(key)
-			if key.to_lower().begins_with("ctrl+shift+"):
-				words.append(("%s CTRL+SHIFT [%s]" % [label, key.substr(11)]).strip_edges())
+			if key.to_lower().begins_with("hold+shift+"):
+				words.append(("%s HOLD SHIFT [%s]" % [label, key.substr(11)]).strip_edges())
 			elif key.to_lower().begins_with("shift+"):
 				words.append(("%s SHIFT [%s]" % [label, key.substr(6)]).strip_edges())
 			else:
@@ -2269,7 +2269,7 @@ static func _marks_here(marks: Array) -> bool:
 	return true
 
 
-## Reap the season in `biome`: wear the hat that carries Reap, then its Ctrl+Shift key.
+## Reap the season in `biome`: wear the hat that carries Reap, then its hold-Shift key.
 static func _reap(biome: String, q: Dictionary) -> Dictionary:
 	var t := _travel(biome, q)
 	if not t.is_empty():
@@ -2303,7 +2303,7 @@ static func _reap(biome: String, q: Dictionary) -> Dictionary:
 	var parts: Array = _close_first()
 	if _live_col() < 0:
 		parts.append_array(_pick_plot(0))
-	parts.append(["Reap the season", "ctrl+shift+" + ToolConfig.verb_key(_carrier("reap"), "reap", ToolConfig.CHORD_CTRL_SHIFT)])
+	parts.append(["Reap the season", "hold+shift+" + ToolConfig.verb_key(_carrier("reap"), "reap", ToolConfig.CHORD_SHIFT_HOLD)])
 	return _chord(parts, q, "reap")
 
 

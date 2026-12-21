@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "🍄" / "🧪"))
 
 from hat_keys import Hats  # noqa: E402
 
-# (hat, mode) -> key -> (plain verb, Shift verb, Ctrl+Shift verb). "" = no verb on that chord.
+# (hat, mode) -> key -> (plain verb, Shift verb, hold-Shift verb). "" = no verb on that chord.
 RULED = {
     ("captain", "tending"): {
         "Q": ("pop", "pop", "reap"),
@@ -60,7 +60,7 @@ def test_the_game_table_is_the_ruled_table(rig_boot):
     assert len(table["captain"]["modes"]) == 2 and len(table["ace"]["modes"]) == 1
     for (hat, mode), keys in RULED.items():
         got = {m["mode"]: m for m in table[hat]["modes"]}[mode]
-        assert {v["key"]: (v["verb"], v["shift_verb"], v["ctrl_shift_verb"]) for v in got["verbs"]} == keys, (hat, mode)
+        assert {v["key"]: (v["verb"], v["shift_verb"], v["shift_hold_verb"]) for v in got["verbs"]} == keys, (hat, mode)
         assert {v["key"]: v["label"] for v in got["verbs"]} == LABELS[(hat, mode)], (hat, mode)
     # The mode keys: 1 tends, 2 shapes. Hat keys do not move.
     assert [m["mode_key"] for m in table["captain"]["modes"]] == ["1", "2"]
@@ -71,7 +71,7 @@ def test_the_game_table_is_the_ruled_table(rig_boot):
     for hat, h in table.items():
         for m in h["modes"]:
             for v in m["verbs"]:
-                for verb in (v["verb"], v["shift_verb"], v["ctrl_shift_verb"]):
+                for verb in (v["verb"], v["shift_verb"], v["shift_hold_verb"]):
                     if verb:
                         assert seen.setdefault(verb, hat) == hat, "%s is on %s and on %s" % (verb, seen[verb], hat)
 
@@ -95,7 +95,7 @@ def test_the_game_table_is_the_ruled_table(rig_boot):
     for hat, h in table.items():
         for m in h["modes"]:
             for v in m["verbs"]:
-                for verb in (v["verb"], v["shift_verb"], v["ctrl_shift_verb"]):
+                for verb in (v["verb"], v["shift_verb"], v["shift_hold_verb"]):
                     if verb:
                         carried.setdefault(verb, set()).add(hat)
     for gate, hat in gates["gate_hat"].items():

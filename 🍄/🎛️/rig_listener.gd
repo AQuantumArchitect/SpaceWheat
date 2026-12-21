@@ -2171,7 +2171,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			# ToolConfig (the one table the game reads). {hat, verb} where verb is
 			# the action id ("measure", "pop", ...). Reports hat_key, verb_key, mode
 			# (name, index, the 1/2/3 key that selects it) and chord ("" | "shift" |
-			# "ctrl+shift"), plus every press that reaches the verb in "presses".
+			# "shift+hold"), plus every press that reaches the verb in "presses".
 			var hk_hat := str(cmd.get("hat", ""))
 			var hk_verb := str(cmd.get("verb", ""))
 			var hk_hat_key := ""
@@ -2190,7 +2190,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 					var hk_acts: Dictionary = hk_def.get("actions", {}).get(str(hk_modes[hk_mi]), {})
 					for hk_key in ["Q", "E", "R", "F"]:
 						var hk_a: Dictionary = hk_acts.get(hk_key, {})
-						for hk_slot in [["action", ""], ["shift_action", "shift"], ["ctrl_shift_action", "ctrl+shift"]]:
+						for hk_slot in [["action", ""], ["shift_action", "shift"], ["shift_hold_action", "shift+hold"]]:
 							if str(hk_a.get(hk_slot[0], "")) == hk_verb and hk_verb != "":
 								hk_presses.append({"mode": str(hk_modes[hk_mi]), "mode_index": hk_mi,
 									"mode_key": str(hk_mi + 1), "key": hk_key, "chord": hk_slot[1]})
@@ -2198,8 +2198,8 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 					result = {"ok": false, "turn": turn_id, "action": action, "error": "unknown_verb",
 						"hat": hk_hat, "verb": hk_verb}
 				else:
-					# Prefer a plain press, then shift, then ctrl+shift.
-					var hk_rank := {"": 0, "shift": 1, "ctrl+shift": 2}
+					# Prefer a plain press, then shift, then shift+hold.
+					var hk_rank := {"": 0, "shift": 1, "shift+hold": 2}
 					hk_presses.sort_custom(func(a, b): return int(hk_rank[a["chord"]]) < int(hk_rank[b["chord"]]))
 					var hk_first: Dictionary = hk_presses[0]
 					result["verb"] = hk_verb
@@ -2260,7 +2260,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 						ht_verbs.append({"key": ht_vk, "verb": str(ht_a.get("action", "")),
 							"label": str(ht_a.get("label", "")),
 							"shift_verb": str(ht_a.get("shift_action", "")),
-							"ctrl_shift_verb": str(ht_a.get("ctrl_shift_action", ""))})
+							"shift_hold_verb": str(ht_a.get("shift_hold_action", ""))})
 					ht_modes_out.append({"mode": str(ht_modes[ht_mi]), "mode_index": ht_mi,
 						"mode_key": str(ht_mi + 1), "verbs": ht_verbs})
 				ht_hats.append({"hat": str(ht_id), "hat_key": ht_key, "modes": ht_modes_out})
@@ -3157,7 +3157,8 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				result["slots"] = slots
 
 		"press_key":
-			# "ctrl+f" names a Ctrl chord (Reap is Captain Ctrl+Shift+Q).
+			# "ctrl+f" names a Ctrl press (Ctrl is not a chord key: it does what the plain
+			# key does). "hold": true keeps the key down past the game's hold time.
 			var pk_cmd: Dictionary = cmd.duplicate()
 			var pk_ctrl := bool(cmd.get("ctrl", false))
 			if str(pk_cmd.get("key", "")).to_lower().begins_with("ctrl+"):
@@ -3171,7 +3172,8 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 					keycode,
 					bool(cmd.get("shift", false)),
 					int(cmd.get("settle_frames", 2)),
-					pk_ctrl
+					pk_ctrl,
+					bool(cmd.get("hold", false))
 				)
 
 		"key_sequence":
@@ -3821,16 +3823,24 @@ func _wait_settle_frames(count: int = 2) -> void:
 		await process_frame
 
 
-func _press_key(keycode: int, shift: bool = false, settle_frames: int = 2, ctrl: bool = false) -> Dictionary:
+func _press_key(keycode: int, shift: bool = false, settle_frames: int = 2, ctrl: bool = false, hold: bool = false) -> Dictionary:
 	if not _push_key_event(keycode, true, shift, ctrl):
 		return {"ok": false, "error": "unknown_keycode", "keycode": keycode}
 	await process_frame
+	if hold:
+		# Keep the key down past the game's own hold time (the pointer's hold-to-gather
+		# time), counted on the game's clock, one frame at a time so the game sees it.
+		var hold_from := Time.get_ticks_msec()
+		var hold_for_msec := int((PlotTile.LONG_PRESS_TIME + 0.15) * 1000.0)
+		while Time.get_ticks_msec() - hold_from < hold_for_msec:
+			await process_frame
 	_push_key_event(keycode, false, shift, ctrl)
 	await _wait_settle_frames(settle_frames)
 	return {
 		"ok": true,
 		"keycode": keycode,
 		"shift": shift,
+		"hold": hold,
 		"settle_frames": max(1, settle_frames),
 	}
 

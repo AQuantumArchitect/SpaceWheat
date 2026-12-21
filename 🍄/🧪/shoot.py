@@ -85,8 +85,8 @@ try:
                 ks = BF.parse_keys(line)
                 if not ks:
                     time.sleep(2); pressed += 1; continue
-                for k, sh in ks:
-                    t("press_key", key=k, shift=sh, settle_frames=12); pressed += 1
+                for p in ks:
+                    t("press_key", settle_frames=12, **BF.press_kw(p)); pressed += 1
             print("follow", flag, "fired" if flag in (t("story_flags").get("flags_fired") or {}) else "not fired", pressed); continue
         if step.startswith("go:"):  # go:<Biome> — press that biome's slot key
             slots = t("biome_slots").get("slots", [])
@@ -110,8 +110,8 @@ try:
                 ks = BF.parse_keys(line)
                 if not ks:
                     time.sleep(2); pressed += 1; continue
-                for k, sh in ks:
-                    t("press_key", key=k, shift=sh, settle_frames=12); pressed += 1
+                for p in ks:
+                    t("press_key", settle_frames=12, **BF.press_kw(p)); pressed += 1
             print("until", want, "->", (fo.banner() or [""])[0][:100]); continue
         if step.startswith("zoom:"):
             print("zoom", t("presentation", zoom=float(step[5:])).get("presentation")); continue

@@ -131,7 +131,7 @@ def test_no_player_text_says_shift_f_reaps():
         for line in src(rel).splitlines():
             if line.strip().startswith("#"):
                 continue
-            # Reap is Ctrl+Shift+Q on the Captain: no clause ties it to an F chord.
+            # Reap is a held Shift+Q on the Captain: no clause ties it to an F chord.
             if re.search(r"Shift\+F[^;.,]*reap|reap[^;.,]*Shift\+F", line, re.I):
                 raise AssertionError("%s: %s" % (rel, line.strip()[:90]))
 

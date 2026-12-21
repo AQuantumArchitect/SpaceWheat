@@ -621,7 +621,7 @@ func _pin_cursor_surface() -> void:
 
 ## Route a tapped/clicked action key (Q/E/R/F) to the same handler as the keyboard path.
 ## Connected to ActionPreviewRow.action_pressed for touch/mouse parity.
-func _route_action_key(action_key: String, shift: bool = false) -> void:
+func _route_action_key(action_key: String, shift: bool = false, held: bool = false) -> void:
 	if action_key == "F" and not shift and _flatten_surface():
 		return
 	# Overlay first — mirrors the keyboard fallthrough order.
@@ -636,9 +636,9 @@ func _route_action_key(action_key: String, shift: bool = false) -> void:
 	# No overlay — route to instrument actions (gameplay Q/E/R/F).
 	if instrument_input and instrument_input.has_method("invoke_action"):
 		shift = shift or instrument_input.multi_select_mode
-		# The pointer's chord: Ctrl held at the click (the chips show the Ctrl+Shift
-		# verbs while both are held, VerbGrammar.live_chord) rides with the click.
-		instrument_input.invoke_action(action_key, shift, shift and VerbGrammar.is_ctrl_live())
+		# The pointer's hold: a chip held past the hold time under Shift fires the
+		# key's hold verb, as holding the key does.
+		instrument_input.invoke_action(action_key, shift, shift and held)
 
 
 ## Cursor-layer paint hook. The amber active-ring border died with the WASD

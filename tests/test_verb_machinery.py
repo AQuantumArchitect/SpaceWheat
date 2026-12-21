@@ -7,6 +7,7 @@ taps through QuantumInstrumentInput.
 """
 import json
 import os
+import pathlib
 import re
 import shutil
 import subprocess
@@ -55,16 +56,16 @@ def test_every_key_of_every_hat_reads_its_chord_from_its_own_entry(tables):
         assert row["chip"] == row["want"], row  # the chip is produced by the same rule
 
 
-def test_ctrl_shift_dispatch_runs_only_where_the_entry_names_a_verb(live):
+def test_hold_dispatch_runs_only_where_the_entry_names_a_verb(live):
     c = live["chords"][0]
     assert c["captain"] == "captain" and c["ace"] == "ace"
     rows = c["rows"]
-    # Reap is Ctrl+Shift+Q on the Captain; no other key of either hat has a Ctrl+Shift verb.
-    assert rows["captain ctrl+shift+Q"] == ["reap"]
-    for key in ("E", "R", "F"):
-        assert rows["captain ctrl+shift+" + key] == [], f"Captain Ctrl+Shift+{key} has no verb and must do nothing"
+    # Reap is a held Shift+Q on the Captain; no other key of either hat has a hold verb.
+    assert rows["captain hold+shift+Q"] == ["reap"]
+    # No hold verb on the entry: a hold is its Shift verb, and E and R have none.
+    assert rows["captain hold+shift+E"] == [] and rows["captain hold+shift+R"] == []
     for key in ("Q", "E", "R", "F"):
-        assert rows["ace ctrl+shift+" + key] == [], f"Ace Ctrl+Shift+{key} has no verb and must do nothing"
+        assert rows["ace hold+shift+" + key] == [], f"Ace hold Shift+{key} has no hold verb and is its Shift tap"
     # Shift runs the entry's shift verb: Mass Attend (swept, nothing marked), Mass Gather and Mass Strike
     # (over marked plots). Entries with no shift verb do nothing.
     assert rows["captain shift+F"] == ["attend"] and rows["captain shift+Q"] == ["pop"]
@@ -73,16 +74,62 @@ def test_ctrl_shift_dispatch_runs_only_where_the_entry_names_a_verb(live):
     assert rows["ace shift+Q"] == [] and rows["ace shift+E"] == [] and rows["ace shift+F"] == []
 
 
+def test_a_shift_tap_gathers_the_marked_batch_on_release_and_never_reaps(live):
+    h = live["hold"][0]
+    assert h["tap_after_down"] == [], "a key with a hold verb fires nothing on press"
+    assert h["tap_after_echo"] == [], "key echoes fire nothing"
+    assert h["tap_after_up"] == ["pop"], "released inside the hold time: the Shift verb, once, never Reap"
+
+
+def test_a_shift_hold_reaps_once_and_never_gathers_the_batch(live):
+    h = live["hold"][0]
+    assert h["hold_before_threshold"] == [], "nothing fires before the hold time"
+    assert h["hold_armed_key"] != "", "the chips are told which key is arming"
+    assert h["hold_after_threshold"] == ["reap"], "the hold verb fires once, while the key is still down"
+    assert h["hold_armed_key_after_fire"] == "", "after it fires the chips are back to normal"
+    assert h["hold_after_echo"] == ["reap"], "key echoes fire nothing"
+    assert h["hold_after_up"] == ["reap"], "the release after a fired hold does nothing"
+    assert h["threshold"] == 0.5, "the hold time is the pointer's hold-to-gather time"
+
+
+def test_plain_keys_and_shift_f_still_fire_on_press(live):
+    h = live["hold"][0]
+    assert h["plain_q_on_press"] == ["pop"]
+    assert h["shift_f_on_press"] == ["attend"]
+
+
+def test_ctrl_is_not_a_chord_key(live):
+    h = live["hold"][0]
+    assert h["ctrl_tap"] == h["tap_after_up"] == ["pop"], "Ctrl+Shift+Q taps exactly as Shift+Q does"
+    assert h["ctrl_hold"] == ["reap"], "and holds exactly as Shift+Q does"
+
+
+def test_no_ctrl_shift_chord_is_left_anywhere_in_the_code():
+    hits = []
+    for top in ("Core", "UI", "tools", "docs/GAME_CODEX.md", "docs/HOW_TO_PLAY.md", "\U0001F344"):
+        base = ROOT / top
+        files = [base] if base.is_file() else [p for p in base.rglob("*") if p.is_file()]
+        for p in files:
+            if p.suffix not in (".gd", ".py", ".json", ".md", ".txt") or p == pathlib.Path(__file__):
+                continue
+            if "history" in p.parts or "notes" in p.parts:
+                continue
+            text = p.read_text(encoding="utf-8", errors="ignore").lower()
+            if "ctrl_shift" in text or "ctrl+shift" in text:
+                hits.append(str(p.relative_to(ROOT)))
+    assert hits == [], hits
+
+
 def test_no_test_for_one_specific_chord_is_left():
     grammar = read_source("UI/Core/VerbGrammar.gd")
     assert "is_reap_chord" not in grammar and "REAP_KEYCODE" not in grammar
     qii = read_source("UI/Core/QuantumInstrumentInput.gd")
     assert "_mass_attend" not in qii
     dispatch = qii.split("func _dispatch_action_key(", 1)[1].split("\nfunc ", 1)[0]
-    assert "ToolConfig.chord_of(shift, ctrl)" in dispatch
+    assert "ToolConfig.chord_of(shift)" in dispatch
     assert '"ace"' not in qii and "FRAME_ACE" not in qii
     code = "\n".join(line.split("#", 1)[0] for line in dispatch.splitlines())
-    assert "ctrl_shift_action" not in code, "the chord's verb is read through ToolConfig.chord_verb"
+    assert "shift_hold_action" not in code, "the chord's verb is read through ToolConfig.chord_verb"
 
 
 # ---------------------------------------------------------------- 3. pause belongs to verbs
@@ -143,7 +190,7 @@ def test_hats_are_found_by_what_they_carry(tables):
     assert look["default"] == look["current"] == "captain"
     assert look["carrier_attend"] == look["carrier_reap"] == "captain"
     assert look["carrier_ff"] == look["carrier_pause"] == "ace"
-    assert look["slot_reap"] == {"hat": "captain", "mode": "tending", "key": "Q", "chord": "ctrl+shift"}
+    assert look["slot_reap"] == {"hat": "captain", "mode": "tending", "key": "Q", "chord": "shift+hold"}
     assert look["slot_nothing"] == {}
 
 

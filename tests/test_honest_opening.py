@@ -330,7 +330,7 @@ class _CountingRig:
             return {"hats": self.HATS}
         if action == "hat_keys":
             key = self.VERBS[(kw["hat"], kw["verb"])]
-            chord = "ctrl+shift" if kw["verb"] == "reap" else ""
+            chord = "shift+hold" if kw["verb"] == "reap" else ""
             return {"ok": True, "verb_key": key, "mode_index": 0, "mode_key": "1", "chord": chord,
                     "presses": [{"mode_index": 0, "mode_key": "1", "key": key, "chord": chord}]}
         raise AssertionError(action)

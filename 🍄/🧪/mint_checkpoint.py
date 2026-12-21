@@ -44,8 +44,8 @@ def main() -> int:
             _t[0] += 1
             return c.run_turn(_t[0], action, timeout_s=90, **kw)
 
-        def press(k, settle=8, shift=False, ctrl=False, kind="menu"):
-            return t("press_key", key=("ctrl+" + k) if ctrl else k, shift=shift, settle_frames=settle)
+        def press(k, settle=8, shift=False, ctrl=False, kind="menu", **how):
+            return t("press_key", key=("ctrl+" + k) if ctrl else k, shift=shift, settle_frames=settle, **how)
 
         # Hats and verbs by name (keys from ToolConfig via the rig); menu keys by action.
         hats = Hats(t, press=press)
@@ -154,7 +154,7 @@ def main() -> int:
             press("'", settle=60)  # let the bell completion offer the capstone
             # 5 reap_season — the capstone: come home, put the field in play
             #   (reap only has material when attended plots are still in the
-            #   season), then the Captain's Ctrl+Shift+Q.
+            #   season), then the Captain's Reap (a held Shift+Q).
             #   (fires first_harvest, then arc_handover = loom_opens ∧ first_harvest)
             press("t", settle=8)
             for pk in "gh":

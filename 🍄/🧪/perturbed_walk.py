@@ -51,7 +51,7 @@ def deviations(rng: random.Random, hats: Hats) -> list[tuple[str, list[tuple[str
     (`hats`); menu keys come from MENU."""
     p = lambda: rng.choice(PLOTS)
     hk = lambda hat: hats.hat_key(hat)
-    vk = lambda hat, verb, chord=None: hats.press_for(hat, verb, chord)
+    vk = lambda hat, verb, chord=None: bf.Press(*hats.press_how(hat, verb, chord))
     all_hats = [x["hat"] for x in hats.table()]
     h = lambda: hk(rng.choice(all_hats))
     row = hats.verb_row_keys()
@@ -77,7 +77,7 @@ def deviations(rng: random.Random, hats: Hats) -> list[tuple[str, list[tuple[str
         ("board_accept_first", [(MENU["market"], False), (MENU["deals_tab"], False), (MENU["row"], False), (MENU["accept"], False)]),
         ("board_abandon_first", [(MENU["market"], False), (MENU["history"], False), (MENU["row"], False), (MENU["abandon"], False), (MENU["confirm"], False)]),
         ("arc_accept_first", [(MENU["arc"], False), (MENU["deals_tab"], False), (MENU["row"], False), (MENU["accept"], False)]),
-        ("reap_season", [(hk("captain"), False), vk("captain", "reap", "ctrl+shift")]),
+        ("reap_season", [(hk("captain"), False), vk("captain", "reap")]),
         ("travel_a_biome", [(rng.choice(list(MENU["boards"])), False)]),
         ("random_keys", [(rng.choice(row + PLOTS + [hk(x) for x in all_hats if x != "druid"]), False) for _ in range(3)]),
         ("escape", [(MENU["close"], False)]),
@@ -126,8 +126,8 @@ def reads_wrong_check(f: Follower, line: str, ks: list, rep: dict) -> int:
     verb, vkey = m.group(1), m.group(2)
     if ks[-1][0] != vkey.lower():
         return 0
-    for key, shift in ks[:-1]:
-        f.t("press_key", key=key, shift=shift, settle_frames=12)
+    for p in ks[:-1]:
+        f.t("press_key", settle_frames=12, **bf.press_kw(p))
         rep["presses"] += 1
     time.sleep(0.5)
     under = "ControlsOverlay" if here.startswith("X/") else "QuestBoard"
@@ -227,11 +227,11 @@ def walk(rig, seed: int, minutes: float, rate: float, until: str, start: str, sa
         if rng.random() < rate:
             name, keys = rng.choice(deviations(rng, hats))
             rep["deviations"].append({"press": rep["presses"], "t": round(time.time() - t0),
-                                      "name": name, "keys": " ".join(("shift+" if s else "") + k for k, s in keys),
+                                      "name": name, "keys": " ".join(("hold+" if getattr(p, "hold", False) else "") + ("shift+" if p[1] else "") + p[0] for p in keys),
                                       "banner": line[:90]})
             rep["n_dev"] += 1
-            for key, shift in keys:
-                f.t("press_key", key=key, shift=shift, settle_frames=10)
+            for p in keys:
+                f.t("press_key", settle_frames=10, **bf.press_kw(p))
                 rep["presses"] += 1
             time.sleep(0.1)
             banner = f.banner()
@@ -244,8 +244,8 @@ def walk(rig, seed: int, minutes: float, rate: float, until: str, start: str, sa
         done = reads_wrong_check(f, line, ks, rep)
         gs = f.t("guide_step")
         pre = {"line": line[:90], "surface": gs.get("surface"), "hat": gs.get("hat")}
-        for key, shift in ks[done:]:
-            f.t("press_key", key=key, shift=shift, settle_frames=12)
+        for p in ks[done:]:
+            f.t("press_key", settle_frames=12, **bf.press_kw(p))
             rep["presses"] += 1
         gs2 = f.t("guide_step")
         pre["after_surface"] = gs2.get("surface")

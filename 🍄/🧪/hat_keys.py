@@ -34,7 +34,7 @@ class Hats:
     # ---- reads from ToolConfig through the rig -------------------------
     def keys(self, hat: str, verb: str, chord: Optional[str] = None) -> dict:
         """{hat_key, verb_key, mode, mode_index, mode_key, chord, presses} for hat+verb.
-        With `chord` ("", "shift", "ctrl+shift") the answer is the press that uses
+        With `chord` ("", "shift", "shift+hold") the answer is the press that uses
         that chord (Mass Strike is measure with chord "shift")."""
         k = (hat, verb)
         if k not in self._keys:
@@ -71,11 +71,16 @@ class Hats:
         return int(self.run("parity_state").get("mode", 0))
 
     # ---- presses -------------------------------------------------------
-    def press(self, key, settle=8, shift=False, ctrl=False, kind="farm"):
+    def press(self, key, settle=8, shift=False, ctrl=False, kind="farm", hold=False):
+        """One key. `hold` keeps it down past the game's hold time (the rig waits on
+        the game's own clock); it is only set when the table's chord for the verb says so."""
         if self._press is not None:
+            if hold:
+                return self._press(key, settle=settle, shift=shift, ctrl=ctrl, kind=kind, hold=True)
             return self._press(key, settle=settle, shift=shift, ctrl=ctrl, kind=kind)
+        extra = {"hold": True} if hold else {}
         return self.run("press_key", key=("ctrl+" + key) if ctrl else key,
-                        shift=shift, settle_frames=settle)
+                        shift=shift, settle_frames=settle, **extra)
 
     def wear(self, hat: str, settle=6, force=False):
         """Press the hat's key unless the hat is already worn (a hat key pressed
@@ -120,11 +125,16 @@ class Hats:
         return sorted({m["mode_key"] for h in self.table() for m in h["modes"]})
 
     def press_for(self, hat: str, verb: str, chord: Optional[str] = None) -> tuple:
-        """(key, shift) as press_key takes them; a Ctrl chord reads "ctrl+<key>"."""
+        """(key, shift) as press_key takes them."""
         info = self.keys(hat, verb, chord)
         c = str(info["presses"][0]["chord"])
-        key = str(info["presses"][0]["key"]).lower()
-        return (("ctrl+" + key) if c == "ctrl+shift" else key, c in ("shift", "ctrl+shift"))
+        return (str(info["presses"][0]["key"]).lower(), c.startswith("shift"))
+
+    def press_how(self, hat: str, verb: str, chord: Optional[str] = None) -> tuple:
+        """(key, shift, hold) as the table's chord for the verb asks them."""
+        info = self.keys(hat, verb, chord)
+        c = str(info["presses"][0]["chord"])
+        return (str(info["presses"][0]["key"]).lower(), c.startswith("shift"), c.endswith("+hold"))
 
     def select_mode(self, hat: str, mode: str, settle=3):
         """Press the key that selects the named mode of `hat` (the table's order)."""
@@ -137,7 +147,7 @@ class Hats:
 
     def verb(self, hat: str, verb: str, settle=8, wear=True, chord: Optional[str] = None):
         """Wear the hat (unless wear=False: the caller already has), press the verb's
-        key with its chord (Shift / Ctrl+Shift) as the table declares. A hat with
+        key with its chord (plain, Shift, or Shift held) as the table declares. A hat with
         several modes presses the verb in the live mode when that mode offers it,
         else selects the first mode that does."""
         info = self.keys(hat, verb, chord)
@@ -152,7 +162,7 @@ class Hats:
                 self.press(pick["mode_key"], settle=4, kind="nav")
         c = str(pick["chord"])
         return self.press(str(pick["key"]).lower(), settle=settle,
-                          shift=c in ("shift", "ctrl+shift"), ctrl=c == "ctrl+shift", kind="farm")
+                          shift=c.startswith("shift"), kind="farm", hold=c.endswith("+hold"))
 
 
 class MenuKeys:
@@ -207,9 +217,10 @@ def hats_from(go, press) -> "Hats":
     """Hats bound to a script's own `go(action, **kw)` and `press(key, settle)`
     helpers (the turn_driver idiom). A shifted or Ctrl chord goes through
     `go("press_key", ...)` because those helpers take no modifiers."""
-    def _press(key, settle=8, shift=False, ctrl=False, kind="farm"):
-        if shift or ctrl:
+    def _press(key, settle=8, shift=False, ctrl=False, kind="farm", hold=False):
+        if shift or ctrl or hold:
+            extra = {"hold": True} if hold else {}
             return go("press_key", key=("ctrl+" + key) if ctrl else key,
-                      shift=shift, settle_frames=settle)
+                      shift=shift, settle_frames=settle, **extra)
         return press(key, settle)
     return Hats(go, press=_press)

@@ -133,9 +133,9 @@ TOOL_CONFIG = ROOT / "Core" / "GameState" / "ToolConfig.gd"
 
 
 def tool_config_actions() -> set:
-    """Every verb id the hat table runs (plain, Shift and Ctrl+Shift slots)."""
+    """Every verb id the hat table runs (plain, Shift and hold-Shift slots)."""
     txt = TOOL_CONFIG.read_text(encoding="utf-8")
-    return set(re.findall(r'"(?:action|shift_action|ctrl_shift_action)": "([a-z_]+)"', txt))
+    return set(re.findall(r'"(?:action|shift_action|shift_hold_action)": "([a-z_]+)"', txt))
 
 
 def check_verb_unlocks(spec: dict, R: "Report", index: dict) -> None:

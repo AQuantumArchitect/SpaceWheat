@@ -1362,7 +1362,7 @@ func _guide_core_loop() -> void:
 	var k_attend: String = ToolConfig.verb_key(tend, "attend")
 	var k_gather: String = ToolConfig.verb_key(ToolConfig.hat_for_action("pop"), "pop")
 	var k_strike: String = ToolConfig.verb_key(strike, "measure")
-	var k_reap: String = ToolConfig.verb_key(ToolConfig.hat_for_action("reap"), "reap", ToolConfig.CHORD_CTRL_SHIFT)
+	var k_reap: String = ToolConfig.verb_phrase("reap")
 	var k_ff: String = ToolConfig.verb_key(ToolConfig.hat_for_action("fast_forward"), "fast_forward")
 	var k_pause: String = ToolConfig.verb_key(ToolConfig.hat_for_action("pause"), "pause")
 
@@ -1374,14 +1374,14 @@ func _guide_core_loop() -> void:
 	_body_box.add_child(_make_action_row(k_pause, "Pause (%s)" % strike_name, "Stop time and look — press again to play on. On the %s, %s fast-forwards." % [strike_name, k_ff]))
 	_body_box.add_child(_make_body(
 		"Attend, strike, gather — that's the farming heartbeat. On the pointer it needs no hat: tap a plot to select it, tap it again to Attend, again to Strike; hold it or right-click to Gather. "
-		+ "Ctrl+Shift+%s on the %s reaps the whole season: every plot settles and pays at once, the quantum state is spent, and the round ends. It costs 🍼, which only the loom (a Bell weave) leaves you. On a pointer, latch Multi and Ctrl-click the %s chip." % [k_reap, tend_name, tend_name]))
+		+ "%s on the %s reaps the whole season: every plot settles and pays at once, the quantum state is spent, and the round ends. It costs 🍼, which only the loom (a Bell weave) leaves you. On a pointer, latch Multi (or hold Shift) and hold the %s chip." % [k_reap, tend_name, tend_name]))
 
 func _guide_four_tools() -> void:
 	_body_box.add_child(_make_section_header("the seven archetype frames (4-0)"))
 	_body_box.add_child(_make_action_row("4", "Spark",     "One-shot Lindblad jolt — fires only on open (wet) ground; on closed ground the chips grey (openness is a place). The dissipative kick that re-purifies. E reads the gauge. Mode 2 (🌉): Majorana bridges — R spans, F braids, Q fuses, E reads the card — never sealed, any regime."))
 	_body_box.add_child(_make_action_row("5", "Icon",      "Inject a dual-emoji qubit from the neighborhood's installed signature."))
 	_body_box.add_child(_make_action_row("6", "Merchant", "Channels with the country you stand in (wet ground only), issued by its native faction; held ones show on the C board. 1/2/3 picks the channel: thermal ~ (keeps the field warm) · dephase . (sells phase for heat; no buying it back) · damp | (pins and pays). Q=Export, E=order book, R=Import, F=Settle. Price = −kT·log p."))
-	_body_box.add_child(_make_action_row("7", "Captain",   "The default hat. Mode 1 tends: Q=gather the bank (🧺), E=compass, R=chart a biome, F=attend a plot (🍞); Shift+Q=gather all marked, Shift+F=attend every unattended plot, Ctrl+Shift+Q=reap the season. Mode 2 shapes: Q=cull a biome."))
+	_body_box.add_child(_make_action_row("7", "Captain",   "The default hat. Mode 1 tends: Q=gather the bank (🧺), E=compass, R=chart a biome, F=attend a plot (🍞); Shift+Q=gather all marked, Shift+F=attend every unattended plot, hold Shift+Q=reap the season. Mode 2 shapes: Q=cull a biome."))
 	_body_box.add_child(_make_action_row("8", "Ace", "Time and strike: E=pause (again to play on), R=strike (collapse, banks), F=fast-forward; Shift+R=strike all marked."))
 	_body_box.add_child(_make_action_row("9", "Operator",  "Gate building: Q=break, E=inspect, R=gate."))
 	_body_box.add_child(_make_action_row("0", "Druid",     "Unitary rotations + Hadamard. 1/2/3 = X / Y / Z."))

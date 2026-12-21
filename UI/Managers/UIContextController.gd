@@ -28,7 +28,7 @@ const HEARTBEAT_S := 0.5
 var _heartbeat_accum: float = 0.0
 var _multi_live: bool = false
 ## The chord the chips show (ToolConfig.CHORD_*): "" plain, "shift" while multi-select
-## is live, "ctrl+shift" while both modifiers are held. One rule for every key.
+## is live; one rule for every key. A key held down for its hold verb shows that verb.
 var _chord_live: String = ToolConfig.CHORD_PLAIN
 var _window_focused: bool = true
 var _awaiting_shift_event: bool = false
@@ -51,7 +51,7 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	var allow_shift := _window_focused and not _awaiting_shift_event
 	var multi_live := is_instance_valid(quantum_input) and VerbGrammar.is_multi_live(quantum_input, allow_shift)
-	var chord_live := VerbGrammar.live_chord(multi_live, allow_shift) if multi_live or allow_shift else ToolConfig.CHORD_PLAIN
+	var chord_live := VerbGrammar.live_chord(multi_live) if multi_live or allow_shift else ToolConfig.CHORD_PLAIN
 	var multi_changed := multi_live != _multi_live or chord_live != _chord_live
 	_multi_live = multi_live
 	_chord_live = chord_live
@@ -401,8 +401,11 @@ func _build_frame_actions(frame_name: String) -> Dictionary:
 			continue
 		var action_info = ToolConfig.get_action(frame_name, action_key)
 		# One chord rule for all four keys: the chip shows the entry's verb for the
-		# chord held (plain, Shift, Ctrl+Shift); a key with no verb for it shows none.
+		# chord held (plain, Shift, hold-Shift); a key with no verb for it shows none.
 		var chord := _chord_live
+		# A key held for its hold verb shows that verb while it is down (Reap arming).
+		if quantum_input != null and quantum_input.has_method("hold_armed_key") and quantum_input.hold_armed_key() == action_key:
+			chord = ToolConfig.hold_chord_of(chord) if ToolConfig.hold_chord_of(chord) != "" else chord
 		var chip_action := str(ToolConfig.chord_verb(frame_name, action_key, chord).get("action", ""))
 		if chip_ctx != null and chord == ToolConfig.CHORD_PLAIN:
 			action_info = ChipResolverRegistry.resolve(action_info, chip_ctx)

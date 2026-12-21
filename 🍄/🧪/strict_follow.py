@@ -2,7 +2,7 @@
 """Strict follower — the memoryless player, with no model behind it.
 
 Presses ONLY the first [bracketed] key the ▸ banner names (with its SHIFT /
-CTRL+SHIFT modifier), one press per look; waits 10 s when the banner names no
+HOLD SHIFT modifier), one press per look; waits 10 s when the banner names no
 key. Stops when the banner line repeats 10 looks in a row (24 for wait /
 ripening lines) and prints the last 40 distinct banner lines. That repeat is
 the signature of a guide loop a memoryless player cannot escape: tonight it
@@ -52,12 +52,12 @@ for i in range(steps):
     waity = ("wait" in ban) or ("ripening" in ban)
     if same >= (patience if waity else 10):
         print("STUCK after", presses, "presses,", waits, "waits:", ban); break
-    m = re.search(r"(CTRL\+SHIFT |SHIFT )?\[([^\]\s]{1,8})\]", ban)
+    m = re.search(r"(HOLD SHIFT |SHIFT )?\[([^\]\s]{1,8})\]", ban)
     if not m:
         run("wait", seat, "10"); waits += 1; continue
     mod, k = (m.group(1) or "").strip(), m.group(2)
     k = {"ESC": "escape", ";": "semicolon", "'": "apostrophe", "=": "equal"}.get(k, k.lower())
-    run(*(["press", seat, k] + (["--shift"] if "SHIFT" in mod else []) + (["--ctrl"] if "CTRL" in mod else [])))
+    run(*(["press", seat, k] + (["--shift"] if "SHIFT" in mod else []) + (["--hold"] if "HOLD" in mod else [])))
     presses += 1
 else:
     print("budget out after", presses, "presses,", waits, "waits; last:", last)

@@ -38,7 +38,9 @@ var layout_manager
 var scale_factor: float = 1.0
 
 # Signals
-signal action_pressed(action_key: String, shift: bool)
+## `held`: the chip was kept down for the pointer's hold time (PlotTile.LONG_PRESS_TIME).
+signal action_pressed(action_key: String, shift: bool, held: bool)
+var _chip_press_msec: int = 0
 
 
 ## Chip lanes (tidy pass 2026-08-25). A QERF chip is three things side by
@@ -457,7 +459,7 @@ func _on_action_button_input(event: InputEvent, action_key: String) -> void:
 		# on the farm behind the menu.
 		if ClickWire.is_release(event) \
 				and str(current_projection.get("context", "")) != "overlay":
-			action_pressed.emit(action_key, event is InputEventMouseButton and event.shift_pressed)
+			action_pressed.emit(action_key, event is InputEventMouseButton and event.shift_pressed, false)
 		if ClickWire.is_press(event) or ClickWire.is_release(event):
 			get_viewport().set_input_as_handled()
 		return
@@ -466,10 +468,15 @@ func _on_action_button_input(event: InputEvent, action_key: String) -> void:
 	if is_press or ClickWire.is_release(event):
 		if is_press:
 			btn_data.texture.modulate = pressed_color
+			_chip_press_msec = Time.get_ticks_msec()
 		else:
 			_update_single_button_color(action_key)
-			# Forward the mouse modifier through the same dispatch as keyboard input.
-			action_pressed.emit(action_key, event is InputEventMouseButton and event.shift_pressed)
+			# Forward the mouse modifier through the same dispatch as keyboard input;
+			# a chip kept down for the pointer's hold time is a hold.
+			var held: bool = _chip_press_msec > 0 \
+				and float(Time.get_ticks_msec() - _chip_press_msec) / 1000.0 >= PlotTile.LONG_PRESS_TIME
+			_chip_press_msec = 0
+			action_pressed.emit(action_key, event is InputEventMouseButton and event.shift_pressed, held)
 		get_viewport().set_input_as_handled()
 
 

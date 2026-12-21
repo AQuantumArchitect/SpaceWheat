@@ -130,6 +130,7 @@ signal cursor_layer_changed(layer: int)
 func _ready() -> void:
 	add_to_group("quantum_instrument_input")
 	set_process_unhandled_key_input(true)
+	set_process(false)  # on only while a key is held for its hold verb
 	InputBindingRegistry.ensure_inputmap_actions()
 
 	_verbose.info("input", "~", "QuantumInstrumentInput initialized (Homerow + Biome Selection)")
@@ -243,7 +244,13 @@ func _cancel_pending_confirm() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	# Handle keyboard input for the quantum instrument.
-	if not event is InputEventKey or not event.pressed:
+	if event is InputEventKey and not event.pressed:
+		# A key coming up ends the hold it armed (tap on release, or nothing if the
+		# hold already fired); every other release is none of ours.
+		if _release_key_hold(event):
+			get_viewport().set_input_as_handled()
+		return
+	if not event is InputEventKey:
 		return
 	if event.echo or event.keycode == KEY_SHIFT:
 		return
@@ -355,8 +362,79 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	# Action keys — one dispatch authority shared with pointer chips (invoke_action).
 	match key:
 		"Q", "E", "R", "F":
-			_dispatch_action_key(key, event.is_shift_pressed(), event.is_ctrl_pressed() or event.is_meta_pressed())
+			# Ctrl and Meta are not chord keys: browsers own the Ctrl-modified letters.
+			if not _arm_key_hold(key, event.is_shift_pressed()):
+				_dispatch_action_key(key, event.is_shift_pressed())
 			get_viewport().set_input_as_handled()
+
+
+## The key held down for a hold verb: {key, frame, shift, msec, fired}, or {} when
+## no key is held. An entry that carries a hold verb on the chord being pressed
+## (ToolConfig.has_hold) does not fire on press: its tap fires on release, and its
+## hold verb fires once when PlotTile.LONG_PRESS_TIME has passed (then the release
+## does nothing). Entries without one fire on press, as before. Key echoes never
+## reach here (the handler drops them).
+var _key_hold: Dictionary = {}
+
+
+func _notification(what: int) -> void:
+	# A key released outside the window never sends its release here: it is not held.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_key_hold = {}
+
+
+## The key whose hold verb is arming right now ("" when none, or once it has fired).
+## The chips read it to show what is coming.
+func hold_armed_key() -> String:
+	if _key_hold.is_empty() or bool(_key_hold.get("fired", false)):
+		return ""
+	return str(_key_hold["key"])
+
+
+## Arm a hold on `key` if its entry has a hold verb for the chord pressed. True
+## when armed (the press is consumed and nothing fires yet).
+func _arm_key_hold(key: String, shift: bool) -> bool:
+	if _instrument != null and _instrument.is_in_submenu():
+		return false
+	var frame: String = ToolConfig.get_current_frame()
+	var shifted := shift or multi_select_mode
+	if not ToolConfig.has_hold(frame, key, ToolConfig.chord_of(shifted)):
+		return false
+	_key_hold = {"key": key, "frame": frame, "shift": shifted, "msec": Time.get_ticks_msec(), "fired": false}
+	set_process(true)
+	return true
+
+
+func _key_hold_elapsed() -> float:
+	return float(Time.get_ticks_msec() - int(_key_hold.get("msec", 0))) / 1000.0
+
+
+func _process(_delta: float) -> void:
+	if _key_hold.is_empty():
+		set_process(false)
+		return
+	if not bool(_key_hold["fired"]) and _key_hold_elapsed() >= PlotTile.LONG_PRESS_TIME:
+		_fire_key_hold()
+
+
+func _fire_key_hold() -> void:
+	_key_hold["fired"] = true
+	_dispatch_action_key(str(_key_hold["key"]), bool(_key_hold["shift"]), true)
+
+
+## The release of a held key. True when it was the armed key (consumed).
+func _release_key_hold(event: InputEvent) -> bool:
+	if _key_hold.is_empty() or InputBindingRegistry.get_label_for_keycode(event.keycode) != str(_key_hold["key"]):
+		return false
+	var held := _key_hold
+	if not bool(held["fired"]):
+		if _key_hold_elapsed() >= PlotTile.LONG_PRESS_TIME:
+			_fire_key_hold()
+		else:
+			_key_hold = {}
+			_dispatch_action_key(str(held["key"]), bool(held["shift"]))
+	_key_hold = {}
+	return true
 
 
 ## Single dispatch authority for the Q/E/R/F verb quartet. Both entry points —
@@ -364,9 +442,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## PlayerShell._route_action_key) — MUST land here, so the "submenu owns
 ## Q/E/R/F while open" rule can never diverge between them (#266: chip clicks
 ## bypassed the submenu branch and fired the frame verb underneath the picker).
-func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) -> void:
+func _dispatch_action_key(key: String, shift: bool = false, held: bool = false) -> void:
 	# A latched MULTI bar promises the same press to keyboard and pointer.
-	shift = shift or (multi_select_mode and not ctrl)
+	shift = shift or multi_select_mode
 	# Keyboard's own cancel-on-any-non-F-key already ran by the time this is
 	# reached via _unhandled_key_input (harmless no-op here, second time).
 	# Pointer/touch chips reach this DIRECTLY with no such upstream check, so
@@ -408,11 +486,14 @@ func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) 
 		_handle_submenu_action(key)
 		return
 	# One chord rule for all four keys (ToolConfig.chord_of / chord_verb): the
-	# plain key runs the entry's action, Shift its shift_action, Ctrl+Shift its
-	# ctrl_shift_action. A key whose entry lacks the chord's verb does nothing.
-	match ToolConfig.chord_of(shift, ctrl):
-		ToolConfig.CHORD_CTRL_SHIFT:
-			_perform_ctrl_shift_key_action(key)
+	# plain key runs the entry's action, Shift its shift_action, and a Shift key held
+	# past the hold time its shift_hold_action (`held`). A key whose entry lacks the
+	# chord's verb does nothing.
+	var hold_chord := ToolConfig.hold_chord_of(ToolConfig.chord_of(shift))
+	if held and hold_chord != "" and not ToolConfig.chord_verb(ToolConfig.get_current_frame(), key, hold_chord).is_empty():
+		_perform_hold_key_action(key, hold_chord)
+		return
+	match ToolConfig.chord_of(shift):
 		ToolConfig.CHORD_SHIFT:
 			_perform_shift_key_action(key)
 		_:
@@ -1882,8 +1963,8 @@ func _select_subspace(subspace_idx: int, key: String) -> void:
 ## Routes through _dispatch_action_key — the SAME authority as the keyboard —
 ## so an open submenu's Q/E/R chips select options (and F closes) instead of
 ## firing the frame verb hidden underneath the picker (#266).
-func invoke_action(action_key: String, shift: bool = false, ctrl: bool = false) -> void:
-	_dispatch_action_key(action_key, shift, ctrl)
+func invoke_action(action_key: String, shift: bool = false, held: bool = false) -> void:
+	_dispatch_action_key(action_key, shift, held)
 
 
 ## The selection every Shift+verb acts on, in the biome you stand in: the
@@ -2649,13 +2730,13 @@ func _perform_shift_key_action(action_key: String) -> void:
 	_run_shift_batch(action_name, positions, symbol, log_label)
 
 
-## Ctrl+Shift on a key: the entry's ctrl_shift_action, biome-wide, dispatched at
-## once (no checked-plot batch). Nothing on the entry for that chord: nothing runs.
-func _perform_ctrl_shift_key_action(action_key: String) -> void:
+## A Shift key held past the hold time: the entry's hold verb (`chord`), biome-wide,
+## dispatched at once (no checked-plot batch).
+func _perform_hold_key_action(action_key: String, chord: String) -> void:
 	var frame_name: String = ToolConfig.get_current_frame()
-	var verb: Dictionary = ToolConfig.chord_verb(frame_name, action_key, ToolConfig.CHORD_CTRL_SHIFT)
+	var verb: Dictionary = ToolConfig.chord_verb(frame_name, action_key, chord)
 	if verb.is_empty():
-		RefusalVoice.note("nothing on Ctrl+Shift+%s in this hat" % action_key)
+		RefusalVoice.note("nothing on %s in this hat" % ToolConfig.chord_phrase(chord, action_key))
 		return
 	# This path bypasses _perform_action/ActionValidator, so the verb-level funnel
 	# is checked here: the chord's verb carries its OWN lock (Reap unlocks at the

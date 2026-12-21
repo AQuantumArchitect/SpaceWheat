@@ -118,7 +118,7 @@ def test_the_rig_reports_what_toolconfig_declares(rig_boot):
         for m in h["modes"]:
             for v in m["verbs"]:
                 for verb, chord in ((v["verb"], ""), (v["shift_verb"], "shift"),
-                                    (v["ctrl_shift_verb"], "ctrl+shift")):
+                                    (v["shift_hold_verb"], "shift+hold")):
                     if not verb:
                         continue
                     info = hats.keys(h["hat"], verb)

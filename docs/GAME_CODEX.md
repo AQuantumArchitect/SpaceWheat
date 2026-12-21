@@ -221,10 +221,12 @@ Re-pressing the active hat returns to the Captain. No hat = **Captain** (default
 | 4 | **Spark** ⚡ | pole shift (Lindblad jolt) | unlocks in Act 5 (`edge_of_the_enclave`); fires only on open ground |
 | 5 | **Icon** 📖 | Trim / Inspect / **Add-or-Incorporate** / **Track** (Berry) | the progression tool |
 | 6 | **Merchant** 🤝 | Export / Price (order book) / Import / Settle — channels, wet ground only | unlocks in Act 1 (`village_stirs`) |
-| 7 | **Captain** ✳ | Mode 1 (tending): **Gather** (🧺, never measures; Shift+Q mass, Ctrl+Shift+Q **Reap**) / **Compass** / **Chart** (a story door's biome, 5📜 bought on the Village board) / **Attend** (🍞; Shift+F mass). Mode 2 (shaping): **Cull** / — / — / — | tends the field; biome lifecycle |
+| 7 | **Captain** ✳ | Mode 1 (tending): **Gather** (🧺, never measures; Shift+Q mass, hold Shift+Q **Reap**) / **Compass** / **Chart** (a story door's biome, 5📜 bought on the Village board) / **Attend** (🍞; Shift+F mass). Mode 2 (shaping): **Cull** / — / — / — | tends the field; biome lifecycle |
 | 8 | **Ace** ○ | — (stage 3) / **Pause** / **Strike (measure, 👥; plot stays attended; Shift+R mass)** / **Fast-Fwd** (🍞) | the vantage over time; works in every mode |
 | 9 | **Operator** ⚙ | Break / Inspect / Build gate / — | entangling gates |
 | 0 | **Druid** V | rot− / **Hadamard** / rot+ / — | single-qubit unitary; `1/2/3` = X/Y/Z axis |
+
+**One chord rule for Q, E, R, F** (`ToolConfig.chord_of`, `chord_verb`, `has_hold`): the plain key runs the entry's `action`, Shift runs its `shift_action` (the batch over the marked plots), and Shift held past the pointer's hold-to-gather time (`PlotTile.LONG_PRESS_TIME`, half a second) runs its `shift_hold_action`. An entry with a hold verb fires its Shift verb on key release (a tap) and its hold verb once at the threshold; an entry without one fires on press. Gather's entry carries `shift_hold_action: reap`, so Q gathers one, Shift+Q gathers the marked batch, and holding Shift+Q reaps the season. On the pointer the same: hold a chip under Shift or Multi. Ctrl is not a chord key (browsers own the Ctrl-modified letters).
 
 **Hats unlock with the story.** The unlock table is compiled from
 `Core/Campaign/campaign.json` (`on_open.unlock.hats`) into
@@ -330,7 +332,7 @@ attention, and there is no third state.
    measurement, no projection. Gather on an attended plot with a bank pays
    the bank for 1🧺 and **releases the probe**; with an empty bank it releases the
    probe and charges nothing. Gather never leaves the probe bound, so the plot returns
-   to fog. Reap (Captain, Ctrl+Shift+Q) pays every bank, runs its rite, then releases every probe. The keyboard loop crosses hats twice (attend on the Captain, strike on the Ace, gather on the Captain); the pointer loop crosses none.
+   to fog. Reap (Captain, hold Shift+Q) pays every bank, runs its rite, then releases every probe. The keyboard loop crosses hats twice (attend on the Captain, strike on the Ace, gather on the Captain); the pointer loop crosses none.
 
 **Nothing attended = dormant.** When no plot anywhere is attended, the batcher stops stepping
 ρ (`BiomeEvolutionBatcher.is_attention_dormant`), so the world parks exactly

@@ -74,7 +74,7 @@ def load_hat_keys() -> dict[str, str]:
 def load_verb_keys() -> dict[tuple[str, str, str], str]:
     """(frame id, verb id, chord) -> Q/E/R/F key, from ToolConfig.gd's
     ARCHETYPE_FRAMES: the first mode that offers the verb wins. chord is "",
-    "shift" or "ctrl+shift"."""
+    "shift" or "shift+hold"."""
     src = TOOLCONFIG.read_text(encoding="utf-8")
     names = dict(re.findall(r'const (FRAME_[A-Z]+)\s*:=\s*"([a-z]+)"', src))
     body = _block(src, "ARCHETYPE_FRAMES")
@@ -85,7 +85,7 @@ def load_verb_keys() -> dict[tuple[str, str, str], str]:
         keys = list(re.finditer(r'"([QERF])": \{', seg))
         for j, km in enumerate(keys):
             kseg = seg[km.end(): keys[j + 1].start() if j + 1 < len(keys) else len(seg)]
-            for slot, chord in (("action", ""), ("shift_action", "shift"), ("ctrl_shift_action", "ctrl+shift")):
+            for slot, chord in (("action", ""), ("shift_action", "shift"), ("shift_hold_action", "shift+hold")):
                 am = re.search(r'"%s":\s*"([a-z_]+)"' % slot, kseg)
                 if am:
                     out.setdefault((names[fm.group(1)], am.group(1), chord), km.group(1))
@@ -107,8 +107,8 @@ def hat_key(frame: str) -> str:
 
 def hat_for_verb(verb: str) -> str:
     """The hat that carries `verb` (ToolConfig.hat_for_action): plain slots first,
-    then Shift, then Ctrl+Shift, in the table's hat order."""
-    for chord in ("", "shift", "ctrl+shift"):
+    then Shift, then hold-Shift, in the table's hat order."""
+    for chord in ("", "shift", "shift+hold"):
         for (frame, v, c) in VERB_KEYS:
             if v == verb and c == chord:
                 return frame
@@ -118,7 +118,7 @@ def hat_for_verb(verb: str) -> str:
 def key_of(verb: str) -> str:
     """The Q/E/R/F key `verb` sits on (ToolConfig.verb_slot), whatever its chord."""
     frame = hat_for_verb(verb)
-    for chord in ("", "shift", "ctrl+shift"):
+    for chord in ("", "shift", "shift+hold"):
         k = verb_key(frame, verb, chord)
         if k:
             return k

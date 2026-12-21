@@ -19,7 +19,7 @@ func _emit(check: String, data: Dictionary) -> void:
 
 
 func _init() -> void:
-	# Every verb the table carries (plain, Shift, Ctrl+Shift), at every live
+	# Every verb the table carries (plain, Shift, hold-Shift), at every live
 	# tutorial step and after the tutorial (999): what the compiled table says.
 	var seen := {}
 	for hat in ToolConfig.FRAME_IDS:
@@ -87,8 +87,8 @@ func _init() -> void:
 					var field := "action"
 					if chord == ToolConfig.CHORD_SHIFT:
 						field = "shift_action"
-					elif chord == ToolConfig.CHORD_CTRL_SHIFT:
-						field = "ctrl_shift_action"
+					elif chord == ToolConfig.CHORD_SHIFT_HOLD:
+						field = "shift_hold_action"
 					var want := str(entry.get(field, ""))
 					var got: Dictionary = ToolConfig.chord_verb(hat, key, chord)
 					var chip: Dictionary = VerbGrammar.project_chip(entry, chord)

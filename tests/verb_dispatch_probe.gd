@@ -5,7 +5,7 @@ extends SceneTree
 ##   RIG_UNLOCK_ALL=1 godot --headless --audio-driver Dummy --script tests/verb_dispatch_probe.gd
 ## One VD line per check; tests/test_chord_rule.py, tests/test_pause_verbs.py and
 ## tests/test_pointer_any_hat.py read them.
-##   chords   Ctrl+Shift and Shift on the keys of the Captain and the Ace, by dispatch
+##   chords   held Shift and Shift on the keys of the Captain and the Ace, by dispatch
 ##   pause    E toggles pause on the hat that carries Pause; no other hat's E or F
 ##            touches the flag; Fast-Fwd resumes
 ##   pointer  every hat in turn: a tap selects, the next taps attend then strike,
@@ -39,6 +39,43 @@ func _set_paused(on: bool) -> void:
 		shell._set_global_paused(true)
 	else:
 		shell.play_on()
+
+
+## One key event, pushed through the viewport the way the keyboard is.
+func _key_event(keycode: int, pressed: bool, shift: bool = false, ctrl: bool = false, echo: bool = false) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = keycode
+	ev.physical_keycode = keycode
+	ev.pressed = pressed
+	ev.echo = echo
+	ev.shift_pressed = shift
+	ev.ctrl_pressed = ctrl
+	get_root().push_input(ev)
+
+
+## Frames until `seconds` of real time have passed since `from_msec` (the game counts
+## a hold in real time, a frame at a time).
+func _wait_past(from_msec: int, seconds: float) -> void:
+	while float(Time.get_ticks_msec() - from_msec) / 1000.0 < seconds:
+		await process_frame
+	await _frames(2)
+
+
+## Put a banked strike on each of `marks` (attend, strike), then wear the Captain with
+## the marks checked: what a Gather has something to pay out of.
+func _prime(marks: Array, captain: String, ace: String, here: String) -> void:
+	ToolConfig.select_frame(captain)
+	inst.set_checked_plots([])
+	qii._focus_plot(0, here)
+	qii._dispatch_action_key("F", true, false)
+	await _frames(3)
+	ToolConfig.select_frame(ace)
+	inst.set_checked_plots(marks)
+	qii._dispatch_action_key("R", true, false)
+	await _frames(3)
+	ToolConfig.select_frame(captain)
+	inst.set_checked_plots(marks)
+	performed.clear()
 
 
 ## A real key press and release, pushed through the viewport the way the keyboard is.
@@ -97,7 +134,7 @@ func _run() -> void:
 	var live_cells: Array = cells.filter(func(c): return qii._get_qubit_for_position(c, null) >= 0)
 
 	# --- chords: each key of the two farm hats, by dispatch. The Captain (the hat
-	# that carries Reap) reaps on Ctrl+Shift+Q and nothing else on Ctrl+Shift; Shift+F
+	# that carries Reap) reaps on a held Shift+Q and has no other hold verb; Shift+F
 	# with nothing marked sweeps the unattended plots; Shift+Q gathers the marked
 	# plots. The Ace (the hat that carries Fast-Fwd) strikes the marked plots on
 	# Shift+R, and its other keys carry no chord verb.
@@ -105,11 +142,6 @@ func _run() -> void:
 	var chord_rows := {}
 	ToolConfig.select_frame(captain)
 	qii._focus_plot(0, here)
-	for key in ["Q", "E", "R", "F"]:
-		performed.clear()
-		qii._dispatch_action_key(key, true, true)
-		await _frames(2)
-		chord_rows["captain ctrl+shift+" + key] = performed.duplicate()
 	performed.clear()
 	qii._dispatch_action_key("F", true, false)
 	await _frames(3)
@@ -124,11 +156,11 @@ func _run() -> void:
 		performed.clear()
 		qii._dispatch_action_key(key, true, true)
 		await _frames(2)
-		chord_rows["ace ctrl+shift+" + key] = performed.duplicate()
+		chord_rows["ace hold+shift+" + key] = performed.duplicate()
 	performed.clear()
 	qii._dispatch_action_key("R", true, true)
 	await _frames(2)
-	chord_rows["ace ctrl+shift+R"] = performed.duplicate()
+	chord_rows["ace hold+shift+R"] = performed.duplicate()
 	for key in ["Q", "E", "F"]:
 		performed.clear()
 		qii._dispatch_action_key(key, true, false)
@@ -144,8 +176,87 @@ func _run() -> void:
 	qii._dispatch_action_key("Q", true, false)
 	await _frames(3)
 	chord_rows["captain shift+Q"] = performed.duplicate()
+	# A hold on a key whose entry has no hold verb is its Shift verb (so Q reaps; E and R have none).
+	inst.set_checked_plots([])
+	for key in ["Q", "E", "R"]:
+		performed.clear()
+		qii._dispatch_action_key(key, true, true)
+		await _frames(2)
+		chord_rows["captain hold+shift+" + key] = performed.duplicate()
 	inst.set_checked_plots([])
 	_emit("chords", {"captain": captain, "ace": ace, "rows": chord_rows})
+
+	# --- hold: real key events, in time. Shift+Q (the Captain's Gather) taps to Mass
+	# Gather on release, and held past the hold time reaps once; echoes add nothing;
+	# the plain key and Shift+F fire on press; Ctrl is not a chord key.
+	var hold_rows := {}
+	ToolConfig.select_frame(captain)
+	var gather_key := KEY_Q
+	var attend_key := KEY_F
+	var marks: Array = live_cells.slice(0, 2)
+	# Shift+Q tap: nothing on press, Mass Gather once on release, never Reap.
+	await _prime(marks, captain, ace, here)
+	_key_event(gather_key, true, true)
+	await _frames(2)
+	hold_rows["tap_after_down"] = performed.duplicate()
+	_key_event(gather_key, true, true, false, true)
+	_key_event(gather_key, true, true, false, true)
+	await _frames(1)
+	hold_rows["tap_after_echo"] = performed.duplicate()
+	_key_event(gather_key, false, false)
+	await _frames(3)
+	hold_rows["tap_after_up"] = performed.duplicate()
+	# Ctrl+Shift+Q taps the same way.
+	await _prime(marks, captain, ace, here)
+	_key_event(gather_key, true, true, true)
+	await _frames(2)
+	_key_event(gather_key, false, false, true)
+	await _frames(3)
+	hold_rows["ctrl_tap"] = performed.duplicate()
+	# Shift+Q held: Reap once at the threshold, while the key is still down.
+	await _prime(marks, captain, ace, here)
+	var down_at := Time.get_ticks_msec()
+	_key_event(gather_key, true, true)
+	await _frames(2)
+	hold_rows["hold_before_threshold"] = performed.duplicate()
+	hold_rows["hold_armed_key"] = qii.hold_armed_key()
+	await _wait_past(down_at, PlotTile.LONG_PRESS_TIME + 0.2)
+	hold_rows["hold_after_threshold"] = performed.duplicate()
+	hold_rows["hold_armed_key_after_fire"] = qii.hold_armed_key()
+	_key_event(gather_key, true, true, false, true)
+	await _frames(2)
+	hold_rows["hold_after_echo"] = performed.duplicate()
+	_key_event(gather_key, false, false)
+	await _frames(3)
+	hold_rows["hold_after_up"] = performed.duplicate()
+	hold_rows["threshold"] = PlotTile.LONG_PRESS_TIME
+	# The plain key fires on press; Shift+F fires on press.
+	await _prime(marks, captain, ace, here)
+	inst.set_checked_plots([])
+	qii._focus_plot(int(marks[0].x), here)
+	performed.clear()
+	_key_event(gather_key, true, false)
+	await _frames(2)
+	hold_rows["plain_q_on_press"] = performed.duplicate()
+	_key_event(gather_key, false, false)
+	await _frames(2)
+	performed.clear()
+	_key_event(attend_key, true, true)
+	await _frames(3)
+	hold_rows["shift_f_on_press"] = performed.duplicate()
+	_key_event(attend_key, false, false)
+	await _frames(2)
+	# Ctrl+Shift+Q is the same as Shift+Q: Ctrl is not a chord key. A tap gathers the
+	# marked plots on release, and a hold reaps, exactly as without Ctrl.
+	await _prime(marks, captain, ace, here)
+	down_at = Time.get_ticks_msec()
+	_key_event(gather_key, true, true, true)
+	await _wait_past(down_at, PlotTile.LONG_PRESS_TIME + 0.2)
+	_key_event(gather_key, false, false, true)
+	await _frames(3)
+	hold_rows["ctrl_hold"] = performed.duplicate()
+	inst.set_checked_plots([])
+	_emit("hold", hold_rows)
 
 	# --- pause: only the pause verb and the verbs that play time on touch the flag.
 	shell.play_on()

@@ -833,9 +833,9 @@ static func action_pop(terminal, terminal_pool, economy = null, farm = null) -> 
 static func _reap_refusal_nothing_attended() -> String:
 	var attend_hat: String = ToolConfig.hat_for_action("attend")
 	var reap_hat: String = ToolConfig.hat_for_action("reap")
-	return "Nothing to reap — attend plots first (tap one, or press %s on the %s); then Ctrl+Shift+%s on the %s reaps every attended plot still in play." % [
+	return "Nothing to reap — attend plots first (tap one, or press %s on the %s); then %s on the %s reaps every attended plot still in play." % [
 		ToolConfig.verb_key(attend_hat, "attend"), ToolConfig.get_frame_name_label(attend_hat),
-		ToolConfig.verb_key(reap_hat, "reap", ToolConfig.CHORD_CTRL_SHIFT), ToolConfig.get_frame_name_label(reap_hat)]
+		ToolConfig.chord_phrase(ToolConfig.CHORD_SHIFT_HOLD, ToolConfig.verb_key(reap_hat, "reap", ToolConfig.CHORD_SHIFT_HOLD)), ToolConfig.get_frame_name_label(reap_hat)]
 
 
 static func action_reap(farm, economy = null) -> Dictionary:
