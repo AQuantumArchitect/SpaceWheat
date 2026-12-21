@@ -19,19 +19,10 @@ sys.path.insert(0, str(HERE.parent / "🎛️"))
 from rig_client import RigClient  # noqa: E402
 
 TARGET = sys.argv[1] if len(sys.argv) > 1 else "Lanternfall"
-SCEN_ID = "_ripen_probe"
-SCEN_PATH = ROOT / "Scenarios" / f"{SCEN_ID}.tres"
+SCEN_ID = "demos_normal"
 
 
 def main():
-    base = (ROOT / "Scenarios/demos_normal.tres").read_text()
-    base = base.replace('scenario_id = "demos_normal"', f'scenario_id = "{SCEN_ID}"')
-    base = base.replace(
-        'unlocked_biomes = Array[String]([])',
-        f'unlocked_biomes = Array[String](["StarterForest", "{TARGET}"])')
-    base = base.replace('active_biome_name = ""', f'active_biome_name = "{TARGET}"')
-    SCEN_PATH.write_text(base)
-
     xdg = Path(tempfile.mkdtemp(prefix="sw_ripen_"))
     c = RigClient(xdg=xdg)
     c.clear_rig_files()
@@ -48,6 +39,10 @@ def main():
             t[0] += 1
             return c.run_turn(t[0], "press_key", key=key, settle_frames=settle)
 
+        # The place is charted through the tree, as the seed verb does; its parent
+        # (the Village) is charted at boot.
+        seeded = step("configure_seed_state", charted=[TARGET], active_biome=TARGET)
+        assert TARGET in (seeded.get("charted") or []), f"{TARGET} was not charted: {seeded}"
         print(f"── ripening curve: {TARGET} plot 0")
         press("0"); press("G"); press("E")   # Hadamard off the pole
         press("5"); press("G"); press("F")   # Berry tracking on
@@ -60,7 +55,6 @@ def main():
     finally:
         RigClient.terminate_listener(proc)
         shutil.rmtree(xdg, ignore_errors=True)
-        SCEN_PATH.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

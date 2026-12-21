@@ -68,8 +68,6 @@ func _run() -> void:
 
 	var state = gsm.save_load.new_game()
 	# A new game: the tree charts the root and the Forest and the Village at boot.
-	state.unlocked_biomes.clear()
-	state.active_biome_name = "Village"
 	gsm.current_state = state
 	gsm.current_scenario_id = "new_game_easy"
 

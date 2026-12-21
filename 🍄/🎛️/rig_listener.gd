@@ -1748,11 +1748,12 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			#   path         names from the root to here
 			#   here         {name, register, key} (key is the G ring plot key for a place with a register)
 			#   parent_ring  one entry per register of the ring beside you (the T Y U I O P keys):
-			#                {register, key, name, charted, seated, here, orb_center?, orb_placeholder?}
-			#   inside_ring  the ring of the place you stand in: {register, key (plot key), name, charted, seated}
-			#   parents      {charted name: its parent name}
+			#                {register, key, name, charted, built, here, orb_center?, orb_placeholder?}
+			#   inside_ring  the ring of the place you stand in: {register, key (plot key), name, charted, built}
+			#   parents      {charted or seated name: its parent name}
 			#   charted      every charted name, in tree order
-			#   seated       the charted names that are built places
+			#   seated       every name whose hanging pair is a register of a charted graph (what a
+			#                player can see: the charted places and the doors on their rings)
 			# orb_center is the live screen point of that sibling's rail orb (the MOUSE path).
 			var bsl_tree = _farm.world_tree if _farm != null and "world_tree" in _farm else null
 			if bsl_tree == null:
@@ -1775,7 +1776,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 						"key": str(bsl_e.get("key", "")),
 						"name": str(bsl_e.get("name", "")),
 						"charted": bool(bsl_e.get("charted", false)),
-						"seated": _farm.grid != null and _farm.grid.get_biome(str(bsl_e.get("name", ""))) != null,
+						"built": _farm.grid != null and _farm.grid.get_biome(str(bsl_e.get("name", ""))) != null,
 						"here": str(bsl_e.get("node_id", "")) == bsl_tree.current(),
 					}
 					var bsl_nm: String = bsl_row["name"]
@@ -1783,10 +1784,6 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 						bsl_row["orb_center"] = bsl_orbs[bsl_nm].get("screen_pos", [-1, -1])
 						bsl_row["orb_placeholder"] = bool(bsl_orbs[bsl_nm].get("placeholder", false))
 					bsl_ring.append(bsl_row)
-				var bsl_seated: Array = []
-				for bsl_c in bsl_tree.charted_names():
-					if _farm.grid != null and _farm.grid.get_biome(str(bsl_c)) != null:
-						bsl_seated.append(str(bsl_c))
 				var bsl_path: Array = []
 				for bsl_id in bsl_tree.path:
 					bsl_path.append(str(bsl_tree.nodes[bsl_id].get("name", "")))
@@ -1798,7 +1795,6 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 					"key": str(bsl_plot_keys[bsl_here_reg]) if bsl_here_reg >= 0 and bsl_here_reg < bsl_plot_keys.size() else ""}
 				result["parent_ring"] = bsl_ring
 				result["charted"] = bsl_tree.charted_names()
-				result["seated"] = bsl_seated
 				var bsl_inside: Array = []
 				for bsl_i in bsl_tree.ring(bsl_tree.current()):
 					var bsl_reg: int = int(bsl_i.get("register", -1))
@@ -1807,12 +1803,23 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 						"key": str(bsl_plot_keys[bsl_reg]) if bsl_reg >= 0 and bsl_reg < bsl_plot_keys.size() else "",
 						"name": str(bsl_i.get("name", "")),
 						"charted": bool(bsl_i.get("charted", false)),
-						"seated": _farm.grid != null and _farm.grid.get_biome(str(bsl_i.get("name", ""))) != null,
+						"built": _farm.grid != null and _farm.grid.get_biome(str(bsl_i.get("name", ""))) != null,
 					})
+				# Seated: a charted place, or a place that hangs from a register of a charted graph.
 				var bsl_parents: Dictionary = {}
+				var bsl_seated: Array = []
 				for bsl_cid in bsl_tree.charted_ids():
+					var bsl_gname: String = str(bsl_tree.nodes[bsl_cid].get("name", ""))
 					var bsl_pid: String = bsl_tree.parent(bsl_cid)
-					bsl_parents[str(bsl_tree.nodes[bsl_cid].get("name", ""))] = str(bsl_tree.nodes[bsl_pid].get("name", "")) if bsl_pid != "" else ""
+					bsl_parents[bsl_gname] = str(bsl_tree.nodes[bsl_pid].get("name", "")) if bsl_pid != "" else ""
+					if bsl_gname not in bsl_seated:
+						bsl_seated.append(bsl_gname)
+					for bsl_door in bsl_tree.ring(bsl_cid):
+						var bsl_dname: String = str(bsl_door.get("name", ""))
+						bsl_parents[bsl_dname] = bsl_gname
+						if bsl_dname not in bsl_seated:
+							bsl_seated.append(bsl_dname)
+				result["seated"] = bsl_seated
 				result["inside_ring"] = bsl_inside
 				result["parents"] = bsl_parents
 

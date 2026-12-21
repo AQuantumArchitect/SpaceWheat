@@ -627,15 +627,18 @@ static func from_dict(data: Dictionary) -> WorldTree:
 
 # ── From a loaded state ─────────────────────────────────────────────────────
 
-## The tree a loaded state describes. A version 12 save carries it whole. A
-## version 11 save (and a scenario) names its charted places in unlocked_biomes
-## instead: each name that has a row is charted, with the places above it; a name
-## with no row is in `unplaced` for the loader to close. Where you stand is the
-## saved path, or the place the old state named, or the root.
+## The tree a loaded state describes. A version 12 state carries it whole (a new
+## game carries none yet: the campaign's boot rows are the tree). Only a version
+## 11 save names its charted places in unlocked_biomes: each name that has a row
+## is charted, with the places above it; a name with no row is in `unplaced` for
+## the loader to close. Where you stand is the saved path, or the place the old
+## save named, or the root.
 static func from_state(state) -> WorldTree:
 	var saved = state.world_tree if "world_tree" in state else {}
-	if saved is Dictionary and not saved.is_empty() and int(state.save_version) >= 12:
-		return from_dict(saved)
+	if int(state.save_version) >= 12:
+		if saved is Dictionary and not saved.is_empty():
+			return from_dict(saved)
+		return from_campaign(CampaignRuntime.tree_rows())
 	var t := from_campaign(CampaignRuntime.tree_rows())
 	var names: Array = state.unlocked_biomes if "unlocked_biomes" in state else []
 	for raw in names:

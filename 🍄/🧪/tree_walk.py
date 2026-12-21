@@ -84,9 +84,9 @@ def walk_to(drive, name: str, max_presses: int = 24) -> list:
     Reads nothing but the rig's `biome_slots` report (active, path, here, parent_ring,
     inside_ring, charted, seated, parents) and re-reads it after every press. A sibling
     on the ring is one ring key; anything else is Up toward the place that holds it, then
-    Chart (a charted place is entered, not paid for again) from the plot that carries it.
-    Fails loudly (WalkError) if the name is not charted or seated, or a press does not
-    move the report where it should. Returns the presses: [("ring", key) | ("plot", key) | ("verb", name)].
+    Chart from the plot that carries it (a charted place is entered, a seated one that
+    is not charted yet is charted there and then). Fails loudly (WalkError) if the name
+    is neither charted nor seated, or a press does not move the report where it should. Returns the presses: [("ring", key) | ("plot", key) | ("verb", name)].
     """
     presses: list = []
     for _ in range(max_presses):
@@ -95,18 +95,17 @@ def walk_to(drive, name: str, max_presses: int = 24) -> list:
         if here == name:
             return presses
         charted = rep.get("charted", [])
-        if name not in charted:
-            raise WalkError("%s is not charted (charted: %s)" % (name, ", ".join(charted)))
-        if name not in rep.get("seated", []):
-            raise WalkError("%s is charted but not seated, so no press reaches it" % name)
+        if name not in charted and name not in rep.get("seated", []):
+            raise WalkError("%s is not charted or seated, so no press reaches it (charted: %s)" % (name, ", ".join(charted)))
+        chain = _chain(rep.get("parents", {}), name)
         for e in rep.get("parent_ring", []):
-            if e.get("name") == name and e.get("charted") and e.get("key"):
+            # A charted sibling that is the target, or holds it, is one ring key away.
+            if e.get("name") in chain and e.get("charted") and e.get("key") and not e.get("here"):
                 drive.go_biome(str(e["key"]).lower())
                 presses.append(("ring", str(e["key"])))
                 break
         else:
             path = rep.get("path", [])
-            chain = _chain(rep.get("parents", {}), name)
             if here in chain[1:]:
                 child = chain[chain.index(here) - 1]
                 plot = next((i for i in rep.get("inside_ring", []) if i.get("name") == child), None)

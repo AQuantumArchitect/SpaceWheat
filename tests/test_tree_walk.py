@@ -28,13 +28,17 @@ PLOT_KEYS = ["G", "H", "J", "K", "L", ";"]
 class FakeRig:
     """A drive double: .t, .go_biome, .select_plot and .hats.verb, with a tree behind them."""
 
-    def __init__(self, charted, seated=None, here="TheDemos"):
+    def __init__(self, charted, here="TheDemos"):
         self.charted = list(charted)
-        self.seated = list(seated if seated is not None else charted)
         self.here = here
         self.cursor = None
         self.pressed = []
         self.hats = self
+
+    @property
+    def seated(self):
+        """Charted places and the doors on the rings of charted graphs."""
+        return [n for n, (p, _r) in TREE.items() if n in self.charted or (p and p in self.charted)]
 
     def _children(self, name):
         return [n for n, (p, _r) in TREE.items() if p == name]
@@ -43,10 +47,10 @@ class FakeRig:
         assert action == "biome_slots"
         up = TREE[self.here][0]
         ring = [{"register": TREE[n][1], "key": RING_KEYS[TREE[n][1]], "name": n,
-                 "charted": n in self.charted, "seated": n in self.seated, "here": n == self.here}
+                 "charted": n in self.charted, "built": n in self.charted, "here": n == self.here}
                 for n in self._children(up)] if up else []
         inside = [{"register": TREE[n][1], "key": PLOT_KEYS[TREE[n][1]], "name": n,
-                   "charted": n in self.charted, "seated": n in self.seated}
+                   "charted": n in self.charted, "built": n in self.charted}
                   for n in self._children(self.here)]
         path, cur = [], self.here
         while cur:
@@ -54,7 +58,7 @@ class FakeRig:
             cur = TREE[cur][0]
         return {"active": self.here, "path": path, "parent_ring": ring, "inside_ring": inside,
                 "charted": self.charted, "seated": self.seated,
-                "parents": {n: TREE[n][0] for n in self.charted}}
+                "parents": {n: TREE[n][0] for n in self.seated}}
 
     def go_biome(self, key, settle=6):
         self.pressed.append(("ring", key.upper()))
@@ -74,7 +78,9 @@ class FakeRig:
             self.here = TREE[self.here][0]
         elif verb == "chart":
             for n in self._children(self.here):
-                if PLOT_KEYS[TREE[n][1]] == self.cursor and n in self.charted:
+                if PLOT_KEYS[TREE[n][1]] == self.cursor:
+                    if n not in self.charted:
+                        self.charted.append(n)  # Chart pays and charts a seated door
                     self.here = n
 
 
@@ -98,17 +104,19 @@ def test_a_sibling_is_one_ring_key_and_standing_there_is_no_press():
     assert tree_walk.walk_to(rig, "Village") == []
 
 
-def test_a_target_that_is_not_seated_is_refused_and_nothing_is_pressed():
-    rig = FakeRig(["TheDemos", "StarterForest", "Village", "Woodlot"],
-                  seated=["TheDemos", "StarterForest", "Village"])
-    with pytest.raises(tree_walk.WalkError, match="not seated"):
-        tree_walk.walk_to(rig, "Woodlot")
-    assert rig.pressed == []
+def test_a_seated_door_that_is_not_charted_is_charted_from_its_parent():
+    rig = FakeRig(["TheDemos", "StarterForest", "Village"], here="StarterForest")
+    assert "Woodlot" in rig.seated and "Woodlot" not in rig.charted
+    presses = tree_walk.walk_to(rig, "Woodlot")
+    assert presses == [("ring", "Y"), ("plot", "G"), ("verb", "chart")]
+    assert rig.here == "Woodlot" and "Woodlot" in rig.charted
 
 
-def test_a_target_that_is_not_charted_is_refused():
-    rig = FakeRig(["TheDemos", "StarterForest", "Village"])
-    with pytest.raises(tree_walk.WalkError, match="not charted"):
+def test_a_target_that_is_neither_charted_nor_seated_is_refused_and_nothing_is_pressed():
+    # The Village is not charted, so the door on its ring is not on any charted graph.
+    rig = FakeRig(["TheDemos", "StarterForest"])
+    assert "Woodlot" not in rig.seated
+    with pytest.raises(tree_walk.WalkError, match="not charted or seated"):
         tree_walk.walk_to(rig, "Woodlot")
     assert rig.pressed == []
 

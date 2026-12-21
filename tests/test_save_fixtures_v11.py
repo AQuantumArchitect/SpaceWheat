@@ -90,7 +90,9 @@ def _boot_and_load(rig_boot, fixture: Path):
     report = rig.run_turn(3, "biome_slots", timeout_s=60)
     assert report["charted"][0] == "TheDemos", report
     assert set(report["charted"]) == {"TheDemos", "StarterForest", "Village"}, report
-    assert set(report["seated"]) == set(report["charted"]), report
+    # Seated is what a player can see: the charted places and the doors on their rings.
+    assert set(report["charted"]) <= set(report["seated"]), report
+    assert set(report["seated"]) <= set(report["parents"]), report
     assert report["path"][0] == "TheDemos" and report["active"] == "TheDemos", report
     return {(t["biome"], t["register"]): t for t in terms if t["bound"]}
 

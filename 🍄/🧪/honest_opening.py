@@ -186,9 +186,9 @@ class HonestDrive:
     def lines(self):
         return [str(x.get("text", "")).strip() for x in (self.t("overlay_text").get("lines", []) or [])]
 
-    def seated(self, name):
+    def is_charted(self, name):
         """Whether `name` is a charted place the player can stand in now."""
-        return name in self.t("biome_slots").get("seated", [])
+        return name in self.t("biome_slots").get("charted", [])
 
     def to_biome(self, name, settle=10):
         """Stand in `name` by the presses a player makes (tree_walk.walk_to reads the
@@ -343,7 +343,7 @@ class HonestDrive:
                     return False
                 self.report["notes"].append("basket rescue: Hearth Keepers 👥→🧺 trade kept")
             for b in biome_names:
-                if self.seated(b):
+                if self.is_charted(b):
                     self.strike_gather(b, SEL_KEYS[rnd % 6])
         return float(self.wallet().get(resource, 0)) >= quantity
 

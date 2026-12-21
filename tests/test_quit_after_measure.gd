@@ -23,10 +23,6 @@ func _run() -> void:
 		quit(3)
 		return
 
-	state.unlocked_biomes.clear()
-	state.unlocked_biomes.append("StarterForest")
-	state.unexplored_biome_pool.clear()
-	state.active_biome_name = "StarterForest"
 	gsm.current_state = state
 	gsm.current_scenario_id = "new_game_easy"
 

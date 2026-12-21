@@ -204,14 +204,11 @@ func _update_action_labels() -> void:
 		})
 		set_action_info("F", {"label": "—"})
 	elif frame_id == FRAME_MAP:
-		var has_cursor := _map_biome_idx >= 0 and _map_biome_idx < _map_charted_biomes.size()
+		# The Map is a list of the charted places. A place is reached through the
+		# register of its parent's graph (Chart, Up, a ring key), never from here.
 		set_action_info("Q", {"label": "—"})
 		set_action_info("E", {"label": "—"})
-		set_action_info("R", {
-		"label": "Stand here" if has_cursor else "—",
-		"emoji": "📍" if has_cursor else "",
-		"hint": "Stand in the charted place under the cursor",
-		})
+		set_action_info("R", {"label": "—"})
 		set_action_info("F", {"label": "—"})
 	else:
 		# FRAME_BRIDGES, FRAME_WHOLE, FRAME_MATRIX — no active QERF verbs yet
@@ -279,16 +276,11 @@ func _rebuild_body() -> void:
 # SELECTOR — biome cards / pair-scope handoff page
 # =============================================================================
 
-## Map frame: slot-binding editor for the TYUIOP biome row.
-##
-## Mirrors how Network selects an inter-biome relation (an edge) — Map selects
-## which biome lives on each TYUIOP key (a vertex binding). Together they edit
-## the inter-biome topology: nodes here, edges there.
+## Map frame: the charted places of the world tree, read-only.
 ##
 ## Keys (Map frame only):
 ##   GHJKL;   cursor over the charted places (tree order)
 ##   W / S    page the places (when more than 6 are charted)
-##   R        stand in the place under the cursor
 ##   ESC      close N entirely
 func _build_map_view() -> void:
 	var biomes := _get_all_biomes()
@@ -314,7 +306,7 @@ func _build_map_view() -> void:
 	_body_box.add_child(hdr)
 
 	var sub := Label.new()
-	sub.text = "GHJKL; pick place  ·  R stand here  ·  ESC leave Map"
+	sub.text = "GHJKL; pick place  ·  ESC leave Map"
 	sub.add_theme_font_size_override("font_size", 11)
 	sub.add_theme_color_override("font_color", COLOR_MUTED)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -713,7 +705,7 @@ var _live_selected: int = 0
 var _live_sorted_biomes: Array = []
 
 # Map frame: the charted places of the world tree. _map_biome_idx is the cursor
-# position over that list; R stands in the place under it.
+# position over that list. The frame only reads the tree.
 var _map_biome_idx: int = 0
 var _map_charted_biomes: Array = []  # cached during _build_map_view
 
@@ -1330,8 +1322,7 @@ func _on_action_e() -> void:
 			_rebuild_body()
 
 func _on_action_r() -> void:
-	# R = screw in. On Network: open contracts. On Live: drill into B. On Map:
-	# stand in the charted place under the cursor.
+	# R = screw in. On Network: open contracts. On Live: drill into B.
 	if frame_id == FRAME_NETWORK:
 		# Advance to the contract board (C) with this edge already scoped.
 		if _network_selected < 0 or _network_selected >= _network_edges.size():
@@ -1345,10 +1336,6 @@ func _on_action_r() -> void:
 	elif frame_id == FRAME_LIVE:
 		if _live_selected < _live_sorted_biomes.size():
 			_activate_biome(str(_live_sorted_biomes[_live_selected]))
-	elif frame_id == FRAME_MAP:
-		if _map_biome_idx < 0 or _map_biome_idx >= _map_charted_biomes.size():
-			return
-		_activate_biome(str(_map_charted_biomes[_map_biome_idx]))
 
 func _on_action_f() -> void:
 	if frame_id == FRAME_NETWORK and _network_detail_open:
