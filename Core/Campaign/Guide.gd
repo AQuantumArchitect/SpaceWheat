@@ -2193,7 +2193,7 @@ static func _mass(pred: Dictionary, q: Dictionary, gate: String, label: String, 
 		if not have.has(c):
 			parts.append(["mark", "shift+" + _plot_key(c)])
 	parts.append(["Mass " + label, "shift+" + _verb(verb)])
-	return _chord(parts, q, "mass " + label)
+	return _field_cost_or(str(VERB_ACTION.get(verb, verb)), _chord(parts, q, "mass " + label), q)
 
 
 ## Attend every unattended plot of the biome you stand in: the Captain, Shift+F.
@@ -2213,7 +2213,35 @@ static func _survey(q: Dictionary) -> Dictionary:
 	if inst != null and "checked_plots" in inst and _any_mark_here(inst.checked_plots):
 		parts.append(["clear marks", str(_km().get("clear_marks", "'"))])
 	parts.append(["Mass Attend", "shift+" + _verb("attend")])
-	return _cost_or(["attend", "🍞"], _chord(parts, q, "survey"), q, 0)
+	return _field_cost_or("attend", _chord(parts, q, "survey"), q)
+
+
+## The walk above finishes marking (or clearing) before the last key.
+## Price that field, even if only one of its plots is marked right now.
+static func _field_cost_or(verb: String, step: Dictionary, q: Dictionary) -> Dictionary:
+	var farm = UIP._active_farm()
+	if farm == null or farm.grid == null:
+		return step
+	var positions: Array = farm.grid.get_plot_positions_for_biome(UIP._active_biome_name())
+	var cost: Dictionary = ActionCostRuntime.quote_batch(farm, verb, positions).cost
+	if cost.is_empty():
+		return step
+	var price := preload("res://Core/UI/CostFormat.gd").format_cost(cost, {"pair": "neg_tight", "sorted": true})
+	for res in cost:
+		if UIP._wallet(str(res)) < float(cost[res]):
+			# A partial batch may be playable while the rescue stall is shut.
+			# Keep the field walk in that case, with the full fee visible.
+			var board = UIP._quest_board()
+			if board and board.has_method("_rescue_open") and not board._rescue_open(str(res)):
+				continue
+			var supply := _supply(str(res), q, 1)
+			if not supply.is_empty():
+				step = supply.duplicate()
+				step["short"] = str(res)
+				shortage = str(res)
+				break
+	step["text"] = "%s · full batch %s" % [step.get("text", ""), price]
+	return step
 
 
 ## True when at least one mark sits on a plot of the active biome. Marks in

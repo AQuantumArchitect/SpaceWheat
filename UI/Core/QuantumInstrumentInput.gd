@@ -365,6 +365,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## Q/E/R/F while open" rule can never diverge between them (#266: chip clicks
 ## bypassed the submenu branch and fired the frame verb underneath the picker).
 func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) -> void:
+	# A latched MULTI bar promises the same press to keyboard and pointer.
+	shift = shift or (multi_select_mode and not ctrl)
 	# Keyboard's own cancel-on-any-non-F-key already ran by the time this is
 	# reached via _unhandled_key_input (harmless no-op here, second time).
 	# Pointer/touch chips reach this DIRECTLY with no such upstream check, so
@@ -453,8 +455,11 @@ func _handle_plot_row_input(event: InputEvent) -> bool:
 		# Shift+GHJKL; — toggle checkbox without moving highlight
 		_toggle_check_at_plot_idx(i)
 	else:
-		# Plain GHJKL; — move highlight only (re-press on current plot toggles check)
+		# Pick first. The ring's default plot is only for a W/S crawl.
+		# Entering before the pick turned the first G into a second press.
 		_select_plot(i, InputBindingRegistry.HOMEROW_ACTIONS[i])
+		if _instrument and _instrument.current_plot_idx == i:
+			set_cursor_layer(3)
 	return true
 
 
@@ -1903,6 +1908,23 @@ func _selection_here() -> Array:
 	return []
 
 
+## The plots a Shift verb works on, for the key `key` of hat `frame`. Shared by the
+## live MULTI bar (the chip quotes it) and the press, so a chip is what the key fires.
+## Marks come first (Q/E/R keep check order across biomes), then the tapped plot. An
+## entry whose `shift_sweep` names a rule (Attend's one press opens a whole field)
+## reads only this biome's marks and sweeps the field when nothing is marked.
+func batch_positions(frame: String, key: String) -> Array:
+	if not _instrument:
+		return []
+	var sweep_kind := str(ToolConfig.get_action(frame, key).get("shift_sweep", ""))
+	if sweep_kind == "":
+		return _instrument.checked_plots.duplicate() if not _instrument.checked_plots.is_empty() else _selection_here()
+	var positions: Array = _selection_here()
+	if positions.is_empty():
+		positions = _sweep_positions(sweep_kind)
+	return positions
+
+
 ## The plots a Shift verb sweeps when nothing is marked: the entry's `shift_sweep`
 ## names the rule ("unattended": every plot of the biome you stand in that holds no
 ## probe, or holds one still in fog; Attend's one press opens a whole field).
@@ -2591,17 +2613,13 @@ func _perform_shift_key_action(action_key: String) -> void:
 	var symbol = "⇧%s" % action_key
 	var log_label = str(verb["label"])
 
-	# Use checked plots instead of entire homerow (ORDER PRESERVED from selection)
+	# Marked plots, in the order they were checked; an entry may sweep instead.
 	var sweep_kind := str(action_info.get("shift_sweep", ""))
-	var positions: Array = _selection_here() if sweep_kind != "" else _instrument.checked_plots.duplicate()
-	if positions.is_empty() and sweep_kind == "":
-		positions = _selection_here()  # the tapped plot is the selection
+	var positions := batch_positions(current_frame_name, action_key)
 	if positions.is_empty() and sweep_kind != "":
-		positions = _sweep_positions(sweep_kind)
-		if positions.is_empty():
-			# Everything here is already done: nothing to do, nothing to say.
-			_verbose.info("input", "•", "%s: every plot here is already done" % log_label)
-			return
+		# Everything here is already done: nothing to do, nothing to say.
+		_verbose.info("input", "•", "%s: every plot here is already done" % log_label)
+		return
 	if positions.is_empty():
 		# Honest refusal (anti-gating law): a silent mass-op reads as a dead key.
 		_toast_player("%s needs checked plots — Shift+click plots (or Shift+G H J K L ;) to mark them first." % log_label)
@@ -2654,13 +2672,15 @@ func _perform_ctrl_shift_key_action(action_key: String) -> void:
 ## The actual batch-apply body (gate path + non-gate path), shared by the
 ## immediate (non-destructive) dispatch and the QF-confirmed destructive one.
 func _run_shift_batch(action_name: String, positions: Array, symbol: String, log_label: String) -> void:
+	# Snapshot the full quote before the first plot changes its neighbours.
+	var quote: Dictionary = ActionCostRuntime.quote_batch(farm, action_name, positions, _merchant_channel_kind()).cost
 	var original_selection := {
 		"plot_idx": int(_instrument.current_plot_idx),
 		"biome": str(_instrument.current_biome),
 	}
 
 	if _is_gate_action(action_name):
-		_perform_batch_gate_action(action_name, positions, symbol, log_label)
+		_perform_batch_gate_action(action_name, positions, symbol, log_label, quote)
 		_restore_selection(original_selection)
 		return
 
@@ -2668,17 +2688,19 @@ func _run_shift_batch(action_name: String, positions: Array, symbol: String, log
 	_verbose.info("input", symbol, "Batch %s on %d checked plots" % [log_label, positions.size()])
 
 	var fired := 0
+	var refusal := ""
 	for pos in positions:
 		_set_selection_for_grid_pos(pos)
 		if not ActionValidator.can_execute_action_name(
 			action_name, farm, _get_selected_positions(), _get_grid_position()
 		):
 			continue
-		if action_name == "pop":
-			_run_cleanup_action(action_name, symbol, log_label)
-		else:
-			_run_action(action_name, symbol, log_label)
-		fired += 1
+		var result := _run_cleanup_action(action_name, symbol, log_label) if action_name == "pop" \
+			else _run_action(action_name, symbol, log_label)
+		if result.get("success", false):
+			fired += 1
+		elif refusal == "":
+			refusal = str(result.get("message", "action refused"))
 		_refresh_plot_tiles([pos])
 	_restore_selection(original_selection)
 	# Quest-visible: wayfinding's mass asks (Shift+R strike, Shift+Q gather) are
@@ -2686,23 +2708,31 @@ func _run_shift_batch(action_name: String, positions: Array, symbol: String, log
 	var mass_gate := {"measure": "batch_strike", "pop": "batch_gather"}.get(action_name, "") as String
 	if mass_gate != "" and fired >= 2 and _instrument != null and _instrument.has_method("_notify_quest_projection"):
 		_instrument._notify_quest_projection(mass_gate, {"biome": str(_instrument.current_biome), "count": fired})
-	if fired == 0:
+	if fired == 0 and refusal == "":
 		# Every checked plot refused — say so instead of pretending nothing happened.
 		_toast_player("%s: no valid targets among %d checked plots." % [log_label, positions.size()])
 	elif fired < positions.size():
-		_toast_partial_batch(log_label, fired, positions.size(), "not valid targets")
+		var route := _supply_route_for(action_name, refusal) if refusal != "" else ""
+		_toast_partial_batch(log_label, fired, positions.size(), refusal if refusal != "" else "not valid targets", quote, route)
 
 
-func _toast_partial_batch(log_label: String, fired: int, total: int, reason: String) -> void:
-	_toast_player("%s: %d of %d checked plots — %d skipped (%s)." % [
-		log_label, fired, total, total - fired, reason])
+func _toast_partial_batch(log_label: String, fired: int, total: int, reason: String, quote: Dictionary, route: String = "") -> void:
+	var price := preload("res://Core/UI/CostFormat.gd").format_cost(quote, {"pair": "neg_tight", "sorted": true})
+	var suffix := " · full batch %s" % price if price != "" else ""
+	var scope := "checked plots" if _instrument and not _instrument.checked_plots.is_empty() else "plots"
+	var summary := "%s: %d of %d %s — %d skipped (%s)%s" % [
+		log_label, fired, total, scope, total - fired, reason, suffix]
+	if fired == 0:
+		_toast_refusal(log_label, {"message": summary}, route)
+	else:
+		_toast_player(summary, route)
 
 
 func _is_gate_action(action_name: String) -> bool:
 	return action_name in ["hadamard", "rotate_up", "rotate_down"]
 
 
-func _perform_batch_gate_action(action_name: String, positions: Array, symbol: String, log_label: String) -> Dictionary:
+func _perform_batch_gate_action(action_name: String, positions: Array, symbol: String, log_label: String, quote: Dictionary) -> Dictionary:
 	var results: Array = []
 	var order: Array = []
 	var refusal: Dictionary = {}
@@ -2732,10 +2762,9 @@ func _perform_batch_gate_action(action_name: String, positions: Array, symbol: S
 	}
 	if applied == 0:
 		result.merge(refusal)
-		_toast_refusal(log_label, result)
-	elif applied < positions.size():
-		var reason := str(refusal["message"]) if shortfall else "not valid targets"
-		_toast_partial_batch(log_label, applied, positions.size(), reason)
+	if applied < positions.size():
+		var reason := str(refusal.get("message", "not valid targets")) if shortfall or applied == 0 else "not valid targets"
+		_toast_partial_batch(log_label, applied, positions.size(), reason, quote)
 	_log_action_result(action_name, symbol, log_label, result)
 	_refresh_plot_tiles(positions)
 	return result
@@ -2839,12 +2868,13 @@ func _toast_refusal(action_label: String, result: Dictionary, route: String = ""
 		shell.show_hint("[color=#ff9966]✗ %s[/color]" % msg, 3, "", route)
 
 
-func _run_cleanup_action(action_name: String, log_symbol: String, action_label: String) -> void:
+func _run_cleanup_action(action_name: String, log_symbol: String, action_label: String) -> Dictionary:
 	# Execute a cleanup version of an action (e.g., pop cleanup).
 	var result = _execute_cleanup_action(action_name)
 	_log_action_result(action_name, log_symbol, action_label, result)
 	if not bool(result.get("success", true)):
 		_toast_refusal(action_label, result)
+	return result
 
 
 func _execute_cleanup_action(action_name: String) -> Dictionary:

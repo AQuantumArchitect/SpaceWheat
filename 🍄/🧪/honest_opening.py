@@ -619,10 +619,6 @@ class HonestDrive:
                 if not plot.get("focused"):
                     self.select_plot(plot["key"].lower())
                 self.attend()
-                # Pressing G with nothing focused enters the plot ring (which focuses plot 0) and
-                # then picks it: the plot is focused and checked. Checked plots are what Shift
-                # and the mass verbs sweep, so a mark left by the pick is cleared.
-                self.clear_marks()
             if any(p.get("attended") for p in self.t("plot_glance").get("plots", [])):
                 self._acts["attend"] = self._acts.get("attend", 0) + 1
             else:

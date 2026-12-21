@@ -56,7 +56,7 @@ def test_short_wallet_applies_only_the_paid_prefix(batches):
     assert partial["spent"] == partial["writes"] == partial["receipts"] == 1
     assert partial["success"] and partial["applied_count"] == 1
     assert partial["order"] == [2]
-    assert any("1 of 3 checked plots" in toast and "🔥" in toast for toast in partial["toasts"])
+    assert any("1 of 3 checked plots" in toast and "full batch −3🔥" in toast for toast in partial["toasts"])
 
 
 def test_empty_wallet_refuses_without_writes_or_receipts(batches):
@@ -64,7 +64,7 @@ def test_empty_wallet_refuses_without_writes_or_receipts(batches):
     assert refused["spent"] == refused["writes"] == refused["receipts"] == 0
     assert not refused["success"] and refused["applied_count"] == 0
     assert refused["error"] == "insufficient_resources"
-    assert any("✗" in toast and "🔥" in toast for toast in refused["toasts"])
+    assert any("✗" in toast and "full batch −3🔥" in toast for toast in refused["toasts"])
 
 
 @pytest.mark.parametrize(("case", "gate"), [("spin_down", "RxΦ-"), ("spin_up", "RxΦ")])

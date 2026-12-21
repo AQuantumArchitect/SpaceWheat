@@ -82,8 +82,8 @@ class _ScriptedRig:
     E (a toggle). E and F pressed on any other hat do nothing to time. A plot key moves the
     focus to that plot; a second press on the plot already focused only toggles its check
     mark (UI/Core/QuantumInstrumentInput.gd), and checked plots are what mass verbs sweep.
-    Measured on the real game: the first G pressed with nothing focused enters the plot ring
-    (which focuses plot 0) and then picks it, so the plot comes up focused AND checked.
+    Measured on the real game (after #328): the first G pressed with nothing focused only
+    focuses plot 0; it is never checked by that press.
     The apostrophe key unmarks every plot."""
 
     HATS = [{"hat": "captain", "hat_key": "7", "modes": [
@@ -116,10 +116,7 @@ class _ScriptedRig:
             if key == "'":
                 self.checked = set()
             if key.upper() in ("G", "H"):
-                if self.focus is None and key.upper() == "G":
-                    self.focus = "G"
-                    self.checked ^= {"G"}
-                elif key.upper() == self.focus:
+                if key.upper() == self.focus:
                     self.checked ^= {self.focus}
                 else:
                     self.focus = key.upper()
@@ -245,14 +242,14 @@ def test_an_unstall_leaves_no_plot_checked_whether_or_not_the_plot_is_already_fo
     assert d.unstall_clock("Village") is True
     assert rig.attended is True and rig.checked == set()
     assert not any(k.lower() == "g" for k, _ in rig.presses), "the focused plot's key is not pressed again"
-    # Nothing focused (as a fresh board leaves it): the first G enters the plot ring and picks
-    # plot 0 in one press, which checks it; the drive clears the mark.
+    # Nothing focused (as a fresh board leaves it): the first G only focuses plot 0, so nothing
+    # is checked and the unmark key is never pressed.
     rig = _ScriptedRig(cheap_after=None, attended=False)
     rig.focus = None
     d = _drive(monkeypatch, rig)
     assert d.unstall_clock("Village") is True
     assert rig.attended is True and rig.checked == set() and rig.focus == "G"
-    assert [k for k, _ in rig.presses if k == "'"] == ["'"], "the mark is cleared by the unmark key, once"
+    assert "'" not in [k for k, _ in rig.presses], "no unmark key: the pick checks nothing"
     # With the focus elsewhere the plot is selected once: a move of focus, not a check.
     rig = _ScriptedRig(cheap_after=None, attended=False)
     rig.focus = "H"

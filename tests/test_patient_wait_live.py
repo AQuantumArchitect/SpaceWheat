@@ -89,7 +89,7 @@ def test_a_dormant_world_is_woken_by_one_attend_and_the_board_comes_back(stand):
     assert d._attend_refused is None and not d._acts.get("resume")
     got = attended(d)
     assert len(got) == 1 and got[0][0] == BIOME, got
-    assert checked(d) == [], "no plot left checked"
+    assert checked(d) == [], "no plot left checked: the plot key only focused it, and no unmark key was pressed"
     assert d.hats.worn() == worn0
     assert d.t("board_state")["visible"] is True, "the board is open again"
     assert not d.attention_state()[0] and not d.attention_state()[1]
