@@ -579,6 +579,11 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 			boot_mgr.ensure_instrument_for(farm)
 		farm.seat_due_doors()
 
+	# Every charted place has its probe held again: the plots above restored the
+	# bindings as bound probes, and a version 11 save never had the holds.
+	if farm.has_method("hold_chart_probes"):
+		farm.hold_chart_probes()
+
 	# Restore selection state to QuantumInstrumentInput
 	if state.selected_plot_positions and state.selected_plot_positions.size() > 0:
 		var instrument_input = _find_quantum_instrument_input(farm)

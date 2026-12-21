@@ -10,6 +10,8 @@ inner world through Chart (Farm.chart) and reports:
 
 - INNER_H: H is non-zero and Hermitian, L is empty, the regime is closed, and
   the viz cache carries the icons' H couplings (what the field draws).
+- INNER_HELD: nothing the player attended, so the only attended probe is the one the chart holds
+  on the parent: the world is awake and the inner world steps.
 - INNER_EVO: ρ moves over 120 frames in the batcher, purity stays ≈ 1.
 - OUTER_EVO: the outer biome still evolves (no regression).
 - PAIR_ATOMS: a pair whose library record has no physics still gets an H,
@@ -50,7 +52,7 @@ def probe(tmp_path_factory):
     lines = {}
     for line in out.splitlines():
         tag, _, payload = line.partition(" ")
-        if tag in ("INNER_H", "INNER_DORMANT", "INNER_EVO", "OUTER_EVO", "PAIR_ATOMS", "INNER_LOAD"):
+        if tag in ("INNER_H", "INNER_HELD", "INNER_EVO", "OUTER_EVO", "PAIR_ATOMS", "INNER_LOAD"):
             lines[tag] = json.loads(payload)
     assert "SCRIPT ERROR" not in out, out[-4000:]
     assert result.returncode == 0, out[-4000:]
@@ -70,11 +72,14 @@ def test_inner_world_viz_cache_carries_h(probe):
     assert probe["INNER_H"]["viz_h_terms"] > 0, probe["INNER_H"]
 
 
-def test_inner_world_is_dormant_when_nothing_is_attended(probe):
-    d = probe["INNER_DORMANT"]
-    assert d["attended_count"] == 0 and d["dormant"], d
-    assert d["steps"] == 0, d
-    assert d["drift"] == 0.0, d
+def test_inner_world_is_kept_awake_by_the_probe_the_chart_holds(probe):
+    # Nothing the player attended: the only attended probe is the one the chart holds on the
+    # parent. A charted place keeps the world awake (the dormant world is a fresh boot's,
+    # pinned by test_attention_loop), and the inner world evolves.
+    d = probe["INNER_HELD"]
+    assert d["attended_count"] == d["held_count"] == 1, d
+    assert d["dormant"] is False, d
+    assert d["steps"] > 0, d
 
 
 def test_inner_world_evolves_and_stays_pure(probe):

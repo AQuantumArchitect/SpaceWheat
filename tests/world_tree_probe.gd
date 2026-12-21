@@ -440,6 +440,7 @@ func _run() -> void:
 		"register_before": bound_register,
 		"assignment_follows": farm.grid.get_plot_biome_assignment(Vector2i(column, new_row)) == moving_name,
 		"left_behind_biome": str(left_behind.bound_biome_name), "left_behind_active": bool(left_behind.is_active()),
+		"left_behind_held": left_behind.terminal != null and bool(left_behind.terminal.held_by_chart),
 	})
 
 	# --- The cap on charted insides, and Close ---

@@ -1262,6 +1262,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 						"biome": pg_bname,
 						"revealed": pg_is_revealed,
 						"attended": (pg_plot.terminal != null and bool(pg_plot.terminal.is_bound)) if pg_plot else false,
+						"held_by_chart": (pg_plot.terminal != null and bool(pg_plot.terminal.held_by_chart)) if pg_plot else false,
 						"focused": pg_col == pg_focus_col and pg_bname == pg_focus_biome,
 						"checked": pg_checked.has(pg_pos),
 					}

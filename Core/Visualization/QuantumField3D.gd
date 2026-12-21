@@ -933,8 +933,15 @@ func _update_bank_badge(b: Dictionary, bname: String) -> void:
 ## The record's gate (GlyphReading `lit`): a revealed register draws its reading.
 ## Attention is one state (a probe is bound), so nothing dims once it is struck.
 ## Fog is still fog (_set_bubble_revealed).
-func _update_attention_visual(b: Dictionary) -> void:
+func _update_attention_visual(b: Dictionary, bname: String) -> void:
 	b["lit"] = bool(b.get("revealed", false))
+	# The chart holds this register's probe (a charted icon hangs from it): the
+	# plot stays attended, marked as held rather than as the player's own.
+	var held := false
+	if farm_ref != null and is_instance_valid(farm_ref) and farm_ref.get("terminal_pool") != null:
+		var term = farm_ref.terminal_pool.get_terminal_for_register(int(b.reg), bname)
+		held = term != null and bool(term.held_by_chart)
+	b["held_by_chart"] = held
 
 
 func _queue_reticle_redraw() -> void:
@@ -1420,7 +1427,7 @@ func _tick_field(dt: float) -> void:
 	# ONE reading per register (docs/GLYPH_LANGUAGE.md), taken before anything is placed: the
 	# layout and every mark below read the same record.
 	for b in _bubbles:
-		_update_attention_visual(b)
+		_update_attention_visual(b, bname)
 		_read_bubble(b, vc)
 	_apply_force_layout(biome, vc, dt)
 	var t2 := Time.get_ticks_usec()
@@ -2754,6 +2761,7 @@ func rig_bubble_state() -> Array:
 			"axis": "%s%s" % [str(b.get("north_e", "")), str(b.get("south_e", ""))],
 			"screen_pos": [int(sp.x), int(sp.y)],
 			"lit": bool(b.get("lit", false)),
+			"held_by_chart": bool(b.get("held_by_chart", false)),
 			"bank_badge": _rig_bank_badge(b),
 			"cage": _rig_cage(b),
 			"marks": _rig_marks(b),

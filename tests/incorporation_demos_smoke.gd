@@ -101,7 +101,7 @@ func _run() -> void:
 	var second: Dictionary = instrument.action_incorporate(q_second)
 	_check(second.get("new_icon", false) and second.get("seated_in_demos", false),
 		"engine seats another distinct forest word", str(second))
-	await _frames(2)
+	await _field_catches_up(field, demos_qc)
 	_check(biomes.get_active_biome() == DEMOS and field.rig_field_status().get("rendering") == DEMOS,
 		"the already-open field stays in The Demos")
 	_check(_shows_word(field, second_pair), "the already-open field shows the new word on its next update", second_pair)
@@ -111,7 +111,7 @@ func _run() -> void:
 	var config: Dictionary = farm.economy.get_economy_overrides().duplicate(true)
 	config["economy_variables"]["max_biome_qubits"] = 5
 	farm.economy.apply_economy_overrides(config)
-	await _frames(2)
+	await _field_catches_up(field, demos_qc)
 	_check(field.rig_field_status().get("registers") == 5, "the Demos field shows all five seats at capacity")
 	_check(unseated.size() >= 3, "the forest holds a third word the Demos has not seated", str(unseated))
 	var q_taught: int = unseated[2]
@@ -128,6 +128,15 @@ func _run() -> void:
 		and not _shows_word(field, second_pair), "the open field updates the replaced seat at capacity")
 	_check(_shows_word(field, first_pair), "the seats before the replaced one are untouched")
 	_finish("Incorporation and The Demos")
+
+
+## The field draws a seat on a later frame than the one that seated it (a world the chart
+## keeps awake is stepping while it waits): wait, bounded, until it shows every register.
+func _field_catches_up(field: QuantumField3D, qc) -> void:
+	for _i in range(120):
+		await process_frame
+		if int(field.rig_field_status().get("registers", -1)) == int(qc.register_map.num_qubits):
+			return
 
 
 func _frames(count: int) -> void:

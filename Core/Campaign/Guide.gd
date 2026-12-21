@@ -2515,7 +2515,8 @@ static func _free_terminal(q: Dictionary, protect: Array = []) -> Dictionary:
 	var best = null
 	var best_rank := 1 << 30
 	for t in farm.terminal_pool.get_all_terminals():
-		if t == null or not bool(t.is_bound):
+		# A probe the chart holds cannot be brought home: only Cull lets it go.
+		if t == null or not bool(t.is_bound) or bool(t.held_by_chart):
 			continue
 		var bname := str(t.bound_biome_name)
 		var tcol := int(t.bound_register_id)
@@ -2620,13 +2621,14 @@ static func _make_room(biome: String, atom: String, q: Dictionary) -> Dictionary
 	return _chord(parts, q, "make room")
 
 
-## Some probe is already out on `biome` (a plot there is attended).
+## Some probe of the player's is already out on `biome` (a plot there is
+## attended). The probe the chart holds is not the player's: it never counts.
 static func _has_probe_in(biome: String) -> bool:
 	var farm = UIP._active_farm()
 	if farm == null or farm.terminal_pool == null:
 		return false
 	for t in farm.terminal_pool.get_all_terminals():
-		if t != null and bool(t.is_bound) and str(t.bound_biome_name) == biome:
+		if t != null and bool(t.is_bound) and not bool(t.held_by_chart) and str(t.bound_biome_name) == biome:
 			return true
 	return false
 

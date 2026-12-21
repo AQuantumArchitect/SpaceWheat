@@ -332,9 +332,15 @@ attention, and there is no third state.
    measurement, no projection. Gather on an attended plot with a bank pays
    the bank for 1🧺 and **releases the probe**; with an empty bank it releases the
    probe and charges nothing. Gather never leaves the probe bound, so the plot returns
-   to fog. Reap (Captain, hold Shift+Q) pays every bank, runs its rite, then releases every probe. The keyboard loop crosses hats twice (attend on the Captain, strike on the Ace, gather on the Captain); the pointer loop crosses none.
+   to fog. Reap (Captain, hold Shift+Q) pays every bank, runs its rite, then releases every probe the player attended. The keyboard loop crosses hats twice (attend on the Captain, strike on the Ace, gather on the Captain); the pointer loop crosses none.
 
-**Nothing attended = dormant.** When no plot anywhere is attended, the batcher stops stepping
+**A charted icon stays attended.** Charting a place (Captain R) makes the chart hold a probe on the
+register of the parent graph that the icon hangs from (`Terminal.held_by_chart`, `Farm.hold_chart_probe`;
+derived on every chart and load, never saved). Gather and Reap pay a held probe's bank and leave it on,
+and a graph attended only by held probes is not in Reap's season. Only Cull lets a held probe go.
+
+**Nothing attended = dormant** (a fresh boot, before anything is charted: a charted world is never
+dormant unless paused). When no plot anywhere is attended, the batcher stops stepping
 ρ (`BiomeEvolutionBatcher.is_attention_dormant`), so the world parks exactly
 where you left it (and stays parked across save/load). Music follows one
 signal only, `BiomeEvolutionBatcher.evolution_running(bool)`: it plays while ρ

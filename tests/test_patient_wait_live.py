@@ -5,7 +5,8 @@ drive watches a board's asks. When the simulated clock has not moved the world i
 dormant (nothing attended), and unstall_clock acts as a player would: the pause verb, or the
 Captain's Attend. tests/test_honest_opening.py pins that routine on a scripted rig; the drive's
 real runs never entered it. These two cases stand at a real board in each stalled state and
-call the drive's own let_clock_run.
+call the drive's own let_clock_run. (Since the chart holds a probe on every charted place, the first
+case is the awake world; the dormant branch is pinned on the scripted rig.)
 
 How the board is reached. A fresh boot at player parity (RIG_UNLOCK_ALL=0) has the Deals
 board locked until the opening is played (3 to 5 minutes of drive). The repo's existing
@@ -40,7 +41,13 @@ def stand(rig_boot):
 
 
 def attended(d):
-    return [(p["biome"], p["key"]) for p in d.t("plot_glance")["plots"] if p.get("attended")]
+    """The plots the player attended: a probe the chart holds is not the player's."""
+    return [(p["biome"], p["key"]) for p in d.t("plot_glance")["plots"]
+            if p.get("attended") and not p.get("held_by_chart")]
+
+
+def held(d):
+    return [(p["biome"], p["key"]) for p in d.t("plot_glance")["plots"] if p.get("held_by_chart")]
 
 
 def checked(d):
@@ -70,37 +77,32 @@ def clock_moves(d, wall=1.5):
     return b != a, (a, b)
 
 
-def test_a_dormant_world_is_woken_by_one_attend_and_the_board_comes_back(stand):
+def test_a_charted_world_with_nothing_attended_by_the_player_is_awake_and_the_wait_presses_nothing(stand):
+    """A charted place keeps a probe attended (stage 2c), so the world a player stands in after the
+    opening is never dormant: the clock runs with no plot attended by the player, and the stalled
+    clock routine finds nothing to fix. (The dormant branch, a fresh boot's, is pinned on the
+    scripted rig in tests/test_honest_opening.py.)"""
     d = stand
     d.act = "act1"
-    assert d.attention_state() == (False, True), "the fixture starts dormant: nothing attended"
+    assert held(d), "the chart holds a probe on every charted place"
     assert attended(d) == [] and checked(d) == []
+    assert d.attention_state() == (False, False), "not paused, and not dormant: the held probes attend the world"
     worn0 = d.hats.worn()
     wallet0 = d.wallet()
     d.open_deals(BIOME)
     assert d.t("board_state")["visible"] is True
     faction = watch_target(d)
     moved, span = clock_moves(d)
-    assert not moved, "dormant: the simulated clock stands still (%s)" % (span,)
+    assert moved, "awake: the simulated clock runs with nothing the player attended (%s)" % (span,)
 
     assert d.let_clock_run(faction, BIOME, seconds=3.0) is False
 
-    assert d._acts.get("attend") == 1, (d._acts, d._attend_refused)
-    assert d._attend_refused is None and not d._acts.get("resume")
-    got = attended(d)
-    assert len(got) == 1 and got[0][0] == BIOME, got
-    assert checked(d) == [], "no plot left checked: the plot key only focused it, and no unmark key was pressed"
+    assert not d._acts.get("attend") and not d._acts.get("resume"), d._acts
+    assert attended(d) == [] and checked(d) == []
     assert d.hats.worn() == worn0
-    assert d.t("board_state")["visible"] is True, "the board is open again"
-    assert not d.attention_state()[0] and not d.attention_state()[1]
-    moved, span = clock_moves(d)
-    assert moved, "after the attend the simulated clock runs (%s)" % (span,)
+    assert d.t("board_state")["visible"] is True
     assert d._sim_elapsed > 0.5, d._sim_elapsed
-    # The Attend costs bread (one loaf when measured); nothing else in the wallet moved.
-    wallet1 = d.wallet()
-    changed = {k: (wallet0.get(k, 0), wallet1.get(k, 0)) for k in set(wallet0) | set(wallet1)
-               if wallet0.get(k, 0) != wallet1.get(k, 0)}
-    assert set(changed) <= {"\U0001F35E"} and all(b < a for a, b in changed.values()), changed
+    assert d.wallet() == wallet0, "nothing was bought or spent"
 
 
 def test_a_paused_world_is_resumed_by_the_pause_verb_and_the_board_comes_back(stand):

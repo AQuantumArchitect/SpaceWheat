@@ -578,12 +578,13 @@ func action_pop(grid_pos: Vector2i) -> Dictionary:
 
 	_detach_terminal_from_plot(terminal)
 	var result = ProbeActions.action_pop(terminal, terminal_pool, economy, farm)
-	if not result.get("success", false) or bool(result.get("noop", false)):
+	if not result.get("released", false):
 		# The probe was not released: a refused gather (short 🧺, cost commit
-		# failure, …) or a no-op. Left detached, the plot is dead — Attend
-		# says "already attended" (pool still binds the register), Strike
-		# says "Unattended", Gather says "No terminal" (playtest
-		# 2026-10-29). Put the probe back.
+		# failure, …), a no-op, or a probe the chart holds (its bank is paid
+		# and it stays on). Left detached, the plot is dead — Attend says
+		# "already attended" (pool still binds the register), Strike says
+		# "Unattended", Gather says "No terminal" (playtest 2026-10-29). Put
+		# the probe back.
 		_reattach_terminal_to_plot(terminal)
 	if bool(result.get("noop", false)):
 		return result
@@ -1702,7 +1703,7 @@ func probe_cycle(biome_name: String, register_id: int = -1) -> Dictionary:
 
 	_detach_terminal_from_plot(terminal)
 	var pop = ProbeActions.action_pop(terminal, terminal_pool, economy, farm)
-	if not pop.get("success", false):
+	if not pop.get("released", false):
 		_reattach_terminal_to_plot(terminal)
 	_emit_farm_action("pop", pop)
 
@@ -1785,11 +1786,12 @@ func victory_lap() -> Dictionary:
 			continue
 		_detach_terminal_from_plot(terminal)
 		var pop = ProbeActions.action_pop(terminal, terminal_pool, economy, farm)
+		if not pop.get("released", false):
+			_reattach_terminal_to_plot(terminal)
 		if pop.get("success", false):
 			harvest_total += 1
 			_emit_farm_action("pop", pop)
 		else:
-			_reattach_terminal_to_plot(terminal)
 			harvest_failures.append({
 				"terminal": terminal.terminal_id,
 				"error": str(pop.get("error", "unknown")),
@@ -1869,11 +1871,12 @@ func victory_lap_partial(selected_biomes: Array[String] = [], max_registers: int
 		_emit_farm_action("measure", measure)
 		_detach_terminal_from_plot(terminal)
 		var pop = ProbeActions.action_pop(terminal, terminal_pool, economy, farm)
+		if not pop.get("released", false):
+			_reattach_terminal_to_plot(terminal)
 		if pop.get("success", false):
 			popped_total += 1
 			_emit_farm_action("pop", pop)
 		else:
-			_reattach_terminal_to_plot(terminal)
 			pop_failures.append({"biome": t_biome, "error": str(pop.get("error", "unknown"))})
 
 	var milk_amount = 0.0

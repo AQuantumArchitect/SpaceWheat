@@ -182,7 +182,10 @@ def test_a_saved_probe_follows_its_biome_when_the_rows_move(probe):
     assert p["attended"] and p["row_moved"], p
     assert p["followed_biome"] == "Village" and p["followed_register"] == p["register_before"], p
     assert p["assignment_follows"], p
-    assert p["left_behind_biome"] != "Village" and not p["left_behind_active"], p
+    # The old row now belongs to another place: nothing of the Village's probe is left on it. A
+    # probe there is the one the chart holds for that place.
+    assert p["left_behind_biome"] != "Village", p
+    assert not p["left_behind_active"] or p["left_behind_held"], p
 
 
 def test_a_seventh_inside_refuses_and_names_cull_and_close_keeps_the_node(probe):

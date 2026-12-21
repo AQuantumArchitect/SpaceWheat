@@ -2018,6 +2018,7 @@ func close_inside(node_id: String) -> Dictionary:
 		"total_icon_credits": 0, "total_credits": 0, "biome_name": str(world_tree.nodes[node_id].get("name", ""))}
 	var closed_names: Array[String] = []
 	for id in world_tree.close(node_id):
+		release_chart_probe(id)
 		var name := str(world_tree.nodes[id].get("name", ""))
 		var biome = _get_loaded_biome_ref(name)
 		if biome == null:
@@ -2216,7 +2217,79 @@ func restore_charted(node_id: String) -> Dictionary:
 		return {"success": false, "error": "build_failed", "biome_name": biome_name,
 			"message": "The world inside %s did not build." % biome_name}
 	world_tree.mark_charted(node_id)
+	hold_chart_probe(node_id)
 	return {"success": true, "node_id": node_id, "biome_name": biome_name}
+
+
+## A charted icon stays attended: the chart holds a probe on the register of
+## the parent graph the icon hangs from, so the inside always has a reading
+## from its parent and keeps evolving when you leave. A register that is
+## already attended is marked, not bound twice. The root hangs from nothing,
+## so nothing is held for it. Derived on every chart, never saved.
+func hold_chart_probe(node_id: String) -> void:
+	var held := _chart_probe_spot(node_id)
+	if held.is_empty() or terminal_pool == null:
+		return
+	var register := int(held["register"])
+	var parent_name := str(held["parent_name"])
+	var terminal = terminal_pool.get_terminal_for_register(register, parent_name)
+	if terminal == null:
+		terminal = terminal_pool.get_unbound_terminal()
+		if terminal == null:
+			push_warning("Chart: no free probe to hold %s on %s" % [node_id, parent_name])
+			return
+		var biome = grid.get_biome(parent_name)
+		var pair: Dictionary = biome.get_register_emoji_pair(register) if biome.has_method("get_register_emoji_pair") else {}
+		if not terminal_pool.bind_terminal(terminal, register, parent_name, pair):
+			return
+		var row := get_biome_row(parent_name)
+		terminal.grid_position = Vector2i(register, row) if row >= 0 else GridSentinel.INVALID_POSITION
+		if terminal.grid_position != GridSentinel.INVALID_POSITION and grid != null:
+			var plot = grid.get_plot(terminal.grid_position)
+			if plot:
+				plot.terminal = terminal
+			reveal_plot(terminal.grid_position)
+	terminal.held_by_chart = true
+
+
+## The chart holds a probe for every charted place (a load re-derives them).
+func hold_chart_probes() -> void:
+	if world_tree == null:
+		return
+	for id in world_tree.charted_ids():
+		hold_chart_probe(id)
+
+
+## Let go of the probe the chart holds for this node (Cull closing it).
+func release_chart_probe(node_id: String) -> void:
+	var held := _chart_probe_spot(node_id)
+	if held.is_empty() or terminal_pool == null:
+		return
+	var terminal = terminal_pool.get_terminal_for_register(int(held["register"]), str(held["parent_name"]))
+	if terminal == null or not bool(terminal.held_by_chart):
+		return
+	if terminal.grid_position != GridSentinel.INVALID_POSITION and grid != null:
+		var plot = grid.get_plot(terminal.grid_position)
+		if plot and plot.terminal == terminal:
+			plot.terminal = null
+	terminal_pool.release_terminal(terminal)
+
+
+## The register of the built parent graph a node hangs from, {} when there is
+## none (the root, a parent that is not built, a register that moved away).
+func _chart_probe_spot(node_id: String) -> Dictionary:
+	if world_tree == null or grid == null or not world_tree.nodes.has(node_id):
+		return {}
+	var parent_id := world_tree.parent(node_id)
+	if parent_id == "":
+		return {}
+	var parent_name := str(world_tree.nodes[parent_id].get("name", ""))
+	if not grid.has_biome(parent_name):
+		return {}
+	var register := world_tree.register_of(node_id)
+	if register < 0:
+		return {}
+	return {"register": register, "parent_name": parent_name}
 
 
 ## Seat every word the tree's rows promise into the graph that holds it: a row

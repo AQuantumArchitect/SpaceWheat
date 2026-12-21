@@ -35,14 +35,19 @@ def test_gather_pays_a_bank_and_lets_an_empty_attended_plot_go() -> None:
 
 
 def test_gather_does_not_collapse_or_blank() -> None:
-    # Gather always releases the probe: it is never left bound.
+    # Gather releases the probe: it is never left bound, except the one the chart holds
+    # (its bank is paid, it stays on, only Cull lets it go).
     pop = body(PROBE, "action_pop")
     for gather_step in (pop, body(PROBE, "_prepare_pop_result"), body(PROBE, "_pay_bank")):
         for call in ("action_measure(", "_project_register(", "_drain_register("):
             assert call not in gather_step
     assert "terminal_pool.release_terminal(terminal)" in pop
     assert 'harvest_result["released"] = true' in pop
-    assert '["released"] = false' not in pop
+    # The one place a gather keeps the probe is the held one, ahead of the release.
+    assert pop.count('["released"] = false') == 1
+    held = pop[:pop.index('["released"] = false')]
+    assert "if bool(terminal.held_by_chart):" in held
+    assert pop.index('["released"] = false') < pop.index("terminal_pool.release_terminal(terminal)")
     assert "terminal.lit" not in pop
     assert "\n\t\t_reattach_terminal_to_plot(terminal)" in body(INST, "action_pop")
 

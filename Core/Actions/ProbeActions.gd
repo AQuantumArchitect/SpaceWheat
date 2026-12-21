@@ -820,8 +820,14 @@ static func action_pop(terminal, terminal_pool, economy = null, farm = null) -> 
 	var biome_name = harvest_result.get("biome_name", "")
 	var register_id = harvest_result.get("register_id", -1)
 
-	# Gather never leaves the probe bound: the bank is paid (or was empty) and
-	# the plot goes back to unattended. rho is untouched.
+	# Gather lets the probe go: the bank is paid (or was empty) and the plot goes
+	# back to unattended. rho is untouched. A probe the chart holds stays on:
+	# only Cull lets it go.
+	if bool(terminal.held_by_chart):
+		terminal.strikes.clear()
+		terminal.state_changed.emit(terminal)
+		harvest_result["released"] = false
+		return harvest_result
 	terminal_pool.release_terminal(terminal)
 	harvest_result["released"] = true
 	_log("info", "farm", "📤", "Register %d released in %s" % [register_id, biome_name if biome_name else "biome"])
@@ -967,7 +973,7 @@ static func _release_every_probe(farm) -> Array:
 	if pool == null:
 		return released
 	for terminal in pool.get_all_terminals():
-		if terminal == null or not terminal.is_bound:
+		if terminal == null or not terminal.is_bound or bool(terminal.held_by_chart):
 			continue
 		var gp: Vector2i = terminal.grid_position
 		var tid: String = str(terminal.terminal_id)
@@ -1031,6 +1037,11 @@ static func _prepare_pop_result(terminal, terminal_pool, economy = null, farm = 
 
 	if terminal.has_banked():
 		return _pay_bank(terminal, economy, farm)
+
+	# The chart holds this probe and nothing is banked: there is nothing to pay
+	# and it does not let go.
+	if bool(terminal.held_by_chart):
+		return _noop("held_by_chart", "The chart holds this probe; nothing banked.")
 
 	# Attended with an empty bank: Q lets the plot go and charges nothing.
 	# Gather never disturbs the quantum state: no measurement, no projection.
@@ -1186,8 +1197,12 @@ static func _get_active_biomes_for_reap(farm) -> Array:
 			var has_terminal_context = false
 			var biome_name_str = str(biome_name)
 			if terminal_pool.has_method("get_terminals_in_biome"):
-				var terminals = terminal_pool.get_terminals_in_biome(biome_name_str)
-				has_terminal_context = not terminals.is_empty()
+				# A probe the chart holds keeps its graph evolving but does not put
+				# the graph in the season: only a probe the player attended does.
+				for t in terminal_pool.get_terminals_in_biome(biome_name_str):
+					if not bool(t.held_by_chart):
+						has_terminal_context = true
+						break
 			if not has_terminal_context:
 				continue
 		out.append(biome)

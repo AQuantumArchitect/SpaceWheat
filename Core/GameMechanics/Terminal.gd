@@ -44,6 +44,12 @@ var south_emoji: String = ""
 ## Attended = bound. There is no third state.
 var is_bound: bool = false
 
+## True when the chart of an icon holds this probe on the register the icon
+## hangs from, so the inside always has a reading from its parent. Derived by
+## Farm.hold_chart_probe on every chart, never saved. Gather and Reap pay the
+## bank and leave a held probe on; only Cull (a release) lets it go.
+var held_by_chart: bool = false
+
 ## Grid position where this terminal's bubble is displayed
 ## Set when ATTEND places the bubble, cleared when the probe is released
 var grid_position: Vector2i = GridSentinel.INVALID_POSITION
@@ -97,6 +103,7 @@ func unbind() -> void:
 	bound_register_id = -1
 	bound_biome_name = ""
 	is_bound = false
+	held_by_chart = false
 	strikes.clear()
 	current_emoji = ""
 	north_emoji = ""
