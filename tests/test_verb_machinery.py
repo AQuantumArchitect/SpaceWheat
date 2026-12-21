@@ -104,6 +104,17 @@ def test_ctrl_is_not_a_chord_key(live):
     assert h["ctrl_hold"] == ["reap"], "and holds exactly as Shift+Q does"
 
 
+def test_a_hold_ends_when_its_chord_hat_or_mode_changes_under_it(live):
+    h = live["hold"][0]
+    assert h["shift_up_armed"] == "", "Shift let go: the chips stop showing the hold verb at once"
+    assert h["shift_up_first"] == [], "Shift let go before the threshold: no Reap and no tap"
+    assert h["hat_changed_armed"] == "", "a hat change drops the hold"
+    assert h["hat_changed_mid_hold"] == [], "the hold does not land on a hat it was not armed on"
+    assert h["multi_off_mid_hold"] == [], "latched MULTI turned off drops the hold"
+    ctx = read_source("UI/Managers/UIContextController.gd")
+    assert "hold_armed_live != _hold_armed_live" in ctx, "the chips rebuild when a hold arms, fires or is dropped"
+
+
 def test_no_ctrl_shift_chord_is_left_anywhere_in_the_code():
     hits = []
     for top in ("Core", "UI", "tools", "docs/GAME_CODEX.md", "docs/HOW_TO_PLAY.md", "\U0001F344"):

@@ -246,7 +246,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	# Handle keyboard input for the quantum instrument.
 	if event is InputEventKey and not event.pressed:
 		# A key coming up ends the hold it armed (tap on release, or nothing if the
-		# hold already fired); every other release is none of ours.
+		# hold already fired); every other release is none of ours. Shift coming up
+		# is the chord changing under a hold that has not fired.
+		if event.keycode == KEY_SHIFT and not _key_hold.is_empty():
+			_key_hold["shift_down"] = false
+			return
 		if _release_key_hold(event):
 			get_viewport().set_input_as_handled()
 		return
@@ -400,7 +404,10 @@ func _arm_key_hold(key: String, shift: bool) -> bool:
 	var shifted := shift or multi_select_mode
 	if not ToolConfig.has_hold(frame, key, ToolConfig.chord_of(shifted)):
 		return false
-	_key_hold = {"key": key, "frame": frame, "shift": shifted, "msec": Time.get_ticks_msec(), "fired": false}
+	_key_hold = {
+		"key": key, "frame": frame, "mode": ToolConfig.get_frame_mode_index(frame),
+		"shift": shifted, "shift_down": shift, "msec": Time.get_ticks_msec(), "fired": false,
+	}
 	set_process(true)
 	return true
 
@@ -409,9 +416,24 @@ func _key_hold_elapsed() -> float:
 	return float(Time.get_ticks_msec() - int(_key_hold.get("msec", 0))) / 1000.0
 
 
+## A hold is the key, on the hat and mode, under the chord, that it was armed with.
+## While it has not fired, changing any of the three ends it: nothing fires, and
+## the key's release does nothing. (Once it has fired there is nothing left to end.)
+func _key_hold_still_holds() -> bool:
+	if bool(_key_hold.get("fired", false)):
+		return true
+	var frame := ToolConfig.get_current_frame()
+	if frame != str(_key_hold["frame"]) or ToolConfig.get_frame_mode_index(frame) != int(_key_hold["mode"]):
+		return false
+	return (bool(_key_hold["shift_down"]) or multi_select_mode) == bool(_key_hold["shift"])
+
+
 func _process(_delta: float) -> void:
 	if _key_hold.is_empty():
 		set_process(false)
+		return
+	if not _key_hold_still_holds():
+		_key_hold = {}
 		return
 	if not bool(_key_hold["fired"]) and _key_hold_elapsed() >= PlotTile.LONG_PRESS_TIME:
 		_fire_key_hold()
@@ -427,6 +449,9 @@ func _release_key_hold(event: InputEvent) -> bool:
 	if _key_hold.is_empty() or InputBindingRegistry.get_label_for_keycode(event.keycode) != str(_key_hold["key"]):
 		return false
 	var held := _key_hold
+	if not _key_hold_still_holds():
+		_key_hold = {}
+		return true
 	if not bool(held["fired"]):
 		if _key_hold_elapsed() >= PlotTile.LONG_PRESS_TIME:
 			_fire_key_hold()

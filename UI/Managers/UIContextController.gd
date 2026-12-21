@@ -30,6 +30,7 @@ var _multi_live: bool = false
 ## The chord the chips show (ToolConfig.CHORD_*): "" plain, "shift" while multi-select
 ## is live; one rule for every key. A key held down for its hold verb shows that verb.
 var _chord_live: String = ToolConfig.CHORD_PLAIN
+var _hold_armed_live: String = ""
 var _window_focused: bool = true
 var _awaiting_shift_event: bool = false
 
@@ -52,7 +53,11 @@ func _process(delta: float) -> void:
 	var allow_shift := _window_focused and not _awaiting_shift_event
 	var multi_live := is_instance_valid(quantum_input) and VerbGrammar.is_multi_live(quantum_input, allow_shift)
 	var chord_live := VerbGrammar.live_chord(multi_live) if multi_live or allow_shift else ToolConfig.CHORD_PLAIN
-	var multi_changed := multi_live != _multi_live or chord_live != _chord_live
+	# The chip that shows the hold verb follows the key going down, firing and being
+	# dropped, so the arming key is part of what makes the chips rebuild.
+	var hold_armed_live: String = quantum_input.hold_armed_key() if is_instance_valid(quantum_input) and quantum_input.has_method("hold_armed_key") else ""
+	var multi_changed := multi_live != _multi_live or chord_live != _chord_live or hold_armed_live != _hold_armed_live
+	_hold_armed_live = hold_armed_live
 	_multi_live = multi_live
 	_chord_live = chord_live
 	if action_bar_manager:
