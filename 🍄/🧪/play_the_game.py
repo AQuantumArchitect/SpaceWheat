@@ -12,6 +12,7 @@ import sys, time, json
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
+from hat_keys import Hats  # noqa: E402
 from rig_client import RigClient  # noqa: E402
 
 SHOTS = HERE / "playthrough_shots"
@@ -81,13 +82,15 @@ def main():
 
         print("\n================ 5. PLAY THE LOOP (measure + harvest via keys) ================")
         before = totals("before play")
-        key("8")                       # Ace hat
+        hats = Hats(cmd)
+        hats.wear("ace", settle=4)
         for plot in ["T", "G"]:        # biome T, plot G
             key(plot, s=2)
-        key("E", s=5)                  # Measure (projective collapse -> resource)
+        hats.verb("ace", "fast_forward", settle=4)  # attend
+        hats.verb("ace", "measure", settle=5)
         shot("03_after_measure")
         key("'", s=2, shift=True)      # Shift+' bulk-selects all plots (plain ' is NULL)
-        key("Q", s=3); key("F", s=4)   # mass-harvest (Q -> F confirm)
+        hats.verb("ace", "pop", chord="shift", settle=3)
         shot("04_after_harvest")
         after = totals("after play")
         gained = {k: after.get(k, 0) - before.get(k, 0) for k in set(after) | set(before)

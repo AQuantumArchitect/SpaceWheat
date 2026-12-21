@@ -21,6 +21,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))  # 🍄/🎛️
+from hat_keys import Hats  # noqa: E402
 from rig_client import RigClient  # noqa: E402
 
 SHOTS = HERE / "playthrough_shots"
@@ -140,39 +141,39 @@ def main():
         # cycle hats via Tab, then direct-select, verifying disabled Spark(4)/Merchant(6)
         for i in range(7):
             keys(c, f"tab_hat_{i}", ["TAB"], shot=(i in (0, 3, 6)))
-        for hatkey, hatname in [("8", "ace"), ("0", "druid"), ("9", "operator"),
-                                ("7", "captain"), ("5", "icon")]:
-            keys(c, f"hat_{hatname}", [hatkey])
+        hats = Hats(lambda action, **kw: snap(c, action, action, **kw))
+        for hat in ("ace", "druid", "operator", "captain", "icon"):
+            hats.wear(hat, settle=4)
+            screenshot(c, f"hat_{hat}")
         # Lindblad hats — always selectable; their verbs grey on closed ground
-        keys(c, "hat_spark_sealed_ground", ["4"])
+        hats.wear("spark", settle=4)
+        screenshot(c, "hat_spark_sealed_ground")
         snap(c, "spark_policy", "policy_snapshot")
-        keys(c, "hat_merchant_sealed_ground", ["6"])
-        # Druid sub-modes
-        keys(c, "druid_submodes", ["0", "1", "2", "3"])
+        hats.wear("merchant", settle=4)
+        screenshot(c, "hat_merchant_sealed_ground")
+        hats.wear("druid", settle=4)
+        for axis in ("X", "Y", "Z"):
+            hats.select_mode("druid", axis, settle=4)
+        screenshot(c, "druid_submodes")
 
         # ============ PHASE 3: gameplay actions ============
         keys(c, "select_biome_T", ["T"], shot=False)
         keys(c, "select_plot_G", ["G"], shot=False)
-        keys(c, "ace_hat", ["8"], shot=False)
-        # E = Measure (projective collapse + pause)
-        keys(c, "ace_measure_E", ["E"])
+        hats.verb("ace", "fast_forward", settle=4)  # attend
+        hats.verb("ace", "measure", settle=4)
+        screenshot(c, "ace_measure")
         snap(c, "after_measure_grid", "grid_snapshot")
         snap(c, "after_measure_resources", "resource_snapshot")
-        # F = resume
-        keys(c, "ace_resume_F", ["F"], shot=False)
-        # R = Plant (inert in closed system)
-        keys(c, "ace_plant_R_inert", ["R"])
-        # Q = Harvest → pending QF confirm; F confirms
-        keys(c, "ace_harvest_Q_pending", ["Q"])
-        keys(c, "ace_harvest_F_confirm", ["F"])
+        hats.verb("ace", "pop", settle=4)
+        screenshot(c, "ace_gather")
         snap(c, "after_harvest_resources", "resource_snapshot")
-        # Druid Hadamard + rotations
-        keys(c, "druid_hat2", ["0"], shot=False)
-        keys(c, "druid_hadamard_E", ["E"])
-        keys(c, "druid_rotations", ["Q", "R"])
-        # Operator gate
-        keys(c, "operator_hat", ["9"], shot=False)
-        keys(c, "operator_inspect_E", ["E"])
+        hats.verb("druid", "hadamard", settle=4)
+        screenshot(c, "druid_hadamard")
+        hats.verb("druid", "rotate_down", settle=4)
+        hats.verb("druid", "rotate_up", settle=4)
+        screenshot(c, "druid_rotations")
+        hats.verb("operator", "inspect", settle=4)
+        screenshot(c, "operator_inspect")
         # time scale
         keys(c, "timescale_faster", ["EQUAL", "EQUAL"])
         keys(c, "timescale_slower", ["MINUS", "MINUS"])
@@ -191,9 +192,11 @@ def main():
                                   "BACKSLASH", "SLASH", "QUOTELEFT", "COMMA", "PERIOD"], settle=2)
         # bulk select then mass harvest
         keys(c, "bulk_select_apostrophe", [{"key": "APOSTROPHE", "shift": True}])  # Shift+' bulk-checks; plain ' is NULL
-        keys(c, "mass_harvest_shiftQ", [{"key": "Q", "shift": True}, {"key": "F"}])
+        hats.verb("ace", "pop", chord="shift", settle=4)
+        screenshot(c, "mass_gather")
         # rapid hat churn (incl. disabled)
-        keys(c, "rapid_hat_churn", ["4", "5", "6", "7", "8", "9", "0"], settle=1, shot=False)
+        for row in hats.table():
+            hats.wear(row["hat"], settle=1, force=True)
         screenshot(c, "after_hat_churn")
         # surface teleport while overlay open (M then Z without ESC)
         keys(c, "teleport_M", ["M"], shot=False)
@@ -202,7 +205,9 @@ def main():
         keys(c, "teleport_to_farm_esc", ["ESCAPE", "ESCAPE"], shot=False)
         # number hats while an overlay is open
         keys(c, "open_V_then_hats", ["V"], shot=False)
-        keys(c, "hats_under_overlay", ["8", "0", "9"], settle=2)
+        for hat in ("ace", "druid", "operator"):
+            hats.wear(hat, settle=2, force=True)
+        screenshot(c, "hats_under_overlay")
         keys(c, "close_V", ["ESCAPE"], shot=False)
         screenshot(c, "final_state")
 

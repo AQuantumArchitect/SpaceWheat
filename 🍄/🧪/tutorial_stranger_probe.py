@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "\U0001F39B️"))
+from hat_keys import Hats, MenuKeys  # noqa: E402
 from rig_client import RigClient  # noqa: E402
 
 _t = [0]
@@ -115,17 +116,19 @@ def main():
         print("boot wallet:", json.dumps(wallet(), ensure_ascii=False))
         print("offers at boot:", [str(o.get("tutorial_teaches", o.get("body", "")))[:40] for o in offers()])
 
+        hats = Hats(t)
+        menu = MenuKeys(press)
         dk = biome_key("TheDemos")
         fk = biome_key("StarterForest")
 
         # STEP 0 core_loop — hint: G (or tap), F attends, R strikes, Q extracts.
         def drive0(_rnd):
             press(dk, settle=6)
-            press("8", settle=4)
+            hats.wear("ace", settle=4)
             press("g", settle=6)
-            press("f", settle=10)
-            press("r", settle=12)
-            press("q", settle=10)
+            hats.verb("ace", "fast_forward", settle=10)
+            hats.verb("ace", "measure", settle=12)
+            hats.verb("ace", "pop", settle=10)
         run_step("core_loop", drive0)
 
         # STEP 1 contracts — hint: C board, accept, deliver 2x🌾. (The 2026-08-17
@@ -134,11 +137,11 @@ def main():
         def drive2(_rnd):
             if float(wallet().get("🌾", 0)) < 2:
                 press(dk, settle=6)
-                press("8", settle=4)
+                hats.wear("ace", settle=4)
                 press("g", settle=4)
-                press("f", settle=8)
-                press("r", settle=10)
-                press("q", settle=8)
+                hats.verb("ace", "fast_forward", settle=8)
+                hats.verb("ace", "measure", settle=10)
+                hats.verb("ace", "pop", settle=8)
         run_step("contracts", drive2, rounds=8)
 
         # STEP 2 wayfinding — hint: the biome tabs; arrival IS the gate
@@ -148,18 +151,18 @@ def main():
             press(fk, settle=10)
         run_step("wayfinding", drive3)
 
-        # STEP 3 superposition — hint: Druid hat (0), E Hadamard, coherence>=0.3.
+        # STEP 3 superposition — hint: Druid Hadamard, coherence>=0.3.
         def drive4(rnd):
             press(fk, settle=8)
-            press("0", settle=4)
+            hats.wear("druid", settle=4)
             press("ghjkl;"[rnd % 6], settle=4)
-            press("e", settle=8)
+            hats.verb("druid", "hadamard", settle=8)
         run_step("superposition", drive4)
 
-        # STEP 4 entanglement — hint: Operator (9), Shift-check two plots, R, pick Bell (Q).
+        # STEP 4 entanglement — hint: Operator, Shift-check two plots, build gate, pick Bell.
         def drive5(_rnd):
             press(fk, settle=8)
-            press("9", settle=4)
+            hats.wear("operator", settle=4)
             # Stray checks accumulate from plain re-presses (re-press on the
             # current plot toggles its checkbox) — clear before checking the
             # deliberate pair, exactly like a player tidying the board with '.
@@ -169,22 +172,22 @@ def main():
                 t("press_key", keycode=39, settle_frames=6)
             press("g", settle=6, shift=True)
             press("h", settle=6, shift=True)
-            press("r", settle=10)      # opens the gate picker
-            press("q", settle=12)      # Bell
+            hats.verb("operator", "build_gate", settle=10)
+            menu.pick_word("q", settle=12)      # Bell
             t("time_skip", phrames=300)
         run_step("entanglement", drive5, rounds=8)
 
         # STEP 5 reap_season — the CAPSTONE: come home, put the field in play
         # (reap only has material when attended plots are still in the season),
-        # then Ace hat (8), Shift+F. Locked by the funnel until this step is
+        # then Reap Season. Locked by the funnel until this step is
         # live; the entanglement claim's 🍼 pays its cost, so a refusal here
         # is a real finding.
         def drive_reap(rnd):
             press(dk, settle=8)
-            press("8", settle=4)
+            hats.wear("ace", settle=4)
             press("ghjkl;"[rnd % 6], settle=4)
-            press("f", settle=8)           # attend — puts the plot in play
-            press("f", settle=12, shift=True)
+            hats.verb("ace", "fast_forward", settle=8)           # attend — puts the plot in play
+            hats.verb("ace", "reap", settle=12)
         run_step("reap_season", drive_reap)
 
         print("\ncompleted steps:", completed)

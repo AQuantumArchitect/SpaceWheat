@@ -15,6 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001f39b️"))
+from hat_keys import Hats  # noqa: E402
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
 
@@ -63,24 +64,23 @@ def get_sig(c):
 
 def incorporate_round(c, biome_key="T", phrames=1500):
     """Druid Hadamard → Icon track → time_skip → Icon incorporate."""
+    hats = Hats(lambda action, **kw: go(c, action, **kw))
     press(c, biome_key, 5)  # navigate to biome
     time.sleep(0.3)
-    # Druid E (Hadamard) on all plots — excites qubits off ground eigenstate
-    press(c, "0", 3)        # Druid hat
+    hats.wear("druid", settle=3)
     for pk in PLOT_KEYS:
         press(c, pk, 2)
-        press(c, "E", 3)
-    # Icon F — start Berry-phase tracking (do NOT re-press '5' between track + incorporate)
-    press(c, "5", 3)        # Icon hat
+        hats.verb("druid", "hadamard", settle=3)
+    hats.wear("icon", settle=3)
     for pk in PLOT_KEYS:
         press(c, pk, 2)
-        press(c, "F", 3)
+        hats.verb("icon", "toggle_berry_track", settle=3)
     # Let physics ripen the Berry phase (~2π solid-angle loop)
     go(c, "time_skip", phrames=phrames)
     # Icon R — incorporate into signature (if ripe; no-op if not, no cost)
     for pk in PLOT_KEYS:
         press(c, pk, 2)
-        press(c, "R", 4)
+        hats.verb("icon", "inject_icon", settle=4)
 
 
 def save_to_real_dir(c, filename):

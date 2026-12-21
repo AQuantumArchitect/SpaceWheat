@@ -15,6 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
+from hat_keys import MenuKeys, hats_from  # noqa: E402
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
 
@@ -40,6 +41,8 @@ def main():
     go = _driver.make_go(c, timeout_s=GO_TIMEOUT_S)
 
     press = _driver.make_press(c, settle_frames=PRESS_SETTLE_FRAMES, timeout_s=PRESS_TIMEOUT_S)
+    hats = hats_from(go, press)
+    menu = MenuKeys(press)
 
     def qstate(bn):
         return go("berry_state", biome=bn).get("qubits", [])
@@ -53,27 +56,23 @@ def main():
                 return s.get("key")
         return None
 
-    def ensure_hat(h):
-        other = "7" if h != "7" else "8"
-        press(other, 2); press(h, 2)
-
     def bridge(emoji, amount):
         go("add_resource", emoji=emoji, amount=amount)
 
     def incorporate(bn, ripen=900):
         qs = qstate(bn)
         plots = PLOT[:len(qs)] if qs else PLOT
-        ensure_hat("0")
+        hats.wear("druid", settle=2)
         for pk in plots:
-            press(pk, 3); press("E", 3)
-        ensure_hat("5")
+            press(pk, 3); hats.verb("druid", "hadamard", settle=3)
+        hats.wear("icon", settle=2)
         trk = [bool(q.get("tracked")) for q in qstate(bn)]
         for i, pk in enumerate(plots):
             if i < len(trk) and not trk[i]:
-                press(pk, 3); press("F", 3)
+                press(pk, 3); hats.verb("icon", "toggle_berry_track", settle=3)
         go("time_skip", phrames=ripen)
         for pk in plots:
-            press(pk, 3); press("R", 4)
+            press(pk, 3); hats.verb("icon", "inject_icon", settle=4)
 
     def clear_toasts(empty_pk):
         # F on an empty plot flattens the topmost toast (PlayerShell consumes it) or no-ops.
@@ -84,7 +83,7 @@ def main():
     def select_slot(slot_key, bn):
         before = len(qstate(bn))
         for _ in range(4):
-            press(slot_key, 4)
+            menu.pick_word(slot_key, settle=4)
             if len(qstate(bn)) > before:
                 return True
             if not go("submenu_state").get("in_submenu"):
@@ -95,17 +94,17 @@ def main():
         press(bk)
         bn = active_biome()
         nq = len(qstate(bn))
-        ensure_hat("5")
+        hats.wear("icon", settle=2)
         empties = PLOT[nq:] if nq < len(PLOT) else []
         for pk in (empties + PLOT):
             clear_toasts(pk)
-            press(pk, 3); press("R", 4)
+            press(pk, 3); hats.verb("icon", "inject_icon", settle=4)
             if not go("submenu_state").get("in_submenu"):
                 continue
             slots = go("submenu_state").get("slots", {})
             real = {k: v for k, v in slots.items() if v.get("north") and v.get("south")}
             if not real:
-                press("ESCAPE", 2); continue
+                menu.close(settle=2); continue
             order = [prefer] + [k for k in ("Q", "R", "E") if k != prefer]
             order = [k for k in order if k in real] or list(real.keys())
             k = order[0]
@@ -114,7 +113,7 @@ def main():
             if select_slot(k, bn):
                 print(f"    planted {v.get('north')}/{v.get('south')} via slot {k} → qubits now {len(qstate(bn))}")
                 return True
-            press("ESCAPE", 2)
+            menu.close(settle=2)
         print("    ✗ plant failed")
         return False
 

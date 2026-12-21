@@ -8,6 +8,7 @@ import os, sys, time
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
+from hat_keys import Hats  # noqa: E402
 from rig_client import RigClient  # noqa: E402
 
 _t = [0]
@@ -42,11 +43,12 @@ def main():
         print("READY display_mode=%s target=%s" % (display_mode, os.environ.get("RIG_RUNTIME_TARGET", "linux")))
         sample("boot_idle")
         # settle into the live farm and let physics run
-        go("press_key", key="4", settle_frames=10)   # Ace hat
+        hats = Hats(go)
+        hats.wear("ace", settle=10)
         sample("farm_idle")
-        go("press_key", key="F", settle_frames=10)   # fast-forward on
+        hats.verb("ace", "fast_forward", settle=10)
         sample("fast_forward", n=10)
-        go("press_key", key="E", settle_frames=10)   # pause
+        hats.press(hats.key_for_label("ace", "Pause"), settle=10)
         sample("paused")
         st = go("story_flags")
         print("flags fired:", len(st.get("fired", st.get("story_flags", []))) if isinstance(st, dict) else "?")

@@ -25,14 +25,18 @@ Quick Start (keyboard rig)
 
 3) Or drive it from Python (the normal way):
 
+     from itertools import count
+     from hat_keys import Hats                # 🍄/🧪/ on sys.path
      from rig_client import RigClient          # 🍄/🎛️/ on sys.path
      c = RigClient()
      c.clear_rig_files(preserve_live_sentinel=False)
      proc = c.start_listener(scenario_id="demos_normal")
      c.wait_for_ready(proc, timeout_s=300)
-     c.run_turn(1, "press_key", key="5", settle_frames=5)   # Icon hat
-     c.run_turn(2, "instrument_state")                      # read state back
-     c.run_turn(99, "stop"); c.terminate_listener(proc)
+     turns = count(1)
+     hats = Hats(lambda action, **kw: c.run_turn(next(turns), action, **kw))
+     hats.wear("icon", settle=5)
+     c.run_turn(next(turns), "instrument_state")                      # read state back
+     c.run_turn(next(turns), "stop"); c.terminate_listener(proc)
 
 4) Run a ready-made probe (headed screenshots, UI health, etc.):
      python3 🍄/🧪/screenshot_probe.py
