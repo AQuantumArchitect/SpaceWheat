@@ -7,6 +7,7 @@ extends "res://tests/smoke_test_base.gd"
 const FFL = preload("res://Core/Visualization/FieldForceLayout.gd")
 const R := 0.34
 const SEED := "TestBiome"
+const TIE_CURVE := [0.0, 0.01, 0.05, 0.1, 0.2, 0.278, 0.4, 0.65, 1.0]
 
 
 func _node(id: int, size: float = 0.8, centre: float = 0.7, ties: Dictionary = {}, news: float = 0.0) -> Dictionary:
@@ -23,6 +24,30 @@ func _place(nodes: Array, seed_name: String = SEED) -> Dictionary:
 
 func _d(pos: Dictionary, a: int, b: int) -> float:
 	return (Vector3(pos[a]) - Vector3(pos[b])).length()
+
+
+## Fixed, well-spread starts: node k of start s on a golden-angle spiral, turned by s. (seed_position
+## is no use here: ids that differ in the last digit hash to nearly the same direction.)
+func _start(n: int, s: int) -> Dictionary:
+	var pos := {}
+	for k in range(n):
+		var z := 1.0 - (2.0 * k + 1.0) / float(n)
+		var a := 2.39996323 * k + 0.7 * s
+		var rr := sqrt(maxf(0.0, 1.0 - z * z))
+		pos[k] = Vector3(rr * cos(a), z, rr * sin(a)).rotated(Vector3(1, 0, 0), 0.37 * s) * R * 1.5
+	return pos
+
+
+func _extent(pos: Dictionary) -> float:
+	var e := 0.0
+	for k in pos:
+		e = maxf(e, Vector3(pos[k]).length())
+	return e
+
+
+func _rest(nodes: Array, pos: Dictionary, extra: int) -> void:
+	for _i in range(extra):
+		FFL.step(nodes, pos, R, SEED)
 
 
 func _init() -> void:
@@ -67,7 +92,7 @@ func _init() -> void:
 	var before := {}
 	for k in sp:
 		before[k] = sp[k]
-	for _i in range(30):
+	for _i in range(31):
 		FFL.step(seven, sp, R, SEED)
 	var drift := 0.0
 	for k in sp:
@@ -183,4 +208,78 @@ func _init() -> void:
 		worst_drift = maxf(worst_drift, absf(float(spent) * FFL.STEP_S + carry2 - added))
 	_check(bad == 0, "the clock's remainder is never negative nor a whole step over", "%d of %d calls bad, worst %s" % [bad, calls, str(worst)])
 	_check(worst_drift < 1e-6, "time added equals time spent plus the remainder", "drift %s" % str(worst_drift))
+
+	# Issue 327. Every pair is sprung, so distance follows the tie at every strength.
+	# An isolated pair's rest distance falls strictly as the tie grows, for small and full bodies
+	# and for weak and full centrality.
+	var shelf_bound := -FFL.SHELF_Y - 2.0 * R
+	for sc in [[0.8, 0.7], [0.5, 0.5], [0.5, 1.0], [1.0, 0.5], [1.0, 1.0]]:
+		var curve: Array = []
+		for t in TIE_CURVE:
+			var pair := [_node(0, sc[0], sc[1], {1: t}), _node(1, sc[0], sc[1], {0: t})]
+			var ip := _place(pair)
+			_rest(pair, ip, 2000)
+			curve.append(_d(ip, 0, 1))
+		var mono := true
+		for k in range(1, curve.size()):
+			mono = mono and curve[k] < curve[k - 1] - 0.001
+		var txt := ""
+		for v in curve:
+			txt += "%.3f " % v
+		_check(mono, "isolated pair (size %.1f, centre %.1f): distance falls as the tie grows" % sc, txt)
+
+	# The five-register case: ties 0.278, 0.220, 0 and 0.0228 on register 0, from 20 spread starts.
+	var five_ok := 0
+	var five_ranked := 0
+	var five_ext := 0.0
+	for s in range(20):
+		var five := [_node(0, 0.8, 0.79, {1: 0.278, 2: 0.220, 3: 0.0, 4: 0.0228}), _node(1, 0.8, 0.79),
+			_node(2, 0.8, 0.79), _node(3, 0.8, 0.79), _node(4, 0.8, 0.79)]
+		var fp := _start(5, s)
+		FFL.settle(five, fp, R, "Start%d" % s)
+		_rest(five, fp, 2000)
+		if _d(fp, 0, 1) < _d(fp, 0, 3):
+			five_ok += 1
+		var untied_min := INF
+		for i in range(5):
+			for j in range(i + 1, 5):
+				if not (i == 0 and j in [1, 2, 4]):
+					untied_min = minf(untied_min, _d(fp, i, j))
+		if _d(fp, 0, 1) < _d(fp, 0, 2) and _d(fp, 0, 2) < untied_min:
+			five_ranked += 1
+		five_ext = maxf(five_ext, _extent(fp))
+	_check(five_ok == 20, "the most-tied pair sits closer than the least-tied pair from every start", "%d of 20" % five_ok)
+	_check(five_ranked == 20, "the 0.278 pair is closer than the 0.220 pair, which is closer than every untied pair", "%d of 20" % five_ranked)
+
+	# Six untied registers are held apart, not packed.
+	var six: Array = []
+	for i in range(6):
+		six.append(_node(i, 1.0, 0.5))
+	var sixp := _place(six)
+	_rest(six, sixp, 2000)
+	_check(FFL.min_clearance(six, sixp, R) > 0.0, "six untied full bodies do not overlap", str(FFL.min_clearance(six, sixp, R)))
+
+	# A Bell pair of floor-size bodies among four untied full bodies is clearly the closest pair.
+	var bell: Array = [_node(0, 0.5, 0.5, {1: 2.0}), _node(1, 0.5, 0.5, {0: 2.0})]
+	for i in range(2, 6):
+		bell.append(_node(i, 1.0, 0.5))
+	var bellp := _place(bell)
+	_rest(bell, bellp, 2000)
+	var others := INF
+	for i in range(6):
+		for j in range(i + 1, 6):
+			if not (i == 0 and j == 1):
+				others = minf(others, _d(bellp, i, j))
+	_check(_d(bellp, 0, 1) < others - 0.5, "a Bell pair among untied registers is clearly the closest pair", "%.3f vs %.3f" % [_d(bellp, 0, 1), others])
+
+	# Extent: no lit ball reaches the shelf row (within 2R of it a ball would touch a shelf ball).
+	_check(five_ext < shelf_bound and _extent(sixp) < shelf_bound and _extent(bellp) < shelf_bound,
+		"the graph stays clear of the shelf", "%.3f %.3f %.3f vs %.3f" % [five_ext, _extent(sixp), _extent(bellp), shelf_bound])
+
+	# Rest is rest: after settling, one more step moves less than REST_EPS (no period-2 swing).
+	_rest(seven, sp, 1000)
+	var ring_move := FFL.step(seven, sp, R, SEED)
+	_check(ring_move < FFL.REST_EPS, "the seven-ring rests: one more step moves less than REST_EPS", str(ring_move))
+	var bell_move := FFL.step(bell, bellp, R, SEED)
+	_check(bell_move < FFL.REST_EPS, "a Bell pair of floor-size bodies rests: one more step moves less than REST_EPS", str(bell_move))
 	_finish("field force graph")

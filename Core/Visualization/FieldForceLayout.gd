@@ -9,8 +9,10 @@ extends RefCounted
 ##   body size   <- p * r         how much of a pure, decided state the register is
 ##   centrality  <- target        the share of the biome's forecast attractor its leading pole
 ##                                carries (`target~`); what dominates sits in the middle
-##   distance    <- ties          mutual information with each other register, in bits: a Bell
-##                                pair sits together, independent registers drift apart
+##   distance    <- ties          mutual information with each other register, in bits: every pair
+##                                is joined by a spring whose rest length falls and stiffness rises
+##                                with the tie, so a Bell pair sits together and independent
+##                                registers are held apart at the untied rest length
 ##   agitation   <- news          how far the reading has moved from what the field last showed;
 ##                                a settled register sits still, a certainty breaking moves
 ##
@@ -45,8 +47,13 @@ const K_CENTRE := 0.9
 ## Mutual repulsion: force at one unit of distance, falling as 1/d^2 (capped by REPEL_CAP).
 const K_REPEL := 0.5
 const REPEL_CAP := 6.0
-## Tie spring: force per unit of stretch, times the tie's share of a Bell pair's information.
-const K_TIE := 9.0
+## Tie spring: every pair of registers is joined by one, tied or not. Force per unit of stretch
+## for a Bell pair; a pair that shares nothing keeps TIE_FLOOR of it, and the stiffness rises
+## linearly with the tie's share of a Bell pair's information (tie_stiffness). K_TIE is bounded by
+## the step: MOBILITY * (summed stiffness on a node) must stay under 2 or the step swings back
+## and forth by MAX_MOVE.
+const K_TIE := 5.0
+const TIE_FLOOR := 0.4
 ## Agitation: force per unit of news.
 const K_AGITATE := 0.6
 
@@ -91,6 +98,14 @@ static func seed_position(seed_name: String, id: int, radius: float) -> Vector3:
 	return seed_dir(seed_name, id) * radius * 1.5
 
 
+## Stiffness of the spring between two registers tied by `bits`: K_TIE * TIE_FLOOR for a pair
+## that shares nothing, rising linearly to K_TIE for a full tie. Never zero: independent
+## registers are held apart at the untied rest length, not left where repulsion puts them.
+static func tie_stiffness(bits: float) -> float:
+	var share := clampf(bits / MI_FULL, 0.0, 1.0)
+	return K_TIE * (TIE_FLOOR + (1.0 - TIE_FLOOR) * share)
+
+
 ## Rest length of a tie of `bits`, between two balls of body radii ra and rb.
 static func rest_length(bits: float, ra: float, rb: float, radius: float) -> float:
 	var share := clampf(bits / MI_FULL, 0.0, 1.0)
@@ -128,9 +143,7 @@ static func step(nodes: Array, pos: Dictionary, radius: float, seed_name: String
 			var dir := d / dist if dist > 1e-6 else seed_dir(seed_name, int(ni["id"]) * 31 + int(nj["id"]))
 			var mag := minf(K_REPEL / maxf(dist * dist, 1e-4), REPEL_CAP)
 			var tie := maxf(float(ni["ties"].get(nj["id"], 0.0)), float(nj["ties"].get(ni["id"], 0.0)))
-			if tie > 0.0:
-				var share := clampf(tie / MI_FULL, 0.0, 1.0)
-				mag -= K_TIE * share * (dist - rest_length(tie, body[i], body[j], radius))
+			mag -= tie_stiffness(tie) * (dist - rest_length(tie, body[i], body[j], radius))
 			force[i] += dir * mag
 			force[j] -= dir * mag
 	# The centre of mass is pinned: the mean force is taken out, so the graph rests relative to it
