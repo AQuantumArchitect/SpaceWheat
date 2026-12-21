@@ -150,4 +150,7 @@ def test_the_field_marks_held_plots_and_only_those(tmp_path):
     for name in (m["root"], "Village", "StarterForest"):
         assert m[name]["marked_other"] == 0, m
         assert m[name]["marked_held"] == m[name]["held"], m
+    # a probe the player attended on a plot the chart does not hold is attended, and wears no mark
+    assert m["plain"]["success"] and m["plain"]["attended"] == 1, m
+    assert m["plain"]["marked"] == 0, m
     assert m[m["root"]]["held"] > 0, m  # the root holds the register each charted child hangs from
