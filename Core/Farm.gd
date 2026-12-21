@@ -50,6 +50,7 @@ var _identity_biome_cache: String = ""
 var _identity_biome_resolved: bool = false
 var _bootstrap_pool: TerminalPoolClass = null  # Created at boot, transferred to instrument via set_instrument()
 var instrument = null  # QuantumInstrument (set via set_instrument() after boot)
+var world_tree: WorldTree = null  # The world as one tree of graphs: authored rows plus the generated insides; saved whole
 ## terminal_pool: canonical runtime pool surface. Uses the instrument pool once attached,
 ## otherwise the bootstrap pool during early boot.
 var terminal_pool: TerminalPoolClass:
@@ -292,6 +293,10 @@ func _ready():
 	# Ensure IconRegistry exists in headless/script harnesses that do not build the
 	# full autoload stack through the normal project boot path.
 	_ensure_iconregistry()
+
+	# The world tree: the authored rows now, the generated insides as they are minted or loaded.
+	world_tree = WorldTree.from_campaign(CampaignRuntime.tree_rows())
+	world_tree.bind_farm(self)
 
 	# Create core systems
 	economy = FarmEconomy.new()
@@ -2250,6 +2255,32 @@ func remove_biome() -> Dictionary:
 func compute_discovery_forecast() -> Dictionary:
 	# Compatibility bridge to the discovery forecast layer.
 	return BiomeDiscoveryForecastService.compute_forecast(self)
+
+
+## Build the world a tree node stands for and register it with the grid and
+## the batcher. Idempotent: a world that is already built is returned as it is.
+## Authored nodes load from the registry; a generated node materializes from
+## its stored seed. It builds, it does not pay and it does not stand you in it.
+func build_inside(node_id: String) -> Node:
+	if world_tree == null or not world_tree.nodes.has(node_id):
+		return null
+	var node: Dictionary = world_tree.nodes[node_id]
+	var biome_name := str(node.get("name", ""))
+	if grid != null and grid.has_biome(biome_name):
+		return grid.get_biome(biome_name)
+	if bool(node.get("authored", false)):
+		return grid.get_biome(biome_name) if _load_biome_dynamically(biome_name) else null
+	var mat: Dictionary = ProceduralIconBiome.materialize(node.get("seed", {}), biome_name, self)
+	if not bool(mat.get("success", false)):
+		push_warning("Inner world %s did not build: %s" % [biome_name, str(mat.get("error", ""))])
+		return null
+	var biome = mat.get("biome")
+	grid.register_biome(biome_name, biome)
+	biome.grid = grid
+	if biome_evolution_batcher != null and biome_evolution_batcher.has_method("register_biome"):
+		biome_evolution_batcher.register_biome(biome)
+	refresh_grid_for_biomes()
+	return biome
 
 
 func _load_biome_dynamically(biome_name: String) -> bool:

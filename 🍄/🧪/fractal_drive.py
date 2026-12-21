@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import sys
 import time
 from pathlib import Path
@@ -65,12 +64,12 @@ def main() -> int:
         r_asc = go("ascend_fractal")
         r_atlas3 = go("fractal_atlas")
 
-        # Prefer full atlas from last successful fractal_atlas turn
+        # Prefer the full tree from the last successful fractal_atlas turn
         for blob in (r_atlas3, r_atlas2, r_atlas):
             fa = (blob or {}).get("fractal_atlas") or {}
-            atlas = fa.get("atlas") if isinstance(fa, dict) else None
-            if isinstance(atlas, dict) and atlas.get("schema") == "fractal_atlas/v1":
-                dest = VITALS / "fractal_atlas.json"
+            tree = fa.get("atlas") if isinstance(fa, dict) else None
+            if isinstance(tree, dict) and tree.get("schema") == "world_tree/v1":
+                dest = VITALS / "world_tree.json"
                 # preserve swarm_overlay from example if present
                 existing = {}
                 if dest.is_file():
@@ -78,19 +77,11 @@ def main() -> int:
                         existing = json.loads(dest.read_text(encoding="utf-8"))
                     except Exception:
                         existing = {}
-                if "swarm_overlay" in existing and "swarm_overlay" not in atlas:
-                    atlas["swarm_overlay"] = existing["swarm_overlay"]
-                dest.write_text(json.dumps(atlas, indent=2, ensure_ascii=False), encoding="utf-8")
-                print("wrote live atlas ->", dest, flush=True)
+                if "swarm_overlay" in existing and "swarm_overlay" not in tree:
+                    tree["swarm_overlay"] = existing["swarm_overlay"]
+                dest.write_text(json.dumps(tree, indent=2, ensure_ascii=False), encoding="utf-8")
+                print("wrote live world tree ->", dest, flush=True)
                 break
-        else:
-            user_atlas = Path(os.environ.get(
-                "GODOT_USER_DIR",
-                str(ROOT / ".godot/godot/app_userdata/SpaceWheat - Quantum Farm"),
-            )) / "fractal_atlas.json"
-            if user_atlas.is_file() and VITALS.is_dir():
-                shutil.copy2(user_atlas, VITALS / "fractal_atlas.json")
-                print("copied user atlas -> vitals", flush=True)
 
         go("stop")
         ok_enter = False

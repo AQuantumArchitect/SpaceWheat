@@ -59,6 +59,29 @@ static func verb_unlocks() -> Dictionary:
 	return v if v is Dictionary else {}
 
 
+## The world tree block of the spec: {"generated": {depth_cap, incorporate_gate},
+## "nodes": [row...]}. One row per authored place: its path of icon pairs, its
+## parent's name, when it is seated, which beats open its door and its price.
+static func world_tree() -> Dictionary:
+	var t = data().get("world_tree", {})
+	return t if t is Dictionary else {}
+
+
+## The authored rows of the world tree, root first.
+static func tree_rows() -> Array:
+	var rows = world_tree().get("nodes", [])
+	return rows if rows is Array else []
+
+
+## The place a door beat opens, "" when the beat opens none ("boot" rows are
+## open from the start and have no beat).
+static func door_for(beat_id: String) -> String:
+	for row in tree_rows():
+		if row is Dictionary and beat_id != "boot" and beat_id in row.get("door", []):
+			return str(row.get("name", ""))
+	return ""
+
+
 ## beat id -> biome the Captain may chart while that beat is open.
 static func charts() -> Dictionary:
 	var c = data().get("charts", {})

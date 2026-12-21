@@ -10,10 +10,12 @@ tests/fixtures/v11_legacy_measured.tres  was CONSTRUCTED by editing a copy of th
     legacy measured snapshot (is_measured true on load). It still declares version 11.
 
 Stage 1a of the instrument rework (one attention state) changed the load results on
-purpose; the fixtures themselves are the version 11 files, not regenerated. The save
-version did not move because no exported GameState field changed. The loader ignores the
-legacy lit and has_been_measured keys, and turns measured_outcome and measured_probability
-on a bound plot into a one-entry bank. Neither read is gated on the save version.
+purpose; the fixtures themselves are the version 11 files, not regenerated. The loader
+ignores the legacy lit and has_been_measured keys, and turns measured_outcome and
+measured_probability on a bound plot into a one-entry bank. Neither read is gated on the
+save version. The save version has since moved to 12 (the world tree), so these files load
+through the explicit version 11 branch of the serializer, and a probe is found by its biome
+and register, not by its row: plots restore onto the row their biome has now.
 """
 import os
 import re
@@ -41,7 +43,7 @@ def _declared_version(path: Path) -> int:
 
 
 def test_the_struck_fixture_holds_a_dark_probe_with_a_bank():
-    assert _declared_version(STRUCK) == _current_save_version()
+    assert _declared_version(STRUCK) == 11  # a version 11 file, loaded through the v11 branch
     p = _first_plot(STRUCK)
     assert '"is_planted": true' in p and '"lit": false' in p
     assert '"strikes": [{' in p
@@ -49,16 +51,28 @@ def test_the_struck_fixture_holds_a_dark_probe_with_a_bank():
 
 
 def test_the_legacy_fixture_holds_a_measured_snapshot_and_no_bank():
-    assert _declared_version(LEGACY) == _current_save_version()
+    assert _declared_version(LEGACY) == 11
     p = _first_plot(LEGACY)
     assert '"is_planted": true' in p and '"has_been_measured": true' in p
     assert '"measured_outcome"' in p and '"measured_probability"' in p
     assert '"strikes"' not in p and '"lit"' not in p
 
 
+def test_the_fixtures_are_the_version_the_loader_still_reads():
+    # The loader reads the floor up to the current version; these two files are the floor.
+    assert _declared_version(STRUCK) == _declared_version(LEGACY) == 11
+    assert 11 <= _current_save_version()
+
+
 def _current_save_version() -> int:
     src = (ROOT / "Core" / "GameState" / "GameState.gd").read_text(encoding="utf-8")
     return int(re.search(r"const CURRENT_SAVE_VERSION := (\d+)", src).group(1))
+
+
+def _probe_identity(path: Path):
+    """(biome, register) of the file's first plot: where its probe sits, independent of grid rows."""
+    p = _first_plot(path)
+    return (re.search(r'"biome_name": "([^"]+)"', p).group(1), int(re.search(r'"register_id": (\d+)', p).group(1)))
 
 
 def _boot_and_load(rig_boot, fixture: Path):
@@ -70,7 +84,7 @@ def _boot_and_load(rig_boot, fixture: Path):
     r = rig.run_turn(1, "load_game_path", path=str(fixture), timeout_s=120)
     assert r.get("loaded"), r
     terms = rig.run_turn(2, "terminal_state", timeout_s=60)["terminals"]
-    return {tuple(t["pos"]): t for t in terms}
+    return {(t["biome"], t["register"]): t for t in terms if t["bound"]}
 
 
 def _bank_from_file(path: Path):
@@ -82,7 +96,7 @@ def _bank_from_file(path: Path):
 @LONG
 def test_struck_dark_plot_loads_attended_with_its_bank(rig_boot):
     terms = _boot_and_load(rig_boot, STRUCK)
-    t = terms[(0, 0)]
+    t = terms[_probe_identity(STRUCK)]
     # A plot saved dark (a "lit": false key) held its probe: it loads attended, with the
     # bank it held. The lit key is read by nothing, and the terminal row has none.
     assert t["bound"] is True
@@ -97,7 +111,7 @@ def test_struck_dark_plot_loads_attended_with_its_bank(rig_boot):
 @LONG
 def test_legacy_measured_terminal_loads_attended_with_a_one_entry_bank(rig_boot):
     terms = _boot_and_load(rig_boot, LEGACY)
-    t = terms[(0, 0)]
+    t = terms[_probe_identity(LEGACY)]
     p = _first_plot(LEGACY)
     outcome = re.search(r'"measured_outcome": "([^"]+)"', p).group(1)
     prob = float(re.search(r'"measured_probability": ([0-9.]+)', p).group(1))

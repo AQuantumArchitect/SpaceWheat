@@ -146,6 +146,15 @@ func capture_state_from_farm(farm: Node, current_state: GameState, scenario_id: 
 	# Biome progression state (unlocked/unexplored/active spindle position)
 	_capture_biome_progression_state(state, current_state)
 
+	# The world tree: every node, which are charted, where the player stands. The
+	# authored places still read their charted flag from the progression store
+	# captured just above, so both agree.
+	if "world_tree" in farm and farm.world_tree != null:
+		state.world_tree = farm.world_tree.to_dict()
+		var here: String = farm.world_tree.node_for_biome(state.active_biome_name)
+		if here != "":
+			state.world_tree["path"] = farm.world_tree.path_to(here)
+
 	# IconMap snapshot (tooling cache only; known_icons remain canonical truth)
 	var icon_snapshot = _capture_atom_map_snapshot(farm, known_emojis)
 	state.atom_map_snapshot = icon_snapshot.get("atom_map_snapshot", {})
@@ -394,7 +403,7 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 	# version <= 6: those saves carry no incorporated_icons field, but every
 	# fractal world the player ever entered left its opener's {north, south}
 	# baked onto register 0 of its materialized FX_* synthetic biome
-	# (ProceduralIconBiome.materialize + FractalAtlas.synthetic_biome_name) —
+	# (ProceduralIconBiome.materialize + WorldTree.synthetic_biome_name) —
 	# scan the restored biome_states for those instead of defaulting to
 	# empty, which would silently re-lock worlds the player already
 	# legitimately reached.
@@ -426,15 +435,24 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 
 	# Restore biome unlock/exploration progression before grid refresh so layout sync is correct.
 	_restore_biome_progression_state(state)
-	# Inner worlds the save carries come back before the grid refresh, so their
-	# plots have positions to restore into and their ρ has a biome to land in.
-	if state.biome_states:
-		_rematerialize_fractal_worlds(farm, state.biome_states)
+	# The world tree and the inner worlds it holds come back before the grid
+	# refresh, so their plots have positions to restore into and their ρ has a
+	# biome to land in.
+	_restore_worlds(state, farm)
 
 	var grid = farm.grid
 	if farm.has_method("refresh_grid_for_biomes"):
 		farm.refresh_grid_for_biomes()
 		grid = farm.grid
+
+	# The revealed set is keyed by position too: move it onto the rows the biomes have now.
+	if "revealed_plots" in farm and not state.revealed_plots.is_empty():
+		farm.revealed_plots = {}
+		for saved_pos in state.revealed_plots:
+			if saved_pos is Vector2i:
+				var revealed_pos: Vector2i = _restored_position(farm, state, saved_pos)
+				if revealed_pos != GridSentinel.INVALID_POSITION:
+					farm.revealed_plots[revealed_pos] = true
 
 	var terminal_pool = farm.terminal_pool if "terminal_pool" in farm else null
 	if terminal_pool and terminal_pool.has_method("reset_all"):
@@ -449,11 +467,14 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 	var oob_count = 0
 	var oob_first_pos = null
 	for plot_data in state.plots:
-		var pos = plot_data["position"]
-		if pos.x < 0 or pos.x >= grid.grid_width or pos.y < 0 or pos.y >= grid.grid_height:
+		# A plot restores onto the row its biome has now, not the row it had when
+		# it was saved: the rows follow the live order, the probe follows its biome.
+		var pos = _restored_position(farm, state, plot_data["position"], plot_data)
+		if pos == GridSentinel.INVALID_POSITION \
+				or pos.x < 0 or pos.x >= grid.grid_width or pos.y < 0 or pos.y >= grid.grid_height:
 			oob_count += 1
 			if oob_first_pos == null:
-				oob_first_pos = pos
+				oob_first_pos = plot_data["position"]
 			continue
 
 		var plot = grid.get_plot(pos)
@@ -521,7 +542,7 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 
 			plot.entangled_plots.clear()
 			for entangled_pos in plot_data.get("entangled_with", []):
-				var other_plot = grid.get_plot(entangled_pos)
+				var other_plot = grid.get_plot(_restored_position(farm, state, entangled_pos))
 				if other_plot:
 					plot.entangled_plots[other_plot.plot_id] = 1.0
 
@@ -532,7 +553,9 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 
 	if state.plot_biome_assignments and farm.grid:
 		for pos_key in state.plot_biome_assignments.keys():
-			farm.grid.set_plot_biome_assignment(pos_key, str(state.plot_biome_assignments[pos_key]))
+			var assigned_pos: Vector2i = _restored_position(farm, state, pos_key)
+			if assigned_pos != GridSentinel.INVALID_POSITION:
+				farm.grid.set_plot_biome_assignment(assigned_pos, str(state.plot_biome_assignments[pos_key]))
 
 	var has_register_infra = false
 	if state.biome_states:
@@ -548,7 +571,12 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 	if state.selected_plot_positions and state.selected_plot_positions.size() > 0:
 		var instrument_input = _find_quantum_instrument_input(farm)
 		if instrument_input and instrument_input.has_method("set_checked_plots"):
-			instrument_input.set_checked_plots(state.selected_plot_positions)
+			var checked: Array = []
+			for saved_pos in state.selected_plot_positions:
+				var checked_pos: Vector2i = _restored_position(farm, state, saved_pos)
+				if checked_pos != GridSentinel.INVALID_POSITION:
+					checked.append(checked_pos)
+			instrument_input.set_checked_plots(checked)
 			_log("debug", "save", "✅", "Restored selection state: %d plots selected" % state.selected_plot_positions.size())
 		else:
 			_log("debug", "save", "⚠️", "QuantumInstrumentInput not found - selection state not restored")
@@ -637,7 +665,7 @@ func _resolve_known_icons_from_state(state: GameState) -> Array:
 
 ## v7 migration: pre-v7 saves have no incorporated_icons ledger. Every
 ## fractal world the player ever entered materialized its own FX_* synthetic
-## biome (FractalAtlas.synthetic_biome_name) with the opening icon's
+## biome (WorldTree.synthetic_biome_name) with the opening icon's
 ## {north, south} baked onto register 0 (ProceduralIconBiome.materialize →
 ## _capture_single_biome_state's register_axes) — reconstruct the ledger from
 ## that instead of defaulting empty, which would re-lock worlds already
@@ -935,12 +963,6 @@ func _capture_single_biome_state(biome: Node, _biome_name: String) -> Dictionary
 		# drift check uses) — not a second, separately-computed signature.
 		state_dict["physics_signature"] = str(biome.quantum_computer.physics_signature) if biome.quantum_computer else ""
 
-	# Inner (fractal) worlds are not authored biomes: boot cannot rebuild them.
-	# The seed is all ProceduralIconBiome.materialize needs to rebuild the same
-	# closed world (same icons, same H) on load.
-	if biome.has_meta("fractal_seed"):
-		state_dict["fractal_seed"] = (biome.get_meta("fractal_seed") as Dictionary).duplicate(true)
-
 	# Snapshot register axes so Python lab can reconstruct RegisterMap.
 	if biome.quantum_computer and biome.quantum_computer.register_map:
 		var rm = biome.quantum_computer.register_map
@@ -953,46 +975,105 @@ func _capture_single_biome_state(biome: Node, _biome_name: String) -> Dictionary
 	return state_dict
 
 
-## Rebuild every saved inner (FX_*) world that boot did not create. The world is
-## rematerialized from its seed (saves from before the seed was written fall
-## back to register 0's axis, where the opening icon always sits), which
-## rebuilds H from the Icon library exactly as entering the world did; the
-## saved ρ is restored onto it afterwards by _restore_all_biome_states.
-func _rematerialize_fractal_worlds(farm: Node, biome_states: Dictionary) -> void:
-	if farm == null or farm.grid == null:
+## The world tree comes back whole from a version 12 save. A version 11 save
+## carries no tree: the authored places come from the campaign and the generated
+## insides are recovered from the saved biome states. Every charted generated
+## node is then built (parents first); the saved ρ is restored onto it
+## afterwards by _restore_all_biome_states.
+func _restore_worlds(state: GameState, farm: Node) -> void:
+	if farm == null or farm.grid == null or not ("world_tree" in farm):
 		return
-	var Proc = load("res://Core/Environment/ProceduralIconBiome.gd")
-	if Proc == null:
-		return
-	for biome_name in biome_states.keys():
-		var bname := str(biome_name)
-		var bstate = biome_states[biome_name]
-		if not bname.begins_with("FX_") or not (bstate is Dictionary) or farm.grid.has_biome(bname):
-			continue
-		var seed: Dictionary = {}
-		if bstate.get("fractal_seed", null) is Dictionary:
-			seed = (bstate["fractal_seed"] as Dictionary).duplicate(true)
+	var tree: WorldTree
+	if state.save_version == 11:
+		tree = WorldTree.from_campaign(CampaignRuntime.tree_rows())
+		_migrate_v11_atlas(tree, state)
+	else:
+		tree = WorldTree.from_dict(state.world_tree)
+	tree.bind_farm(farm)
+	farm.world_tree = tree
+	for id in tree.charted_generated_ids():
+		if farm.build_inside(str(id)) == null:
+			push_warning("Inner world %s could not be rebuilt" % str(tree.nodes[id].get("name", id)))
 		else:
-			var axes = bstate.get("register_axes", [])
-			for axis in (axes if axes is Array else []):
-				if axis is Dictionary and int(axis.get("qubit", -1)) == 0:
-					var north := str(axis.get("north", ""))
-					seed = Proc.build_seed(north, north, str(axis.get("south", "")))
-					break
+			_log("info", "save", "🌀", "Rebuilt inner world %s from its seed" % str(tree.nodes[id].get("name", id)))
+	var here: String = tree.node_for_biome(state.active_biome_name)
+	if here != "":
+		tree.stand_at(here)
+
+
+## A generated world's seed as a save recorded it: the seed itself, else the
+## opening icon on register 0 (saves from before the seed was written).
+func _fractal_seed(bstate: Dictionary) -> Dictionary:
+	var seed = bstate.get("fractal_seed")
+	if seed is Dictionary and seed.get("pole_0", "") != "" and seed.get("pole_1", "") != "":
+		return seed.duplicate(true)
+	var axes = bstate.get("register_axes", [])
+	for axis in (axes if axes is Array else []):
+		if axis is Dictionary and int(axis.get("qubit", -1)) == 0:
+			var north := str(axis.get("north", ""))
+			return ProceduralIconBiome.build_seed(north, north, str(axis.get("south", "")))
+	return {}
+
+
+## Version 11 saved the materialized worlds but no paths. Recover each generated
+## address breadth first from the authored places: a saved FX_ name is the
+## hash of its parent, register and poles, so the parent that reproduces it is
+## its parent. A world no parent reproduces is not built, its state is dropped
+## and the load says so.
+func _migrate_v11_atlas(tree: WorldTree, state: GameState) -> void:
+	var pending: Dictionary = {}
+	var lost: Array[String] = []
+	for bname in state.biome_states.keys():
+		if not str(bname).begins_with("FX_"):
+			continue
+		var bstate = state.biome_states[bname]
+		var seed: Dictionary = _fractal_seed(bstate) if bstate is Dictionary else {}
 		if seed.is_empty():
-			push_warning("Inner world %s has no seed or register 0 axis - cannot rebuild it" % bname)
-			continue
-		var mat: Dictionary = Proc.materialize(seed, bname, farm)
-		if not bool(mat.get("success", false)):
-			push_warning("Inner world %s failed to rematerialize: %s" % [bname, str(mat.get("error", ""))])
-			continue
-		var biome = mat.get("biome")
-		farm.grid.register_biome(bname, biome)
-		biome.grid = farm.grid
-		if "biome_evolution_batcher" in farm and farm.biome_evolution_batcher != null \
-				and farm.biome_evolution_batcher.has_method("register_biome"):
-			farm.biome_evolution_batcher.register_biome(biome)
-		_log("info", "save", "🌀", "Rebuilt inner world %s from its seed (%d icons)" % [bname, int(mat.get("icon_n", 0))])
+			lost.append(str(bname))
+		else:
+			pending[str(bname)] = seed
+	var parents: Array = []
+	for id in tree.nodes:
+		if tree.is_authored(str(id)):
+			parents.append(str(id))
+	while not parents.is_empty() and not pending.is_empty():
+		var parent_id: String = parents.pop_front()
+		for bname in pending.keys():
+			var seed: Dictionary = pending[bname]
+			var north := str(seed.get("pole_0", ""))
+			var south := str(seed.get("pole_1", ""))
+			# The original register may since have been trimmed or reordered.
+			for register in range(ProceduralIconBiome.SIGNATURE_ICON_CAP):
+				var cid := WorldTree.child_id(parent_id, register, north, south)
+				if WorldTree.synthetic_biome_name(cid) != bname:
+					continue
+				tree.mint_generated(parent_id, register, north, south, seed)
+				tree.mark_charted(cid)
+				parents.append(cid)
+				pending.erase(bname)
+				break
+	for bname in pending:
+		lost.append(str(bname))
+	for bname in lost:
+		state.biome_states.erase(bname)
+		push_warning("Could not recover where inner world %s hangs from; it was not loaded." % bname)
+		RefusalVoice.note("An inner world from this save could not be placed in the world tree and was left out (%s)." % bname)
+
+
+## Where a saved plot sits now: its column, on the row its biome has today.
+## The biome is the saved grid's own map (plot_biome_assignments) or, for a
+## planted plot, the biome its probe was bound in. A position that names no
+## biome keeps its row; a biome with no live row has no place
+## (GridSentinel.INVALID_POSITION).
+func _restored_position(farm: Node, state: GameState, saved_pos: Vector2i, plot_data: Dictionary = {}) -> Vector2i:
+	var biome_name := str(state.plot_biome_assignments.get(saved_pos, ""))
+	if biome_name == "" and bool(plot_data.get("is_planted", false)):
+		biome_name = str(plot_data.get("biome_name", ""))
+	if biome_name == "":
+		return saved_pos
+	if not ("biome_row_map" in farm) or not farm.biome_row_map.has(biome_name):
+		return GridSentinel.INVALID_POSITION
+	return Vector2i(saved_pos.x, int(farm.get_biome_row(biome_name)))
 
 
 func _restore_all_biome_states(farm: Node, biome_states: Dictionary) -> void:
@@ -1002,13 +1083,25 @@ func _restore_all_biome_states(farm: Node, biome_states: Dictionary) -> void:
 
 	var batcher = farm.biome_evolution_batcher if ("biome_evolution_batcher" in farm and farm.biome_evolution_batcher) else null
 
+	# Let deferred native registration finish once, before writing any saved
+	# density. Slot boot can already be RUNNING here. A frame between writes
+	# would evolve the first worlds while we were still restoring the last.
+	if farm.is_inside_tree() and not biome_states.is_empty():
+		var ticking := farm.is_physics_processing()
+		farm.set_physics_process(false)
+		await farm.get_tree().process_frame
+		if not is_instance_valid(farm) or not farm.is_inside_tree():
+			return
+		farm.set_physics_process(ticking)
+
+	# Apply all matrices and invalidate their forecasts in the same frame.
 	for biome_name in biome_states.keys():
 		var biome_state = biome_states[biome_name]
 		var biome = farm.grid.get_biome(biome_name)
 		if not biome:
 			push_warning("Biome %s not found in grid registry - skipping restore" % biome_name)
 			continue
-		await _restore_single_biome_state(biome, biome_state, biome_name)
+		_restore_single_biome_state(biome, biome_state, biome_name)
 		# The lookahead buffer still holds frames computed from the PRE-load
 		# state (possibly at a different register dimension). Flush it so a
 		# stale writeback cannot clobber the restored ρ; the flush re-primes
@@ -1043,9 +1136,6 @@ func _restore_single_biome_state(biome: Node, state: Dictionary, biome_name: Str
 			for pos_dict in gate_data:
 				gate_positions.append(Vector2i(pos_dict.x, pos_dict.y))
 			biome.bell_gates.append(gate_positions)
-
-	if biome.is_inside_tree():
-		await biome.get_tree().process_frame
 
 	if state.has("register_axes") and biome.quantum_computer:
 		var axes = state["register_axes"]

@@ -2647,7 +2647,4 @@ func action_fractal_atlas() -> Dictionary:
 	var fw = _fractal()
 	if fw == null:
 		return {"success": false, "error": "no_fractal", "message": "FractalWorldService unavailable"}
-	fw.ensure_root_from_active()
-	var snap = fw.snapshot()
-	var exp = fw.export_all()
-	return {"success": true, "atlas": snap, "export": exp}
+	return {"success": true, "atlas": fw.snapshot()}

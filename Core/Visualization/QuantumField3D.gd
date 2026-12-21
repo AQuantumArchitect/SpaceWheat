@@ -36,7 +36,7 @@ extends SubViewportContainer
 #     ActiveBiomeManager then emits biome_confirmed, which FarmView routes to the shared
 #     QII.confirm_biome_switch tail (toast, Focus repoint, confirm-cancel — mouse parity);
 #   • descend/ascend (_rebuild_fractal_portals): a small indigo satellite per register
-#     (enter_icon — real recursive icon→world depth, FractalAtlas/FractalWorldService/
+#     (enter_icon — real recursive icon→world depth, WorldTree/FractalWorldService/
 #     ProceduralIconBiome) and a single cyan ascend portal shown only when the active
 #     biome is itself a materialized fractal child. Both call farm_ref.instrument directly,
 #     the same precedent the sibling rail already set.
@@ -1033,14 +1033,14 @@ func _rebuild_portals(active_name: String) -> void:
 	_rebuild_fractal_portals(active_name)
 
 
-## Fractal icon→world nav (FractalAtlas/FractalWorldService/ProceduralIconBiome): a small
+## Fractal icon→world nav (WorldTree/FractalWorldService/ProceduralIconBiome): a small
 ## indigo "descend" satellite next to every register (enter_icon on tap, real recursive
 ## depth — not the lateral sibling dive above), plus a single ascend portal when the active
 ## biome is itself a materialized fractal child (ProceduralIconBiome stamps
 ## biome.set_meta("fractal_world", true) on every world it builds). Descend satellites are
 ## children of _pivot (they orbit WITH their register); the ascend portal is fixed on _world
 ## like the sibling rail, since "leave this world" isn't tied to any one register.
-## Depth-cap enforcement stays server-side in FractalAtlas/FractalWorldService — the
+## Depth-cap enforcement stays server-side in WorldTree/FractalWorldService — the
 ## renderer doesn't duplicate the cap check; a refused descend (success=false) surfaces
 ## the server's message as a toast in _try_pick (polish pass 2026-08-04).
 func _rebuild_fractal_portals(active_name: String) -> void:

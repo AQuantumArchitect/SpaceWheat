@@ -68,7 +68,11 @@ extends Resource
 # and the market lock's records carry `ask`, `pay` and `pieces_done`; held deals hold one hand
 # per undelivered piece. The exported fields are unchanged; the nested shape is not, and a clean
 # break was chosen over a migration: a v10 save is refused through the "old save" path.
-const CURRENT_SAVE_VERSION := 11
+# v12 (2026-12-20): + world_tree, the world as one tree of graphs (Core/Instrumentation/WorldTree.gd):
+# every node (authored and generated), which are charted, where the player stands and each generated
+# inside's seed. A v11 save loads into it: the authored places come from the campaign, the generated
+# insides are recovered from the saved biome states, and plots restore by the biome they sit in.
+const CURRENT_SAVE_VERSION := 12
 
 # Declared default 0 ("unstamped") ON PURPOSE: ResourceSaver omits properties
 # equal to the declaration default, so if this declared 4 a fresh save would
@@ -193,6 +197,9 @@ const CURRENT_SAVE_VERSION := 11
 ## the Z surface. Empty string = detached (no faction is being mutated by
 ## player trade).
 @export var player_faction_name: String = "The Demos"
+
+## The world tree (WorldTree.to_dict, schema world_tree/v1). Empty on a v11 save.
+@export var world_tree: Dictionary = {}
 
 ## Unlocked Biomes - loaded exactly from save/scenario state.
 @export var unlocked_biomes: Array[String] = []

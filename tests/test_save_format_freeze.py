@@ -203,6 +203,11 @@ FROZEN_SCHEMAS = {
 FROZEN_SCHEMAS[10] = FROZEN_SCHEMAS[9]
 # v11 changed the nested deal shape (ask/pay/pieces_done) and kept the exported fields.
 FROZEN_SCHEMAS[11] = FROZEN_SCHEMAS[10]
+# v12 (2026-12-20) added world_tree, the world as one tree of graphs. The v11 fields are
+# unchanged; a v11 save loads through the explicit `save_version == 11` branch of
+# _restore_worlds (the authored places from the campaign, the generated insides
+# recovered from the saved biome states).
+FROZEN_SCHEMAS[12] = FROZEN_SCHEMAS[11] | {"world_tree"}
 
 
 def _declared_version() -> int:

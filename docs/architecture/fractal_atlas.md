@@ -1,11 +1,11 @@
-# Fractal atlas — icon to world
+# The world tree — icon to world (the fractal atlas, now saved)
 
 ## Runtime
 
 | File | Role |
 |------|------|
-| Core/Instrumentation/FractalAtlas.gd | Address graph, path, export |
-| Core/Instrumentation/FractalWorldService.gd | enter / ascend / inject hook / FarmGrid register |
+| Core/Instrumentation/WorldTree.gd | The one tree: authored rows from the campaign plus the generated insides; where you stand; saved whole (`world_tree/v1`, save version 12) |
+| Core/Instrumentation/FractalWorldService.gd | enter / ascend / inject hook, walking `farm.world_tree`; `Farm.build_inside` builds and registers the world |
 | Core/Environment/ProceduralIconBiome.gd | Closed DynamicBiome materialize from icon seed |
 | Core/Visualization/QuantumField3D.gd | Render + input: an indigo descend satellite per register, a cyan ascend portal when the active biome is a fractal child — the real depth mechanic, distinct from the flat sibling-biome portal rail |
 
@@ -24,12 +24,16 @@ Its H comes from the Icon library, the same builder an outer biome uses
   Hamiltonian couplings, no invented rabi term);
 - the viz cache is seeded with those icons' couplings, so the field draws H.
 
-Save/load: every inner world's seed is saved with its biome state
-(`fractal_seed`). Load rematerializes it before the grid refresh (same seed,
-same H, checked by `physics_signature`) and restores the saved ρ onto it.
-The atlas path itself is not in the save yet: after a load the world exists and
-evolves, but the atlas does not know it is a child, so ascend from it reports
-`at_root`.
+Save/load: the tree is saved whole in `GameState.world_tree`: every generated
+node with its seed, which are charted, and where you stand. A version 12 load
+rebuilds each charted generated node with `Farm.build_inside` (same seed, same
+H, checked by `physics_signature`) before the grid refresh, then restores the
+saved ρ onto it; ascend from a loaded inside works, because the tree knows its
+parent. A version 11 load has no tree: the authored places come from the
+campaign and the generated insides are recovered from the saved biome states by
+matching the hash of their parent, register and poles; one no parent
+reproduces is not built, its state is dropped and the load says so.
+Plots restore onto the row their biome has now, not the row they had when saved.
 
 Coverage: `tests/test_inner_world_hamiltonian.py` (real game boot, 🦅/🐇).
 
@@ -44,21 +48,15 @@ Coverage: `tests/test_inner_world_hamiltonian.py` (real game boot, 🦅/🐇).
 
 Drive script: `python3 🍄/🧪/fractal_drive.py`
 
-Automated regression coverage: `godot --headless -s tests/test_fractal_atlas_injection.gd`
-(real control-flow test — boots a farm, exercises the inject → enter → ascend chain, and
-force-fails an injection to prove a failed inject registers no fractal child).
+Automated regression coverage: `tests/test_world_tree.py` (runs `tests/world_tree_probe.gd`: boots the
+game, exercises the inject → incorporate → enter → ascend chain, force-fails an injection to prove a
+failed inject mints no node, saves and loads a tree with two generated insides, and loads a version 11 save).
 
-## Export
+## The snapshot
 
-- `user://fractal_atlas.json` every enter/ascend/inject
-- `BUTLER_VITALS/fractal_atlas.json` when env set
-
-## Butler — not yet real
-
-The export above is written, but as of 2026-08-02 nothing consumes it: a repo-wide search
-(SpaceWheat plus every other reachable swarm working directory) found no "Butler glass door"
-reading `fractal_atlas.json`, and no `/ui/fractal` route, page, or handler anywhere. This is
-aspiration, not shipped behavior — building that consumer is a separate, Butler-side task.
+The rig verb `fractal_atlas` returns the tree (`world_tree/v1`). Nothing is written to
+`user://` or `BUTLER_VITALS` any more: the export files `fractal_atlas.json` are retired; the tree is
+in the save.
 
 The real visual home for this system is the shipped 3D renderer: `QuantumField3D.gd` now
 draws descend/ascend portals directly (P2 of `refactored-juggling-acorn.md`, 2026-08-02) —

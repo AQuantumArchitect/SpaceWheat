@@ -2231,6 +2231,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 					ts_rows.append({
 						"pos": [int(ts_p.x), int(ts_p.y)],
 						"biome": str(ts_grid.get_plot_biome_assignments()[ts_p]),
+						"register": int(ts_t.bound_register_id),
 						"bound": bool(ts_t.is_bound),
 						"strikes": ts_t.strikes.duplicate(true),
 						"north_emoji": str(ts_t.north_emoji),

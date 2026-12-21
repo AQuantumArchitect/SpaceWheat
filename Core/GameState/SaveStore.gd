@@ -220,17 +220,21 @@ static func peek_save_version(path: String) -> int:
 	var f = FileAccess.open(path, FileAccess.READ)
 	if not f:
 		return -1
-	var head := f.get_buffer(mini(65536, int(f.get_length()))).get_string_from_utf8()
-	f.close()
-	var m := RegEx.create_from_string("save_version = (\\d+)").search(head)
-	if m:
-		return int(m.get_string(1))
+	# Read line by line and stop at the marker, instead of decoding a
+	# potentially partial UTF-8 character in the part that follows it.
+	while f.get_position() < mini(65536, f.get_length()):
+		var line: String = f.get_line()
+		if line.begins_with("save_version = "):
+			return line.trim_prefix("save_version = ").to_int()
 	# No marker in the header → ancient save (pre-versioning) or not a save.
 	return 0
 
 
+## Declared version inside the supported range: at or above the floor and not
+## newer than this build writes.
 static func is_save_compatible(path: String) -> bool:
-	return peek_save_version(path) >= MIN_COMPATIBLE_SAVE_VERSION
+	var version := peek_save_version(path)
+	return version >= MIN_COMPATIBLE_SAVE_VERSION and version <= GameState.CURRENT_SAVE_VERSION
 
 
 static func load_state(slot: int) -> GameState:
@@ -241,8 +245,8 @@ static func load_state(slot: int) -> GameState:
 	if not FileAccess.file_exists(path):
 		return null
 	if not is_save_compatible(path):
-		push_warning("SaveStore: refusing incompatible save (v%d < v%d) in slot %d — %s" % [
-			peek_save_version(path), MIN_COMPATIBLE_SAVE_VERSION, slot, path])
+		push_warning("SaveStore: refusing incompatible save (v%d, this build reads v%d..v%d) in slot %d — %s" % [
+			peek_save_version(path), MIN_COMPATIBLE_SAVE_VERSION, GameState.CURRENT_SAVE_VERSION, slot, path])
 		return null
 	var state = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as GameState
 	return state
@@ -258,8 +262,8 @@ static func load_state_by_path(save_path: String) -> GameState:
 	if not FileAccess.file_exists(path):
 		return null
 	if not is_save_compatible(path):
-		push_warning("SaveStore: refusing incompatible save (v%d < v%d) — %s" % [
-			peek_save_version(path), MIN_COMPATIBLE_SAVE_VERSION, path])
+		push_warning("SaveStore: refusing incompatible save (v%d, this build reads v%d..v%d) — %s" % [
+			peek_save_version(path), MIN_COMPATIBLE_SAVE_VERSION, GameState.CURRENT_SAVE_VERSION, path])
 		return null
 	var state = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as GameState
 	if state and (not state.known_icons or state.known_icons.size() <= 1):

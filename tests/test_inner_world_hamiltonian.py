@@ -113,7 +113,10 @@ def test_inner_world_survives_save_load_with_same_h(probe):
     assert ld["in_batcher"], ld
 
 
-def test_serializer_saves_the_seed():
+def test_serializer_saves_the_seed_in_the_tree():
+    # The seed travels in the world tree's node (GameState.world_tree), not in a
+    # per-biome meta; a version 12 load rebuilds each charted inside from it.
     src = read_source("Core/GameState/GameStateSerializer.gd")
-    assert 'state_dict["fractal_seed"]' in src
-    assert "_rematerialize_fractal_worlds(farm, state.biome_states)" in src
+    assert "state.world_tree = farm.world_tree.to_dict()" in src
+    assert "_restore_worlds(state, farm)" in src
+    assert 'state_dict["fractal_seed"]' not in src
