@@ -58,5 +58,28 @@ func _run() -> void:
 	for biome_name in [str(farm.world_tree.root_name()), "Village", "StarterForest"]:
 		await _show(biomes, field, biome_name)
 		out[biome_name] = _bubbles(field)
+	# A player's own probe on a plot the chart does not hold: lit and attended, never marked.
+	var inst = farm.instrument
+	var pool = farm.terminal_pool
+	var vbiome = farm.grid.get_biome("Village")
+	var plain_reg := -1
+	for r in range(vbiome.quantum_computer.register_map.num_qubits):
+		if pool.get_terminal_for_register(r, "Village") == null:
+			plain_reg = r
+			break
+	var att: Dictionary = {}
+	if plain_reg >= 0:
+		att = inst.action_attend("Village", Vector2i(plain_reg, int(farm.get_biome_row("Village"))))
+	await _show(biomes, field, "Village")
+	var plain_attended := 0
+	var plain_marked := 0
+	for bubble in field.rig_bubble_state():
+		if int(bubble.get("register_id", -1)) == plain_reg and not bool(bubble.get("held_by_chart", false)) \
+				and bool(bubble.get("attended", false)):
+			plain_attended += 1
+			if bool(bubble.get("held_mark_shown", false)):
+				plain_marked += 1
+	out["plain"] = {"register": plain_reg, "success": bool(att.get("success", false)),
+			"attended": plain_attended, "marked": plain_marked}
 	print("MARK ", JSON.stringify(out))
 	quit(0)
