@@ -407,7 +407,7 @@ func _bits_inspect_text() -> String:
 	var p1 := float(pt.get("p1", 0.0))
 	var off: Vector2 = pt.get("off", Vector2.ZERO)
 	var lines: Array[String] = []
-	lines.append("%s — %s" % [FactionAxes.axis_name(_selected_axis), str(fb.name)])
+	lines.append("%s — %s" % [FactionAxes.axis_name(_selected_axis), FactionRegistry.display_name(str(fb.name))])
 	var desc := FactionAxes.axis_description(_selected_axis)
 	if desc != "":
 		lines.append(desc)
@@ -670,7 +670,7 @@ func _build_vectors_body() -> void:
 	var ov: float = fa.alignment.overlap(fb.alignment)
 	var hdr := Label.new()
 	hdr.text = "%s ⊗ %s · overlap=%.3f · norm=%.3f" % [
-		str(fa.name), str(fb.name), ov, 1.0 - ov,
+		FactionRegistry.display_name(str(fa.name)), FactionRegistry.display_name(str(fb.name)), ov, 1.0 - ov,
 	]
 	hdr.add_theme_font_size_override("font_size", 13)
 	hdr.add_theme_color_override("font_color", COLOR_HILITE)
@@ -868,7 +868,7 @@ func _build_eigen_body_subject() -> void:
 	ranked.sort_custom(func(a, b): return float(a.score) > float(b.score))
 
 	var hdr := Label.new()
-	hdr.text = "Subject: %s · roster: %d · sort: affinity desc" % [subject_name, ranked.size()]
+	hdr.text = "Subject: %s · roster: %d · sort: affinity desc" % [FactionRegistry.display_name(subject_name), ranked.size()]
 	hdr.add_theme_font_size_override("font_size", 12)
 	hdr.add_theme_color_override("font_color", COLOR_HILITE)
 	_body_box.add_child(hdr)
@@ -924,7 +924,7 @@ func _make_eigen_row(entry: Dictionary, key_str: String, selected: bool) -> Cont
 	hbox.add_child(glyph_lbl)
 
 	var name_lbl := Label.new()
-	name_lbl.text = str(f.name) if f != null and "name" in f else "?"
+	name_lbl.text = FactionRegistry.display_name(str(f.name)) if f != null and "name" in f else "?"
 	name_lbl.add_theme_font_size_override("font_size", 13)
 	name_lbl.add_theme_color_override("font_color", COLOR_HILITE if selected else UIStyleFactory.COLOR_BODY)
 	name_lbl.custom_minimum_size = Vector2(170, 0)
@@ -1068,7 +1068,7 @@ func _build_bits_body() -> void:
 	var bits: PackedByteArray = ag.principal_bits()
 	var hdr := Label.new()
 	hdr.text = "%s · purity=%.3f · rank=%d · principal_bits=%s" % [
-		str(fb.name), ag.purity(), ag.rank(), _bits_to_str(bits),
+		FactionRegistry.display_name(str(fb.name)), ag.purity(), ag.rank(), _bits_to_str(bits),
 	]
 	hdr.add_theme_font_size_override("font_size", 13)
 	hdr.add_theme_color_override("font_color", COLOR_HILITE)

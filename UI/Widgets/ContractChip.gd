@@ -151,7 +151,7 @@ func _build_row(quest: Dictionary, key_str: String = "") -> Control:
 		head.add_child(key_lbl)
 
 	var ready: bool = str(quest.get("status", "")) == "ready"
-	var faction := str(quest.get("faction", ""))
+	var faction := FactionRegistry.display_name(str(quest.get("faction", "")))
 	var resource := str(quest.get("resource", ""))
 	var label := Label.new()
 	if not Deal.ask_of(quest).is_empty() and not Deal.pay_of(quest).is_empty():

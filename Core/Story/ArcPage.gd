@@ -155,7 +155,7 @@ static func row_line(it: Dictionary, lines: Array) -> Dictionary:
 		met = bool(it.get("ready", false))
 	elif bool(it.get("ready", false)):
 		met = true
-	var name := _scope_name(IntroVoice.quest_title(it["q"]))
+	var name := _scope_name(IntroVoice.quest_title(it["q"], true))
 	var scope := GlyphLanguage.ledger_scope(name, [])
 	return {"form": ChargeGlyph.FORM_GLYPH, "type": "", "scope": scope, "glyphs": [],
 			"sentence": scope + GlyphLanguage.CLAUSE_SEP + GlyphLanguage.light(met), "met": met}

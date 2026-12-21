@@ -433,7 +433,7 @@ func _render_icon_card(card: Dictionary) -> void:
 	var speakers: Array = card.get("faction_speakers", [])
 	if not speakers.is_empty():
 		var sp_lbl := Label.new()
-		sp_lbl.text = "spoken by  " + ", ".join(speakers)
+		sp_lbl.text = "spoken by  " + ", ".join(speakers.map(func(n): return FactionRegistry.display_name(str(n))))
 		sp_lbl.add_theme_font_size_override("font_size", 11)
 		sp_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		_content_box.add_child(sp_lbl)
@@ -664,7 +664,7 @@ func _build_voices_section(north: String, south: String) -> void:
 		for d in ev.get("darks", []):
 			mentions = mentions or str(d).contains(n) or str(d).contains(s)
 		var lbl := Label.new()
-		lbl.text = "%s %s   %s" % [str(ev.get("speaker", "")), str(ev.get("faction", "")), short]
+		lbl.text = "%s %s   %s" % [str(ev.get("speaker", "")), FactionRegistry.display_name(str(ev.get("faction", ""))), short]
 		lbl.add_theme_font_size_override("font_size", 12)
 		lbl.add_theme_color_override("font_color", COLOR_VOICE if mentions else COLOR_MUTED)
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

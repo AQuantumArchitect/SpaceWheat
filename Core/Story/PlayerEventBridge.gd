@@ -174,7 +174,7 @@ func _push(message: String, importance: int, icon: String, category: String, pat
 
 
 func _on_icon_learned(north: String, south: String, faction: String) -> void:
-	_push("📖 [b]%s / %s[/b]  taught by %s" % [north, south, faction], 2, "📖", "vocab", "V", "V")
+	_push("📖 [b]%s / %s[/b]  taught by %s" % [north, south, FactionRegistry.display_name(faction)], 2, "📖", "vocab", "V", "V")
 
 
 func _on_story_flag_fired(flag_id: String, flag_data: Dictionary) -> void:
@@ -250,7 +250,7 @@ func _quest_name(qid: int) -> String:
 				if q != null:
 					break
 	if q is Dictionary:
-		var fac := str(q.get("faction", "")).strip_edges()
+		var fac := FactionRegistry.display_name(str(q.get("faction", "")).strip_edges())
 		var res := str(q.get("resource", "")).strip_edges()
 		var qty := int(q.get("quantity", 0))
 		if fac != "" and res != "" and qty > 0:

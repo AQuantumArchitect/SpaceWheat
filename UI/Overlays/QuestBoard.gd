@@ -1687,7 +1687,7 @@ func _deal_inspect_text() -> String:
 		return _channel_inspect_text(offer)
 	var proj: Dictionary = offer.get("market_projection", {})
 	var lines: Array[String] = []
-	lines.append("%s · %s" % [str(offer.get("faction", "?")), Deal.operator_text(offer, false)])
+	lines.append("%s · %s" % [FactionRegistry.display_name(str(offer.get("faction", "?"))), Deal.operator_text(offer, false)])
 	lines.append("[M %.2f s%.2f a%.2f e%+.2f]" % [
 		float(proj.get("market_score", 0.0)),
 		float(proj.get("scarcity", 0.0)),
@@ -1751,7 +1751,7 @@ func _held_inspect_text(quest: Dictionary) -> String:
 	var farm = InstrumentLocator.resolve_active_farm(self)
 	# Face is the operator line. E holds the what, the how, and the math.
 	var lines: Array[String] = []
-	lines.append("%s · %s" % [str(quest.get("faction", "?")), _commitment_ask_text(quest, true)])
+	lines.append("%s · %s" % [FactionRegistry.display_name(str(quest.get("faction", "?"))), _commitment_ask_text(quest, true)])
 	var body_text := str(quest.get("body", "")).strip_edges()
 	if body_text != "":
 		lines.append(body_text)
@@ -1826,7 +1826,7 @@ func _selected_label_for_tab() -> String:
 				return ""
 			if str(row.get("kind", "")) == "offer":
 				var line := Deal.operator_text(data, false)
-				return line if line != "" else str(data.get("faction", ""))
+				return line if line != "" else FactionRegistry.display_name(str(data.get("faction", "")))
 			return _commitment_ask_text(data, true)
 	return ""
 
@@ -2216,14 +2216,14 @@ func _close_channel_row(q: Dictionary) -> void:
 
 func _channel_inspect_text(q: Dictionary) -> String:
 	var lines: Array[String] = []
-	lines.append("%s · %s channel" % [str(q.get("faction", "?")), str(q.get("channel_kind", "?"))])
+	lines.append("%s · %s channel" % [FactionRegistry.display_name(str(q.get("faction", "?"))), str(q.get("channel_kind", "?"))])
 	lines.append(_channel_line(q))
 	if _is_channel_offer(q):
 		lines.append("signing takes %s · the stake moves with p (−kT·log p × standing)" % _cost_words(q.get("cost", {})))
 	else:
 		lines.append("signed for %s · rate %.2f · closing is free and leaves standing alone" % [
 			_cost_words(q.get("signed_cost", {})), float(q.get("rate", 0.0))])
-	lines.append("the physics is a Lindblad channel to the Bath; %s issues the contract" % str(q.get("faction", "?")))
+	lines.append("the physics is a Lindblad channel to the Bath; %s issues the contract" % FactionRegistry.display_name(str(q.get("faction", "?"))))
 	return "\n".join(lines)
 
 
@@ -2237,7 +2237,7 @@ func _faction_card_tooltip(quest_name: String, farm) -> String:
 	var cloud_arr: Array = card.get("cloud", [])
 	var biomes_arr: Array = card.get("biomes_of_presence", [])
 	var lines: Array[String] = []
-	lines.append("%s  ·  standing %+.2f" % [quest_name, standing])
+	lines.append("%s  ·  standing %+.2f" % [FactionRegistry.display_name(quest_name), standing])
 	if not cloud_arr.is_empty():
 		lines.append("speaks: " + " ".join(cloud_arr))
 	if not biomes_arr.is_empty():
@@ -3009,7 +3009,7 @@ func _abandon_selected() -> void:
 				% _channel_line(quest))
 	else:
 		_toast_feedback("⚠ abandon %s — counts as FAILED. F confirms · any other key cancels" \
-				% str(quest.get("faction", "this commitment")))
+				% FactionRegistry.display_name(str(quest.get("faction", "this commitment"))))
 	_refresh_verb_chips()
 
 
