@@ -12,6 +12,7 @@ extends SceneTree
 ##            a hold gathers, with no hat switch
 
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
+const UIProgression = preload("res://UI/Core/UIProgression.gd")
 
 var farm
 var shell
@@ -192,6 +193,7 @@ func _run() -> void:
 	var hold_rows := {}
 	ToolConfig.select_frame(captain)
 	var gather_key := KEY_Q
+	var gather_key_label := InputBindingRegistry.get_label_for_keycode(gather_key)
 	var attend_key := KEY_F
 	var marks: Array = live_cells.slice(0, 2)
 	# Shift+Q tap: nothing on press, Mass Gather once on release, never Reap.
@@ -295,6 +297,153 @@ func _run() -> void:
 	hold_rows["multi_off_mid_hold"] = performed.duplicate()
 	inst.set_checked_plots([])
 	_emit("hold", hold_rows)
+
+	# --- the hold rules. Clock: a hold fires from _process on frame time while the key
+	# is down; a release before it fired is the tap, however much wall time passed.
+	# Ground: a menu or submenu opening over the key ends the hold. Lock: a hold verb
+	# the player has not unlocked is no hold, the entry fires its tap on press.
+	var rules := {}
+	rules["threshold"] = PlotTile.LONG_PRESS_TIME
+	await _prime(marks, captain, ace, here)
+	performed.clear()
+	_key_event(gather_key, true, true)
+	await _frames(2)
+	OS.delay_msec(int((PlotTile.LONG_PRESS_TIME + 0.3) * 1000.0))  # a slow frame: wall time, no tick
+	_key_event(gather_key, false, false)
+	await _frames(3)
+	rules["slow_gap_after_ticks"] = performed.duplicate()
+	await _prime(marks, captain, ace, here)
+	performed.clear()
+	_key_event(gather_key, true, true)
+	OS.delay_msec(int((PlotTile.LONG_PRESS_TIME + 0.3) * 1000.0))  # press and release in one slow frame
+	_key_event(gather_key, false, false)
+	await _frames(3)
+	rules["slow_frame_press_and_release"] = performed.duplicate()
+	# A key still down after enough ticked frame time fires the hold, once.
+	await _prime(marks, captain, ace, here)
+	performed.clear()
+	down_at = Time.get_ticks_msec()
+	_key_event(gather_key, true, true)
+	await _wait_past(down_at, PlotTile.LONG_PRESS_TIME + 0.2)
+	await _frames(10)
+	rules["held_over_ticks"] = performed.duplicate()
+	_key_event(gather_key, false, false)
+	await _frames(3)
+	rules["held_over_ticks_after_up"] = performed.duplicate()
+	# A menu opening while the key is down ends the hold: nothing at the threshold,
+	# nothing on release (open or closed again).
+	await _prime(marks, captain, ace, here)
+	performed.clear()
+	down_at = Time.get_ticks_msec()
+	_key_event(gather_key, true, true)
+	await _frames(3)
+	rules["overlay_armed_before"] = qii.hold_armed_key()
+	shell.overlay_manager.open_overlay("quests")
+	await _frames(3)
+	rules["overlay_open"] = shell._any_menu_open()
+	rules["overlay_armed_after_open"] = qii.hold_armed_key()
+	await _wait_past(down_at, PlotTile.LONG_PRESS_TIME + 0.2)
+	rules["overlay_at_threshold"] = performed.duplicate()
+	_key_event(gather_key, false, false)
+	await _frames(3)
+	shell.overlay_manager.close_all_overlays()
+	await _frames(3)
+	rules["overlay_after_release_and_close"] = performed.duplicate()
+	# The same for a submenu opened over the key.
+	await _prime(marks, captain, ace, here)
+	performed.clear()
+	down_at = Time.get_ticks_msec()
+	_key_event(gather_key, true, true)
+	await _frames(3)
+	inst.current_submenu_name = "probe_submenu"
+	await _frames(2)
+	rules["submenu_armed_after_open"] = qii.hold_armed_key()
+	await _wait_past(down_at, PlotTile.LONG_PRESS_TIME + 0.2)
+	_key_event(gather_key, false, false)
+	await _frames(3)
+	inst.exit_submenu()
+	rules["submenu_at_threshold_and_release"] = performed.duplicate()
+	# The chip's pointer hold counts the same frame time: a release is `held` only when
+	# the frames after the press added up to the hold time.
+	var row = shell.action_bar_manager.get_action_row()
+	var chip_key := gather_key_label
+	ToolConfig.select_frame(captain)
+	await _frames(5)
+	var chip_helds: Array = []
+	row.action_pressed.connect(func(_k: String, _s: bool, h: bool): chip_helds.append(h))
+	var chip_ev := func(pressed: bool) -> InputEventMouseButton:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = pressed
+		e.shift_pressed = true
+		return e
+	row._on_action_button_input(chip_ev.call(true), chip_key)
+	await _frames(2)
+	OS.delay_msec(int((PlotTile.LONG_PRESS_TIME + 0.3) * 1000.0))
+	row._on_action_button_input(chip_ev.call(false), chip_key)
+	rules["chip_slow_gap_after_ticks"] = chip_helds.duplicate()
+	chip_helds.clear()
+	row._on_action_button_input(chip_ev.call(true), chip_key)
+	OS.delay_msec(int((PlotTile.LONG_PRESS_TIME + 0.3) * 1000.0))
+	row._on_action_button_input(chip_ev.call(false), chip_key)
+	rules["chip_slow_frame_press_and_release"] = chip_helds.duplicate()
+	chip_helds.clear()
+	down_at = Time.get_ticks_msec()
+	row._on_action_button_input(chip_ev.call(true), chip_key)
+	await _wait_past(down_at, PlotTile.LONG_PRESS_TIME + 0.2)
+	row._on_action_button_input(chip_ev.call(false), chip_key)
+	rules["chip_held_over_ticks"] = chip_helds.duplicate()
+	chip_helds.clear()
+	# The lock: Reap not yet unlocked (a tutorial quest before its step, enforcement
+	# on), so the entry has no hold: Shift+Q fires Mass Gather on press, held or not.
+	var qm = shell.quest_manager
+	qm.active_quests["probe_tutorial"] = {"category": "TUTORIAL", "tutorial_step": 1}
+	OS.set_environment("RIG_UNLOCK_ALL", "0")
+	rules["reap_live_when_locked"] = UIProgression.is_verb_active("reap")
+	await _prime(marks, captain, ace, here)
+	UIProgression.reset_redirect_cooldown()
+	performed.clear()
+	_key_event(gather_key, true, true)
+	await _frames(3)
+	rules["locked_on_press"] = performed.duplicate()
+	rules["locked_armed"] = qii.hold_armed_key()
+	down_at = Time.get_ticks_msec()
+	await _wait_past(down_at, PlotTile.LONG_PRESS_TIME + 0.2)
+	_key_event(gather_key, false, false)
+	await _frames(3)
+	rules["locked_after_held_release"] = performed.duplicate()
+	rules["locked_refused"] = UIProgression._last_redirect_ms != -UIProgression.REDIRECT_COOLDOWN_MS
+	# The pointer's held chip on a locked hold verb is the Shift tap too.
+	await _prime(marks, captain, ace, here)
+	UIProgression.reset_redirect_cooldown()
+	performed.clear()
+	qii.invoke_action(gather_key_label, true, true)
+	await _frames(3)
+	rules["locked_chip_held"] = performed.duplicate()
+	rules["locked_chip_refused"] = UIProgression._last_redirect_ms != -UIProgression.REDIRECT_COOLDOWN_MS
+	# Unlocked again (the quest reaches the step Reap waits on): tap and hold as before.
+	qm.active_quests["probe_tutorial"]["tutorial_step"] = 5
+	rules["reap_live_when_unlocked"] = UIProgression.is_verb_active("reap")
+	await _prime(marks, captain, ace, here)
+	performed.clear()
+	_key_event(gather_key, true, true)
+	await _frames(2)
+	rules["unlocked_down"] = performed.duplicate()
+	_key_event(gather_key, false, false)
+	await _frames(3)
+	rules["unlocked_tap"] = performed.duplicate()
+	await _prime(marks, captain, ace, here)
+	performed.clear()
+	down_at = Time.get_ticks_msec()
+	_key_event(gather_key, true, true)
+	await _wait_past(down_at, PlotTile.LONG_PRESS_TIME + 0.2)
+	rules["unlocked_hold"] = performed.duplicate()
+	_key_event(gather_key, false, false)
+	await _frames(3)
+	qm.active_quests.erase("probe_tutorial")
+	OS.set_environment("RIG_UNLOCK_ALL", "1")
+	inst.set_checked_plots([])
+	_emit("hold_rules", rules)
 
 	# --- pause: only the pause verb and the verbs that play time on touch the flag.
 	shell.play_on()

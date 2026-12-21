@@ -104,6 +104,42 @@ def test_ctrl_is_not_a_chord_key(live):
     assert h["ctrl_hold"] == ["reap"], "and holds exactly as Shift+Q does"
 
 
+def test_a_hold_verb_the_player_has_not_unlocked_is_no_hold(live):
+    r = live["hold_rules"][0]
+    assert r["reap_live_when_locked"] is False, "the probe set Reap locked"
+    assert r["locked_on_press"] == ["pop"], "locked Reap: Shift+Q is Mass Gather, on press"
+    assert r["locked_armed"] == "", "nothing arms, so the chips show the tap verb"
+    assert r["locked_after_held_release"] == ["pop"], "held or not, never a second verb"
+    assert r["locked_refused"] is False, "a locked hold is never a Reap refusal"
+    assert r["locked_chip_held"] == ["pop"] and r["locked_chip_refused"] is False, "the held chip is the Shift tap too"
+    assert r["reap_live_when_unlocked"] is True
+    assert r["unlocked_down"] == [], "unlocked: the key still waits for release"
+    assert r["unlocked_tap"] == ["pop"], "unlocked tap is Mass Gather"
+    assert r["unlocked_hold"] == ["reap"], "unlocked hold reaps"
+
+
+def test_a_hold_counts_frame_time_not_the_wall_clock(live):
+    r = live["hold_rules"][0]
+    assert r["slow_gap_after_ticks"] == ["pop"], "half a second of wall time between frames is not a hold"
+    assert r["slow_frame_press_and_release"] == ["pop"], "press and release in one slow frame are a tap"
+    assert r["held_over_ticks"] == ["reap"], "a key still down over enough ticked frame time reaps, once"
+    assert r["held_over_ticks_after_up"] == ["reap"], "and its release adds nothing"
+    assert r["chip_slow_gap_after_ticks"] == [False], "the chip's pointer hold counts frame time too"
+    assert r["chip_slow_frame_press_and_release"] == [False]
+    assert r["chip_held_over_ticks"] == [True]
+
+
+def test_a_menu_or_submenu_opening_ends_the_hold(live):
+    r = live["hold_rules"][0]
+    assert r["overlay_armed_before"] != ""
+    assert r["overlay_open"] is True
+    assert r["overlay_armed_after_open"] == "", "the chips stop showing the hold when a menu opens"
+    assert r["overlay_at_threshold"] == [], "nothing fires underneath the menu"
+    assert r["overlay_after_release_and_close"] == [], "and the release does nothing"
+    assert r["submenu_armed_after_open"] == ""
+    assert r["submenu_at_threshold_and_release"] == []
+
+
 def test_a_hold_ends_when_its_chord_hat_or_mode_changes_under_it(live):
     h = live["hold"][0]
     assert h["shift_up_armed"] == "", "Shift let go: the chips stop showing the hold verb at once"

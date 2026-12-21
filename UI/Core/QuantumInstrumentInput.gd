@@ -372,12 +372,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
-## The key held down for a hold verb: {key, frame, shift, msec, fired}, or {} when
-## no key is held. An entry that carries a hold verb on the chord being pressed
-## (ToolConfig.has_hold) does not fire on press: its tap fires on release, and its
-## hold verb fires once when PlotTile.LONG_PRESS_TIME has passed (then the release
-## does nothing). Entries without one fire on press, as before. Key echoes never
-## reach here (the handler drops them).
+## The key held down for a hold verb: {key, frame, mode, shift, shift_down, time,
+## frame_no, fired}, or {} when no key is held. An entry that carries a hold verb
+## the player has (hold_verb_live) on the chord being pressed does not fire on press:
+## its tap fires on release, and its hold verb fires once, from _process, when the
+## frame time accumulated while the key is down reaches PlotTile.LONG_PRESS_TIME
+## (the way PlotTile counts its press timer). A release that arrives before the
+## hold fired is always the tap, however much wall time passed; after it fired the
+## release does nothing. Entries without a live hold verb fire on press, as an
+## entry with no hold verb does. Key echoes never reach here (the handler drops them).
 var _key_hold: Dictionary = {}
 
 
@@ -395,47 +398,74 @@ func hold_armed_key() -> String:
 	return str(_key_hold["key"])
 
 
-## Arm a hold on `key` if its entry has a hold verb for the chord pressed. True
+## True when key `key` of `frame` has a hold verb on the chord (`shifted`) that the
+## player has now: the entry names one (ToolConfig.has_hold) and UIProgression says that
+## verb is active. A hold verb still locked behaves as if the entry had none, so the
+## key's tap fires on press and the chip shows the tap verb. The one read of that rule:
+## the key, the chip's held press and the arming all ask here.
+func hold_verb_live(frame: String, key: String, shifted: bool) -> bool:
+	var chord := ToolConfig.chord_of(shifted)
+	if not ToolConfig.has_hold(frame, key, chord):
+		return false
+	var verb := ToolConfig.chord_verb(frame, key, ToolConfig.hold_chord_of(chord))
+	return UIProgression.is_verb_active(str(verb.get("action", "")))
+
+
+## Arm a hold on `key` if its entry has a live hold verb for the chord pressed. True
 ## when armed (the press is consumed and nothing fires yet).
 func _arm_key_hold(key: String, shift: bool) -> bool:
 	if _instrument != null and _instrument.is_in_submenu():
 		return false
 	var frame: String = ToolConfig.get_current_frame()
 	var shifted := shift or multi_select_mode
-	if not ToolConfig.has_hold(frame, key, ToolConfig.chord_of(shifted)):
+	if not hold_verb_live(frame, key, shifted):
 		return false
 	_key_hold = {
 		"key": key, "frame": frame, "mode": ToolConfig.get_frame_mode_index(frame),
-		"shift": shifted, "shift_down": shift, "msec": Time.get_ticks_msec(), "fired": false,
+		"shift": shifted, "shift_down": shift, "fired": false,
+		"time": 0.0, "frame_no": Engine.get_process_frames(),
 	}
 	set_process(true)
 	return true
 
 
-func _key_hold_elapsed() -> float:
-	return float(Time.get_ticks_msec() - int(_key_hold.get("msec", 0))) / 1000.0
+## True while a stacked menu owns the gameplay keys: PlayerShell's one reading of
+## "an overlay or menu is open" (a transparent lens does not count).
+func _menu_owns_keys() -> bool:
+	var shell := _resolve_player_shell()
+	return shell != null and shell.has_method("menu_owns_gameplay_keys") \
+			and bool(shell.menu_owns_gameplay_keys())
 
 
-## A hold is the key, on the hat and mode, under the chord, that it was armed with.
-## While it has not fired, changing any of the three ends it: nothing fires, and
-## the key's release does nothing. (Once it has fired there is nothing left to end.)
+## A hold is the key, on the hat and mode, under the chord, that it was armed with, on
+## the ground it was armed on (no menu or submenu opened over it). While it has not
+## fired, changing any of these ends it: nothing fires, and the key's release does
+## nothing. (Once it has fired there is nothing left to end.)
 func _key_hold_still_holds() -> bool:
 	if bool(_key_hold.get("fired", false)):
 		return true
 	var frame := ToolConfig.get_current_frame()
 	if frame != str(_key_hold["frame"]) or ToolConfig.get_frame_mode_index(frame) != int(_key_hold["mode"]):
 		return false
+	if _menu_owns_keys() or (_instrument != null and _instrument.is_in_submenu()):
+		return false
 	return (bool(_key_hold["shift_down"]) or multi_select_mode) == bool(_key_hold["shift"])
 
 
-func _process(_delta: float) -> void:
+## The only place a hold fires: frame time while the key is down, and only if it is
+## still down at this tick (a release is handled before the frame's _process, and ends
+## the hold). The frame the key went down in adds nothing: its delta began before the press.
+func _process(delta: float) -> void:
 	if _key_hold.is_empty():
 		set_process(false)
 		return
 	if not _key_hold_still_holds():
 		_key_hold = {}
 		return
-	if not bool(_key_hold["fired"]) and _key_hold_elapsed() >= PlotTile.LONG_PRESS_TIME:
+	if bool(_key_hold["fired"]) or Engine.get_process_frames() == int(_key_hold["frame_no"]):
+		return
+	_key_hold["time"] = float(_key_hold["time"]) + delta
+	if float(_key_hold["time"]) >= PlotTile.LONG_PRESS_TIME:
 		_fire_key_hold()
 
 
@@ -444,21 +474,16 @@ func _fire_key_hold() -> void:
 	_dispatch_action_key(str(_key_hold["key"]), bool(_key_hold["shift"]), true)
 
 
-## The release of a held key. True when it was the armed key (consumed).
+## The release of a held key. True when it was the armed key (consumed). Before the
+## hold fired the release is the tap, whatever the clock says.
 func _release_key_hold(event: InputEvent) -> bool:
 	if _key_hold.is_empty() or InputBindingRegistry.get_label_for_keycode(event.keycode) != str(_key_hold["key"]):
 		return false
 	var held := _key_hold
-	if not _key_hold_still_holds():
-		_key_hold = {}
-		return true
-	if not bool(held["fired"]):
-		if _key_hold_elapsed() >= PlotTile.LONG_PRESS_TIME:
-			_fire_key_hold()
-		else:
-			_key_hold = {}
-			_dispatch_action_key(str(held["key"]), bool(held["shift"]))
+	var tap := not bool(held["fired"]) and _key_hold_still_holds()
 	_key_hold = {}
+	if tap:
+		_dispatch_action_key(str(held["key"]), bool(held["shift"]))
 	return true
 
 
@@ -515,7 +540,7 @@ func _dispatch_action_key(key: String, shift: bool = false, held: bool = false) 
 	# past the hold time its shift_hold_action (`held`). A key whose entry lacks the
 	# chord's verb does nothing.
 	var hold_chord := ToolConfig.hold_chord_of(ToolConfig.chord_of(shift))
-	if held and hold_chord != "" and not ToolConfig.chord_verb(ToolConfig.get_current_frame(), key, hold_chord).is_empty():
+	if held and hold_chord != "" and hold_verb_live(ToolConfig.get_current_frame(), key, shift):
 		_perform_hold_key_action(key, hold_chord)
 		return
 	match ToolConfig.chord_of(shift):

@@ -139,7 +139,7 @@ func _input(event: InputEvent) -> void:
 		# exception: they pass QERF through to the plot beneath by design. ESC and
 		# ring navigation (ZXCVBNM / WSAD) are never gameplay-action keys, so
 		# back-out and surface-switching keep working while a menu is up.
-		if _any_menu_open() and not _overlay_is_transparent(top_overlay) and _is_gameplay_action_key(event.keycode):
+		if menu_owns_gameplay_keys() and _is_gameplay_action_key(event.keycode):
 			_verbose.debug("input", "🚧", "Swallowed gameplay key %d — menu open, not a menu action" % event.keycode)
 			# Honest swallow (fleet: "pressed 5, nothing changed" — the guard
 			# ate it silently). Debounced so key-mash doesn't stack toasts.
@@ -740,6 +740,13 @@ func _touch_back_mode() -> int:
 	if not _any_menu_open():
 		return 0
 	return 1 if overlay_stack.size() - 1 == 1 else 2
+
+
+## True while a menu above the farm owns the gameplay keys: one is open and it is not
+## a transparent lens. The one reading of "an overlay is open" for key rules (the
+## bleed-through guard, and a held key's hold, which a menu opening ends).
+func menu_owns_gameplay_keys() -> bool:
+	return _any_menu_open() and not _overlay_is_transparent(overlay_stack.get_top())
 
 
 func _any_menu_open() -> bool:
