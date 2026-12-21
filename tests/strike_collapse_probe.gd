@@ -67,6 +67,7 @@ func _run() -> void:
 		quit(1)
 	var app = get_root().get_node_or_null("AppRoot")
 	var farm = app.game_root.farm
+	preload("res://tests/chart_opening.gd").charge(farm)
 	# This probe is about the lookahead/market plumbing, not attention (#75):
 	# keep the world awake with every plot dark.
 	farm.biome_evolution_batcher.attention_gate_enabled = false

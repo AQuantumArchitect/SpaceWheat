@@ -73,6 +73,19 @@ static func tree_rows() -> Array:
 	return rows if rows is Array else []
 
 
+## The free places of the opening, parents first: every row below the root whose
+## door is "boot" and whose price is empty. A fresh game charts none of them; the
+## player charts each one (Captain R, free). A fixture stands in the state of a
+## player who has.
+static func opening_places() -> Array:
+	var out: Array = []
+	for row in tree_rows():
+		if row is Dictionary and str(row.get("parent", "")) != "" \
+				and (row.get("door", []) as Array) == ["boot"] and (row.get("price", {}) as Dictionary).is_empty():
+			out.append(str(row.get("name", "")))
+	return out
+
+
 ## The place a door beat opens, "" when the beat opens none ("boot" rows are
 ## open from the start and have no beat).
 static func door_for(beat_id: String) -> String:

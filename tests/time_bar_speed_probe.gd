@@ -24,6 +24,7 @@ func _run() -> void:
 		frames_left -= 1
 		await process_frame
 
+	preload("res://tests/chart_opening.gd").charge(app.game_root.farm)
 	var input = shell.instrument_input
 	var row = shell.action_bar_manager.get_clock_row()
 	var readout: Label = row.get_node("SpeedReadout")

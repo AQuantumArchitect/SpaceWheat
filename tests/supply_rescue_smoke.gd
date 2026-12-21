@@ -56,7 +56,7 @@ func _run() -> void:
 	for _i in range(600):
 		var gsm = root.get_node_or_null("/root/GameStateManager")
 		farm = gsm.get_active_farm() if gsm and gsm.has_method("get_active_farm") else null
-		if farm != null and farm.economy != null and farm.grid != null and farm.grid.has_biome("Village") \
+		if farm != null and farm.economy != null and farm.grid != null and farm.grid.has_biome("TheDemos") \
 				and shell.quest_manager != null and shell.overlay_manager != null \
 				and shell.overlay_manager.get_overlay("quests") != null:
 			break
@@ -65,6 +65,7 @@ func _run() -> void:
 		_fail("no farm/economy")
 		_finish()
 		return
+	preload("res://tests/chart_opening.gd").charge(farm)
 	for _i in range(30):
 		await process_frame
 	var econ = farm.economy

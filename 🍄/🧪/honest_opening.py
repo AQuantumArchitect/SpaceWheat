@@ -195,6 +195,9 @@ class HonestDrive:
         report, presses through the hat table and the ring keys, re-reads after each).
         The presses are printed in the log."""
         presses = tree_walk.walk_to(self, name)
+        if presses:
+            self.report.setdefault("walks", []).append(
+                {"act": getattr(self, "act", ""), "to": name, "presses": [list(p) for p in presses]})
         self._ring_keys.update(str(v).lower() for k, v in presses if k == "ring")
         if presses:
             self.log("  walk to %s: %s" % (name, " ".join("%s:%s" % (k, v) for k, v in presses)))

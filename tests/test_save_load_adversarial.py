@@ -43,8 +43,8 @@ def test_demos_normal_is_the_packed_new_game() -> None:
     deck for Act-0 travel. Wayfinding and Superpose take place in StarterForest.
     """
     text = _read("Scenarios/demos_normal.tres")
-    # The scenario names no charted place: the world tree's boot rows do (the root, then the
-    # Forest and the Village charted at boot), and a new game stands in the root.
+    # The scenario names no charted place: a new game charts the root alone and stands in it;
+    # the Forest and the Village are boot-door rows the player charts, free.
     assert _scenario_arrays(text, "unlocked_biomes") == []
     assert 'active_biome_name = ""' in text
     rows = json.loads(_read("Core/Quests/data/campaign_runtime.json"))["world_tree"]["nodes"]

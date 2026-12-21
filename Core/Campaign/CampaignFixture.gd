@@ -253,7 +253,10 @@ static func _complete_tutorial(farm, qm, report: Dictionary) -> void:
 # -----------------------------------------------------------------------------
 
 static func _load_charted_biomes(farm, index: Dictionary, anc: Array, beat_id: String, report: Dictionary) -> void:
-	var charted: Array = []  # in ancestor order
+	# The player charts the free places of the opening (a boot door, no price)
+	# before any story door opens, so a fixture holds them first, then the places
+	# the ancestors' doors opened, in ancestor order.
+	var charted: Array = CampaignRuntime.opening_places()
 	for aid in anc:
 		var b := CampaignRuntime.door_for(aid)
 		if b != "" and not (b in charted):

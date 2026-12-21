@@ -54,6 +54,7 @@ func _run() -> void:
 		printerr("ATTN boot did not yield a farm")
 		quit(1)
 		return
+	preload("res://tests/chart_opening.gd").charge(farm)
 	shell = app_root.get_player_shell()
 	inst = InstrumentLocator.resolve_quantum_instrument(shell)
 	for e in ["🍞", "👥", "🧺"]:

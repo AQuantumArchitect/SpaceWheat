@@ -29,6 +29,7 @@ func _run() -> void:
 		return
 
 	var farm = app.game_root.farm
+	preload("res://tests/chart_opening.gd").charge(farm)
 	var controller = shell.ui_context_controller
 	var attend_result := {}
 	input._instrument.action_performed.connect(func(action: String, result: Dictionary):

@@ -93,7 +93,18 @@ func _run() -> void:
 	farm.story_flags_fired.clear()
 	var tree = farm.world_tree
 	var village: String = tree.node_for_biome("Village")
-	_check(tree.is_charted(village), "the Village is charted on a fresh boot")
+	var forest: String = tree.node_for_biome("StarterForest")
+	_check(tree.charted_names() == ["TheDemos"], "a fresh boot charts the root alone: %s" % str(tree.charted_names()))
+	var scrolls_before := _scrolls(farm)
+	var free_forest: Dictionary = farm.chart(forest)
+	_check(bool(free_forest.get("success", false)) and free_forest.get("paid", {"x": 1}).is_empty(),
+			"Chart on the Forest costs nothing: %s" % str(free_forest))
+	_check(tree.current() == forest and farm.grid.has_biome("StarterForest"), "the free Chart stands you in the Forest")
+	var free_village: Dictionary = farm.chart(village)
+	_check(bool(free_village.get("success", false)) and free_village.get("paid", {"x": 1}).is_empty(),
+			"Chart on the Village costs nothing: %s" % str(free_village))
+	_check(tree.current() == village and tree.is_charted(village), "the free Chart stands you in the Village")
+	_check(_scrolls(farm) == scrolls_before, "the two free charts spent nothing")
 	var woodlot: String = tree.node_for_biome("Woodlot")
 	var spring: String = tree.node_for_biome("FreshwaterSpring")
 	var lantern: String = tree.node_for_biome("Lanternfall")

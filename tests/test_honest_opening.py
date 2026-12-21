@@ -72,6 +72,20 @@ def test_fresh_boot_plays_the_opening_at_player_parity(rig_boot):
     assert nav, "the drive pressed no navigation key"
     assert nav <= set(rep["slot_keys"]) | set(rep["hat_keys"]), (sorted(nav), rep["slot_keys"], rep["hat_keys"])
     assert nav & set(rep["slot_keys"]), "the drive never stood in a graph by its slot key"
+    # A fresh boot charts the root alone. The Forest and the Village are reached by a free
+    # Captain Chart from the cursor on their register in the Demos: the first walk to each is a
+    # plot key then Chart, and the Forest is the first place the drive charts (the wayfinding lesson).
+    first = {}
+    for w in rep.get("walks", []):
+        first.setdefault(w["to"], w)
+    for place in ("StarterForest", "Village"):
+        assert place in first, "the drive never walked to %s (walks: %s)" % (place, rep.get("walks"))
+        presses = first[place]["presses"]
+        assert presses[-2][0] == "plot" and presses[-1] == ["verb", "chart"], (place, presses)
+    walks = rep["walks"]
+    assert walks[0]["to"] == "StarterForest" and walks[0]["act"] == "act0", walks[0]
+    assert sum(1 for w in walks if w["act"] == "act0" and ["verb", "chart"] in w["presses"]) == 1, \
+        "act 0 charts exactly the Forest: %s" % [w for w in walks if w["act"] == "act0"]
 
 
 # ---- the patient purchase (2026-12-12): watch the price, re-deal, wait, report -------------

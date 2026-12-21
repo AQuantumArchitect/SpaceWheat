@@ -192,6 +192,9 @@ func _run() -> void:
 		"charted": tree.charted_names(),
 		"schema": tree.to_dict().schema,
 	})
+	# The rest of the probe works from a world where the player has charted the free places
+	# of the opening (the Forest and the Village), as the story does before any door opens.
+	preload("res://tests/chart_opening.gd").charge(farm)
 
 	# --- The old control flow, through the real instrument ---
 	var biome = farm.grid.get_biome(outer_name)

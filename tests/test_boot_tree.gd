@@ -69,6 +69,10 @@ func _run() -> void:
 	var expected_names: Array = farm.world_tree.charted_names().duplicate()
 	loaded_names.sort()
 	expected_names.sort()
+	if expected_names != ["TheDemos"]:
+		printerr("a new game charts the root alone: %s" % str(expected_names))
+		quit(20)
+		return
 	if loaded_names != expected_names:
 		printerr("loaded biomes do not match the charted places of the world tree: loaded=%s state=%s" % [
 			str(loaded_names),

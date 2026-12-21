@@ -28,6 +28,7 @@ func _run() -> void:
 		return
 
 	var farm = app.game_root.farm
+	preload("res://tests/chart_opening.gd").charge(farm)
 	var shell = app.get_player_shell()
 	var input = shell.current_farm_ui.instrument_input
 	var instrument = InstrumentLocator.resolve_quantum_instrument(shell)

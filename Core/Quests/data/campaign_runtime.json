@@ -380,7 +380,6 @@
           "boot"
         ],
         "price": {},
-        "boot_charted": true,
         "depth": 0,
         "parent": "TheDemos"
       },
@@ -395,7 +394,6 @@
           "boot"
         ],
         "price": {},
-        "boot_charted": true,
         "depth": 0,
         "parent": "TheDemos"
       },

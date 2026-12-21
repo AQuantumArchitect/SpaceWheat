@@ -1,11 +1,11 @@
 #!/usr/bin/env -S godot --headless -s
 extends SceneTree
 
-## The boot takes its places from the world tree. A new game boots the root and the
-## places charted at boot, and the old unlocked_biomes list on it is not read. A version
-## 11 save names its charted places in that list: a name the world has no row for is not
-## a boot failure (it is closed with its payout once the state is applied), and where the
-## save stood is only honoured when that place is charted.
+## The boot takes its places from the world tree. A new game boots the root alone
+## (the player charts the Forest and the Village), and the old unlocked_biomes list on
+## it is not read. A version 11 save names its charted places in that list: a name the
+## world has no row for is not a boot failure (it is closed with its payout once the
+## state is applied), and where the save stood is only honoured when that place is charted.
 
 
 func _init() -> void:
@@ -42,7 +42,7 @@ func _run() -> void:
 		printerr("BootManager autoload missing")
 		quit(2)
 		return
-	var boot_set: Array = ["StarterForest", "TheDemos", "Village"]
+	var boot_set: Array = ["TheDemos"]
 
 	var empty = await _boot(boot_manager, _state([], ""))
 	if not bool(empty.result.get("success", false)) or empty.names != boot_set or empty.standing != "TheDemos":

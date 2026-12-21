@@ -39,6 +39,7 @@ func _run() -> void:
 		return
 
 	farm = app.game_root.farm
+	preload("res://tests/chart_opening.gd").charge(farm)
 	shell = app.get_player_shell()
 	instrument_input = shell.current_farm_ui.instrument_input
 	instrument_input.action_performed.connect(func(_action, result): presses.append(result))

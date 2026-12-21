@@ -85,7 +85,7 @@ static func from_campaign(rows: Array) -> WorldTree:
 			"name": name,
 			"authored": true,
 			"depth": 0,
-			"charted": parent_name == "" or bool(row.get("boot_charted", false)),
+			"charted": parent_name == "",
 			"seed": {},
 		}
 		if parent_name == "" and t.root == "":

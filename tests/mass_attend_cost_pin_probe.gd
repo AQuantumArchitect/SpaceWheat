@@ -49,6 +49,7 @@ func _run() -> void:
 		quit(1)
 		return
 	var farm = app_root.game_root.farm
+	preload("res://tests/chart_opening.gd").charge(farm)
 	var shell = app_root.get_player_shell()
 	var qii = shell.find_child("QuantumInstrumentInput", true, false)
 	var inst = InstrumentLocator.resolve_quantum_instrument(shell)

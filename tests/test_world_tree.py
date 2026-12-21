@@ -74,9 +74,9 @@ def test_fresh_boot_tree_is_the_authored_rows(probe):
     assert f["authored"] == f["rows"] and len(f["rows"]) == 11, f
     assert f["generated"] == 0, f
     assert f["root"] == "TheDemos" and f["root_charted"] and f["path"] == ["TheDemos"], f
-    # The tree owns the charted set: the root and the boot places that hang from it.
-    assert set(f["charted"]) == {"TheDemos", "StarterForest", "Village"}, f
-    assert f["charted"][0] == "TheDemos", f
+    # The tree owns the charted set: a fresh boot charts the root alone; the player charts
+    # the Forest and the Village (free).
+    assert f["charted"] == ["TheDemos"], f
 
 
 def test_a_failed_injection_mints_no_node_and_the_full_flow_holds(probe):

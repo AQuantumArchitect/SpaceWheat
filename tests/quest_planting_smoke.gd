@@ -53,7 +53,7 @@ class FarmFixture:
 	var grid := GridFixture.new()
 	var economy := WalletFixture.new()
 	var known_icons: Array = []
-	# The world tree is the one map of places: Village and TheDemos are charted at boot.
+	# The world tree is the one map of places: the fresh tree charts the root alone, so the run charts the Village before it stands there.
 	var world_tree := WorldTree.from_campaign(CampaignRuntime.tree_rows())
 
 	func get_known_icons() -> Array:
@@ -94,6 +94,7 @@ func _run() -> void:
 		# Sharing a pole is not the same thing as seating the word.
 		farm.grid.biomes[missing].seat({"north": word["north"], "south": "🌾"})
 		rail.active_biome = holding
+		farm.world_tree.mark_charted(farm.world_tree.node_for_biome("Village"))
 		farm.world_tree.stand_at(farm.world_tree.node_for_biome(holding))
 		var text := UIProgression.objective_text()
 		# The banner walks the tree's route to the place that lacks the word: the first press of

@@ -30,6 +30,7 @@ func _run() -> void:
 		return
 
 	var farm = app.game_root.farm
+	preload("res://tests/chart_opening.gd").charge(farm)
 	var shell = app.get_player_shell()
 	var instrument = InstrumentLocator.resolve_quantum_instrument(shell)
 	var field: QuantumField3D = app.game_root.get_node_or_null("QuantumField3D")
