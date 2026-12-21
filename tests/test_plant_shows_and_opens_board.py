@@ -1,10 +1,4 @@
-"""Playtest note 7: Icon plant must redraw the field and open that faction's board.
-
-Player planted Subsistence (👥/🌾, The Demos) into StarterForest. Extract paid
-out, but the graphics never updated and Y had no Subsistence/Demos stall.
-Neighborhood offers only mint emojis shared with Wildwood; 👥/🌾 are not in
-that spec. The 3D field only rebuilt on biome change / empty bubbles.
-"""
+"""Register layout changes must reach the field and the market board."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,9 +6,7 @@ FIELD = ROOT / "Core" / "Visualization" / "QuantumField3D.gd"
 GRAPH = ROOT / "Core" / "Visualization" / "QuantumForceGraph.gd"
 NODES = ROOT / "Core" / "Visualization" / "QuantumNodeManager.gd"
 INST = ROOT / "Core" / "Instrumentation" / "QuantumInstrument.gd"
-QII = ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd"
 BOARD = ROOT / "UI" / "Overlays" / "QuestBoard.gd"
-LATTICE = ROOT / "Core" / "Markets" / "MarketLattice.gd"
 BIOMES = ROOT / "Core" / "Biomes" / "data" / "biomes.json"
 
 
@@ -54,24 +46,17 @@ def test_inject_reveals_the_new_register_slot() -> None:
     assert "pos.x" in reveal
 
 
-def test_planted_word_opens_that_faction_board() -> None:
-    lattice = src(LATTICE)
-    assert "func propose_planted_word_offers" in lattice
-    planted = body(LATTICE, "propose_planted_word_offers")
-    assert "best_neighborhood_name" in planted
-    assert "get_factions_for_pair" in planted
-    assert "propose_faction_offers" in planted
-    board = src(BOARD)
-    assert "func _ensure_seated_word_offers" in board
-    assert "func on_word_seated" in board
+def test_opening_board_refreshes_offers_after_register_layout_changes() -> None:
+    assert "_sync_market_pool(true)" in body(BOARD, "_on_activated")
+    layout = body(BOARD, "_market_layout")
+    assert "sources[here] = current_biome" in layout
+    assert "layouts[name] = qc.register_map.signature()" in layout
+    sync = body(BOARD, "_sync_market_pool")
+    assert sync.index("_market_layout() == _pool_layout") < sync.index("return false") < sync.index(
+        "_refresh_pool()"
+    )
     refresh = body(BOARD, "_refresh_pool")
-    assert "_decorate_pool(lattice)" in refresh
-    decorate = body(BOARD, "_decorate_pool")
-    assert "_ensure_seated_word_offers" in decorate
-    qii = body(QII, "_execute_inject_icon")
-    assert "_open_seated_word_board(icon)" in qii
-    open_fn = body(QII, "_open_seated_word_board")
-    assert "on_word_seated" in open_fn
+    assert refresh.index("_refresh_market_pool()") < refresh.index("_pool_layout = _market_layout()")
 
 
 def test_starter_forest_does_not_natively_seat_subsistence() -> None:

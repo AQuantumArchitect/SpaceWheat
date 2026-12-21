@@ -1,10 +1,4 @@
-"""Icon tutorial honesty: Q plants Mill, mill-union needs 🔨 in Village.
-
-Luke pressed Q because the picker/walk advertised plant, and Q was
-Subsistence (Village affinity) while Mill sat on E. The mill-union quest
-completed from that subsistence plant. Walk then kept saying plant because
-Q-Subsistence was affordable while Mill needed 🔨.
-"""
+"""Icon tutorial checks for learning, planting, and resource guidance."""
 import json
 from pathlib import Path
 
@@ -12,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FLAGS = ROOT / "Core" / "Quests" / "data" / "story_flags.json"
 PROG = ROOT / "UI" / "Core" / "UIProgression.gd"
 PICKER = ROOT / "UI" / "Core" / "Submenus" / "IconInjectionSubmenu.gd"
-QII = ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd"
+INST = ROOT / "Core" / "Instrumentation" / "QuantumInstrument.gd"
 INTRO = ROOT / "Core" / "Story" / "IntroVoice.gd"
 BIOMES = ROOT / "Core" / "Biomes" / "data" / "biomes.json"
 COST = ROOT / "Core" / "GameMechanics" / "EconomyConstants.gd"
@@ -25,34 +19,21 @@ def src(p: Path) -> str:
 def body(path: Path, name: str) -> str:
     parts = src(path).split("func %s(" % name)
     assert len(parts) > 1, "%s() is gone from %s" % (name, path.name)
-    return parts[1].split("\nfunc ")[0]
+    return parts[1].split("\nfunc ")[0].split("\nstatic func ")[0]
 
 
-def test_new_voices_requires_mill_hammer_in_village() -> None:
+def test_new_voices_asks_for_one_plant_in_any_biome() -> None:
     flags = json.loads(src(FLAGS))
-    voices = next(f for f in flags if f.get("id") == "new_voices")
-    aq = voices.get("arc_quest") or {}
-    preds = aq.get("state_predicates") or []
-    assert preds, "new_voices lost its plant ask"
-    assert all(p.get("gate") != "inject_icon" for p in preds), (
-        "any inject_icon completed mill-union from Subsistence"
-    )
-    mill = next(p for p in preds if p.get("type") == "atom_in_biome")
-    assert mill.get("biome") == "Village"
-    assert mill.get("atom") == "🔨"
-    hint = str(aq.get("hint", ""))
-    assert "Mill" in hint
-    assert "🔨" in hint
-    assert "[R] Plant" in hint
-    assert "[5]" in hint
-    assert len(hint) <= 70
-    body_txt = str(aq.get("body", ""))
-    assert "🔨" in body_txt
-    assert "Subsistence" not in body_txt
+    quest = next(f["arc_quest"] for f in flags if f["id"] == "new_voices")
+    assert quest["state_predicates"] == [
+        {"type": "gate_sequence_contains", "gate": "inject_icon", "count": 1}
+    ]
+    hint = quest["hint"]
+    assert "5🌱" in hint
+    assert "Icon [5]" in hint and "empty plot" in hint and "[R]" in hint
 
 
 def test_village_natives_wind_not_hammer() -> None:
-    """💨 is already in Village, so mill-union cannot gate on 💨."""
     biomes = json.loads(src(BIOMES))
     items = biomes.get("biomes", biomes) if isinstance(biomes, dict) else biomes
     village = next(b for b in items if b.get("name") == "Village")
@@ -62,17 +43,12 @@ def test_village_natives_wind_not_hammer() -> None:
     assert "👥" in emojis
 
 
-def test_picker_pins_quest_atom_to_q() -> None:
-    picker = src(PICKER)
-    assert "prefer_atom" in picker
-    assert "func _pin_preferred_atom" in picker
-    pin = body(PICKER, "_pin_preferred_atom")
-    assert "return pinned + rest" in pin
-    gen = body(PICKER, "generate_submenu")
-    assert "_pin_preferred_atom" in gen
-    qii = src(QII)
-    assert "plant_target_atom()" in qii
-    assert "prefer_atom" in qii
+def test_picker_orders_icons_by_biome_affinity_before_paging() -> None:
+    menu = body(PICKER, "generate_submenu")
+    assert menu.index("_sort_by_affinity(options, biome)") < menu.index("BaseSubmenu.paginate(")
+    sort = body(PICKER, "_sort_by_affinity")
+    assert "BiomeAlignmentCalculator.calculate_affinity(icon, biome)" in sort
+    assert 'return BaseSubmenu.sort_by_field(options, "affinity", true)' in sort
 
 
 def test_icon_r_incorporate_when_tracked_ripe_unbound() -> None:
@@ -82,68 +58,40 @@ def test_icon_r_incorporate_when_tracked_ripe_unbound() -> None:
     assert "incorporate_icon" in icon
 
 
-def test_icon_q_trim_disabled_when_wolf_short() -> None:
-    """w304: chip Trim while banner named Forest for 🐺 10/13."""
-    icon = src(ROOT / "Core" / "UI" / "IconChipResolvers.gd")
-    assert "func resolve_q" in icon
-    assert "needs 13🐺" in icon
-    reg = src(ROOT / "Core" / "UI" / "ChipResolverRegistry.gd")
-    assert "icon.q_trim" in reg
-    tools = src(ROOT / "Core" / "GameState" / "ToolConfig.gd")
-    assert "icon.q_trim" in tools
+def test_trim_checks_wolf_cost_before_unbinding_the_register() -> None:
+    cost = body(COST, "get_icon_removal_cost")
+    assert '{"🐺": ICON_REMOVAL_WOLF_COST}' in cost
+    trim = body(INST, "action_remove_icon")
+    check = trim.index('preflight_action_cost("remove_icon", removal_context)')
+    unbind = trim.index("_unbind_terminals_for_register(")
+    assert 'if not cost_gate.get("ok", true):' in trim[check:unbind]
+    assert '"error": "insufficient_resources"' in trim[check:unbind]
 
 
-def test_walk_names_hammer_cost_before_q_plant() -> None:
-    plant = body(PROG, "_plant_walk_line")
-    assert plant.find("_plant_south_short") < plant.find("_in_icon_submenu")
-    assert "_plant_cost_walk_line" in plant
-    assert "_sprout_short" in plant
-    cost = body(PROG, "_plant_cost_walk_line")
-    assert "ESC closes" in cost
-    need = body(PROG, "_emoji_need_walk_line")
-    assert "walk_open_offers" in need
-    assert "[Q] gather" in need
-    assert "func plant_target_atom(" in src(PROG)
-    assert "func plant_cost_short(" in src(PROG)
-    south = body(PROG, "_plant_south_short")
-    assert '"🌱"' in south
-    econ = src(COST)
-    assert "ICON_INJECTION_SOUTH_COST" in econ
+def test_plant_walk_routes_shortfalls_before_planting() -> None:
+    walk = body(PROG, "_plant_walk_line")
+    sprouts = walk.index("return _sprout_gather_line()")
+    south = walk.index("if not _in_icon_submenu() and _plant_south_short():")
+    guide = walk.index("planting_step(pred, q)")
+    assert sprouts < south < guide
+    assert "_supply_walk_line(_plant_south_current())" in walk[south:guide]
+    assert "return south_walk" in walk[south:guide]
+    short = body(PROG, "_plant_south_short")
+    assert "CampaignRuntime.supply_trades(south).is_empty()" in short
+    assert "_supply_short(south, EconomyConstants.ICON_INJECTION_SOUTH_COST)" in short
 
 
-def test_hammer_need_mills_icon_not_captain() -> None:
-    """Playtest: gold said [7] Captain Add Biome for 🔨 4/13; mill is [5] Icon."""
-    need = body(PROG, "_emoji_need_walk_line")
-    assert "_claim_south_of" in need
-    assert "mill_plant_hunt" in need
-    assert "hunt_reward_emoji" in need
-    empty = need.split("if hit.is_empty():")[1].split("var bname")[0]
-    captain = 'return "▸ [7] Captain — Add Biome for %s"'
-    icon = 'return "▸ [5] Icon for %s"'
-    assert captain in empty
-    assert icon in empty
-    assert empty.find("not mill_plant_hunt") < empty.find(captain)
-    assert empty.find(icon) > empty.find(captain)
-    helper = body(PROG, "_claim_south_of")
-    assert "claim_south" in helper
-    obj = body(PROG, "objective_target")
-    plant_south = obj.split("if _plant_south_short():")[1].split("var icon_hat")[0]
-    assert "ROOM_MARKET" in plant_south
-
-
-def test_unsigned_new_voices_beats_cull_walk() -> None:
-    """Plant a New Voice must not send Captain cull→Add Biome."""
-    prog = src(PROG)
-    obj = body(PROG, "objective_text")
-    steal_at = obj.find("not _unsigned_plant_offer().is_empty()")
-    sixteen_walk = obj.find("if sixteen_live():")
-    assert steal_at != -1 and sixteen_walk != -1
-    assert steal_at < sixteen_walk
-    assert "not _act0_live()" in obj.split("not _unsigned_plant_offer().is_empty()")[0][-80:]
-    disc = body(PROG, "_discover_walk_line")
-    assert "_unsigned_plant_offer" in disc
-    ask = body(PROG, "_is_plant_ask")
-    assert "new_voices" in ask
+def test_unsigned_plant_offer_precedes_unsigned_discovery() -> None:
+    offer = body(PROG, "_unsigned_plant_offer")
+    assert "qm.get_story_offers()" in offer
+    assert "_is_plant_ask(q) and _preds_still_open(q)" in offer
+    banner = body(PROG, "_banner_quest")
+    assert banner.index("_unsigned_plant_offer()") < banner.index("return plant") < banner.index(
+        "_unsigned_discover_offer()"
+    )
+    objective = body(PROG, "objective_text")
+    assert "var best := _banner_quest()" in objective
+    assert "if _is_plant_ask(best):\n\t\treturn _plant_walk_line()" in objective
 
 
 def test_inject_reuses_blank_register_at_cap() -> None:
@@ -168,33 +116,29 @@ def test_icon_r_blank_axis_falls_through_to_plant() -> None:
     assert "return {}" in r
 
 
-def test_intro_voice_treats_mill_union_as_plant() -> None:
+def test_intro_voice_suppresses_plant_toast_when_short_on_sprouts() -> None:
     offer = body(INTRO, "_offer_is_plant")
-    assert "atom_in_biome" in offer
-    assert "new_voices" in offer
+    assert 'quest.get("state_predicates", [])' in offer
+    assert '!= "gate_sequence_contains"' in offer
+    assert 'if g == "inject_icon" or g == "plant":\n\t\t\treturn true' in offer
     toast = body(INTRO, "toast_for_offer")
-    assert "_plant_cost_is_short" in toast
+    assert "if _offer_is_plant(quest) and _sprouts_are_short():\n\t\treturn {}" in toast
 
 
-def test_first_learn_seats_the_word_in_demos() -> None:
-    """Playtest 2026-10-12: 🔨 was a random Millwright coupling; market
-    could not be steered. First-learn plants the word in The Demos for
-    free so the south×13 can be harvested at home, then paid to plant
-    Village. new_voices still requires Village 🔨.
-    """
-    farm = src(ROOT / "Core" / "Farm.gd")
-    assert "func seat_learned_word_at_home(" in farm
-    seat = body(ROOT / "Core" / "Farm.gd", "seat_learned_word_at_home")
-    assert 'home := "TheDemos"' in seat
-    assert "expand_quantum_system" in seat
+def test_first_millwright_lesson_seats_the_word_in_demos_for_free() -> None:
+    grant = body(ROOT / "Core" / "Quests" / "QuestManager.gd", "_grant_icon_rewards")
+    first_learn = grant.split("if was_new:", 1)[1].split("\n\t\telse:", 1)[0]
+    assert 'if faction_name == "Millwright\'s Union"' in first_learn
+    assert "seat_farm.instrument.seat_icon_in_demos(str(north), str(south))" in first_learn
+    seat = body(INST, "seat_icon_in_demos")
+    assert 'const HOME := "TheDemos"' in seat
+    assert "_resolve_biome(HOME)" in seat
+    assert '"already_seated": true' in seat
+    assert "biome.expand_quantum_system(north_emoji, south_emoji)" in seat
+    assert "biome.relabel_axis(" in seat
+    assert "_reveal_injected_register(HOME, qid)" in seat
     assert "preflight_action_cost" not in seat
     assert "commit_action_cost" not in seat
-    assert "add_resource" not in seat
-    grant = body(ROOT / "Core" / "Quests" / "QuestManager.gd", "_grant_icon_rewards")
-    assert "seat_learned_word_at_home" in grant
-    find = body(PROG, "_find_glyph_plot")
-    assert "TheDemos" in find
-    assert "identity_biome_name" in find
 
 
 def test_market_delivery_does_not_pay_unadvertised_born_pole() -> None:
