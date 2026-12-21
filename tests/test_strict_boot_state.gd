@@ -46,7 +46,7 @@ func _run() -> void:
 
 	var empty = await _boot(boot_manager, _state([], ""))
 	if not bool(empty.result.get("success", false)) or empty.names != boot_set or empty.standing != "TheDemos":
-		printerr("an empty state must boot the root and the boot places standing in the root: %s" % str(empty))
+		printerr("an empty state must boot the root alone standing in the root: %s" % str(empty))
 		quit(3)
 		return
 

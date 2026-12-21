@@ -1,6 +1,6 @@
 extends "res://tests/smoke_test_base.gd"
 
-## Captain [7] R = Chart: the one way in. Boots a real farm (StarterForest, Village)
+## Captain [7] R = Chart: the one way in. Boots a real farm (a fresh boot: the root alone)
 ## and drives the real Farm.can_chart / Farm.chart on the world tree:
 ##   - no door open        → the door is closed: nothing opens, nothing is spent
 ##   - woodlot_door open, 📜 < 5 → refused, names the place and the need, spends 0
@@ -67,7 +67,7 @@ func _run() -> void:
 	_check(CampaignRuntime.door_for("woodlot_door") == "Woodlot", "the tree's rows say woodlot_door opens Woodlot")
 
 	var state = gsm.save_load.new_game()
-	# A new game: the tree charts the root and the Forest and the Village at boot.
+	# A new game: a fresh boot charts the root alone; the player charts the Forest and the Village.
 	gsm.current_state = state
 	gsm.current_scenario_id = "new_game_easy"
 
@@ -95,6 +95,21 @@ func _run() -> void:
 	var village: String = tree.node_for_biome("Village")
 	var forest: String = tree.node_for_biome("StarterForest")
 	_check(tree.charted_names() == ["TheDemos"], "a fresh boot charts the root alone: %s" % str(tree.charted_names()))
+	# The root holds three registers; the Guide's walk to the uncharted Forest
+	# names the plot key for its register, then Chart (Chart takes the register
+	# under the cursor).
+	var root_biome = farm.grid.get_biome("TheDemos")
+	_check(root_biome != null and root_biome.quantum_computer.register_map.num_qubits == 3,
+			"a fresh boot's root holds three registers")
+	var plot_keys: Array = InputBindingRegistry.get_plot_keys()
+	for place in ["StarterForest", "Village"]:
+		var line: Dictionary = Guide._travel(place, {})
+		var node: String = tree.node_for_biome(place)
+		var route: Array = tree.route(tree.current(), node)
+		var want_key: String = str(plot_keys[int(route[0].get("index", -1))]).to_upper()
+		var keys: Array = line.get("keys", [])
+		_check(keys.size() == 2 and str(keys[0]) == want_key and str(keys[1]) == Guide._verb("chart"),
+				"the walk to %s presses its register's plot key %s, then Chart: %s" % [place, want_key, str(line)])
 	var scrolls_before := _scrolls(farm)
 	var free_forest: Dictionary = farm.chart(forest)
 	_check(bool(free_forest.get("success", false)) and free_forest.get("paid", {"x": 1}).is_empty(),

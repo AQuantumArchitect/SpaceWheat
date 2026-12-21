@@ -801,6 +801,13 @@ static func _travel(biome: String, q: Dictionary) -> Dictionary:
 	var route: Array = tree.route(tree.current(), node_id)
 	if route.is_empty():
 		return {}
+	return _chord(_route_parts(tree, route, node_id, biome), q, "travel")
+
+
+## The presses of a route: Up for each level out, a ring key for a charted
+## sibling, a plot key and Chart for each level in. A place not yet charted is
+## reached the same way: the plot key puts the cursor on its register, then Chart.
+static func _route_parts(tree, route: Array, node_id: String, biome: String) -> Array:
 	var parts: Array = _close_first()
 	for step in route:
 		var verb := str(step.get("verb", ""))
@@ -816,7 +823,7 @@ static func _travel(biome: String, q: Dictionary) -> Dictionary:
 				parts.append(["pick the icon", str(plot_keys[index]).to_upper()])
 			parts.append_array(_wear_for("chart"))
 			parts.append(["Chart", _verb("chart")])
-	return _chord(parts, q, "travel")
+	return parts
 
 
 ## The plot the field cursor is on right now. Ace's F/R/Q act on this one
@@ -1445,9 +1452,15 @@ static func _chart(biome: String, q: Dictionary) -> Dictionary:
 		if UIP._wallet(str(res)) < float(price[res]):
 			return _gather(str(res), int(price[res]), q)
 
-	var parts: Array = _close_first()
-	parts.append_array(_wear_for("chart"))
-	parts.append(["Chart " + biome_label(biome), _verb("chart")])
+	# The route names the register to put the cursor on; Chart takes the one under it.
+	var route: Array = tree.route(tree.current(), node_id)
+	var parts: Array
+	if route.is_empty():
+		parts = _close_first()
+		parts.append_array(_wear_for("chart"))
+		parts.append(["Chart " + biome_label(biome), _verb("chart")])
+	else:
+		parts = _route_parts(tree, route, node_id, biome)
 	return _chord(parts, q, "chart")
 
 

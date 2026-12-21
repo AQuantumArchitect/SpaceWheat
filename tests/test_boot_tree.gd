@@ -73,6 +73,12 @@ func _run() -> void:
 		printerr("a new game charts the root alone: %s" % str(expected_names))
 		quit(20)
 		return
+	var root_biome = farm.grid.get_biome("TheDemos")
+	var root_qubits: int = root_biome.quantum_computer.register_map.num_qubits if root_biome != null and root_biome.quantum_computer != null else -1
+	if root_qubits != 3:
+		printerr("the root of a fresh boot holds three registers: %d" % root_qubits)
+		quit(21)
+		return
 	if loaded_names != expected_names:
 		printerr("loaded biomes do not match the charted places of the world tree: loaded=%s state=%s" % [
 			str(loaded_names),
