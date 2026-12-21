@@ -173,51 +173,6 @@ func _load_unlocked_biomes() -> void:
 				neutral_index = 0
 			biome_order_changed.emit(BIOME_ORDER.duplicate())
 
-	# Refresh unexplored pool against loadable list. Biomes flagged
-	# `discoverable=false` are skipped — they're loadable but cannot appear in
-	# the captain-hat draw (used today only for opt-out; default is true).
-	if gsm and gsm.current_state and "unexplored_biome_pool" in gsm.current_state:
-		var pool = gsm.current_state.unexplored_biome_pool
-		var refreshed: Array[String] = []
-		# Preserve existing order where possible — but drop entries that are no
-		# longer discoverable (defensive against JSON edits between sessions).
-		for biome_name in pool:
-			if (
-				biome_name in ALL_BIOMES
-				and biome_name not in BIOME_ORDER
-				and biome_name not in refreshed
-				and _is_biome_discoverable(biome_name)
-			):
-				refreshed.append(biome_name)
-		# A CURATED pool (non-empty) is authoritative — the scenario hand-picked which
-		# biomes this campaign can discover (e.g. "The Demos" → its island subset). Only
-		# auto-fill the full catalog when the pool came up empty (sandbox / uncurated),
-		# so curation isn't silently buried under all ~150 loadable biomes.
-		if refreshed.is_empty():
-			for biome_name in ALL_BIOMES:
-				if (
-					biome_name not in BIOME_ORDER
-					and biome_name not in refreshed
-					and _is_biome_discoverable(biome_name)
-				):
-					refreshed.append(biome_name)
-		gsm.current_state.unexplored_biome_pool = refreshed
-
-
-## True iff the biome's spec has `discoverable: true` (default true when the
-## field is absent — preserves pre-cutover behavior for bare biomes).
-func _is_biome_discoverable(biome_name: String) -> bool:
-	if _biome_registry == null:
-		_biome_registry = BiomeRegistry.get_shared()
-	if _biome_registry == null:
-		return true
-	var spec = _biome_registry.get_by_name(biome_name)
-	if spec == null:
-		return true
-	if "discoverable" in spec:
-		return bool(spec.discoverable)
-	return true
-
 
 func unlock_biome(biome_name: String) -> bool:
 	# Add a biome to the unlocked list
@@ -237,18 +192,12 @@ func unlock_biome(biome_name: String) -> bool:
 	var gsm = get_node_or_null("/root/GameStateManager")
 	if gsm and gsm.current_state:
 		gsm.current_state.unlocked_biomes = BIOME_ORDER.duplicate()
-		# Remove from unexplored pool
-		if "unexplored_biome_pool" in gsm.current_state:
-			var pool = gsm.current_state.unexplored_biome_pool
-			var idx = pool.find(biome_name)
-			if idx >= 0:
-				pool.remove_at(idx)
 
 	return true
 
 
 func lock_biome(biome_name: String) -> bool:
-	# Remove a biome from the unlocked list and return it to the unexplored pool.
+	# Remove a biome from the unlocked list.
 	if biome_name == "" or biome_name not in BIOME_ORDER:
 		return false
 	# Defence in depth, not the player-facing rule: Farm.can_remove_biome refuses
@@ -276,15 +225,6 @@ func lock_biome(biome_name: String) -> bool:
 	var gsm = get_node_or_null("/root/GameStateManager")
 	if gsm and gsm.current_state:
 		gsm.current_state.unlocked_biomes = BIOME_ORDER.duplicate()
-		var pool: Array[String] = []
-		if "unexplored_biome_pool" in gsm.current_state:
-			for candidate in gsm.current_state.unexplored_biome_pool:
-				var biome_text := str(candidate)
-				if biome_text != "" and biome_text not in pool and biome_text not in BIOME_ORDER:
-					pool.append(biome_text)
-		if biome_name not in pool:
-			pool.append(biome_name)
-		gsm.current_state.unexplored_biome_pool = pool
 
 	neutral_changed.emit(get_neutral_biome())
 	return true
@@ -304,30 +244,6 @@ func get_loadable_biomes() -> Array[String]:
 	# Get biomes that are valid/loadable (icon build succeeded).
 	_refresh_loadable_biomes()
 	return ALL_BIOMES.duplicate()
-
-
-func get_unexplored_biomes() -> Array[String]:
-	# Biomes available to the captain-hat draw. A CURATED pool (the scenario's
-	# hand-picked subset, e.g. "The Demos" → its island) is authoritative; only fall
-	# back to the full catalog when no pool is curated (sandbox). Previously this always
-	# returned ALL_BIOMES − unlocked, so curation was ignored and the campaign's required
-	# biomes were 2 needles in ~150.
-	var gsm = get_node_or_null("/root/GameStateManager")
-	if gsm and gsm.current_state and "unexplored_biome_pool" in gsm.current_state:
-		var pool = gsm.current_state.unexplored_biome_pool
-		if pool != null and not pool.is_empty():
-			var curated: Array[String] = []
-			for entry in pool:
-				var bn := str(entry)
-				if bn in ALL_BIOMES and bn not in BIOME_ORDER and bn not in curated:
-					curated.append(bn)
-			if not curated.is_empty():
-				return curated
-	var unexplored: Array[String] = []
-	for biome in ALL_BIOMES:
-		if biome not in BIOME_ORDER:
-			unexplored.append(biome)
-	return unexplored
 
 
 ## Is this one of the biomes the frame stands on? Asked by Farm.can_remove_biome

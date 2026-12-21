@@ -44,8 +44,8 @@ extends Resource
 # known_icons) exactly as pre-v6 loads always did.
 # v7 = Fractal Incorporation Ledger (2026-08-04): additive incorporated_icons
 # section — the player's DELIBERATE ripening-incorporation ledger (Icon-hat R
-# success path only), which now gates fractal descent (FractalWorldService.
-# enter_icon). Deliberately separate from known_icons: injection alone
+# success path only), which now gates the Chart (Farm.chart).
+# Deliberately separate from known_icons: injection alone
 # auto-discovers into known_icons, so a known_icons gate would be vacuously
 # true for every fractal world. Migration from v4/v5/v6 is NOT the empty dict
 # (that would re-lock worlds already legitimately reached) —
@@ -119,8 +119,8 @@ const CURRENT_SAVE_VERSION := 12
 ## The player's DELIBERATE ripening-incorporation ledger (v7+, canonical in
 ## Farm). Each entry is {north: String, south: String} — written ONLY by
 ## QuantumInstrument.action_incorporate's success path (Icon-hat R on a
-## tracked+ripe plot), never by mere injection/discovery. Gates fractal
-## descent (FractalWorldService.enter_icon). Empty array = no ritual
+## tracked+ripe plot), never by mere injection/discovery. Gates
+## the Chart (Farm.chart). Empty array = no ritual
 ## completed yet (fresh game, or any pre-v7 save with nothing to migrate).
 @export var incorporated_icons: Array = []
 
@@ -498,7 +498,7 @@ func _default_balance_workbench_config() -> Dictionary:
 			"measure": "Collapses state and unlocks deterministic harvest paths.",
 			"pop": "Single terminal payoff from measured outcome, driven by icon-map mass and purity.",
 			"reap": "Season change: fast-forward, collect sink flux, and broad harvest across active biomes.",
-			"discover_biome": "Long-term expansion unlock; increases future terminal surface area.",
+			"chart": "Opens the graph inside an icon; each charted place adds terminal surface area.",
 			"remove_biome": "Liquidates one non-core biome from its live quantum state and frees the slot.",
 			"inject_icon": "Converts known icons into biome terminals and new learning options.",
 			"remove_icon": "Emergency rollback action; expensive by design.",

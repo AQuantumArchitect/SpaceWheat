@@ -78,8 +78,8 @@ const TABLE := {
 	"mirror_noop": {"kind": NON_OPERATOR, "plot": false},
 	# Captain
 	"remove_biome": {"kind": NON_OPERATOR, "plot": false},
-	"forecast_biome_discovery": {"kind": NON_OPERATOR, "plot": false},
-	"discover_biome": {"kind": NON_OPERATOR, "plot": false},
+	"ascend": {"kind": NON_OPERATOR, "plot": false},
+	"chart": {"kind": NON_OPERATOR, "plot": true},
 	# Operator hat
 	"remove_gates": {"kind": NON_OPERATOR, "plot": true},
 	"inspect": {"kind": NON_OPERATOR, "plot": true},

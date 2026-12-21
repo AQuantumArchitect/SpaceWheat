@@ -87,10 +87,10 @@ def test_base_submenu_prefers_preflight_cost_surface() -> None:
     assert "economy.preflight_cost(cost)" in src
 
 
-def test_farm_biome_explore_uses_action_cost_runtime() -> None:
+def test_farm_chart_uses_action_cost_runtime() -> None:
     src = FARM.read_text(encoding="utf-8")
-    assert 'ActionCostRuntime.preflight_action(economy, "discover_biome")' in src
-    assert 'ActionCostRuntime.commit_action(economy, "discover_biome")' in src
+    assert 'ActionCostRuntime.preflight_action(self, "chart"' in src
+    assert 'ActionCostRuntime.commit_cost(self, price, "chart")' in src
 
 
 def test_no_direct_cost_preflight_commit_calls_in_runtime_surfaces() -> None:

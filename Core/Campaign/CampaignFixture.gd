@@ -18,7 +18,7 @@ extends RefCounted
 ##      game has a seam for it — standing raised to its standing_gte gate,
 ##      berry counters restored to its berry_* gate (the save/load seam),
 ##      atoms planted for atom_in_biome (the biome's own register add), and
-##      the biome it charted loaded (Farm.open_biome, the tail of discovery);
+##      the biome it charted loaded (Farm.restore_charted, the one path that charts);
 ##   4. its door is completed through the real accept → ready → claim path, so
 ##      has_completed_flag() is true, its teaching pair is learned and the
 ##      claim's standing reward lands;
@@ -255,7 +255,7 @@ static func _complete_tutorial(farm, qm, report: Dictionary) -> void:
 static func _load_charted_biomes(farm, index: Dictionary, anc: Array, beat_id: String, report: Dictionary) -> void:
 	var charted: Array = []  # in ancestor order
 	for aid in anc:
-		var b := str(index[aid].get("chart", ""))
+		var b := CampaignRuntime.door_for(aid)
 		if b != "" and not (b in charted):
 			charted.append(b)
 	if charted.is_empty():
@@ -288,12 +288,18 @@ static func _load_charted_biomes(farm, index: Dictionary, anc: Array, beat_id: S
 	for b in charted:
 		if not (b in chosen):
 			continue
-		var res: Dictionary = farm.open_biome(b, false) if farm.has_method("open_biome") else {}
+		var node_id: String = farm.world_tree.node_for_biome(b)
+		var up: String = farm.world_tree.parent(node_id)
+		if up != "" and not farm.world_tree.is_charted(up):
+			# A place hangs from a graph that is charted; its parent was left out.
+			report["biomes_skipped"].append(b)
+			continue
+		var res: Dictionary = farm.restore_charted(node_id)
 		if res.get("success", false):
 			report["biomes_loaded"].append(b)
 		else:
 			report["biomes_skipped"].append(b)
-			report["notes"].append("open_biome(%s): %s" % [b, str(res.get("message", "failed"))])
+			report["notes"].append("restore_charted(%s): %s" % [b, str(res.get("message", "failed"))])
 
 
 # -----------------------------------------------------------------------------

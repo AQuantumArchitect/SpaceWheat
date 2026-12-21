@@ -108,7 +108,7 @@ See `UI/Core/KEYBOARD_GRAMMAR.md` for the full keyboard grammar.
   focused). Reserved for surfaces that expose a bulk-select affordance.
 - **Macro/structural actions route through `MacroActions.dispatch()`**
   (`Core/GameState/MacroActions.gd`). No caller should invoke
-  `action_discover_biome` etc. directly.
+  `action_chart` etc. directly.
 - **`SurfaceRegistry.get_snapshot_beneath(surface)`** is the sanctioned
   way for a surface to read the snapshot of the surface beneath it —
   never its own snapshot. As of 2026-08-03 the helper exists in

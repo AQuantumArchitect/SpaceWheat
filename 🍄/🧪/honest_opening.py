@@ -41,6 +41,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hat_keys import Hats, MenuKeys  # noqa: E402
+import tree_walk  # noqa: E402
 
 _RUNNER_ROOT = Path(__file__).resolve().parents[1] / "\U0001F39B️"  # 🍄/🎛️
 SEL_KEYS = ["g", "h", "j", "k", "l", ";"]
@@ -52,7 +53,7 @@ READ_VERBS = {"story_flags", "story_offers", "active_quests", "resource_snapshot
               "overlay_text", "biome_slots", "board_state", "instrument_state",
               "confirm_state", "ui_unlocks", "berry_state", "plot_glance",
               "submenu_state", "quest_projection", "market_quote", "hint_ledger",
-              "hat_keys", "hat_table", "parity_state"}
+              "hat_keys", "hat_table", "parity_state", "world_tree"}
 INPUT_VERBS = {"press_key"}
 
 
@@ -79,6 +80,7 @@ class HonestDrive:
         self.loop_verbs = {a: 0 for a in ACTS}         # attend / strike / gather / reap presses
         self._in_loop = False
         self._hat_key_set = None
+        self.nav_keys = {}                             # key -> presses of kind "nav"
         # What the patient wait keeps (patient_pick starts it afresh for each purchase); here so
         # let_clock_run can be called on its own.
         self._sim_elapsed, self._sim_last = 0.0, None
@@ -101,6 +103,8 @@ class HonestDrive:
         whatever else the table's chord asks of the press; it is passed through."""
         assert kind in PRESS_CLASSES, "unclassified press %r" % kind
         self.counts[self.act][kind] += 1
+        if kind == "nav":
+            self.nav_keys[k] = self.nav_keys.get(k, 0) + 1
         return self.t("press_key", key=("ctrl+" + k) if ctrl else k, shift=shift, settle_frames=settle, **how)
 
     def _hat_press(self, key, settle=8, shift=False, ctrl=False, kind="farm", **how):
@@ -125,7 +129,8 @@ class HonestDrive:
                 "total": sum(by_class.values()), "sent": self.sent,
                 "hat_switches": dict(self.hat_switches),
                 "loop_hat_switches": dict(self.loop_hat_switches),
-                "loop_verbs": dict(self.loop_verbs)}
+                "loop_verbs": dict(self.loop_verbs),
+                "nav_keys": dict(self.nav_keys)}
 
     # ---- named presses (one place per kind of key) -------------------------
     def go_biome(self, key, settle=6):
@@ -934,23 +939,24 @@ class HonestDrive:
         self.log("  plant: gate_counters %s" % json.dumps(qp.get("gate_counters", {}), ensure_ascii=False))
         return None
 
-    def chart_story_biomes(self, wanted, tries=5):
-        """Captain [7] R (Add Biome) — the discovery draw leans on open doors."""
-        for _ in range(tries):
-            have = {s.get("biome") for s in self.t("biome_slots").get("slots", [])}
-            if all(b in have for b in wanted):
-                return None
+    def chart_story_biomes(self, wanted):
+        """Chart each wanted place from the graph that holds it: stand there, cursor
+        on its pair, Captain Chart (the one way in)."""
+        for name in wanted:
             # The chart price is 📜 (Carrion Throne paperwork, #103): no register
             # at home carries it, so keep the Throne's standing Village trade.
+            node = tree_walk.node_named(self, name)
+            if node is not None and node.get("charted"):
+                continue
             if float(self.wallet().get("📜", 0)) < 5:
                 why = self.millwright_delivery("Carrion Throne", pays="📜")
                 if why or float(self.wallet().get("📜", 0)) < 5:
                     return "could not buy 📜×5 to chart (%s; wallet %s)" % (
                         why or "trade kept, still short", json.dumps(self.wallet(), ensure_ascii=False))
-            self.hats.verb("captain", "discover_biome", settle=30)
-        have = {s.get("biome") for s in self.t("biome_slots").get("slots", [])}
-        missing = [b for b in wanted if b not in have]
-        return ("still missing %s after %d draws" % (missing, tries)) if missing else None
+            why = tree_walk.chart_here(self, name)
+            if why:
+                return why
+        return None
 
     def act2_doors(self, through="act2"):
         self.act = "act2"
@@ -1031,6 +1037,12 @@ class HonestDrive:
             return self._drive(through)
         finally:
             self.report["presses"] = self.press_report()
+            try:
+                self.report["slot_keys"] = sorted(str(sl["key"]).lower()
+                                                  for sl in self.t("biome_slots").get("slots", []))
+            except Exception:
+                self.report["slot_keys"] = []
+            self.report["hat_keys"] = sorted(str(k).lower() for k in self._hat_keys()) if self._hat_key_set is not None else []
             self.log("  presses: " + json.dumps(self.report["presses"], ensure_ascii=False))
 
     def _drive(self, through="act2"):

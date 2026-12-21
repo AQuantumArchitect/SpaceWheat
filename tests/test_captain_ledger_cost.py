@@ -1,7 +1,7 @@
-"""Captain discovery costs 📜 (Carrion Throne paperwork), not 🦅 — issue #103.
+"""Captain Chart costs 📜 (Carrion Throne paperwork), not 🦅 — issue #103.
 
-- Chart (the world tree rows' price) and the random Add Biome (action_costs.
-  discover_biome) charge the same 📜 price, and no 🦅.
+- Chart charges the world tree row's price (5📜 on every priced row), and no 🦅. The random
+  Add Biome (action_costs.discover_biome) is retired with the draw: its cost row is gone.
 - 📜 is not in the starting wallet; the Village board sells it from the
   first day (low-water rescue, not quest-gated), so it is buyable before the
   beat that teaches Captain — no soft lock.
@@ -32,26 +32,29 @@ def _spec() -> dict:
 
 
 def _chart_cost() -> dict:
-    return S.door_price(_spec())
+    """The one price every priced row of the tree carries."""
+    prices = {json.dumps(r["price"], sort_keys=True, ensure_ascii=False)
+              for r in S.tree_rows(_spec()) if r["price"]}
+    assert len(prices) == 1, prices
+    return json.loads(next(iter(prices)))
 
 
-def _discover_cost() -> dict:
-    out = {}
+def _discover_cost_rows() -> list:
+    out = []
     for line in JSONL.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         row = json.loads(line)
-        path = str(row.get("path", ""))
-        if path.startswith("action_costs.discover_biome."):
-            out[path.split(".", 2)[2]] = row["value"]
+        if "discover_biome" in str(row.get("path", "")):
+            out.append(row)
     return out
 
 
-def test_chart_and_add_biome_cost_ledger_not_eagles():
+def test_chart_costs_ledger_not_eagles_and_the_draw_has_no_price_row():
     assert _chart_cost() == {"📜": 5}
-    assert _discover_cost() == _chart_cost(), "Chart and the random Add Biome share one price"
+    assert _discover_cost_rows() == [], "the random draw is retired: it carries no cost row"
     runtime = json.loads(RUNTIME.read_text(encoding="utf-8"))
-    assert {k: v for k, v in runtime["chart_cost"].items() if not k.startswith("_")} == {"📜": 5}
+    assert "chart_cost" not in runtime, "the price is the tree's rows, not a runtime table"
 
 
 def test_chart_hints_name_the_ledger_price():

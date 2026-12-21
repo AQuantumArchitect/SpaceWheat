@@ -21,7 +21,7 @@ INJECT = sr.verb_key("icon", "inject_icon")
 DRUID = sr.hat_key("druid")
 HADAMARD = sr.verb_key("druid", "hadamard")
 CAPTAIN = sr.hat_key("captain")
-DISCOVER = sr.verb_key("captain", "discover_biome")
+DISCOVER = sr.verb_key("captain", "chart")
 
 
 def _flags():
@@ -178,6 +178,6 @@ def test_mermaid_names_the_village_band():
 
 def test_the_table_parse_names_every_hat_and_the_ace_verbs():
     assert set(sr.HAT_FRAME_TO_KEY) == {"spark", "icon", "merchant", "captain", "ace", "operator", "druid"}
-    assert all(sr.FARM_KEYS) and all(sr.DISCOVER_KEYS)
+    assert all(sr.FARM_KEYS) and all(sr.CHART_KEYS)
     assert sr.verb_key("captain", "attend", "shift") and sr.verb_key("captain", "reap", "shift+hold")
     assert sr.verb_key("ace", "measure", "shift") and not sr.verb_key("ace", "attend")

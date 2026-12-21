@@ -77,9 +77,15 @@ def test_berry_incorporation_preserves_village_ask_vocabulary(village_market):
         press(key)
         hats.verb("icon", "toggle_berry_track", settle=3, wear=False)
 
-    step("time_skip", phrames=1200)
-    berry = step("berry_state", biome="Village")
-    ripe = [q["qubit"] for q in berry["qubits"] if q["ripe"]]
+    # The Demos is seated with the Forest's and the Village's words from the start, and the
+    # Village's merchant register leaves the beat fixture further from the pole than it did
+    # (its berry phase grows about 0.5 a step, ripe at 2 pi): wait in bounded steps.
+    for _ in range(20):
+        step("time_skip", phrames=1200)
+        berry = step("berry_state", biome="Village")
+        ripe = [q["qubit"] for q in berry["qubits"] if q["ripe"]]
+        if ripe:
+            break
     assert ripe, berry
     known_count = len(step("known_icons")["icons"])
     before_layout = step("nb_probe")["num_qubits"]

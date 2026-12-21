@@ -601,6 +601,7 @@ def validate(spec: dict, report_table: bool = False) -> Report:
 
     check_guide(spec, R)
     check_hints(spec, R)
+    check_hint_keys(spec, R)
     check_arcs(spec, R)
 
     if report_table:
@@ -675,6 +676,39 @@ def check_hints(spec: dict, R: "Report") -> None:
                     first = re.split(r"(?<=[.;:!?])\s", h, maxsplit=1)[0]
                     if len(first) > HINT_FIRST_SENTENCE_MAX:
                         R.err(st.get("tutorial_teaches", "lesson"), f"hint's first sentence is {len(first)} chars (> {HINT_FIRST_SENTENCE_MAX})")
+
+
+# A verb named as "[k] Label" in a hint uses the key the guide keymap gives that
+# verb; a hat named as "<Hat> [k]" uses the keymap's hat key.
+HINT_VERB_LABELS = {"Chart": "chart", "Up": "up", "Cull": "cull", "Grow": "grow"}
+
+
+def _hint_texts(spec: dict):
+    """Every player-facing hint string of the spec: offers, tutorial steps."""
+    for c, a, ch, b in S.iter_beats(spec):
+        h = str((b.get("offer") or {}).get("hint", "") or b.get("tutorial_hint", ""))
+        if h:
+            yield b["id"], h
+    for step in S.tutorial_steps(spec):
+        h = str(step.get("tutorial_hint", ""))
+        if h:
+            yield str(step.get("tutorial_teaches", "lesson")), h
+
+
+def check_hint_keys(spec: dict, R: "Report") -> None:
+    keymap = spec.get("guide", {}).get("keymap", {})
+    verbs = keymap.get("verbs", {})
+    hats = keymap.get("hats", {})
+    names = keymap.get("hat_names", {})
+    for where, h in _hint_texts(spec):
+        for m in re.finditer(r"\[(\w)\]\s+(Chart|Up|Cull|Grow)\b", h):
+            verb = HINT_VERB_LABELS[m.group(2)]
+            if verb in verbs and verbs[verb] != m.group(1):
+                R.err(where, f"hint says [{m.group(1)}] {m.group(2)} but the keymap puts {verb} on {verbs[verb]}")
+        for hat, label in names.items():
+            for m in re.finditer(re.escape(str(label)) + r" \[(\d)\]", h):
+                if hat in hats and hats[hat] != m.group(1):
+                    R.err(where, f"hint says {label} [{m.group(1)}] but the keymap puts the {label} hat on {hats[hat]}")
 
 
 # ---------------------------------------------------------------- arcs

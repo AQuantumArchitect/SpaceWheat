@@ -5,7 +5,7 @@
 | File | Role |
 |------|------|
 | Core/Instrumentation/WorldTree.gd | The one tree: authored rows from the campaign plus the generated insides; where you stand; saved whole (`world_tree/v1`, save version 12) |
-| Core/Instrumentation/FractalWorldService.gd | enter / ascend / inject hook, walking `farm.world_tree`; `Farm.build_inside` builds and registers the world |
+| Core/Farm.gd | `chart`, `go_up`, `stand_in`, `build_inside`, `restore_charted`, `seat_due_doors`: the one way in and up, walking `farm.world_tree` |
 | Core/Environment/ProceduralIconBiome.gd | Closed DynamicBiome materialize from icon seed |
 | Core/Visualization/QuantumField3D.gd | Render + input: an indigo descend satellite per register, a cyan ascend portal when the active biome is a fractal child — the real depth mechanic, distinct from the flat sibling-biome portal rail |
 
@@ -41,24 +41,24 @@ Coverage: `tests/test_inner_world_hamiltonian.py` (real game boot, 🦅/🐇).
 
 ```json
 {"action":"inject_icon","biome":"StarterForest","north":"☀","south":"⚡"}
-{"action":"enter_icon","biome":"StarterForest","register_id":0}
-{"action":"fractal_atlas"}
-{"action":"ascend_fractal"}
+{"action":"chart","biome":"StarterForest","register_id":0}
+{"action":"world_tree"}
+{"action":"ascend"}
 ```
 
 Drive script: `python3 🍄/🧪/fractal_drive.py`
 
 Automated regression coverage: `tests/test_world_tree.py` (runs `tests/world_tree_probe.gd`: boots the
-game, exercises the inject → incorporate → enter → ascend chain, force-fails an injection to prove a
+game, exercises the inject → incorporate → chart → ascend chain, force-fails an injection to prove a
 failed inject mints no node, saves and loads a tree with two generated insides, and loads a version 11 save).
 
 ## The snapshot
 
-The rig verb `fractal_atlas` returns the tree (`world_tree/v1`). Nothing is written to
+The rig verb `world_tree` returns the tree (`world_tree/v1`). Nothing is written to
 `user://` or `BUTLER_VITALS` any more: the export files `fractal_atlas.json` are retired; the tree is
 in the save.
 
 The real visual home for this system is the shipped 3D renderer: `QuantumField3D.gd` now
 draws descend/ascend portals directly (P2 of `refactored-juggling-acorn.md`, 2026-08-02) —
-depth-cap enforcement stays server-side in `FractalWorldService`, the renderer just no-ops a
+depth-cap enforcement stays server-side in `WorldTree.can_chart`, the renderer just no-ops a
 click past the cap for now (a friendlier dead-end message is P4/playable-first-arc scope).

@@ -1413,20 +1413,23 @@ static func _supply_via(tr: Dictionary, res: String, q: Dictionary, depth: int) 
 	return {}
 
 
-## Chart a story biome: Captain's R while its door is open, paid in 📜
-## (CampaignRuntime.chart_resource) — bought on the Village board.
+## Chart a story biome: Captain's R while its door is open, paid in what the
+## tree's price for that place says (📜, bought on the Village board).
 static func _chart(biome: String, q: Dictionary) -> Dictionary:
 	var abm := UIP._active_biome_manager()
-	if biome == "" or (abm != null and int(abm.get_slot_for_biome(biome)) >= 0):
+	var farm = UIP._active_farm()
+	var tree = farm.world_tree if farm != null and farm.get("world_tree") != null else null
+	var node_id: String = tree.node_for_biome(biome) if tree != null else ""
+	if biome == "" or node_id == "" or tree.is_charted(node_id):
 		return {}
-	var res := CampaignRuntime.chart_resource()
-	var cost := CampaignRuntime.chart_price()
-	if UIP._wallet(res) < float(cost):
-		return _gather(res, cost, q)
+	var price: Dictionary = tree.price(node_id)
+	for res in price:
+		if UIP._wallet(str(res)) < float(price[res]):
+			return _gather(str(res), int(price[res]), q)
 	if UIP._slots_full():
 		return _cull(q)
 	var parts: Array = _close_first()
-	parts.append_array(_wear_for("discover_biome"))
+	parts.append_array(_wear_for("chart"))
 	parts.append(["Chart " + biome_label(biome), _verb("chart")])
 	return _chord(parts, q, "chart")
 

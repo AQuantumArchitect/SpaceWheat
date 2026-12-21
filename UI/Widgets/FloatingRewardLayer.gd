@@ -116,9 +116,9 @@ func _on_action_performed(action: String, result: Dictionary) -> void:
 			_surge_flow()
 		"fast_forward":
 			_surge_flow()
-		"enter_icon":
+		"chart":
 			_punctuate_fractal_step(FeedbackTuning.FRACTAL_DESCEND_COLOR)
-		"ascend_fractal":
+		"ascend":
 			_punctuate_fractal_step(FeedbackTuning.FRACTAL_ASCEND_COLOR)
 
 

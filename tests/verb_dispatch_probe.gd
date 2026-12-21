@@ -167,7 +167,7 @@ func _run() -> void:
 		qii._dispatch_action_key(key, true, false)
 		await _frames(2)
 		chord_rows["ace shift+" + key] = performed.duplicate()
-	inst.set_checked_plots(live_cells.slice(0, 2))
+	inst.set_checked_plots(live_cells.slice(0, 1))
 	performed.clear()
 	qii._dispatch_action_key("R", true, false)
 	await _frames(3)
@@ -185,7 +185,7 @@ func _run() -> void:
 		await _frames(2)
 		chord_rows["captain hold+shift+" + key] = performed.duplicate()
 	inst.set_checked_plots([])
-	_emit("chords", {"captain": captain, "ace": ace, "rows": chord_rows})
+	_emit("chords", {"captain": captain, "ace": ace, "rows": chord_rows, "live_cells": live_cells.size()})
 
 	# --- hold: real key events, in time. Shift+Q (the Captain's Gather) taps to Mass
 	# Gather on release, and held past the hold time reaps once; echoes add nothing;
@@ -195,7 +195,7 @@ func _run() -> void:
 	var gather_key := KEY_Q
 	var gather_key_label := InputBindingRegistry.get_label_for_keycode(gather_key)
 	var attend_key := KEY_F
-	var marks: Array = live_cells.slice(0, 2)
+	var marks: Array = live_cells.slice(0, 1)
 	# Shift+Q tap: nothing on press, Mass Gather once on release, never Reap.
 	await _prime(marks, captain, ace, here)
 	_key_event(gather_key, true, true)
@@ -512,8 +512,9 @@ func _run() -> void:
 	for hat in ToolConfig.FRAME_IDS:
 		ToolConfig.select_frame(hat)
 		var pos: Vector2i = live_cells[0]
-		# leave the plot as found: nothing attended
-		inst.action_pop(pos)
+		# leave the field as found: nothing attended (Mass Attend lit every live plot above)
+		for cell in live_cells:
+			inst.action_pop(cell)
 		qii._tap_armed_pos = GridSentinel.INVALID_POSITION
 		qii._tap_last_verb = ""
 		performed.clear()

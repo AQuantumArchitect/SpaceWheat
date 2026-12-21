@@ -36,9 +36,9 @@ extends SubViewportContainer
 #     ActiveBiomeManager then emits biome_confirmed, which FarmView routes to the shared
 #     QII.confirm_biome_switch tail (toast, Focus repoint, confirm-cancel — mouse parity);
 #   • descend/ascend (_rebuild_fractal_portals): a small indigo satellite per register
-#     (enter_icon — real recursive icon→world depth, WorldTree/FractalWorldService/
-#     ProceduralIconBiome) and a single cyan ascend portal shown only when the active
-#     biome is itself a materialized fractal child. Both call farm_ref.instrument directly,
+#     (Chart — real recursive icon→world depth, WorldTree/
+#     ProceduralIconBiome) and a single cyan ascend portal shown whenever the graph you
+#     stand in has a parent graph. Both call farm_ref.instrument directly,
 #     the same precedent the sibling rail already set.
 #
 # Three line/glyph channels, each a genuinely different physical quantity, never overlapping
@@ -58,8 +58,8 @@ signal biome_selected(biome_name: String)
 signal biome_confirmed(old_biome: String, new_biome: String, key: String)
 signal node_clicked(grid_pos: Vector2i, button_index: int, shift: bool)   # tap on an orb → handle_bubble_tap
 signal chain_swiped(positions: Array)                        # swipe across 2+ orbs → apply_chain_gate
-## Fractal portal taps (mouse parity, #241). FarmView routes them to the SAME QII
-## methods ] and Shift+] call, so a tap descends/ascends and speaks exactly like the key.
+## Portal taps (mouse parity, #241). FarmView routes them to the SAME QII
+## methods the Captain's R (Chart) and E (Up) call, so a tap speaks exactly like the key.
 signal descend_requested(biome_name: String, register_id: int)
 signal ascend_requested()
 
@@ -138,7 +138,7 @@ var _rail_hover_name := ""          # rail orb under the pointer ("" = none) —
 var _spotlight_biome := ""          # rail orb the ObjectiveSpotlight wants breathing ("" = none)
 var _spot_t := 0.0                  # spotlight breath clock — reset on retarget so the cycle starts at 1.0
 const DESCEND_HUE_COLOR := Color(0.55, 0.35, 0.95)  # fixed indigo — "go deeper", never a biome hue
-var _descend_portals: Array = []    # {mesh, ring, sprite, biome_name, register_id} — per register, click to enter_icon
+var _descend_portals: Array = []    # {mesh, ring, sprite, biome_name, register_id} — per register, click to Chart
 var _ascend_portal = null           # {mesh, ring, sprite} or null — only present inside a fractal child world
 # QII.selection_changed → FarmView → set_focused_plot; the reticle follows the plot column.
 var _sel_plot_idx := -1
@@ -1033,23 +1033,24 @@ func _rebuild_portals(active_name: String) -> void:
 	_rebuild_fractal_portals(active_name)
 
 
-## Fractal icon→world nav (WorldTree/FractalWorldService/ProceduralIconBiome): a small
-## indigo "descend" satellite next to every register (enter_icon on tap, real recursive
-## depth — not the lateral sibling dive above), plus a single ascend portal when the active
-## biome is itself a materialized fractal child (ProceduralIconBiome stamps
-## biome.set_meta("fractal_world", true) on every world it builds). Descend satellites are
+## Icon→world nav (WorldTree/ProceduralIconBiome): a small indigo "descend"
+## satellite next to every register (Chart on tap, real recursive depth — not the
+## lateral sibling dive above), plus a single ascend portal when the graph you stand
+## in has a parent graph (Up on tap). Descend satellites are
 ## children of _pivot (they orbit WITH their register); the ascend portal is fixed on _world
 ## like the sibling rail, since "leave this world" isn't tied to any one register.
-## Depth-cap enforcement stays server-side in WorldTree/FractalWorldService — the
+## Depth-cap enforcement stays server-side in WorldTree — the
 ## renderer doesn't duplicate the cap check; a refused descend (success=false) surfaces
 ## the server's message as a toast in _try_pick (polish pass 2026-08-04).
 func _rebuild_fractal_portals(active_name: String) -> void:
 	for reg in _bubbles:
 		_spawn_descend_portal(int(reg.reg), reg.pos, active_name, str(reg.get("north_e", "")))
 
-	var biome = _get_active_biome()
-	if biome != null and biome.has_meta("fractal_world") and bool(biome.get_meta("fractal_world")):
-		_spawn_ascend_portal()
+	# An ascend portal whenever the graph you stand in has a parent graph.
+	if farm_ref != null and is_instance_valid(farm_ref) and ("world_tree" in farm_ref) and farm_ref.world_tree != null:
+		var here_id: String = farm_ref.world_tree.node_for_biome(active_name)
+		if here_id != "" and farm_ref.world_tree.parent(here_id) != "":
+			_spawn_ascend_portal()
 	# Satellites spawn hidden; selection + reveal state decide which one shows.
 	_update_selection_visuals()
 
@@ -2510,7 +2511,7 @@ func _try_pick(screen_pos: Vector2, button: int, shift: bool = false) -> void:
 				ascend_requested.emit()
 			elif farm_ref != null and is_instance_valid(farm_ref) and ("instrument" in farm_ref) and farm_ref.instrument != null:
 				# No game shell (the standalone instrument): act directly, nothing to speak to.
-				var asc: Dictionary = farm_ref.instrument.action_ascend_fractal()
+				var asc: Dictionary = farm_ref.instrument.action_ascend()
 				if bool(asc.get("success", false)):
 					biome_selected.emit(str(asc.get("biome_name", "")))
 			_consume_tap()
@@ -2552,12 +2553,12 @@ func _try_pick(screen_pos: Vector2, button: int, shift: bool = false) -> void:
 			bestd_d = dd
 			bestd = dp2
 	if bestd != null and bestd_d < best_d:
-		# Descend: enter_icon for that register — real recursive depth. In the game the
-		# key's authority (QII.descend_into_register) acts and speaks.
+		# Descend: Chart the icon in that register — real recursive depth. In the game the
+		# key's authority (QII.chart_node) acts and speaks.
 		if descend_requested.get_connections().size() > 0:
 			descend_requested.emit(str(bestd.biome_name), int(bestd.register_id))
 		elif farm_ref != null and is_instance_valid(farm_ref) and ("instrument" in farm_ref) and farm_ref.instrument != null:
-			var desc: Dictionary = farm_ref.instrument.action_enter_icon(str(bestd.biome_name), int(bestd.register_id))
+			var desc: Dictionary = farm_ref.instrument.action_chart(str(bestd.biome_name), int(bestd.register_id))
 			if bool(desc.get("success", false)):
 				biome_selected.emit(str(desc.get("biome_name", "")))
 		_consume_tap()

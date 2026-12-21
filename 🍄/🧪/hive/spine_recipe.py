@@ -128,7 +128,7 @@ def key_of(verb: str) -> str:
 # The farm loop: attend and gather on one hat, strike on another; both hat keys and the three verb keys.
 FARM_KEYS = (hat_key(hat_for_verb("attend")), hat_key(hat_for_verb("measure")), hat_key(hat_for_verb("pop")),
              key_of("attend"), key_of("measure"), key_of("pop"))
-DISCOVER_KEYS = (hat_key(hat_for_verb("discover_biome")), key_of("discover_biome"))
+CHART_KEYS = (hat_key(hat_for_verb("chart")), key_of("chart"))
 
 
 def load_targets() -> dict[str, dict]:
@@ -246,7 +246,7 @@ def pred_keys(pred: dict, unlocked: tuple[str, ...] = BOOT_BIOMES) -> list[str]:
     if t == "biome_evolving":
         b = str(pred.get("biome") or "")
         if b and b not in unlocked and b not in BOOT_BIOMES:
-            keys.extend(DISCOVER_KEYS)
+            keys.extend(CHART_KEYS)
             keys.extend(FARM_KEYS)
             return _uniq(keys)
     spec = TARGETS.get(t) or {}
@@ -380,7 +380,7 @@ def _plant_target(flag: dict) -> tuple[str, str]:
     return "", ""
 
 
-def _discover_biome(flag: dict) -> str:
+def _door_biome(flag: dict) -> str:
     aq = flag.get("arc_quest") if isinstance(flag.get("arc_quest"), dict) else {}
     for p in (aq.get("state_predicates") or []):
         if isinstance(p, dict) and p.get("type") == "biome_evolving":
@@ -425,7 +425,7 @@ def quest_complete(rec: dict, flag: dict, fired: set[str], poles: set[str], ctx:
             return False
         return any(atom in str(ax) for ax in _axes_in(biome, ctx))
     if k == "discover":
-        biome = _discover_biome(flag)
+        biome = _door_biome(flag)
         if not biome:
             return False
         return biome in _tabs(ctx)

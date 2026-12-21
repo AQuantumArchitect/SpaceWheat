@@ -13,7 +13,7 @@ const ACTION_CATALOG: Array[String] = [
 	"measure",
 	"pop",
 	"reap",
-	"discover_biome",
+	"chart",
 	"remove_biome",
 	"inject_icon",
 	"remove_icon",

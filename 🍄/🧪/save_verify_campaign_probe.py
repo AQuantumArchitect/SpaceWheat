@@ -179,19 +179,29 @@ def run_campaign():
         f = get_flags(c); s = get_sig(c)
         print(f"  after Village rounds: flags={sorted(f)} sig={s}")
 
-        # Discover more biomes (up to 10) so I/O/P keys map to new biomes
-        print("\n  Discovering biomes...")
+        # Chart more places (up to 10) so I/O/P keys map to new biomes. Each is charted
+        # from the graph that holds it: the rig's `chart` verb is the Captain's R.
+        print("\n  Charting places...")
         new_biomes = []
         for i in range(10):
-            r = go(c, "discover_biome")
-            db = r.get("discover_biome") or {}
-            bname = db.get("biome_name") or db.get("name") or db.get("biome") or "?"
-            ok = db.get("success") or db.get("ok") or (db.get("error") is None and bname != "?")
-            print(f"    discover {i+1}: {bname} ok={ok} raw={json.dumps(db, ensure_ascii=False)[:80]}")
-            if ok and bname != "?":
+            tree = ((go(c, "world_tree").get("world_tree") or {}).get("world_tree")) or {}
+            nodes = tree.get("nodes", {})
+            pick = next((n for n in nodes.values()
+                         if not n.get("charted") and n.get("authored")
+                         and nodes.get(n.get("parent", ""), {}).get("charted", True)), None)
+            if pick is None:
+                print("    (nothing left to chart)")
+                break
+            up = nodes.get(pick.get("parent", ""), {})
+            r = go(c, "chart", biome=up.get("name", ""), register_id=int(pick.get("register", -1)))
+            db = r.get("chart") or {}
+            bname = pick.get("name", "?")
+            ok = bool(db.get("success"))
+            print(f"    chart {i+1}: {bname} ok={ok} raw={json.dumps(db, ensure_ascii=False)[:80]}")
+            if ok:
                 new_biomes.append(bname)
-            if db.get("error") and "cost" in str(db.get("error", "")):
-                print("    (cost blocked — stopping discovers)")
+            elif "price" in str(db.get("error", db.get("message", ""))) or "short" in str(db):
+                print("    (price blocked — stopping charts)")
                 break
 
         # Incorporate from newly discovered biomes on I, O, P keys

@@ -343,8 +343,8 @@
       }
     },
     "arc_quest": {
-      "body": "Find the Woodlot — follow the discovery compass upstream until timber country turns under your feet.",
-      "hint": "Need 5📜 (Village board). Then Captain [7], [R] Chart Woodlot.",
+      "body": "Find the Woodlot — timber country lies inside the Village's Labor 👥/🍞, upstream, where it turns under your feet.",
+      "hint": "Need 5📜 (Village board). Then in the Village, cursor on 👥/🍞: Captain [7], [R] Chart Woodlot.",
       "faction": "Millwright's Union",
       "math_note": "Structural predicate: fires the instant the Woodlot biome is loaded and has a live QuantumComputer (1.0), no soft gate.",
       "state_predicates": [
@@ -353,8 +353,7 @@
           "biome": "Woodlot"
         }
       ]
-    },
-    "chart": "Woodlot"
+    }
   },
   {
     "id": "woodlot_contact",
@@ -540,8 +539,8 @@
       }
     },
     "arc_quest": {
-      "body": "Find the Spring — follow the discovery compass upstream to the cold water.",
-      "hint": "Need 5📜 (Village board). Then Captain [7], [R] Chart the Spring.",
+      "body": "Find the Spring — it lies inside the Village's Hearth 🔥/❄, upstream, the cold water.",
+      "hint": "Need 5📜 (Village board). Then in the Village, cursor on 🔥/❄: Captain [7], [R] Chart the Spring.",
       "faction": "Hearth Keepers",
       "math_note": "Structural predicate: fires the instant the FreshwaterSpring biome is loaded and has a live QuantumComputer (1.0), no soft gate.",
       "state_predicates": [
@@ -550,8 +549,7 @@
           "biome": "FreshwaterSpring"
         }
       ]
-    },
-    "chart": "FreshwaterSpring"
+    }
   },
   {
     "id": "spring_contact",
@@ -1508,7 +1506,7 @@
     },
     "arc_quest": {
       "body": "Read the Ledger's Monolith — find the Blood Ledger and take two of its words.",
-      "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Ledger. Then Icon [5]: track and incorporate two Ledger loops (any Ledger plot counts).",
+      "hint": "Need 5📜 (Village board). In the Demos, cursor on 🦅/🩸: Captain [7], [R] Chart the Ledger. Then Icon [5]: track and incorporate two Ledger loops (any Ledger plot counts).",
       "faction": "Carrion Throne",
       "type": "DELIVER",
       "state_predicates": [
@@ -1527,8 +1525,7 @@
       "reward_south": "🏰",
       "reward_icon_north": "📜",
       "reward_icon_south": "🏰"
-    },
-    "chart": "BloodLedger"
+    }
   },
   {
     "id": "edge_of_the_enclave",
@@ -1645,7 +1642,7 @@
     "act_title": "Lantern Country",
     "chapter": "lantern",
     "chapter_title": "Five Lights",
-    "arc_beat": "The mill turns through the night now, and on the coast the Lamplighters mark who keeps a flame burning past dark. Five lights in a row, close-far-close-far, and no market stall anywhere under them — they sell nothing, sign nothing, and open their door only to those who stand where the light falls. The compass already leans toward the shore.",
+    "arc_beat": "The mill turns through the night now, and on the coast the Lamplighters mark who keeps a flame burning past dark. Five lights in a row, close-far-close-far, and no market stall anywhere under them — they sell nothing, sign nothing, and open their door only to those who stand where the light falls. The Village already holds a place for the shore.",
     "predicates": [
       {
         "type": "story_flag_set",
@@ -1658,8 +1655,8 @@
       }
     },
     "arc_quest": {
-      "body": "Find Lanternfall — follow the discovery compass to the coast where five lights stand in a row.",
-      "hint": "Need 5📜 (Village board). Then Captain [7], [R] Chart Lanternfall.",
+      "body": "Find Lanternfall — it lies inside the 🪔/🗼 the Village now holds, the coast where five lights stand in a row.",
+      "hint": "Need 5📜 (Village board). Then in the Village, cursor on 🪔/🗼: Captain [7], [R] Chart Lanternfall.",
       "faction": "Lamplighters",
       "state_predicates": [
         {
@@ -1667,8 +1664,7 @@
           "biome": "Lanternfall"
         }
       ]
-    },
-    "chart": "Lanternfall"
+    }
   },
   {
     "id": "chain_ends",
@@ -2025,7 +2021,7 @@
     },
     "arc_quest": {
       "body": "Bring Light In — carry something coherent into the gilded rot: superpose a qubit there and hold its coherence.",
-      "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Gilded Rot. Then Druid [0]: rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson.",
+      "hint": "Need 5📜 (Village board). In Lanternfall, cursor on 🌹/🥀: Captain [7], [R] Chart the Gilded Rot. Then Druid [0]: rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson.",
       "state_predicates": [
         {
           "type": "biome_evolving",
@@ -2036,8 +2032,7 @@
           "value": 0.3
         }
       ]
-    },
-    "chart": "GildedRot"
+    }
   },
   {
     "id": "the_gray",
@@ -2104,7 +2099,7 @@
     },
     "arc_quest": {
       "body": "Keep the Horn — the Lamplighters' horn is dying into the open air. Watch it alive: measure it over and over, and keep 📯 burning.",
-      "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Zeno Latch. Then Ace [8]: strike 📯 again and again — stop watching and the drain wins. Six glances is a start; a vigil is better.",
+      "hint": "Need 5📜 (Village board). In the Gilded Rot, cursor on 🪔/📯: Captain [7], [R] Chart the Zeno Latch. Then Ace [8]: strike 📯 again and again — stop watching and the drain wins. Six glances is a start; a vigil is better.",
       "state_predicates": [
         {
           "type": "biome_evolving",
@@ -2122,8 +2117,7 @@
           "value": 0.35
         }
       ]
-    },
-    "chart": "ZenoLatch"
+    }
   },
   {
     "id": "the_span",
@@ -2298,8 +2292,7 @@
           "value": 0.5
         }
       ]
-    },
-    "chart": "ShrineOfAshes"
+    }
   },
   {
     "id": "the_chain_tested",
@@ -2328,7 +2321,7 @@
     },
     "arc_quest": {
       "body": "The Bridge Holds — with the Bath drinking at Lanternfall, keep the bridge lantern 🌉 above 35% while the biome grays around it.",
-      "hint": "Captain [7], [R] Chart Lanternfall. Feed the ends.",
+      "hint": "In the Village, cursor on 🪔/🗼: Captain [7], [R] Chart Lanternfall. Feed the ends.",
       "state_predicates": [
         {
           "type": "biome_evolving",
@@ -2348,8 +2341,7 @@
     },
     "regime_changes": {
       "Lanternfall": "open"
-    },
-    "chart": "Lanternfall"
+    }
   },
   {
     "id": "hiding_in_the_light",
@@ -2387,8 +2379,7 @@
           "value": 0.45
         }
       ]
-    },
-    "chart": "NullingChamber"
+    }
   },
   {
     "id": "braid_alphabet",

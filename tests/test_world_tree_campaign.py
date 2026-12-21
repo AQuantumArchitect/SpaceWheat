@@ -108,17 +108,6 @@ def test_a_row_that_is_not_a_biome_is_refused():
     assert any("NoSuchPlace: is not a biome" in e for e in errs), errs
 
 
-def test_rows_that_disagree_on_price_do_not_build():
-    sp = copy.deepcopy(S.load())
-    _row(sp, "Woodlot")["price"] = {"📜": 6}
-    try:
-        S.door_price(sp)
-    except S.SpecError as e:
-        assert "rows disagree on the chart price" in str(e)
-    else:
-        raise AssertionError("two prices compiled")
-
-
 def test_a_hint_that_names_another_price_is_refused():
     sp = copy.deepcopy(S.load())
     _row(sp, "Woodlot")["price"] = {"📜": 6}
@@ -130,21 +119,20 @@ def _now(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
-def test_story_flags_carry_the_same_doors_as_before_the_tree():
+def test_the_doors_live_in_the_tree_not_on_the_flags():
+    """Stage 2b.1: the compiled flags no longer carry `chart`, and the runtime file no
+    longer carries `charts` / `chart_cost`. A door is a row of the tree: the same doors,
+    in the same reading order, read through spec.door_charts."""
     flags = json.loads(_now("Core/Quests/data/story_flags.json"))
-    assert {f["id"]: f["chart"] for f in flags if "chart" in f} == DOORS
-    assert [f["id"] for f in flags if "chart" in f] == list(DOORS)
+    assert not [f["id"] for f in flags if "chart" in f]
+    doors = S.door_charts(S.load())
+    assert doors == DOORS and list(doors) == list(DOORS)
 
 
-def test_runtime_file_is_what_it_was_plus_the_tree():
+def test_runtime_file_is_what_it_was_plus_the_tree_minus_the_chart_tables():
     now = json.loads(_now("Core/Quests/data/campaign_runtime.json"))
     tree = now.pop("world_tree")
-    assert now["charts"] == DOORS
-    assert list(now["charts"]) == list(DOORS)
-    cost = now["chart_cost"]
-    assert {k: v for k, v in cost.items() if k != "_doc"} == {"\U0001f4dc": 5}
-    assert cost["_doc"].startswith("Captain [7] Chart: the deliberate, non-random way")
-    assert cost["_doc"].endswith("One Village \U0001f4dc trade (13\U0001f35e \u2192 5\U0001f4dc) is one commission.")
+    assert "charts" not in now and "chart_cost" not in now
     assert [n["name"] for n in tree["nodes"]][:3] == ["TheDemos", "StarterForest", "Village"]
     assert {n["name"]: n["parent"] for n in tree["nodes"]}["GildedRot"] == "Lanternfall"
     assert all(n["depth"] == 0 for n in tree["nodes"])

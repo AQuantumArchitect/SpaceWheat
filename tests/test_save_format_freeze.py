@@ -105,8 +105,7 @@ FROZEN_SCHEMAS = {
     },
     # v7 (2026-08-04): + incorporated_icons — the DELIBERATE ripening-
     # incorporation ledger (QuantumInstrument.action_incorporate success path
-    # only; Icon-hat R). Now gates fractal descent (FractalWorldService.
-    # enter_icon) — kept separate from known_icons because mere icon
+    # only; Icon-hat R). Now gates the Chart (Farm.chart) — kept separate from known_icons because mere icon
     # injection already auto-discovers into known_icons, which would make a
     # known_icons-keyed gate vacuously true. Additive. Migration from
     # v4/v5/v6 is NOT the empty array (that would re-lock fractal worlds

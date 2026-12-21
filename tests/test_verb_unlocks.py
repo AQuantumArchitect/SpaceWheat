@@ -51,19 +51,29 @@ def test_verb_unlock_step_table_is_retired():
     assert "VERB_LOCKED_FOR_ACT0" not in read_source("UI/Core/UIProgression.gd")
 
 
-# The Captain's three biome verbs left a hat that used to unlock at a story flag; they carry
-# that flag now (the hat is worn from the first frame, these verbs are not).
-FLAGGED = {"discover_biome", "forecast_biome_discovery", "remove_biome"}
+# The Captain's Cull left a hat that used to unlock at a story flag; it carries that flag now
+# (the hat is worn from the first frame, Cull is not).
+FLAGGED = {"remove_biome"}
+
+# RULED CHANGES to the pre-1b oracle (stage 2, step 2b.1). Chart and Up are the one way in:
+# the random draw (`discover_biome`) became `chart` and the compass (`forecast_biome_discovery`)
+# became `ascend` ("Up"). Neither has a verb-unlock row (ruling O9): a place's own door is
+# Chart's gate and Up is free, so both are live from the first tutorial step.
+RULED_CHANGES = {"discover_biome": "chart", "forecast_biome_discovery": "ascend"}
 
 
 def test_every_verb_unlocks_where_the_old_table_did(probe):
     walked = {row["action"]: row for row in probe["unlock"]}
     old = ORACLE["min_step"]
-    # Every verb the old table could name is still in the walk; the only new verb is Pause.
-    assert set(old) <= set(walked), sorted(set(old) - set(walked))
-    assert set(walked) - set(old) == {"pause"}
+    # Every verb the old table could name is still in the walk, except the two ruled changes;
+    # the new verbs are Pause and the two the ruled changes became.
+    assert set(old) - set(walked) == set(RULED_CHANGES), sorted(set(old) - set(walked))
+    assert set(walked) - set(old) == {"pause"} | set(RULED_CHANGES.values())
     for action, row in walked.items():
         if action in FLAGGED:
+            continue
+        if action in RULED_CHANGES.values():
+            assert all(row["live"].values()), f"{action} has no unlock row (O9) but is locked at some step"
             continue
         min_step = old.get(action, 0)
         for step, live in row["live"].items():
@@ -71,7 +81,7 @@ def test_every_verb_unlocks_where_the_old_table_did(probe):
             assert live is want, f"{action} at tutorial step {step}: live={live}, the old table said {want}"
 
 
-def test_chart_compass_and_cull_unlock_at_the_flags_that_opened_the_captain(probe):
+def test_cull_unlocks_at_the_flags_that_opened_the_captain_and_chart_and_up_have_no_row(probe):
     walked = {row["action"]: row for row in probe["unlock"]}
     assert FLAGGED <= set(walked)
     # The old hat table: the Captain hat opened at woodlot_door or spring_door.
@@ -84,6 +94,9 @@ def test_chart_compass_and_cull_unlock_at_the_flags_that_opened_the_captain(prob
     runtime = json.loads((ROOT / "Core/Quests/data/campaign_runtime.json").read_text(encoding="utf-8"))
     for action in FLAGGED:
         assert sorted(runtime["verb_unlocks"][action]["flags"]) == sorted(flags)
+    for action in list(RULED_CHANGES) + list(RULED_CHANGES.values()):
+        assert action not in runtime["verb_unlocks"], f"{action} must have no verb-unlock row (O9)"
+        assert action not in S.load()["verb_unlocks"], action
     # The hat itself is worn from the first frame: no beat opens it.
     assert "captain" not in runtime["unlocks"]["hats"]
     assert "captain" in S.load()["hat_gates"]["start"] and "ace" in S.load()["hat_gates"]["start"]
@@ -101,7 +114,7 @@ def test_reap_waits_on_the_capstone_step_and_the_rest_of_the_table_is_data(probe
 
 
 def test_a_flag_gated_verb_is_live_only_after_one_of_its_flags(probe):
-    # The shipped table carries flag rows too (Chart, Compass and Cull wait on the first
+    # The shipped table carries flag rows too (Cull waits on the first
     # story door); this test runs the rule in the probe on a synthetic row for a verb
     # the shipped table gates by step, and checks the compiler carries flags through.
     sp = copy.deepcopy(S.load())

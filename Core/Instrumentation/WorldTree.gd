@@ -17,6 +17,8 @@ const DEFAULT_DEPTH_CAP := 3
 const REFUSALS := {
 	"unknown_world": "No world node for %s",
 	"parent_uncharted": "The place that holds this icon is not charted yet.",
+	"uncharted": "Chart it from the place above first: Up, then Chart.",
+	"door_closed": "No door opens into this place yet.",
 	"depth_cap": "Depth %d exceeds depth_cap %d",
 	"not_incorporated": "This world only opens to icons you've truly incorporated — track it (Icon-hat F), then incorporate it (R) once ripe.",
 	"cull_root": "The root cannot be culled.",
@@ -127,6 +129,18 @@ func node_for_biome(biome_name: String) -> String:
 		if str(nodes[id].get("name", "")) == biome_name:
 			return str(id)
 	return ""
+
+
+## The beats any one of which opens an authored place's first Chart ("boot" =
+## open from the start). A generated inside has none.
+func door_beats(node_id: String) -> Array:
+	var n: Dictionary = nodes.get(node_id, {})
+	if not bool(n.get("authored", false)):
+		return []
+	var out: Array = []
+	for beat in _rows.get(str(n.get("name", "")), {}).get("door", []):
+		out.append(str(beat))
+	return out
 
 
 func is_authored(node_id: String) -> bool:
@@ -340,9 +354,17 @@ func can_chart(node_id: String, farm_ref: Node) -> Dictionary:
 	var up := parent(node_id)
 	if up != "" and not is_charted(up):
 		return {"ok": false, "error": "parent_uncharted", "message": REFUSALS["parent_uncharted"]}
+	if is_charted(node_id):
+		return {"ok": true, "node": n}
 	if bool(n.get("authored", false)):
+		if farm_ref != null and farm_ref.has_method("door_is_open") and not bool(farm_ref.door_is_open(node_id)):
+			return {"ok": false, "error": "door_closed", "message": REFUSALS["door_closed"]}
 		return {"ok": true, "node": n}
 	var rules := _generated_rules()
+	var cap := int(rules.get("depth_cap", DEFAULT_DEPTH_CAP))
+	if int(n.get("depth", 0)) > cap:
+		return {"ok": false, "error": "depth_cap",
+			"message": REFUSALS["depth_cap"] % [int(n.get("depth", 0)), cap]}
 	if bool(rules.get("incorporate_gate", true)):
 		var seed: Dictionary = n.get("seed", {})
 		var incorporated := false
@@ -355,10 +377,6 @@ func can_chart(node_id: String, farm_ref: Node) -> Dictionary:
 					break
 		if not incorporated:
 			return {"ok": false, "error": "not_incorporated", "message": REFUSALS["not_incorporated"]}
-	var cap := int(rules.get("depth_cap", DEFAULT_DEPTH_CAP))
-	if int(n.get("depth", 0)) > cap:
-		return {"ok": false, "error": "depth_cap",
-			"message": REFUSALS["depth_cap"] % [int(n.get("depth", 0)), cap]}
 	return {"ok": true, "node": n}
 
 

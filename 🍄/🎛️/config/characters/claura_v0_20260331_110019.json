@@ -46,7 +46,6 @@
         "{\"op\": \"set\", \"path\": \"action_priors.probe_cycle.base\", \"value\": 1.0499}",
         "{\"op\": \"set\", \"path\": \"action_priors.quest_cycle.unknown_vocab\", \"value\": 1.2999}",
         "{\"op\": \"set\", \"path\": \"action_priors.time_skip.base\", \"value\": 0.5}",
-        "{\"op\": \"set\", \"path\": \"action_priors.discover_biome.max_biomes\", \"value\": 3}",
         "{\"op\": \"set\", \"path\": \"action_priors.quest_cycle.milk_distance_gain\", \"value\": 56.0}",
         "{\"op\": \"set\", \"path\": \"action_priors.quest_cycle.milk_cascade_gain\", \"value\": 24.0}",
         "{\"op\": \"set\", \"path\": \"action_priors.quest_cycle.unknown_vocab\", \"value\": 2.3}"

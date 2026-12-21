@@ -174,7 +174,7 @@ def test_macro_actions_routed_through_facade() -> None:
     # Structural actions must go through MacroActions, not direct instrument calls.
     src = _read("UI/Core/QuantumInstrumentInput.gd")
     for kind in [
-        "KIND_DISCOVER_BIOME",
+        "KIND_CHART",
         "KIND_REMOVE_BIOME",
         "KIND_INJECT_ICON",
         "KIND_REMOVE_ICON",

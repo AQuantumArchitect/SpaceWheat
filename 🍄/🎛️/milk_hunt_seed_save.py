@@ -130,12 +130,6 @@ def _build_parser() -> argparse.ArgumentParser:
         default=[],
         help="Biome to unlock in seeded save (repeatable)",
     )
-    parser.add_argument(
-        "--unexplored-biome",
-        action="append",
-        default=[],
-        help="Explicit unexplored biome pool entry (repeatable)",
-    )
     parser.add_argument("--active-biome", type=str, default=None, help="Active biome to select before saving")
     parser.add_argument(
         "--save-path",
@@ -226,12 +220,6 @@ def main() -> int:
     if args.unlock_biome:
         unlocked_biomes = [str(x) for x in args.unlock_biome if str(x)]
 
-    unexplored_biomes: List[str] = []
-    if profile:
-        unexplored_biomes = [str(x) for x in profile.get("unexplored_biomes", []) if str(x)]
-    if args.unexplored_biome:
-        unexplored_biomes = [str(x) for x in args.unexplored_biome if str(x)]
-
     active_biome = args.active_biome
     if active_biome is None and profile:
         active_biome = str(profile.get("active_biome", "") or "")
@@ -286,12 +274,10 @@ def main() -> int:
         snapshot = run_turn(turn, "resource_snapshot")
         history.append(snapshot)
         turn += 1
-        if unlocked_biomes or unexplored_biomes or known_icons or active_biome or policy_graph_path_value or policy_graph_jsonl_value or args.character:
+        if unlocked_biomes or known_icons or active_biome or policy_graph_path_value or policy_graph_jsonl_value or args.character:
             payload: Dict[str, Any] = {}
             if unlocked_biomes:
                 payload["unlocked_biomes"] = unlocked_biomes
-            if unexplored_biomes:
-                payload["unexplored_biomes"] = unexplored_biomes
             if known_icons:
                 payload["known_icons"] = known_icons
             if active_biome:
@@ -353,7 +339,6 @@ def main() -> int:
             "starter_resources": resource_map,
             "known_icons": known_icons,
             "unlocked_biomes": unlocked_biomes,
-            "unexplored_biomes": unexplored_biomes,
             "active_biome": active_biome,
             "economy_overrides": economy_overrides if economy_overrides else None,
             "economy_configure_result": economy_configure_result,

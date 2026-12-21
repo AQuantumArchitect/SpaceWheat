@@ -9,10 +9,10 @@ extends SceneTree
 ##                    real class, not a copy of its hash)
 ##   FRESH {...}      a fresh boot's tree: the authored rows, no generated node,
 ##                    the root charted, you stand in the root
-##   FLOW {...}       inject -> gate -> incorporate -> enter -> ascend, through the
+##   FLOW {...}       inject -> gate -> incorporate -> chart -> up, through the
 ##                    real instrument: a failed injection mints no node, the
 ##                    incorporation gate refuses an injected-only icon, entering
-##                    charges the depth-scaled cost, ascending is free
+##                    charges the depth-scaled cost, Up is free and closes nothing
 ##   DEPTH {...}      a generated inside at depth 1 under the root and one at depth 2
 ##                    under it; the depth cap and the refusals of can_chart
 ##   LOAD_<name> {...} after save to a file -> unload -> load from the file: the
@@ -102,6 +102,30 @@ func _pairs_with_physics(count: int, avoid: Array) -> Array:
 	return out
 
 
+## Leaving a generated inside and dropping it, as a fresh session would never have
+## built it: step Up twice, then unbuild each world and uncharted its node. (Closing
+## an inside is a later step's verb; this is the probe's own way to the same state.)
+func _drop_insides(ids: Array) -> void:
+	inst.action_ascend()
+	await process_frame
+	inst.action_ascend()
+	await process_frame
+	var tree = farm.world_tree
+	for id in ids:
+		var bname: String = str(tree.nodes.get(id, {}).get("name", ""))
+		if bname == "" or not farm.grid.has_biome(bname):
+			continue
+		var biome = farm.grid.get_biome(bname)
+		if farm.biome_evolution_batcher != null and farm.biome_evolution_batcher.has_method("unregister_biome"):
+			farm.biome_evolution_batcher.unregister_biome(biome)
+		farm.grid.unregister_biome(bname)
+		if is_instance_valid(biome):
+			biome.queue_free()
+		tree.close(id)
+	if farm.has_method("refresh_grid_for_biomes"):
+		farm.refresh_grid_for_biomes()
+
+
 func _run() -> void:
 	var prefix := OS.get_environment("SW_PROBE_USER_DIR_PREFIX").replace("\\", "/").to_lower()
 	var user_dir := OS.get_user_data_dir().replace("\\", "/").to_lower()
@@ -181,7 +205,7 @@ func _run() -> void:
 	var nodes_after_fail: int = tree.nodes.size()
 	var ok_result: Dictionary = inst.action_inject_icon_pair(outer_name, {"north": "☀", "south": "⚡"})
 	var reg := int(ok_result.get("qubit_index", -1))
-	var gated: Dictionary = inst.action_enter_icon(outer_name, reg)
+	var gated: Dictionary = inst.action_chart(outer_name, reg)
 	real_qc.berry_register.start_tracking(reg)
 	real_qc.berry_register.set_ripe_threshold(reg, 0.0)
 	var inc: Dictionary = inst.action_incorporate(reg)
@@ -192,11 +216,11 @@ func _run() -> void:
 	inst.set_resource("🌱", 500)
 	inst.set_resource("⚡", 500)
 	var wallet_before := int(farm.economy.get_resource_units("⚡"))
-	var enter: Dictionary = inst.action_enter_icon(outer_name, reg)
+	var enter: Dictionary = inst.action_chart(outer_name, reg)
 	var wallet_after_enter := int(farm.economy.get_resource_units("⚡"))
-	var child1 := str(enter.get("child_id", ""))
+	var child1 := str(enter.get("node_id", ""))
 	var entered_active: bool = str(abm.get_active_biome()) == str(enter.get("biome_name", "x"))
-	var asc: Dictionary = inst.action_ascend_fractal()
+	var asc: Dictionary = inst.action_ascend()
 	var wallet_after_ascend := int(farm.economy.get_resource_units("⚡"))
 	_emit("FLOW", {
 		"fail_success": bool(fail_result.get("success", true)),
@@ -218,7 +242,7 @@ func _run() -> void:
 		"ascend_success": bool(asc.get("success", false)),
 		"ascend_active": str(abm.get_active_biome()) == outer_name,
 		"ascend_free": wallet_after_ascend == wallet_after_enter,
-		"child_uncharted_after_ascend": not tree.is_charted(child1),
+		"child_charted_after_up": tree.is_charted(child1),
 	})
 
 	# --- Depth 1 and depth 2, both charted ---
@@ -229,15 +253,15 @@ func _run() -> void:
 		return
 	for e in ["🌱", "⚡"] + depth_pairs[0]:
 		farm.economy.add_resource(e, 5000, "probe")
-	var enter1: Dictionary = inst.action_enter_icon(outer_name, reg)
+	var enter1: Dictionary = inst.action_chart(outer_name, reg)
 	var inner1 := str(enter1.get("biome_name", ""))
-	var id1 := str(enter1.get("child_id", ""))
+	var id1 := str(enter1.get("node_id", ""))
 	var p2: Array = depth_pairs[0]
 	farm.incorporated_icons.append({"north": p2[0], "south": p2[1]})
-	inst._fractal().on_inject(inner1, 0, "%s/%s" % [p2[0], p2[1]], p2[0], p2[1])
-	var enter2: Dictionary = inst.action_enter_icon(inner1, 0)
+	tree.mint_generated(id1, 0, p2[0], p2[1])
+	var enter2: Dictionary = inst.action_chart(inner1, 0)
 	var inner2 := str(enter2.get("biome_name", ""))
-	var id2 := str(enter2.get("child_id", ""))
+	var id2 := str(enter2.get("node_id", ""))
 	_emit("DEPTH", {
 		"enter1": bool(enter1.get("success", false)), "enter2": bool(enter2.get("success", false)),
 		"depth1": tree.depth(id1), "depth2": tree.depth(id2),
@@ -291,10 +315,7 @@ func _run() -> void:
 		"version": from_file.save_version if from_file else -1,
 		"world_tree_saved": from_file != null and not from_file.world_tree.is_empty(),
 		"unlocked_still_saved": from_file != null and from_file.unlocked_biomes.size() > 0})
-	inst.action_ascend_fractal()
-	await process_frame
-	inst.action_ascend_fractal()
-	await process_frame
+	await _drop_insides([id1, id2])
 	for _f in range(5):
 		await process_frame
 	var gone: bool = not farm.grid.has_biome(inner1) and not farm.grid.has_biome(inner2)
@@ -322,9 +343,7 @@ func _run() -> void:
 	var orphan := "FX_0000000000000000"
 	v11.biome_states[orphan] = (v11.biome_states[inner1] as Dictionary).duplicate(true)
 	v11.biome_states[orphan]["fractal_seed"] = {"from_icon": "x", "pole_0": "🎲", "pole_1": "🎯", "closed": true}
-	inst.action_ascend_fractal()
-	await process_frame
-	inst.action_ascend_fractal()
+	await _drop_insides([id1, id2])
 	for _f in range(5):
 		await process_frame
 	var v11_gone: bool = not farm.grid.has_biome(inner1) and not farm.grid.has_biome(inner2)
@@ -347,17 +366,17 @@ func _run() -> void:
 
 	# --- Removing a lower register keeps every node id ---
 	var parent_id: String = root_id
-	var hi_a: String = tree.mint_generated(parent_id, 4, "🪐", "🌌")
-	var hi_b: String = tree.mint_generated(parent_id, 5, "🪐", "🌠")
+	var hi_a: String = tree.mint_generated(parent_id, 5, "🪐", "🌌")
+	var hi_b: String = tree.mint_generated(parent_id, 6, "🪐", "🌠")
 	var ids_before := [hi_a, hi_b, id1]
 	var regs_before := [int(tree.nodes[hi_a].register), int(tree.nodes[hi_b].register), int(tree.nodes[id1].register)]
-	tree.reindex_after_shrink(parent_id, 2)
+	tree.reindex_after_shrink(parent_id, 4)
 	_emit("REINDEX", {
 		"ids_kept": tree.nodes.has(hi_a) and tree.nodes.has(hi_b) and tree.nodes.has(id1),
 		"registers_before": regs_before,
 		"registers_after": [int(tree.nodes[hi_a].register), int(tree.nodes[hi_b].register), int(tree.nodes[id1].register)],
-		"found_by_register": tree.node_at(parent_id, 3) == hi_a and tree.node_at(parent_id, 4) == hi_b,
-		"same_hash_would_differ": WorldTree.child_id(parent_id, 3, "🪐", "🌌") != hi_a,
+		"found_by_register": tree.node_at(parent_id, 4) == hi_a and tree.node_at(parent_id, 5) == hi_b,
+		"same_hash_would_differ": WorldTree.child_id(parent_id, 4, "🪐", "🌌") != hi_a,
 	})
 	tree.remove(hi_a)
 	tree.remove(hi_b)

@@ -20,7 +20,7 @@ def _fn(name: str) -> str:
 
 def test_banner_chooser_prefers_the_missing_resource_trade():
     body = _fn("_supply_need_now")
-    assert "_need_or_basket(CampaignRuntime.chart_resource())" in body
+    assert "_need_or_basket(_chart_resource())" in body
     assert '_need_or_basket("🌱")' in body
     assert 'return "🧺" if _basket_short() else ""' not in body, (
         "the chooser must not jump straight to baskets for a short 📜/🌱"
@@ -41,7 +41,7 @@ def test_trade_walk_ok_requires_a_payable_trade_for_that_emoji():
 
 def test_walked_resource_is_priced_at_its_real_cost():
     body = _fn("_supply_cost")
-    assert "CampaignRuntime.chart_resource()" in body and "_chart_price()" in body
+    assert "_chart_resource()" in body and "_chart_price()" in body
     assert '"🌱"' in body
 
 

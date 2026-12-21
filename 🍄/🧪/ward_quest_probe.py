@@ -73,6 +73,16 @@ def main():
                     return True
             return name not in grid()
 
+        def chart_next_wet():
+            """Chart one wet place from the graph that holds it (the one way in)."""
+            tree = (t("world_tree").get("world_tree") or {}).get("world_tree") or {}
+            nodes = tree.get("nodes", {})
+            for n in nodes.values():
+                up = nodes.get(n.get("parent", ""), {})
+                if n.get("name") in WET and not n.get("charted") and up.get("charted", up.get("authored")):
+                    return t("chart", biome=up.get("name", ""), register_id=int(n.get("register", -1)))
+            return {}
+
         wet_on_grid = ""
         for attempt in range(24):
             g = grid()
@@ -84,10 +94,10 @@ def main():
                 victim = next((b for b in reversed(g) if b not in CORE), "")
                 if not victim or not cull(victim):
                     break
-            t("discover_biome")
+            chart_next_wet()
         print("grid:", grid(), "| wet biome:", wet_on_grid or "(none)")
         if not wet_on_grid:
-            fails.append("no wet biome discovered in 16 tries")
+            fails.append("no wet biome charted in 24 tries")
             return 1
 
         # Switch to it and read its pool.

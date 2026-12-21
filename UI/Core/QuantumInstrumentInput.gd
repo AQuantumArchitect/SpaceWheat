@@ -323,21 +323,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 
-	# Fractal depth: ] descends into the focused register's icon world,
-	# Shift+] ascends one level. Claimed from KEYBOARD_GRAMMAR.md's reserved
-	# set (the doc's own rule: new features take a reserved key rather than
-	# overload a bound one). Before this the whole fractal mechanic — which
-	# has a real cost, a gate and save state — was reachable ONLY by clicking
-	# a 3D portal satellite, so a keyboard-only player could never use it
-	# (docs/history/2026-08-04_CAMPAIGN_STATE.md §5.4).
-	if event.keycode == KEY_BRACKETRIGHT:
-		if event.is_shift_pressed():
-			_ascend_fractal_level()
-		else:
-			_descend_into_focused_register()
-		get_viewport().set_input_as_handled()
-		return
-
 	# Apostrophe returns to NULL: nothing focused, nothing checked, multi-select
 	# off, and the selection circle gone (G or a tap brings it back).
 	# Shift+' is the bulk-check toggle on the active biome's plots (empty
@@ -1283,48 +1268,41 @@ func _execute_gauge_verb(action_name: String) -> Dictionary:
 
 
 ## ============================================================================
-## FRACTAL DEPTH — keyboard twin of the 3D portal satellites
+## CHART AND UP: the one way into a graph and the one way out
 ## ============================================================================
 
-## ] — descend into the focused register's icon world.
-func _descend_into_focused_register() -> void:
-	if _instrument == null or _active_biome_mgr == null:
-		RefusalVoice.note("no live instrument — nothing to descend into")
-		return
-	var qid: int = int(_instrument.current_plot_idx)
-	if qid < 0:
-		RefusalVoice.note("pick a register first (G-;) — ] descends into the one you're holding")
-		return
-	descend_into_register(str(_active_biome_mgr.get_active_biome()), qid)
-
-
-## The one descend authority: ] (above) and a tap on the 3D descend satellite
-## (QuantumField3D.descend_requested → FarmView) both land here, so the cost,
-## the incorporation gate, the depth cap AND the words stay one (#241: the
-## satellite used to descend in silence and speak refusals in its own voice).
-func descend_into_register(bname: String, qid: int) -> void:
+## Chart the icon in this register of this graph: the Captain's R on the plot
+## under the cursor, and a tap on the 3D portal satellite
+## (QuantumField3D.descend_requested -> FarmView), land here, so the price, the
+## gate, the depth cap AND the words stay one.
+func chart_node(bname: String, qid: int) -> void:
 	if _instrument == null:
-		RefusalVoice.note("no live instrument — nothing to descend into")
+		RefusalVoice.note("no live instrument — nothing to chart")
 		return
-	var result: Dictionary = _instrument.action_enter_icon(bname, qid)
+	var result: Dictionary = _instrument.action_chart(bname, qid)
 	if bool(result.get("success", false)):
-		_toast_note("🌀 descended into %s" % str(result.get("biome_name", "the icon")))
+		_toast_note("🌀 %s %s" % ["stepped into" if bool(result.get("entered", false)) else "charted",
+				str(result.get("biome_name", "the icon"))])
 	else:
-		# Server-side refusals (depth cap, unaffordable, ungated) must speak.
-		RefusalVoice.note(str(result.get("message", "the depths end here — this world descends no further")))
+		# Server-side refusals (door, depth cap, unaffordable, ungated) must speak.
+		RefusalVoice.note(str(result.get("message", "the depths end here — this world opens no further")))
 
 
-## Shift+] — ascend one fractal level (free; only descent charges). Also the
-## 3D ascend portal's tap (QuantumField3D.ascend_requested → FarmView).
-func ascend_fractal_level() -> void:
-	_ascend_fractal_level()
+## The node Chart would open: the icon on the plot the verbs act on (the same
+## focus the chip reads), "" when nothing is focused.
+func _node_under_cursor() -> String:
+	var positions = _get_selected_positions()
+	if farm == null or positions.is_empty():
+		return ""
+	return farm.node_at_cursor(_get_current_biome_name(), int(positions[0].x))
 
 
-func _ascend_fractal_level() -> void:
+## Up: free, and the 3D ascend portal's tap (QuantumField3D.ascend_requested -> FarmView).
+func go_up() -> void:
 	if _instrument == null:
 		RefusalVoice.note("no live instrument — nothing to ascend from")
 		return
-	var result: Dictionary = _instrument.action_ascend_fractal()
+	var result: Dictionary = _instrument.action_ascend()
 	if bool(result.get("success", false)):
 		_toast_note("🌀 surfaced to %s" % str(result.get("biome_name", "the world above")))
 	else:
@@ -2538,16 +2516,17 @@ func _block_reason_for_player(action_name: String) -> String:
 			"toggle_berry_track", "mark_reference", "interfere"]:
 		return plant_full
 	match action_name:
-		"discover_biome":
+		"chart":
 			var gate: Dictionary = {}
-			if farm and farm.has_method("can_discover_biome"):
-				gate = farm.can_discover_biome()
+			var chart_node_id := _node_under_cursor()
+			if farm and chart_node_id != "":
+				gate = farm.can_chart(chart_node_id)
 			# Captain Chart short of the price: name holdings vs need, then
 			# the 📜 walk (Village board) so the refusal is not a dead [R].
-			if bool(gate.get("chart_short", false)):
+			if bool(gate.get("short", false)):
 				# The toast already leads with the chip label ("Chart X refused —").
 				var chart_msg := str(gate.get("message", "")).trim_prefix(
-						"Chart %s " % str(gate.get("chart", "")))
+						"Chart %s " % str(gate.get("name", "")))
 				var walk := UIProgression.chart_short_refusal()
 				var need_head := UIProgression.chart_need_words()
 				if walk.begins_with(need_head + " — "):
@@ -2572,16 +2551,13 @@ func _block_reason_for_player(action_name: String) -> String:
 				# three legs — name the cost and the holdings.
 				if not bool(gate.get("ok", false)) and gmsg != "" and gmsg != "Insufficient resources":
 					return gmsg
-			var short := _cost_shortfall_words("discover_biome")
-			if short != "":
-				return short
-			return "no unexplored biome in reach"
+			return "nothing opens inside this icon"
 		"remove_biome":
 			# Cull refusals are RULES, not shortfalls — "you cannot cull your own
 			# home", "seed country", "need at least two biomes". Quoting the
 			# generic fallback here made the hard identity rule read as though no
 			# guard existed at all, which is how a tester concludes the rule is
-			# missing and files it as a bug. Same shape as discover_biome above.
+			# missing and files it as a bug. Same shape as chart above.
 			if farm and farm.has_method("can_remove_biome"):
 				var cull_gate: Dictionary = farm.can_remove_biome()
 				var cull_msg := str(cull_gate.get("message", ""))
@@ -3086,7 +3062,7 @@ func _get_target_biome_for_granularity() -> Dictionary:
 ## inject_icon (grows the biome by a new register) and inspect_qubit (reads the
 ## biome's loop card): neither needs a plot.
 const PLOT_VERBS := [
-	"rotate_up", "rotate_down", "hadamard", "spark_north", "spark_south", "plant",
+	"chart", "rotate_up", "rotate_down", "hadamard", "spark_north", "spark_south", "plant",
 	"drain", "pump", "settle", "attend", "measure", "pop", "build_gate", "inspect",
 	"remove_gates", "toggle_berry_track", "incorporate_icon", "bridge_anchor",
 	"bridge_braid", "bridge_fuse", "bridge_inspect", "gauge_flip", "wilson_inspect",
@@ -3211,10 +3187,13 @@ func _execute_action(action_name: String) -> Dictionary:
 			result = _execute_gauge_verb(action_name)
 		"inject_icon":
 			result = MacroActions.dispatch(_instrument, MacroActions.KIND_INJECT_ICON, {"biome_name": biome_name})
-		"discover_biome":
-			result = MacroActions.dispatch(_instrument, MacroActions.KIND_DISCOVER_BIOME)
+		"chart":
+			result = MacroActions.dispatch(_instrument, MacroActions.KIND_CHART,
+					{"biome_name": biome_name, "register_id": int(positions[0].x) if not positions.is_empty() else -1})
 			if result.get("success", false):
 				_select_frame_hat(ToolConfig.default_frame())
+		"ascend":
+			result = _instrument.action_ascend()
 		"cycle_biome", "toggle_view":
 			result = _instrument.action_cycle_biome()
 		"remove_icon":
@@ -3228,8 +3207,6 @@ func _execute_action(action_name: String) -> Dictionary:
 			result = _execute_read_price()
 		"jolt_inspect":
 			result = _execute_jolt_inspect()
-		"forecast_biome_discovery":
-			result = _execute_discovery_forecast()
 		_:
 			_verbose.warn("input", "?", "Unknown action: %s" % action_name)
 			return {"success": false, "error": "unknown_action", "message": "Unknown action: %s" % action_name}
@@ -3373,58 +3350,6 @@ static func _cost_words(cost) -> String:
 			if int(cost[k]) > 0:
 				parts.append("%d%s" % [int(cost[k]), str(k)])
 	return " + ".join(parts) if not parts.is_empty() else "nothing"
-
-
-func _execute_discovery_forecast() -> Dictionary:
-	# Show discovery compass — top unexplored biomes ranked by player affinity overlap.
-	var shell := _resolve_player_shell()
-	if not shell or not shell.has_method("show_hint"):
-		return {"success": false, "error": "no_player_shell", "message": "PlayerShell unavailable"}
-	if not farm or not farm.has_method("compute_discovery_forecast"):
-		return {"success": false, "error": "no_farm", "message": "Farm unavailable"}
-
-	var forecast: Dictionary = farm.compute_discovery_forecast()
-	if forecast.is_empty():
-		shell.show_hint("[color=#a8d5a2]🧭 Compass:[/color] All biomes already discovered.")
-		return {"success": true}
-
-	# Sort by probability descending, locked entries last.
-	var entries: Array = []
-	for biome_name in forecast.keys():
-		var entry = forecast[biome_name]
-		entries.append({
-			"name": biome_name,
-			"prob": float(entry.get("probability", 0.0)),
-			"locked": bool(entry.get("locked", false)),
-		})
-	entries.sort_custom(func(a, b): return float(a.prob) > float(b.prob))
-
-	# lantern_door: compass listed GildedRot first and never named the coast.
-	var coast := UIProgression._named_discover_target()
-	var heading := "[color=#a8d5a2]🧭 Compass:[/color]"
-	if coast != "":
-		heading = "[color=#a8d5a2]🧭 Compass:[/color] leans %s" % coast
-	# Captain Chart: while a door is open R is no draw — say so above the odds
-	# (they only describe the random Add Biome once the door is charted).
-	var chart := str(farm.chart_target_biome()) if farm.has_method("chart_target_biome") else ""
-	if chart != "":
-		heading = "[color=#a8d5a2]🧭 Compass:[/color] [R] charts %s (no draw) · Add Biome odds after:" % chart
-	var lines: PackedStringArray = [heading]
-	var shown := 0
-	for e in entries:
-		if shown >= 4:
-			break
-		var label: String
-		if e.locked:
-			label = "  %s · [color=#666666]locked[/color]" % e.name
-		else:
-			var pct: int = int(float(e.prob) * 100.0)
-			label = "  %s · [color=#ffe080]%d%%[/color]" % [e.name, pct]
-		lines.append(label)
-		shown += 1
-
-	shell.show_hint("\n".join(lines))
-	return {"success": true, "forecast": forecast}
 
 
 func _resolve_player_shell() -> Node:

@@ -125,7 +125,6 @@ def get_character(name_or_path: str) -> CharacterDict:
     data.setdefault("resources", {})
     data.setdefault("known_icons", [])
     data.setdefault("unlocked_biomes", ["StarterForest", "Village"])
-    data.setdefault("unexplored_biomes", [])
     if not data.get("active_biome"):
         biomes = data.get("unlocked_biomes", [])
         data["active_biome"] = str(biomes[-1]) if biomes else "Village"
@@ -144,7 +143,6 @@ def resolve_character_world_state(character: CharacterDict) -> Dict[str, Any]:
         "resources": dict(character.get("resources", {})),
         "known_icons": list(character.get("known_icons", [])),
         "unlocked_biomes": list(character.get("unlocked_biomes", [])),
-        "unexplored_biomes": list(character.get("unexplored_biomes", [])),
         "active_biome": str(character.get("active_biome", "")),
         "economy_overrides": dict(character.get("economy_overrides", {})),
     }

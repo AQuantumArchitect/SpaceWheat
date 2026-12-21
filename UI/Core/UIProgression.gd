@@ -817,9 +817,9 @@ static func objective_target() -> Dictionary:
 			coast = _named_discover_target()
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_CAPTAIN:
 			return {"key": cap, "hat": cap, "biome": coast}
-		if _mode_prompt("discover_biome") != "":
-			return {"key": _mode_key("discover_biome"), "hat": cap, "biome": coast}
-		return {"key": _verb_key_of("discover_biome"), "hat": cap, "biome": coast}
+		if _mode_prompt("chart") != "":
+			return {"key": _mode_key("chart"), "hat": cap, "biome": coast}
+		return {"key": _verb_key_of("chart"), "hat": cap, "biome": coast}
 	if _is_teaching_ask(best):
 		return _teaching_target()
 	if _is_braid_ask(best):
@@ -2650,8 +2650,8 @@ static func _berry_walk_line(q: Dictionary = {}) -> String:
 			var wearing_chart := str(ToolConfig.get_current_frame())
 			if wearing_chart != ToolConfig.FRAME_CAPTAIN:
 				return "▸ [7] Captain, then [R] Chart %s" % want
-			if _mode_prompt("discover_biome") != "":
-				return "▸ %s, then [R] Chart %s" % [_mode_prompt("discover_biome"), want]
+			if _mode_prompt("chart") != "":
+				return "▸ %s, then [R] Chart %s" % [_mode_prompt("chart"), want]
 			return "▸ [R] Chart %s" % want
 		var cross := _cross_to(want)
 		if cross != "":
@@ -2688,10 +2688,32 @@ static func _berry_walk_line(q: Dictionary = {}) -> String:
 	return "▸ [F] Fast-Fwd — loop ripens (~90s)"
 
 
-## The chart price in hand: CampaignRuntime.chart_resource() (📜, the
-## Carrion Throne's paperwork) — bought on the Village board, not gathered.
+## The price of the Chart the banner points at: the open door's price from the
+## world tree ({} when no door is open).
+static func _chart_cost() -> Dictionary:
+	var farm = _active_farm()
+	if farm == null or farm.get("world_tree") == null or not farm.has_method("open_doors"):
+		return {}
+	var doors: Array = farm.open_doors()
+	return farm.world_tree.price(str(doors[0])) if not doors.is_empty() else {}
+
+
+## The one resource a Chart is paid in: the open door's price resource, else
+## the resource the campaign table says a chart spends (📜, the Carrion
+## Throne's paperwork) — bought on the Village board, not gathered.
+static func _chart_resource() -> String:
+	for emoji in _chart_cost():
+		return str(emoji)
+	var table := CampaignRuntime.resources()
+	for emoji in table:
+		if table[emoji] is Dictionary and str(table[emoji].get("spent_by", "")) == "chart":
+			return str(emoji)
+	return ""
+
+
 static func _chart_have() -> float:
-	return _wallet(CampaignRuntime.chart_resource())
+	var res := _chart_resource()
+	return _wallet(res) if res != "" else 0.0
 
 
 static func _chart_short() -> bool:
@@ -2702,9 +2724,10 @@ static func _chart_short() -> bool:
 	return _chart_have() < float(_chart_price())
 
 
-## Chart / Add Biome price — the campaign spec's chart_cost.
+## What the open door costs in _chart_resource() (0 with no door open).
 static func _chart_price() -> int:
-	return CampaignRuntime.chart_price()
+	var res := _chart_resource()
+	return int(_chart_cost().get(res, 0)) if res != "" else 0
 
 
 # =============================================================================
@@ -2960,7 +2983,7 @@ static func _supply_need_now(q: Dictionary) -> String:
 			return _plant_south_current()
 		return ""
 	if _is_discover_ask(q) and _chart_short():
-		return _need_or_basket(CampaignRuntime.chart_resource())
+		return _need_or_basket(_chart_resource())
 	return ""
 
 
@@ -2999,7 +3022,7 @@ static func quest_requests_resource(emoji: String) -> bool:
 		return true
 	var north := CampaignRuntime.plant_north_for(emoji)
 	for q in _live_quests():
-		if emoji == CampaignRuntime.chart_resource() and _is_discover_ask(q):
+		if emoji == _chart_resource() and _is_discover_ask(q):
 			return true
 		if emoji == "🌱" and _is_plant_ask(q):
 			return true
@@ -3054,7 +3077,7 @@ static func _plant_south_short() -> bool:
 static func _supply_cost(emoji: String) -> int:
 	if emoji == "🧺":
 		return gather_price()
-	if emoji == CampaignRuntime.chart_resource():
+	if emoji == _chart_resource():
 		return _chart_price()
 	if emoji == "🌱":
 		return 5
@@ -3073,7 +3096,7 @@ static func _basket_short() -> bool:
 ## What the chart trade asks that the wallet lacks: {emoji, have, need, biome}
 ## (🍞 for the 📜 trade). {} when the walk's trade is payable or there is none.
 static func _chart_trade_short() -> Dictionary:
-	var t := _supply_step(CampaignRuntime.chart_resource())
+	var t := _supply_step(_chart_resource())
 	if t.is_empty() or _trade_affordable(t):
 		return {}
 	var give := CampaignRuntime.trade_give(t)
@@ -3091,7 +3114,7 @@ static func _chart_supply_target() -> Dictionary:
 	# board's trade is the route; when its ask is short, the ask's own land.
 	var short := _chart_trade_short()
 	if short.is_empty():
-		return _supply_target(CampaignRuntime.chart_resource())
+		return _supply_target(_chart_resource())
 	# lantern_door: 🧺 short — Q gather still named Strike. Strike does not pay.
 	if _basket_short():
 		return _basket_pay_target()
@@ -3109,7 +3132,7 @@ static func _chart_supply_line() -> String:
 	# key; never a trade made for them, never a discover.
 	if _in_icon_submenu() or _menu_open():
 		return "▸ ESC closes"
-	var res := CampaignRuntime.chart_resource()
+	var res := _chart_resource()
 	var short := _chart_trade_short()
 	if short.is_empty():
 		var walk := _supply_walk_line(res)
@@ -3153,17 +3176,17 @@ static func _named_discover_target() -> String:
 
 
 static func _chart_target_biome() -> String:
-	# The biome Captain R will CHART (open story door, not on the spindle).
-	# Farm.chart_target is the one authority — chip, refusal and banner agree.
+	# The place the open door leads to (open story door, not charted yet).
+	# Farm.open_doors is the one authority — chip, refusal and banner agree.
 	var farm = _active_farm()
-	if farm == null or not farm.has_method("chart_target_biome"):
+	if farm == null or not farm.has_method("open_door_name"):
 		return ""
-	return str(farm.chart_target_biome()).strip_edges()
+	return str(farm.open_door_name()).strip_edges()
 
 
 static func _discover_walk_line() -> String:
-	# Captain R charts the open door's biome (deterministic, 5📜); with no
-	# open door it is the random Add Biome. Buy the 📜 first. Do not chart for them.
+	# Captain R charts the icon under the cursor; an open door names the place.
+	# Buy the 📜 first. Do not chart for them.
 	# lantern_door: slots full made ▸ still [R] with no named cull.
 	# lantern_door: unreadable wallet is chart-short — fail toward the walk.
 	if _chart_short():
@@ -3183,15 +3206,15 @@ static func _discover_walk_line() -> String:
 	if chart != "":
 		if wearing != ToolConfig.FRAME_CAPTAIN:
 			return "▸ [7] Captain, then [R] Chart %s" % chart
-		if _mode_prompt("discover_biome") != "":
-			return "▸ %s, then [R] Chart %s" % [_mode_prompt("discover_biome"), chart]
+		if _mode_prompt("chart") != "":
+			return "▸ %s, then [R] Chart %s" % [_mode_prompt("chart"), chart]
 		return "▸ [R] Chart %s" % chart
 	if wearing != ToolConfig.FRAME_CAPTAIN:
 		if coast != "":
 			return "▸ [7] Captain, then [R] Chart for %s" % coast
 		return "▸ [7] Captain, then [R] Chart"
-	if _mode_prompt("discover_biome") != "":
-		return "▸ %s, then [R] Chart" % _mode_prompt("discover_biome")
+	if _mode_prompt("chart") != "":
+		return "▸ %s, then [R] Chart" % _mode_prompt("chart")
 	if coast != "":
 		return "▸ [R] Chart — %s" % coast
 	return "▸ [R] Chart"
@@ -3334,7 +3357,7 @@ static func chart_short_refusal() -> String:
 	# own (cull) reason. Baskets are named only when a gather is the walk.
 	if not _chart_short():
 		return ""
-	var res := CampaignRuntime.chart_resource()
+	var res := _chart_resource()
 	# A payable 📜 trade is the route.
 	if _chart_trade_short().is_empty():
 		var direct := supply_refusal(res, _chart_price())
@@ -3353,7 +3376,7 @@ static func chart_short_refusal() -> String:
 ## "needs 5📜" — the head of chart_short_refusal (callers that already named
 ## the shortfall strip it).
 static func chart_need_words() -> String:
-	return "needs %d%s" % [_chart_price(), CampaignRuntime.chart_resource()]
+	return "needs %d%s" % [_chart_price(), _chart_resource()]
 
 
 static func basket_short_refusal() -> String:

@@ -190,11 +190,19 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			var loaded := bool(qm.atom_count_in(evb) > 0) if (qm and qm.has_method("atom_count_in")) else true
 			if loaded:
 				return "%s evolving" % evb
-			# Story biomes (a door's chart) are charted, not drawn.
-			var price := "%s from the Village board" % GlyphLanguage.count(CampaignRuntime.chart_resource(), CampaignRuntime.chart_price())
-			if CampaignRuntime.charts().values().has(evb):
-				return "%s awake — %s, then Captain [7] [R] Chart %s" % [evb, price, evb]
-			return "%s awake — %s, then Captain [7] [R] Add Biome" % [evb, price]
+			# A place is charted from the graph that holds it: its price is the tree's row.
+			var price := ""
+			for row in CampaignRuntime.tree_rows():
+				if row is Dictionary and str(row.get("name", "")) == evb:
+					var row_price = row.get("price", {})
+					if row_price is Dictionary and not row_price.is_empty():
+						var parts: Array[String] = []
+						for emoji in row_price:
+							parts.append(GlyphLanguage.count(str(emoji), int(row_price[emoji])))
+						price = "%s from the Village board" % "".join(parts)
+			if price == "":
+				return "%s awake — Captain [7] [R] Chart it from the graph that holds it" % evb
+			return "%s awake — %s, then Captain [7] [R] Chart %s" % [evb, price, evb]
 		"biome_explored":
 			return "attend every plot in %s — %s: select a bubble, tap it again (or %s)" % [str(pred.get("biome", "?")), _home_of("attend"), _key_of("attend")]
 		"active_biome_is":

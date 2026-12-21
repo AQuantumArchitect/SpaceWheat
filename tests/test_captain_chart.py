@@ -1,15 +1,14 @@
-"""Captain [7] R = Chart — story biomes are reached deliberately, not by luck.
+"""Captain [7] R = Chart: the one way in (and Captain [7] E = Up the one way out).
 
-Owner decision: while a story door beat (a compiled flag with a "chart"
-field — woodlot_door → Woodlot, lantern_door → Lanternfall, ...) is open and
-its biome is not on the spindle, Captain R charts THAT biome at the chart
-price (CampaignRuntime.chart_cost(), 5📜 since #103). With no open door, R stays the
-random Add Biome for side biomes. Slots full still refuses toward the cull.
+Chart opens the icon under the cursor: a place the campaign wrote, or an inside the
+icon's own physics generates. An authored place is gated by its door beat (a fired
+beat whose arc quest is not resolved, live); the price is the tree row's (5📜 since
+#103). Slots full still refuses toward the cull while the slots hold authored places.
 
-The godot battery (tests/captain_chart_smoke.gd) drives the REAL
-Farm.discover_biome on a booted farm; the source pins keep the chip, the
-controls reference, the refusal toast and the banner on the one authority
-(Farm.chart_target).
+The godot battery (tests/captain_chart_smoke.gd) drives the REAL Farm.can_chart and
+Farm.chart on a booted farm; the source pins keep the chip, the controls reference,
+the refusal toast and the banner on the one authority (Farm.can_chart, Farm.door_is_open,
+Farm.open_doors).
 """
 import json
 import shutil
@@ -34,7 +33,7 @@ def src(p: Path) -> str:
     return p.read_text(encoding="utf-8")
 
 
-def test_chart_battery_drives_the_real_discover():
+def test_chart_battery_drives_the_real_chart():
     if shutil.which("godot") is None:
         pytest.skip("godot not available on PATH")
     result = subprocess.run(
@@ -49,46 +48,57 @@ def test_chart_battery_drives_the_real_discover():
 
 
 def test_every_door_beat_charts_a_biome_at_the_chart_price():
-    flags = json.loads(src(FLAGS))
-    doors = {f["id"]: f["chart"] for f in flags if f.get("chart")}
+    import sys
+    sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+    import spec as S
+    doors = S.door_charts(S.load())
     runtime = json.loads(src(RUNTIME))
-    assert runtime["charts"] == doors
+    flags = json.loads(src(FLAGS))
+    assert not [f for f in flags if "chart" in f], "flags no longer carry a door: the tree does"
+    assert "charts" not in runtime and "chart_cost" not in runtime
     assert doors["woodlot_door"] == "Woodlot"
     assert doors["lantern_door"] == "Lanternfall"
-    assert {k: v for k, v in runtime["chart_cost"].items() if not k.startswith("_")} == {"📜": 5}
+    rows = {n["name"]: n for n in runtime["world_tree"]["nodes"]}
+    for beat, name in doors.items():
+        assert {k: v for k, v in rows[name]["price"].items()} == {"📜": 5}, (beat, name)
 
 
-def test_discover_branches_on_the_chart_target_not_the_draw():
+def test_chart_gates_on_the_tree_not_on_a_draw():
     farm = src(FARM)
-    assert "func chart_target() -> Dictionary" in farm
-    target = farm.split("func chart_target() -> Dictionary")[1].split("\nfunc ")[0]
-    assert "CampaignRuntime.charts()" in target
-    assert "story_flags_fired" in target
-    assert "flag_door_is_resolved" in target
-    assert "get_all_story_flags" in target  # file order
-    can = farm.split("func can_discover_biome()")[1].split("\nfunc ")[0]
-    # Slots-full guidance wins over the chart (cull first).
-    assert can.index("Biome slots full") < can.index("chart_target()")
-    assert "CampaignRuntime.chart_cost()" in can
-    assert "ActionCostRuntime.preflight_cost(" in can
-    assert '"chart_short": true' in can
-    disc = farm.split("func discover_biome()")[1].split("\nfunc ")[0]
-    assert disc.index('gate.get("chart"') < disc.index("weighted_random_pick")
-    assert "ActionCostRuntime.commit_cost(" in disc
-    assert '"Charted %s!"' in disc
-    short = farm.split("func chart_shortfall_message(")[1].split("\nfunc ")[0]
-    assert "you hold" in short
+    for retired in ("func chart_target()", "func chart_target_biome()", "func can_discover_biome",
+                    "func discover_biome(", "func open_biome(", "func compute_discovery_forecast",
+                    "func chart_shortfall_message", "weighted_random_pick"):
+        assert retired not in farm, retired
+    can = farm.split("func can_chart(node_id: String) -> Dictionary:")[1].split("\nfunc ")[0]
+    assert "world_tree.can_chart(node_id, self)" in can
+    # Slots-full guidance wins over the price (cull first).
+    assert can.index("Biome slots full") < can.index("preflight_action")
+    assert 'ActionCostRuntime.preflight_action(self, "chart"' in can
+    assert '"short": true' in can
+    door = farm.split("func door_is_open(node_id: String) -> bool:")[1].split("\nfunc ")[0]
+    assert "story_flags_fired" in door
+    assert "flag_door_is_resolved" in door
+    assert "flag_is_live" in door
+    opens = farm.split("func open_doors()")[1].split("\nfunc ")[0]
+    assert "get_all_story_flags" in opens  # file order
+    chart = farm.split("func chart(node_id: String)")[1].split("\nfunc ")[0]
+    assert chart.index("can_chart(node_id)") < chart.index("commit_cost")
+    assert chart.index("commit_cost") < chart.index("restore_charted")
+    assert chart.index("restore_charted") < chart.rindex("stand_in")
+    assert '"Charted %s!"' in farm
 
 
 def test_chip_and_controls_say_chart_when_r_will_chart():
     tools = src(TOOLS)
-    captain_r = tools.split('"R": {"action": "discover_biome"')[1].split("}")[0]
+    captain_r = tools.split('"R": {"action": "chart"')[1].split("}")[0]
     assert '"chip_resolver": "captain.r_chart"' in captain_r
+    captain_e = tools.split('"E": {"action": "ascend"')[1].split("}")[0]
+    assert '"label": "Up"' in captain_e
     chips = src(CHIPS)
     assert '"captain.r_chart":' in chips
     assert "CaptainChipResolvers.resolve_r(ctx)" in chips
     cap = src(CAPTAIN)
-    assert "chart_target_biome" in cap
+    assert "node_at_cursor" in cap and "open_doors" in cap
     assert '"Chart %s"' in cap
     assert '"action"' not in cap.split("static func chart_patch")[1]  # same dispatch
     controls = src(CONTROLS)
@@ -98,11 +108,12 @@ def test_chip_and_controls_say_chart_when_r_will_chart():
 
 def test_chart_refusal_names_held_vs_needed_and_the_village_walk():
     qii = src(QII)
-    arm = qii.split('"discover_biome":')[1].split('"remove_biome":')[0]
+    arm = qii.split('"chart":')[1].split('"remove_biome":')[0]
     assert "chart_short" in arm
     assert arm.index("chart_short") < arm.index("slots_full_refusal")
     assert "chart_short_refusal" in arm
     assert "21🦅" not in arm
+    assert "nothing opens inside this icon" in arm
 
 
 def test_banner_points_at_captain_then_r_chart():

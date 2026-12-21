@@ -41,7 +41,7 @@ static func farm_keys() -> PackedStringArray:
 
 
 static func discover_keys() -> PackedStringArray:
-	return PackedStringArray([hat_of("discover_biome"), key_of("discover_biome")])
+	return PackedStringArray([hat_of("chart"), key_of("chart")])
 
 
 static func taught_pair(quest: Dictionary) -> PackedStringArray:

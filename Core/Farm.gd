@@ -204,6 +204,7 @@ signal biome_loaded(biome_name: String, biome_ref)
 
 ## Emitted BEFORE a biome is removed (for cascading cleanup)
 signal biome_removed(biome_name: String)
+signal world_tree_changed()  # a place was charted, or you stood somewhere else
 ## A biome's icon set changed (incorporated, planted, trimmed, loaded). The one
 ## signal every view of a biome's icons redraws on.
 signal biome_icons_changed(biome_name: String)
@@ -882,7 +883,7 @@ func identity_slot_count() -> int:
 func _identity_biome_qubit_count() -> int:
 	var biome_name := identity_biome_name()
 	if biome_name == "":
-		biome_name = "TheDemos"
+		biome_name = world_tree.root_name() if world_tree != null else ""
 	if grid == null or not grid.has_method("get_biome"):
 		return 0
 	var biome = grid.get_biome(biome_name)
@@ -1631,7 +1632,7 @@ func _get_loaded_biome_ref(biome_name: String):
 
 
 func _clear_loaded_biome_ref(biome_name: String) -> void:
-	var meta_name = biome_name.to_lower() + "_biome"
+	var meta_name = WorldBuilder.biome_meta_key(biome_name)
 	if has_meta(meta_name):
 		remove_meta(meta_name)
 
@@ -1771,91 +1772,62 @@ func get_biome_for_row(row: int) -> String:
 
 ## Public API - Game Operations
 
-func can_discover_biome() -> Dictionary:
-	# Check if a new biome can be explored (slots + availability).
-	var observation_frame = get_node_or_null("/root/ObservationFrame")
-	if not observation_frame:
-		return {"ok": false, "message": "ObservationFrame not available"}
-
-	var biome_router = _get_active_biome_router()
-	if not biome_router:
-		return {"ok": false, "message": "ActiveBiomeManager not available"}
-	if biome_router.has_method("has_open_biome_slot") and not biome_router.has_open_biome_slot():
-		return {"ok": false, "message": "Biome slots full"}
-
-	var unexplored = observation_frame.get_unexplored_biomes()
-
-	# Captain Chart (owner decision): while a story door is open and its biome
-	# is not on the spindle, R charts THAT biome — deterministic, not a draw —
-	# at the chart price. Checked before the empty-pool refusal: the story
-	# biome need not sit in the curated random pool to be charted.
-	var chart := chart_target()
-	if not chart.is_empty():
-		var chart_biome := str(chart.get("biome", ""))
-		var chart_cost: Dictionary = CampaignRuntime.chart_cost()
-		var chart_gate = ActionCostRuntime.preflight_cost(economy, chart_cost)
-		if not chart_gate.get("ok", true):
-			return {"ok": false, "chart": chart_biome, "chart_short": true,
-				"cost": chart_cost, "message": chart_shortfall_message(chart_biome, chart_cost)}
-		return {"ok": true, "chart": chart_biome, "chart_beat": str(chart.get("beat", "")),
-			"cost": chart_cost, "unexplored": unexplored}
-
-	if unexplored.is_empty():
-		return {"ok": false, "message": "All biomes already explored!"}
-
-	var cost_gate = ActionCostRuntime.preflight_action(economy, "discover_biome")
-	if not cost_gate.get("ok", true):
-		# d1-03: the preflight already carries a shortfall message ("needs 3🌾 (have 1)")
-		# from EconomyConstants — quote the rule instead of a bare "Insufficient resources".
-		return {"ok": false, "message": str(cost_gate.get("message", "Insufficient resources"))}
-
-	return {"ok": true, "unexplored": unexplored}
+## The whole gate of a Chart on this node, as data: the tree's own refusals
+## (unknown node, parent not charted, door closed, depth cap, incorporation),
+## the slots, and the price. The one reader of the chip, the validator and
+## Farm.chart. {ok, node_id, name, price, entered?} or {ok: false, error,
+## message, node_id, name, price, short?}.
+func can_chart(node_id: String) -> Dictionary:
+	if world_tree == null:
+		return {"ok": false, "error": "no_tree", "message": "The world tree is not built", "node_id": node_id}
+	var gate: Dictionary = world_tree.can_chart(node_id, self)
+	var biome_name := str(world_tree.nodes.get(node_id, {}).get("name", ""))
+	if not bool(gate.get("ok", false)):
+		return {"ok": false, "error": gate.get("error", "blocked"), "message": gate.get("message", "Chart blocked"),
+			"node_id": node_id, "name": biome_name, "price": {}}
+	if world_tree.is_charted(node_id):
+		return {"ok": true, "node_id": node_id, "name": biome_name, "price": {}, "entered": true}
+	var price: Dictionary = world_tree.price(node_id)
+	# The slots still hold the authored places until the tree is the one store.
+	var router = _get_active_biome_router()
+	if world_tree.is_authored(node_id) and router != null and router.has_method("has_open_biome_slot") \
+			and not router.has_open_biome_slot():
+		return {"ok": false, "error": "slots_full", "message": "Biome slots full",
+			"node_id": node_id, "name": biome_name, "price": price}
+	var cost_gate: Dictionary = ActionCostRuntime.preflight_action(self, "chart", {"price": price})
+	if not bool(cost_gate.get("ok", false)):
+		return {"ok": false, "error": "insufficient_funds", "short": true,
+			"message": "Chart %s %s" % [biome_name, str(cost_gate.get("message", "needs more than you hold"))],
+			"node_id": node_id, "name": biome_name, "price": price}
+	return {"ok": true, "node_id": node_id, "name": biome_name, "price": price}
 
 
-## The story biome Captain R will CHART right now: {beat, biome}, or {} when R
-## stays the random Add Biome. A door beat (CampaignRuntime.charts(): beat ->
-## biome) is OPEN while its flag has fired and its arc quest is not yet
-## claimed/dismissed (QuestManager.flag_door_is_resolved). The first open door
-## in story-flag file order whose biome is not on the spindle wins.
-func chart_target() -> Dictionary:
-	var charts: Dictionary = CampaignRuntime.charts()
-	if charts.is_empty() or story_flags_fired.is_empty():
-		return {}
-	var observation_frame = get_node_or_null("/root/ObservationFrame")
-	if not observation_frame:
-		return {}
-	var unlocked: Array = observation_frame.get_unlocked_biomes()
-	var loadable: Array = observation_frame.ALL_BIOMES if "ALL_BIOMES" in observation_frame else []
+## Whether a place's door is open: generated insides and boot rows always are;
+## an authored place opens when one of its door beats has fired, its arc quest
+## is not yet claimed or dismissed, and the beat is live (QuestManager); or
+## while a live quest or offer asks for berries in its country.
+func door_is_open(node_id: String) -> bool:
+	if world_tree == null or not world_tree.nodes.has(node_id):
+		return false
+	if not world_tree.is_authored(node_id):
+		return true
+	var beats: Array = world_tree.door_beats(node_id)
+	if "boot" in beats:
+		return true
 	var qm = InstrumentLocator.resolve_quest_manager(self, self)
-	var order: Array[String] = []
-	if qm != null and qm.has_method("get_all_story_flags"):
-		for flag in qm.get_all_story_flags():
-			if flag is Dictionary:
-				var fid := str(flag.get("id", ""))
-				if charts.has(fid) and not order.has(fid):
-					order.append(fid)
-	for k in charts:
-		if not order.has(str(k)):
-			order.append(str(k))
-	for beat_id in order:
-		if not story_flags_fired.has(beat_id):
+	for beat_id in beats:
+		if not story_flags_fired.has(str(beat_id)):
 			continue
 		if qm != null and qm.has_method("flag_door_is_resolved") \
-				and bool(qm.flag_door_is_resolved(beat_id)):
+				and bool(qm.flag_door_is_resolved(str(beat_id))):
 			continue
-		if qm != null and qm.has_method("flag_is_live") and not bool(qm.flag_is_live(beat_id)):
+		if qm != null and qm.has_method("flag_is_live") and not bool(qm.flag_is_live(str(beat_id))):
 			continue
-		var biome := str(charts.get(beat_id, "")).strip_edges()
-		if biome == "" or unlocked.has(biome):
-			continue
-		if not loadable.is_empty() and not loadable.has(biome):
-			continue
-		return {"beat": beat_id, "biome": biome}
-	# Live berry country off the spindle (the_rite after GildedRot was
-	# culled to Chart later coasts). Chart is the path; Superpose mash
-	# on leftover 🔭 is the wrong country.
-	var berry_q: Array = []
+		return true
+	# Live berry country: a quest asking for berries there opens its door.
+	var want := str(world_tree.nodes[node_id].get("name", ""))
 	if qm != null:
+		var berry_q: Array = []
 		if "active_quests" in qm:
 			for q in qm.active_quests.values():
 				if q is Dictionary:
@@ -1864,42 +1836,69 @@ func chart_target() -> Dictionary:
 			for q in qm.get_story_offers():
 				if q is Dictionary:
 					berry_q.append(q)
-	for q in berry_q:
-		for pred in q.get("state_predicates", []):
-			if not (pred is Dictionary):
-				continue
-			if str(pred.get("type", "")) != "berry_consumed_count_gte":
-				continue
-			var berry_biome := str(pred.get("biome", "")).strip_edges()
-			if berry_biome == "" or unlocked.has(berry_biome):
-				continue
-			if not loadable.is_empty() and not loadable.has(berry_biome):
-				continue
-			return {"beat": str(q.get("source_flag", "")), "biome": berry_biome}
-	return {}
+		for q in berry_q:
+			for pred in q.get("state_predicates", []):
+				if pred is Dictionary and str(pred.get("type", "")) == "berry_consumed_count_gte" \
+						and str(pred.get("biome", "")).strip_edges() == want:
+					return true
+	return false
 
 
-func chart_target_biome() -> String:
-	return str(chart_target().get("biome", ""))
+## The node behind a register of a graph: what Chart opens when the cursor
+## is on that plot ("" when the graph has no such register).
+func node_at_cursor(biome_name: String, register_id: int) -> String:
+	if world_tree == null or register_id < 0:
+		return ""
+	var graph_id: String = world_tree.node_for_biome(biome_name)
+	return world_tree.node_at(graph_id, register_id) if graph_id != "" else ""
 
 
-## "Chart Lanternfall needs 5📜 — you hold 2📜" (every short resource).
-func chart_shortfall_message(biome_name: String, cost: Dictionary) -> String:
-	var need_parts: Array[String] = []
-	var have_parts: Array[String] = []
-	for emoji in cost:
-		var need := int(round(float(cost[emoji])))
-		var have := 0
-		# Costs are emoji-credits (what spend_cost debits) — read the same.
-		if economy != null and economy.has_method("get_resource"):
-			have = int(floor(float(economy.get_resource(str(emoji)))))
-		if have < need:
-			need_parts.append(GlyphLanguage.count(str(emoji), need))
-			have_parts.append(GlyphLanguage.count(str(emoji), have))
-	if need_parts.is_empty():
-		return "Chart %s: cannot pay the chart price" % biome_name
-	return "Chart %s needs %s — you hold %s" % [
-		biome_name, ", ".join(need_parts), ", ".join(have_parts)]
+## The places whose door is open and that are not charted yet, in story-flag
+## file order, then the berry doors. What the banner and the guide point at;
+## Chart itself always acts on the node under the cursor.
+func open_doors() -> Array[String]:
+	var out: Array[String] = []
+	if world_tree == null:
+		return out
+	var qm = InstrumentLocator.resolve_quest_manager(self, self)
+	var beats: Array[String] = []
+	if qm != null and qm.has_method("get_all_story_flags"):
+		for flag in qm.get_all_story_flags():
+			if flag is Dictionary:
+				beats.append(str(flag.get("id", "")))
+	for row in CampaignRuntime.tree_rows():
+		if not (row is Dictionary):
+			continue
+		for beat in row.get("door", []):
+			if not beats.has(str(beat)):
+				beats.append(str(beat))
+	var seen: Dictionary = {}
+	for beat_id in beats:
+		var name := CampaignRuntime.door_for(beat_id)
+		var id := world_tree.node_for_biome(name) if name != "" else ""
+		if id == "" or seen.has(id) or world_tree.is_charted(id):
+			continue
+		if world_tree.door_beats(id).has("boot") or not story_flags_fired.has(beat_id):
+			continue
+		if door_is_open(id):
+			seen[id] = true
+			out.append(id)
+	for row in CampaignRuntime.tree_rows():
+		if not (row is Dictionary):
+			continue
+		var id2 := world_tree.node_for_biome(str(row.get("name", "")))
+		if id2 == "" or seen.has(id2) or world_tree.is_charted(id2) or world_tree.door_beats(id2).has("boot"):
+			continue
+		if door_is_open(id2):
+			seen[id2] = true
+			out.append(id2)
+	return out
+
+
+## The name of the first open, uncharted door (or "").
+func open_door_name() -> String:
+	var doors := open_doors()
+	return str(world_tree.nodes[doors[0]].get("name", "")) if not doors.is_empty() else ""
 
 
 func can_remove_biome() -> Dictionary:
@@ -2074,113 +2073,6 @@ func identity_biome_name() -> String:
 	_identity_biome_cache = home
 	return home
 
-func discover_biome() -> Dictionary:
-	# Captain R. While a story door is open (chart_target), CHART its biome —
-	# deterministic, charged CampaignRuntime.chart_cost(). Otherwise explore
-	# and unlock a random (affinity-weighted) new biome.
-
-	# Returns:
-	# Dictionary with:
-	# - success: bool
-	# - biome_name: String (if successful)
-	# - message: String (error or success message)
-	_log_debug("🗺️ discover_biome() called!")
-
-	var gate = can_discover_biome()
-	if not gate.get("ok", false):
-		var msg = gate.get("message", "Biome exploration blocked")
-		_log_debug("❌ %s" % msg)
-		return {"success": false, "blocked": true, "message": msg}
-
-	var observation_frame = get_node_or_null("/root/ObservationFrame")
-	if not observation_frame:
-		_log_debug("❌ ObservationFrame not found")
-		return {"success": false, "message": "ObservationFrame not available"}
-
-	# Get unexplored biomes
-	var unexplored = gate.get("unexplored", observation_frame.get_unexplored_biomes())
-	_log_debug("🗺️ Unexplored biomes: %s" % str(unexplored))
-
-	var charted := str(gate.get("chart", ""))
-	if unexplored.is_empty() and charted == "":
-		_log_debug("❌ All biomes already explored")
-		return {"success": false, "message": "All biomes already explored!"}
-
-	var new_biome
-	if charted != "":
-		# Captain Chart: the open door's biome, not a draw.
-		new_biome = charted
-		_log_debug("🗺️ Charting biome: %s (door %s)" % [new_biome, str(gate.get("chart_beat", ""))])
-	else:
-		var weights = BiomeDiscoveryForecastService.compute_weights(self, unexplored)
-		new_biome = BiomeDiscoveryForecastService.weighted_random_pick(unexplored, weights)
-		_log_debug("🗺️ Selected biome: %s (weighted discovery)" % new_biome)
-
-	var opened := open_biome(str(new_biome), true)
-	if not opened.get("success", false):
-		return opened
-
-	if charted != "":
-		# Same preflight→commit economy path as discovery, at the chart price.
-		var chart_cost: Dictionary = gate.get("cost", CampaignRuntime.chart_cost())
-		if economy and not ActionCostRuntime.commit_cost(economy, chart_cost, "chart_biome"):
-			return {"success": false, "biome_name": new_biome, "message": "Chart %s failed: unable to spend cost." % new_biome}
-		_log_debug("🗺️ Chart complete: %s" % new_biome)
-		return {"success": true, "biome_name": new_biome, "charted": true,
-			"chart_beat": str(gate.get("chart_beat", "")), "cost": chart_cost,
-			"message": "Charted %s!" % new_biome}
-
-	if economy and not ActionCostRuntime.commit_action(economy, "discover_biome"):
-		return {"success": false, "biome_name": new_biome, "message": "Explore biome failed: unable to spend cost."}
-
-	_log_debug("🗺️ Exploration complete: %s" % new_biome)
-	return {"success": true, "biome_name": new_biome, "message": "Discovered %s!" % new_biome}
-
-
-## Unlock + load one named biome — the deterministic tail of discover_biome()
-## (which picks the name by weighted draw, then calls this). No cost, no slot
-## check: callers that need either (discover_biome, CampaignFixture) gate first.
-## switch_to slides the view onto the new biome, as a discovery does.
-func open_biome(biome_name: String, switch_to: bool = false) -> Dictionary:
-	var observation_frame = get_node_or_null("/root/ObservationFrame")
-	if not observation_frame:
-		return {"success": false, "message": "ObservationFrame not available"}
-	if biome_name in observation_frame.get_unlocked_biomes() \
-			and grid != null and grid.get_biome(biome_name) != null:
-		return {"success": true, "biome_name": biome_name, "already_loaded": true}
-
-	# Unlock it (false when already unlocked — still load below).
-	observation_frame.unlock_biome(biome_name)
-	if not (biome_name in observation_frame.get_unlocked_biomes()):
-		_log_debug("❌ Failed to unlock biome")
-		return {"success": false, "message": "Failed to unlock biome"}
-	_log_debug("✅ Biome unlocked successfully")
-
-	# Expand grid to accommodate newly explored biome
-	refresh_grid_for_biomes()
-
-	# Load the new biome
-	_log_debug("🗺️ Loading biome dynamically...")
-	var biome_load_ok = _load_biome_dynamically(biome_name)
-	if not biome_load_ok:
-		_log_debug("❌ Biome failed to load")
-		return {"success": false, "biome_name": biome_name, "message": "Biome unlocked but failed to load"}
-	_log_debug("✅ Biome loaded successfully")
-
-	# Sync with ActiveBiomeManager
-	var biome_router = _get_active_biome_router()
-	if biome_router:
-		biome_router.set_biome_order(observation_frame.get_unlocked_biomes())
-		_log_debug("✅ Synced with ActiveBiomeManager")
-
-	# Switch to the new biome
-	if biome_router and switch_to:
-		var direction = 1  # Slide right (new biome appears)
-		biome_router.set_active_biome(biome_name, direction)
-		_log_debug("✅ Switched to new biome: %s" % biome_name)
-	return {"success": true, "biome_name": biome_name}
-
-
 func remove_biome() -> Dictionary:
 	# Liquidate the active biome from its live quantum state, then unregister it.
 	var gate = can_remove_biome()
@@ -2252,9 +2144,76 @@ func remove_biome() -> Dictionary:
 	}
 
 
-func compute_discovery_forecast() -> Dictionary:
-	# Compatibility bridge to the discovery forecast layer.
-	return BiomeDiscoveryForecastService.compute_forecast(self)
+## Chart: the one way into a graph. Gate, price, pay, build the inside, stand
+## in it. A node that is already charted is a free step inside.
+func chart(node_id: String) -> Dictionary:
+	var gate: Dictionary = can_chart(node_id)
+	if not bool(gate.get("ok", false)):
+		return {"success": false, "blocked": true, "error": gate.get("error", "blocked"),
+			"message": gate.get("message", "Chart blocked"), "short": bool(gate.get("short", false)),
+			"node_id": node_id, "biome_name": gate.get("name", "")}
+	var biome_name := str(gate.get("name", ""))
+	if bool(gate.get("entered", false)):
+		var stepped := stand_in(node_id)
+		if not bool(stepped.get("success", false)):
+			return stepped
+		return {"success": true, "entered": true, "paid": {}, "node_id": node_id, "biome_name": biome_name,
+			"depth": world_tree.depth(node_id), "active_path": world_tree.path.duplicate(), "cost": {}}
+	var price: Dictionary = gate.get("price", {})
+	# Pay before anything is built or entered: a Chart that cannot pay changes nothing.
+	if not ActionCostRuntime.commit_cost(self, price, "chart"):
+		return {"success": false, "error": "cost_commit_failed", "node_id": node_id, "biome_name": biome_name,
+			"message": "Chart %s failed: unable to spend cost." % biome_name}
+	var restored := restore_charted(node_id)
+	if not bool(restored.get("success", false)):
+		return restored
+	var stood := stand_in(node_id)
+	if not bool(stood.get("success", false)):
+		return stood
+	world_tree_changed.emit()
+	return {"success": true, "entered": false, "paid": price, "cost": price, "node_id": node_id,
+		"biome_name": biome_name, "depth": world_tree.depth(node_id), "active_path": world_tree.path.duplicate(),
+		"message": "Charted %s!" % biome_name}
+
+
+## Up: a free step out to the graph that holds this one.
+func go_up() -> Dictionary:
+	if world_tree == null:
+		return {"success": false, "error": "no_tree", "message": "The world tree is not built"}
+	var here := world_tree.current()
+	var up := world_tree.parent(here)
+	if up == "":
+		return {"success": false, "error": "at_root", "message": "The root has no parent."}
+	var result := stand_in(up)
+	if bool(result.get("success", false)):
+		result["left_world_id"] = here
+		result["parent_world_id"] = up
+		world_tree_changed.emit()
+	return result
+
+
+## The one mover: the only thing that changes where you stand. Refuses a node
+## that is not charted. Direction is +1 down, -1 up, 0 sideways.
+func stand_in(node_id: String) -> Dictionary:
+	if world_tree == null or not world_tree.nodes.has(node_id):
+		return {"success": false, "error": "unknown_world", "message": WorldTree.REFUSALS["unknown_world"] % node_id}
+	if not world_tree.is_charted(node_id):
+		return {"success": false, "error": "uncharted", "message": WorldTree.REFUSALS["uncharted"]}
+	var biome_name := str(world_tree.nodes[node_id].get("name", ""))
+	var abm = _get_active_biome_router()
+	if abm == null:
+		return {"success": false, "error": "no_router", "message": "ActiveBiomeManager not available"}
+	var from_depth := world_tree.path.size()
+	var to_path: Array = world_tree.path_to(node_id)
+	var direction := signi(to_path.size() - from_depth)
+	var was_path: Array = world_tree.path.duplicate()
+	world_tree.path = to_path
+	abm._apply_active(biome_name, direction)
+	if str(abm.get_active_biome()) != biome_name:
+		world_tree.path = was_path
+		return {"success": false, "error": "busy", "message": "Let the current crossing finish."}
+	return {"success": true, "node_id": node_id, "biome_name": biome_name, "depth": world_tree.depth(node_id),
+		"active_path": world_tree.path.duplicate()}
 
 
 ## Build the world a tree node stands for and register it with the grid and
@@ -2268,54 +2227,75 @@ func build_inside(node_id: String) -> Node:
 	var biome_name := str(node.get("name", ""))
 	if grid != null and grid.has_biome(biome_name):
 		return grid.get_biome(biome_name)
+	var boot_runtime = get_node_or_null("/root/BootManager")
+	if boot_runtime == null:
+		push_error("BootManager not found")
+		return null
+	# The grid is sized for the new inside before it is installed.
+	refresh_grid_for_biomes()
 	if bool(node.get("authored", false)):
-		return grid.get_biome(biome_name) if _load_biome_dynamically(biome_name) else null
+		var result: Dictionary = boot_runtime.load_biome(biome_name, self)
+		if not bool(result.get("success", false)):
+			push_error("Failed to load biome '%s': %s" % [biome_name, str(result.get("message", "Unknown error"))])
+			return null
+		return grid.get_biome(biome_name)
 	var mat: Dictionary = ProceduralIconBiome.materialize(node.get("seed", {}), biome_name, self)
 	if not bool(mat.get("success", false)):
 		push_warning("Inner world %s did not build: %s" % [biome_name, str(mat.get("error", ""))])
 		return null
-	var biome = mat.get("biome")
-	grid.register_biome(biome_name, biome)
-	biome.grid = grid
-	if biome_evolution_batcher != null and biome_evolution_batcher.has_method("register_biome"):
-		biome_evolution_batcher.register_biome(biome)
-	refresh_grid_for_biomes()
-	return biome
+	var installed: Dictionary = boot_runtime.install_biome(biome_name, mat.get("biome"), self)
+	if not bool(installed.get("success", false)):
+		push_warning("Inner world %s did not install: %s" % [biome_name, str(installed.get("message", ""))])
+		return null
+	return grid.get_biome(biome_name)
 
 
-func _load_biome_dynamically(biome_name: String) -> bool:
-	# Load a biome at runtime via unified BootManager.load_biome().
-
-	# This delegates to BootManager to ensure consistent loading sequence:
-	# 1. Load & instantiate
-	# 2. Register with grid
-	# 3. Assign plots
-	# 4. Rebuild operators (CRITICAL: before batcher registration)
-	# 5. Register with batcher
-	# 6. Emit signals
-
-	# Idempotent: if already loaded, returns true without re-initializing.
-	var boot_runtime = get_node_or_null("/root/BootManager")
-	if not boot_runtime:
-		push_error("BootManager not found")
-		return false
-
-	# Ensure grid is sized for the newly explored biome
-	refresh_grid_for_biomes()
-
-	var result = boot_runtime.load_biome(biome_name, self)
-	if not result.get("success", false):
-		var error = result.get("message", "Unknown error")
-		push_error("Failed to load biome '%s': %s" % [biome_name, error])
-		return false
-
-	# Print success message
-	var already = result.get("already_loaded", false)
-	if not already:
-		_log_debug("🗺️ Dynamically loaded and registered biome: %s" % biome_name)
+## The one path that makes a node charted: build it, mark it. Chart calls it
+## after paying; save load, the campaign fixture and the rig's seed verb call it
+## with no gate and no price (they restore a state, they do not play).
+func restore_charted(node_id: String) -> Dictionary:
+	if world_tree == null or not world_tree.nodes.has(node_id):
+		return {"success": false, "error": "unknown_world", "message": WorldTree.REFUSALS["unknown_world"] % node_id}
+	var biome = build_inside(node_id)
+	var biome_name := str(world_tree.nodes[node_id].get("name", ""))
+	if biome == null:
+		return {"success": false, "error": "build_failed", "biome_name": biome_name,
+			"message": "The world inside %s did not build." % biome_name}
+	world_tree.mark_charted(node_id)
+	if world_tree.is_authored(node_id):
+		# Authored places are still kept in the observation frame (one store at
+		# every commit); the slots follow its order until the tree replaces it.
+		var frame = get_node_or_null("/root/ObservationFrame")
+		if frame != null and biome_name not in frame.get_unlocked_biomes():
+			frame.unlock_biome(biome_name)
+		var router = _get_active_biome_router()
+		if router != null and frame != null and router.has_method("set_biome_order"):
+			router.set_biome_order(frame.get_unlocked_biomes())
+	return {"success": true, "node_id": node_id, "biome_name": biome_name}
 
 
-	return true
+## Seat every word the tree's rows promise into the graph that holds it: a row
+## whose seat is boot, or a beat that has fired, and whose parent graph is
+## built. Idempotent (a pair already seated is found, not seated twice).
+func seat_due_doors() -> void:
+	if world_tree == null or instrument == null:
+		return
+	for row in CampaignRuntime.tree_rows():
+		if not (row is Dictionary):
+			continue
+		var parent_name := str(row.get("parent", ""))
+		var seat := str(row.get("seat", ""))
+		if parent_name == "" or seat == "" or (seat != "boot" and not story_flags_fired.has(seat)):
+			continue
+		if grid == null or not grid.has_biome(parent_name):
+			continue
+		var poles := str(row.get("path", [""]).back()).split("/")
+		if poles.size() != 2:
+			continue
+		var seated: Dictionary = instrument.seat_icon(parent_name, str(poles[0]), str(poles[1]))
+		if bool(seated.get("success", false)) and not bool(seated.get("already_seated", false)):
+			world_tree_changed.emit()
+
 
 func entangle_plots(pos1: Vector2i, pos2: Vector2i, bell_state: String = "phi_plus") -> bool:
 	# Create entanglement between two plots with specified Bell state

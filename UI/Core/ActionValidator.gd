@@ -69,8 +69,10 @@ static func can_execute_action_name(
 			return _can_execute_inject_icon(farm, current_selection)
 		"remove_icon":
 			return _can_execute_remove_icon(farm, current_selection)
-		"discover_biome":
-			return _can_execute_discover_biome(farm)
+		"chart":
+			return _can_execute_chart(farm, current_selection)
+		"ascend":
+			return _can_execute_ascend(farm)
 		"remove_biome":
 			return _can_execute_remove_biome(farm)
 		"hadamard", "rotate_up", "rotate_down":
@@ -210,8 +212,10 @@ static func _can_execute_tool_action(
 			return _can_execute_inject_icon(farm, current_selection)
 		"remove_icon":
 			return _can_execute_remove_icon(farm, current_selection)
-		"discover_biome":
-			return _can_execute_discover_biome(farm)
+		"chart":
+			return _can_execute_chart(farm, current_selection)
+		"ascend":
+			return _can_execute_ascend(farm)
 		"remove_biome":
 			return _can_execute_remove_biome(farm)
 		"cycle_mode":
@@ -454,20 +458,31 @@ static func _can_execute_remove_icon(farm, current_selection: Vector2i) -> bool:
 	return bool(gate.get("ok", false))
 
 
-static func _can_execute_discover_biome(farm) -> bool:
-	# Check if player can afford to explore a new biome.
-	if not farm:
+static func _can_execute_chart(farm, current_selection: Vector2i) -> bool:
+	# Chart opens the graph inside the icon under the cursor: the tree's gate
+	# (door, depth, incorporation), the slots and the price, as one answer.
+	if not farm or farm.get("world_tree") == null:
 		return false
-	var economy = farm.get("economy")
-	if not economy:
+	var binding := PlotRegisterResolver.resolve(farm, current_selection)
+	if binding.register_id < 0:
 		return false
+	var node_id: String = farm.node_at_cursor(binding.biome_name, binding.register_id)
+	if node_id == "":
+		return false
+	return bool(farm.can_chart(node_id).get("ok", false))
 
-	if farm.has_method("can_discover_biome"):
-		var gate = farm.can_discover_biome()
-		return gate.get("ok", false)
 
-	var gate = ActionCostRuntime.preflight_action(farm, "discover_biome")
-	return bool(gate.get("ok", false))
+static func _can_execute_ascend(farm) -> bool:
+	# Up is free; it only needs a graph above the one you stand in.
+	if not farm or farm.get("world_tree") == null:
+		return false
+	return farm.world_tree.parent(farm.world_tree.node_for_biome(_active_biome_name())) != ""
+
+
+static func _active_biome_name() -> String:
+	var loop = Engine.get_main_loop()
+	var abm = loop.root.get_node_or_null("/root/ActiveBiomeManager") if loop and loop.root else null
+	return str(abm.get_active_biome()) if abm != null else ""
 
 
 static func _can_execute_remove_biome(farm) -> bool:

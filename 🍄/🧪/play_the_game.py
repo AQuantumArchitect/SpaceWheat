@@ -103,11 +103,9 @@ def main():
         print("  claim_quest:", clm.get("claimed"))
         totals("after quest")
 
-        print("\n================ 7. DISCOVER a biome ================")
-        fc = cmd("discovery_forecast")
-        print("  forecast:", j(fc.get("discovery_forecast", fc.get("forecast", {})), 400))
-        disc = cmd("discover_biome")
-        print("  discover_biome:", j({k: v for k, v in disc.items() if k not in ('turn', 'request_id', 'action')}, 400))
+        print("\n================ 7. THE WORLD TREE ================")
+        wt = cmd("world_tree")
+        print("  world_tree:", j(wt.get("world_tree", wt), 400))
 
         print("\n================ 8. STORY BEATS ================")
         sf = cmd("story_flags")

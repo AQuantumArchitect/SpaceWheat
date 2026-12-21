@@ -82,36 +82,6 @@ static func door_for(beat_id: String) -> String:
 	return ""
 
 
-## beat id -> biome the Captain may chart while that beat is open.
-static func charts() -> Dictionary:
-	var c = data().get("charts", {})
-	return c if c is Dictionary else {}
-
-
-## Chart price, e.g. {"📜": 5} (keys starting with "_" are notes).
-static func chart_cost() -> Dictionary:
-	var out := {}
-	var c = data().get("chart_cost", {})
-	if c is Dictionary:
-		for k in c:
-			if not str(k).begins_with("_"):
-				out[str(k)] = int(c[k])
-	return out
-
-
-## The one resource a Chart is paid in: 📜, the Carrion Throne's paperwork
-## that commissions the Captain (🦅 stays the Throne's emblem, not its price).
-static func chart_resource() -> String:
-	for k in chart_cost():
-		return str(k)
-	return "📜"
-
-
-## How many chart_resource() one Chart / Add Biome costs.
-static func chart_price() -> int:
-	return int(chart_cost().get(chart_resource(), 0))
-
-
 ## emoji -> {low_water, spent_by, plots: [biome], trades: [{biome, faction, give, get}]}
 static func resources() -> Dictionary:
 	var r = data().get("resources", {})

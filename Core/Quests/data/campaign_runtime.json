@@ -297,18 +297,6 @@
     "reap": {
       "step": 5
     },
-    "discover_biome": {
-      "flags": [
-        "woodlot_door",
-        "spring_door"
-      ]
-    },
-    "forecast_biome_discovery": {
-      "flags": [
-        "woodlot_door",
-        "spring_door"
-      ]
-    },
     "remove_biome": {
       "flags": [
         "woodlot_door",
@@ -360,21 +348,6 @@
     "mirror_noop": {
       "step": 6
     }
-  },
-  "charts": {
-    "woodlot_door": "Woodlot",
-    "spring_door": "FreshwaterSpring",
-    "ledger_opens": "BloodLedger",
-    "lantern_door": "Lanternfall",
-    "the_crossing": "GildedRot",
-    "watching_keeps": "ZenoLatch",
-    "the_basin": "ShrineOfAshes",
-    "the_chain_tested": "Lanternfall",
-    "hiding_in_the_light": "NullingChamber"
-  },
-  "chart_cost": {
-    "📜": 5,
-    "_doc": "Captain [7] Chart: the deliberate, non-random way to reach a story biome while its door beat is open. Same price as a random Add Biome pull (action_costs.discover_biome). Paid in 📜: the Carrion Throne's paperwork commissions the Captain; 🦅 stays the Throne's emblem. One Village 📜 trade (13🍞 → 5📜) is one commission."
   },
   "world_tree": {
     "generated": {
@@ -828,6 +801,7 @@
         "L",
         ";"
       ],
+      "parent_ring": "TYUIOP",
       "close": "ESC",
       "page_next": "D",
       "page_prev": "A",
@@ -840,6 +814,7 @@
         "plant": "R",
         "pick_word": "E",
         "chart": "R",
+        "up": "E",
         "accept": "R",
         "claim": "R",
         "dismiss": "Q",

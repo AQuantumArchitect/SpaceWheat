@@ -22,11 +22,11 @@ from hat_keys import Hats  # noqa: E402
 RULED = {
     ("captain", "tending"): {
         "Q": ("pop", "pop", "reap"),
-        "E": ("forecast_biome_discovery", "", ""),
-        "R": ("discover_biome", "", ""),
+        "E": ("ascend", "", ""),
+        "R": ("chart", "", ""),
         "F": ("attend", "attend", ""),
     },
-    ("captain", "shaping"): {"Q": ("remove_biome", "", "")},
+    ("captain", "shaping"): {"Q": ("remove_biome", "", ""), "E": ("ascend", "", ""), "F": ("attend", "attend", "")},
     ("ace", "probe"): {
         "E": ("pause", "", ""),
         "R": ("measure", "measure", ""),
@@ -34,8 +34,8 @@ RULED = {
     },
 }
 LABELS = {
-    ("captain", "tending"): {"Q": "Gather", "E": "Compass", "R": "Chart", "F": "Attend"},
-    ("captain", "shaping"): {"Q": "Cull"},
+    ("captain", "tending"): {"Q": "Gather", "E": "Up", "R": "Chart", "F": "Attend"},
+    ("captain", "shaping"): {"Q": "Cull", "E": "Up", "F": "Attend"},
     ("ace", "probe"): {"E": "Pause", "R": "Strike", "F": "Fast-Fwd"},
 }
 

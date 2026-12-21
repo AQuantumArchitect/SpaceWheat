@@ -261,17 +261,17 @@ func _on_biome_confirmed(old_biome: String, new_biome: String, key: String) -> v
 	instrument_input.confirm_biome_switch(old_biome, new_biome, key)
 
 
-## Fractal portal taps land on the SAME QII methods ] / Shift+] call (#241).
+## Portal taps land on the SAME QII methods the Captain's R (Chart) and E (Up) use.
 func _on_descend_requested(biome_name: String, register_id: int) -> void:
 	var instrument_input = shell.current_farm_ui.instrument_input if shell and shell.current_farm_ui else null
 	if instrument_input:
-		instrument_input.descend_into_register(biome_name, register_id)
+		instrument_input.chart_node(biome_name, register_id)
 
 
 func _on_ascend_requested() -> void:
 	var instrument_input = shell.current_farm_ui.instrument_input if shell and shell.current_farm_ui else null
 	if instrument_input:
-		instrument_input.ascend_fractal_level()
+		instrument_input.go_up()
 
 
 func _on_chain_swiped(positions: Array) -> void:

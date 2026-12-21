@@ -136,7 +136,7 @@ def _run_turn(turn_id: int, action: str, **kwargs: Any) -> Dict[str, Any]:
             timeout_s = 20.0
         elif action in {"grid_snapshot"}:
             timeout_s = 20.0
-        elif action in {"probe_cycle", "discover_biome"}:
+        elif action in {"probe_cycle", "chart"}:
             timeout_s = 20.0
         elif action in {"time_skip"}:
             timeout_s = 45.0
@@ -1297,13 +1297,13 @@ def _build_parser() -> argparse.ArgumentParser:
         "--max-biome-expansions",
         type=int,
         default=None,
-        help="Maximum number of discover_biome (new biome unlock) attempts per run",
+        help="Maximum number of Chart (open a new place) attempts per run",
     )
     parser.add_argument(
         "--min-eagles-for-expansion",
         type=float,
         default=None,
-        help="Minimum eagle stock before discover_biome is attempted",
+        help="Minimum eagle stock before a Chart is attempted",
     )
     parser.add_argument(
         "--enforce-primary-resource-floors",
@@ -2407,8 +2407,8 @@ def main() -> int:
                             }
                         )
 
-                    if isinstance(execution, dict) and executed_action == "discover_biome":
-                        discover = execution.get("discover_biome", {})
+                    if isinstance(execution, dict) and executed_action == "chart":
+                        discover = execution.get("chart", {})
                         success = bool(isinstance(discover, dict) and discover.get("success", False))
                         if success:
                             expansions_succeeded += 1
@@ -2428,8 +2428,6 @@ def main() -> int:
                                 "eagle_stock": float(current_resources.get(eagle_emoji, 0.0)),
                                 "result": discover if isinstance(discover, dict) else {},
                         }
-                        if isinstance(execution, dict) and "discovery_forecast" in execution:
-                            policy_expansion_event["discovery_forecast"] = execution["discovery_forecast"]
                         biome_expansion_events.append(policy_expansion_event)
 
                     if isinstance(execution, dict) and executed_action == "lindblad_drain":
@@ -2481,13 +2479,27 @@ def main() -> int:
                 if loop_idx % max(1, int(expand_check_every)) == 0:
                     eagle_stock = float(current_resources.get(eagle_emoji, 0.0))
                     if eagle_stock >= float(min_eagles_for_expansion):
-                        expand_row = _run_turn(turn, "discover_biome")
-                        history.append(expand_row)
+                        # Chart the first place whose graph is charted and which is not:
+                        # from the parent's register that holds its pair (the one way in).
+                        tree_row = _run_turn(turn, "world_tree")
+                        history.append(tree_row)
                         turn += 1
+                        wt = ((tree_row.get("world_tree") or {}).get("world_tree")) or {}
+                        wt_nodes = wt.get("nodes", {})
+                        pick = next((n for n in wt_nodes.values()
+                                     if not n.get("charted") and n.get("parent", "") in wt_nodes
+                                     and wt_nodes[n["parent"]].get("charted")), None)
+                        if pick is None:
+                            expand_row = {}
+                        else:
+                            expand_row = _run_turn(turn, "chart", biome=wt_nodes[pick["parent"]].get("name", ""),
+                                                   register_id=int(pick.get("register", -1)))
+                            history.append(expand_row)
+                            turn += 1
                         expansions_attempted += 1
                         expand_result = {}
                         if isinstance(expand_row, dict):
-                            expand_result = expand_row.get("discover_biome", {})
+                            expand_result = expand_row.get("chart", {})
                         success = bool(isinstance(expand_result, dict) and expand_result.get("success", False))
                         if success:
                             expansions_succeeded += 1
@@ -2506,9 +2518,6 @@ def main() -> int:
                                 "eagle_stock": eagle_stock,
                                 "result": expand_result if isinstance(expand_result, dict) else {},
                         }
-                        # Capture vocab-weighted discovery forecast if present
-                        if isinstance(expand_row, dict) and "discovery_forecast" in expand_row:
-                            expansion_event["discovery_forecast"] = expand_row["discovery_forecast"]
                         biome_expansion_events.append(expansion_event)
 
             if args.eagle_focus and float(current_resources.get(eagle_emoji, 0.0)) < float(eagle_target_stock):

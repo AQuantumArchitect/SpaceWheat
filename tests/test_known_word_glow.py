@@ -49,15 +49,24 @@ def phases(tmp_path_factory):
 
 
 def test_an_empty_ledger_still_knows_the_demos_own_words(phases):
-    # The vocabulary is the home biome's axes + the ledger: with nothing
-    # incorporated the Demos glows fully; no other biome's word is known.
+    # The vocabulary is the home biome's axes + the ledger: with nothing incorporated the
+    # Demos glows fully, and another biome glows exactly where it holds a word the Demos
+    # holds. The Demos boots seated with 🦅/🐇 and 💰/⚙ (the tree's doors), so the Forest's
+    # eagle register and the Village's merchant register glow and nothing else does.
     b = phases["before"]
     assert b["ledger"] == 0, b
     assert b["lit"]["TheDemos"], b
     assert all(t == "icon" for t in b["tiers"]["TheDemos"]), b
+    demos = [tuple(a) for a in b["axes"]["TheDemos"]]
+    assert ("🦅", "🐇") in demos and ("💰", "⚙") in demos, demos
     for biome, regs in b["lit"].items():
-        if biome != "TheDemos":
-            assert regs == [], (biome, b)
+        if biome == "TheDemos":
+            continue
+        expect = [q for q, (n, s) in enumerate(b["axes"][biome])
+                  if (n, s) in demos or (s, n) in demos]
+        assert regs == expect, (biome, b)
+    assert b["lit"]["StarterForest"] == [1] and b["lit"]["Village"] == [2], b
+    assert all(not b["lit"][nm] for nm in b["lit"] if nm not in ("TheDemos", "StarterForest", "Village")), b
 
 
 def test_the_glow_is_derived_from_the_vocabulary_in_every_loaded_biome(phases):

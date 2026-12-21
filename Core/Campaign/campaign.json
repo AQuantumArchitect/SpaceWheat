@@ -212,8 +212,7 @@
   }
  },
  "world_tree": {
-  "_doc": "The world as one tree of graphs (tree C). path = icon pairs from the top: the first row is the root (the inside of 👥/🌾); a row hangs from the register of its parent graph that holds the last pair. seat = when that pair is written into the parent graph ('boot' or a beat id; a pair the parent boots with needs no seat but names 'boot'). door = beats any one of which opens the first Chart (the beat has fired, its arc quest is not resolved, it is live), or 'boot'. price {} = free. boot_charted = charted on a fresh boot. Post-game rows hang from the graph the player works in when their door opens, seated when the door opens: no graph the tree already holds had the pair at boot.",
-  "_price_doc": "Captain [7] Chart: the deliberate, non-random way to reach a story biome while its door beat is open. Same price as a random Add Biome pull (action_costs.discover_biome). Paid in 📜: the Carrion Throne's paperwork commissions the Captain; 🦅 stays the Throne's emblem. One Village 📜 trade (13🍞 → 5📜) is one commission.",
+  "_doc": "The world as one tree of graphs (tree C). path = icon pairs from the top: the first row is the root (the inside of 👥/🌾); a row hangs from the register of its parent graph that holds the last pair. seat = when that pair is written into the parent graph ('boot' or a beat id; a pair the parent boots with needs no seat but names 'boot'). door = beats any one of which opens the first Chart (the beat has fired, its arc quest is not resolved, it is live), or 'boot'. price {} = free (a place is paid in 📜, the Carrion Throne's paperwork that commissions the Captain; one Village trade, 13🍞 → 5📜, is one commission). boot_charted = charted on a fresh boot. Post-game rows hang from the graph the player works in when their door opens, seated when the door opens: no graph the tree already holds had the pair at boot.",
   "generated": {
    "depth_cap": 3,
    "incorporate_gate": true
@@ -389,7 +388,7 @@
   "quests": 1
  },
  "verb_unlocks": {
-  "_doc": "Which verb is live when, by action id (ToolConfig verbs carry their lock to whichever hat and key they sit on). A row names `step` (a tutorial step: live from that step on; \"after_tutorial\" = live once the tutorial is over) and/or `flags` (story flags: any one fired). A verb with no row is always live. Locks hold only while their step or flag is unmet, so a late-game verb never gates once Act 0 ends. Reap waits on the capstone step: it is once-affordable early (the wallet starts with one 🍼) and reaps every biome at once, so an early mash must not spend it on an undeveloped field. Chart, Compass and Cull (the Captain's biome verbs) wait on the first story door, the flag that used to open the Captain hat: the hat is worn from the first frame, its three biome verbs are not. Icon and ledger verbs are mid-game vocabulary the tutorial does not teach; the destructive Druid, Operator and Icon verbs stay locked through Act 0 on purpose.",
+  "_doc": "Which verb is live when, by action id (ToolConfig verbs carry their lock to whichever hat and key they sit on). A row names `step` (a tutorial step: live from that step on; \"after_tutorial\" = live once the tutorial is over) and/or `flags` (story flags: any one fired). A verb with no row is always live. Locks hold only while their step or flag is unmet, so a late-game verb never gates once Act 0 ends. Reap waits on the capstone step: it is once-affordable early (the wallet starts with one 🍼) and reaps every biome at once, so an early mash must not spend it on an undeveloped field. Cull (the Captain's biome verb) waits on the first story door, the flag that used to open the Captain hat: the hat is worn from the first frame, Cull is not. Chart and Up have no row: a place's own door is Chart's gate, and Up is free. Icon and ledger verbs are mid-game vocabulary the tutorial does not teach; the destructive Druid, Operator and Icon verbs stay locked through Act 0 on purpose.",
   "attend": {
    "step": 0
   },
@@ -404,18 +403,6 @@
   },
   "reap": {
    "step": 5
-  },
-  "discover_biome": {
-   "flags": [
-    "woodlot_door",
-    "spring_door"
-   ]
-  },
-  "forecast_biome_discovery": {
-   "flags": [
-    "woodlot_door",
-    "spring_door"
-   ]
   },
   "remove_biome": {
    "flags": [
@@ -1016,8 +1003,8 @@
           }
          ],
          "offer": {
-          "body": "Find the Woodlot — follow the discovery compass upstream until timber country turns under your feet.",
-          "hint": "Need 5📜 (Village board). Then Captain [7], [R] Chart Woodlot.",
+          "body": "Find the Woodlot — timber country lies inside the Village's Labor 👥/🍞, upstream, where it turns under your feet.",
+          "hint": "Need 5📜 (Village board). Then in the Village, cursor on 👥/🍞: Captain [7], [R] Chart Woodlot.",
           "faction": "Millwright's Union",
           "math_note": "Structural predicate: fires the instant the Woodlot biome is loaded and has a live QuantumComputer (1.0), no soft gate."
          },
@@ -1188,8 +1175,8 @@
           }
          ],
          "offer": {
-          "body": "Find the Spring — follow the discovery compass upstream to the cold water.",
-          "hint": "Need 5📜 (Village board). Then Captain [7], [R] Chart the Spring.",
+          "body": "Find the Spring — it lies inside the Village's Hearth 🔥/❄, upstream, the cold water.",
+          "hint": "Need 5📜 (Village board). Then in the Village, cursor on 🔥/❄: Captain [7], [R] Chart the Spring.",
           "faction": "Hearth Keepers",
           "math_note": "Structural predicate: fires the instant the FreshwaterSpring biome is loaded and has a live QuantumComputer (1.0), no soft gate."
          },
@@ -2026,7 +2013,7 @@
          ],
          "offer": {
           "body": "Read the Ledger's Monolith — find the Blood Ledger and take two of its words.",
-          "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Ledger. Then Icon [5]: track and incorporate two Ledger loops (any Ledger plot counts).",
+          "hint": "Need 5📜 (Village board). In the Demos, cursor on 🦅/🩸: Captain [7], [R] Chart the Ledger. Then Icon [5]: track and incorporate two Ledger loops (any Ledger plot counts).",
           "faction": "Carrion Throne",
           "type": "DELIVER",
           "teaches": [
@@ -2693,7 +2680,7 @@
         {
          "id": "lantern_door",
          "display_name": "Lantern Country — The Door",
-         "beat": "The mill turns through the night now, and on the coast the Lamplighters mark who keeps a flame burning past dark. Five lights in a row, close-far-close-far, and no market stall anywhere under them — they sell nothing, sign nothing, and open their door only to those who stand where the light falls. The compass already leans toward the shore.",
+         "beat": "The mill turns through the night now, and on the coast the Lamplighters mark who keeps a flame burning past dark. Five lights in a row, close-far-close-far, and no market stall anywhere under them — they sell nothing, sign nothing, and open their door only to those who stand where the light falls. The Village already holds a place for the shore.",
          "requires": [
           "island_free"
          ],
@@ -2704,8 +2691,8 @@
           }
          ],
          "offer": {
-          "body": "Find Lanternfall — follow the discovery compass to the coast where five lights stand in a row.",
-          "hint": "Need 5📜 (Village board). Then Captain [7], [R] Chart Lanternfall.",
+          "body": "Find Lanternfall — it lies inside the 🪔/🗼 the Village now holds, the coast where five lights stand in a row.",
+          "hint": "Need 5📜 (Village board). Then in the Village, cursor on 🪔/🗼: Captain [7], [R] Chart Lanternfall.",
           "faction": "Lamplighters"
          },
          "on_open": {
@@ -2873,7 +2860,7 @@
          ],
          "offer": {
           "body": "Bring Light In — carry something coherent into the gilded rot: superpose a qubit there and hold its coherence.",
-          "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Gilded Rot. Then Druid [0]: rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson."
+          "hint": "Need 5📜 (Village board). In Lanternfall, cursor on 🌹/🥀: Captain [7], [R] Chart the Gilded Rot. Then Druid [0]: rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson."
          },
          "on_open": {
           "standing": {
@@ -2944,7 +2931,7 @@
          ],
          "offer": {
           "body": "Keep the Horn — the Lamplighters' horn is dying into the open air. Watch it alive: measure it over and over, and keep 📯 burning.",
-          "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Zeno Latch. Then Ace [8]: strike 📯 again and again — stop watching and the drain wins. Six glances is a start; a vigil is better."
+          "hint": "Need 5📜 (Village board). In the Gilded Rot, cursor on 🪔/📯: Captain [7], [R] Chart the Zeno Latch. Then Ace [8]: strike 📯 again and again — stop watching and the drain wins. Six glances is a start; a vigil is better."
          },
          "on_open": {
           "standing": {
@@ -3080,7 +3067,7 @@
          ],
          "offer": {
           "body": "The Bridge Holds — with the Bath drinking at Lanternfall, keep the bridge lantern 🌉 above 35% while the biome grays around it.",
-          "hint": "Captain [7], [R] Chart Lanternfall. Feed the ends."
+          "hint": "In the Village, cursor on 🪔/🗼: Captain [7], [R] Chart Lanternfall. Feed the ends."
          },
          "on_open": {
           "standing": {
@@ -4022,6 +4009,7 @@
     "L",
     ";"
    ],
+   "parent_ring": "TYUIOP",
    "close": "ESC",
    "page_next": "D",
    "page_prev": "A",
@@ -4034,6 +4022,7 @@
     "plant": "R",
     "pick_word": "E",
     "chart": "R",
+    "up": "E",
     "accept": "R",
     "claim": "R",
     "dismiss": "Q",

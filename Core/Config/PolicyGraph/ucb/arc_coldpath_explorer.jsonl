@@ -2,8 +2,7 @@
 {"op":"set","path":"action_priors.quest_cycle.base","value":0.45}
 {"op":"set","path":"action_priors.probe_cycle.base","value":1.5}
 {"op":"set","path":"action_priors.probe_cycle.biome_pressure","value":0.55}
-{"op":"set","path":"action_priors.discover_biome.base","value":1.0}
-{"op":"set","path":"action_priors.discover_biome.forecast_scale","value":1.4}
+{"op":"set","path":"action_priors.chart.base","value":1.0}
 {"op":"set","path":"action_priors.quest_cycle.base","value":0.35}
 {"op":"set","path":"action_limits.quest_cycle.min_loop","value":2}
 {"op":"set","path":"action_limits.quest_cycle.max_total_locks","value":1}

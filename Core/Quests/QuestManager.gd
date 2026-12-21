@@ -1155,6 +1155,10 @@ func _fire_story_flag(flag: Dictionary, farm) -> void:
 
 	story_flag_fired.emit(flag_id, flag)
 
+	# A door beat seats its word in the graph that holds the place it opens.
+	if farm.has_method("seat_due_doors"):
+		farm.seat_due_doors()
+
 	if _verbose:
 		_verbose.info("quest", "📖", "Story flag fired: %s (act %d)" % [flag_id, int(flag.get("act", 0))])
 
@@ -1464,12 +1468,13 @@ func _grant_icon_rewards(reward, faction_name: String) -> void:
 		var was_new = _discover_icon(north, south)
 		if was_new:
 			icon_learned.emit(north, south, faction_name)
-			# The Millwright's lesson word takes a seat in the home country too.
+			# The Millwright's lesson word takes a seat in the home country (the root) too.
 			var seat_farm = _get_active_farm()
 			if faction_name == "Millwright's Union" and seat_farm != null \
 					and seat_farm.get("instrument") != null \
-					and seat_farm.instrument.has_method("seat_icon_in_demos"):
-				seat_farm.instrument.seat_icon_in_demos(str(north), str(south))
+					and seat_farm.get("world_tree") != null \
+					and seat_farm.instrument.has_method("seat_icon"):
+				seat_farm.instrument.seat_icon(seat_farm.world_tree.root_name(), str(north), str(south))
 			if _verbose:
 				_verbose.info("quest", "📖", "%s taught you: %s/%s axis" % [faction_name, north, south])
 		else:

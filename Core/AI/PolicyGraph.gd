@@ -47,13 +47,8 @@ static func default_graph(policy_kind: String = "ucb", profile_id: String = "def
 				"deficit_flux": 5.0,
 				"surplus_flux": 1.0,
 			},
-			"discover_biome": {
+			"chart": {
 				"base": 0.7,
-				"min_eagles": 8.0,
-				"max_biomes": 6.0,
-				"eagle_divisor": 16.0,
-				"eagle_cap": 2.0,
-				"forecast_scale": 1.0,
 			},
 			"time_skip": {
 				"base": 0.4,

@@ -88,21 +88,33 @@ func get_active_biome() -> String:
 	return active_biome
 
 
-func set_active_biome(biome_name: String, direction: int = 0) -> void:
-	# Set the active biome with optional transition direction
-	#
-	# Args:
-	# biome_name: Name of biome to switch to
-	# direction: -1 = slide left, 0 = instant, 1 = slide right
-	if biome_name == active_biome:
-		return
+## Stand in a biome: the public name every caller uses. Where you stand is
+## Farm.stand_in's to change (it refuses a place that is not charted); this
+## forwards to it. With no farm there is no tree to refuse against, so the
+## bare mirror applies directly.
+func set_active_biome(biome_name: String, direction: int = 0) -> Dictionary:
+	var farm = InstrumentLocator.resolve_active_farm_main_loop()
+	if farm != null and "world_tree" in farm and farm.world_tree != null:
+		var node_id: String = farm.world_tree.node_for_biome(biome_name)
+		if node_id == "":
+			push_warning("ActiveBiomeManager: '%s' is not part of the world tree" % biome_name)
+			return {"success": false, "error": "unknown_world", "message": "No place called %s in the world" % biome_name}
+		return farm.stand_in(node_id)
+	return {"success": _apply_active(biome_name, direction), "biome_name": biome_name}
 
-	if not biome_name in BIOME_ORDER:
-		push_warning("ActiveBiomeManager: Unknown biome '%s'" % biome_name)
-		return
+
+## The body of a move, called by Farm.stand_in and by nothing else (and by
+## set_active_biome when there is no farm at all).
+##
+## Args:
+## biome_name: Name of biome to switch to
+## direction: -1 = slide left/up, 0 = instant, 1 = slide right/down
+func _apply_active(biome_name: String, direction: int = 0) -> bool:
+	if biome_name == active_biome:
+		return true
 
 	if _transitioning:
-		return  # Ignore if already transitioning
+		return false  # Ignore if already transitioning
 
 	var old_biome = active_biome
 	active_biome = biome_name
@@ -117,6 +129,7 @@ func set_active_biome(biome_name: String, direction: int = 0) -> void:
 
 	# Emit change notification (for immediate updates)
 	active_biome_changed.emit(biome_name, old_biome)
+	return true
 
 
 func cycle_next() -> void:

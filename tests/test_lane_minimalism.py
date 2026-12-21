@@ -375,7 +375,7 @@ def test_ready_claim_outranks_leftover_arc_accept():
     assert "_plot_bound(_focused_col())" not in berry
     assert "func _berry_qubit_live" in src(PROG)
     assert "func _living_berry_plot_key" in src(PROG)
-    farm_chart = src(ROOT / "Core" / "Farm.gd").split("func chart_target")[1].split("\nfunc ")[0]
+    farm_chart = src(ROOT / "Core" / "Farm.gd").split("func door_is_open")[1].split("\nfunc ")[0]
     assert "berry_consumed_count_gte" in farm_chart
     qii_ff = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     assert "BERRY_RIPEN_CAP" in qii_ff
@@ -498,7 +498,7 @@ def test_chart_short_names_the_village_walk():
     assert "_chart_short()" in target
     assert "_chart_supply_target()" in target
     gather = prog.split("static func _chart_supply_target()")[1].split("\nstatic func ")[0]
-    assert "_supply_target(CampaignRuntime.chart_resource())" in gather
+    assert "_supply_target(_chart_resource())" in gather
     assert "_chart_trade_short()" in gather
     assert '_hat_key_carrying("attend")' in gather
     assert "StarterForest" not in gather
@@ -508,7 +508,7 @@ def test_chart_short_names_the_village_walk():
     assert "_chart_short" in disc
     assert "_chart_supply_line" in disc
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
-    disc_arm = qii.split('"discover_biome":')[1].split('"remove_biome":')[0]
+    disc_arm = qii.split('"chart":')[1].split('"remove_biome":')[0]
     assert "chart_short_refusal" in disc_arm
     assert disc_arm.index("chart_short_refusal") < disc_arm.index("slots_full_refusal")
     flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
@@ -520,8 +520,10 @@ def test_chart_short_names_the_village_walk():
     assert "📜" in hint
     assert "[7]" in hint
     assert "[R] Chart Lanternfall" in hint
+    assert "cursor on" in hint  # Chart opens the icon under the cursor
     assert "F reads" not in hint
-    assert len(hint) <= 70
+    first_sentence = hint.split(". ")[0]
+    assert len(first_sentence) <= 70
 
 
 def test_basket_short_walks_the_village_trade_not_a_plot():
@@ -594,8 +596,10 @@ def test_basket_short_walks_the_village_trade_not_a_plot():
     assert "📜" in hint
     assert "[7]" in hint
     assert "[R] Chart Lanternfall" in hint
+    assert "cursor on" in hint  # Chart opens the icon under the cursor
     assert "F reads" not in hint
-    assert len(hint) <= 70
+    first_sentence = hint.split(". ")[0]
+    assert len(first_sentence) <= 70
 
 
 def test_unreadable_wallet_fails_toward_village_basket():
@@ -628,7 +632,7 @@ def test_unreadable_wallet_fails_toward_village_basket():
     chart_ref = prog.split("static func chart_short_refusal()")[1].split("\nstatic func ")[0]
     assert "supply_refusal(\"🧺\", gather_price(), true)" in chart_ref
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
-    disc_arm = qii.split('"discover_biome":')[1].split('"remove_biome":')[0]
+    disc_arm = qii.split('"chart":')[1].split('"remove_biome":')[0]
     assert "chart_short_refusal" in disc_arm
 
 
@@ -925,7 +929,7 @@ def test_slots_full_names_cull_target_and_q():
     can = farm.split("func can_remove_biome()")[1].split("\nfunc ")[0]
     assert "_cull_gate_for(" in can
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
-    disc_arm = qii.split('"discover_biome":')[1].split('"remove_biome":')[0]
+    disc_arm = qii.split('"chart":')[1].split('"remove_biome":')[0]
     assert "Biome slots full" in disc_arm
     assert "slots_full_refusal" in disc_arm
     flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
@@ -935,15 +939,14 @@ def test_slots_full_names_cull_target_and_q():
     assert "[7]" in hint
     assert "[R] Chart" in hint
     assert "F reads" not in hint
-    assert len(hint) <= 70
+    assert len(hint.split(". ")[0]) <= 70  # the first sentence stands alone; the cursor clause follows
 
 
 def test_paid_eagles_name_lanternfall_and_the_chart_key():
-    """lantern_door: eagles paid, slots open, Captain [R] Add Biome landed
-    GildedRot and the banner named no coast. Captain R now CHARTS the open
-    door's biome (no draw); the live ask names it and the one key that
-    charts it. Compass leans the coast. Pressure reads the arc quest, not
-    only flag predicates. Do not chart for them."""
+    """lantern_door: eagles paid, slots open, Captain [R] landed GildedRot and the
+    banner named no coast. Captain R now CHARTS the icon under the cursor; the live
+    ask names the place the open door leads to and the one key that charts it.
+    Pressure reads the arc quest, not only flag predicates. Do not chart for them."""
     prog = src(PROG)
     assert "func _named_discover_target" in prog
     disc = prog.split("static func _discover_walk_line()")[1].split("\nstatic func ")[0]
@@ -951,7 +954,7 @@ def test_paid_eagles_name_lanternfall_and_the_chart_key():
     assert "_chart_target_biome()" in disc
     assert "[7] Captain, then [R] Chart %s" in disc
     assert "[R] Chart %s" in disc
-    assert "[R] Chart —" in disc  # no open door: random draw
+    assert "[R] Chart —" in disc  # no open door: the place the quest names
     named = prog.split("static func _named_discover_target()")[1].split("\nstatic func ")[0]
     assert "biome_evolving" in named
     assert "biome_state_gte" in named
@@ -963,16 +966,13 @@ def test_paid_eagles_name_lanternfall_and_the_chart_key():
     paid = target.split("if _slots_full():")[1]
     assert "_named_discover_target()" in paid
     assert '"R"' in paid
-    forecast = src(ROOT / "Core" / "Gameplay" / "BiomeDiscoveryForecastService.gd")
-    assert "LIVE_DISCOVER_BOOST" in forecast
-    assert "arc_quest" in forecast.split("static func _biomes_under_pressure")[1].split("static func _biome_alignment")[0]
-    assert "story_offers" in forecast
-    assert "func _live_discover_biomes" in forecast
-    assert "flag_door_is_resolved" in forecast
+    # The open-door rule is the one place a door is read: the fired beat, its arc quest
+    # not resolved, live (the retired forecast service's pressure read, now Farm's).
+    door = src(ROOT / "Core" / "Farm.gd").split("func door_is_open")[1].split("\nfunc ")[0]
+    assert "flag_door_is_resolved" in door and "flag_is_live" in door
+    assert not (ROOT / "Core" / "Gameplay" / "BiomeDiscoveryForecastService.gd").exists()
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
-    compass = qii.split("func _execute_discovery_forecast")[1].split("\nfunc ")[0]
-    assert "_named_discover_target" in compass
-    assert "leans" in compass
+    assert "_execute_discovery_forecast" not in qii
     flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
     lantern = next(f for f in flags if f.get("id") == "lantern_door")
     hint = str(lantern.get("arc_quest", {}).get("hint", ""))
@@ -985,8 +985,10 @@ def test_paid_eagles_name_lanternfall_and_the_chart_key():
     assert "📜" in hint
     assert "[7]" in hint
     assert "[R] Chart Lanternfall" in hint
+    assert "cursor on" in hint  # Chart opens the icon under the cursor
     assert "F reads" not in hint
-    assert len(hint) <= 70
+    first_sentence = hint.split(". ")[0]
+    assert len(first_sentence) <= 70
 
 
 def test_berry_walk_names_one_first_breath_key():
@@ -1111,7 +1113,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "[7]" in whint
     assert "[R]" in whint
     assert "F reads" not in whint
-    assert len(whint) <= 70
+    assert len(whint.split(". ")[0]) <= 70  # the first sentence stands alone; the cursor clause follows
     contact = next(f for f in flags if f.get("id") == "woodlot_contact")
     chint = str(contact.get("arc_quest", {}).get("hint", ""))
     assert "[C]" in chint and "[Y]" in chint

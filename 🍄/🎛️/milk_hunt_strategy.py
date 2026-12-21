@@ -43,13 +43,6 @@ _DEFAULT_SCORING = {
     "completion_penalty": -30,
 }
 
-_DEFAULT_BIOME_DISCOVERY: Dict[str, float] = {
-    "floor": 0.1,
-    "quest_scale": 5.0,
-    "vocab_scale": 2.0,
-    "milk_scale": 3.0,
-}
-
 # Geometric decay: score(d) = d1 * decay^(d-1)  for d >= 1.
 # "decay" controls how fast the gradient falls off with distance.
 # d2/d3 are kept as optional overrides in strategy JSON,
@@ -262,17 +255,6 @@ class Strategy:
         if isinstance(raw, list):
             return [str(x) for x in raw]
         return list(_DEFAULT_INITIAL_INJECTION["resources"])
-
-    # ── biome discovery weights ──────────────────────────────────────
-
-    @property
-    def biome_discovery(self) -> Dict[str, float]:
-        """Weights for BiomeDiscoveryForecastService — sent via configure_discovery."""
-        raw = self._data.get("biome_discovery")
-        defaults = dict(_DEFAULT_BIOME_DISCOVERY)
-        if isinstance(raw, dict):
-            return {**defaults, **{k: float(v) for k, v in raw.items() if isinstance(v, (int, float))}}
-        return defaults
 
     # ── serialization ────────────────────────────────────────────────
 

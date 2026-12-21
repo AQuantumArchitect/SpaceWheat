@@ -33,7 +33,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
-from hat_keys import MenuKeys, hats_from  # noqa: E402
+from hat_keys import MenuKeys, hats_from
+import tree_walk  # noqa: E402
 
 os.environ.setdefault("RIG_DISABLE_LOOKAHEAD", "0")
 PLOT = ["G", "H", "J", "K", "L", "SEMICOLON"]
@@ -102,6 +103,10 @@ def main():
     def hv(hat, verb, settle=3):
         """Press `verb` on the worn hat: the key comes from ToolConfig via the rig."""
         hats.verb(hat, verb, settle=settle, wear=False)
+
+    def chart_node(name):
+        """Chart `name` from the graph that holds it (cursor on its pair, Captain Chart)."""
+        return tree_walk.chart_here(tree_walk.Walker(go, press, hats), name, settle=6)
 
     def biome_key(name):
         # Use the TRUE slot→key map (grid_snapshot is sorted differently).
@@ -298,17 +303,15 @@ def main():
         print("  ", fprog("new_voices"))
         print("  ", fprog("woodlot_door"))
 
-        # ---- C: discover Woodlot (story-pressured) ----
-        # NOTE: a successful keyboard discovery auto-switches the hat to Ace, so RE-SELECT
-        # Captain before each discover. FreshwaterSpring waits for ITS door (the stagger:
-        # one pressured biome at a time).
-        print("\n== C: discover Woodlot ==")
+        # ---- C: chart Woodlot (story-pressured) ----
+        # NOTE: a successful keyboard Chart switches the hat, so chart_node wears Captain
+        # again. FreshwaterSpring waits for ITS door.
+        print("\n== C: chart Woodlot ==")
         for d in range(1, 9):
             if "Woodlot" in grid():
                 break
-            ensure_hat("captain")  # re-select Captain each time
-            hv("captain", "discover_biome", 6)    # discover (pressure-biased)
-            print(f"  discover #{d}: grid={grid()} 📜={res().get('📜', 0)}")
+            chart_node("Woodlot")
+            print(f"  chart #{d}: grid={grid()} 📜={res().get('📜', 0)}")
 
         # ---- D: Millwright contracts → woodlot_contact → lumber_flows ----
         print("\n== D: Millwright contracts (contact → teaching) ==")
@@ -344,13 +347,12 @@ def main():
         go("time_skip", phrames=120)  # let lumber_flows → spring_door cascade fire
         print("  ", fprog("spring_door"))
 
-        # Beat 1 (door): discover FreshwaterSpring — the compass pressures it #1 now.
+        # Beat 1 (door): chart FreshwaterSpring from the Village.
         for d in range(1, 9):
             if "FreshwaterSpring" in grid():
                 break
-            ensure_hat("captain")
-            hv("captain", "discover_biome", 6)
-            print(f"  discover #{d}: grid={grid()} 📜={res().get('📜', 0)}")
+            chart_node("FreshwaterSpring")
+            print(f"  chart #{d}: grid={grid()} 📜={res().get('📜', 0)}")
 
         # Beats 2+3 (contact → teaching gate): Hearth deliveries at Village. Their
         # channel is TRUST (banked ~0.30 from act 1); +0.05/delivery clears contact

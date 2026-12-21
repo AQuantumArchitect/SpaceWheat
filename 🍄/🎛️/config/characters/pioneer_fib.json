@@ -26,8 +26,7 @@
       "template": "core:default",
       "graph_jsonl": [
         "{\"op\":\"set\",\"path\":\"profile_id\",\"value\":\"pioneer_fib\"}",
-        "{\"op\":\"set\",\"path\":\"action_priors.discover_biome.base\",\"value\":2.0}",
-        "{\"op\":\"set\",\"path\":\"action_priors.discover_biome.min_eagles\",\"value\":8.0}",
+        "{\"op\":\"set\",\"path\":\"action_priors.chart.base\",\"value\":2.0}",
         "{\"op\":\"set\",\"path\":\"action_priors.quest_cycle.frontier_bonus\",\"value\":2.5}",
         "{\"op\":\"set\",\"path\":\"action_priors.probe_cycle.base\",\"value\":1.4}",
         "{\"op\":\"set\",\"path\":\"action_priors.quest_cycle.unknown_vocab\",\"value\":1.5}",

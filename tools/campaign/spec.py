@@ -172,15 +172,6 @@ def start_biomes(spec: dict) -> list:
     return [r["name"] for r in tree_rows(spec) if r["door"] == ["boot"] and not r["price"]]
 
 
-def door_price(spec: dict) -> dict:
-    """The one price every priced row shares. Raises when rows disagree."""
-    prices = {json.dumps(r["price"], sort_keys=True, ensure_ascii=False): r["price"]
-              for r in tree_rows(spec) if r["price"]}
-    if len(prices) > 1:
-        raise SpecError("rows disagree on the chart price: " + ", ".join(sorted(prices)))
-    return dict(next(iter(prices.values()))) if prices else {}
-
-
 # --------------------------------------------------------------------- arcs
 #
 # The arcs layer (docs/design/ARC_CHARGE_STRUCTURE.md). Per campaign, next to

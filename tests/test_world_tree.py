@@ -8,7 +8,7 @@ load are only proved by the engine.
   the root.
 - FLOW: the control flow the retired atlas test pinned, through the real instrument: a failed
   injection mints no node, a successful one carries its fields, the incorporation gate refuses an
-  injected-only icon, entering charges the depth-scaled cost, ascending is free.
+  injected-only icon, Chart charges the depth-scaled cost, Up is free.
 - DEPTH / REFUSALS: a generated inside at depth 1 under the root and one at depth 2 under it; the
   depth cap, the incorporation gate and the uncharted parent are refusals as data.
 - LOAD_*: save to a file, unload, load from the file: an authored place and every generated one pass
@@ -92,7 +92,8 @@ def test_a_failed_injection_mints_no_node_and_the_full_flow_holds(probe):
     assert f["entered_active"], f
     assert f["node_depth"] == 1 and f["node_name_is_fx"], f
     assert f["ascend_success"] and f["ascend_active"] and f["ascend_free"], f
-    assert f["child_uncharted_after_ascend"], f
+    # Up is a free step: it closes nothing (closing an inside is a later verb).
+    assert f["child_charted_after_up"], f
 
 
 def test_depth_one_and_depth_two_are_charted_under_their_parents(probe):
@@ -153,7 +154,7 @@ def test_a_version_11_save_is_recovered_into_the_tree(probe):
 def test_removing_a_lower_register_keeps_every_node_id(probe):
     r = probe["REINDEX"]
     assert r["ids_kept"] and r["found_by_register"], r
-    assert r["registers_before"][:2] == [4, 5] and r["registers_after"][:2] == [3, 4], r
+    assert r["registers_before"][:2] == [5, 6] and r["registers_after"][:2] == [4, 5], r
     assert r["registers_after"][2] == r["registers_before"][2], r  # below the removed one: untouched
     assert r["same_hash_would_differ"], r  # the id is minted once, never recomputed to find a node
 
@@ -165,13 +166,15 @@ def test_price_kept_cull_route_and_ring(probe):
     assert p["cull_root"] and p["cull_on_path"] and p["cull_kept"] and p["cull_free_generated"], p
     assert p["cull_unknown"], p
     assert p["route_self"] == [], p
-    assert p["route_down"] == [{"ring": "here", "index": -1, "verb": "chart"}], p
-    assert p["route_sibling"] == [{"ring": "parent", "index": -1, "verb": "step"}], p
+    # The root seats 👥/🌾, 🦅/🐇 (the Forest) and 💰/⚙ (the Village) at boot, so every route
+    # reads a real register: the Village is register 2, the Forest register 1.
+    assert p["route_down"] == [{"ring": "here", "index": 2, "verb": "chart"}], p
+    assert p["route_sibling"] == [{"ring": "parent", "index": 1, "verb": "step"}], p
     assert p["route_up_and_over"] == [{"verb": "ascend"}, {"verb": "ascend"},
-                                      {"ring": "here", "index": -1, "verb": "chart"}], p
+                                      {"ring": "here", "index": 1, "verb": "chart"}], p
     assert p["charted_names"][0] == "TheDemos" and "StarterForest" in p["charted_names"], p
-    assert p["ring_root_registers"] == 2 and p["has_inside_injected"] and not p["is_kept_register0"], p
-    assert p["seat_target_root"] == 0, p  # register 1 holds a charted inside, register 0 is free
+    assert p["ring_root_registers"] == 4 and p["has_inside_injected"] and not p["is_kept_register0"], p
+    assert p["seat_target_root"] == 0, p  # 1 and 2 are kept, 3 holds a charted inside, 0 is free
 
 
 def test_a_saved_probe_follows_its_biome_when_the_rows_move(probe):

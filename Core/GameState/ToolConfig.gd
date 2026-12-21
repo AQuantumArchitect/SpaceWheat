@@ -11,7 +11,7 @@ extends RefCounted
 ## |  4  | Spark      | Lindblad jolt (wet country) / Majorana bridges |
 ## |  5  | Icon       | Icon injection (player faction signature)      |
 ## |  6  | Merchant   | Channels: thermal / dephase / damp             |
-## |  7  | Captain    | Tend (attend / gather / reap), chart, cull     |
+## |  7  | Captain    | Tend (attend / gather / reap), chart, up, cull |
 ## |  8  | Ace        | Time and strike (pause / strike / fast-forward)|
 ## |  9  | Operator   | Gate building (build / inspect / break)        |
 ## |  0  | Druid      | Unitary (X/Y/Z rotations, Hadamard)            |
@@ -281,7 +281,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 		"emoji": "*",
 		"icon": "res://Assets/UI/Icon/Icon.svg",
 		"time_scale": "meta",
-		"description": "The one who tends the field: F attends a plot (🍞), Q gathers its bank (🧺) and lets the plot go, hold Shift+Q reaps the whole season. E reads the compass, R charts a biome. Mode 2 shapes the world: Q culls a biome.",
+		"description": "The one who tends the field: F attends a plot (🍞), Q gathers its bank (🧺) and lets the plot go, hold Shift+Q reaps the whole season. E goes up, R charts the icon under the cursor. Mode 2 shapes the world: Q culls a biome.",
 		"modes": ["tending", "shaping"],
 		"mode_labels": ["Tend", "Shape"],
 		"mode_emojis": ["🧺", "🌍"],
@@ -292,15 +292,15 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "hint": "Gather — pull every strike banked on the plot into inventory. Gather never disturbs the state: no measurement, and an empty bank charges nothing. Gather always lets the probe go, so the plot returns to fog; the gathering costs 🧺, flat. Reward = surprisal −kT·log p (rare collapse pays more; certain ones pay the floor). Shift+Q gathers every attended plot here (or the checked ones); hold Shift+Q reaps the whole season (biome-wide harvest, 🍼).",
 					  "shift_action": "pop", "shift_label": "Mass Gather",
 					  "shift_hold_action": "reap", "shift_hold_label": "Reap Season"},
-				"E": {"action": "forecast_biome_discovery", "label": "Compass", "emoji": "🧭",
+				"E": {"action": "ascend", "label": "Up", "emoji": "⬆",
 					  "icon": "res://Assets/UI/Science/Explore.svg",
-					  "hint": "Read the discovery compass — see which unexplored biomes your affinity is pulling toward"},
-				# R reads "Chart <Biome>" while a story door is open
-				# (CaptainChipResolvers via Farm.chart_target); else Add Biome.
-				"R": {"action": "discover_biome", "label": "Chart", "emoji": "🗺️",
+					  "hint": "Up — step out to the graph that holds this one. Free. The root has nothing above it."},
+				# R reads "Chart <Place>" on the icon under the cursor
+				# (CaptainChipResolvers via Farm.can_chart).
+				"R": {"action": "chart", "label": "Chart", "emoji": "🗺️",
 					  "icon": "res://Assets/UI/Science/Explore.svg",
 					  "chip_resolver": "captain.r_chart",
-					  "hint": "Chart — discover and load a new biome into the spindle (charts the open story door's biome when one is waiting)"},
+					  "hint": "Chart — open the graph inside the icon under the cursor: the first time costs the place's price, every time after is a free step inside"},
 				"F": {"action": "attend", "label": "Attend", "emoji": "🧭",
 					  "icon": "",
 					  "chip_resolver": "captain.f_attend",
@@ -311,7 +311,15 @@ const ARCHETYPE_FRAMES: Dictionary = {
 				"Q": {"action": "remove_biome", "label": "Cull", "emoji": "💀",
 					  "icon": "res://Assets/UI/Biome/BiomeClear.svg",
 					  "hint": "Cull — liquidate the active biome from its live quantum state and return it to the unexplored pool",
-					  "destructive": true}
+					  "destructive": true},
+				"E": {"action": "ascend", "label": "Up", "emoji": "⬆",
+					  "icon": "res://Assets/UI/Science/Explore.svg",
+					  "hint": "Up — step out to the graph that holds this one. Free. The root has nothing above it."},
+				"F": {"action": "attend", "label": "Attend", "emoji": "🧭",
+					  "icon": "",
+					  "chip_resolver": "captain.f_attend",
+					  "shift_action": "attend", "shift_label": "Mass Attend", "shift_sweep": "unattended",
+					  "hint": "Attend — light this plot for 🍞 and bind its register so it can be struck. Shift+F attends every unattended plot here (or the checked ones)."}
 			}
 		}
 	},

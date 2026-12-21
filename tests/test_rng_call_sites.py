@@ -20,9 +20,6 @@ RNG_CALL_SITES = {
     "Core/GameMechanics/Terminal.gd": (
         "sim", "Creates fallback terminal IDs used by terminal pool lookup.",
     ),
-    "Core/Gameplay/BiomeDiscoveryForecastService.gd": (
-        "sim", "Picks candidates for discovering new biomes.",
-    ),
     "Core/Instrumentation/QuantumInstrument.gd": (
         "cosmetic", "Scrambles gauge conventions while preserving Wilson loops and evolution.",
     ),

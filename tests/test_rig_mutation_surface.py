@@ -84,9 +84,13 @@ def test_rig_listener_exposes_policy_graph_actions() -> None:
     assert '"policy_snapshot"' in src
 
 
-def test_rig_listener_uses_discover_biome_only_and_exposes_quest_reroll_feedback() -> None:
+def test_rig_listener_charts_one_way_and_exposes_quest_reroll_feedback() -> None:
     src = RIG_LISTENER.read_text(encoding="utf-8")
-    assert '"discover_biome"' in src
+    # One way in: the rig's `chart` is the Captain's R; the random draw's verbs are gone.
+    assert '"chart"' in src and '"ascend"' in src and '"world_tree"' in src
+    for retired in ('"discover_biome"', '"discovery_forecast"', '"configure_discovery"',
+                    '"enter_icon"', '"ascend_fractal"', '"fractal_atlas"'):
+        assert retired not in src, retired
     assert '"explore_biome"' not in src
     assert '"offer_quests"' in src
     assert '"accept_offer"' in src

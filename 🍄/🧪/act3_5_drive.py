@@ -57,6 +57,7 @@ sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
 from hat_keys import MenuKeys, hats_from  # noqa: E402
+import tree_walk  # noqa: E402
 
 os.environ.setdefault("RIG_DISABLE_LOOKAHEAD", "0")
 PLOT = ["G", "H", "J", "K", "L", "SEMICOLON"]
@@ -141,6 +142,10 @@ def main():
     def hv(hat, verb, settle=3):
         """Press `verb` on the worn hat: the key comes from ToolConfig via the rig."""
         hats.verb(hat, verb, settle=settle, wear=False)
+
+    def chart_node(name):
+        """Chart `name` from the graph that holds it (cursor on its pair, Captain Chart)."""
+        return tree_walk.chart_here(tree_walk.Walker(go, press, hats), name, settle=6)
 
     def biome_key(name):
         for s in go("biome_slots").get("slots", []):
@@ -654,9 +659,8 @@ def main():
             for d in range(1, 9):
                 if "Woodlot" in grid():
                     break
-                ensure_hat("captain")
-                hv("captain", "discover_biome", 6)
-                print(f"  discover #{d}: grid={grid()} 📜={res().get('📜', 0)}")
+                chart_node("Woodlot")
+                print(f"  chart #{d}: grid={grid()} 📜={res().get('📜', 0)}")
 
             # Beats 2+3 (contact → teaching): Millwright contracts at Village. The door
             # grant (access 0.02) + ~2 deliveries × 0.02 clears contact (0.02 w.008)
@@ -717,9 +721,8 @@ def main():
                     if cullable:
                         cull(cullable[0])
                 bridge("📜", 20)
-                ensure_hat("captain")
-                hv("captain", "discover_biome", 6)
-                print(f"  discover spring #{d}: grid={grid()} 📜={res().get('📜', 0)}")
+                chart_node("FreshwaterSpring")
+                print(f"  chart spring #{d}: grid={grid()} 📜={res().get('📜', 0)}")
 
             # Beats 2+3 (contact → teaching gate): Hearth deliveries. Their channel
             # is TRUST (banked ~0.30 from act 1); +0.05/delivery clears contact
@@ -817,8 +820,8 @@ def main():
                     if cullable:
                         cull(cullable[0])
                 bridge("📜", 20)
-                ensure_hat("captain"); hv("captain", "discover_biome", 6)
-                print(f"  discover lantern #{d}: grid={grid()} 📜={res().get('📜', 0)}")
+                chart_node("Lanternfall")
+                print(f"  chart lantern #{d}: grid={grid()} 📜={res().get('📜', 0)}")
 
             if "Lanternfall" in grid():
                 # Beat 2 (witness): stand the watch — one berry in the chain fires
@@ -1025,8 +1028,8 @@ def main():
                 if cullable:
                     cull(cullable[0])
                 bridge("📜", 20)
-                ensure_hat("captain"); hv("captain", "discover_biome", 6)  # discover (BloodLedger pressured)
-                print(f"  discover BL #{d}: grid={grid()} 📜={res().get('📜', 0)}")
+                chart_node("BloodLedger")
+                print(f"  chart BL #{d}: grid={grid()} 📜={res().get('📜', 0)}")
             if "BloodLedger" in grid():
                 farm_berries("BloodLedger", 2, "ledger_opens", rounds=12)
 
@@ -1113,8 +1116,8 @@ def main():
                         if cull(cand):
                             break
                     bridge("📜", 20)
-                    ensure_hat("captain"); hv("captain", "discover_biome", 6)
-                    print(f"  discover {target} #{d}: grid={grid()}")
+                    chart_node(target)
+                    print(f"  chart {target} #{d}: grid={grid()}")
                 return target in grid()
 
             def berries_to(target_biome, want, fid):

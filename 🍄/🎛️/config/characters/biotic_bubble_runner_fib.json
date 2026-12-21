@@ -40,7 +40,6 @@
       "graph_jsonl": [
         "{\"op\":\"set\",\"path\":\"profile_id\",\"value\":\"biotic_bubble_runner_fib\"}",
         "{\"op\":\"set\",\"path\":\"action_priors.quest_cycle.unknown_vocab\",\"value\":1.35}",
-        "{\"op\":\"set\",\"path\":\"action_priors.discover_biome.forecast\",\"value\":1.2}",
         "{\"op\":\"set\",\"path\":\"reward_terms.pair\",\"value\":46.0}"
       ]
     }

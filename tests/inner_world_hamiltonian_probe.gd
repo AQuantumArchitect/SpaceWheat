@@ -135,16 +135,16 @@ func _run() -> void:
 	if not outer_pos.is_empty():
 		inst.action_pop(outer_pos[0])
 
-	# --- Open the 🦅/🐇 inner world through the fractal service. ---
+	# --- Open the 🦅/🐇 inner world through Chart (the one way in). ---
 	var north := "🦅"
 	var south := "🐇"
-	inst._fractal().on_inject(outer_name, 0, north, north, south)
+	farm.world_tree.mint_generated(farm.world_tree.node_for_biome(outer_name), 0, north, south)
 	farm.incorporated_icons.append({"north": north, "south": south})
 	for e in [south, "🌱"]:
 		farm.economy.add_resource(e, 5000, "probe")
-	var res: Dictionary = inst.action_enter_icon(outer_name, 0)
+	var res: Dictionary = inst.action_chart(outer_name, 0)
 	if not bool(res.get("success", false)):
-		printerr("INNER_PROBE enter_icon failed: %s" % str(res))
+		printerr("INNER_PROBE chart failed: %s" % str(res))
 		quit(1)
 		return
 	var inner_name := str(res.get("biome_name", ""))
@@ -224,7 +224,7 @@ func _run() -> void:
 	var sig_before := str(qc.physics_signature)
 	var state = gsm.capture_state_from_game()
 	var saved_rho: Array = _diag(qc)
-	inst.action_ascend_fractal()
+	inst.action_ascend()
 	await process_frame
 	if farm.grid.has_biome(inner_name):
 		var b = farm.grid.get_biome(inner_name)

@@ -28,7 +28,7 @@ OUT_RUNTIME = DATA / "campaign_runtime.json"
 OFFER_KEYS = ("body", "hint", "faction", "type", "category", "math_note")
 
 
-def compile_flag(camp: dict, act: dict, ch: dict, b: dict, doors: dict) -> dict:
+def compile_flag(camp: dict, act: dict, ch: dict, b: dict) -> dict:
     preds = [{"type": "story_flag_set", "id": r} for r in b.get("requires", [])]
     preds += b.get("trigger", [])
     offer = b.get("offer")
@@ -71,8 +71,6 @@ def compile_flag(camp: dict, act: dict, ch: dict, b: dict, doors: dict) -> dict:
     for k in ("branch_group", "ending", "win"):
         if k in b:
             flag[k] = b[k]
-    if b["id"] in doors:
-        flag["chart"] = doors[b["id"]]
     if "fired_by" in b:
         flag["fired_by"] = b["fired_by"]
     return flag
@@ -138,7 +136,6 @@ def compile_verb_unlocks(spec: dict) -> dict:
 
 def compile_runtime(spec: dict) -> dict:
     unlocks = {"hats": {}, "menus": {}, "viz": {}}
-    charts = S.door_charts(spec)
     campaigns = []
     for camp in spec["campaigns"]:
         acts = []
@@ -171,8 +168,6 @@ def compile_runtime(spec: dict) -> dict:
         "unlocks": unlocks,
         "menu_steps": spec.get("menu_steps", {}),
         "verb_unlocks": compile_verb_unlocks(spec),
-        "charts": charts,
-        "chart_cost": {**S.door_price(spec), "_doc": spec["world_tree"]["_price_doc"]},
         "world_tree": compile_world_tree(spec),
         "resources": res,
         "guide": {k: v for k, v in spec.get("guide", {}).items() if not k.startswith("_")},
@@ -182,8 +177,7 @@ def compile_runtime(spec: dict) -> dict:
 
 def compile_all(spec: dict) -> dict:
     # Step order folds into `requires` (a no-op while every arc is one step).
-    doors = S.door_charts(spec)
-    flags = [compile_flag(c, a, ch, b, doors) for c, a, ch, b in S.iter_beats(S.fold_arc_order(spec))]
+    flags = [compile_flag(c, a, ch, b) for c, a, ch, b in S.iter_beats(S.fold_arc_order(spec))]
     # File order is the Arc tab's documented tiebreak: act order, stable.
     flags.sort(key=lambda f: f["act"])
     tch = S.tutorial_chapter(spec)

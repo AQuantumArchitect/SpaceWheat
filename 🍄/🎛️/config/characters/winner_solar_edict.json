@@ -25,7 +25,7 @@
       "graph_jsonl": [
         "{\"op\":\"set\",\"path\":\"profile_id\",\"value\":\"winner_solar_edict\"}",
         "{\"op\":\"set\",\"path\":\"action_priors.quest_cycle.base\",\"value\":2.3}",
-        "{\"op\":\"set\",\"path\":\"action_priors.discover_biome.base\",\"value\":0.8}",
+        "{\"op\":\"set\",\"path\":\"action_priors.chart.base\",\"value\":0.8}",
         "{\"op\":\"set\",\"path\":\"action_priors.lindblad_drain.base\",\"value\":0.6}",
         "{\"op\":\"set\",\"path\":\"reward_terms.active_quest\",\"value\":6.8}"
       ]

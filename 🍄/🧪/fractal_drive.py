@@ -50,7 +50,7 @@ def main() -> int:
         inj = (r_inj or {}).get("inject_result") or {}
         print("inject summary:", json.dumps(inj, ensure_ascii=False)[:1200], flush=True)
 
-        r_atlas = go("fractal_atlas")
+        r_atlas = go("world_tree")
         reg = 0
         if isinstance(inj, dict):
             reg = int(inj.get("qubit_index", -1))
@@ -59,15 +59,15 @@ def main() -> int:
                 reg = int(fr.get("register_id", 0) or 0)
             if reg < 0:
                 reg = 0
-        r_enter = go("enter_icon", biome="StarterForest", register_id=reg)
-        r_atlas2 = go("fractal_atlas")
-        r_asc = go("ascend_fractal")
-        r_atlas3 = go("fractal_atlas")
+        r_enter = go("chart", biome="StarterForest", register_id=reg)
+        r_atlas2 = go("world_tree")
+        r_asc = go("ascend")
+        r_atlas3 = go("world_tree")
 
-        # Prefer the full tree from the last successful fractal_atlas turn
+        # Prefer the full tree from the last successful world_tree turn
         for blob in (r_atlas3, r_atlas2, r_atlas):
-            fa = (blob or {}).get("fractal_atlas") or {}
-            tree = fa.get("atlas") if isinstance(fa, dict) else None
+            fa = (blob or {}).get("world_tree") or {}
+            tree = fa.get("world_tree") if isinstance(fa, dict) else None
             if isinstance(tree, dict) and tree.get("schema") == "world_tree/v1":
                 dest = VITALS / "world_tree.json"
                 # preserve swarm_overlay from example if present
@@ -86,7 +86,7 @@ def main() -> int:
         go("stop")
         ok_enter = False
         if isinstance(r_enter, dict):
-            ei = r_enter.get("enter_icon") or {}
+            ei = r_enter.get("chart") or {}
             ok_enter = bool(ei.get("success"))
         ok_inj = bool(isinstance(inj, dict) and inj.get("success"))
         print("\nDRIVE COMPLETE inject_ok=", ok_inj, "enter_ok=", ok_enter, flush=True)

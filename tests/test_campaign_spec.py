@@ -73,9 +73,11 @@ def test_chain_tested_recharts_lanternfall():
 
 
 def test_story_biomes_have_a_chart_beat():
+    """Every biome a story beat names is a row of the tree with a door beat (the tree
+    is the one place a door is written)."""
     flags = json.loads((ROOT / "Core/Quests/data/story_flags.json").read_text(encoding="utf-8"))
     start = {"TheDemos", "Village", "StarterForest"}
-    charted = {f["chart"] for f in flags if f.get("chart")}
+    charted = set(S.door_charts(S.load()).values())
     named = set()
     for f in flags:
         for p in (f.get("predicates", []) + ((f.get("arc_quest") or {}).get("state_predicates") or [])):
@@ -124,8 +126,8 @@ def test_old_saves_do_not_reopen_passed_doors_or_leak_postgame():
     assert "func flag_is_live" in qm and "opens_after" in qm
     restore = _src("Core/Story/StoryEngine.gd").split("func _restore_arc_quests_after_load")[1].split("\nfunc ")[0]
     assert "flag_door_is_resolved" in restore and "flag_is_live" in restore
-    chart = _src("Core/Farm.gd").split("func chart_target()")[1].split("\nfunc ")[0]
-    assert "flag_is_live" in chart
+    door = _src("Core/Farm.gd").split("func door_is_open")[1].split("\nfunc ")[0]
+    assert "flag_is_live" in door and "flag_door_is_resolved" in door
 
 
 def test_waiting_banner_prefers_the_critical_path():
@@ -136,11 +138,16 @@ def test_waiting_banner_prefers_the_critical_path():
 
 
 def test_chart_price_has_one_source():
+    """The price of a Chart is the tree's row (WorldTree.price): the banner and the guide
+    read it from there, and the campaign runtime no longer carries a price of its own."""
     prog = _src("UI/Core/UIProgression.gd")
     assert "_eagle_have() < 21.0" not in prog
-    assert "CampaignRuntime.chart_price()" in prog.split("static func _chart_price")[1].split("\nstatic func ")[0]
+    assert "world_tree.price(" in prog.split("static func _chart_cost")[1].split("\nstatic func ")[0]
+    guide = _src("Core/Campaign/Guide.gd").split("static func _chart(")[1].split("\nstatic func ")[0]
+    assert "tree.price(" in guide
     rt = _src("Core/Campaign/CampaignRuntime.gd")
-    assert "chart_cost()" in rt.split("static func chart_price")[1].split("\nstatic func ")[0]
+    for retired in ("func chart_cost", "func chart_price", "func chart_resource", "func charts"):
+        assert retired not in rt, retired
 
 
 def test_the_ending_warns_that_the_post_game_is_in_development():

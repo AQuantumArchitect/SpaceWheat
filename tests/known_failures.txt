@@ -3,30 +3,6 @@
 # Delete entries that XPASS or are no longer collected.
 # Failures outside this list fail the suite. Never add an entry for a new failure.
 
-# Captain charts a biome directly without the proposed discovery submenu.
-tests/test_discover_biome_confirm.py::test_add_biome_opens_a_pick_submenu
-
-# Captain charting names the story door's destination directly.
-tests/test_discover_biome_confirm.py::test_banner_and_chip_name_the_fish
-
-# The proposed confirm flow's separate plant price is absent.
-tests/test_discover_biome_confirm.py::test_claim_biome_is_the_plant_price
-
-# The network view lacks forecast links to unexplored biomes.
-tests/test_discover_biome_confirm.py::test_n_network_shows_fog_links_to_unexplored
-
-# The proposed discovery flow lacks a frozen peek candidate.
-tests/test_discover_biome_confirm.py::test_peek_freezes_the_named_land_until_confirm
-
-# Forecasts lack the proposed expandable candidate pool.
-tests/test_discover_biome_confirm.py::test_pressured_story_land_enters_a_pool_that_omitted_it
-
-# Woodlot now directs players to Captain R Chart Woodlot.
-tests/test_discover_biome_confirm.py::test_woodlot_door_names_timber_country_and_completes_on_load
-
-# The Woodlot cue no longer routes through the old Add Biome helper.
-tests/test_discover_biome_confirm.py::test_woodlot_off_rail_mills_captain_add_biome
-
 # Druid E no longer uses the asserted Shift or batch routing branch.
 tests/test_druid_chip_costs.py::test_multi_e_superpose_batches_and_applies_now
 

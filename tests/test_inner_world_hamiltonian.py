@@ -6,7 +6,7 @@ generated well but showed no Hamiltonian. Inner worlds are closed and pure
 library, exactly as an outer biome gets H from its icons.
 
 tests/inner_world_hamiltonian_probe.gd boots the real game, opens the 🦅/🐇
-inner world through FractalWorldService and reports:
+inner world through Chart (Farm.chart) and reports:
 
 - INNER_H: H is non-zero and Hermitian, L is empty, the regime is closed, and
   the viz cache carries the icons' H couplings (what the field draws).

@@ -136,8 +136,11 @@ func _run() -> void:
 	var before_tiers := {}
 	for nm in biomes:
 		before_tiers[nm] = _tiers(farm, biomes[nm])
+	var before_axes := {}
+	for nm in biomes:
+		before_axes[nm] = _axes(biomes[nm])
 	_trace({"phase": "before", "ledger": farm.incorporated_icons.size(), "lit": before,
-		"tiers": before_tiers})
+		"tiers": before_tiers, "axes": before_axes})
 
 	# ledger: incorporate the word on the StarterForest plot the strike will use.
 	var forest = biomes["StarterForest"]

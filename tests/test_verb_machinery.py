@@ -68,7 +68,9 @@ def test_hold_dispatch_runs_only_where_the_entry_names_a_verb(live):
         assert rows["ace hold+shift+" + key] == [], f"Ace hold Shift+{key} has no hold verb and is its Shift tap"
     # Shift runs the entry's shift verb: Mass Attend (swept, nothing marked), Mass Gather and Mass Strike
     # (over marked plots). Entries with no shift verb do nothing.
-    assert rows["captain shift+F"] == ["attend"] and rows["captain shift+Q"] == ["pop"]
+    # The Demos boots with three live registers: Mass Attend sweeps all of them, one mark gathers once.
+    assert c["live_cells"] == 3, c
+    assert rows["captain shift+F"] == ["attend"] * c["live_cells"] and rows["captain shift+Q"] == ["pop"]
     assert rows["ace shift+R"] == ["measure"]
     assert rows["captain shift+E"] == [] and rows["captain shift+R"] == []
     assert rows["ace shift+Q"] == [] and rows["ace shift+E"] == [] and rows["ace shift+F"] == []

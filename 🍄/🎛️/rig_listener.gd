@@ -42,10 +42,9 @@ extends SceneTree
 ## - recommend_timescale: {biome: String, top_k?: int}
 ## - auto_timescale: {biome: String, top_k?: int}
 ## - configure_economy: {overrides: {action_costs?, gate_costs?, quest_rewards?, production?}}
-## - configure_seed_state: {known_icons, unlocked_biomes, unexplored_biomes, active_biome, policy_graph_path?, policy_graph_jsonl?}
+## - configure_seed_state: {known_icons, unlocked_biomes, active_biome, policy_graph_path?, policy_graph_jsonl?}
 ## - probe_cycle: {biome: String}
-## - discover_biome (biome unlock/expansion)
-## - discovery_forecast — returns vocab-weighted probabilities for each unexplored biome
+## - chart {biome, register_id} / ascend / world_tree — the one way in, and the tree
 ## - victory_lap
 ## - victory_lap_partial: {selected_biomes?: [String], max_registers?: int, milk_spend?: int, phase_window?: int}
 ## - batcher_metrics
@@ -411,7 +410,6 @@ func _requires_quantum_instrument(action: String) -> bool:
 		"recommend_timescale",
 		"auto_timescale",
 		"configure_economy",
-		"configure_discovery",
 		"balance_snapshot",
 		"balance_patch",
 		"balance_reset",
@@ -424,10 +422,9 @@ func _requires_quantum_instrument(action: String) -> bool:
 		"action_preflight",
 		"configure_seed_state",
 		"probe_cycle",
-		"discover_biome",
-	"enter_icon",
-	"ascend_fractal",
-	"fractal_atlas",
+		"chart",
+		"ascend",
+		"world_tree",
 		"victory_lap",
 		"victory_lap_partial",
 	]
@@ -1510,11 +1507,6 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 					var pt_x := int(pt_pl["pos"][0])
 					if pt_x >= 0 and pt_x < pt_plot_keys.size() and float(pt_pl["screen_pos"][0]) >= 0.0:
 						pt[pt_plot_keys[pt_x]] = {"pos": pt_pl["pos"], "label": str(pt_pl.get("key", ""))}
-				var pt_here := str(pt_abm.get_active_biome())
-				for pt_d in pt_field.rig_fractal_portals().get("descend", []):
-					if str(pt_d.get("biome", "")) == pt_here:
-						pt["]"] = {"screen": pt_d["screen_pos"], "label": "descend %d" % int(pt_d["register_id"])}
-						break
 			result["targets"] = pt
 
 		"control_rect":
@@ -2487,25 +2479,27 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				result["offdiag_norm_per_bit"] = per_out
 
 
-		"enter_icon":
-			var ei_biome := str(cmd.get("biome", ""))
-			var ei_reg := int(cmd.get("register_id", cmd.get("qubit", -1)))
-			if _instrument.has_method("action_enter_icon"):
-				result["enter_icon"] = _instrument.action_enter_icon(ei_biome, ei_reg)
+		"chart":
+			# The one way in: Chart the icon at {biome, register} (the node the
+			# Captain's R would chart with the cursor there). Same path as the key.
+			var ch_biome := str(cmd.get("biome", ""))
+			var ch_reg := int(cmd.get("register_id", cmd.get("register", cmd.get("qubit", -1))))
+			if _instrument.has_method("action_chart"):
+				result["chart"] = _instrument.action_chart(ch_biome, ch_reg)
 			else:
-				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_enter_icon"}
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_chart"}
 
-		"ascend_fractal":
-			if _instrument.has_method("action_ascend_fractal"):
-				result["ascend_fractal"] = _instrument.action_ascend_fractal()
+		"ascend":
+			if _instrument.has_method("action_ascend"):
+				result["ascend"] = _instrument.action_ascend()
 			else:
-				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_ascend_fractal"}
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_ascend"}
 
-		"fractal_atlas":
-			if _instrument.has_method("action_fractal_atlas"):
-				result["fractal_atlas"] = _instrument.action_fractal_atlas()
+		"world_tree":
+			if _instrument.has_method("action_world_tree"):
+				result["world_tree"] = _instrument.action_world_tree()
 			else:
-				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_fractal_atlas"}
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_world_tree"}
 
 		"inject_icon":
 			# Optional north/south pick a SPECIFIC icon pair (duplicates are legal:
@@ -2725,16 +2719,6 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			else:
 				result["configured"] = _instrument.configure_economy(overrides)
 
-		"configure_discovery":
-			var weights = cmd.get("weights", {})
-			if weights is Dictionary and not weights.is_empty():
-				BiomeDiscoveryForecastService.configure(weights)
-				result["ok"] = true
-				result["weights"] = weights
-			else:
-				result["ok"] = false
-				result["error"] = "empty_weights"
-
 		"configure_seed_state":
 			result["seed_state"] = _instrument.configure_seed_state(cmd)
 
@@ -2748,50 +2732,6 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			result["probe"] = probe_data if full_probe else _slim_probe_result(probe_data)
 			if _snapshot_service and _snapshot_service.has_method("show_probe_cycle_status"):
 				_snapshot_service.show_probe_cycle_status(biome_name, probe_data)
-
-		"discover_biome":
-			if _instrument.has_method("action_discover_biome"):
-				result["discover_biome"] = _instrument.action_discover_biome()
-			# Attach discovery forecast to result
-			if _farm and _farm.has_method("compute_discovery_forecast"):
-				result["discovery_forecast"] = _farm.compute_discovery_forecast()
-
-		"pressure_debug":
-			# Trace _biomes_under_pressure piece by piece against the LIVE farm/qm.
-			var pd_farm = _live_farm()
-			var pdq = InstrumentLocator.resolve_quest_manager(pd_farm, pd_farm) if pd_farm != null else null
-			result["qm_found"] = pdq != null
-			if pdq != null and pd_farm != null:
-				result["n_flags"] = pdq.get_all_story_flags().size() if pdq.has_method("get_all_story_flags") else -1
-				result["fired"] = pd_farm.story_flags_fired.keys() if "story_flags_fired" in pd_farm else []
-				var trace: Dictionary = {}
-				for fl in pdq.get_all_story_flags():
-					if not (fl is Dictionary):
-						continue
-					var fid := str(fl.get("id", ""))
-					if fid not in ["chain_ends", "the_crossing", "ledger_opens", "spring_connects"]:
-						continue
-					var row := {"unfired": not pd_farm.story_flags_fired.has(fid), "preds": []}
-					for pr in fl.get("predicates", []):
-						if pr is Dictionary:
-							row["preds"].append({"type": pr.get("type"), "id": pr.get("id", ""), "biome": pr.get("biome", "")})
-					trace[fid] = row
-				result["trace"] = trace
-				result["pressured"] = BiomeDiscoveryForecastService._biomes_under_pressure(pd_farm)
-				result["projection"] = pdq.get_state_projection_snapshot() if pdq.has_method("get_state_projection_snapshot") else {}
-
-		"discovery_forecast":
-			# Read-only discovery diagnostic: the forecast the KEY PATH would draw
-			# from, plus farm-identity forensics across the three authorities that
-			# can diverge after a load (rig _farm, GSM active_farm, and the shell's
-			# QuantumInstrumentInput.farm — the farm real key presses act through).
-			var df_farm = _live_farm()
-			if df_farm and df_farm.has_method("compute_discovery_forecast"):
-				result["forecast"] = df_farm.compute_discovery_forecast()
-				result["pressured"] = BiomeDiscoveryForecastService._biomes_under_pressure(df_farm)
-				result["farms"] = _discovery_farm_identities()
-			else:
-				result = {"ok": false, "turn": turn_id, "action": action, "error": "forecast_unavailable"}
 
 		"victory_lap":
 			result["victory_lap"] = _instrument.victory_lap()
@@ -3538,25 +3478,9 @@ func _configure_seed_state(cmd: Dictionary) -> Dictionary:
 		if unlocked_biomes.size() > 0 and str(gsm.current_state.active_biome_name) == "":
 			gsm.current_state.active_biome_name = str(unlocked_biomes[0])
 		out["unlocked_biomes"] = unlocked_biomes
-		var default_pool: Array[String] = []
-		var obs = get_root().get_node_or_null("ObservationFrame")
-		if obs and obs.has_method("get_loadable_biomes"):
-			default_pool = obs.get_loadable_biomes()
-		else:
-			default_pool = ["StarterForest", "Village", "BioticFlux", "StellarForges", "FungalNetworks", "VolcanicWorlds"]
-		var pool: Array[String] = []
-		for biome_name in default_pool:
-			if biome_name not in unlocked_biomes:
-				pool.append(biome_name)
-		gsm.current_state.unexplored_biome_pool = pool
 		var active_biome_manager = get_root().get_node_or_null("ActiveBiomeManager")
 		if active_biome_manager and active_biome_manager.has_method("set_biome_order"):
 			active_biome_manager.set_biome_order(unlocked_biomes)
-
-	var unexplored_biomes = _sanitize_biomes(cmd.get("unexplored_biomes", []))
-	if not unexplored_biomes.is_empty():
-		gsm.current_state.unexplored_biome_pool = unexplored_biomes.duplicate()
-		out["unexplored_biomes"] = unexplored_biomes
 
 	var active_biome = str(cmd.get("active_biome", ""))
 	if active_biome != "":
@@ -3994,7 +3918,7 @@ func _allow_rig_resource_injection() -> bool:
 
 
 ## A load swaps in a FRESH farm (SaveLoadCoordinator._attach_state_to_fresh_farm),
-## so every cached reference here goes stale — story_flags/discovery_forecast/etc.
+## so every cached reference here goes stale — story_flags/world_tree/etc.
 ## would silently read the shut-down pre-load farm (empty flags, no pressure).
 ## Rebind everything the way boot did.
 func _rebind_after_load(gsm) -> void:
@@ -4029,32 +3953,6 @@ func _live_farm():
 	if af != null and is_instance_valid(af):
 		_farm = af
 	return af
-
-
-## Farm-identity forensics for the discovery diagnostics (read-only). After a
-## load, three farm refs can silently diverge: the rig's _farm, GSM's
-## active_farm, and the shell's QuantumInstrumentInput.farm (the one real key
-## presses dispatch through). Discovery served off the wrong one is invisible
-## without this readout.
-func _discovery_farm_identities() -> Dictionary:
-	var out: Dictionary = {}
-	out["rig_farm"] = _farm_identity(_farm)
-	var gsm = get_root().get_node_or_null("GameStateManager")
-	var gsm_farm = gsm.active_farm if gsm and "active_farm" in gsm else null
-	out["gsm_farm"] = _farm_identity(gsm_farm)
-	var shell = InstrumentLocator.resolve_player_shell(get_root())
-	var qii = shell.instrument_input if shell and "instrument_input" in shell else null
-	var qii_farm = qii.farm if qii != null and is_instance_valid(qii) and "farm" in qii else null
-	out["keypath_farm"] = _farm_identity(qii_farm)
-	var shell_instrument = shell.quantum_instrument if shell and "quantum_instrument" in shell else null
-	var si_farm = shell_instrument.farm if shell_instrument != null and is_instance_valid(shell_instrument) and "farm" in shell_instrument else null
-	out["shell_instrument_farm"] = _farm_identity(si_farm)
-	out["converged"] = (
-		out["rig_farm"].get("id", -1) == out["gsm_farm"].get("id", -2)
-		and out["gsm_farm"].get("id", -1) == out["keypath_farm"].get("id", -2)
-		and out["gsm_farm"].get("id", -1) == out["shell_instrument_farm"].get("id", -2)
-	)
-	return out
 
 
 func _farm_identity(f) -> Dictionary:

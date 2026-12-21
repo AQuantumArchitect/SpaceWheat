@@ -29,8 +29,7 @@
       "template": "core:default",
       "graph_jsonl": [
         "{\"op\":\"set\",\"path\":\"profile_id\",\"value\":\"debt_rebel_fib\"}",
-        "{\"op\":\"set\",\"path\":\"action_priors.discover_biome.base\",\"value\":2.5}",
-        "{\"op\":\"set\",\"path\":\"action_priors.discover_biome.min_eagles\",\"value\":8.0}",
+        "{\"op\":\"set\",\"path\":\"action_priors.chart.base\",\"value\":2.5}",
         "{\"op\":\"set\",\"path\":\"action_priors.quest_cycle.frontier_bonus\",\"value\":2.5}",
         "{\"op\":\"set\",\"path\":\"action_priors.quest_cycle.unknown_vocab\",\"value\":1.8}",
         "{\"op\":\"set\",\"path\":\"action_priors.quest_cycle.milk_distance_gain\",\"value\":30.0}",

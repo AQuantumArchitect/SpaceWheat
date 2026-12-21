@@ -7,7 +7,7 @@ extends RefCounted
 ## caller (farm input, M overlay, headless runner, tests) can invoke them the
 ## same way:
 ##
-##   - discover_biome     (bring a biome into the spindle)
+##   - chart              (open the inside of the icon under the cursor)
 ##   - remove_biome       (cull a biome from the live pool)
 ##   - inject_icon        (expand a biome's signature / density matrix)
 ##   - remove_icon        (trim a biome's signature)
@@ -15,14 +15,14 @@ extends RefCounted
 ## Thin wrapper around QuantumInstrument.action_* methods — no policy, only
 ## routing.
 
-const KIND_DISCOVER_BIOME := "discover_biome"
+const KIND_CHART := "chart"
 const KIND_REMOVE_BIOME := "remove_biome"
 const KIND_INJECT_ICON := "inject_icon"
 const KIND_INJECT_ICON_PAIR := "inject_icon_pair"
 const KIND_REMOVE_ICON := "remove_icon"
 
 const KINDS := [
-	KIND_DISCOVER_BIOME,
+	KIND_CHART,
 	KIND_REMOVE_BIOME,
 	KIND_INJECT_ICON,
 	KIND_INJECT_ICON_PAIR,
@@ -38,7 +38,7 @@ static func is_macro_action(action_name: String) -> bool:
 ## Dispatch a macro action against a QuantumInstrument.
 ##
 ## args keys (by kind):
-##   discover_biome:          (none)
+##   chart:             biome_name, register_id
 ##   remove_biome:            (none)
 ##   inject_icon:       biome_name
 ##   inject_icon_pair:  biome_name, icon {north, south}
@@ -49,8 +49,8 @@ static func dispatch(instrument, kind: String, args: Dictionary = {}) -> Diction
 	if instrument == null:
 		return {"success": false, "error": "no_instrument", "message": "No QuantumInstrument provided"}
 	match kind:
-		KIND_DISCOVER_BIOME:
-			return instrument.action_discover_biome()
+		KIND_CHART:
+			return instrument.action_chart(str(args.get("biome_name", "")), int(args.get("register_id", -1)))
 		KIND_REMOVE_BIOME:
 			return instrument.action_remove_biome()
 		KIND_INJECT_ICON:

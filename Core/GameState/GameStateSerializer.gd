@@ -399,7 +399,7 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 			])
 
 	# Restore the DELIBERATE ripening-incorporation ledger (v7+) — gates
-	# fractal descent (FractalWorldService.enter_icon). Migration for saves at
+	# charting a generated inside (WorldTree.can_chart). Migration for saves at
 	# version <= 6: those saves carry no incorporated_icons field, but every
 	# fractal world the player ever entered left its opener's {north, south}
 	# baked onto register 0 of its materialized FX_* synthetic biome
@@ -567,6 +567,14 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 	if not has_register_infra:
 		_migrate_plot_infra_to_register(farm, state)
 
+	# The words the tree's doors promise take their seats (a version 11 save
+	# gains them in |0>, the old registers untouched).
+	if farm.has_method("seat_due_doors"):
+		var boot_mgr = farm.get_node_or_null("/root/BootManager")
+		if boot_mgr != null and boot_mgr.has_method("ensure_instrument_for"):
+			boot_mgr.ensure_instrument_for(farm)
+		farm.seat_due_doors()
+
 	# Restore selection state to QuantumInstrumentInput
 	if state.selected_plot_positions and state.selected_plot_positions.size() > 0:
 		var instrument_input = _find_quantum_instrument_input(farm)
@@ -711,10 +719,8 @@ func _capture_biome_progression_state(state: GameState, current_state: GameState
 	else:
 		state.unlocked_biomes = []
 
-	if observation_frame and observation_frame.has_method("get_unexplored_biomes"):
-		state.unexplored_biome_pool = observation_frame.get_unexplored_biomes()
-	elif current_state:
-		state.unexplored_biome_pool = current_state.unexplored_biome_pool.duplicate()
+	# There is no draw any more, so there is no pool to save.
+	state.unexplored_biome_pool = []
 
 	var active_biome_manager = _get_autoload("ActiveBiomeManager")
 	if active_biome_manager and active_biome_manager.has_method("get_active_biome"):
@@ -756,8 +762,8 @@ func _restore_biome_progression_state(state: GameState) -> void:
 			# the authority if it has diverged (covers partial headless boots
 			# and the window before ABM's deferred signal connect).
 			active_biome_manager.set_biome_order(unlocked_biomes)
-		if active_biome_manager.has_method("set_active_biome") and active_biome != "":
-			active_biome_manager.set_active_biome(active_biome)
+		# Standing where the save left you waits for the world tree
+		# (_restore_worlds): Farm.stand_in is the only mover.
 
 
 ## Canonical autoload accessor. Static so any class can call GameStateSerializer.get_autoload().
@@ -996,9 +1002,13 @@ func _restore_worlds(state: GameState, farm: Node) -> void:
 			push_warning("Inner world %s could not be rebuilt" % str(tree.nodes[id].get("name", id)))
 		else:
 			_log("info", "save", "🌀", "Rebuilt inner world %s from its seed" % str(tree.nodes[id].get("name", id)))
-	var here: String = tree.node_for_biome(state.active_biome_name)
+	# Stand where the save left you (the loaded state names it).
+	var standing := str(state.active_biome_name)
+	var here: String = tree.node_for_biome(standing)
 	if here != "":
-		tree.stand_at(here)
+		var stood: Dictionary = farm.stand_in(here)
+		if not bool(stood.get("success", false)):
+			push_warning("Could not stand in %s after the load: %s" % [standing, str(stood.get("message", ""))])
 
 
 ## A generated world's seed as a save recorded it: the seed itself, else the

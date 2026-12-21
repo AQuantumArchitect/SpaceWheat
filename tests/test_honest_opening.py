@@ -43,7 +43,7 @@ def test_the_honest_drive_never_reaches_for_a_seam():
     assert H.INPUT_VERBS == {"press_key"}
     banned = {"fire_flag", "grant_standing", "add_resource", "set_resource", "time_skip",
               "accept_quest", "accept_offer", "complete_quest", "complete_or_claim",
-              "claim_quest", "consume_berry", "start_at_beat", "discover_biome", "inject_icon"}
+              "claim_quest", "consume_berry", "start_at_beat", "chart", "ascend", "inject_icon"}
     assert not (H.READ_VERBS & banned)
 
 
@@ -65,6 +65,13 @@ def test_fresh_boot_plays_the_opening_at_player_parity(rig_boot):
     assert set(pr["by_class"]) == {"menu", "farm", "nav"}
     for act in ("act0", "act1"):
         assert pr["by_act"][act]["total"] > 0, act
+    # The one way between graphs is a slot key (the rail), Up (ascend) or Chart, the last two
+    # reached by wearing their hat. Every navigation press the drive reports is a slot key or
+    # a hat key, never a bracket or an arrow; Up and Chart are pressed as verbs of a hat.
+    nav = {str(k).lower() for k in pr["nav_keys"]}
+    assert nav, "the drive pressed no navigation key"
+    assert nav <= set(rep["slot_keys"]) | set(rep["hat_keys"]), (sorted(nav), rep["slot_keys"], rep["hat_keys"])
+    assert nav & set(rep["slot_keys"]), "the drive never stood in a graph by its slot key"
 
 
 # ---- the patient purchase (2026-12-12): watch the price, re-deal, wait, report -------------
