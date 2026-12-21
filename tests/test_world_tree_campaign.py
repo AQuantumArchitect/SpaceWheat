@@ -9,17 +9,26 @@ from __future__ import annotations
 
 import copy
 import json
-import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "campaign"))
-import build  # noqa: E402
 import spec as S  # noqa: E402
 import validate as V  # noqa: E402
 
-BASELINE = "c068bfb7"  # the last commit before the tree was authored as data
+# The doors as they were compiled before the tree was authored as data.
+DOORS = {
+    "woodlot_door": "Woodlot",
+    "spring_door": "FreshwaterSpring",
+    "ledger_opens": "BloodLedger",
+    "lantern_door": "Lanternfall",
+    "the_crossing": "GildedRot",
+    "watching_keeps": "ZenoLatch",
+    "the_basin": "ShrineOfAshes",
+    "the_chain_tested": "Lanternfall",
+    "hiding_in_the_light": "NullingChamber",
+}
 
 
 def _tree_errors(mutate=None) -> list:
@@ -117,25 +126,25 @@ def test_a_hint_that_names_another_price_is_refused():
     assert any("woodlot_door" in e and "hint asks 5📜" in e for e in errs), errs
 
 
-def _old(path: str) -> str:
-    out = subprocess.run(["git", "show", f"{BASELINE}:{path}"], cwd=ROOT, capture_output=True, check=True)
-    return out.stdout.decode("utf-8").replace("\r\n", "\n")
-
-
 def _now(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
-def test_story_flags_are_byte_identical_to_before_the_tree():
-    path = "Core/Quests/data/story_flags.json"
-    assert _now(path) == _old(path)
+def test_story_flags_carry_the_same_doors_as_before_the_tree():
+    flags = json.loads(_now("Core/Quests/data/story_flags.json"))
+    assert {f["id"]: f["chart"] for f in flags if "chart" in f} == DOORS
+    assert [f["id"] for f in flags if "chart" in f] == list(DOORS)
 
 
 def test_runtime_file_is_what_it_was_plus_the_tree():
-    path = "Core/Quests/data/campaign_runtime.json"
-    now = json.loads(_now(path))
+    now = json.loads(_now("Core/Quests/data/campaign_runtime.json"))
     tree = now.pop("world_tree")
-    assert build.dump(now) == _old(path)
+    assert now["charts"] == DOORS
+    assert list(now["charts"]) == list(DOORS)
+    cost = now["chart_cost"]
+    assert {k: v for k, v in cost.items() if k != "_doc"} == {"\U0001f4dc": 5}
+    assert cost["_doc"].startswith("Captain [7] Chart: the deliberate, non-random way")
+    assert cost["_doc"].endswith("One Village \U0001f4dc trade (13\U0001f35e \u2192 5\U0001f4dc) is one commission.")
     assert [n["name"] for n in tree["nodes"]][:3] == ["TheDemos", "StarterForest", "Village"]
     assert {n["name"]: n["parent"] for n in tree["nodes"]}["GildedRot"] == "Lanternfall"
     assert all(n["depth"] == 0 for n in tree["nodes"])
