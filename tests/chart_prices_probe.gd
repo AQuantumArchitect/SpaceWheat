@@ -75,7 +75,10 @@ func _run() -> void:
 	var village: String = tree.node_for_biome("Village")
 	var woodlot: String = tree.node_for_biome("Woodlot")
 	# Chart the Woodlot the real way so a generated inside can hang under it.
-	farm.story_flags_fired["woodlot_door"] = 0
+	var qm = app_root.get_player_shell().quest_manager
+	CampaignFixture.start_at_beat(farm, qm, "woodlot_door")
+	qm._fire_story_flag(qm._story_flag_by_id("woodlot_door"), farm)
+	await process_frame
 	farm.economy.add_resource("📜", 5, "probe")
 	var wood_chart: Dictionary = farm.chart(woodlot)
 	var depths: Array = []

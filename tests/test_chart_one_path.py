@@ -24,6 +24,7 @@ from conftest import ROOT, read_source
 
 PROBE = "tests/chart_one_path_probe.gd"
 TAGS = ("CASE_authored", "CASE_generated")
+CHECKS = ("START", "GEN")
 
 
 @pytest.fixture(scope="module")
@@ -38,13 +39,19 @@ def probe(tmp_path_factory):
     lines = {}
     for line in out.splitlines():
         tag, _, payload = line.partition(" ")
-        if tag in TAGS:
+        if tag in TAGS + CHECKS:
             lines[tag] = json.loads(payload)
     assert "SCRIPT ERROR" not in out, out[-4000:]
     assert result.returncode == 0, out[-4000:]
-    missing = [t for t in TAGS if t not in lines]
+    missing = [t for t in TAGS + CHECKS if t not in lines]
     assert not missing, (missing, out[-3000:])
     return lines
+
+
+def test_the_door_is_fired_by_the_story_and_the_generated_inside_sits_on_a_live_register(probe):
+    start = probe["START"]
+    assert start["ok"] and start["fired_door"] and start["door_open"], start
+    assert probe["GEN"]["node_at"] is True and probe["GEN"]["register"] >= 0, probe["GEN"]
 
 
 @pytest.mark.parametrize("tag", TAGS)

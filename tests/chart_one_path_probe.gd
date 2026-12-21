@@ -119,19 +119,10 @@ func _case(label: String, node_id: String, poor_node: String) -> Dictionary:
 	return out
 
 
-func _pairs_with_physics(avoid: Array) -> Array:
+func _has_physics(p0: String, p1: String) -> bool:
 	var reg = get_root().get_node("/root/IconRegistry")
 	var Proc = load("res://Core/Environment/ProceduralIconBiome.gd")
-	for r in reg.get_all():
-		var p0 := str(r.get("pole_0", ""))
-		var p1 := str(r.get("pole_1", ""))
-		if p0 == "" or p1 == "" or p0 == p1 or bool(r.get("anonymous", false)):
-			continue
-		if p0 in avoid or p1 in avoid:
-			continue
-		if Proc.has_physics(reg.get_icon_physics_by_pair(p0, p1)):
-			return [p0, p1]
-	return []
+	return Proc.has_physics(reg.get_icon_physics_by_pair(p0, p1))
 
 
 func _run() -> void:
@@ -166,7 +157,14 @@ func _run() -> void:
 	var tree = farm.world_tree
 
 	# The authored place: the Woodlot, its door fired.
-	farm.story_flags_fired["woodlot_door"] = 0
+	var qm = app_root.get_player_shell().quest_manager
+	var started: Dictionary = CampaignFixture.start_at_beat(farm, qm, "woodlot_door")
+	# start_at_beat replays the ancestors; the door beat itself fires the way the story fires it.
+	qm._fire_story_flag(qm._story_flag_by_id("woodlot_door"), farm)
+	await process_frame
+	_emit("START", {"ok": bool(started.get("ok", false)), "fired": started.get("fired", []),
+		"fired_door": farm.story_flags_fired.has("woodlot_door"),
+		"door_open": farm.door_is_open(tree.node_for_biome("Woodlot")), "notes": started.get("notes", [])})
 	var woodlot: String = tree.node_for_biome("Woodlot")
 	var authored: Dictionary = _case("authored", woodlot, woodlot)
 	for _f in range(5):
@@ -175,13 +173,23 @@ func _run() -> void:
 
 	# The generated inside: a pair with physics, under the Forest, incorporated.
 	var forest: String = tree.node_for_biome("StarterForest")
-	var pair: Array = _pairs_with_physics(["🦅", "🐇"])
-	if pair.is_empty():
-		printerr("CHART_ONE_PATH_PROBE no icon pair with physics")
+	var gen := ""
+	for entry in tree.ring(forest):
+		var cand: String = str(entry.get("node_id", ""))
+		if cand == "" or tree.is_authored(cand) or tree.is_charted(cand):
+			continue
+		var cp := str(entry.get("pair", "")).split("/")
+		if cp.size() != 2:
+			continue
+		if _has_physics(str(cp[0]), str(cp[1])):
+			gen = cand
+			farm.incorporated_icons.append({"north": str(cp[0]), "south": str(cp[1])})
+			break
+	if gen == "":
+		printerr("CHART_ONE_PATH_PROBE the forest has no uncharted register with physics")
 		quit(1)
 		return
-	farm.incorporated_icons.append({"north": pair[0], "south": pair[1]})
-	var gen: String = tree.mint_generated(forest, 0, pair[0], pair[1])
+	_emit("GEN", {"register": tree.register_of(gen), "node_at": tree.node_at(forest, tree.register_of(gen)) == gen})
 	var generated: Dictionary = _case("generated", gen, gen)
 	for _f in range(5):
 		await process_frame

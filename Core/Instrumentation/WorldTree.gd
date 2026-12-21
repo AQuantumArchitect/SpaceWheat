@@ -215,7 +215,10 @@ func _pair_at(graph_id: String, register: int) -> String:
 	return pair_of(str(axis.get("north", "")), str(axis.get("south", "")))
 
 
-func _register_of(node_id: String) -> int:
+## The register of its parent graph a node hangs from. An authored node's is
+## whichever register carries its pair now (-1 when none does); a generated
+## node's is the one it was minted on.
+func register_of(node_id: String) -> int:
 	var n: Dictionary = nodes.get(node_id, {})
 	if not bool(n.get("authored", false)):
 		return int(n.get("register", -1))
@@ -477,12 +480,12 @@ func route(from_id: String, to_id: String) -> Array:
 	if shared == 0 or from_id == to_id:
 		return []
 	if a.size() == b.size() and shared == a.size() - 1 and is_charted(to_id):
-		return [{"ring": "parent", "index": _register_of(to_id), "verb": "step"}]
+		return [{"ring": "parent", "index": register_of(to_id), "verb": "step"}]
 	var steps: Array = []
 	for _i in range(a.size() - shared):
 		steps.append({"verb": "ascend"})
 	for i in range(shared, b.size()):
-		steps.append({"ring": "here", "index": _register_of(str(b[i])), "verb": "chart"})
+		steps.append({"ring": "here", "index": register_of(str(b[i])), "verb": "chart"})
 	return steps
 
 
@@ -509,7 +512,7 @@ func _children(graph_id: String) -> Array:
 			kids.append(str(id))
 	var keyed: Array = []
 	for i in range(kids.size()):
-		var register := _register_of(kids[i])
+		var register := register_of(kids[i])
 		keyed.append([register if register >= 0 else 1 << 20, i, kids[i]])
 	keyed.sort()
 	return keyed.map(func(k): return k[2])
@@ -532,6 +535,7 @@ func to_dict() -> Dictionary:
 	for id in saved:
 		if bool(saved[id].get("authored", false)):
 			saved[id]["charted"] = is_charted(str(id))
+			saved[id]["register"] = register_of(str(id))
 	return {
 		"schema": SCHEMA,
 		"writer": writer,

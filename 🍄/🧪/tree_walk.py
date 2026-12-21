@@ -85,6 +85,11 @@ def chart_here(drive, name: str, settle: int = 30) -> Optional[str]:
     again = node_named(drive, name)
     if again is None or not again.get("charted"):
         return "Chart did not open %s from %s (register %d)" % (name, holder, reg)
+    standing = drive.t("biome_slots").get("active", "")
+    path = tree(drive).get("path", [])
+    if standing != name or not path or path[-1] != again.get("id"):
+        return "Chart opened %s but the active graph is %s (path ends at %s), not the inside" % (
+            name, standing or "none", path[-1] if path else "nothing")
     return None
 
 
