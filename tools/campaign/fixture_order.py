@@ -27,9 +27,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import spec as S  # noqa: E402
 
-# Biomes a fresh demos_normal run already holds, and the number of biome slots
-# (InputBindingRegistry.BIOME_KEYS = T Y U I O P).
-SEED_BIOMES = ("TheDemos", "Village", "StarterForest")
+# The biomes a fresh run already holds are the world tree's start set, read from
+# its rows; BIOME_SLOTS is the number of biome slots (InputBindingRegistry.BIOME_KEYS = T Y U I O P).
+SEED_BIOMES = tuple(S.start_biomes(S.load()))
 BIOME_SLOTS = 6
 
 
@@ -49,6 +49,7 @@ def plan(beat_id: str, spec: dict | None = None) -> dict:
         raise KeyError(beat_id)
     anc = S.ancestors(spec, beat_id, idx)
     beat = idx[beat_id][3]
+    door_of = S.door_charts(spec)
     hats, menus, viz, charted, teachings, doors = [], [], [], [], [], []
     for bid in anc + [beat_id]:
         b = idx[bid][3]
@@ -59,8 +60,8 @@ def plan(beat_id: str, spec: dict | None = None) -> dict:
                     out.append(name)
         if bid == beat_id:
             continue
-        if b.get("chart") and b["chart"] not in charted:
-            charted.append(b["chart"])
+        if bid in door_of and door_of[bid] not in charted:
+            charted.append(door_of[bid])
         if b.get("offer") is not None:
             doors.append(bid)
             t = b["offer"].get("teaches")

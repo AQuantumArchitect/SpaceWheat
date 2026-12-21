@@ -14,6 +14,9 @@ registries, the spec's teachings, plants, charts, grants and unlocks):
   verbs       every objective's verb (hat) is unlocked by then
   biomes      every biome an objective names is loaded by then, and every
               non-start story biome has a guaranteed Captain chart beat
+  world tree  `world_tree` is one tree: one root; each row hangs from a register
+              its parent graph has when its door opens, parent charted first;
+              at most six registers a graph; every biome a beat names is a row
   vocabulary  every planted word is known by then; Incorporate is taught
               before any objective counts berries
   supply      every resource a step spends has a live source by then, and a
@@ -113,12 +116,17 @@ def admitted(bs, fs, pair_owners, name: str) -> set:
 
 
 def scenario_start(path: Path) -> dict:
+    """The starting wallet and known icons. The starting biomes are the tree's (spec.start_biomes)."""
     txt = path.read_text(encoding="utf-8")
     wallet = {n(k): int(v) for k, v in re.findall(r'"([^"]+)":\s*(\d+)', txt.split("tributes_paid")[0])}
     icons = [(n(a), n(b)) for a, b in re.findall(r'"north":\s*"([^"]+)",\s*"south":\s*"([^"]+)"', txt)]
-    m = re.search(r'unlocked_biomes = Array\[String\]\(\[(.*?)\]\)', txt)
-    biomes = re.findall(r'"([^"]+)"', m.group(1)) if m else []
-    return {"wallet": wallet, "icons": icons, "biomes": biomes}
+    return {"wallet": wallet, "icons": icons}
+
+
+def scenario_biomes(path: Path) -> list:
+    """The biomes the scenario file unlocks at boot (checked against the tree's start set)."""
+    m = re.search(r'unlocked_biomes = Array\[String\]\(\[(.*?)\]\)', path.read_text(encoding="utf-8"))
+    return re.findall(r'"([^"]+)"', m.group(1)) if m else []
 
 
 # ---------------------------------------------------------------- verbs
@@ -127,6 +135,100 @@ def hat_gates(spec: dict) -> tuple:
     """(start hats, gate -> hat, predicate type -> hat), all from the spec's hat_gates block."""
     g = spec.get("hat_gates", {})
     return set(g.get("start", [])), g.get("gate_hat", {}), g.get("predicate_hat", {})
+
+
+def _pair(text: str):
+    """"N/S" -> (north, south) with variation selectors removed, or None when malformed."""
+    parts = str(text).split("/")
+    if len(parts) != 2 or not parts[0] or not parts[1]:
+        return None
+    return (n(parts[0]), n(parts[1]))
+
+
+def check_world_tree(spec: dict, R: "Report", index: dict) -> None:
+    """The world tree in the spec is one tree: one root, every row hung from a
+    register its parent graph really has when the door opens, charted parent
+    first, at most six registers a graph, real biomes, one price, and every
+    biome a beat names is a row."""
+    fs, bs, _owners = load_world()
+    rows = S.tree_rows(spec)
+    if not rows:
+        R.err("world_tree", "has no rows")
+        return
+    by_path = {tuple(r["path"]): r for r in rows}
+    roots = [r for r in rows if len(r["path"]) == 1]
+    if len(roots) > 1:
+        R.err("world_tree", "more than one root: " + ", ".join(r["name"] for r in roots))
+    if not roots:
+        R.err("world_tree", "has no root (a row with a one-pair path)")
+    names = [r["name"] for r in rows]
+    for row in rows:
+        name = row["name"]
+        pairs = [_pair(p) for p in row["path"]]
+        if not pairs or any(p is None for p in pairs):
+            R.err(name, f"path {row['path']!r} has a pair that is not N/S with both poles")
+            continue
+        if names.count(name) > 1:
+            R.err(name, "appears in more than one row")
+        if name not in bs:
+            R.err(name, "is not a biome in biomes.json")
+        for bid in [row["seat"]] + [d for d in row["door"] if d != "boot"]:
+            if bid != "boot" and bid not in index:
+                R.err(name, f"names unknown beat {bid!r}")
+        if len(row["path"]) > 1 and tuple(row["path"][:-1]) not in by_path:
+            R.err(name, f"parent path {row['path'][:-1]!r} is not the path of another row")
+    sibling_pairs: dict = {}
+    registers: dict = {}
+    for row in rows:
+        path = tuple(row["path"])
+        if len(path) < 2 or tuple(path[:-1]) not in by_path:
+            continue
+        name = row["name"]
+        parent = by_path[path[:-1]]
+        pname = parent["name"]
+        pair = _pair(path[-1])
+        if pair is None or any(_pair(p) is None for p in path):
+            continue
+        held = boot_pairs(bs, fs, pname)
+        # 2: the hanging pair is a register of the parent when the door opens
+        for door in row["door"]:
+            if door == "boot":
+                ok = row["seat"] == "boot" or pair in held
+            else:
+                before = set(S.ancestors(spec, door, index)) if door in index else set()
+                ok = pair in held or row["seat"] in ("boot", door) or row["seat"] in before
+            if not ok:
+                R.err(name, f"{path[-1]} is not a register of {pname} when {door} opens")
+        # 3: the parent graph is charted before the door opens
+        pdoors = parent["door"]
+        for door in row["door"]:
+            if pdoors == ["boot"]:
+                continue
+            before = set(S.ancestors(spec, door, index)) if door in index else set()
+            if door == "boot" or not (set(pdoors) & before):
+                R.err(name, f"parent not charted before {door} opens ({pname} opens at {pdoors})")
+        sibling_pairs.setdefault(pname, []).append((pair, name))
+        registers.setdefault(pname, set()).add(pair)
+    # 4: at most six registers a graph, one row to a pair
+    for pname, hung in sibling_pairs.items():
+        seen: dict = {}
+        for pair, name in hung:
+            if pair in seen:
+                R.err(name, f"{pair[0]}/{pair[1]} is seated twice under {pname} (also {seen[pair]})")
+            seen[pair] = name
+        total = set(boot_pairs(bs, fs, pname)) | registers[pname]
+        if len(total) > 6:
+            R.err(pname, f"more than 6 registers ({len(total)})")
+    # 6: every biome a beat names is part of the tree
+    rowed = set(names)
+    for _c, _a, _ch, b in S.iter_beats(spec):
+        for pred in list(b.get("objective", [])) + list(b.get("trigger", [])):
+            biome = pred.get("biome") if isinstance(pred, dict) else None
+            if isinstance(biome, str) and biome not in rowed:
+                R.err(b["id"], f"{biome} is not part of the world tree")
+    # 8: the scenario file boots the graphs the tree says are charted at boot
+    if sorted(scenario_biomes(ROOT / "Scenarios" / "demos_normal.tres")) != sorted(S.start_biomes(spec)):
+        R.err("world_tree", "the starting graphs differ from Scenarios/demos_normal.tres unlocked_biomes")
 
 
 TOOL_CONFIG = ROOT / "Core" / "GameState" / "ToolConfig.gd"
@@ -213,6 +315,7 @@ def validate(spec: dict, report_table: bool = False) -> Report:
     index = S.beats_by_id(spec)
     start_hats, gate_hat, predicate_hat = hat_gates(spec)
     check_verb_unlocks(spec, R, index)
+    check_world_tree(spec, R, index)
     resources = {k: v for k, v in spec.get("resources", {}).items() if not k.startswith("_")}
 
     # ---------------- structure
@@ -274,8 +377,10 @@ def validate(spec: dict, report_table: bool = False) -> Report:
                 R.err(f"tutorial step {step.get('tutorial_step')}", f"unlock_flags {f!r} is not a fired_by beat")
 
     # ---------------- per-beat replay
-    start_biomes = set(start["biomes"])
-    charts = {b["chart"]: b["id"] for _, _, _, b in S.iter_beats(spec) if b.get("chart")}
+    start_biomes = set(S.start_biomes(spec))
+    door_of = S.door_charts(spec)
+    charts = {biome: bid for bid, biome in door_of.items()}
+    row_of = {r["name"]: r for r in S.tree_rows(spec)}
     tut_hats_steps = S.tutorial_steps(spec)
 
     def contributions(bid: str) -> dict:
@@ -286,8 +391,8 @@ def validate(spec: dict, report_table: bool = False) -> Report:
                 out["biomes"].add(p["biome"])
             if p.get("type") == "atom_in_biome":
                 out["plants"].append((p["biome"], n(p["atom"])))
-        if b.get("chart"):
-            out["biomes"].add(b["chart"])
+        if bid in door_of:
+            out["biomes"].add(door_of[bid])
         off = b.get("offer")
         if off and off.get("teaches"):
             out["teach"].append(tuple(n(x) for x in off["teaches"]))
@@ -337,7 +442,7 @@ def validate(spec: dict, report_table: bool = False) -> Report:
         hats |= me["hats"]
         for k, v in me["standing"].items():
             stand[k] = stand.get(k, 0) + v
-        own_chart = b.get("chart")
+        own_chart = door_of.get(bid)
         avail_biomes = biomes | ({own_chart} if own_chart else set())
         incorporates_taught = "first_breath" in anc or bid == "first_breath"
 
@@ -457,16 +562,14 @@ def validate(spec: dict, report_table: bool = False) -> Report:
                     R.err(bid, f"{fac} has no contract board in any loaded biome")
         # chart cost
         if own_chart:
-            for res in spec.get("chart_cost", {}):
-                if res.startswith("_"):
-                    continue
+            price = row_of[own_chart]["price"]
+            for res in price:
                 if res not in gather | market:
                     R.err(bid, f"charting costs {res}, which no loaded plot or board supplies")
             # the hint names the price the chart actually charges
             hint = str((b.get("offer") or {}).get("hint", ""))
             for amt, res in re.findall(r"Need (\d+)(\S+)", hint):
-                if int(spec.get("chart_cost", {}).get(res, -1)) != int(amt):
-                    price = {k: v for k, v in spec.get("chart_cost", {}).items() if not k.startswith("_")}
+                if int(price.get(res, -1)) != int(amt):
                     R.err(bid, f"hint asks {amt}{res}, but the chart costs {price}")
         # one ask
         if b.get("offer") and b.get("trigger") and b.get("objective") == b.get("trigger"):
@@ -491,9 +594,10 @@ def validate(spec: dict, report_table: bool = False) -> Report:
                     R.err(res, f"{tr.get('biome')} trade asks for {give}, which no plot there or at home yields")
             if tr.get("biome") not in bs:
                 R.err(res, f"trade names unknown biome {tr.get('biome')!r}")
-    for res in spec.get("chart_cost", {}):
-        if not res.startswith("_") and res not in resources:
-            R.err(res, "chart cost has no resources entry (supply + rescue)")
+    for row in S.tree_rows(spec):
+        for res in row["price"]:
+            if res not in resources:
+                R.err(res, "chart cost has no resources entry (supply + rescue)")
 
     check_guide(spec, R)
     check_hints(spec, R)

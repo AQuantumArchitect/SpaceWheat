@@ -62,9 +62,10 @@ def test_offered_beats_open_on_requires_alone():
 def test_chain_tested_recharts_lanternfall():
     """Slots fill; Lanternfall is culled for Shrine. the_chain_tested must
     Chart the coast again, not assume the ancestor load still stands."""
-    idx = S.beats_by_id(S.load())
+    spec = S.load()
+    idx = S.beats_by_id(spec)
     _camp, _act, _ch, beat = idx["the_chain_tested"]
-    assert beat.get("chart") == "Lanternfall"
+    assert S.door_charts(spec)["the_chain_tested"] == "Lanternfall"
     kinds = [p.get("type") for p in beat.get("objective", [])]
     biomes = [p.get("biome") for p in beat.get("objective", [])]
     assert "biome_evolving" in kinds
@@ -101,7 +102,8 @@ def test_validator_catches_a_broken_campaign():
         return validate.validate(sp).errors
 
     assert broken(lambda sp, i: i["mill_wakes"].__setitem__("requires", []))
-    assert broken(lambda sp, i: i["woodlot_door"].pop("chart"))
+    assert broken(lambda sp, i: sp["world_tree"]["nodes"].remove(
+        next(r for r in sp["world_tree"]["nodes"] if r["name"] == "Woodlot")))
     assert broken(lambda sp, i: sp["resources"]["🪓"].__setitem__("trades", []))
     assert broken(lambda sp, i: sp["params"]["hub"].__setitem__("signature", 40))
     assert broken(lambda sp, i: sp["params"]["ladder"].__setitem__("timber_teaching", 0.9))

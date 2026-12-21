@@ -211,9 +211,179 @@
    ]
   }
  },
- "chart_cost": {
-  "📜": 5,
-  "_doc": "Captain [7] Chart: the deliberate, non-random way to reach a story biome while its door beat is open. Same price as a random Add Biome pull (action_costs.discover_biome). Paid in 📜: the Carrion Throne's paperwork commissions the Captain; 🦅 stays the Throne's emblem. One Village 📜 trade (13🍞 → 5📜) is one commission."
+ "world_tree": {
+  "_doc": "The world as one tree of graphs (tree C). path = icon pairs from the top: the first row is the root (the inside of 👥/🌾); a row hangs from the register of its parent graph that holds the last pair. seat = when that pair is written into the parent graph ('boot' or a beat id; a pair the parent boots with needs no seat but names 'boot'). door = beats any one of which opens the first Chart (the beat has fired, its arc quest is not resolved, it is live), or 'boot'. price {} = free. boot_charted = charted on a fresh boot. Post-game rows hang from the graph the player works in when their door opens, seated when the door opens: no graph the tree already holds had the pair at boot.",
+  "_price_doc": "Captain [7] Chart: the deliberate, non-random way to reach a story biome while its door beat is open. Same price as a random Add Biome pull (action_costs.discover_biome). Paid in 📜: the Carrion Throne's paperwork commissions the Captain; 🦅 stays the Throne's emblem. One Village 📜 trade (13🍞 → 5📜) is one commission.",
+  "generated": {
+   "depth_cap": 3,
+   "incorporate_gate": true
+  },
+  "nodes": [
+   {
+    "name": "TheDemos",
+    "path": [
+     "👥/🌾"
+    ],
+    "seat": "boot",
+    "door": [
+     "boot"
+    ],
+    "price": {}
+   },
+   {
+    "name": "StarterForest",
+    "path": [
+     "👥/🌾",
+     "🦅/🐇"
+    ],
+    "seat": "boot",
+    "door": [
+     "boot"
+    ],
+    "price": {},
+    "boot_charted": true
+   },
+   {
+    "name": "Village",
+    "path": [
+     "👥/🌾",
+     "💰/⚙"
+    ],
+    "seat": "boot",
+    "door": [
+     "boot"
+    ],
+    "price": {},
+    "boot_charted": true
+   },
+   {
+    "name": "Woodlot",
+    "path": [
+     "👥/🌾",
+     "💰/⚙",
+     "👥/🍞"
+    ],
+    "seat": "boot",
+    "door": [
+     "woodlot_door"
+    ],
+    "price": {
+     "📜": 5
+    }
+   },
+   {
+    "name": "FreshwaterSpring",
+    "path": [
+     "👥/🌾",
+     "💰/⚙",
+     "🔥/❄"
+    ],
+    "seat": "boot",
+    "door": [
+     "spring_door"
+    ],
+    "price": {
+     "📜": 5
+    }
+   },
+   {
+    "name": "BloodLedger",
+    "path": [
+     "👥/🌾",
+     "🦅/🩸"
+    ],
+    "seat": "ledger_opens",
+    "door": [
+     "ledger_opens"
+    ],
+    "price": {
+     "📜": 5
+    }
+   },
+   {
+    "name": "Lanternfall",
+    "path": [
+     "👥/🌾",
+     "💰/⚙",
+     "🪔/🗼"
+    ],
+    "seat": "lantern_door",
+    "door": [
+     "lantern_door",
+     "the_chain_tested"
+    ],
+    "price": {
+     "📜": 5
+    }
+   },
+   {
+    "name": "GildedRot",
+    "path": [
+     "👥/🌾",
+     "💰/⚙",
+     "🪔/🗼",
+     "🌹/🥀"
+    ],
+    "seat": "the_crossing",
+    "door": [
+     "the_crossing"
+    ],
+    "price": {
+     "📜": 5
+    }
+   },
+   {
+    "name": "ZenoLatch",
+    "path": [
+     "👥/🌾",
+     "💰/⚙",
+     "🪔/🗼",
+     "🌹/🥀",
+     "🪔/📯"
+    ],
+    "seat": "watching_keeps",
+    "door": [
+     "watching_keeps"
+    ],
+    "price": {
+     "📜": 5
+    }
+   },
+   {
+    "name": "ShrineOfAshes",
+    "path": [
+     "👥/🌾",
+     "💰/⚙",
+     "🪔/🗼",
+     "🌹/🥀",
+     "🪔/📯",
+     "💀/⚱"
+    ],
+    "seat": "the_basin",
+    "door": [
+     "the_basin"
+    ],
+    "price": {
+     "📜": 5
+    }
+   },
+   {
+    "name": "NullingChamber",
+    "path": [
+     "👥/🌾",
+     "💰/⚙",
+     "🪔/🗼",
+     "🔭/📍"
+    ],
+    "seat": "hiding_in_the_light",
+    "door": [
+     "hiding_in_the_light"
+    ],
+    "price": {
+     "📜": 5
+    }
+   }
+  ]
  },
  "menu_steps": {
   "quests": 1
@@ -851,7 +1021,6 @@
           "faction": "Millwright's Union",
           "math_note": "Structural predicate: fires the instant the Woodlot biome is loaded and has a live QuantumComputer (1.0), no soft gate."
          },
-         "chart": "Woodlot",
          "on_open": {
           "standing": {
            "Millwright's Union": {
@@ -1024,7 +1193,6 @@
           "faction": "Hearth Keepers",
           "math_note": "Structural predicate: fires the instant the FreshwaterSpring biome is loaded and has a live QuantumComputer (1.0), no soft gate."
          },
-         "chart": "FreshwaterSpring",
          "on_open": {
           "standing": {
            "Hearth Keepers": {
@@ -1866,7 +2034,6 @@
            "🏰"
           ]
          },
-         "chart": "BloodLedger",
          "on_open": {
           "standing": {
            "Carrion Throne": {
@@ -2541,7 +2708,6 @@
           "hint": "Need 5📜 (Village board). Then Captain [7], [R] Chart Lanternfall.",
           "faction": "Lamplighters"
          },
-         "chart": "Lanternfall",
          "on_open": {
           "standing": {
            "Lamplighters": {
@@ -2709,7 +2875,6 @@
           "body": "Bring Light In — carry something coherent into the gilded rot: superpose a qubit there and hold its coherence.",
           "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Gilded Rot. Then Druid [0]: rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson."
          },
-         "chart": "GildedRot",
          "on_open": {
           "standing": {
            "Carrion Throne": {
@@ -2781,7 +2946,6 @@
           "body": "Keep the Horn — the Lamplighters' horn is dying into the open air. Watch it alive: measure it over and over, and keep 📯 burning.",
           "hint": "Need 5📜 (Village board). Captain [7], [R] Chart the Zeno Latch. Then Ace [8]: strike 📯 again and again — stop watching and the drain wins. Six glances is a start; a vigil is better."
          },
-         "chart": "ZenoLatch",
          "on_open": {
           "standing": {
            "Lamplighters": {
@@ -2882,7 +3046,6 @@
           "body": "Fill the Urn — push the shrine's urn ⚱ past its threshold and let the basin take over: hold ⚱ above 50% after your hands leave it.",
           "hint": "In the Shrine of Ashes: Druid [0], Superpose [E] the urn plot off its 💀 pole. Ash calls to ash — past the tipping point the urn fills itself (the gated channel feeds on its own population). Feel the moment the world stops needing you: that is hysteresis."
          },
-         "chart": "ShrineOfAshes",
          "on_open": {
           "standing": {
            "Brotherhood of Ash": {
@@ -2919,7 +3082,6 @@
           "body": "The Bridge Holds — with the Bath drinking at Lanternfall, keep the bridge lantern 🌉 above 35% while the biome grays around it.",
           "hint": "Captain [7], [R] Chart Lanternfall. Feed the ends."
          },
-         "chart": "Lanternfall",
          "on_open": {
           "standing": {
            "Lamplighters": {
@@ -2954,7 +3116,6 @@
           "body": "The Dark State — the telescope 🔭 leaks to the void. Build the interference that hides it: hold 🔭 above 45% in spite of the drain.",
           "hint": "You cannot outfeed the leak; you can only make the leak blind. Arrange the couplings so the paths into the drain cancel — the population that remains is standing in the dark state."
          },
-         "chart": "NullingChamber",
          "on_open": {
           "standing": {
            "Cartographers of the Impossible": {

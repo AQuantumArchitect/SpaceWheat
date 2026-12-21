@@ -28,7 +28,7 @@ OUT_RUNTIME = DATA / "campaign_runtime.json"
 OFFER_KEYS = ("body", "hint", "faction", "type", "category", "math_note")
 
 
-def compile_flag(camp: dict, act: dict, ch: dict, b: dict) -> dict:
+def compile_flag(camp: dict, act: dict, ch: dict, b: dict, doors: dict) -> dict:
     preds = [{"type": "story_flag_set", "id": r} for r in b.get("requires", [])]
     preds += b.get("trigger", [])
     offer = b.get("offer")
@@ -68,10 +68,26 @@ def compile_flag(camp: dict, act: dict, ch: dict, b: dict) -> dict:
     for k in ("regime_changes", "physics_changes"):
         if k in on_open:
             flag[k] = on_open[k]
-    for k in ("branch_group", "ending", "win", "chart", "fired_by"):
+    for k in ("branch_group", "ending", "win"):
         if k in b:
             flag[k] = b[k]
+    if b["id"] in doors:
+        flag["chart"] = doors[b["id"]]
+    if "fired_by" in b:
+        flag["fired_by"] = b["fired_by"]
     return flag
+
+
+def compile_world_tree(spec: dict) -> dict:
+    """The tree for the runtime file: rows verbatim, plus `depth` (0 for every
+    authored row: depth counts from the nearest authored graph) and `parent`
+    (the parent row's name, "" for the root)."""
+    nodes = []
+    for row in S.tree_rows(spec):
+        parent = S.parent_row(spec, row)
+        nodes.append({**row, "depth": 0, "parent": parent["name"] if parent else ""})
+    block = spec.get("world_tree", {})
+    return {"generated": block.get("generated", {}), "nodes": nodes}
 
 
 def compile_arcs(spec: dict) -> dict:
@@ -122,7 +138,7 @@ def compile_verb_unlocks(spec: dict) -> dict:
 
 def compile_runtime(spec: dict) -> dict:
     unlocks = {"hats": {}, "menus": {}, "viz": {}}
-    charts = {}
+    charts = S.door_charts(spec)
     campaigns = []
     for camp in spec["campaigns"]:
         acts = []
@@ -143,8 +159,6 @@ def compile_runtime(spec: dict) -> dict:
         for kind in ("hats", "menus", "viz"):
             for name in unlock.get(kind, []):
                 unlocks[kind].setdefault(name, []).append(b["id"])
-        if b.get("chart"):
-            charts[b["id"]] = b["chart"]
     for kind, table in spec.get("legacy_unlocks", {}).items():
         if kind.startswith("_"):
             continue
@@ -158,7 +172,8 @@ def compile_runtime(spec: dict) -> dict:
         "menu_steps": spec.get("menu_steps", {}),
         "verb_unlocks": compile_verb_unlocks(spec),
         "charts": charts,
-        "chart_cost": spec.get("chart_cost", {}),
+        "chart_cost": {**S.door_price(spec), "_doc": spec["world_tree"]["_price_doc"]},
+        "world_tree": compile_world_tree(spec),
         "resources": res,
         "guide": {k: v for k, v in spec.get("guide", {}).items() if not k.startswith("_")},
         **compile_arcs(spec),
@@ -167,7 +182,8 @@ def compile_runtime(spec: dict) -> dict:
 
 def compile_all(spec: dict) -> dict:
     # Step order folds into `requires` (a no-op while every arc is one step).
-    flags = [compile_flag(c, a, ch, b) for c, a, ch, b in S.iter_beats(S.fold_arc_order(spec))]
+    doors = S.door_charts(spec)
+    flags = [compile_flag(c, a, ch, b, doors) for c, a, ch, b in S.iter_beats(S.fold_arc_order(spec))]
     # File order is the Arc tab's documented tiebreak: act order, stable.
     flags.sort(key=lambda f: f["act"])
     tch = S.tutorial_chapter(spec)

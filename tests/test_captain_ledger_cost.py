@@ -1,6 +1,6 @@
 """Captain discovery costs 📜 (Carrion Throne paperwork), not 🦅 — issue #103.
 
-- Chart (campaign chart_cost) and the random Add Biome (action_costs.
+- Chart (the world tree rows' price) and the random Add Biome (action_costs.
   discover_biome) charge the same 📜 price, and no 🦅.
 - 📜 is not in the starting wallet; the Village board sells it from the
   first day (low-water rescue, not quest-gated), so it is buyable before the
@@ -32,7 +32,7 @@ def _spec() -> dict:
 
 
 def _chart_cost() -> dict:
-    return {k: v for k, v in _spec()["chart_cost"].items() if not k.startswith("_")}
+    return S.door_price(_spec())
 
 
 def _discover_cost() -> dict:
@@ -56,8 +56,10 @@ def test_chart_and_add_biome_cost_ledger_not_eagles():
 
 def test_chart_hints_name_the_ledger_price():
     named = 0
-    for _, _, _, b in S.iter_beats(_spec()):
-        if not b.get("chart"):
+    spec = _spec()
+    doors = S.door_charts(spec)
+    for _, _, _, b in S.iter_beats(spec):
+        if b["id"] not in doors:
             continue
         hint = str((b.get("offer") or {}).get("hint", ""))
         assert "21🦅" not in hint, b["id"]
@@ -86,7 +88,7 @@ def test_ledger_is_sold_on_the_village_board_from_day_one():
     # Reachable: the Village is a starting biome, the trade's ask grows there,
     # and 📜 is not simply handed over in the starting wallet.
     start = V.scenario_start(SCENARIO)
-    assert "Village" in start["biomes"]
+    assert "Village" in S.start_biomes(_spec())
     assert start["wallet"].get("📜", 0) == 0
     fs, bs, _ = V.load_world()
     village_atoms = {x for p in V.boot_pairs(bs, fs, "Village") for x in p}
@@ -98,7 +100,7 @@ def test_captain_is_taught_by_a_chart_beat_the_validator_accepts():
     # Stage 1b: the Captain is a start hat; Chart, Compass and Cull unlock at the flags of the
     # two beats that teach the chart (woodlot_door, spring_door).
     teach = [b for _, _, _, b in S.iter_beats(spec) if b.get("id") in ("woodlot_door", "spring_door")]
-    assert len(teach) == 2 and all(b.get("chart") for b in teach)
+    assert len(teach) == 2 and all(b["id"] in S.door_charts(spec) for b in teach)
     assert "captain" in spec["hat_gates"]["start"]
     report = V.validate(spec)
     assert report.errors == [], report.errors

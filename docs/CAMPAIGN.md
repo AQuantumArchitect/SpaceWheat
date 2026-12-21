@@ -54,11 +54,21 @@ A **beat** is one story step:
   is read when the player claims (compiled to `arc_quest.done_beat`; the Story
   tab logs it as `<id>:done` and a 📜 toast carries its first sentence). Write
   the payoff there.
-- `chart: <Biome>` marks a **door**. While it is open, the Captain can chart that
-  biome deliberately (not a random pull) for `chart_cost` (5📜, the Carrion
-  Throne's paperwork; the random Add Biome charges the same). A chart beat's
-  hint that names a price ("Need 5📜") must match `chart_cost`; the
+- A **door** is a beat named in a `world_tree` row's `door` list (a beat carries no
+  chart key). While it is open, the Captain can chart that row's biome
+  deliberately (not a random pull) for the row's `price` (5📜, the Carrion
+  Throne's paperwork; the random Add Biome charges the same). A door beat's
+  hint that names a price ("Need 5📜") must match the row's price; the
   validator checks it.
+- **`world_tree`** is the world as one tree of graphs, the only place a node's
+  parent, hanging icon, seat, door and price are written. `path` is the icon
+  pairs from the top (the first row is the root); a row hangs from the register
+  of its parent graph that holds the last pair; `seat` is when that pair is
+  written into the parent ('boot' or a beat id). Readers go through
+  `tools/campaign/spec.py` (`tree_rows`, `parent_row`, `door_charts`,
+  `start_biomes`, `door_price`). `build.py` compiles it into
+  `campaign_runtime.json` and still writes the old `chart` and `chart_cost`
+  keys from it until the runtime reads the tree.
 
 An objective may carry `"lead": true`. While it is open the Guide walks it
 before the beat's other objectives (`Guide._across`); `spiral_breaks` uses it to
@@ -161,6 +171,10 @@ It fails when any of these is true:
 - a post-game beat doesn't wait on the main ending
 - an objective needs a hat that isn't unlocked yet
 - an objective names a biome that isn't loaded, or a story biome has no chart beat
+- the world tree is not one tree: two roots, a row whose hanging pair is not a
+  register of its parent when its door opens, a parent charted after its child,
+  a graph with more than six registers, a row that is not a biome, or a beat
+  that names a biome with no row
 - a planted word isn't known, or its 🌱 or south-pole cost has no plot or trade
   by then
 - berries are counted before Incorporate is taught (`first_breath`, Act 1)

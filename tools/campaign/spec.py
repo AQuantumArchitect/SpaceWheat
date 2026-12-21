@@ -135,6 +135,52 @@ def ancestors(spec: dict, beat_id: str, index: dict | None = None) -> list:
     return order
 
 
+# --------------------------------------------------------------- world tree
+#
+# `world_tree` in the spec: the one place a node's parent, hanging icon, seat,
+# door and price are written. Build, validate and fixture_order read rows
+# through these functions and nothing else.
+
+def tree_rows(spec: dict) -> list:
+    """The rows of the world tree, in authored order (the first is the root)."""
+    return list(spec.get("world_tree", {}).get("nodes", []))
+
+
+def parent_row(spec: dict, row: dict):
+    """The row this row hangs from (its path minus the last pair), or None for the root."""
+    path = list(row["path"])[:-1]
+    if not path:
+        return None
+    return next((r for r in tree_rows(spec) if list(r["path"]) == path), None)
+
+
+def door_charts(spec: dict) -> dict:
+    """{door beat id: node name} for every door beat that is not "boot", in the
+    reading order of the beats (the order the compiled `charts` table keeps)."""
+    by_beat = {}
+    for row in tree_rows(spec):
+        for beat_id in row["door"]:
+            if beat_id != "boot":
+                by_beat[beat_id] = row["name"]
+    return {b["id"]: by_beat[b["id"]]
+            for _c, _a, _ch, b in iter_beats(spec, resolved=False) if b["id"] in by_beat}
+
+
+def start_biomes(spec: dict) -> list:
+    """The graphs a fresh boot already holds charted: every row whose door is
+    "boot" and whose price is free (the root, the Forest, the Village)."""
+    return [r["name"] for r in tree_rows(spec) if r["door"] == ["boot"] and not r["price"]]
+
+
+def door_price(spec: dict) -> dict:
+    """The one price every priced row shares. Raises when rows disagree."""
+    prices = {json.dumps(r["price"], sort_keys=True, ensure_ascii=False): r["price"]
+              for r in tree_rows(spec) if r["price"]}
+    if len(prices) > 1:
+        raise SpecError("rows disagree on the chart price: " + ", ".join(sorted(prices)))
+    return dict(next(iter(prices.values()))) if prices else {}
+
+
 # --------------------------------------------------------------------- arcs
 #
 # The arcs layer (docs/design/ARC_CHARGE_STRUCTURE.md). Per campaign, next to

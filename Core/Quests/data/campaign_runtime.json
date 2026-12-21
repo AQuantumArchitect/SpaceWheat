@@ -376,6 +376,200 @@
     "📜": 5,
     "_doc": "Captain [7] Chart: the deliberate, non-random way to reach a story biome while its door beat is open. Same price as a random Add Biome pull (action_costs.discover_biome). Paid in 📜: the Carrion Throne's paperwork commissions the Captain; 🦅 stays the Throne's emblem. One Village 📜 trade (13🍞 → 5📜) is one commission."
   },
+  "world_tree": {
+    "generated": {
+      "depth_cap": 3,
+      "incorporate_gate": true
+    },
+    "nodes": [
+      {
+        "name": "TheDemos",
+        "path": [
+          "👥/🌾"
+        ],
+        "seat": "boot",
+        "door": [
+          "boot"
+        ],
+        "price": {},
+        "depth": 0,
+        "parent": ""
+      },
+      {
+        "name": "StarterForest",
+        "path": [
+          "👥/🌾",
+          "🦅/🐇"
+        ],
+        "seat": "boot",
+        "door": [
+          "boot"
+        ],
+        "price": {},
+        "boot_charted": true,
+        "depth": 0,
+        "parent": "TheDemos"
+      },
+      {
+        "name": "Village",
+        "path": [
+          "👥/🌾",
+          "💰/⚙"
+        ],
+        "seat": "boot",
+        "door": [
+          "boot"
+        ],
+        "price": {},
+        "boot_charted": true,
+        "depth": 0,
+        "parent": "TheDemos"
+      },
+      {
+        "name": "Woodlot",
+        "path": [
+          "👥/🌾",
+          "💰/⚙",
+          "👥/🍞"
+        ],
+        "seat": "boot",
+        "door": [
+          "woodlot_door"
+        ],
+        "price": {
+          "📜": 5
+        },
+        "depth": 0,
+        "parent": "Village"
+      },
+      {
+        "name": "FreshwaterSpring",
+        "path": [
+          "👥/🌾",
+          "💰/⚙",
+          "🔥/❄"
+        ],
+        "seat": "boot",
+        "door": [
+          "spring_door"
+        ],
+        "price": {
+          "📜": 5
+        },
+        "depth": 0,
+        "parent": "Village"
+      },
+      {
+        "name": "BloodLedger",
+        "path": [
+          "👥/🌾",
+          "🦅/🩸"
+        ],
+        "seat": "ledger_opens",
+        "door": [
+          "ledger_opens"
+        ],
+        "price": {
+          "📜": 5
+        },
+        "depth": 0,
+        "parent": "TheDemos"
+      },
+      {
+        "name": "Lanternfall",
+        "path": [
+          "👥/🌾",
+          "💰/⚙",
+          "🪔/🗼"
+        ],
+        "seat": "lantern_door",
+        "door": [
+          "lantern_door",
+          "the_chain_tested"
+        ],
+        "price": {
+          "📜": 5
+        },
+        "depth": 0,
+        "parent": "Village"
+      },
+      {
+        "name": "GildedRot",
+        "path": [
+          "👥/🌾",
+          "💰/⚙",
+          "🪔/🗼",
+          "🌹/🥀"
+        ],
+        "seat": "the_crossing",
+        "door": [
+          "the_crossing"
+        ],
+        "price": {
+          "📜": 5
+        },
+        "depth": 0,
+        "parent": "Lanternfall"
+      },
+      {
+        "name": "ZenoLatch",
+        "path": [
+          "👥/🌾",
+          "💰/⚙",
+          "🪔/🗼",
+          "🌹/🥀",
+          "🪔/📯"
+        ],
+        "seat": "watching_keeps",
+        "door": [
+          "watching_keeps"
+        ],
+        "price": {
+          "📜": 5
+        },
+        "depth": 0,
+        "parent": "GildedRot"
+      },
+      {
+        "name": "ShrineOfAshes",
+        "path": [
+          "👥/🌾",
+          "💰/⚙",
+          "🪔/🗼",
+          "🌹/🥀",
+          "🪔/📯",
+          "💀/⚱"
+        ],
+        "seat": "the_basin",
+        "door": [
+          "the_basin"
+        ],
+        "price": {
+          "📜": 5
+        },
+        "depth": 0,
+        "parent": "ZenoLatch"
+      },
+      {
+        "name": "NullingChamber",
+        "path": [
+          "👥/🌾",
+          "💰/⚙",
+          "🪔/🗼",
+          "🔭/📍"
+        ],
+        "seat": "hiding_in_the_light",
+        "door": [
+          "hiding_in_the_light"
+        ],
+        "price": {
+          "📜": 5
+        },
+        "depth": 0,
+        "parent": "Lanternfall"
+      }
+    ]
+  },
   "resources": {
     "👥": {
       "low_water": 3,
