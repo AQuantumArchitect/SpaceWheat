@@ -1047,11 +1047,6 @@ func _migrate_v11_atlas(tree: WorldTree, state: GameState) -> void:
 		tree.path = tree.path_to(standing)
 
 
-## Where a saved plot sits now: its column, on the row its biome has today.
-## The biome is the saved grid's own map (plot_biome_assignments) or, for a
-## planted plot, the biome its probe was bound in. A position that names no
-## biome keeps its row; a biome with no live row has no place
-## (GridSentinel.INVALID_POSITION).
 ## The positions of the plots `plot` is entangled with (the record is keyed by plot id, which a
 ## save cannot carry; the position is what a load can seat again).
 func _partner_positions(grid, plot) -> Array:
@@ -1063,6 +1058,11 @@ func _partner_positions(grid, plot) -> Array:
 	return out
 
 
+## Where a saved plot sits now: its column, on the row its biome has today.
+## The biome is the saved grid's own map (plot_biome_assignments) or, for a
+## planted plot, the biome its probe was bound in. A position that names no
+## biome keeps its row; a biome with no live row has no place
+## (GridSentinel.INVALID_POSITION).
 func _restored_position(farm: Node, state: GameState, saved_pos: Vector2i, plot_data: Dictionary = {}) -> Vector2i:
 	var biome_name := str(state.plot_biome_assignments.get(saved_pos, ""))
 	if biome_name == "" and bool(plot_data.get("is_planted", false)):

@@ -158,12 +158,24 @@ func inject_plot_grid_display(pgd_ref) -> void:
 	_verbose.info("input", "~", "PlotGridDisplay injected into QuantumInstrumentInput")
 
 
+func _on_selected_position_moved(pos: Vector2i) -> void:
+	if plot_grid_display == null:
+		return
+	if pos == GridSentinel.INVALID_POSITION:
+		plot_grid_display.clear_selection()
+	else:
+		plot_grid_display.set_selected_plot(pos)
+
+
 func inject_instrument(inst) -> void:
 	# Inject QuantumInstrument reference for game mechanics delegation.
 	_instrument = inst
 	# Forward instrument's plot_check_changed to QII's plot_checked signal
 	if _instrument.has_signal("plot_check_changed"):
 		_instrument.plot_check_changed.connect(func(pos, checked): plot_checked.emit(pos, checked))
+	# A Cull that packs rows moves the pick with its row: the rack's ring follows.
+	if _instrument.has_signal("selected_position_moved"):
+		_instrument.selected_position_moved.connect(_on_selected_position_moved)
 	_verbose.info("input", "~", "QuantumInstrument injected into QuantumInstrumentInput")
 
 

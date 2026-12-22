@@ -1889,14 +1889,15 @@ func _follow_bell_gates_and_selection_to_moved_rows(old_biomes: Dictionary) -> v
 			biome.bell_gates = kept
 	if instrument == null:
 		return
-	if instrument.last_selected_position != GridSentinel.INVALID_POSITION:
-		instrument.last_selected_position = _position_after_rows_moved(instrument.last_selected_position, old_biomes)
+	var selected: Vector2i = instrument.last_selected_position
+	if selected != GridSentinel.INVALID_POSITION:
+		selected = _position_after_rows_moved(selected, old_biomes)
 	var checked: Array[Vector2i] = []
 	for pos in instrument.checked_plots:
 		var to := _position_after_rows_moved(pos, old_biomes)
 		if to != GridSentinel.INVALID_POSITION:
 			checked.append(to)
-	instrument.checked_plots = checked
+	instrument.follow_moved_rows(selected, checked)
 
 
 func get_biome_row(biome_name: String) -> int:

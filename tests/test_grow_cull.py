@@ -96,6 +96,13 @@ def test_the_entangled_pair_the_gate_and_the_selection_follow_their_row_after_th
     assert all(r[k] for k in ALL_STORES), r
 
 
+def test_the_views_keyed_by_position_are_told_the_selection_moved(probe):
+    r = probe["STORES_CULL"]
+    assert r["views_told_the_check_left_the_old_row"], r
+    assert r["views_told_the_check_is_on_the_new_row"], r
+    assert r["views_told_the_selection_moved"], r
+
+
 def test_they_are_still_there_after_a_save_and_load(probe):
     r = probe["STORES"]
     assert r["row_after_load"] == r["row_after"], r

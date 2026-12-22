@@ -346,6 +346,11 @@ func _run() -> void:
 	var stores_before := _stores_report(g4_name, g4_a, g4_b, g4_reg_a)
 	stores_before["entangled"] = g4_entangled
 	_emit("STORES_BEFORE", stores_before)
+	# What the views keyed by position hear: they follow the rows only through these two signals.
+	var heard_checks: Array = []
+	var heard_moves: Array = []
+	inst.plot_check_changed.connect(func(p, on): heard_checks.append([p.x, p.y, on]))
+	inst.selected_position_moved.connect(func(p): heard_moves.append([p.x, p.y]))
 	farm.stand_in(forest)
 	await process_frame
 	var held0 := _held_count()
@@ -394,6 +399,9 @@ func _run() -> void:
 	stores_cull["row_moved"] = g4_row1 != g4_row0
 	stores_cull["row_after"] = g4_row1
 	stores_cull["entangled_before"] = g4_entangled
+	stores_cull["views_told_the_check_left_the_old_row"] = heard_checks.has([g4_b.x, g4_b.y, false])
+	stores_cull["views_told_the_check_is_on_the_new_row"] = heard_checks.has([g4_b1.x, g4_b1.y, true])
+	stores_cull["views_told_the_selection_moved"] = heard_moves == [[g4_a1.x, g4_a1.y]]
 	_emit("STORES_CULL", stores_cull)
 	# Save, load, and the probe is where its biome is, with its bank
 	var rows_state = gsm.capture_state_from_game()

@@ -782,6 +782,10 @@ func set_plot_checked(pos: Vector2i, is_checked: bool) -> void:
 	# Args:
 	# pos: Grid position of the plot
 	# is_checked: Whether the plot should show as checked
+	if is_checked:
+		selected_plots[pos] = true
+	else:
+		selected_plots.erase(pos)
 	if tiles.has(pos):
 		tiles[pos].set_checkbox_selected(is_checked)
 		_verbose.debug("ui", "☑" if is_checked else "☐", "Checkbox: %s" % pos)
