@@ -153,6 +153,37 @@ def test_every_register_an_authored_place_hangs_from_is_kept(probe):
     assert a["wallet_same"] and a["biomes_same"], a
 
 
+def test_a_kept_node_refuses_cull_by_every_path_that_reaches_one(probe):
+    paths = probe["REFUSE"]["kept_paths"]
+    assert len(paths) >= 3, paths
+    for p in paths:
+        assert p["tree"] == "cull_kept" and p["farm"] == "cull_kept", p
+        assert p["action"] == [False, "cull_kept"] and p["macro"] == [False, "cull_kept"], p
+        assert p["still_there"] and p["wallet_same"] and p["biomes_same"], p
+
+
+def test_nothing_reaches_a_cull_without_the_one_gate():
+    """The tree is changed in one place only: the instrument's action, after Farm.can_cull. The
+    keyboard and the rig verb reach it through MacroActions.dispatch."""
+    import re
+    callers = {}
+    for path in list((ROOT / "Core").rglob("*.gd")) + list((ROOT / "UI").rglob("*.gd")):
+        text = path.read_text(encoding="utf-8")
+        for needle in ("close_inside(", "world_tree.remove("):
+            for m in re.finditer(re.escape(needle), text):
+                line = text[:m.start()].count("\n") + 1
+                if not text.splitlines()[line - 1].lstrip().startswith(("#", "func ")):
+                    callers.setdefault(needle, set()).add(str(path.relative_to(ROOT)).replace("\\", "/"))
+    assert callers == {"close_inside(": {"Core/Instrumentation/QuantumInstrument.gd"},
+                       "world_tree.remove(": {"Core/Instrumentation/QuantumInstrument.gd"}}, callers
+    action = read_source("Core/Instrumentation/QuantumInstrument.gd")
+    body = action[action.index("func action_cull("):]
+    body = body[:body.index("\nfunc ", 10)]
+    assert body.index("farm.can_cull(") < body.index("close_inside(") < body.index("world_tree.remove(")
+    macro = read_source("Core/GameState/MacroActions.gd")
+    assert "instrument.action_cull(" in macro
+
+
 def test_the_last_icon_is_refused_and_nothing_is_spent(probe):
     last = probe["REFUSE"]["last"]
     assert last["charted"] and last["qubits"] == 1, last

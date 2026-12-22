@@ -227,6 +227,27 @@ func _run() -> void:
 			"message": str(ra.get("message", "")), "wallet_same": _delta(w0).is_empty(),
 			"biomes_same": int(farm.grid.biomes.size()) == n0}
 	refuse["kept_action"] = kept_action
+	# every path that can reach a cull, on EVERY kept register: the tree's code, the farm's gate,
+	# the instrument's action, the macro dispatch the keyboard and the rig verb go through
+	var kept_paths: Array = []
+	for kr2 in kept_rows:
+		if str(kr2["error"]) != "cull_kept":
+			continue
+		var kp_graph := str(kr2["graph"])
+		var kp_reg: int = int(kr2["register"])
+		var kp_row: int = int(farm.get_biome_row(kp_graph))
+		var kp_node: String = tree.node_at(tree.node_for_biome(kp_graph), kp_reg)
+		var w1 := _wallet()
+		var n1: int = int(farm.grid.biomes.size())
+		var via_action: Dictionary = inst.action_cull(kp_graph, Vector2i(kp_reg, kp_row))
+		var via_macro: Dictionary = MacroActions.dispatch(inst, MacroActions.KIND_CULL, {"biome_name": kp_graph, "grid_pos": Vector2i(kp_reg, kp_row)})
+		kept_paths.append({"graph": kp_graph, "register": kp_reg,
+			"tree": tree.cull_code(kp_node), "farm": str(farm.can_cull(kp_graph, kp_reg).get("error", "")),
+			"action": [bool(via_action.get("success", false)), str(via_action.get("error", ""))],
+			"macro": [bool(via_macro.get("success", false)), str(via_macro.get("error", ""))],
+			"still_there": tree.nodes.has(kp_node), "wallet_same": _delta(w1).is_empty(),
+			"biomes_same": int(farm.grid.biomes.size()) == n1})
+	refuse["kept_paths"] = kept_paths
 	# the last icon: chart one more generated inside, Cull it down to a single icon through the
 	# real action, and ask for that one
 	var g3: String = _next_generated(forest)
