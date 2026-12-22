@@ -974,7 +974,7 @@ static func _with_progress(step: Dictionary, q: Dictionary, pred: Dictionary) ->
 	# a sensor delivered for one while the banner worked the other (wave 10).
 	var faction := str(pred.get("faction", "")).strip_edges()
 	if faction != "":
-		title = "%s (%s)" % [title, faction]
+		title = "%s (%s)" % [title, FactionRegistry.display_name(faction)]
 	var out := step.duplicate()
 	out["text"] = "▸ %s %d%% → %s" % [title, pct, text.substr(2)]
 	return out
@@ -1029,7 +1029,7 @@ static func _deliver_to(faction: String, q: Dictionary, home_override: String = 
 	if best >= 0 and (best_short <= int(_km().get("reach", 12)) or stretch):
 		_refreshes[faction] = 0
 		var d: Dictionary = rows[best].get("data", {})
-		return _chord(_page_to(best) + _row("%s %s" % [faction, GlyphLanguage.count(str(d.get("resource", "")),
+		return _chord(_page_to(best) + _row("%s %s" % [FactionRegistry.display_name(faction), GlyphLanguage.count(str(d.get("resource", "")),
 				int(d.get("quantity", 0)))], best) + [["Accept", _verb("accept")]],
 				q, "take contract")
 	# Count each deal once: the ring's offer ids change when Refresh lands.
@@ -1044,7 +1044,8 @@ static func _deliver_to(faction: String, q: Dictionary, home_override: String = 
 	# Say which: an offer that asks far more than the wallet still sits on the
 	# screen, and "no keepable contract" read as a lie beside it (wave 7
 	# literalist: "Millwright's Union 👥 × 263 … [R] Accept" listed).
-	var why := "%s's offers here ask far more than you hold" % faction if best >= 0 			else "no %s contract in this deal" % faction
+	var why := "%s: offers here ask far more than you hold" % FactionRegistry.display_name(faction) if best >= 0 \
+			else "no %s contract in this deal" % FactionRegistry.display_name(faction)
 	return _chord([why, ["Refresh", _verb("refresh")]], q, "refresh")
 
 
@@ -1097,7 +1098,7 @@ static func _market_held_chord(c: Dictionary, _home: String, verb: Array, q: Dic
 	if not tail.is_empty() and "_abandon_arm_qid" in board \
 			and int(board._abandon_arm_qid) >= 0 and int(board._abandon_arm_qid) == int(c.get("id", -2)):
 		return _chord([tail], q, why)
-	var parts: Array = _active_view_first() + _page_to(i) + _row("%s %s" % [str(c.get("faction", "")), GlyphLanguage.count(str(c.get("resource", "")),
+	var parts: Array = _active_view_first() + _page_to(i) + _row("%s %s" % [FactionRegistry.display_name(str(c.get("faction", ""))), GlyphLanguage.count(str(c.get("resource", "")),
 			int(c.get("quantity", 0)))], i) + [verb]
 	if not tail.is_empty():
 		parts.append(tail)

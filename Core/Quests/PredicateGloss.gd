@@ -152,7 +152,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			var have_str := ""
 			if qm and qm.has_method("standing_channel_now"):
 				have_str = "%.2f/" % qm.standing_channel_now(sg_faction, sg_channel)
-			return "standing %s.%s %s%.2f — their contracts ([C]) raise it" % [sg_faction, sg_channel, have_str, tgt]
+			return "standing %s.%s %s%.2f — their contracts ([C]) raise it" % [FactionRegistry.display_name(sg_faction), sg_channel, have_str, tgt]
 		"biome_state_gte":
 			return "%s.%s ≥ %.2f" % [str(pred.get("biome", "")), str(pred.get("atom", "")), tgt]
 		"biome_state_lte":

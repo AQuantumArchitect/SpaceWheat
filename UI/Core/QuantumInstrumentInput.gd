@@ -3206,7 +3206,7 @@ func _execute_read_price() -> Dictionary:
 	var faction := str(q_out.get("faction", q_in.get("faction", "")))
 	if faction != "":
 		lines.append("  %s issues it · standing ×%.2f on the price · same quote as the C board" % [
-			faction, PriceModel.standing_factor(faction, farm)])
+			FactionRegistry.display_name(faction), PriceModel.standing_factor(faction, farm)])
 	shell.show_hint("\n".join(lines))
 	return {"success": true, "gauge": gauge, "quote_import": q_in, "quote_export": q_out,
 		"register_id": reg, "kind": kind}

@@ -593,6 +593,32 @@ which are drawn as small low digits. `UI/Widgets/GlyphPage.gd` shows a scope hea
 six lines per page with a selected row. `Core/Story/ProjectionTable.gd` has a `menus` surface
 for the screens that will use them.
 
+## 17. The quoted faction name: `Debt Wardens '⛓💸'`
+
+A faction is written as its English name, a space, then its **naming pair** in single
+quotes. The naming pair is one of the faction's own icons that no other faction lists
+(`name_icon` in `Core/Factions/data/factions.json`, the first such pair in the faction's
+icon list). **Inside the quotes the order is south pole, then north pole** (`pole_1`
+then `pole_0` in `icons.json`). This is the one place the south pole comes first. Every
+bare pole pair everywhere else in the language, such as `👥🍞` or a dark `🐇🦌?`, stays
+north first.
+
+```
+Debt Wardens '⛓💸'        south ⛓ (pole_1), north 💸 (pole_0)
+```
+
+The quoted name is for display only. The stored key, save data, the scope string
+(`faction/Debt Wardens@xxxx`, §1) and every lookup keep the bare English name.
+`FactionRegistry.display_name(name)` writes the form (a name that is not a registered
+faction with a naming pair comes back unchanged), and every place that prints a faction
+to the player goes through it.
+
+Grammar, pinned by `tests/test_glyph_language.py` (`parse_faction_name`):
+
+```
+fname     := Name " '" glyph glyph "'"                 south glyph first, then north glyph
+```
+
 ## Not ported
 
 Left out on purpose: the ledger efficiency tiers and the hive LAW gates behind each verb,

@@ -518,7 +518,7 @@ func _make_bridge_row(faction_name: String, biomes_for_faction: Array) -> Contro
 	hbox.add_child(span_lbl)
 
 	var faction_lbl := Label.new()
-	faction_lbl.text = faction_name
+	faction_lbl.text = FactionRegistry.display_name(faction_name)
 	faction_lbl.add_theme_font_size_override("font_size", 13)
 	faction_lbl.add_theme_color_override("font_color", COLOR_BRIDGE_FACTION)
 	faction_lbl.custom_minimum_size = Vector2(180, 0)
@@ -1561,7 +1561,7 @@ func _build_between_lines(se) -> void:
 	for ev in lines:
 		var glyph = ev.get("glyph", {})
 		var lbl := Label.new()
-		lbl.text = "%s:  %s" % [str(ev.get("faction", "")), str(glyph.get("sentence", "")) if glyph is Dictionary else ""]
+		lbl.text = "%s:  %s" % [FactionRegistry.display_name(str(ev.get("faction", ""))), str(glyph.get("sentence", "")) if glyph is Dictionary else ""]
 		lbl.add_theme_font_size_override("font_size", 11)
 		lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1601,7 +1601,7 @@ func _make_live_row(biome_name: String, entry: Dictionary, is_selected: bool, ke
 
 	var faction_names: Array = entry.get("factions", {}).keys()
 	var faction_lbl := Label.new()
-	faction_lbl.text = ", ".join(faction_names)
+	faction_lbl.text = ", ".join(faction_names.map(func(n): return FactionRegistry.display_name(str(n))))
 	faction_lbl.add_theme_font_size_override("font_size", 11)
 	faction_lbl.add_theme_color_override("font_color", COLOR_BRIDGE_FACTION)
 	faction_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL

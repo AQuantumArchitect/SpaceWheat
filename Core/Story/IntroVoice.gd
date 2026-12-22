@@ -74,7 +74,9 @@ static func is_auto_tutorial(quest: Dictionary, qm = null) -> bool:
 	return str(quest.get("category", "")) == "TUTORIAL"
 
 
-static func quest_title(quest: Dictionary) -> String:
+## `bare` keeps a faction fallback as the English name, for scope strings and lookups;
+## the default writes it with its icon for the player.
+static func quest_title(quest: Dictionary, bare: bool = false) -> String:
 	var named := str(quest.get("display_name", "")).strip_edges()
 	if named != "":
 		return named
@@ -91,7 +93,7 @@ static func quest_title(quest: Dictionary) -> String:
 		return StoryAtlas.sentence_cut(body, 42).trim_suffix(".")
 	var fac := str(quest.get("faction", "")).strip_edges()
 	if fac != "":
-		return fac
+		return fac if bare else FactionRegistry.display_name(fac)
 	return "A new door"
 
 
@@ -143,6 +145,8 @@ static func toast_for_offer(quest: Dictionary, qm = null) -> Dictionary:
 	var fac := str(quest.get("faction", "")).strip_edges()
 	if fac == "":
 		fac = "the market"
+	else:
+		fac = FactionRegistry.display_name(fac)
 	return {
 		"message": "📜 New offer from %s" % fac,
 		"detail": "",
@@ -219,7 +223,7 @@ static func live_ask_token(quest: Dictionary) -> String:
 ## sees a ledger delta (`trust +0.12 → 0.45`) on the face. Numbers live
 ## behind E on Self.
 static func felt_standing(faction: String, channel: String, delta: float) -> String:
-	var fac := faction.strip_edges()
+	var fac := FactionRegistry.display_name(faction.strip_edges())
 	if fac == "":
 		fac = "the island"
 	var ch := channel.strip_edges()
@@ -231,7 +235,7 @@ static func felt_standing(faction: String, channel: String, delta: float) -> Str
 
 ## Snapshot of who currently holds you, for the Self face (no delta).
 static func felt_standing_snapshot(faction: String, channel: String, value: float) -> String:
-	var fac := faction.strip_edges()
+	var fac := FactionRegistry.display_name(faction.strip_edges())
 	if fac == "":
 		return "No one has taken your measure yet"
 	var ch := channel.strip_edges()
@@ -485,7 +489,7 @@ static func chapter_line() -> String:
 
 
 static func murmur_caption(chatter_ev: Dictionary) -> String:
-	var faction := str(chatter_ev.get("faction", "")).strip_edges()
+	var faction := FactionRegistry.display_name(str(chatter_ev.get("faction", "")).strip_edges())
 	var biome := str(chatter_ev.get("biome", "")).strip_edges()
 	if faction != "" and biome != "":
 		return "%s, from the %s" % [faction, biome]
