@@ -126,13 +126,32 @@ Each campaign carries an `arcs` list next to `acts`:
   "steps": [ [ {"beat": "arc_handover"} ], [ {"beat": "village_stirs"} ] ] }
 ```
 
-In the Demos, every beat, milestones included, is still its own one-step arc
-with the beat's id. The two post-game campaigns are regrouped (#97): one
-top-level arc per act, and threads that run in parallel inside an act are nested
-arcs in one step (the arc lines under each table below). Neither changes the
-opening order: the compiled flags and requires are identical to the spec without
-arcs (`tests/test_campaign_arcs.py` pins it). Act 0's six lessons are not beats
-and are in no arc yet.
+Demos Acts 2 and 3 (#95) and the two post-game campaigns (#97) are regrouped
+(the arc lines under each table below). Every other Demos beat, milestones
+included, is still its own one-step arc with the beat's id. No regroup changes
+the opening order: the compiled flags and requires are identical to the spec
+without arcs (`tests/test_campaign_arcs.py` pins it). Act 0's six lessons are
+not beats and are in no arc yet.
+
+**The grouping rule** the regroups follow:
+
+- One top-level arc per act, titled after the act or its chapter.
+- A thread (a chapter, or a run of beats inside one) is an arc. Its beats
+  are its steps in `requires` order; beats that `requires` lets run together
+  share a step.
+- Threads that run in parallel inside an act are nested arcs side by side in
+  one step of the act's arc, **if they open together**. Once `accept_arc` is
+  built (design step 3), one Accept of the act's arc takes the open step of
+  each thread at once. This is the #201 merge: both Act 2 doors open on
+  `new_voices`, so they land together and neither country waits for the other.
+- Threads that open at different times stay separate top-level arcs. A step
+  opens only when every charge in it has its outside `requires`, so wrapping
+  them would make the early one wait. Demos Act 3's forest and mill are two
+  arcs for this reason.
+- A milestone that joins threads (`two_tables`) sits in the step after them.
+  Milestones never wait for a step, so it still fires on its own `requires`.
+- Keep step order no stricter than `requires`, unless the owner asks for it.
+- Single-charge arcs only for a big event, such as an ending alone in its act.
 
 **Editing.** Regroup by editing `arcs` in `campaign.json` (never the compiled
 files), then `python3 tools/campaign/build.py` and `validate.py`. Rules:
@@ -143,6 +162,10 @@ files), then `python3 tools/campaign/build.py` and `validate.py`. Rules:
   step order into each offered beat's `requires` (a step waits for the one
   before; milestones never wait), so the runtime needs no new rule. A
   `requires` edge that points at the same step or a later one is an error.
+- `validate.py` warns where the charges of one step open at different times
+  (`spec.step_open_waits`). The game opens each beat on its own `requires`
+  today, but once Accept takes a whole arc the early charge would wait for the
+  others, so each warning is a place the arc is stricter than `requires`.
 - `validate.py` also warns above 3 arcs on offer at once, and prints (as
   information) every point where more than 6 offered charges would be open at
   once, plus any beat that opens more than 6. That is the worklist for the
@@ -201,6 +224,16 @@ walls.
 | 5 Five Keys | The Village Chooses | village_path_* (every seated key opens its path; take them in any order) |
 | 5 Five Keys | The Blood Ledger | ledger_opens, edge_of_the_enclave |
 | 6 The Empire | The Empire Imposes | empire_imposes, island_free |
+
+Arcs (`>` is the next step, `( | )` nested arcs side by side in one step), Acts
+2 and 3 only: `act2_two_countries` Two Countries: (`a2_timber` Timber Country
+woodlot_door > woodlot_contact > lumber_flows > woodlot_wakes > timber_rhythm |
+`a2_spring` Spring Country spring_door > spring_contact > spring_connects >
+spring_wakes > pond_depths > pond_breathes) > two_tables (milestone).
+Act 3 is two top-level arcs, because its threads open at different times:
+`a3_forest` The Forest Listens: forest_evolving > forest_listener >
+forest_communion > loop_remembers. `a3_mill` The Mill Wakes: mill_wakes >
+mill_master.
 
 ### What Fades — post-game, opens after `island_free`, ending: `the_door_stays_open`
 
