@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 # The whole suite against the real game: Godot 4.6.2 headless + the prebuilt
-# native library in native/bin/linux. SW_SKIP_LONG=1 skips the multi-minute
+# native library in native/bin/windows. SW_SKIP_LONG=1 skips the multi-minute
 # campaign drives, which run on the playtest fleet instead.
 
 env:
@@ -19,76 +19,84 @@ env:
 
 jobs:
   test:
-    runs-on: [self-hosted, box]
+    runs-on: [self-hosted, Windows, fenrir, godot]
     timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+      # Keep the shell libraries sourced by pytest usable in Git Bash.
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: "false"
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v6
+      # Fenrir's runner cannot modify HKLM. Use a standalone Python build
+      # instead of running the Windows installer on a tool-cache miss.
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          python-version: "3.12"
+          enable-cache: false
 
-      - name: Cache Godot
-        id: godot-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/godot
-          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
-
-      - name: Download Godot
-        if: steps.godot-cache.outputs.cache-hit != 'true'
+      - name: Locate local Godot
         run: |
-          # Self-hosted box runners already have Godot at ~/godot/godot; keep it.
-          if [ -x ~/godot/godot ] && ~/godot/godot --version | grep -q "^${GODOT_VERSION%-stable}.stable"; then exit 0; fi
-          mkdir -p ~/godot
-          curl -fsSL -o /tmp/godot.zip \
-            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          unzip -q /tmp/godot.zip -d ~/godot
-          mv ~/godot/Godot_v${GODOT_VERSION}_linux.x86_64 ~/godot/godot
-
-      # Godot lives at $HOME/godot/godot on the box runner and is not on the
-      # default PATH. Call it by full path here. pytest's rig_boot still looks
-      # up `godot` by name (tests/conftest.py), so keep the directory on PATH
-      # and also export SW_GODOT_BIN / GODOT4 / GODOT_BIN for the helpers.
-      - name: Locate Godot
-        run: |
-          chmod +x "$HOME/godot/godot"
-          echo "SW_GODOT_BIN=$HOME/godot/godot" >> "$GITHUB_ENV"
-          echo "GODOT_BIN=$HOME/godot/godot" >> "$GITHUB_ENV"
-          echo "GODOT4=$HOME/godot/godot" >> "$GITHUB_ENV"
-          echo "$HOME/godot" >> "$GITHUB_PATH"
+          root="$(cygpath -u "$USERPROFILE")/Godot"
+          console="$root/Godot_v${GODOT_VERSION}_win64_console.exe"
+          # Capture both streams from the console build. Probes also invoke godot by name.
+          for exe in "$console" "$root/bin/godot.exe"; do
+            version="$("$exe" --version)"
+            [[ "$version" == "${GODOT_VERSION%-stable}.stable"* ]] || exit 1
+          done
+          console="$(cygpath -m "$console")"
+          for key in SW_GODOT_BIN GODOT_BIN GODOT4; do
+            echo "$key=$console" >> "$GITHUB_ENV"
+          done
+          cygpath -w "$root/bin" >> "$GITHUB_PATH"
+          # Make Git Bash available to Python subprocesses launched from PowerShell.
+          cygpath -w /bin >> "$GITHUB_PATH"
 
       - name: Install test dependencies
-        run: python3 -m pip install pytest pytest-timeout
+        run: |
+          venv="$RUNNER_TEMP/python-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          uv venv --managed-python --python 3.12 "$venv"
+          uv pip install --python "$venv/Scripts/python.exe" pytest pytest-timeout psutil
+          cygpath -w "$venv/Scripts" >> "$GITHUB_PATH"
 
       - name: Import the project
         run: |
-          "$HOME/godot/godot" --headless --audio-driver Dummy --path . --import 2>&1 | tail -5
+          "$SW_GODOT_BIN" --headless --audio-driver Dummy --path . --import 2>&1 | tail -5
 
       - name: Boot without script errors
+        timeout-minutes: 2
         run: |
-          n=$(timeout 120 "$HOME/godot/godot" --headless --audio-driver Dummy --path . --quit 2>&1 \
-                | grep -cE "SCRIPT ERROR|Parse Error|ERROR: Failed to" || true)
-          echo "boot errors: $n"
-          test "$n" = "0"
+          "$SW_GODOT_BIN" --headless --audio-driver Dummy --path . --quit 2>&1 | tee boot.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR: Failed to' boot.log; then
+            exit 1
+          fi
 
       - name: Campaign spec is compiled and completable
         run: |
-          python3 tools/campaign/build.py --check
-          python3 tools/campaign/validate.py
+          python tools/campaign/build.py --check
+          python tools/campaign/validate.py
 
       - name: Test suite
+        shell: powershell
+        # Fenrir disables scripts by default. Actions writes this block to a local .ps1.
         env:
+          PSExecutionPolicyPreference: RemoteSigned
           SW_SKIP_LONG: "1"
         run: |
-          set -o pipefail
-          # nice: the runner listener stays responsive while Godot probes saturate the
-          # shared box (runs were canceled with "runner lost communication").
-          nice -n 10 python3 -m pytest tests/ -q -p no:cacheprovider --timeout=600 -rs 2>&1 | tee pytest.log
-          echo "::notice title=pytest::$(tail -1 pytest.log)"
+          # Child processes inherit below-normal priority to keep the runner responsive.
+          (Get-Process -Id $PID).PriorityClass = 'BelowNormal'
+          $base = Join-Path $env:RUNNER_TEMP "pytest-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          python -m pytest tests/ -q -p no:cacheprovider --timeout=600 -rs --basetemp "$base" | Tee-Object pytest.log
+          $result = $LASTEXITCODE
+          Write-Output "::notice title=pytest::$(Get-Content pytest.log -Tail 1)"
+          exit $result
 
   # The shipping exports, built by the same script a release uses (tools/build.ps1).
-  # Manual only: GitHub-hosted minutes stay near zero (needs pwsh, which box runners lack).
+  # Manual only: GitHub-hosted minutes stay near zero.
   build:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
