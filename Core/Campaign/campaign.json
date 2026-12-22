@@ -2937,58 +2937,30 @@
    ],
    "arcs": [
     {
-     "id": "lantern_door",
-     "title": "Lantern Country — The Door",
+     "id": "fades_five_lights",
+     "title": "Five Lights",
      "act": 1,
      "steps": [
       [
        {
         "beat": "lantern_door"
        }
-      ]
-     ]
-    },
-    {
-     "id": "chain_ends",
-     "title": "What Survives — The Chain Protects Its Ends",
-     "act": 1,
-     "steps": [
+      ],
       [
        {
         "beat": "chain_ends"
        }
-      ]
-     ]
-    },
-    {
-     "id": "lantern_teaching",
-     "title": "Lantern Country — The Teaching",
-     "act": 1,
-     "steps": [
+      ],
       [
        {
         "beat": "lantern_teaching"
        }
-      ]
-     ]
-    },
-    {
-     "id": "lantern_wakes",
-     "title": "Lantern Country — The Bridge Lights",
-     "act": 1,
-     "steps": [
+      ],
       [
        {
         "beat": "lantern_wakes"
        }
-      ]
-     ]
-    },
-    {
-     "id": "chain_flipped",
-     "title": "What Survives — The Middle Cannot Hold",
-     "act": 1,
-     "steps": [
+      ],
       [
        {
         "beat": "chain_flipped"
@@ -2997,34 +2969,20 @@
      ]
     },
     {
-     "id": "the_crossing",
-     "title": "What Fades — The Crossing",
+     "id": "fades_wet_country",
+     "title": "What Fades",
      "act": 2,
      "steps": [
       [
        {
         "beat": "the_crossing"
        }
-      ]
-     ]
-    },
-    {
-     "id": "the_gray",
-     "title": "What Fades I — The Gray",
-     "act": 2,
-     "steps": [
+      ],
       [
        {
         "beat": "the_gray"
        }
-      ]
-     ]
-    },
-    {
-     "id": "watching_keeps",
-     "title": "What Fades II — Watching Keeps",
-     "act": 2,
-     "steps": [
+      ],
       [
        {
         "beat": "watching_keeps"
@@ -3033,22 +2991,30 @@
      ]
     },
     {
-     "id": "the_verbs_come_home",
-     "title": "What Fades — The Verbs Come Home",
+     "id": "fades_open_water",
+     "title": "Verbs of the Open",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "arc": "fades_verbs"
+       },
+       {
+        "arc": "fades_basin"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "fades_verbs",
+     "title": "The Verbs Come Home",
      "act": 3,
      "steps": [
       [
        {
         "beat": "the_verbs_come_home"
        }
-      ]
-     ]
-    },
-    {
-     "id": "the_first_contract",
-     "title": "What Fades — The First Contract",
-     "act": 3,
-     "steps": [
+      ],
       [
        {
         "beat": "the_first_contract"
@@ -3057,34 +3023,20 @@
      ]
     },
     {
-     "id": "the_basin",
-     "title": "What Fades III — The Basin",
+     "id": "fades_basin",
+     "title": "The Basin and the Chain",
      "act": 3,
      "steps": [
       [
        {
         "beat": "the_basin"
        }
-      ]
-     ]
-    },
-    {
-     "id": "the_chain_tested",
-     "title": "What Fades III — The Chain, Tested",
-     "act": 3,
-     "steps": [
+      ],
       [
        {
         "beat": "the_chain_tested"
        }
-      ]
-     ]
-    },
-    {
-     "id": "hiding_in_the_light",
-     "title": "What Fades IV — Hiding in the Light",
-     "act": 3,
-     "steps": [
+      ],
       [
        {
         "beat": "hiding_in_the_light"
@@ -3093,22 +3045,15 @@
      ]
     },
     {
-     "id": "the_rite",
-     "title": "What Fades V — The Rite",
+     "id": "fades_door",
+     "title": "The Door Stays Open",
      "act": 4,
      "steps": [
       [
        {
         "beat": "the_rite"
        }
-      ]
-     ]
-    },
-    {
-     "id": "the_door_stays_open",
-     "title": "What Fades — The Door Stays Open",
-     "act": 4,
-     "steps": [
+      ],
       [
        {
         "beat": "the_door_stays_open"
@@ -3517,22 +3462,30 @@
    ],
    "arcs": [
     {
-     "id": "braid_order",
-     "title": "What Survives IV — The Braid Cares About Order",
+     "id": "loom_braids",
+     "title": "Words You Were Never Given",
+     "act": 1,
+     "steps": [
+      [
+       {
+        "arc": "loom_braid"
+       },
+       {
+        "arc": "loom_loops"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "loom_braid",
+     "title": "The Braid Cares About Order",
      "act": 1,
      "steps": [
       [
        {
         "beat": "braid_order"
        }
-      ]
-     ]
-    },
-    {
-     "id": "braid_word",
-     "title": "What Survives IV — The Long Braid",
-     "act": 1,
-     "steps": [
+      ],
       [
        {
         "beat": "braid_word"
@@ -3541,35 +3494,19 @@
      ]
     },
     {
-     "id": "second_loop",
-     "title": "What Connects I — The Second Loop",
+     "id": "loom_loops",
+     "title": "The Second Loop",
      "act": 1,
      "steps": [
       [
        {
         "beat": "second_loop"
        }
-      ]
-     ]
-    },
-    {
-     "id": "the_knot",
-     "title": "What Connects II — The Knot",
-     "act": 1,
-     "steps": [
+      ],
       [
        {
         "beat": "the_knot"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "loop_came_home",
-     "title": "What Turns I — The Loop Came Home",
-     "act": 1,
-     "steps": [
-      [
+       },
        {
         "beat": "loop_came_home"
        }
@@ -3577,23 +3514,14 @@
      ]
     },
     {
-     "id": "the_span",
-     "title": "What Connects III — The Span",
+     "id": "loom_span",
+     "title": "The Span and the Compass",
      "act": 2,
      "steps": [
       [
        {
         "beat": "the_span"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "turned_compass",
-     "title": "What Turns II — Turn the Compass",
-     "act": 2,
-     "steps": [
-      [
+       },
        {
         "beat": "turned_compass"
        }
@@ -3601,22 +3529,30 @@
      ]
     },
     {
-     "id": "braid_alphabet",
-     "title": "What Connects IV — The Braid Alphabet",
+     "id": "loom_holds",
+     "title": "What Holds",
+     "act": 3,
+     "steps": [
+      [
+       {
+        "arc": "loom_alphabet"
+       },
+       {
+        "arc": "loom_fence"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "loom_alphabet",
+     "title": "The Braid Alphabet",
      "act": 3,
      "steps": [
       [
        {
         "beat": "braid_alphabet"
        }
-      ]
-     ]
-    },
-    {
-     "id": "the_fusion",
-     "title": "What Connects V — The Fusion",
-     "act": 3,
-     "steps": [
+      ],
       [
        {
         "beat": "the_fusion"
@@ -3625,22 +3561,15 @@
      ]
     },
     {
-     "id": "fence_remembers",
-     "title": "What Turns III — The Fence Remembers",
+     "id": "loom_fence",
+     "title": "The Fence Remembers",
      "act": 3,
      "steps": [
       [
        {
         "beat": "fence_remembers"
        }
-      ]
-     ]
-    },
-    {
-     "id": "the_number_lied",
-     "title": "What Turns IV — The Number That Lied",
-     "act": 3,
-     "steps": [
+      ],
       [
        {
         "beat": "the_number_lied"
@@ -3649,8 +3578,8 @@
      ]
     },
     {
-     "id": "close_it_upstairs",
-     "title": "What Turns V — Close It Upstairs",
+     "id": "loom_upstairs",
+     "title": "Close It Upstairs",
      "act": 4,
      "steps": [
       [

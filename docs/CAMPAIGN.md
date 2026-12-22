@@ -109,7 +109,8 @@ resource it gives:
 ## Arcs (the grouping layer)
 
 *Built: the data, the compiler and the validator, plus a read-only accessor.
-Nothing a player sees uses it yet. Design and the build order:
+The Arc page (`Core/Story/ArcPage.gd`) groups charges under their arc; Accept
+is still one beat at a time. Design and the build order:
 [design/ARC_CHARGE_STRUCTURE.md](design/ARC_CHARGE_STRUCTURE.md).*
 
 An **arc** is an ordered list of **steps**; a step is a list of 1 to 6
@@ -125,10 +126,13 @@ Each campaign carries an `arcs` list next to `acts`:
   "steps": [ [ {"beat": "arc_handover"} ], [ {"beat": "village_stirs"} ] ] }
 ```
 
-Today every beat, milestones included, is its own one-step arc with the beat's
-id. That changes nothing: the compiled flags, requires and opening order are
-identical to the spec without arcs (`tests/test_campaign_arcs.py` pins it). Act
-0's six lessons are not beats and are in no arc yet.
+In the Demos, every beat, milestones included, is still its own one-step arc
+with the beat's id. The two post-game campaigns are regrouped (#97): one
+top-level arc per act, and threads that run in parallel inside an act are nested
+arcs in one step (the arc lines under each table below). Neither changes the
+opening order: the compiled flags and requires are identical to the spec without
+arcs (`tests/test_campaign_arcs.py` pins it). Act 0's six lessons are not beats
+and are in no arc yet.
 
 **Editing.** Regroup by editing `arcs` in `campaign.json` (never the compiled
 files), then `python3 tools/campaign/build.py` and `validate.py`. Rules:
@@ -207,6 +211,14 @@ walls.
 | 3 Open Water | Verbs of the Open | the_verbs_come_home, the_first_contract, the_basin, the_chain_tested, hiding_in_the_light |
 | 4 The Door | The Door Stays Open | the_rite, the_door_stays_open |
 
+Arcs (`>` is the next step, `( | )` nested arcs side by side in one step):
+`fades_five_lights` Five Lights: lantern_door > chain_ends > lantern_teaching >
+lantern_wakes > chain_flipped. `fades_wet_country` What Fades: the_crossing >
+the_gray > watching_keeps. `fades_open_water` Verbs of the Open: (`fades_verbs`
+the_verbs_come_home > the_first_contract | `fades_basin` the_basin >
+the_chain_tested > hiding_in_the_light). `fades_door` The Door Stays Open:
+the_rite > the_door_stays_open.
+
 ### The Loom — post-game, opens after `island_free`, ending: `close_it_upstairs`
 
 | Act | Chapter | Beats |
@@ -215,6 +227,13 @@ walls.
 | 2 Bridges & Compass | The Span | the_span, turned_compass |
 | 3 What Holds | What Holds | braid_alphabet, the_fusion, fence_remembers, the_number_lied |
 | 4 Upstairs | Close It Upstairs | close_it_upstairs |
+
+Arcs: `loom_braids` Words You Were Never Given: (`loom_braid` braid_order >
+braid_word | `loom_loops` second_loop > the_knot, loop_came_home). `loom_span`
+The Span and the Compass: the_span, turned_compass. `loom_holds` What Holds:
+(`loom_alphabet` braid_alphabet > the_fusion | `loom_fence` fence_remembers >
+the_number_lied). `loom_upstairs` Close It Upstairs: close_it_upstairs (the
+ending, the act's only beat).
 
 ## Testing and jumping to a beat
 

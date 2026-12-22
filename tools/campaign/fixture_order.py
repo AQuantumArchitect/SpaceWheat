@@ -9,7 +9,8 @@ it to know what to expect after the `start_at_beat {id}` rig verb.
 
 Plan fields:
   ancestors      beats that must be complete before <beat> opens, parents first
-                 (spec.ancestors — the same DFS CampaignFixture.ancestors runs)
+                 (spec.ancestors over the arc-folded spec — the same DFS
+                 CampaignFixture.ancestors runs over the compiled flags)
   doors          the ancestors whose arc quest the fixture claims
   charted        biomes an ancestor charts (the fixture loads these, slot cap
                  permitting)
@@ -33,17 +34,24 @@ SEED_BIOMES = ("TheDemos", "Village", "StarterForest")
 BIOME_SLOTS = 6
 
 
+def _folded(spec: dict | None = None) -> dict:
+    """The spec as the game reads it: arc step order folded into `requires`
+    (build.py compiles story_flags.json from this, and CampaignFixture walks
+    the compiled flags), so a stricter arc order shows up in the plan too."""
+    return S.fold_arc_order(spec or S.load())
+
+
 def _index(spec: dict | None = None) -> dict:
     return S.beats_by_id(spec or S.load())
 
 
 def ancestors(beat_id: str, spec: dict | None = None) -> list:
-    spec = spec or S.load()
+    spec = _folded(spec)
     return S.ancestors(spec, beat_id, _index(spec))
 
 
 def plan(beat_id: str, spec: dict | None = None) -> dict:
-    spec = spec or S.load()
+    spec = _folded(spec)
     idx = _index(spec)
     if beat_id not in idx:
         raise KeyError(beat_id)

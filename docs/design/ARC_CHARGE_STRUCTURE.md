@@ -308,6 +308,7 @@ Each step is a separate PR with its own tests, in order.
    drive: (a) Acts 0 and 1, section 6 (#94); (b) Act 2 with the #201 merge and the grouping
    rule in `CAMPAIGN.md`, then Act 3 (#95); (c) Acts 4 to 6 (#96); (d) What Fades and The
    Loom (#97). Each lists a before and after table and every test that pins an arc id.
+   (d) landed first, 2026-12-21: [history note](../history/2026-12-21-postgame-arcs-and-playtest-read.md).
 
 **Saves.** Version 11, a clean break (the owner ruled old saves may break). Arc state is
 derived, so v11 adds no field; the bump lands with 5(a). `test_save_format_freeze.py` needs

@@ -1561,8 +1561,8 @@
       ]
     },
     {
-      "id": "lantern_door",
-      "title": "Lantern Country — The Door",
+      "id": "fades_five_lights",
+      "title": "Five Lights",
       "campaign": "lanternfall",
       "act": 1,
       "parent": "",
@@ -1571,78 +1571,22 @@
           {
             "beat": "lantern_door"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "lantern_door"
-      ]
-    },
-    {
-      "id": "chain_ends",
-      "title": "What Survives — The Chain Protects Its Ends",
-      "campaign": "lanternfall",
-      "act": 1,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "chain_ends"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "chain_ends"
-      ]
-    },
-    {
-      "id": "lantern_teaching",
-      "title": "Lantern Country — The Teaching",
-      "campaign": "lanternfall",
-      "act": 1,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "lantern_teaching"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "lantern_teaching"
-      ]
-    },
-    {
-      "id": "lantern_wakes",
-      "title": "Lantern Country — The Bridge Lights",
-      "campaign": "lanternfall",
-      "act": 1,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "lantern_wakes"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "lantern_wakes"
-      ]
-    },
-    {
-      "id": "chain_flipped",
-      "title": "What Survives — The Middle Cannot Hold",
-      "campaign": "lanternfall",
-      "act": 1,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "chain_flipped"
@@ -1652,12 +1596,16 @@
       "peak": 1,
       "depth": 1,
       "beats": [
+        "lantern_door",
+        "chain_ends",
+        "lantern_teaching",
+        "lantern_wakes",
         "chain_flipped"
       ]
     },
     {
-      "id": "the_crossing",
-      "title": "What Fades — The Crossing",
+      "id": "fades_wet_country",
+      "title": "What Fades",
       "campaign": "lanternfall",
       "act": 2,
       "parent": "",
@@ -1666,40 +1614,12 @@
           {
             "beat": "the_crossing"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "the_crossing"
-      ]
-    },
-    {
-      "id": "the_gray",
-      "title": "What Fades I — The Gray",
-      "campaign": "lanternfall",
-      "act": 2,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "the_gray"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "the_gray"
-      ]
-    },
-    {
-      "id": "watching_keeps",
-      "title": "What Fades II — Watching Keeps",
-      "campaign": "lanternfall",
-      "act": 2,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "watching_keeps"
@@ -1709,35 +1629,49 @@
       "peak": 1,
       "depth": 1,
       "beats": [
+        "the_crossing",
+        "the_gray",
         "watching_keeps"
       ]
     },
     {
-      "id": "the_verbs_come_home",
-      "title": "What Fades — The Verbs Come Home",
+      "id": "fades_open_water",
+      "title": "Verbs of the Open",
       "campaign": "lanternfall",
       "act": 3,
       "parent": "",
       "steps": [
         [
           {
-            "beat": "the_verbs_come_home"
+            "arc": "fades_verbs"
+          },
+          {
+            "arc": "fades_basin"
           }
         ]
       ],
-      "peak": 1,
-      "depth": 1,
+      "peak": 2,
+      "depth": 2,
       "beats": [
-        "the_verbs_come_home"
+        "the_verbs_come_home",
+        "the_first_contract",
+        "the_basin",
+        "the_chain_tested",
+        "hiding_in_the_light"
       ]
     },
     {
-      "id": "the_first_contract",
-      "title": "What Fades — The First Contract",
+      "id": "fades_verbs",
+      "title": "The Verbs Come Home",
       "campaign": "lanternfall",
       "act": 3,
-      "parent": "",
+      "parent": "fades_open_water",
       "steps": [
+        [
+          {
+            "beat": "the_verbs_come_home"
+          }
+        ],
         [
           {
             "beat": "the_first_contract"
@@ -1747,54 +1681,27 @@
       "peak": 1,
       "depth": 1,
       "beats": [
+        "the_verbs_come_home",
         "the_first_contract"
       ]
     },
     {
-      "id": "the_basin",
-      "title": "What Fades III — The Basin",
+      "id": "fades_basin",
+      "title": "The Basin and the Chain",
       "campaign": "lanternfall",
       "act": 3,
-      "parent": "",
+      "parent": "fades_open_water",
       "steps": [
         [
           {
             "beat": "the_basin"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "the_basin"
-      ]
-    },
-    {
-      "id": "the_chain_tested",
-      "title": "What Fades III — The Chain, Tested",
-      "campaign": "lanternfall",
-      "act": 3,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "the_chain_tested"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "the_chain_tested"
-      ]
-    },
-    {
-      "id": "hiding_in_the_light",
-      "title": "What Fades IV — Hiding in the Light",
-      "campaign": "lanternfall",
-      "act": 3,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "hiding_in_the_light"
@@ -1804,12 +1711,14 @@
       "peak": 1,
       "depth": 1,
       "beats": [
+        "the_basin",
+        "the_chain_tested",
         "hiding_in_the_light"
       ]
     },
     {
-      "id": "the_rite",
-      "title": "What Fades V — The Rite",
+      "id": "fades_door",
+      "title": "The Door Stays Open",
       "campaign": "lanternfall",
       "act": 4,
       "parent": "",
@@ -1818,21 +1727,7 @@
           {
             "beat": "the_rite"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "the_rite"
-      ]
-    },
-    {
-      "id": "the_door_stays_open",
-      "title": "What Fades — The Door Stays Open",
-      "campaign": "lanternfall",
-      "act": 4,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "the_door_stays_open"
@@ -1842,35 +1737,48 @@
       "peak": 1,
       "depth": 1,
       "beats": [
+        "the_rite",
         "the_door_stays_open"
       ]
     },
     {
-      "id": "braid_order",
-      "title": "What Survives IV — The Braid Cares About Order",
+      "id": "loom_braids",
+      "title": "Words You Were Never Given",
       "campaign": "loom",
       "act": 1,
       "parent": "",
       "steps": [
         [
           {
-            "beat": "braid_order"
+            "arc": "loom_braid"
+          },
+          {
+            "arc": "loom_loops"
           }
         ]
       ],
-      "peak": 1,
-      "depth": 1,
+      "peak": 3,
+      "depth": 2,
       "beats": [
-        "braid_order"
+        "braid_order",
+        "braid_word",
+        "second_loop",
+        "the_knot",
+        "loop_came_home"
       ]
     },
     {
-      "id": "braid_word",
-      "title": "What Survives IV — The Long Braid",
+      "id": "loom_braid",
+      "title": "The Braid Cares About Order",
       "campaign": "loom",
       "act": 1,
-      "parent": "",
+      "parent": "loom_braids",
       "steps": [
+        [
+          {
+            "beat": "braid_order"
+          }
+        ],
         [
           {
             "beat": "braid_word"
@@ -1880,69 +1788,42 @@
       "peak": 1,
       "depth": 1,
       "beats": [
+        "braid_order",
         "braid_word"
       ]
     },
     {
-      "id": "second_loop",
-      "title": "What Connects I — The Second Loop",
+      "id": "loom_loops",
+      "title": "The Second Loop",
       "campaign": "loom",
       "act": 1,
-      "parent": "",
+      "parent": "loom_braids",
       "steps": [
         [
           {
             "beat": "second_loop"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "second_loop"
-      ]
-    },
-    {
-      "id": "the_knot",
-      "title": "What Connects II — The Knot",
-      "campaign": "loom",
-      "act": 1,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "the_knot"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "the_knot"
-      ]
-    },
-    {
-      "id": "loop_came_home",
-      "title": "What Turns I — The Loop Came Home",
-      "campaign": "loom",
-      "act": 1,
-      "parent": "",
-      "steps": [
-        [
+          },
           {
             "beat": "loop_came_home"
           }
         ]
       ],
-      "peak": 1,
+      "peak": 2,
       "depth": 1,
       "beats": [
+        "second_loop",
+        "the_knot",
         "loop_came_home"
       ]
     },
     {
-      "id": "the_span",
-      "title": "What Connects III — The Span",
+      "id": "loom_span",
+      "title": "The Span and the Compass",
       "campaign": "loom",
       "act": 2,
       "parent": "",
@@ -1950,60 +1831,56 @@
         [
           {
             "beat": "the_span"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "the_span"
-      ]
-    },
-    {
-      "id": "turned_compass",
-      "title": "What Turns II — Turn the Compass",
-      "campaign": "loom",
-      "act": 2,
-      "parent": "",
-      "steps": [
-        [
+          },
           {
             "beat": "turned_compass"
           }
         ]
       ],
-      "peak": 1,
+      "peak": 2,
       "depth": 1,
       "beats": [
+        "the_span",
         "turned_compass"
       ]
     },
     {
-      "id": "braid_alphabet",
-      "title": "What Connects IV — The Braid Alphabet",
+      "id": "loom_holds",
+      "title": "What Holds",
       "campaign": "loom",
       "act": 3,
       "parent": "",
       "steps": [
         [
           {
-            "beat": "braid_alphabet"
+            "arc": "loom_alphabet"
+          },
+          {
+            "arc": "loom_fence"
           }
         ]
       ],
-      "peak": 1,
-      "depth": 1,
+      "peak": 2,
+      "depth": 2,
       "beats": [
-        "braid_alphabet"
+        "braid_alphabet",
+        "the_fusion",
+        "fence_remembers",
+        "the_number_lied"
       ]
     },
     {
-      "id": "the_fusion",
-      "title": "What Connects V — The Fusion",
+      "id": "loom_alphabet",
+      "title": "The Braid Alphabet",
       "campaign": "loom",
       "act": 3,
-      "parent": "",
+      "parent": "loom_holds",
       "steps": [
+        [
+          {
+            "beat": "braid_alphabet"
+          }
+        ],
         [
           {
             "beat": "the_fusion"
@@ -2013,35 +1890,22 @@
       "peak": 1,
       "depth": 1,
       "beats": [
+        "braid_alphabet",
         "the_fusion"
       ]
     },
     {
-      "id": "fence_remembers",
-      "title": "What Turns III — The Fence Remembers",
+      "id": "loom_fence",
+      "title": "The Fence Remembers",
       "campaign": "loom",
       "act": 3,
-      "parent": "",
+      "parent": "loom_holds",
       "steps": [
         [
           {
             "beat": "fence_remembers"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "fence_remembers"
-      ]
-    },
-    {
-      "id": "the_number_lied",
-      "title": "What Turns IV — The Number That Lied",
-      "campaign": "loom",
-      "act": 3,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "the_number_lied"
@@ -2051,12 +1915,13 @@
       "peak": 1,
       "depth": 1,
       "beats": [
+        "fence_remembers",
         "the_number_lied"
       ]
     },
     {
-      "id": "close_it_upstairs",
-      "title": "What Turns V — Close It Upstairs",
+      "id": "loom_upstairs",
+      "title": "Close It Upstairs",
       "campaign": "loom",
       "act": 4,
       "parent": "",
@@ -2252,111 +2117,111 @@
       "step": 0
     },
     "lantern_door": {
-      "arc": "lantern_door",
+      "arc": "fades_five_lights",
       "step": 0
     },
     "chain_ends": {
-      "arc": "chain_ends",
-      "step": 0
+      "arc": "fades_five_lights",
+      "step": 1
     },
     "lantern_teaching": {
-      "arc": "lantern_teaching",
-      "step": 0
+      "arc": "fades_five_lights",
+      "step": 2
     },
     "lantern_wakes": {
-      "arc": "lantern_wakes",
-      "step": 0
+      "arc": "fades_five_lights",
+      "step": 3
     },
     "chain_flipped": {
-      "arc": "chain_flipped",
-      "step": 0
+      "arc": "fades_five_lights",
+      "step": 4
     },
     "the_crossing": {
-      "arc": "the_crossing",
+      "arc": "fades_wet_country",
       "step": 0
     },
     "the_gray": {
-      "arc": "the_gray",
-      "step": 0
+      "arc": "fades_wet_country",
+      "step": 1
     },
     "watching_keeps": {
-      "arc": "watching_keeps",
-      "step": 0
+      "arc": "fades_wet_country",
+      "step": 2
     },
     "the_verbs_come_home": {
-      "arc": "the_verbs_come_home",
+      "arc": "fades_verbs",
       "step": 0
     },
     "the_first_contract": {
-      "arc": "the_first_contract",
-      "step": 0
+      "arc": "fades_verbs",
+      "step": 1
     },
     "the_basin": {
-      "arc": "the_basin",
+      "arc": "fades_basin",
       "step": 0
     },
     "the_chain_tested": {
-      "arc": "the_chain_tested",
-      "step": 0
+      "arc": "fades_basin",
+      "step": 1
     },
     "hiding_in_the_light": {
-      "arc": "hiding_in_the_light",
-      "step": 0
+      "arc": "fades_basin",
+      "step": 2
     },
     "the_rite": {
-      "arc": "the_rite",
+      "arc": "fades_door",
       "step": 0
     },
     "the_door_stays_open": {
-      "arc": "the_door_stays_open",
-      "step": 0
+      "arc": "fades_door",
+      "step": 1
     },
     "braid_order": {
-      "arc": "braid_order",
+      "arc": "loom_braid",
       "step": 0
     },
     "braid_word": {
-      "arc": "braid_word",
-      "step": 0
+      "arc": "loom_braid",
+      "step": 1
     },
     "second_loop": {
-      "arc": "second_loop",
+      "arc": "loom_loops",
       "step": 0
     },
     "the_knot": {
-      "arc": "the_knot",
-      "step": 0
+      "arc": "loom_loops",
+      "step": 1
     },
     "loop_came_home": {
-      "arc": "loop_came_home",
-      "step": 0
+      "arc": "loom_loops",
+      "step": 1
     },
     "the_span": {
-      "arc": "the_span",
+      "arc": "loom_span",
       "step": 0
     },
     "turned_compass": {
-      "arc": "turned_compass",
+      "arc": "loom_span",
       "step": 0
     },
     "braid_alphabet": {
-      "arc": "braid_alphabet",
+      "arc": "loom_alphabet",
       "step": 0
     },
     "the_fusion": {
-      "arc": "the_fusion",
-      "step": 0
+      "arc": "loom_alphabet",
+      "step": 1
     },
     "fence_remembers": {
-      "arc": "fence_remembers",
+      "arc": "loom_fence",
       "step": 0
     },
     "the_number_lied": {
-      "arc": "the_number_lied",
-      "step": 0
+      "arc": "loom_fence",
+      "step": 1
     },
     "close_it_upstairs": {
-      "arc": "close_it_upstairs",
+      "arc": "loom_upstairs",
       "step": 0
     }
   }
