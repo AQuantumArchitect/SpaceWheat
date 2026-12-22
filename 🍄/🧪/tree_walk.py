@@ -138,8 +138,10 @@ def chart_here(drive, name: str, settle: int = 30) -> Optional[str]:
     holder = parent.get("name", "")
     if holder == "":
         return "%s has no parent graph to chart it from" % name
-    if not stand_in(drive, holder):
-        return "could not stand in %s to chart %s" % (holder, name)
+    try:
+        walk_to(drive, holder)
+    except WalkError as e:
+        return "could not stand in %s to chart %s: %s" % (holder, name, e)
     reg = int(node.get("register", -1))
     if reg < 0:
         return "%s sits on no register of %s" % (name, holder)

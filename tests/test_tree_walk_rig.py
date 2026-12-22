@@ -33,6 +33,14 @@ def test_chart_here_charts_the_woodlot_from_the_village_and_stands_in_it(rig_boo
     assert node is not None and not node["charted"], node
     assert node["register"] >= 0, "an authored place reports the register its parent carries: %s" % node
     rig.run_turn(9002, "add_resource", timeout_s=60, emoji="\U0001F4DC", amount=10)
+    # A fresh boot charts the root alone and the scenario has charted the Village
+    # from its plot: the walk from the root into the Village is Chart, as a player
+    # presses it, and only then the Woodlot is charted from inside the Village.
+    village = tree_walk.node_named(drive, "Village")
+    assert village is not None and village["charted"], village
+    assert drive.t("biome_slots").get("active") == "TheDemos", "the walk starts at the root"
+    presses = tree_walk.walk_to(drive, "Village")
+    assert ("verb", "chart") in presses, presses
     assert tree_walk.chart_here(drive, "Woodlot") is None
     assert tree_walk.node_named(drive, "Woodlot")["charted"]
     assert drive.t("biome_slots").get("active") == "Woodlot"

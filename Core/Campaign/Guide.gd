@@ -35,6 +35,25 @@ static func _km() -> Dictionary:
 	return k if k is Dictionary else {}
 
 
+## The charted places, the world tree's own order (the root first), then
+## nothing else: no place is named here, the tree says which exist.
+static func _charted_places() -> Array:
+	var farm = UIP._active_farm()
+	var out: Array = []
+	if farm != null and farm.get("world_tree") != null:
+		for b in farm.world_tree.charted_names():
+			out.append(str(b))
+	return out
+
+
+## The home graph: the root of the world tree.
+static func _home_place() -> String:
+	var farm = UIP._active_farm()
+	if farm != null and farm.get("world_tree") != null:
+		return str(farm.world_tree.root_name())
+	return ""
+
+
 static func _walks() -> Dictionary:
 	var w = CampaignRuntime.guide().get("walks", {})
 	return w if w is Dictionary else {}
@@ -1047,7 +1066,7 @@ static func _with_progress(step: Dictionary, q: Dictionary, pred: Dictionary) ->
 static func _deliver_to(faction: String, q: Dictionary, home_override: String = "") -> Dictionary:
 	if faction == "":
 		return {}
-	var home := home_override if home_override != "" else str(_km().get("boards", {}).get(faction, "Village"))
+	var home := home_override if home_override != "" else str(_km().get("boards", {}).get(faction, _home_place()))
 	var qm = UIP._quest_manager()
 	var held: Array = []
 	if qm != null and qm.has_method("commitment_quests"):
@@ -1320,7 +1339,7 @@ static func _biome_carrying(glyph: String) -> String:
 	if farm == null or farm.grid == null or abm == null:
 		return ""
 	var names: Array = [UIP._active_biome_name()]
-	for b in ["Village", "TheDemos", "StarterForest", "Woodlot", "FreshwaterSpring"]:
+	for b in _charted_places():
 		if not b in names:
 			names.append(b)
 	for b in names:
@@ -1394,7 +1413,7 @@ static func _supply(res: String, q: Dictionary, depth: int) -> Dictionary:
 
 static func _supply_via(tr: Dictionary, res: String, q: Dictionary, depth: int) -> Dictionary:
 	_t("supply %s via %s" % [res, str(tr.get("biome", ""))])
-	var home := str(tr.get("biome", "Village"))
+	var home := str(tr.get("biome", _home_place()))
 	# Gather what the trade asks for before walking to the board: a give-gather
 	# found only on the open ring would close it with its first key.
 	var spec_give: Dictionary = CampaignRuntime.trade_give(tr)
@@ -1468,7 +1487,7 @@ static func _chart(biome: String, q: Dictionary) -> Dictionary:
 static func _gate(pred: Dictionary, q: Dictionary) -> Dictionary:
 	var gate := str(pred.get("gate", "")).to_lower()
 	if gate == "reap":
-		return _reap(str(_km().get("reap_home", "TheDemos")), q)
+		return _reap(_home_place(), q)
 	if gate == "strike_known":
 		return _strike_known(q)
 	if gate == "gauge_flip":
@@ -1569,13 +1588,16 @@ static func _plant(pred: Dictionary, fresh: bool, q: Dictionary) -> Dictionary:
 
 
 ## Learn a word you do not know yet: the berry ritual on a register whose
-## word is not in your signature (Village first, then the other lands).
+## word is not in your signature (here first, then the other charted places in the tree's order).
 static func _learn_word(q: Dictionary) -> Dictionary:
 	var farm = UIP._active_farm()
 	var abm := UIP._active_biome_manager()
 	if farm == null or farm.grid == null or abm == null:
 		return {}
-	var names: Array = [UIP._active_biome_name(), "Village", "StarterForest", "TheDemos", "Woodlot", "FreshwaterSpring"]
+	var names: Array = [UIP._active_biome_name()]
+	for b in _charted_places():
+		if not b in names:
+			names.append(b)
 	for b in names:
 		if not UIP._biome_charted(str(b)):
 			continue
