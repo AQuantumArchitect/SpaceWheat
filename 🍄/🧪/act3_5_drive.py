@@ -88,7 +88,20 @@ def main():
     proc = c.start_listener(scenario_id="demos_normal", display_mode=_display,
                             extra_env=_boot_env)
 
-    go = _driver.make_go(c, timeout_s=GO_TIMEOUT_S)
+    _go_raw = _driver.make_go(c, timeout_s=GO_TIMEOUT_S)
+
+    def go(action, **kw):
+        """A time_skip is one blocking loop inside Godot; with held probes keeping every charted
+        world awake a long one starves the rig's heartbeat and the turn is lost. Skip in short
+        pieces, so the heartbeat sees the game between them."""
+        n = int(kw.get("phrames", 0)) if action == "time_skip" and set(kw) == {"phrames"} else 0
+        if n <= 120:
+            return _go_raw(action, **kw)
+        r = {}
+        while n > 0:
+            r = _go_raw(action, phrames=min(n, 120))
+            n -= 120
+        return r
 
     press = _driver.make_press(c, settle_frames=PRESS_SETTLE_FRAMES, timeout_s=PRESS_TIMEOUT_S)
 
@@ -324,40 +337,88 @@ def main():
         print(f"      known({len(kn)})={kn}")
         return False
 
-    def faction_grind(faction, target_fid, max_cycles=16, at_biome="Village"):
-        kb = biome_key(at_biome) or "Y"
-        for cyc in range(1, max_cycles + 1):
+    _hd_box = {}
+
+    def hd():
+        """The honest drive's reader and pressers, one per run: the Deals page, the Arc page
+        and the held-deal rows are driven by its methods, so this drive reads them the way
+        the opening does."""
+        if "h" not in _hd_box:
+            sys.path.insert(0, str(HERE))
+            import honest_opening as _Hm
+            _hd_box["h"] = _Hm.HonestDrive(c)
+            _hd_box["h"].n = 100000 + 50000 * len(_hd_box)
+        return _hd_box["h"]
+
+    BEAT_CHAIN = {"lumber_flows": ["woodlot_door", "woodlot_contact", "lumber_flows"],
+                  "spring_connects": ["spring_door", "spring_contact", "spring_connects"],
+                  "timber_rhythm": ["woodlot_wakes", "timber_rhythm"]}
+
+    def deliver_once(h, faction, at_biome):
+        """One Deals offer of `faction`, taken as the opening takes one (the patient look),
+        its resource bridged (the drive's grind precedent), claimed on the held Deals row."""
+        close_menus()
+        goto_biome(at_biome)
+        pick, seen, why = h.patient_pick(faction, None, at_biome)
+        if not pick:
+            print(f"    [{faction[:10]}] NO PICK saw={seen[-6:]} {str(why)[:160]}")
             close_menus()
-            goto_biome(at_biome)
-            menu.open_market(); menu.pick_tab("y", 3)
-            pick = None
-            seen = []
-            for _r in range(4):
-                menu.refresh(3)
-                vis = go("board_visible").get("visible", []) or []
-                seen = [f"{o.get('faction','?')[:8]}:{o.get('resource')}x{o.get('quantity')}{'✓' if o.get('affordable') else '✗'}" for o in vis]
-                for o in vis:
-                    if o.get("index", 99) < len(PLOT) and o.get("affordable") and o.get("faction") == faction:
-                        pick = o; break
-                if pick:
+            return False
+        i, o, pg = pick
+        cur = int(go("board_state").get("deal_page", 0))
+        for _ in range(abs(pg - cur)):
+            h.menu.page(pg > cur)
+        before = {int(a.get("id", -1)) for a in h.actives()}
+        h.menu.pick_row(h_sel(i)); h.menu.accept_row(10); h.menu.close()
+        new = [a for a in h.actives() if int(a.get("id", -1)) not in before]
+        if not new:
+            print(f"    [{faction[:10]}] accept added no commitment")
+            return False
+        q = new[0]
+        res_, qty_ = str(q.get("resource", "")), float(q.get("quantity", 1) or 1)
+        if res_:
+            bridge(res_, int(qty_) + 2)
+        ok = h.claim_on_commitments(int(q.get("id", -1)))
+        go("time_skip", phrames=40)
+        print(f"    [{faction[:10]}] delivered {res_}x{int(qty_)} claimed={ok}")
+        return ok
+
+    def faction_grind(faction, target_fid, max_cycles=16, at_biome="Village"):
+        """Play the faction's beats in order as the opening plays a beat: accept its Arc
+        offer, keep Deals contracts until its bar is ready, claim it on the Arc page."""
+        h = hd()
+        for fid in BEAT_CHAIN.get(target_fid, [target_fid]):
+            for _ in range(20):
+                if h.offer_for(fid) or h.active_for(fid):
                     break
-            if not pick:
-                bs = go("board_state")
-                print(f"    [{faction[:10]} c{cyc}] NO PICK (active={active_biome()} cur={bs.get('current_biome')} nb={bs.get('nb_name')!r}) saw={seen}")
-                menu.close(3)
+                go("time_skip", phrames=40)
+            if not (h.offer_for(fid) or h.active_for(fid)):
+                print(f"    [{fid}] no offer, no active (fired={fid in flags()}) - nothing to play")
                 continue
-            menu.pick_row(PLOT[pick["index"]], 2); menu.accept_row(3); menu.close(3)
-            go("time_skip", phrames=40)
-            menu.open_market(); menu.pick_tab("u", 3)
-            for pk in PLOT:
-                menu.pick_row(pk, 2); menu.accept_row(4)
-            menu.close(3)
-            print(f"    [{faction[:10]} c{cyc}] PICK {pick['resource']}x{pick['quantity']} | {fprog(target_fid)}")
-            fp = go("flag_progress", id=target_fid)
-            for ps in fp.get("predicates", []):
-                if ps["pred"].get("faction") == faction and ps["score"] >= 0.9:
-                    return True
-        return False
+            if h.offer_for(fid):
+                print(f"    [{fid}] accepted={h.accept_beat(fid)}")
+            for cyc in range(1, max_cycles + 1):
+                q = h.active_for(fid)
+                if not q:
+                    break
+                if q.get("status") == "ready":
+                    h.claim_on_charge(q)
+                    go("time_skip", phrames=40)
+                    print(f"    [{fid}] claimed -> fired={fid in flags()} held={bool(h.active_for(fid))}")
+                    continue
+                if fid.endswith("_door"):
+                    go("time_skip", phrames=60)     # the door's work is the chart, already done
+                else:
+                    deliver_once(h, faction, at_biome)
+                q = h.active_for(fid)
+                print(f"    [{fid} c{cyc}] status={q.get('status')} progress={q.get('progress')}")
+            if h.active_for(fid):
+                return False
+        return target_fid in flags()
+
+    def h_sel(i):
+        import honest_opening as _Hm
+        return _Hm.SEL_KEYS[i]
 
     def bridge(emoji, amount):
         go("add_resource", emoji=emoji, amount=amount)
@@ -405,11 +466,7 @@ def main():
 
         def accept_arc():
             # Keyboard first: the row may be on the visible Arc tab.
-            menu.open_arc(); menu.pick_tab("i", 4)
-            row = _arc_row_key_for(accept_snippet)
-            if row:
-                menu.pick_row(row, 3); menu.accept_row(4)
-            menu.close(3)
+            hd().accept_on_arc(accept_snippet)
             if arc_commitment()[0] >= 0:
                 return True
             # Beyond the Arc tab's 6-row render cap → accept through the SAME
@@ -432,10 +489,9 @@ def main():
             idx, st, qid = arc_commitment()
             print(f"  [claim {north}/{south} #{attempt}] arc idx={idx} status={st} berry={berry(work_biome)}")
             if st == "ready":
-                if 0 <= idx < len(PLOT):
-                    menu.open_market(); menu.pick_tab("u", 4)      # COMMITMENTS tab
-                    menu.pick_row(PLOT[idx], 3); menu.accept_row(4)  # select arc's exact row + claim
-                    menu.close(3)
+                hd().choose_story_row("y", accept_snippet)         # claim on the Arc page
+                if not word_known(north, south):
+                    hd().claim_on_commitments(qid)                 # or on the held Deals row
                 if not word_known(north, south) and qid >= 0:
                     # Row beyond the 6-row cap — claim through the SAME
                     # QuestManager seam by id. NOTE: a claim that "succeeds"
@@ -589,9 +645,15 @@ def main():
             print("\n== ACT0-2 opening: honest drive through new_voices ==")
             sys.path.insert(0, str(HERE))
             import honest_opening as _H
-            _hd = _H.HonestDrive(c)
-            _hd.n = 100000   # keep rig turn ids ahead of this script's own
-            _rep = _hd.drive(through="new_voices")
+            _ro = os.environ.get("ACT35_RESUME_OPEN", "")   # a bank written after this opening
+            if _ro:
+                r_lo = go("load_game_path", path=_ro)
+                print(f"  RESUME-OPEN: loaded={r_lo.get('loaded')} flags={len(flags())} grid={grid()}")
+                _rep = {"reached": ["resumed"], "stopped_at": None, "why": None}
+            else:
+                _hd = _H.HonestDrive(c)
+                _hd.n = 100000   # keep rig turn ids ahead of this script's own
+                _rep = _hd.drive(through="new_voices")
             print("  honest opening reached:", _rep["reached"][-4:], "stopped_at:", _rep["stopped_at"], _rep["why"])
             if _rep["stopped_at"]:
                 print("  stopped: the opening is not honestly playable - drive ends here")
@@ -650,11 +712,11 @@ def main():
 
             # Beat 5 (rhythm): berries in the now-awake country, then claim the
             # gear-bench word (⚙/🏭 — pre-seeds the industrial door).
-            farm_berries("Woodlot", 2, "timber_rhythm", rounds=8)
+            # timber_rhythm is a Millwright beat now (its bar is access, not berries): play
+            # woodlot_wakes' claim and the rhythm beat's accept, deliveries and claim.
+            faction_grind("Millwright's Union", "timber_rhythm", max_cycles=8, at_biome="Village")
             print("  ", fprog("timber_rhythm"))
-            if "timber_rhythm" in flags():
-                farm_berries("Woodlot", 4, "timber_rhythm", rounds=6)
-                claim_teaching("🏭", "⚙", "Woodlot", "The Gear-Bench")
+            claim_teaching("🏭", "⚙", "Woodlot", "The Gear-Bench")
 
         # -- relay bank #-1: act 1 + timber chapter done (all claims settled) --
         if _bank and not _resume and "pond_breathes" not in flags():
