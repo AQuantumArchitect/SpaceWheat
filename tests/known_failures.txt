@@ -30,32 +30,5 @@ tests/test_discover_biome_confirm.py::test_woodlot_off_rail_mills_captain_add_bi
 # Druid E no longer uses the asserted Shift or batch routing branch.
 tests/test_druid_chip_costs.py::test_multi_e_superpose_batches_and_applies_now
 
-# Learning a word lacks the proposed helper for seating it at home.
-tests/test_mill_plant_honesty.py::test_first_learn_seats_the_word_in_demos
-
-# The hammer cue check depends on the removed emoji need helper.
-tests/test_mill_plant_honesty.py::test_hammer_need_mills_icon_not_captain
-
-# Icon Q uses different resolver methods from the expected resolve_q.
-tests/test_mill_plant_honesty.py::test_icon_q_trim_disabled_when_wolf_short
-
-# The mill intro voice classifier no longer checks the old atom_in_biome predicate.
-tests/test_mill_plant_honesty.py::test_intro_voice_treats_mill_union_as_plant
-
 # Market delivery no longer uses the old exercise_immediate call.
 tests/test_mill_plant_honesty.py::test_market_delivery_does_not_pay_unadvertised_born_pole
-
-# New Voices can complete without the asserted hammer-specific injection predicate.
-tests/test_mill_plant_honesty.py::test_new_voices_requires_mill_hammer_in_village
-
-# The Icon injection picker lacks the proposed prefer_atom override.
-tests/test_mill_plant_honesty.py::test_picker_pins_quest_atom_to_q
-
-# The walk cue lacks the old unsigned New Voices priority helper.
-tests/test_mill_plant_honesty.py::test_unsigned_new_voices_beats_cull_walk
-
-# The walk cue checks the Icon submenu before the planting resource shortfall.
-tests/test_mill_plant_honesty.py::test_walk_names_hammer_cost_before_q_plant
-
-# MarketLattice lacks the proposed planted-word offer helper.
-tests/test_plant_shows_and_opens_board.py::test_planted_word_opens_that_faction_board
