@@ -10,6 +10,8 @@ extends SceneTree
 ##   CULL    Cull of a charted generated node at depth 1 with a charted depth-2 child closes both:
 ##           both biomes gone from the grid and the batcher, the liquidation credited is the sum of
 ##           what each inside pays, the Trim price is paid once, the held probes let go
+##   ROWS    a probe in a place charted after the culled ones moves up with its row: the plot, the
+##           assignment and the bank follow it, and a save and load put it back on its biome's row
 ##   REFUSE  the refusals as data: the root, a node on the path, every kept register, the last icon
 ##
 ##   godot --headless --script tests/grow_cull_probe.gd
@@ -260,6 +262,15 @@ func _run() -> void:
 				var credits := int((m / total_mass) * base_yield * maxf(ProbeActions._resolve_emoji_purity(bb, str(emoji)), 0.25))
 				if credits > 0:
 					expect_icons[emoji] = int(expect_icons.get(emoji, 0)) + credits
+	# A probe in a place charted after g1 and g2: when they close, its row moves up. The bank is
+	# seeded by hand (a strike is a coin flip; the subject here is where the probe stands).
+	var late_row0: int = int(farm.get_biome_row(g3_name))
+	var late_plot0: Vector2i = farm.grid.get_plot_positions_for_biome(g3_name)[0]
+	var late_att: Dictionary = inst.action_attend(g3_name, late_plot0)
+	var late_terminal = farm.terminal_pool.get_terminal_at_grid_pos(Vector2i(late_plot0.x, late_row0))
+	if late_terminal != null:
+		late_terminal.strikes.append({"resource": "🌾", "amount": 3, "probability": 1.0})
+	var late_register: int = int(late_terminal.bound_register_id) if late_terminal != null else -1
 	var held0 := _held_count()
 	var in_grid0 := [farm.grid.has_biome(g1_name), farm.grid.has_biome(g2_name)]
 	var in_batcher0 := [g1_name in _batcher_names(), g2_name in _batcher_names()]
@@ -282,6 +293,41 @@ func _run() -> void:
 		"total_credits": int(liq.get("total_credits", 0)),
 		"cost": expect_cost, "net": _delta(before), "expect_net": expect_net,
 		"held_before": held0, "held_after": _held_count(), "stand": str(tree.nodes[tree.current()].name)})
+
+	# --- The rows above the closed places moved up: the probes in g3 moved with them ---
+	var late_row1: int = int(farm.get_biome_row(g3_name))
+	var late_pos1 := Vector2i(late_plot0.x, late_row1)
+	var late_plot1 = farm.grid.get_plot(late_pos1)
+	var late_now = farm.terminal_pool.get_terminal_at_grid_pos(late_pos1)
+	var behind = farm.terminal_pool.get_terminal_at_grid_pos(Vector2i(late_plot0.x, late_row0))
+	var rows_report := {"attended": bool(late_att.get("success", false)), "row_before": late_row0, "row_after": late_row1,
+		"row_moved": late_row1 != late_row0,
+		"probe_on_new_row": late_now != null and late_now == late_terminal,
+		"plot_holds_probe": late_plot1 != null and late_plot1.terminal == late_terminal,
+		"plot_names_biome": late_plot1 != null and str(late_plot1.bound_biome_name) == g3_name,
+		"bank_kept": late_now != null and late_now.strikes.size() == 1,
+		"nothing_left_behind": behind == null or behind == late_now,
+		"assignment_on_new_row": farm.grid.get_plot_biome_assignment(late_pos1) == g3_name,
+		"no_assignment_on_old_row": farm.grid.get_plot_biome_assignment(Vector2i(late_plot0.x, late_row0)) != g3_name}
+	# Save, load, and the probe is where its biome is, with its bank
+	var rows_state = gsm.capture_state_from_game()
+	var saved_probes: Array = []
+	for pd in rows_state.plots:
+		if str(pd.get("biome_name", "")) == g3_name:
+			saved_probes.append({"y": int(pd["position"].y), "strikes": pd.get("strikes", []).size()})
+	var rows_path := "user://grow_cull_rows.tres"
+	rows_report["save_ok"] = ResourceSaver.save(rows_state, rows_path) == OK
+	rows_report["saved_probes"] = saved_probes
+	var rows_loaded = SaveStore.load_state_by_path(rows_path)
+	await gsm.apply_state_to_game(rows_loaded)
+	for _f in range(5):
+		await process_frame
+	var after_row: int = int(farm.get_biome_row(g3_name))
+	var after_terminal = farm.terminal_pool.get_terminal_for_register(late_register, g3_name)
+	rows_report["load_probe_bound"] = after_terminal != null
+	rows_report["load_probe_on_biome_row"] = after_terminal != null and after_terminal.grid_position == Vector2i(late_plot0.x, after_row)
+	rows_report["load_bank_kept"] = after_terminal != null and after_terminal.strikes.size() == 1
+	_emit("ROWS", rows_report)
 	quit(0)
 
 

@@ -25,7 +25,7 @@ import pytest
 from conftest import ROOT, read_source
 
 PROBE = "tests/grow_cull_probe.gd"
-TAGS = ("GROW", "REFUSE", "CULL")
+TAGS = ("GROW", "REFUSE", "CULL", "ROWS")
 
 
 @pytest.fixture(scope="module")
@@ -61,6 +61,23 @@ def test_grow_costs_the_add_icon_price_in_the_root_an_authored_inside_and_a_gene
         assert row["success"], row
         assert row["want"] and row["paid"] == row["want"], row
         assert row["qubits_after"] == row["qubits_before"] + 1, row
+
+
+# ── Cull packs the rows: the probes move with their places ─────────────────
+
+def test_a_probe_in_a_place_charted_after_the_culled_ones_moves_up_with_its_row(probe):
+    r = probe["ROWS"]
+    assert r["attended"] and r["row_moved"] and r["row_after"] < r["row_before"], r
+    assert r["probe_on_new_row"] and r["plot_holds_probe"] and r["plot_names_biome"], r
+    assert r["bank_kept"] and r["nothing_left_behind"], r
+    assert r["assignment_on_new_row"] and r["no_assignment_on_old_row"], r
+
+
+def test_that_probe_and_its_bank_survive_a_save_and_load_on_its_biomes_row(probe):
+    r = probe["ROWS"]
+    assert r["save_ok"], r
+    assert r["saved_probes"] == [{"y": r["row_after"], "strikes": 1}], r
+    assert r["load_probe_bound"] and r["load_probe_on_biome_row"] and r["load_bank_kept"], r
 
 
 # ── Cull: the one liquidation ───────────────────────────────────────────────

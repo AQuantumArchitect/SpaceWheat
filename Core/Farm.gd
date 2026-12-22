@@ -1708,6 +1708,7 @@ func _rebuild_biome_row_maps(biome_list: Array[String]) -> void:
 
 func refresh_grid_for_biomes() -> bool:
 	# Rebuild grid_config and resize grid/terminal_pool when real biomes are loaded.
+	var old_biomes := row_biome_map.duplicate()
 	var new_config = _create_grid_config()
 	if not new_config:
 		push_error("Farm.refresh_grid_for_biomes(): no loaded biomes available")
@@ -1718,6 +1719,10 @@ func refresh_grid_for_biomes() -> bool:
 		resized = true
 
 	grid_config = new_config
+
+	# A Cull packs the rows above it up one: what stands on a moved row moves with it.
+	var moved_probes := _lift_probes_off_moved_rows(old_biomes)
+	_follow_fog_to_moved_rows(old_biomes)
 
 	if resized and grid:
 		if grid.has_method("resize_grid"):
@@ -1734,6 +1739,16 @@ func refresh_grid_for_biomes() -> bool:
 		if terminal_pool:
 			terminal_pool.resize(grid_config.grid_width * grid_config.grid_height)
 
+	_seat_probes_on_moved_rows(moved_probes)
+
+	# A plot assigned to a biome on a row the biome has left is stale.
+	if grid:
+		var assigned: Dictionary = grid.get_plot_biome_assignments()
+		for pos in assigned.keys():
+			var owner_name := str(assigned[pos])
+			if biome_row_map.has(owner_name) and int(biome_row_map[owner_name]) != int(pos.y):
+				grid.clear_plot_biome_assignment(pos)
+
 	# Re-assign plot-to-biome mappings (safe even if unchanged)
 	if grid and grid.has_method("assign_plot_to_biome"):
 		for pos in grid_config.biome_assignments:
@@ -1749,6 +1764,59 @@ func refresh_grid_for_biomes() -> bool:
 		grid_resized.emit(grid_config)
 
 	return resized
+
+
+## Where a position laid under the old rows stands now: its column, on the row its
+## biome has today. INVALID_POSITION when the biome is gone, the position itself
+## when the old rows held no biome there.
+func _position_after_rows_moved(pos: Vector2i, old_biomes: Dictionary) -> Vector2i:
+	var owner_name := str(old_biomes.get(pos.y, ""))
+	if owner_name == "":
+		return pos
+	if not biome_row_map.has(owner_name):
+		return GridSentinel.INVALID_POSITION
+	return Vector2i(pos.x, int(biome_row_map[owner_name]))
+
+
+## Take every probe whose biome changed row off its old plot, before the grid is
+## resized (the old plots are still addressable). Returns [{terminal, pos}].
+func _lift_probes_off_moved_rows(old_biomes: Dictionary) -> Array:
+	var lifted: Array = []
+	if grid == null or terminal_pool == null:
+		return lifted
+	for terminal in terminal_pool.get_bound_terminals():
+		var from: Vector2i = terminal.grid_position
+		if from == GridSentinel.INVALID_POSITION:
+			continue
+		var to := _position_after_rows_moved(from, old_biomes)
+		if to == from or to == GridSentinel.INVALID_POSITION:
+			continue
+		var plot = grid.get_plot(from)
+		if plot and plot.terminal == terminal:
+			plot.terminal = null
+		lifted.append({"terminal": terminal, "pos": to})
+	return lifted
+
+
+func _seat_probes_on_moved_rows(lifted: Array) -> void:
+	for move in lifted:
+		var terminal = move["terminal"]
+		var to: Vector2i = move["pos"]
+		terminal.grid_position = to
+		var plot = grid.get_plot(to) if grid != null else null
+		if plot:
+			plot.terminal = terminal
+		terminal.state_changed.emit(terminal)
+
+
+## The fog is cosmetic and keyed by position: it follows its biome's row.
+func _follow_fog_to_moved_rows(old_biomes: Dictionary) -> void:
+	var followed: Dictionary = {}
+	for pos in revealed_plots:
+		var to := _position_after_rows_moved(pos, old_biomes)
+		if to != GridSentinel.INVALID_POSITION:
+			followed[to] = true
+	revealed_plots = followed
 
 
 func get_biome_row(biome_name: String) -> int:
