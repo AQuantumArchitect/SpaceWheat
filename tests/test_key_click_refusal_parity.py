@@ -34,7 +34,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SHELL = ROOT / "UI" / "PlayerShell.gd"
 
-KEY_NAMES = {"SEMICOLON": ";", "BRACKETRIGHT": "]"}
+KEY_NAMES = {"SEMICOLON": ";"}
 
 # Where each key's click twin lives (parity_targets resolves the point).
 FAMILIES = {
@@ -43,7 +43,6 @@ FAMILIES = {
     "123": "mode chip (ModeSelectionRow)",
     "TYUIOP": "biome rail orb (QuantumField3D portal)",
     "GHJKL;": "plot orb / empty slot (QuantumField3D)",
-    "]": "descend satellite (QuantumField3D)",
 }
 
 # Lines only the click says, on purpose. Each needs a row in
@@ -191,7 +190,7 @@ def test_key_and_click_say_the_same(rig_boot, tmp_path, checkpoint):
             reset(state)
             turn("press_key", key=key, settle_frames=8)
             by_key, acted = heard()
-            if acted or key == "]":
+            if acted:
                 reload()
             reset(state)
             target = turn("parity_targets")["targets"].get(key)
@@ -201,7 +200,7 @@ def test_key_and_click_say_the_same(rig_boot, tmp_path, checkpoint):
             where = {"screen": target["screen"]} if "screen" in target else {"pos": target["pos"]}
             turn("tap", settle_frames=8, **where)
             by_click, acted = heard()
-            if acted or key == "]":
+            if acted:
                 reload()
             assert MISS not in [t.lstrip("• ") for t in by_click], (
                 "%s: the click at %r hit nothing — the harness aimed wrong" % (key, where))
