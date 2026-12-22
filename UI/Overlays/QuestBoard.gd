@@ -334,8 +334,8 @@ func _on_unhandled_key(keycode: int, event: InputEvent) -> bool:
 
 ## The first absolute row the six-key ring addresses right now: the page being shown.
 func _page_first_row() -> int:
-	if frame_id == FRAME_DEALS and _deals_page != null and is_instance_valid(_deals_page):
-		return _deals_page.first_row_of_page()
+	if frame_id == FRAME_DEALS:
+		return _ensure_deals_page().first_row_of_page()
 	return _item_page * MAX_VISIBLE_ITEMS
 
 
@@ -732,7 +732,10 @@ func _refresh_body() -> void:
 		# frame with the same names, so name-based lookups (probes, tools)
 		# would race the freed twin of the row they meant.
 		_body_box.remove_child(child)
-		child.queue_free()
+		# The Deals page is one node kept across renders: freed here it would be re-added in
+		# this same frame and gone at its end, so the rows would show on alternate heartbeats.
+		if child != _deals_page:
+			child.queue_free()
 	match frame_id:
 		FRAME_MANIFOLD:    _build_manifold_body()
 		FRAME_DEALS:       _build_deals_body()
@@ -1520,6 +1523,13 @@ func _ensure_deals_page():
 	return _deals_page
 
 
+## The kept page is out of the tree while the Manifold frame shows, so nothing else owns it.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _deals_page != null and is_instance_valid(_deals_page) \
+			and _deals_page.get_parent() == null:
+		_deals_page.free()
+
+
 func _on_page_selection(row: int) -> void:
 	if _syncing_page or row == _selected_index:
 		return
@@ -1844,17 +1854,16 @@ func _current_row_count() -> int:
 ## For the Guide's key chords: where row `i` of the deals page sits. A page is one
 ## issuer's slice of at most six lines, so the page and slot are the page's own, not i / 6.
 func deal_page() -> int:
-	return _deals_page.page() if _deals_page != null and is_instance_valid(_deals_page) else 0
+	return _ensure_deals_page().page()
 
 
 func deal_page_of(i: int) -> int:
-	return _deals_page.page_of(i) if _deals_page != null and is_instance_valid(_deals_page) else i / MAX_VISIBLE_ITEMS
+	return _ensure_deals_page().page_of(i)
 
 
 func deal_slot_of(i: int) -> int:
-	if _deals_page != null and is_instance_valid(_deals_page):
-		return i - _deals_page.first_row_of_page(_deals_page.page_of(i))
-	return i % MAX_VISIBLE_ITEMS
+	var page = _ensure_deals_page()
+	return i - page.first_row_of_page(page.page_of(i))
 
 
 ## Row index of the held deal `quest_id` on the open-deals page, -1 when it is not there.
@@ -3079,11 +3088,12 @@ func _item_page_start(total: int) -> int:
 ## chips never act on a row the player can no longer see.
 func _step_item_page(step: int) -> void:
 	var total := _current_row_count()
-	if frame_id == FRAME_DEALS and _deals_page != null and is_instance_valid(_deals_page):
+	if frame_id == FRAME_DEALS:
 		# The page decides its own slices (a section never straddles a line budget).
 		_disarm_abandon(true)
-		_deals_page.step_page(step)
-		_selected_index = clampi(_deals_page.first_row_of_page(), 0, maxi(0, total - 1))
+		var page = _ensure_deals_page()
+		page.step_page(step)
+		_selected_index = clampi(page.first_row_of_page(), 0, maxi(0, total - 1))
 		_pin_selection()
 		_render_all()
 		return
