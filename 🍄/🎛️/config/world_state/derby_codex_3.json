@@ -4,8 +4,8 @@
   "scenario_id": "default",
   "resource_mode": "set",
   "resources": {"👥": 82, "🌾": 20, "🍞": 122, "❄️": 350, "🌱": 8, "⚙": 5, "🔥": 3},
-  "charted": ["StarterForest", "Village", "ArcticShelf"],
-  "active_biome": "ArcticShelf",
+  "charted": ["StarterForest", "Village"],
+  "active_biome": "TheDemos",
   "known_icons": [{"north": "🌾", "south": "👥"}, {"north": "❄️", "south": "🌱"}],
   "strict_biome_economy": true
 }

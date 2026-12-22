@@ -19,10 +19,9 @@
   ],
   "charted": [
     "StarterForest",
-    "Village",
-    "CyberDebtMegacity"
+    "Village"
   ],
-  "active_biome": "CyberDebtMegacity",
+  "active_biome": "TheDemos",
   "policies": {
     "quantum_register": {
       "policy_kind": "quantum_register",

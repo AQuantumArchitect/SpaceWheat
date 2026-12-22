@@ -4,8 +4,8 @@
   "scenario_id": "default",
   "resource_mode": "set",
   "resources": {"👥": 82, "🌾": 45, "🍞": 125, "❄️": 62, "🌱": 35, "⚙": 25, "🔥": 200},
-  "charted": ["StarterForest", "Village", "VolcanicRidge", "WildHill", "SolarPlains", "FungalNetworks"],
-  "active_biome": "VolcanicRidge",
+  "charted": ["StarterForest", "Village"],
+  "active_biome": "TheDemos",
   "known_icons": [{"north": "🔥", "south": "⚙"}],
   "strict_biome_economy": true
 }

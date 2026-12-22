@@ -14,8 +14,7 @@
     },
     "charted": [
         "StarterForest",
-        "Village",
-        "BioticFlux"
+        "Village"
     ],
     "active_biome": "Village",
     "known_icons": [

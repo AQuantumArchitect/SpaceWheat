@@ -17,8 +17,8 @@
     {"north": "🌲", "south": "💨"},
     {"north": "🤲", "south": "🍼"}
   ],
-  "charted": ["StarterForest", "Village", "ColdLab"],
-  "active_biome": "ColdLab",
+  "charted": ["StarterForest", "Village"],
+  "active_biome": "TheDemos",
   "policies": {
     "quantum_register": {
       "template": "core:default",

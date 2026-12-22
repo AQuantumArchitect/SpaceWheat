@@ -17,8 +17,8 @@
     {"north": "💳", "south": "💰"},
     {"north": "🤲", "south": "🍼"}
   ],
-  "charted": ["StarterForest", "Village", "MarketDistrict"],
-  "active_biome": "MarketDistrict",
+  "charted": ["StarterForest", "Village"],
+  "active_biome": "TheDemos",
   "policies": {
     "quantum_register": {
       "template": "core:default",

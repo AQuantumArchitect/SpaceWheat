@@ -18,10 +18,9 @@
   ],
   "charted": [
     "StarterForest",
-    "Village",
-    "StellarForges"
+    "Village"
   ],
-  "active_biome": "StellarForges",
+  "active_biome": "TheDemos",
   "policies": {
     "quantum_register": {
       "policy_kind": "quantum_register",

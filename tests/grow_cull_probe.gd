@@ -248,6 +248,11 @@ func _run() -> void:
 			"still_there": tree.nodes.has(kp_node), "wallet_same": _delta(w1).is_empty(),
 			"biomes_same": int(farm.grid.biomes.size()) == n1})
 	refuse["kept_paths"] = kept_paths
+	# the seed state refuses a name the tree has no row for, and applies nothing
+	var charted0: int = tree.charted_ids().size()
+	var seed_refusal: Dictionary = inst.configure_seed_state({"charted": ["Village", "PastoralCommons"], "active_biome": "Nowhere"})
+	refuse["seed"] = {"ok": bool(seed_refusal.get("ok", true)), "error": str(seed_refusal.get("error", "")),
+		"names": seed_refusal.get("not_in_tree", []), "charted_same": tree.charted_ids().size() == charted0}
 	# the last icon: chart one more generated inside, Cull it down to a single icon through the
 	# real action, and ask for that one
 	var g3: String = _next_generated(forest)

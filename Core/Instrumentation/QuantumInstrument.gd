@@ -1913,6 +1913,15 @@ func configure_seed_state(cmd: Dictionary) -> Dictionary:
 			qm.clear_all_quests()
 			out["quests_cleared"] = true
 
+	# A name the world tree has no row for is not in this campaign: refuse the whole seed, naming it.
+	if farm and farm.world_tree != null:
+		var no_row: Array[String] = []
+		for seeded_name in _sanitize_biomes(cmd.get("charted", [])) + _sanitize_biomes([str(cmd.get("active_biome", ""))]):
+			if seeded_name != "" and farm.world_tree.node_for_biome(seeded_name) == "":
+				no_row.append(seeded_name)
+		if not no_row.is_empty():
+			return {"ok": false, "error": "not_in_tree", "not_in_tree": no_row}
+
 	var known_icons = _sanitize_known_icons(cmd.get("known_icons", []))
 	if not known_icons.is_empty():
 		if farm and farm.has_method("set_known_icons"):

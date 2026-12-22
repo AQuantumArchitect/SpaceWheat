@@ -162,6 +162,11 @@ def test_a_kept_node_refuses_cull_by_every_path_that_reaches_one(probe):
         assert p["still_there"] and p["wallet_same"] and p["biomes_same"], p
 
 
+def test_the_seed_state_refuses_a_name_with_no_row_and_names_it(probe):
+    seed = probe["REFUSE"]["seed"]
+    assert seed == {"ok": False, "error": "not_in_tree", "names": ["PastoralCommons", "Nowhere"], "charted_same": True}, seed
+
+
 def test_nothing_reaches_a_cull_without_the_one_gate():
     """The tree is changed in one place only: the instrument's action, after Farm.can_cull. The
     keyboard and the rig verb reach it through MacroActions.dispatch."""

@@ -14,10 +14,9 @@
     },
     "charted": [
         "StarterForest",
-        "Village",
-        "FungalNetworks"
+        "Village"
     ],
-    "active_biome": "FungalNetworks",
+    "active_biome": "TheDemos",
     "known_icons": [
         {
             "north": "🌾",

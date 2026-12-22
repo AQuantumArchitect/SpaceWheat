@@ -25,8 +25,7 @@
   ],
   "charted": [
     "StarterForest",
-    "Village",
-    "StellarForges"
+    "Village"
   ],
   "active_biome": "Village",
   "policies": {

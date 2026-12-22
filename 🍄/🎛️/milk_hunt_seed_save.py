@@ -2,6 +2,7 @@
 import argparse
 import json
 import sys
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import milk_hunt_args
@@ -11,6 +12,20 @@ from profiles import load, list_all
 from policy_graph_runtime import profile_graph_path
 from milk_hunt_world_state import load_world_state
 from rig_client import RigClient
+
+
+CAMPAIGN = Path(__file__).resolve().parents[2] / "Core" / "Campaign" / "campaign.json"
+
+
+def tree_place_names() -> List[str]:
+    """The places the campaign's world tree has a row for (the campaign is its tree)."""
+    with open(CAMPAIGN, encoding="utf-8") as fh:
+        return [str(row["name"]) for row in json.load(fh)["world_tree"]["nodes"]]
+
+
+def names_without_a_row(names: List[str]) -> List[str]:
+    rows = set(tree_place_names())
+    return [n for n in names if n and n not in rows]
 
 
 def _parse_resource_pairs(values: List[str]) -> Dict[str, int]:
@@ -224,6 +239,12 @@ def main() -> int:
     if active_biome is None and profile:
         active_biome = str(profile.get("active_biome", "") or "")
 
+    # A name with no row in the world tree is not in this campaign: refuse it, naming it.
+    no_row = names_without_a_row(charted_biomes + ([active_biome] if active_biome else []))
+    if no_row:
+        safe_print("seed-save: REFUSED, no row in the world tree for: " + ", ".join(no_row))
+        return 2
+
     policy_graph_path_value = ""
     policy_graph_jsonl_value: List[str] = []
     if character_policy:
@@ -295,6 +316,9 @@ def main() -> int:
             turn += 1
             # The world tree charts only the places it has rows for; a name it cannot place is
             # left out, and the character boots into a different world than its config says.
+            if (seeded or {}).get("seed_state", {}).get("ok") is False:
+                safe_print("seed-save: REFUSED by the listener: " + ", ".join(str(n) for n in seeded["seed_state"].get("not_in_tree", [])))
+                return 2
             left_out = ((seeded or {}).get("seed_state") or {}).get("not_in_tree") or []
             if left_out:
                 safe_print("seed-save: NOT CHARTED (no place in the world tree, or its parent is not charted): "

@@ -17,8 +17,8 @@
     {"north": "🍄", "south": "🌌"},
     {"north": "🤲", "south": "🍼"}
   ],
-  "charted": ["StarterForest", "Village", "FungalNetworks"],
-  "active_biome": "FungalNetworks",
+  "charted": ["StarterForest", "Village"],
+  "active_biome": "TheDemos",
   "policies": {
     "quantum_register": {
       "template": "core:default",

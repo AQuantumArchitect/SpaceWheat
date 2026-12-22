@@ -18,10 +18,9 @@
   ],
   "charted": [
     "StarterForest",
-    "Village",
-    "ColdLab"
+    "Village"
   ],
-  "active_biome": "ColdLab",
+  "active_biome": "TheDemos",
   "policies": {
     "quantum_register": {
       "policy_kind": "quantum_register",

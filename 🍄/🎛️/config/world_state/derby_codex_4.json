@@ -4,8 +4,8 @@
   "scenario_id": "default",
   "resource_mode": "set",
   "resources": {"👥": 160, "🌾": 180, "🍞": 145, "❄️": 100, "🌱": 120, "⚙": 70, "🔥": 55},
-  "charted": ["StarterForest", "Village", "FungalNetworks", "CoralReef", "WildHill"],
-  "active_biome": "FungalNetworks",
+  "charted": ["StarterForest", "Village"],
+  "active_biome": "TheDemos",
   "known_icons": [{"north": "🌾", "south": "👥"}, {"north": "🍄", "south": "🌾"}, {"north": "🌱", "south": "🍞"}],
   "strict_biome_economy": true
 }

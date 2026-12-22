@@ -21,8 +21,7 @@
   ],
   "charted": [
     "StarterForest",
-    "Village",
-    "PastoralCommons"
+    "Village"
   ],
   "active_biome": "Village",
   "policies": {

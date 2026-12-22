@@ -4,7 +4,7 @@
   "scenario_id": "default",
   "resource_mode": "set",
   "resources": {"👥": 85, "🌾": 20, "🍞": 250, "❄️": 180, "🌱": 10, "⚙": 15, "🔥": 5},
-  "charted": ["Village", "ArcticShelf"],
+  "charted": ["Village"],
   "active_biome": "Village",
   "known_icons": [{"north": "❄️", "south": "🍞"}],
   "strict_biome_economy": true
