@@ -416,6 +416,36 @@ def main():
                 return False
         return target_fid in flags()
 
+    def play_beat(fid, work=None, rounds=10, parents=()):
+        """An Arc beat played as a player plays it: wait for its offer, accept it on the Arc page,
+        do `work(round)` until the beat reads ready, claim it on the Arc page. True when it fired."""
+        h = hd()
+        for par in parents:   # a door stays shut while its parent's offer is still unsigned or unclaimed
+            if h.offer_for(par) or h.active_for(par):
+                play_beat(par, rounds=rounds)
+        for _ in range(20):
+            if fid in flags() or h.offer_for(fid) or h.active_for(fid):
+                break
+            go("time_skip", phrames=40)
+        if h.offer_for(fid):
+            print(f"    [{fid}] accepted={h.accept_beat(fid)}")
+        for rnd in range(1, rounds + 1):
+            q = h.active_for(fid)
+            if not q:
+                break
+            if q.get("status") == "ready":
+                h.claim_on_charge(q)
+                go("time_skip", phrames=40)
+                print(f"    [{fid}] claimed -> fired={fid in flags()}")
+                continue
+            if work:
+                work(rnd)
+            else:
+                go("time_skip", phrames=120)
+            q = h.active_for(fid)
+            print(f"    [{fid} r{rnd}] status={q.get('status')} progress={q.get('progress')}")
+        return fid in flags() and not h.active_for(fid)
+
     def h_sel(i):
         import honest_opening as _Hm
         return _Hm.SEL_KEYS[i]
@@ -758,7 +788,18 @@ def main():
             print("  ", fprog("spring_wakes"))
 
             # Beat 5 (deepening): Spring berries ≥2 → pond_depths; pond_breathes chains.
-            farm_berries("FreshwaterSpring", 2, "pond_depths", rounds=8)
+            # pond_depths and pond_breathes are Arc beats on the Spring: accept the offer, stand in
+            # the Spring and let it hold coherence, spin a plot (Druid) so the surface settles, then
+            # claim on the Arc page when the beat reads ready.
+            def pond_work(rnd):
+                close_menus()
+                goto_biome("FreshwaterSpring")
+                ensure_hat("druid")
+                if rnd % 2 == 0:
+                    press(PLOT[0], 2); hv("druid", "hadamard", 3)
+                go("time_skip", phrames=240)
+            for _fid in ("pond_depths", "pond_breathes"):
+                print(f"  {_fid}: played={play_beat(_fid, pond_work, parents=('spring_wakes' if _fid == 'pond_depths' else 'pond_depths',))}")
             print("  ", fprog("pond_depths"))
             print("  ", fprog("pond_breathes"))
 
@@ -798,11 +839,10 @@ def main():
 
             # mill_master: more Village incorporation (berry≥5, phase≥18.85)
             print("\n== ACT3: mill_master ==")
-            for rnd in range(1, 9):
-                if "mill_master" in flags():
-                    break
+            def mm_work(rnd):
                 incorporate(bn="Village")
-                print(f"  [mm {rnd}] village berry={berry('Village')} | {fprog('mill_master')}")
+                print(f"  [mm {rnd}] village berry={berry('Village')}")
+            print(f"  mill_master: played={play_beat('mill_master', mm_work, rounds=10, parents=('mill_wakes',))}")
             bs_v = go("berry_state", biome="Village")
             print(f"  MEASURE mill_master: berries={bs_v.get('consumed_count')} "
                   f"phase={float(bs_v.get('consumed_phase', 0) or 0):.2f} (gates: berries 8, phase 50.27)")
@@ -812,7 +852,7 @@ def main():
             r_b1 = go("save_game_path", path=_bank + "_mill.tres")
             print(f"  BANK mill checkpoint: {r_b1.get('saved')} -> {_bank}_mill.tres")
 
-        if not _resume and "chain_flipped" not in flags():
+        if not _resume and "chain_flipped" not in flags() and "lantern_door" in flags():
             # ============ ACT 3: lantern country (chapter 3 — contact by witness) ====
             print("\n== ACT3: lantern country (Lamplighters — witness, not contracts) ==")
             go("time_skip", phrames=120)  # mill_wakes → lantern_door cascade
