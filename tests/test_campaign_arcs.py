@@ -1,9 +1,12 @@
-"""The arcs layer (docs/design/ARC_CHARGE_STRUCTURE.md, build step 2).
+"""The arcs layer (docs/design/ARC_CHARGE_STRUCTURE.md, build step 2) and the
+regroups built on it (step 5).
 
-Every offered beat is its own one-step, one-charge arc and nothing a player
-sees moves: the compiled story flags, tutorial and runtime file differ from a
-spec WITHOUT arcs only by the added arc data. The folding, the validator rules
-and the runtime accessor are exercised on synthetic arcs.
+In the Demos every beat is still its own one-step, one-charge arc. The two
+post-game campaigns are regrouped into arcs by chapter (#97); their arc order is
+never stricter than `requires`, so nothing a player sees moves in the opening
+order: the compiled story flags, tutorial and runtime file differ from a spec
+WITHOUT arcs only by the added arc data. The folding, the validator rules and the
+runtime accessor are exercised on synthetic arcs.
 """
 import copy
 import json
@@ -65,14 +68,16 @@ def test_arcs_add_data_but_move_nothing_in_the_compiled_files():
 
 def test_the_real_campaign_folds_to_itself():
     sp = S.load()
-    assert S.fold_arc_order(sp) == sp, "one-charge arcs must add no requires"
+    assert S.fold_arc_order(sp) == sp, "the arcs so far must add no requires"
 
 
-def test_every_beat_is_its_own_one_step_one_charge_arc():
+def test_every_demos_beat_is_its_own_one_step_one_charge_arc():
+    # The Demos regroups (#94, #95, #96) have not landed; the post-game ones have (#97).
     sp = S.load()
-    beats = [b["id"] for _c, _a, _ch, b in S.iter_beats(sp)]
-    arcs = [a for _c, a in S.iter_arcs(sp)]
-    assert sorted(a["id"] for a in arcs) == sorted(beats) and len(beats) == 71
+    beats = [b["id"] for c, _a, _ch, b in S.iter_beats(sp) if c["id"] == "demos"]
+    arcs = [a for c, a in S.iter_arcs(sp) if c["id"] == "demos"]
+    assert sorted(a["id"] for a in arcs) == sorted(beats) and len(beats) == 44
+    assert len([b for _c, _a, _ch, b in S.iter_beats(sp)]) == 71
     for a in arcs:
         assert a["steps"] == [[{"beat": a["id"]}]]
     idx = S.beats_by_id(sp)
@@ -88,6 +93,114 @@ def test_runtime_file_carries_arcs_peak_and_beat_index():
     assert by["first_harvest"]["peak"] == 0
     assert rt["beat_arcs"]["milk_at_home"] == {"arc": "milk_at_home", "step": 0}
     assert len(rt["beat_arcs"]) == 71
+
+
+# ------------------------------------------------------------ post-game regroup (#97)
+
+POSTGAME = ("lanternfall", "loom")
+
+# The regroup, as authored: each post-game act is ONE top-level arc; parallel
+# threads inside an act are nested arcs in one step. Before #97 every one of
+# these 27 beats was its own one-charge arc with the beat's id.
+POSTGAME_ARCS = {
+    "fades_five_lights": [["lantern_door"], ["chain_ends"], ["lantern_teaching"], ["lantern_wakes"],
+                          ["chain_flipped"]],
+    "fades_wet_country": [["the_crossing"], ["the_gray"], ["watching_keeps"]],
+    "fades_open_water": [["@fades_verbs", "@fades_basin"]],
+    "fades_verbs": [["the_verbs_come_home"], ["the_first_contract"]],
+    "fades_basin": [["the_basin"], ["the_chain_tested"], ["hiding_in_the_light"]],
+    "fades_door": [["the_rite"], ["the_door_stays_open"]],
+    "loom_braids": [["@loom_braid", "@loom_loops"]],
+    "loom_braid": [["braid_order"], ["braid_word"]],
+    "loom_loops": [["second_loop"], ["the_knot", "loop_came_home"]],
+    "loom_span": [["the_span", "turned_compass"]],
+    "loom_holds": [["@loom_alphabet", "@loom_fence"]],
+    "loom_alphabet": [["braid_alphabet"], ["the_fusion"]],
+    "loom_fence": [["fence_remembers"], ["the_number_lied"]],
+    "loom_upstairs": [["close_it_upstairs"]],
+}
+
+
+def _postgame_arcs(sp):
+    return [(c, a) for c, a in S.iter_arcs(sp) if c["id"] in POSTGAME]
+
+
+def _short(step):
+    return [("@" + ch["arc"]) if "arc" in ch else ch["beat"] for ch in step]
+
+
+def test_postgame_arcs_are_the_authored_regroup():
+    sp = S.load()
+    got = {a["id"]: [_short(st) for st in a["steps"]] for _c, a in _postgame_arcs(sp)}
+    assert got == POSTGAME_ARCS
+
+
+def test_postgame_one_top_level_arc_per_act():
+    sp = S.load()
+    nested = S.nested_arc_ids(sp)
+    for camp in sp["campaigns"]:
+        if camp["id"] not in POSTGAME:
+            continue
+        tops = [a for a in camp["arcs"] if a["id"] not in nested]
+        assert sorted(int(a["act"]) for a in tops) == sorted(int(act["act"]) for act in camp["acts"]), camp["id"]
+
+
+def test_postgame_single_charge_arcs_only_for_the_ending():
+    # "Single-charge arcs are for big events only": the one left is The Loom's
+    # ending, the only beat in its act.
+    sp = S.load()
+    idx = S.beats_by_id(sp)
+    for _c, a in _postgame_arcs(sp):
+        beats = S.arc_beats(sp, a)
+        if len(beats) == 1:
+            assert idx[beats[0]][3].get("ending"), a["id"]
+
+
+def test_postgame_regroup_moves_no_beat_and_adds_no_wait():
+    sp = S.load()
+    folded = S.beats_by_id(S.fold_arc_order(sp))
+    for c, _a, _ch, b in S.iter_beats(sp):
+        if c["id"] in POSTGAME:
+            assert folded[b["id"]][3].get("requires", []) == b.get("requires", []), b["id"]
+    # every post-game beat sits in an innermost post-game arc, at the step authored
+    for c, _a, _ch, b in S.iter_beats(sp):
+        if c["id"] in POSTGAME:
+            at = S.arc_of(sp, b["id"])
+            assert at and at["arc"] in POSTGAME_ARCS, b["id"]
+            assert not any(s.startswith("@") for s in POSTGAME_ARCS[at["arc"]][at["step"]]), b["id"]
+    assert S.arc_of(sp, "the_knot") == {"arc": "loom_loops", "step": 1}
+    assert S.arc_of(sp, "hiding_in_the_light") == {"arc": "fades_basin", "step": 2}
+    assert S.arc_of(sp, "lantern_door") == {"arc": "fades_five_lights", "step": 0}
+
+
+def test_postgame_runtime_arcs_peaks_and_parents():
+    rt = json.loads((DATA / "campaign_runtime.json").read_text(encoding="utf-8"))
+    by = {a["id"]: a for a in rt["arcs"]}
+    assert by["loom_braids"]["peak"] == 3 and by["loom_braids"]["depth"] == 2
+    assert by["loom_braid"]["parent"] == "loom_braids" and by["loom_loops"]["parent"] == "loom_braids"
+    assert by["loom_span"]["peak"] == 2 and by["loom_holds"]["peak"] == 2
+    assert by["fades_open_water"]["peak"] == 2
+    assert by["fades_five_lights"]["peak"] == 1 and len(by["fades_five_lights"]["steps"]) == 5
+    assert by["fades_open_water"]["beats"] == ["the_verbs_come_home", "the_first_contract", "the_basin",
+                                               "the_chain_tested", "hiding_in_the_light"]
+    assert rt["beat_arcs"]["the_fusion"] == {"arc": "loom_alphabet", "step": 1}
+
+
+def test_fixture_plan_follows_the_folded_arc_order():
+    # A stricter arc order adds waits the game compiles into story_flags.json and
+    # CampaignFixture walks; the Python twin must plan the same ancestors.
+    import fixture_order as FO
+    sp = S.load()
+    arcs = [a for a in _arcs(sp, "loom") if a["id"] not in ("loom_braids", "loom_braid", "loom_loops")]
+    arcs.insert(0, {"id": "strict", "title": "s", "act": 1, "steps": [
+        [_beat("braid_order")], [_beat("second_loop")], [_beat("braid_word"), _beat("the_knot"),
+                                                         _beat("loop_came_home")]]})
+    _set_arcs(sp, arcs, "loom")
+    assert not _errors(sp)
+    assert "braid_order" not in FO.ancestors("second_loop", S.load())
+    assert "braid_order" in FO.ancestors("second_loop", sp)
+    assert "braid_order" in FO.plan("the_knot", sp)["ancestors"]
+    assert "braid_order" in FO.plan("the_knot", sp)["doors"]
 
 
 # ------------------------------------------------------------ the validator
