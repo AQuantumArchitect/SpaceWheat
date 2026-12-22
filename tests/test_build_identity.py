@@ -458,7 +458,7 @@ def test_the_source_guard_baseline_survives_into_the_caller():
     """
     script = f"""
     set -euo pipefail
-    PROJECT_DIR={ROOT}
+    PROJECT_DIR="{ROOT.as_posix()}"
     log() {{ :; }}
     error() {{ echo "REFUSED"; exit 3; }}
     source "$PROJECT_DIR/scripts/lib/build_stamp.sh"
