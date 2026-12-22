@@ -847,7 +847,7 @@ func _build_network_view() -> void:
 	var _visible_count: int = int(min(_network_edges.size(), NETWORK_MAX_VISIBLE))
 	for i in range(_visible_count):
 		var net_row := _make_network_row(_network_edges[i], NETWORK_HOMEROW[i], i == _network_selected)
-		ClickWire.attach(net_row, _select_network_edge.bind(i))
+		ClickableText.attach(net_row, ClickableText.Kind.ACTION, _select_network_edge.bind(i).unbind(1))
 		_body_box.add_child(net_row)
 
 	if _network_detail_open and _network_selected < _network_edges.size():

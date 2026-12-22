@@ -888,7 +888,7 @@ func _render_eigen_rows(ranked: Array) -> void:
 	for abs_i in range(page_start, page_end):
 		var slot: int = abs_i - page_start
 		var eig_row := _make_eigen_row(ranked[abs_i], ITEM_KEYS[slot], abs_i == _eigen_selected)
-		ClickWire.attach(eig_row, _select_eigen_row.bind(abs_i))
+		ClickableText.attach(eig_row, ClickableText.Kind.ACTION, _select_eigen_row.bind(abs_i).unbind(1))
 		_body_box.add_child(eig_row)
 
 

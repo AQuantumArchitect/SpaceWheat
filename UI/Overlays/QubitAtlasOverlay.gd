@@ -243,7 +243,7 @@ func _make_nav_pager(label_text: String) -> Control:
 	row.add_theme_constant_override("separation", 8)
 	var prev_lbl := _muted_label("◀")
 	prev_lbl.name = "NavPagerPrev"
-	ClickWire.attach(prev_lbl, _step_page.bind(-1))
+	ClickableText.attach(prev_lbl, ClickableText.Kind.ACTION, _step_page.bind(-1).unbind(1))
 	row.add_child(prev_lbl)
 	# AUTOWRAP_OFF: this label sits in a shrink-to-fit centered HBoxContainer
 	# with no width budget — an autowrap label in that layout collapses to a
@@ -253,7 +253,7 @@ func _make_nav_pager(label_text: String) -> Control:
 	row.add_child(page_lbl)
 	var next_lbl := _muted_label("▶")
 	next_lbl.name = "NavPagerNext"
-	ClickWire.attach(next_lbl, _step_page.bind(1))
+	ClickableText.attach(next_lbl, ClickableText.Kind.ACTION, _step_page.bind(1).unbind(1))
 	row.add_child(next_lbl)
 	return row
 
@@ -478,7 +478,7 @@ func _build_lexicon_body() -> void:
 	_selected_idx = clampi(_selected_idx, 0, max(0, end_idx - start - 1))
 	for i in range(start, end_idx):
 		var card: PanelContainer = _build_card(items[i], (i - start) == _selected_idx)
-		ClickWire.attach(card, _select_card.bind(i - start))
+		ClickableText.attach(card, ClickableText.Kind.ACTION, _select_card.bind(i - start).unbind(1))
 		_cards_grid.add_child(card)
 		_card_nodes.append({"node": card, "data": items[i]})
 

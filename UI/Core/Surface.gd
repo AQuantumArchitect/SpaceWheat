@@ -179,7 +179,8 @@ func cycle_frame(step: int = 1) -> void:
 
 
 ## Shared tab-row builder for frame-keyed surfaces (slop knot #17): centered
-## HBox of "[key] Name" Labels, one per TAB_ROW entry, clicks via ClickWire.
+## HBox of "[key] Name" Labels, one per TAB_ROW entry. Each tab is a
+## ClickableText LINK (it goes to a frame) and fires on pointer release.
 ## Each surface pins its EXACT historical styling through opts (name_prefix,
 ## font_size, on_frame — defaults to set_frame). Returns {box, labels}.
 ## ControlsOverlay/EscapeMenu key their tab rows off local enums, not
@@ -195,7 +196,8 @@ func _build_frame_tab_row(container: Control, tab_row: Array, opts: Dictionary =
 		var lbl := Label.new()
 		lbl.name = "%s%s" % [str(opts.get("name_prefix", "Tab_")), str(entry.get("key", ""))]
 		lbl.add_theme_font_size_override("font_size", int(opts.get("font_size", 14)))
-		ClickWire.attach(lbl, on_frame.bind(str(entry.get("frame", ""))))
+		ClickableText.attach(lbl, ClickableText.Kind.LINK,
+			on_frame.bind(str(entry.get("frame", ""))).unbind(1))
 		box.add_child(lbl)
 		labels[str(entry.get("key", ""))] = lbl
 	return {"box": box, "labels": labels}
