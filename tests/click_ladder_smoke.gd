@@ -50,6 +50,7 @@ func _run() -> void:
 	print("\n=== ClickLadder smoke ===")
 	_check_ladder_unit()
 	await _check_clickable_text()
+	await _check_v_surface_clickable_text()
 	await _check_banner()
 	_check_market_stalls()
 	await _check_session_chrome_reset()
@@ -246,3 +247,91 @@ func _check_clickable_text() -> void:
 	toast.queue_free()
 	action.queue_free()
 	inline.queue_free()
+
+
+## One finger lift as Godot delivers it with emulate_mouse_from_touch: the
+## emulated left-button release and the raw ScreenTouch release, same frame,
+## same spot. ClickWire's edge dedupe must let exactly one of them through.
+func _release_pair(target: Control) -> void:
+	if target.size.x < 1.0 or target.size.y < 1.0:
+		# Headless layout can leave a fresh Label unsized; ClickableText only
+		# fires for releases inside the target's own rect.
+		target.size = Vector2(48, 20)
+	var at := target.size * 0.5
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.pressed = false
+	mouse.position = at
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = false
+	touch.position = at
+	target.gui_input.emit(mouse)
+	target.gui_input.emit(touch)
+
+
+## #294: the V surface's frame tabs (shared Surface._build_frame_tab_row) are
+## ClickableText LINKs and its Lexicon pager glyphs are ACTION chips.
+func _check_v_surface_clickable_text() -> void:
+	var atlas := QubitAtlasOverlay.new()
+	root.add_child(atlas)
+	await process_frame
+	atlas.activate()
+	await process_frame
+	# At least three Lexicon pages, so a doubled step (+2) cannot hide behind
+	# wrap-around. Undiscovered probe pairs render as plain "?" cards.
+	var need: int = QubitAtlasOverlay.CARDS_PER_PAGE * 3 - atlas._get_display_items().size()
+	for i in range(maxi(need, 0)):
+		atlas._all_biome_icons.append({"north": "probe%d" % i, "south": "ebgrp%d" % i, "biome": "Probe"})
+	atlas._rebuild_display()
+	await process_frame
+
+	var tab := atlas.find_child("AtlasTab_Y", true, false) as Control
+	var prev := atlas.find_child("NavPagerPrev", true, false) as Control
+	var next := atlas.find_child("NavPagerNext", true, false) as Control
+	_check(tab != null and prev != null and next != null,
+		"V surface shows its [Y] tab and both NavPager arrows")
+	if tab == null or prev == null or next == null:
+		atlas.queue_free()
+		return
+	var targets := get_nodes_in_group(ClickableText.GROUP)
+	for target: Control in [tab, prev, next]:
+		_check(targets.has(target), "%s is in the ClickableText group" % target.name)
+		_check(target.mouse_filter == Control.MOUSE_FILTER_STOP, "%s stops GUI propagation" % target.name)
+		_check(target.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND,
+			"%s has a hand cursor" % target.name)
+	_check(tab.get_meta(ClickableText.STYLE_TAG, -1) == ClickableText.Kind.LINK, "V frame tab is a link")
+	_check(prev.get_meta(ClickableText.STYLE_TAG, -1) == ClickableText.Kind.ACTION
+		and next.get_meta(ClickableText.STYLE_TAG, -1) == ClickableText.Kind.ACTION,
+		"V page arrows are chips")
+
+	var before: Dictionary = atlas.get_visible_data()
+	var pages: int = int(before.get("page_count", 1))
+	_check(pages >= 3, "V Lexicon has three or more pages for the step check")
+	await process_frame
+	_release_pair(next)
+	var after: Dictionary = atlas.get_visible_data()
+	_check(int(after.get("page_index", 0)) == int(before.get("page_index", 0)) % pages + 1,
+		"one finger lift on the V page arrow steps exactly one page")
+
+	await process_frame
+	_release_pair(tab)
+	_check(atlas.frame_id == QubitAtlasOverlay.FRAME_AFFINITY,
+		"one finger lift on [Y] switches V to Affinity")
+
+	# A frame switch is idempotent, so count dispatches through the same shared
+	# builder with a recording on_frame to pin "exactly once" for tabs too.
+	var hits: Array = []
+	var probe_box := VBoxContainer.new()
+	atlas.add_child(probe_box)
+	var probe: Dictionary = atlas._build_frame_tab_row(probe_box, QubitAtlasOverlay.TAB_ROW,
+		{"name_prefix": "ProbeTab_", "on_frame": func(frame: String) -> void: hits.append(frame)})
+	var probe_tab: Label = probe["labels"]["U"]
+	probe_tab.text = "[U] Alignment"
+	_check(probe_tab.get_meta(ClickableText.STYLE_TAG, -1) == ClickableText.Kind.LINK,
+		"shared tab builder makes LINK tabs")
+	await process_frame
+	_release_pair(probe_tab)
+	_check(hits == [QubitAtlasOverlay.FRAME_ALIGNMENT],
+		"one finger lift on a shared-builder tab dispatches on_frame once")
+	atlas.queue_free()
+	await process_frame
