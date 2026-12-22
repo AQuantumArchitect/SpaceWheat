@@ -2349,8 +2349,11 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				var br = bs_qc.berry_register
 				var per: Array = []
 				for qi in range(bs_n):
+					var bs_axis: Dictionary = bs_qc.register_map.axis(qi)
 					per.append({
 						"qubit": qi,
+						"north": str(bs_axis.get("north", "")),
+						"south": str(bs_axis.get("south", "")),
 						"tracked": br.is_tracked(qi),
 						"phase": br.get_phase(qi),
 						"ripe": br.is_ripe(qi),

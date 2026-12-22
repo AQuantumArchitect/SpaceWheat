@@ -81,11 +81,18 @@ def test_berry_incorporation_preserves_village_ask_vocabulary(village_market):
 
     # The Demos is seated with the Forest's and the Village's words from the start, and the
     # Village's merchant register leaves the beat fixture further from the pole than it did
-    # (its berry phase grows about 0.5 a step, ripe at 2 pi): wait in bounded steps.
-    for _ in range(20):
+    # (its berry phase grows about 0.5 a step, ripe at 2 pi). Farm.discover_icon refuses a word
+    # whose north is already in the signature as a north or a south, and incorporating such a
+    # register adds no icon. Which registers are ripe at a look depends on how much simulated
+    # time passed between looks (load), so wait, in bounded steps, for a ripe register whose
+    # word the game would learn, and incorporate that one.
+    signature = step("known_icons")["icons"]
+    held = {i["north"] for i in signature} | {i["south"] for i in signature}
+    ripe = []
+    for _ in range(40):
         step("time_skip", phrames=1200)
         berry = step("berry_state", biome="Village")
-        ripe = [q["qubit"] for q in berry["qubits"] if q["ripe"]]
+        ripe = [q["qubit"] for q in berry["qubits"] if q["ripe"] and q["north"] not in held]
         if ripe:
             break
     assert ripe, berry
