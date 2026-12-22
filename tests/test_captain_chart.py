@@ -128,8 +128,12 @@ def test_banner_points_at_captain_then_r_chart():
     assert "_chart_short" in walk and "_chart_supply_line" in walk
     assert walk.index("_chart_short") < walk.index("Chart")
     assert "_chart_target_biome()" in walk
-    assert '"▸ [7] Captain, then [R] Chart %s"' in walk
-    assert '"▸ [R] Chart %s"' in walk
+    # The chart of a named place is the tree's route (Up, the plot key, Chart), asked of Guide:
+    # the banner never says R charts a place it does not stand under.
+    assert "_chart_walk(chart)" in walk
+    assert "[R] Chart %s" not in walk and "[7]" not in walk
+    helper = prog.split("static func _chart_walk(")[1].split("\nstatic func ")[0]
+    assert "chart_step(place)" in helper
     target = prog.split("static func objective_target()")[1].split("static func ")[0]
     assert "_slots_full" not in prog
     assert "_chart_target_biome()" in target

@@ -370,7 +370,7 @@ def test_ready_claim_outranks_leftover_arc_accept():
     assert "_leftover_flag_fired_handshake" in coast_ask
     berry = src(PROG).split("static func _berry_walk_line")[1].split("static func ")[0]
     assert "_biome_charted(want)" in berry
-    assert "Chart %s" in berry
+    assert "_chart_walk(want)" in berry
     assert "_cull_walk_line" not in berry
     assert "_berry_qubit_live" in berry
     assert "_living_berry_plot_key" in berry
@@ -525,8 +525,7 @@ def test_chart_short_names_the_village_walk():
     assert "[R] Chart Lanternfall" in hint
     assert "cursor on" in hint  # Chart opens the icon under the cursor
     assert "F reads" not in hint
-    first_sentence = hint.split(". ")[0]
-    assert len(first_sentence) <= 70
+    assert len(hint) <= 70
 
 
 def test_basket_short_walks_the_village_trade_not_a_plot():
@@ -601,8 +600,7 @@ def test_basket_short_walks_the_village_trade_not_a_plot():
     assert "[R] Chart Lanternfall" in hint
     assert "cursor on" in hint  # Chart opens the icon under the cursor
     assert "F reads" not in hint
-    first_sentence = hint.split(". ")[0]
-    assert len(first_sentence) <= 70
+    assert len(hint) <= 70
 
 
 def test_unreadable_wallet_fails_toward_village_basket():
@@ -915,9 +913,9 @@ def test_paid_eagles_name_lanternfall_and_the_chart_key():
     disc = prog.split("static func _discover_walk_line()")[1].split("\nstatic func ")[0]
     assert "_named_discover_target" in disc
     assert "_chart_target_biome()" in disc
-    assert "[7] Captain, then [R] Chart %s" in disc
-    assert "[R] Chart %s" in disc
-    assert "[R] Chart —" in disc  # no open door: the place the quest names
+    assert "_chart_walk(chart)" in disc  # the open door's place: the tree's route, from Guide
+    assert "[R] Chart %s" not in disc and "[7]" not in disc
+    assert "Chart — %s" in disc  # no open door: the place the quest names
     named = prog.split("static func _named_discover_target()")[1].split("\nstatic func ")[0]
     assert "biome_evolving" in named
     assert "biome_state_gte" in named
@@ -949,8 +947,7 @@ def test_paid_eagles_name_lanternfall_and_the_chart_key():
     assert "[R] Chart Lanternfall" in hint
     assert "cursor on" in hint  # Chart opens the icon under the cursor
     assert "F reads" not in hint
-    first_sentence = hint.split(". ")[0]
-    assert len(first_sentence) <= 70
+    assert len(hint) <= 70
 
 
 def test_berry_walk_names_one_first_breath_key():

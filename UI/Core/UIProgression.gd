@@ -789,6 +789,14 @@ static func _waiting_arc_row_key() -> String:
 ## there's no reliable structured target (tutorial steps 2/5-gather/6 and
 ## in-progress ARC quests carry only free-text hints, no target field — those
 ## fall back to text-only, same as today, rather than inventing a guess).
+static func _first_step_key(step: Dictionary) -> String:
+	var keys: Array = step.get("keys", [])
+	var k := str(keys[0]) if not keys.is_empty() else ""
+	if k.to_lower().begins_with("shift+"):
+		k = k.substr(6)
+	return k.to_upper() if k.length() == 1 else k
+
+
 static func objective_target_key() -> String:
 	return str(objective_target().get("key", ""))
 
@@ -803,11 +811,7 @@ static func objective_target() -> Dictionary:
 	# The spotlight pulses the resolver's first key — the one the banner names first.
 	var g: Dictionary = _objective_step()
 	if not g.is_empty():
-		var keys: Array = g.get("keys", [])
-		var k := str(keys[0]) if not keys.is_empty() else ""
-		if k.to_lower().begins_with("shift+"):
-			k = k.substr(6)
-		return {"key": k.to_upper() if k.length() == 1 else k}
+		return {"key": _first_step_key(g)}
 	var best := _banner_quest()
 	# Wave 23: plant-short pulses Forest, not Icon 5 and not C. PredicateGloss
 	# target() for gate=plant is the Icon hat — true only after 5🌱.
@@ -844,6 +848,10 @@ static func objective_target() -> Dictionary:
 		var coast := _chart_target_biome()
 		if coast == "":
 			coast = _named_discover_target()
+		# The banner's walk to a place is the tree's route: pulse the key it presses first.
+		var walk: Dictionary = _guide().chart_step(coast) if coast != "" else {}
+		if not walk.is_empty() and _first_step_key(walk) != "":
+			return {"key": _first_step_key(walk), "hat": cap, "biome": coast}
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_CAPTAIN:
 			return {"key": cap, "hat": cap, "biome": coast}
 		if _mode_prompt("chart") != "":
@@ -2666,12 +2674,7 @@ static func _berry_walk_line(q: Dictionary = {}) -> String:
 		# empty off-spindle; mill Superpose on leftover 🔭 is the wrong
 		# country. Chart (cull first if TYUIOP is full). Never cull Woodlot.
 		if not _biome_charted(want):
-			var wearing_chart := str(ToolConfig.get_current_frame())
-			if wearing_chart != ToolConfig.FRAME_CAPTAIN:
-				return "▸ [7] Captain, then [R] Chart %s" % want
-			if _mode_prompt("chart") != "":
-				return "▸ %s, then [R] Chart %s" % [_mode_prompt("chart"), want]
-			return "▸ [R] Chart %s" % want
+			return _chart_walk(want)
 		var cross := _cross_to(want)
 		if cross != "":
 			return cross
@@ -3195,6 +3198,17 @@ static func _named_discover_target() -> String:
 	return ""
 
 
+## The walk that charts a place not yet charted. Chart acts on the icon under the
+## cursor in the graph you stand in, so the route is the tree's own (Up out of
+## where you stand, the plot key of the register, Chart): Guide names it. With no
+## route to give, the Chart verb alone, keyed from the hat table.
+static func _chart_walk(place: String) -> String:
+	var step: Dictionary = _guide().chart_step(place)
+	if not step.is_empty():
+		return str(step.get("text", ""))
+	return "▸ [%s] Chart — %s" % [_verb_key_of("chart"), place]
+
+
 static func _chart_target_biome() -> String:
 	# The place the open door leads to (open story door, not charted yet).
 	# Farm.open_doors is the one authority — chip, refusal and banner agree.
@@ -3220,21 +3234,20 @@ static func _discover_walk_line() -> String:
 	var chart := _chart_target_biome()
 	var coast := chart if chart != "" else _named_discover_target()
 	var wearing := str(ToolConfig.get_current_frame())
+	var cap_hat := ToolConfig.hat_for_action("chart")
+	var chart_key := _verb_key_of("chart")
 	if chart != "":
-		if wearing != ToolConfig.FRAME_CAPTAIN:
-			return "▸ [7] Captain, then [R] Chart %s" % chart
-		if _mode_prompt("chart") != "":
-			return "▸ %s, then [R] Chart %s" % [_mode_prompt("chart"), chart]
-		return "▸ [R] Chart %s" % chart
-	if wearing != ToolConfig.FRAME_CAPTAIN:
+		return _chart_walk(chart)
+	if wearing != cap_hat:
+		var hat_words := "[%s] %s" % [_hat_key_for_frame(cap_hat), ToolConfig.get_frame_name_label(cap_hat)]
 		if coast != "":
-			return "▸ [7] Captain, then [R] Chart for %s" % coast
-		return "▸ [7] Captain, then [R] Chart"
+			return "▸ %s, then [%s] Chart for %s" % [hat_words, chart_key, coast]
+		return "▸ %s, then [%s] Chart" % [hat_words, chart_key]
 	if _mode_prompt("chart") != "":
-		return "▸ %s, then [R] Chart" % _mode_prompt("chart")
+		return "▸ %s, then [%s] Chart" % [_mode_prompt("chart"), chart_key]
 	if coast != "":
-		return "▸ [R] Chart — %s" % coast
-	return "▸ [R] Chart"
+		return "▸ [%s] Chart — %s" % [chart_key, coast]
+	return "▸ [%s] Chart" % chart_key
 
 
 static func _teaching_walk_line() -> String:

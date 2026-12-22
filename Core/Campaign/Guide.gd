@@ -1462,6 +1462,13 @@ static func _supply_via(tr: Dictionary, res: String, q: Dictionary, depth: int) 
 	return {}
 
 
+## The walk that charts `biome` from where the player stands, as a Guide step
+## ({} when the place is unknown or already charted). The banner's fallback lines
+## ask for it so both voices name the same route: Up, the plot key, Chart.
+static func chart_step(biome: String) -> Dictionary:
+	return _chart(biome, {})
+
+
 ## Chart a story biome: Captain's R while its door is open, paid in what the
 ## tree's price for that place says (📜, bought on the Village board).
 static func _chart(biome: String, q: Dictionary) -> Dictionary:

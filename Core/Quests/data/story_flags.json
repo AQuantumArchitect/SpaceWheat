@@ -344,7 +344,7 @@
     },
     "arc_quest": {
       "body": "Find the Woodlot — timber country lies inside the Village's Labor 👥/🍞, upstream, where it turns under your feet.",
-      "hint": "Need 5📜 (Village board). Then in the Village, cursor on 👥/🍞: Captain [7], [R] Chart Woodlot.",
+      "hint": "Need 5📜 (Village), cursor on 👥/🍞: Captain [7], [R] Chart Woodlot.",
       "faction": "Millwright's Union",
       "math_note": "Structural predicate: fires the instant the Woodlot biome is loaded and has a live QuantumComputer (1.0), no soft gate.",
       "state_predicates": [
@@ -540,7 +540,7 @@
     },
     "arc_quest": {
       "body": "Find the Spring — it lies inside the Village's Hearth 🔥/❄, upstream, the cold water.",
-      "hint": "Need 5📜 (Village board). Then in the Village, cursor on 🔥/❄: Captain [7], [R] Chart the Spring.",
+      "hint": "Need 5📜 (Village), cursor on 🔥/❄: Captain [7], [R] Chart the Spring.",
       "faction": "Hearth Keepers",
       "math_note": "Structural predicate: fires the instant the FreshwaterSpring biome is loaded and has a live QuantumComputer (1.0), no soft gate.",
       "state_predicates": [
@@ -1656,7 +1656,7 @@
     },
     "arc_quest": {
       "body": "Find Lanternfall — it lies inside the 🪔/🗼 the Village now holds, the coast where five lights stand in a row.",
-      "hint": "Need 5📜 (Village board). Then in the Village, cursor on 🪔/🗼: Captain [7], [R] Chart Lanternfall.",
+      "hint": "Need 5📜 (Village), cursor on 🪔/🗼: Captain [7], [R] Chart Lanternfall.",
       "faction": "Lamplighters",
       "state_predicates": [
         {

@@ -37,10 +37,12 @@ static func resolve_grow(ctx) -> Dictionary:
 	var Prog = load("res://UI/Core/UIProgression.gd")
 	if Prog == null:
 		return {}
-	# lantern_teaching: the lamp is Druid [0], not a new icon.
+	# lantern_teaching: the lamp is the Druid's, not a new icon.
 	var teach := str(Prog.teaching_wrong_hat_refusal())
 	if teach != "":
-		return {"action": "", "label": "[0] Druid", "disabled": true, "reason": teach}
+		var lamp_hat := ToolConfig.FRAME_DRUID
+		return {"action": "", "label": "[%s] %s" % [ToolConfig.hat_key(lamp_hat), ToolConfig.get_frame_name_label(lamp_hat)],
+				"disabled": true, "reason": teach}
 	var plant_full := str(Prog.plant_full_refusal())
 	if plant_full != "":
 		return {"action": "", "label": "[%s] Cull" % ToolConfig.verb_key(ToolConfig.hat_for_action("cull"), "cull"),
