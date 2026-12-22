@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Chart a place the way a player does: stand in the graph that holds it, put the
-cursor on the register that carries its pair, wear Captain, press Chart.
+"""Chart a place the way a player does: walk to the graph that holds it (Chart and
+Captain Up, one press each), put the cursor on the register that carries its pair,
+wear Captain, press Chart.
 
 There is one way in (Core/Farm.gd `chart`), and this is the keyboard road to it.
 The tree comes from the rig's read-only verb `world_tree`; no key is spelled here:
-the biome key comes from `biome_slots` (parent_ring), the plot key from `plot_glance`, and the Chart
+the walk comes from `world_tree`, the plot key from `plot_glance`, and the Chart
 key from the hat table (`Hats.verb("captain", "chart")`).
 
     from tree_walk import chart_here, go_up
@@ -40,25 +41,6 @@ def _plot_key(drive, holder: str, register: int) -> Optional[str]:
         if p.get("biome") == holder and int(p.get("pos", [-1, -1])[0]) == register:
             return str(p.get("key", "")).lower()
     return None
-
-
-def _slot_key(drive, biome: str) -> Optional[str]:
-    for s in drive.t("biome_slots").get("parent_ring", []):
-        if s.get("name") == biome and s.get("charted") and s.get("key"):
-            return str(s.get("key"))
-    return None
-
-
-def stand_in(drive, biome: str, settle: int = 6) -> bool:
-    """Press the biome key of a graph the rail already holds. False if it is not on the rail."""
-    active = drive.t("biome_slots").get("active", "")
-    if active == biome:
-        return True
-    key = _slot_key(drive, biome)
-    if key is None:
-        return False
-    drive.go_biome(key, settle=settle)
-    return drive.t("biome_slots").get("active", "") == biome
 
 
 class WalkError(RuntimeError):

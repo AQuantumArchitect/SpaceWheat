@@ -1042,7 +1042,8 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert len(hint) <= 70
     gloss = src(ROOT / "Core" / "Quests" / "PredicateGloss.gd")
     assert "need 5🌱 from Forest" in gloss
-    assert '"plant": "captain"' in gloss
+    assert '"plant": "' not in gloss  # the hat for plant comes from the hat table
+    assert 'gate = "inject_icon"' in gloss
     voices_pred = voices.get("arc_quest", {}).get("state_predicates", [{}])[0]
     assert voices_pred.get("gate") == "inject_icon"
     inst = src(ROOT / "Core" / "Instrumentation" / "QuantumInstrument.gd")

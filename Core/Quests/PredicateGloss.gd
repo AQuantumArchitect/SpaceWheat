@@ -31,9 +31,9 @@ const TARGETS := {
 	"berry_total_phase_gte":    {"kind": "hat", "frame": "icon"},
 	"signature_size_gte":       {"kind": "hat", "frame": "icon"},
 	"signature_growth_gte":     {"kind": "hat", "frame": "icon"},
-	"atom_count_gte":           {"kind": "hat", "frame": "icon"},
-	"atom_in_biome":            {"kind": "hat", "frame": "icon"},
-	"atom_diversity_gte":       {"kind": "hat", "frame": "icon"},
+	"atom_count_gte":           {"kind": "hat", "action": "inject_icon"},
+	"atom_in_biome":            {"kind": "hat", "action": "inject_icon"},
+	"atom_diversity_gte":       {"kind": "hat", "action": "inject_icon"},
 	"frozen_loops_gte":         {"kind": "hat", "frame": "icon"},
 	"biome_frozen_loops_gte":   {"kind": "hat", "frame": "icon"},
 	"standing_gte":             {"kind": "menu", "key": "C"},
@@ -69,9 +69,6 @@ const GATE_FRAMES := {
 	"mark_reference": "icon", "interfere": "icon",
 	# Farm verbs (measure, reap, pop, attend) are not listed: gate_frame() asks the
 	# hat table which hat carries them, so a verb that moves hats moves here.
-	# Wave 22: PLANT ×1 named no hat, so literalist read Ace QERF instead. Planting
-	# is Grow, on the Captain's shaping mode; inject_icon is asked of the hat table.
-	"plant": "captain",
 }
 
 
@@ -86,7 +83,11 @@ static func target(pred: Dictionary) -> Dictionary:
 	var atom := str(pred.get("atom", pred.get("emoji", "")))
 	match str(spec.get("kind", "")):
 		"hat":
-			var hk := hat_key_for_frame(str(spec.get("frame", "")))
+			# A spec may name the verb instead of the hat: the hat table says where it lives.
+			var frame_name := str(spec.get("frame", ""))
+			if spec.has("action"):
+				frame_name = ToolConfig.hat_for_action(str(spec.get("action", "")))
+			var hk := hat_key_for_frame(frame_name)
 			return {} if hk == "" else {"key": hk, "biome": biome, "atom": atom}
 		"menu":
 			return {"key": str(spec.get("key", "")), "biome": biome, "atom": atom}
@@ -104,6 +105,9 @@ static func target(pred: Dictionary) -> Dictionary:
 ## The hat a gate or farm verb is performed on: the gate table above, else the hat
 ## table's own answer (a verb that moves hats moves here, with no edit).
 static func gate_frame(gate: String) -> String:
+	# "plant" is the quest word for Grow (inject_icon); the hat table says where Grow lives.
+	if gate == "plant":
+		gate = "inject_icon"
 	return str(GATE_FRAMES.get(gate, ToolConfig.hat_for_action(gate)))
 
 

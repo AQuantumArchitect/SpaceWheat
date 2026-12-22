@@ -2705,7 +2705,7 @@ func _perform_shift_key_action(action_key: String) -> void:
 
 	# Destructive bulk actions confirm before firing — same QF confirm chord the
 	# singular (non-shift) path already uses (_perform_action, above). Before this
-	# fix Shift+Q on Icon's remove_icon (destructive) mass-fired on every checked
+	# fix a destructive bulk verb mass-fired on every checked
 	# plot with zero confirmation. Arm the SAME _confirm_pending mechanism, scaled
 	# to the batch; F re-enters via _dispatch_action_key's confirm branch.
 	if action_info.get("destructive", false):

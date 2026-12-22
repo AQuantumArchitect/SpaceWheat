@@ -169,7 +169,7 @@ def test_shown_cost_is_the_quoted_cost_for_every_chip(probe):
     for c in probe["chips"]:
         quoted = {k: int(round(v)) for k, v in c["quoted"].items() if int(round(v)) > 0}
         shown = {e: int(n) for e, n in c["counts"]}
-        if c["action"] and c["action"] not in ("remove_icon", "inject_icon"):
+        if c["action"] and c["action"] not in ("inject_icon",):
             assert shown == quoted == {k: int(v) for k, v in c["cost"].items() if v}, c
         else:
             assert shown == {k: int(v) for k, v in c["cost"].items() if v}, c
