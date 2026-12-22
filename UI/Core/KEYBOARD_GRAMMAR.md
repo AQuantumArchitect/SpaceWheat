@@ -84,8 +84,9 @@ or bottom.
   cycles between open surfaces.
 - **`4-0`** select the **archetype hat** (see `docs/design/ARCHETYPE_FRAMES.md`).
   Two roles per key: *action role* (active toolkit verbs Q/E/R/F) and
-  *selection role* (upper cylinder ring; future will gate which biomes
-  appear in TYUIOP). Sticky. Re-pressing the active hat toggles back to
+  *selection role* (upper cylinder ring). A hat does not gate TYUIOP: at
+  gameplay TYUIOP is the parent ring, the charted siblings of the place you
+  stand in, read from the world tree. Sticky. Re-pressing the active hat toggles back to
   **Ace** (default toolkit).
 - **`T-Y-U-I-O-P`** — LOWER ring. At gameplay: the parent ring, the
   charted siblings of the place you stand in (slot 1–6; the root has none).
@@ -126,12 +127,14 @@ chips at all.
 ### Frame-local TYUIOP override
 
 Most surfaces use TYUIOP for direct-jump between their frames (`T`=first
-frame, `Y`=second, etc.). A frame whose *purpose* is to manipulate the
-TYUIOP axis itself — currently only N's Map frame (binding biomes to
-TYUIOP slots) — consumes TYUIOP for content selection instead. To exit
-such a frame, use `W` to spin the cursor outwards to the surface-frame
-ring then `A`/`D` to step to a sibling frame, or `ESC` to close the
-surface entirely. This is the rare exception.
+frame, `Y`=second, etc.), and every frame of every surface does today: there is no
+slot editor, so no frame consumes TYUIOP for content selection. N's Map frame is a
+read-only list of the charted places of the world tree; `GHJKL;` moves its cursor and
+the paging keys step its pages when more than six places are charted (the same
+keys the other overlays page with, `InputBindingRegistry.MENU_PAGE_*`). A place is
+reached through its parent's register, never from the Map. The slot is kept in the
+grammar as a possibility, not a feature: a frame that ever consumes TYUIOP must say how
+to leave it (`W` out to the surface-frame ring, then `A`/`D`, or `ESC`).
 
 ---
 
@@ -350,7 +353,7 @@ the ring is now closed: ... M → FarmView → X → Z → C → V → B → N �
 | **C** | quest pipeline | Manifold / market / commitments / arc. Receives pair-scope handoffs from N's Network frame. |
 | **V** | vocab atlas | Atoms, icons, signatures, affinities, relations — context-free, stripped of biome-local execution. |
 | **B** | biome microscope | `supports` (single — pure visual overlay; keys forward to surface beneath). The magnifier lens. |
-| **N** | Lindbladian network | Network / Bridges (G/H/J: bridges/gates/links) / Selector (TYUIOP slot binding) / Live (chatter) / Whole / Matrix. |
+| **N** | Lindbladian network | Network / Bridges (G/H/J: bridges/gates/links) / Selector (the Map: the charted places of the world tree, a read-only list; `GHJKL;` cursor, page keys when more than six) / Live (chatter) / Whole / Matrix. |
 | **M** | global map | Biome × faction map. Cross-biome / cluster-scale views. `T`Vectors `Y`Eigenstate `U`Drift `I`Bits `O`Atlas `P`Graph. Atlas page allows Q/R for orbit / zoom (2D viewport exception). **`P` Graph** = the BroadGraph: a whole-world federation `GraphEdit` (one node per live biome, shared-vocabulary seams) — `GHJKL;`/`W·S` pick a biome, `E` drills into its neighborhood cluster (live population bars, coherent/webway/sink edges, 🌐 ports), `F` returns to the federation. |
 
 `N → C` is a deliberate two-step loop. N's Network frame selects a

@@ -247,7 +247,7 @@ func _refresh_label() -> void:
 			FRAME_BRIDGES:
 				_hint_label.text = "G bridges · H gates · J links  — three views of inter-qubit & inter-biome structure."
 			FRAME_MAP:
-				_hint_label.text = "Map lists the charted places of the world tree — GHJKL; moves the cursor, W/S pages. ESC leaves Map (or click another tab)."
+				_hint_label.text = _map_hint_text()
 			FRAME_LIVE:
 				_hint_label.text = "Ranked by recent chatter activity. E opens the biome inspector."
 			FRAME_WHOLE:
@@ -280,7 +280,7 @@ func _rebuild_body() -> void:
 ##
 ## Keys (Map frame only):
 ##   GHJKL;   cursor over the charted places (tree order)
-##   W / S    page the places (when more than 6 are charted)
+##   page keys (InputBindingRegistry.MENU_PAGE_*)   page the places (when more than 6 are charted)
 ##   ESC      close N entirely
 func _build_map_view() -> void:
 	var biomes := _get_all_biomes()
@@ -300,7 +300,7 @@ func _build_map_view() -> void:
 	_body_box.add_child(hdr)
 
 	var sub := Label.new()
-	sub.text = "GHJKL; pick place  ·  ESC leave Map"
+	sub.text = _map_sub_text()
 	sub.add_theme_font_size_override("font_size", 11)
 	sub.add_theme_color_override("font_color", COLOR_MUTED)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -316,13 +316,49 @@ func _build_map_view() -> void:
 		_body_box.add_child(empty)
 		return
 
-	var visible_count: int = mini(_map_charted_biomes.size(), NETWORK_HOMEROW.size())
-	var page_start: int = int(float(_map_biome_idx) / float(NETWORK_HOMEROW.size())) * NETWORK_HOMEROW.size()
+	var page_start: int = _map_page_start()
 	var page_end: int = mini(page_start + NETWORK_HOMEROW.size(), _map_charted_biomes.size())
-	visible_count = page_end - page_start
+	var visible_count: int = page_end - page_start
 	for i in range(visible_count):
 		var idx: int = page_start + i
 		_body_box.add_child(_make_map_biome_row(idx, NETWORK_HOMEROW[i], biomes, abm))
+
+func _map_page_count() -> int:
+	return maxi(1, ceili(float(_map_charted_biomes.size()) / float(NETWORK_HOMEROW.size())))
+
+
+## The first absolute place on the page the cursor is on.
+func _map_page_start() -> int:
+	return (_map_biome_idx / NETWORK_HOMEROW.size()) * NETWORK_HOMEROW.size()
+
+
+func _map_page_keys() -> String:
+	return "%s/%s" % [InputBindingRegistry.menu_page_key_label(InputBindingRegistry.MENU_PAGE_PREV_KEYCODES),
+		InputBindingRegistry.menu_page_key_label(InputBindingRegistry.MENU_PAGE_NEXT_KEYCODES)]
+
+
+func _map_sub_text() -> String:
+	var text := "GHJKL; pick place  ·  ESC leave Map"
+	if _map_page_count() > 1:
+		text += "  ·  %s page %d/%d" % [_map_page_keys(), _map_page_start() / NETWORK_HOMEROW.size() + 1, _map_page_count()]
+	return text
+
+
+func _map_hint_text() -> String:
+	var paging := ", %s pages" % _map_page_keys() if _map_charted_biomes.size() > NETWORK_HOMEROW.size() else ""
+	return "Map lists the charted places of the world tree — GHJKL; moves the cursor%s. ESC leaves Map (or click another tab)." % paging
+
+
+## Step the page of places; the cursor lands on the page's first place.
+func _map_step_page(step: int) -> void:
+	var page: int = clampi(_map_page_start() / NETWORK_HOMEROW.size() + step, 0, _map_page_count() - 1)
+	var idx: int = page * NETWORK_HOMEROW.size()
+	if idx == _map_biome_idx or idx >= _map_charted_biomes.size():
+		return
+	_map_biome_idx = idx
+	_update_action_labels()
+	_rebuild_body()
+
 
 func _make_map_biome_row(idx: int, slot_key: String, _biomes: Dictionary, _abm) -> Control:
 	var hbox := HBoxContainer.new()
@@ -1292,10 +1328,19 @@ func _on_unhandled_key(keycode: int, _event) -> bool:
 				_rebuild_body()
 			return true
 		elif frame_id == FRAME_MAP:
-			if idx < _map_charted_biomes.size():
-				_map_biome_idx = idx
+			var place: int = _map_page_start() + idx
+			if place < _map_charted_biomes.size():
+				_map_biome_idx = place
 				_update_action_labels()
 				_rebuild_body()
+			return true
+
+	if frame_id == FRAME_MAP:
+		if InputBindingRegistry.is_menu_page_prev_key(keycode):
+			_map_step_page(-1)
+			return true
+		if InputBindingRegistry.is_menu_page_next_key(keycode):
+			_map_step_page(1)
 			return true
 
 	# Defer to base Surface for TYUIOP frame-jumping on every other frame.

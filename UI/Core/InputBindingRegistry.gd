@@ -251,6 +251,16 @@ static func is_menu_page_next_key(keycode: int) -> bool:
 	return keycode in MENU_PAGE_NEXT_KEYCODES
 
 
+## The letter a hint shows for a paging table: the first single-letter key in it that is not
+## one of the four verb keys (the verbs take R and F before a page key could).
+static func menu_page_key_label(keycodes: Array) -> String:
+	for kc in keycodes:
+		var label := OS.get_keycode_string(int(kc))
+		if label.length() == 1 and not ACTION_KEYS.has(label):
+			return label
+	return ""
+
+
 static func get_quest_slot_index_for_keycode(keycode: int) -> int:
 	for idx in range(QUEST_SLOT_KEYS.size()):
 		if get_keycode_for_label(QUEST_SLOT_KEYS[idx]) == keycode:
