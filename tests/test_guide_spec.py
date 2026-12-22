@@ -66,9 +66,13 @@ def test_main_campaign_and_act0_are_fully_walked():
 def test_every_voice_reads_the_resolver():
     prog = _src("UI/Core/UIProgression.gd")
     obj = prog.split("static func objective_text()")[1].split("\nstatic func ")[0]
-    assert "_guide().next_step()" in obj.split("_banner_quest")[0], "banner must ask Guide before legacy lines"
+    # The step is read through _objective_step(), which is the resolver itself unless a
+    # snapshot is being built (one resolution shared by the banner and the key pulse).
+    assert "_objective_step()" in obj.split("_banner_quest")[0], "banner must ask Guide before legacy lines"
     tgt = prog.split("static func objective_target()")[1].split("\nstatic func ")[0]
-    assert "_guide().next_step()" in tgt
+    assert "_objective_step()" in tgt
+    step = prog.split("static func _objective_step()")[1].split("\nstatic func ")[0]
+    assert "_guide().next_step()" in step
     iv = _src("Core/Story/IntroVoice.gd").split("static func live_quest(")[1].split("\nstatic func ")[0]
     assert "Guide.gd\").live_beat(" in iv
     bridge = _src("Core/Story/PlayerEventBridge.gd")

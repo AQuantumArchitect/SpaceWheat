@@ -322,7 +322,12 @@ static func _t(what: String) -> void:
 static var shortage: String = ""
 
 
+## How many times the resolver ran: the widgets share one resolution per poll.
+static var steps_run: int = 0
+
+
 static func next_step() -> Dictionary:
+	steps_run += 1
 	trace = []
 	shortage = ""
 	if UIP.current_tutorial_step() != UIP.NO_TUTORIAL_SENTINEL:

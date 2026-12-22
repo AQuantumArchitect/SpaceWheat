@@ -102,11 +102,13 @@ func setup(_quest_manager: Node, _farm: Node, overlay_manager: Node) -> void:
 	_ladder.has_detail = false
 	_ladder.has_scoot = false
 	_apply_banner_home()
+	UIProgression.invalidate_objective_snapshot()
 	_refresh()
 
 
 func force_refresh() -> void:
 	_accum = 0.0
+	UIProgression.invalidate_objective_snapshot()
 	_refresh()
 
 
@@ -158,7 +160,7 @@ func _apply_more_visuals() -> void:
 
 
 func _refresh() -> void:
-	var obj := UIProgression.objective_text()
+	var obj := str(UIProgression.objective_snapshot().get("text", ""))
 	# Hint fading (GuideFade): past the tutorial the banner waits for the
 	# player to stall before it speaks. Headless seats keep it always on.
 	if obj != "" and not _GUIDE_FADE.speaks(UIProgression._quest_manager(), UIProgression._active_farm()):

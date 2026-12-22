@@ -530,6 +530,45 @@ static func _banner_quest() -> Dictionary:
 	return best
 
 
+## One resolution of the live objective per poll, read by every objective widget
+## (the banner and the key pulse). The widgets poll on their own 0.5 s clocks;
+## each used to run Guide.next_step itself, twice over. The snapshot is rebuilt
+## when it is a full poll old or a widget's force_refresh invalidated it, and a
+## rebuild resolves the step once and pins it for the text and the target.
+## Guide.next_step itself stays uncached: direct callers (the rig, tests, and
+## objective_text / objective_target called bare) always get a fresh answer.
+const OBJECTIVE_POLL_S := 0.5
+static var _objective_snapshot: Dictionary = {}
+static var _objective_snapshot_at_ms: int = -1
+static var _pinned_step: Dictionary = {}
+static var _step_pinned: bool = false
+
+
+static func objective_snapshot() -> Dictionary:
+	var now := Time.get_ticks_msec()
+	if not _objective_snapshot.is_empty() and _objective_snapshot_at_ms >= 0 \
+			and float(now - _objective_snapshot_at_ms) < OBJECTIVE_POLL_S * 1000.0:
+		return _objective_snapshot
+	_pinned_step = _guide().next_step()
+	_step_pinned = true
+	_objective_snapshot = {"text": objective_text(), "target": objective_target()}
+	_step_pinned = false
+	_pinned_step = {}
+	_objective_snapshot_at_ms = now
+	return _objective_snapshot
+
+
+static func invalidate_objective_snapshot() -> void:
+	_objective_snapshot = {}
+	_objective_snapshot_at_ms = -1
+
+
+## The resolver's step for the objective readers: the pinned one while a snapshot
+## is being built, a fresh one otherwise.
+static func _objective_step() -> Dictionary:
+	return _pinned_step if _step_pinned else _guide().next_step()
+
+
 ## Loaded lazily: Guide reads UIProgression's state helpers, so a preload here
 ## would be a cycle.
 static func _guide():
@@ -542,7 +581,7 @@ static func objective_text() -> String:
 		return ""
 	# The resolver owns every beat it covers (Core/Campaign/Guide.gd, walks in
 	# campaign.json). The lines below are the legacy fallback for the rest.
-	var g: Dictionary = _guide().next_step()
+	var g: Dictionary = _objective_step()
 	if not g.is_empty():
 		return str(g.get("text", ""))
 	# The legacy lines below assume the field. With a menu open and nothing
@@ -762,7 +801,7 @@ static func objective_target_key() -> String:
 ## UNSATISFIED predicate with a table entry wins; none → honest dark.
 static func objective_target() -> Dictionary:
 	# The spotlight pulses the resolver's first key — the one the banner names first.
-	var g: Dictionary = _guide().next_step()
+	var g: Dictionary = _objective_step()
 	if not g.is_empty():
 		var keys: Array = g.get("keys", [])
 		var k := str(keys[0]) if not keys.is_empty() else ""

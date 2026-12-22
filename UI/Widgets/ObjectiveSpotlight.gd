@@ -41,11 +41,13 @@ var _prev_modulate: Color = Color.WHITE
 func setup(action_bar_manager) -> void:
 	add_to_group("objective_chrome")
 	_action_bar_manager = action_bar_manager
+	UIProgression.invalidate_objective_snapshot()
 	_refresh()
 
 
 func force_refresh() -> void:
 	_accum = 0.0
+	UIProgression.invalidate_objective_snapshot()
 	_refresh()
 
 
@@ -57,7 +59,7 @@ func _process(delta: float) -> void:
 
 
 func _refresh() -> void:
-	var target_info := UIProgression.objective_target()
+	var target_info: Dictionary = UIProgression.objective_snapshot().get("target", {})
 	var key := str(target_info.get("key", ""))
 	var biome := str(target_info.get("biome", ""))
 	var hat := str(target_info.get("hat", "")).strip_edges()
