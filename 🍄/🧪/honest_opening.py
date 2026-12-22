@@ -778,13 +778,14 @@ class HonestDrive:
         o = pick[1]
         shopped = "%d%s" % (o["quantity"], o["resource"])
         before = {int(a.get("id", -1)) for a in self.actives()}
-        chosen = None
+        chosen, last = None, "no row found"
         for _ in range(3):
             # A player reads the highlighted row and its detail line before pressing R, and the
             # board re-sorts live: find the row on the screen as it is, press its key, read the
             # screen again, and only then accept. Anything else goes back to the board.
             found = self.find_offer_row(faction, pays, o["resource"], o["quantity"])
             if found is None:
+                last = "no row for %s%s on the screen: %s" % (o["quantity"], o["resource"], json.dumps(self.screen_deals(), ensure_ascii=False))
                 pick, seen, why = self.patient_pick(faction, pays, biome)
                 if not pick:
                     return why
@@ -793,9 +794,12 @@ class HonestDrive:
                 continue
             key = found[0]
             self.menu.pick_row(key.lower())
+            if not self.screen_deals():
+                self.wait(0.6)  # the page repaints a frame or two after a row is picked
             row = self.screen_deals().get(key)
             parsed = self.parse_deal_row(row) if row and row[0] == faction else None
             detail = self.deal_detail()
+            last = "key %s read back %s, detail %r" % (key, row, detail)
             if parsed is None or parsed[1] != o["resource"] or (pays and pays not in parsed[0]) or not detail:
                 self.menu.close()
                 self.open_deals(biome)
@@ -805,7 +809,8 @@ class HonestDrive:
             break
         self.menu.close()
         if chosen is None:
-            return "could not read the %s offer for %s on the Deals page before accepting it" % (faction, shopped)
+            return "could not read the %s offer for %s on the Deals page before accepting it (last look: %s)" % (
+                faction, shopped, last)
         new = [a for a in self.actives() if int(a.get("id", -1)) not in before]
         if not new:
             return "accepting the %s offer added no commitment" % faction
