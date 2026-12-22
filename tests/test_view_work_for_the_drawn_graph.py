@@ -20,4 +20,4 @@ def test_view_work_smoke():
                        cwd=ROOT, capture_output=True, text=True, timeout=300,
                        encoding="utf-8", errors="replace")
     out = r.stdout + r.stderr
-    assert "smoke: 15 passed, 0 failed" in out and r.returncode == 0, out[-2500:]
+    assert "smoke: 17 passed, 0 failed" in out and r.returncode == 0, out[-2500:]

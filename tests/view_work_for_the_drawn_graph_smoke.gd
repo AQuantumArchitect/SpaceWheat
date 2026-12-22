@@ -140,6 +140,10 @@ func _check_plot_tile_process() -> void:
 	tile.visible = true
 	_check(tile.is_processing(), "drawing it again turns it back on")
 	_check(tile._visuals_dirty, "and it repaints from its current data")
+	await process_frame
+	_check(not tile._visuals_dirty, "the repaint ran on the first drawn frame")
+	_check(tile.bank_label != null and tile.bank_label.text == "7",
+			"it shows the bank as it is now, not as it was when it was hidden")
 	holder.visible = false
 	_check(not tile.is_processing(), "a tile under a hidden parent does not process")
 	holder.free()
