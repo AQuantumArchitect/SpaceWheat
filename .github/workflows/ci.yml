@@ -34,6 +34,10 @@ jobs:
       - uses: actions/checkout@v5
 
       - uses: actions/setup-python@v6
+        # Fenrir disables scripts by default. Allow the local setup.ps1
+        # only for this process tree, without changing runner settings.
+        env:
+          PSExecutionPolicyPreference: RemoteSigned
         with:
           python-version: "3.12"
 
@@ -76,7 +80,9 @@ jobs:
 
       - name: Test suite
         shell: powershell
+        # Actions writes this run block to a local .ps1 too.
         env:
+          PSExecutionPolicyPreference: RemoteSigned
           SW_SKIP_LONG: "1"
         run: |
           # Child processes inherit below-normal priority to keep the runner responsive.

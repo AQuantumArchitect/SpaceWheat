@@ -1,5 +1,6 @@
 """Exercise the Windows CI boot gate independently of the manual export job."""
 import os
+import re
 import subprocess
 import textwrap
 
@@ -17,6 +18,13 @@ def test_ci_uses_local_windows_godot():
     assert "SW_GODOT_BIN GODOT_BIN GODOT4" in JOB
     assert '"$root/bin" >> "$GITHUB_PATH"' in JOB
     assert "curl " not in JOB
+
+
+@pytest.mark.parametrize("step", ["uses: actions/setup-python@", "name: Test suite"])
+def test_windows_steps_can_run_local_powershell_scripts(step):
+    body = JOB.split("      - " + step, 1)[1].split("\n      - ", 1)[0]
+    env = re.split(r"\n        \S", body.split("        env:\n", 1)[1], maxsplit=1)[0]
+    assert "          PSExecutionPolicyPreference: RemoteSigned" in env.splitlines()
 
 
 def test_pytest_temp_is_private_to_each_attempt():
