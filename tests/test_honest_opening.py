@@ -406,22 +406,22 @@ def _bare_drive():
     return H, d
 
 
-def test_read_deals_looks_until_the_page_has_rows_instead_of_sleeping_once():
-    """The board says Deals is open a frame or two before its rows are drawn (the overlay still
-    shows the resource strip). The read waits on what a player waits on: a row on the screen."""
+def test_read_deals_reads_once_and_fails_loudly_when_the_board_has_rows_the_screen_lacks():
+    """The Deals page is one node kept across renders, so the rows are drawn once the board
+    holds any. The read looks once: rows return as they are; a board with offers and a screen
+    with none raises with what the screen showed; a board with nothing is an empty read."""
     H, d = _bare_drive()
-    d.DEALS_PAINT_WALL_S = 5.0
     looks = []
-
-    def screen():
-        looks.append(1)
-        return {} if len(looks) < 4 else {"G": ["Millwright's Union", "|🌾⟩⟨2🌾|"]}
-    d.screen_deals = screen
-    assert d.read_deals() == {"G": ["Millwright's Union", "|🌾⟩⟨2🌾|"]}
-    assert len(looks) == 4
-    # a page that never paints is returned empty at the bound, not waited on forever
-    d.DEALS_PAINT_WALL_S = 0.3
+    row = {"G": ["Millwright's Union", "|🌾⟩⟨2🌾|"]}
+    d.screen_deals = lambda: looks.append(1) or row
+    d.t = lambda action: pytest.fail("a drawn page needs no second look")
+    assert d.read_deals() == row and len(looks) == 1
     d.screen_deals = lambda: {}
+    d.lines = lambda: ["resource strip"]
+    d.t = lambda action: {"offers": [{"id": 1}], "commitments": [], "deal_page": 0}
+    with pytest.raises(RuntimeError, match="1 offers and 0 held deals.*resource strip"):
+        d.read_deals()
+    d.t = lambda action: {"offers": [], "commitments": []}
     assert d.read_deals() == {}
 
 

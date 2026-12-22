@@ -278,19 +278,23 @@ class HonestDrive:
                 cur = None
         return rows
 
-    DEALS_PAINT_WALL_S = 6.0
-
     def read_deals(self):
-        """The Deals rows on the screen, read as a player reads them: the board reports its
-        Deals frame open a frame or two before the page's rows are drawn (until then the overlay
-        still shows the resource strip), so look until a row is on the screen. Bounded by
-        DEALS_PAINT_WALL_S of wall time; returns what is on the screen then, empty if no row came."""
-        end = time.time() + self.DEALS_PAINT_WALL_S
-        while True:
-            rows = self.screen_deals()
-            if rows or time.time() >= end:
-                return rows
-            time.sleep(0.1)
+        """The Deals rows on the screen, read once as a player reads them. The page is one node
+        kept across renders, so once the board reports rows its page is drawn: a board that
+        holds offers or deals and a screen that shows no row is a fault, and it raises with what
+        the screen showed instead of waiting for it to mend. No offers and no held deals is an
+        empty read."""
+        rows = self.screen_deals()
+        if rows:
+            return rows
+        bs = self.t("board_state")
+        if bs.get("offers") or bs.get("commitments"):
+            raise RuntimeError(
+                "the board holds %d offers and %d held deals but the Deals page shows no row; "
+                "deal_page=%s; the overlay read: %s" % (
+                    len(bs.get("offers") or []), len(bs.get("commitments") or []),
+                    bs.get("deal_page"), json.dumps(self.lines(), ensure_ascii=False)))
+        return rows
 
     def accept_on_arc(self, snippet):
         return self.choose_story_row("y", snippet)
