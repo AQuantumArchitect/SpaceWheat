@@ -12,6 +12,8 @@ extends SceneTree
 ##           what each inside pays, the Trim price is paid once, the held probes let go
 ##   ROWS    a probe in a place charted after the culled ones moves up with its row: the plot, the
 ##           assignment and the bank follow it, and a save and load put it back on its biome's row
+##   STORES  the rest of what is keyed by a grid position (an entangled pair's records, the bell-gate record,
+##           a persistent gate, the selection) is set before the Cull, read after it, and read after a save and load
 ##   REFUSE  the refusals as data: the root, a node on the path, every kept register, the last icon
 ##
 ##   godot --headless --script tests/grow_cull_probe.gd
@@ -113,6 +115,28 @@ func _batcher_names() -> Array:
 
 func _held_count() -> int:
 	return farm.terminal_pool.get_bound_terminals().filter(func(t): return t.held_by_chart).size()
+
+
+## Where the position-keyed stores of a biome stand now, read at the two plots (a, b) it should be on.
+func _stores_report(biome_name: String, a: Vector2i, b: Vector2i, gate_register: int) -> Dictionary:
+	var plot_a = farm.grid.get_plot(a)
+	var plot_b = farm.grid.get_plot(b)
+	var biome = farm.grid.get_biome(biome_name)
+	var pairs: Array = biome.get_pair_bell_gates()
+	var bell_ok: bool = pairs.size() == 1 and pairs[0].size() == 2 and (pairs[0] as Array).has(a) and (pairs[0] as Array).has(b)
+	# A persistent gate rides on a register, not a position: the probe on the plot carries it.
+	var gate_ok := false
+	var probe_here = farm.terminal_pool.get_terminal_at_grid_pos(a)
+	if probe_here != null and int(probe_here.bound_register_id) == gate_register:
+		for g in biome.quantum_computer.get_register_infra_field(gate_register, "persistent_gates", []):
+			if str(g.get("type", "")) == "cnot":
+				gate_ok = true
+	var inst = farm.instrument
+	return {"plots_entangled": plot_a != null and plot_b != null and farm.grid.are_plots_entangled(a, b),
+		"records_on_both": plot_a != null and plot_b != null and plot_a.entangled_plots.has(plot_b.plot_id) and plot_b.entangled_plots.has(plot_a.plot_id),
+		"bell_gate_on_new_row": bell_ok, "gate_on_the_probe": gate_ok,
+		"last_selected_on_new_row": inst.last_selected_position == a,
+		"checked_on_new_row": inst.checked_plots == ([b] as Array[Vector2i])}
 
 
 func _run() -> void:
@@ -271,6 +295,33 @@ func _run() -> void:
 	if late_terminal != null:
 		late_terminal.strikes.append({"resource": "🌾", "amount": 3, "probability": 1.0})
 	var late_register: int = int(late_terminal.bound_register_id) if late_terminal != null else -1
+	# Everything else keyed by position, in one more place charted after them: an entangled pair
+	# (the plots' records and the biome's bell-gate record), a persistent gate, the selection.
+	var g4: String = _next_generated(forest)
+	_chart(g4)
+	await process_frame
+	var g4_name: String = str(tree.nodes[g4].name)
+	var g4_biome = farm.grid.get_biome(g4_name)
+	var g4_row0: int = int(farm.get_biome_row(g4_name))
+	while int(g4_biome.quantum_computer.register_map.num_qubits) < 2:
+		var gr := _grow(g4_name, "g4")
+		if not bool(gr.get("success", false)):
+			break
+	var g4_a := Vector2i(0, g4_row0)
+	var g4_b := Vector2i(1, g4_row0)
+	inst.action_attend(g4_name, g4_a)
+	inst.action_attend(g4_name, g4_b)
+	var g4_reg_a: int = int(farm.terminal_pool.get_terminal_at_grid_pos(g4_a).bound_register_id)
+	var g4_reg_b: int = int(farm.terminal_pool.get_terminal_at_grid_pos(g4_b).bound_register_id)
+	var g4_entangled: bool = farm.grid.create_entanglement(g4_a, g4_b)
+	g4_biome.quantum_computer.add_persistent_gate_to_register(g4_reg_a, "cnot", [] as Array[int])
+	inst.set_last_selected_position(g4_a)
+	inst.checked_plots = [g4_b] as Array[Vector2i]
+	var stores_before := _stores_report(g4_name, g4_a, g4_b, g4_reg_a)
+	stores_before["entangled"] = g4_entangled
+	_emit("STORES_BEFORE", stores_before)
+	farm.stand_in(forest)
+	await process_frame
 	var held0 := _held_count()
 	var in_grid0 := [farm.grid.has_biome(g1_name), farm.grid.has_biome(g2_name)]
 	var in_batcher0 := [g1_name in _batcher_names(), g2_name in _batcher_names()]
@@ -309,6 +360,15 @@ func _run() -> void:
 		"nothing_left_behind": behind == null or behind == late_now,
 		"assignment_on_new_row": farm.grid.get_plot_biome_assignment(late_pos1) == g3_name,
 		"no_assignment_on_old_row": farm.grid.get_plot_biome_assignment(Vector2i(late_plot0.x, late_row0)) != g3_name}
+	# The other position-keyed stores followed their biome's row too
+	var g4_row1: int = int(farm.get_biome_row(g4_name))
+	var g4_a1 := Vector2i(0, g4_row1)
+	var g4_b1 := Vector2i(1, g4_row1)
+	var stores_cull := _stores_report(g4_name, g4_a1, g4_b1, g4_reg_a)
+	stores_cull["row_moved"] = g4_row1 != g4_row0
+	stores_cull["row_after"] = g4_row1
+	stores_cull["entangled_before"] = g4_entangled
+	_emit("STORES_CULL", stores_cull)
 	# Save, load, and the probe is where its biome is, with its bank
 	var rows_state = gsm.capture_state_from_game()
 	var saved_probes: Array = []
@@ -328,6 +388,11 @@ func _run() -> void:
 	rows_report["load_probe_on_biome_row"] = after_terminal != null and after_terminal.grid_position == Vector2i(late_plot0.x, after_row)
 	rows_report["load_bank_kept"] = after_terminal != null and after_terminal.strikes.size() == 1
 	_emit("ROWS", rows_report)
+	var after_g4_row: int = int(farm.get_biome_row(g4_name))
+	var stores := _stores_report(g4_name, Vector2i(0, after_g4_row), Vector2i(1, after_g4_row), g4_reg_a)
+	stores["row_after_load"] = after_g4_row
+	stores["row_after"] = g4_row1
+	_emit("STORES", stores)
 	quit(0)
 
 

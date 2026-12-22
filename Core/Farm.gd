@@ -1721,8 +1721,13 @@ func refresh_grid_for_biomes() -> bool:
 	grid_config = new_config
 
 	# A Cull packs the rows above it up one: what stands on a moved row moves with it.
+	# Every store keyed by a grid position goes through _position_after_rows_moved, here, once:
+	# the probes, the fog, the plots' entanglement records, the biomes' bell-gate records and the
+	# instrument's selection. (Persistent gates ride on registers, not positions.)
 	var moved_probes := _lift_probes_off_moved_rows(old_biomes)
+	var moved_links := _lift_entanglement_off_moved_rows(old_biomes)
 	_follow_fog_to_moved_rows(old_biomes)
+	_follow_bell_gates_and_selection_to_moved_rows(old_biomes)
 
 	if resized and grid:
 		if grid.has_method("resize_grid"):
@@ -1740,6 +1745,7 @@ func refresh_grid_for_biomes() -> bool:
 			terminal_pool.resize(grid_config.grid_width * grid_config.grid_height)
 
 	_seat_probes_on_moved_rows(moved_probes)
+	_seat_entanglement_on_moved_rows(moved_links)
 
 	# A plot assigned to a biome on a row the biome has left is stale.
 	if grid:
@@ -1817,6 +1823,80 @@ func _follow_fog_to_moved_rows(old_biomes: Dictionary) -> void:
 		if to != GridSentinel.INVALID_POSITION:
 			followed[to] = true
 	revealed_plots = followed
+
+
+## The plots' entanglement records, keyed by plot and so by the position the plot stands at. When any
+## row moved: every record is read as a pair of positions, both ends remapped, and cleared off the
+## old plots (returned for _seat_entanglement_on_moved_rows, after the grid is resized).
+func _lift_entanglement_off_moved_rows(old_biomes: Dictionary) -> Array:
+	var links: Array = []
+	if grid == null:
+		return links
+	var plots: Dictionary = grid.get_all_plots()
+	var any_moved := false
+	for pos in plots:
+		if _position_after_rows_moved(pos, old_biomes) != pos:
+			any_moved = true
+			break
+	if not any_moved:
+		return links
+	var position_of: Dictionary = {}
+	for pos in plots:
+		position_of[plots[pos].plot_id] = pos
+	for pos in plots:
+		var plot = plots[pos]
+		if plot.entangled_plots.is_empty():
+			continue
+		var from := _position_after_rows_moved(pos, old_biomes)
+		if from != GridSentinel.INVALID_POSITION:
+			for partner_id in plot.entangled_plots:
+				if not position_of.has(partner_id):
+					continue
+				var to := _position_after_rows_moved(position_of[partner_id], old_biomes)
+				if to != GridSentinel.INVALID_POSITION:
+					links.append({"from": from, "to": to, "strength": float(plot.entangled_plots[partner_id])})
+		plot.entangled_plots.clear()
+	return links
+
+
+func _seat_entanglement_on_moved_rows(links: Array) -> void:
+	if grid == null:
+		return
+	for link in links:
+		var plot = grid.get_plot(link["from"])
+		var partner = grid.get_plot(link["to"])
+		if plot != null and partner != null and plot.has_method("add_entanglement"):
+			plot.add_entanglement(partner.plot_id, float(link["strength"]))
+
+
+## The biomes' bell-gate records are positions, and so is the instrument's selection (the plot it
+## last picked and the plots it has checked): they follow their biome's row; a place that is gone
+## takes its records and its picks with it.
+func _follow_bell_gates_and_selection_to_moved_rows(old_biomes: Dictionary) -> void:
+	if grid != null:
+		for biome in grid.get_all_biomes().values():
+			if not ("bell_gates" in biome):
+				continue
+			var kept: Array = []
+			for gate in biome.bell_gates:
+				var moved_gate: Array = []
+				for pos in gate:
+					var to := _position_after_rows_moved(pos, old_biomes)
+					if to != GridSentinel.INVALID_POSITION:
+						moved_gate.append(to)
+				if moved_gate.size() == gate.size():
+					kept.append(moved_gate)
+			biome.bell_gates = kept
+	if instrument == null:
+		return
+	if instrument.last_selected_position != GridSentinel.INVALID_POSITION:
+		instrument.last_selected_position = _position_after_rows_moved(instrument.last_selected_position, old_biomes)
+	var checked: Array[Vector2i] = []
+	for pos in instrument.checked_plots:
+		var to := _position_after_rows_moved(pos, old_biomes)
+		if to != GridSentinel.INVALID_POSITION:
+			checked.append(to)
+	instrument.checked_plots = checked
 
 
 func get_biome_row(biome_name: String) -> int:

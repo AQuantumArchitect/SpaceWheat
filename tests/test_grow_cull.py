@@ -25,7 +25,7 @@ import pytest
 from conftest import ROOT, read_source
 
 PROBE = "tests/grow_cull_probe.gd"
-TAGS = ("GROW", "REFUSE", "CULL", "ROWS")
+TAGS = ("GROW", "REFUSE", "CULL", "ROWS", "STORES_BEFORE", "STORES_CULL", "STORES")
 
 
 @pytest.fixture(scope="module")
@@ -78,6 +78,28 @@ def test_that_probe_and_its_bank_survive_a_save_and_load_on_its_biomes_row(probe
     assert r["save_ok"], r
     assert r["saved_probes"] == [{"y": r["row_after"], "strikes": 1}], r
     assert r["load_probe_bound"] and r["load_probe_on_biome_row"] and r["load_bank_kept"], r
+
+
+ALL_STORES = ("plots_entangled", "records_on_both", "bell_gate_on_new_row", "gate_on_the_probe",
+              "last_selected_on_new_row", "checked_on_new_row")
+
+
+def test_an_entangled_pair_a_gate_and_the_selection_are_set_before_the_cull(probe):
+    r = probe["STORES_BEFORE"]
+    assert r["entangled"], r
+    assert all(r[k] for k in ALL_STORES), r
+
+
+def test_the_entangled_pair_the_gate_and_the_selection_follow_their_row_after_the_cull(probe):
+    r = probe["STORES_CULL"]
+    assert r["row_moved"], r
+    assert all(r[k] for k in ALL_STORES), r
+
+
+def test_they_are_still_there_after_a_save_and_load(probe):
+    r = probe["STORES"]
+    assert r["row_after_load"] == r["row_after"], r
+    assert all(r[k] for k in ALL_STORES), r
 
 
 # ── Cull: the one liquidation ───────────────────────────────────────────────

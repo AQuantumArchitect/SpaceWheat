@@ -173,7 +173,7 @@ func capture_state_from_farm(farm: Node, current_state: GameState, scenario_id: 
 				"type_name": plot.plot_type_name,
 				"is_planted": has_live_register,
 				"theta_frozen": plot.theta_frozen,
-				"entangled_with": plot.entangled_plots.keys()
+				"entangled_with": _partner_positions(grid, plot)
 			}
 
 			# An attended plot is a bound probe: its register, its emoji pair and
@@ -1052,6 +1052,17 @@ func _migrate_v11_atlas(tree: WorldTree, state: GameState) -> void:
 ## planted plot, the biome its probe was bound in. A position that names no
 ## biome keeps its row; a biome with no live row has no place
 ## (GridSentinel.INVALID_POSITION).
+## The positions of the plots `plot` is entangled with (the record is keyed by plot id, which a
+## save cannot carry; the position is what a load can seat again).
+func _partner_positions(grid, plot) -> Array:
+	var out: Array = []
+	var plots: Dictionary = grid.get_all_plots()
+	for pos in plots:
+		if plot.entangled_plots.has(plots[pos].plot_id):
+			out.append(pos)
+	return out
+
+
 func _restored_position(farm: Node, state: GameState, saved_pos: Vector2i, plot_data: Dictionary = {}) -> Vector2i:
 	var biome_name := str(state.plot_biome_assignments.get(saved_pos, ""))
 	if biome_name == "" and bool(plot_data.get("is_planted", false)):
@@ -1088,7 +1099,8 @@ func _restore_all_biome_states(farm: Node, biome_states: Dictionary) -> void:
 		if not biome:
 			push_warning("Biome %s not found in grid registry - skipping restore" % biome_name)
 			continue
-		_restore_single_biome_state(biome, biome_state, biome_name)
+		_restore_single_biome_state(biome, biome_state, biome_name,
+			int(farm.get_biome_row(biome_name)) if ("biome_row_map" in farm and farm.biome_row_map.has(biome_name)) else -1)
 		# The lookahead buffer still holds frames computed from the PRE-load
 		# state (possibly at a different register dimension). Flush it so a
 		# stale writeback cannot clobber the restored ρ; the flush re-primes
@@ -1100,7 +1112,8 @@ func _restore_all_biome_states(farm: Node, biome_states: Dictionary) -> void:
 	_warn_for_physics_drift(farm, biome_states)
 
 
-func _restore_single_biome_state(biome: Node, state: Dictionary, biome_name: String) -> void:
+## `row` is the row the biome has now (-1: unknown): its bell-gate records are positions on that row.
+func _restore_single_biome_state(biome: Node, state: Dictionary, biome_name: String, row: int = -1) -> void:
 	if state.has("time_elapsed"):
 		if "time_elapsed" in biome:
 			biome.time_elapsed = state.time_elapsed
@@ -1121,7 +1134,7 @@ func _restore_single_biome_state(biome: Node, state: Dictionary, biome_name: Str
 		for gate_data in state.bell_gates:
 			var gate_positions = []
 			for pos_dict in gate_data:
-				gate_positions.append(Vector2i(pos_dict.x, pos_dict.y))
+				gate_positions.append(Vector2i(pos_dict.x, pos_dict.y if row < 0 else row))
 			biome.bell_gates.append(gate_positions)
 
 	if state.has("register_axes") and biome.quantum_computer:
