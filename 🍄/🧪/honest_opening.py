@@ -278,6 +278,20 @@ class HonestDrive:
                 cur = None
         return rows
 
+    DEALS_PAINT_WALL_S = 6.0
+
+    def read_deals(self):
+        """The Deals rows on the screen, read as a player reads them: the board reports its
+        Deals frame open a frame or two before the page's rows are drawn (until then the overlay
+        still shows the resource strip), so look until a row is on the screen. Bounded by
+        DEALS_PAINT_WALL_S of wall time; returns what is on the screen then, empty if no row came."""
+        end = time.time() + self.DEALS_PAINT_WALL_S
+        while True:
+            rows = self.screen_deals()
+            if rows or time.time() >= end:
+                return rows
+            time.sleep(0.1)
+
     def accept_on_arc(self, snippet):
         return self.choose_story_row("y", snippet)
 
@@ -570,9 +584,7 @@ class HonestDrive:
             self.menu.page(False)
         found = None
         for pg in range(8):
-            if not self.screen_deals():
-                self.wait(0.6)
-            for key, row in self.screen_deals().items():
+            for key, row in self.read_deals().items():
                 parsed = self.parse_deal_row(row) if key in "GHJKL;" and row and row[0] == faction else None
                 if parsed is None or parsed[1] != res or (pays and pays not in parsed[0]):
                     continue
@@ -597,9 +609,7 @@ class HonestDrive:
                 break
             self.menu.page(False)
         for pg in range(8):
-            if not self.screen_deals():
-                self.wait(0.6)  # the page paints a frame or two after it opens or turns
-            for key, row in self.screen_deals().items():
+            for key, row in self.read_deals().items():
                 if key not in "GHJKL;" or not row or row[0] != faction:
                     continue
                 # row = [faction, operator line]: |pay⟩⟨ask|, one-ask offers only here
@@ -779,13 +789,17 @@ class HonestDrive:
         shopped = "%d%s" % (o["quantity"], o["resource"])
         before = {int(a.get("id", -1)) for a in self.actives()}
         chosen, last = None, "no row found"
-        for _ in range(3):
+        for attempt in range(3):
             # A player reads the highlighted row and its detail line before pressing R, and the
             # board re-sorts live: find the row on the screen as it is, press its key, read the
             # screen again, and only then accept. Anything else goes back to the board.
             found = self.find_offer_row(faction, pays, o["resource"], o["quantity"])
             if found is None:
-                last = "no row for %s%s on the screen: %s" % (o["quantity"], o["resource"], json.dumps(self.screen_deals(), ensure_ascii=False))
+                last = "no row for %s%s on the screen: %s; overlay %s" % (
+                    o["quantity"], o["resource"], json.dumps(self.screen_deals(), ensure_ascii=False),
+                    json.dumps(self.lines()[:8], ensure_ascii=False))
+                if attempt == 2:
+                    break  # the last look: a new pick would never be tried, so none is made
                 pick, seen, why = self.patient_pick(faction, pays, biome)
                 if not pick:
                     return why
@@ -794,9 +808,7 @@ class HonestDrive:
                 continue
             key = found[0]
             self.menu.pick_row(key.lower())
-            if not self.screen_deals():
-                self.wait(0.6)  # the page repaints a frame or two after a row is picked
-            row = self.screen_deals().get(key)
+            row = self.read_deals().get(key)
             parsed = self.parse_deal_row(row) if row and row[0] == faction else None
             detail = self.deal_detail()
             last = "key %s read back %s, detail %r" % (key, row, detail)

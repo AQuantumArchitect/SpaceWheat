@@ -395,3 +395,59 @@ def test_every_press_the_drive_sends_has_a_class():
     d = H.HonestDrive(_CountingRig(), log=lambda *_: None)
     with pytest.raises(AssertionError):
         d.press("x", kind="other")
+
+
+# ---- the Deals read and the delivery retries (2026-12-22): no rig, the drive's own logic ----
+
+def _bare_drive():
+    import honest_opening as H
+    d = object.__new__(H.HonestDrive)
+    d.report = {"notes": []}
+    return H, d
+
+
+def test_read_deals_looks_until_the_page_has_rows_instead_of_sleeping_once():
+    """The board says Deals is open a frame or two before its rows are drawn (the overlay still
+    shows the resource strip). The read waits on what a player waits on: a row on the screen."""
+    H, d = _bare_drive()
+    d.DEALS_PAINT_WALL_S = 5.0
+    looks = []
+
+    def screen():
+        looks.append(1)
+        return {} if len(looks) < 4 else {"G": ["Millwright's Union", "|🌾⟩⟨2🌾|"]}
+    d.screen_deals = screen
+    assert d.read_deals() == {"G": ["Millwright's Union", "|🌾⟩⟨2🌾|"]}
+    assert len(looks) == 4
+    # a page that never paints is returned empty at the bound, not waited on forever
+    d.DEALS_PAINT_WALL_S = 0.3
+    d.screen_deals = lambda: {}
+    assert d.read_deals() == {}
+
+
+def test_millwright_delivery_tries_every_pick_it_finds_and_names_the_one_it_last_tried():
+    """A pick patient_pick returns is tried on the next pass; the last pass makes no new pick,
+    so the stop line names the offer that was actually looked for and failed."""
+    H, d = _bare_drive()
+    picks = iter([(0, {"resource": "🍞", "quantity": 44}, 0), (0, {"resource": "👥", "quantity": 7}, 0),
+                  (0, {"resource": "🌾", "quantity": 2}, 0), (0, {"resource": "🔨", "quantity": 9}, 0)])
+    called = {"pick": 0, "find": []}
+
+    def patient_pick(faction, pays, biome):
+        called["pick"] += 1
+        return next(picks), [], None
+    d.patient_pick = patient_pick
+    d.actives = lambda: []
+    d.find_offer_row = lambda f, p, res, qty: called["find"].append(res) or None
+    d.screen_deals = lambda: {}
+    d.lines = lambda: ["110🌾"]
+
+    class _Menu:
+        def close(self, *a, **k):
+            pass
+    d.menu = _Menu()
+    out = d.millwright_delivery()
+    assert called["find"] == ["🍞", "👥", "🌾"], called
+    assert called["pick"] == 3, called    # the first pick plus one fresh pick per failed look except the last
+    assert "for 2🌾" in out and "no row for 2🌾" in out, out
+    assert "7👥" not in out and "35🍞" not in out
