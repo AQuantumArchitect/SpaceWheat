@@ -232,24 +232,48 @@ func _wire_component_dependencies() -> void:
 ## (picks up runtime mutations from add_atom_pair) and falls back to the
 ## static spec stashed on _meta.
 func _get_atom_components() -> Dictionary:
+	return _resolve_atom_components()["atoms"]
+
+
+## How many times the authored atoms were looked up (each builds a registry).
+var atom_resolutions: int = 0
+
+
+## The atom_components and whether an authored source answered for them: the
+## biome has a name AND either the canonical registry knows it or its spec is
+## stashed on _meta. An unresolved answer is "not known yet" (boot or load asked
+## early), never "known to be empty".
+func _resolve_atom_components() -> Dictionary:
+	atom_resolutions += 1
 	var _name := get_biome_type()
+	var resolved: bool = false
 	if _name != "":
 		var registry = load("res://Core/Biomes/BiomeRegistry.gd").new()
 		var live = registry.get_by_name(_name)
 		# `in` misses non-export script vars. Direct read so Charted
 		# Shrine still sees gated_lindblad_source after save/load.
 		if live != null:
+			resolved = true
 			var atoms = live.atom_components
 			if atoms is Dictionary and not atoms.is_empty():
-				return atoms
-	var spec = get_meta("biome_def", null)
+				return {"atoms": atoms, "resolved": true}
+	var spec = get_meta("biome_def") if has_meta("biome_def") else null
+	if spec != null and _name != "":
+		resolved = true
 	if spec is Dictionary and spec.has("atom_components") and spec["atom_components"] is Dictionary:
-		return spec["atom_components"]
-	return {}
+		return {"atoms": spec["atom_components"], "resolved": resolved}
+	return {"atoms": {}, "resolved": resolved}
+
+
+## Stash the authored spec on this biome and drop the latched gated-channel
+## parse: the authored atoms just changed under it.
+func set_biome_def(spec) -> void:
+	set_meta("biome_def", spec)
+	_gated_channels_parsed = false
 
 
 ## Parsed gated_lindblad_source rows: [{source, target, gate, rate, power,
-## inverse}], authored data only — parsed once (the rows are static; which
+## inverse}], authored data only — parsed once per authored source (the rows are static; which
 ## emojis are IN the register is resolved per tick by the consumer). These are
 ## the nonlinear self-feeding channels (rate_eff = rate·ρ_gate^power) behind
 ## the basins: bistables, the tristable, limit cycles. Consumed by
@@ -258,12 +282,16 @@ var _gated_channels_cache: Array = []
 var _gated_channels_parsed: bool = false
 
 func get_gated_lindblad_channels() -> Array:
-	# Do not latch an empty parse. Boot/load can ask before the registry
-	# atom_components are readable; a sealed empty cache froze Fill the Urn.
-	if _gated_channels_parsed and not _gated_channels_cache.is_empty():
+	# Latch once the authored source has answered, empty or not: the answer is a
+	# pure function of the authored atoms, and only an event that changes them
+	# (add_atom_pair, expand_quantum_system, set_biome_def) clears it. An answer
+	# before the name or spec is known is not latched: boot/load can ask early,
+	# and a sealed empty cache froze Fill the Urn.
+	if _gated_channels_parsed:
 		return _gated_channels_cache
 	_gated_channels_cache = []
-	var atoms = _get_atom_components()
+	var resolution := _resolve_atom_components()
+	var atoms: Dictionary = resolution["atoms"]
 	for source_emoji in atoms.keys():
 		var comp = atoms[source_emoji]
 		if not (comp is Dictionary):
@@ -287,8 +315,7 @@ func get_gated_lindblad_channels() -> Array:
 				"power": float(entry.get("power", 1.0)),
 				"inverse": bool(entry.get("inverse", false)),
 			})
-	if not _gated_channels_cache.is_empty():
-		_gated_channels_parsed = true
+	_gated_channels_parsed = bool(resolution["resolved"])
 	return _gated_channels_cache
 
 
@@ -897,6 +924,7 @@ func relabel_axis(qubit_index: int, north_emoji: String, south_emoji: String) ->
 
 
 func expand_quantum_system(north_emoji: String, south_emoji: String) -> Dictionary:
+	_gated_channels_parsed = false
 	_wire_component_dependencies()
 	var result = _system_builder.expand_quantum_system(north_emoji, south_emoji)
 	if result.get("success", false):
@@ -955,6 +983,7 @@ func notify_icons_changed() -> void:
 ## Returns the same dict shape as expand_quantum_system; adds a `canonical`
 ## key indicating whether the canonical mutation took effect.
 func add_atom_pair(north_emoji: String, south_emoji: String, icon_name: String = "") -> Dictionary:
+	_gated_channels_parsed = false
 	var biome_name = get_biome_type()
 	var registry = load("res://Core/Biomes/BiomeRegistry.gd").new()
 	var canonical_ok: bool = registry.add_atom_pair_to_biome(biome_name, north_emoji, south_emoji, icon_name)

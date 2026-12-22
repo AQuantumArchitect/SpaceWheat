@@ -238,10 +238,15 @@ def test_ready_claim_outranks_leftover_arc_accept():
     spec_reg = story.split("func _reapply_spec_regimes_after_load")[1].split("\nfunc ")[0]
     assert "spec.regime" in spec_reg
     atoms = src(ROOT / "Core" / "Environment" / "BiomeBase.gd")
-    get_atoms = atoms.split("func _get_atom_components")[1].split("\nfunc ")[0]
+    get_atoms = atoms.split("func _resolve_atom_components")[1].split("\nfunc ")[0]
     assert "live.atom_components" in get_atoms
     gated = atoms.split("func get_gated_lindblad_channels")[1].split("\nfunc ")[0]
-    assert "not _gated_channels_cache.is_empty()" in gated
+    # The latch is the authored source answering, empty or not (an empty answer used to be
+    # re-parsed, and rebuilt a registry, every tick); an early ask before the name or spec is
+    # known is still not latched, which is what kept Fill the Urn from freezing.
+    assert "not _gated_channels_cache.is_empty()" not in gated
+    assert 'resolution["resolved"]' in gated
+    assert "if _gated_channels_parsed:" in gated
     kraus = src(ROOT / "Core" / "QuantumSubstrate" / "QuantumComputer.gd")
     apply_1q = kraus.split("func _apply_lindblad_1q")[1].split("\nfunc ")[0]
     assert "sqrt_1mp if bit_i == from_pole" in apply_1q
