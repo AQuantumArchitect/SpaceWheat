@@ -20,9 +20,16 @@ def test_ci_uses_local_windows_godot():
     assert "curl " not in JOB
 
 
-@pytest.mark.parametrize("step", ["uses: actions/setup-python@", "name: Test suite"])
-def test_windows_steps_can_run_local_powershell_scripts(step):
-    body = JOB.split("      - " + step, 1)[1].split("\n      - ", 1)[0]
+def test_python_setup_avoids_the_windows_machine_installer():
+    assert "actions/setup-python@" not in JOB
+    assert "uses: astral-sh/setup-uv@" in JOB
+    assert 'uv venv --managed-python --python 3.12 "$venv"' in JOB
+    assert 'uv pip install --python "$venv/Scripts/python.exe" pytest pytest-timeout psutil' in JOB
+    assert 'cygpath -w "$venv/Scripts" >> "$GITHUB_PATH"' in JOB
+
+
+def test_windows_test_suite_can_run_local_powershell_scripts():
+    body = JOB.split("      - name: Test suite", 1)[1].split("\n      - ", 1)[0]
     env = re.split(r"\n        \S", body.split("        env:\n", 1)[1], maxsplit=1)[0]
     assert "          PSExecutionPolicyPreference: RemoteSigned" in env.splitlines()
 
