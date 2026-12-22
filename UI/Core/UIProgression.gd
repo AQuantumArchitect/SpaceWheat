@@ -783,12 +783,7 @@ static func _waiting_arc_row_key() -> String:
 	return ""
 
 
-## Visual companion to objective_text() — which literal key is the next thing
-## to press, for UI/Widgets/ObjectiveSpotlight.gd to pulse. Reuses the SAME
-## ranked objective objective_text() decorates; never a second guess. "" when
-## there's no reliable structured target (tutorial steps 2/5-gather/6 and
-## in-progress ARC quests carry only free-text hints, no target field — those
-## fall back to text-only, same as today, rather than inventing a guess).
+## The key a step names first: its first literal key, without a Shift+ prefix, upper-cased when it is one letter.
 static func _first_step_key(step: Dictionary) -> String:
 	var keys: Array = step.get("keys", [])
 	var k := str(keys[0]) if not keys.is_empty() else ""
@@ -797,6 +792,12 @@ static func _first_step_key(step: Dictionary) -> String:
 	return k.to_upper() if k.length() == 1 else k
 
 
+## Visual companion to objective_text() — which literal key is the next thing
+## to press, for UI/Widgets/ObjectiveSpotlight.gd to pulse. Reuses the SAME
+## ranked objective objective_text() decorates; never a second guess. "" when
+## there's no reliable structured target (tutorial steps 2/5-gather/6 and
+## in-progress ARC quests carry only free-text hints, no target field — those
+## fall back to text-only, same as today, rather than inventing a guess).
 static func objective_target_key() -> String:
 	return str(objective_target().get("key", ""))
 
