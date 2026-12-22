@@ -115,7 +115,7 @@ static func _kind_for_pred(pred: Dictionary) -> String:
 			return "plant"
 		"biome_evolving":
 			var b := str(pred.get("biome", ""))
-			return "discover" if b != "" and b not in boot_biomes() else "travel"
+			return "discover" if b != "" and b not in charted_at_boot() else "travel"
 		"active_biome_is":
 			return "travel"
 		"biome_explored":
@@ -135,19 +135,20 @@ static func _kind_for_pred(pred: Dictionary) -> String:
 	return t if t != "" else "unknown"
 
 
-## The places a fresh run stands on: the world tree's rows whose door is boot and
-## whose price is nothing (the root and the free places beside it).
-static func boot_biomes() -> Array:
+## The places a fresh run holds charted: the root of the world tree, alone
+## (WorldTree.from_campaign charts only the row with no parent). Every other
+## place, free or not, is charted by the player from the graph above it.
+static func charted_at_boot() -> Array:
 	var out: Array = []
 	for row in CampaignRuntime.tree_rows():
-		if row is Dictionary and row.get("door", []) == ["boot"] and (row.get("price", {}) as Dictionary).is_empty():
+		if row is Dictionary and str(row.get("parent", "")) == "":
 			out.append(str(row.get("name", "")))
 	return out
 
 
 static func work_keys(quest: Dictionary, ctx: Dictionary = {}) -> PackedStringArray:
 	var keys: PackedStringArray = []
-	var charted: Array = ctx.get("charted", boot_biomes())
+	var charted: Array = ctx.get("charted", charted_at_boot())
 	if is_delivery(quest) or kind(quest) == "standing":
 		_append_all(keys, MARKET_KEYS)
 		_append_all(keys, farm_keys())
@@ -168,7 +169,7 @@ static func _append_pred_keys(keys: PackedStringArray, pred: Dictionary, charted
 	var t := str(pred.get("type", ""))
 	if t == "biome_evolving":
 		var b := str(pred.get("biome", ""))
-		if b != "" and b not in charted and b not in boot_biomes():
+		if b != "" and b not in charted:
 			_append_all(keys, discover_keys())
 			_append_all(keys, farm_keys())
 			return

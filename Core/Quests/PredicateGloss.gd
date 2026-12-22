@@ -210,17 +210,21 @@ static func summary(pred: Dictionary, qm = null) -> String:
 						var parts: Array[String] = []
 						for emoji in row_price:
 							parts.append(GlyphLanguage.count(str(emoji), int(row_price[emoji])))
-						price = "%s from the Village board" % "".join(parts)
+						price = "".join(parts)
+			var chart_how := "%s: %s Chart on the register it hangs from, in the graph that holds it" % [_home_of("chart"), _key_of("chart")]
 			if price == "":
-				return "%s awake — Captain [7] [R] Chart it from the graph that holds it" % evb
-			return "%s awake — %s, then Captain [7] [R] Chart %s" % [evb, price, evb]
+				return "%s awake — %s" % [evb, chart_how]
+			return "%s awake — %s, then %s" % [evb, price, chart_how]
 		"biome_explored":
 			return "attend every plot in %s — %s: select a bubble, tap it again (or %s)" % [str(pred.get("biome", "?")), _home_of("attend"), _key_of("attend")]
 		"active_biome_is":
 			# The wayfinding gate: arrival is the whole ask. The objective banner's
 			# travel line already names the orb + key while you're elsewhere; this
 			# gloss names the same door so the two never disagree on the verb.
-			return "stand in %s — tap its orb on the left rail (T Y U keys work too)" % str(pred.get("biome", "?"))
+			# A place is entered through a register of the graph above it (Chart)
+			# and left by Up; the rail and its keys only list charted siblings.
+			return "stand in %s — %s: %s Chart on its register to go in, %s Up to go out; the left rail lists charted siblings" % [
+				str(pred.get("biome", "?")), _home_of("chart"), _key_of("chart"), _key_of("ascend")]
 		"story_flag_set":
 			# Speak the beat's display name, not the internal id ("flag
 			# 'village_identity' set" read as a dead end to playtesters).

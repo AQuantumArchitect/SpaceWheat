@@ -167,8 +167,9 @@ def door_charts(spec: dict) -> dict:
 
 
 def start_biomes(spec: dict) -> list:
-    """The graphs a fresh boot already holds charted: every row whose door is
-    "boot" and whose price is free (the root, the Forest, the Village)."""
+    """The free opening, as the validator models it: every row whose door is
+    "boot" and whose price is free. A fresh boot charts only the root; the player
+    charts the others for nothing, so the replay treats them as open from the start."""
     return [r["name"] for r in tree_rows(spec) if r["door"] == ["boot"] and not r["price"]]
 
 
