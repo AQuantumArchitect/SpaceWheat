@@ -548,6 +548,44 @@ class HonestDrive:
         self.menu.open_market(8)
         self.menu.pick_tab("y", settle=8)  # the Deals tab
 
+    @staticmethod
+    def parse_deal_row(row):
+        """(pay side, ask resource, ask quantity) off one Deals row [faction, operator line
+        |pay>< ask|], or None for a row that is not a one-ask offer line."""
+        m = re.match(r"^\|(.+?)⟩⟨(\d+)~?(\S+?)\|", row[1] if row and len(row) > 1 else "")
+        return (m.group(1), m.group(3), int(m.group(2))) if m else None
+
+    def deal_detail(self):
+        """The selected row's muted detail line, read off the page as a player reads it."""
+        return " ".join(str(x.get("text", "")).strip()
+                        for x in (self.t("overlay_text", under="DealDetail").get("lines", []) or [])).strip()
+
+    def find_offer_row(self, faction, pays, res, qty):
+        """Read the Deals page as it is now, from its first page forward, and return
+        (key, page, qty on the row) for the row of `faction` that pays `pays` (when given)
+        and asks `res`, the quantity nearest `qty`; None when no page shows one."""
+        for _ in range(8):
+            if int(self.t("board_state").get("deal_page", 0)) == 0:
+                break
+            self.menu.page(False)
+        found = None
+        for pg in range(8):
+            if not self.screen_deals():
+                self.wait(0.6)
+            for key, row in self.screen_deals().items():
+                parsed = self.parse_deal_row(row) if key in "GHJKL;" and row and row[0] == faction else None
+                if parsed is None or parsed[1] != res or (pays and pays not in parsed[0]):
+                    continue
+                if found is None or abs(parsed[2] - qty) < abs(found[2] - qty):
+                    found = (key, pg, parsed[2])
+            if found is not None:
+                return found
+            before_pg = int(self.t("board_state").get("deal_page", 0))
+            self.menu.page(True)
+            if int(self.t("board_state").get("deal_page", 0)) == before_pg:
+                break
+        return None
+
     def scan_deals(self, faction, pays):
         """One look at the board: (best, seen) where best = (short, key, {resource, quantity}, page)
         for the offer of `faction` nearest the wallet."""
@@ -565,11 +603,11 @@ class HonestDrive:
                 if key not in "GHJKL;" or not row or row[0] != faction:
                     continue
                 # row = [faction, operator line]: |pay⟩⟨ask|, one-ask offers only here
-                m = re.match(r"^\|(.+?)⟩⟨(\d+)~?(\S+?)\|", row[1] if len(row) > 1 else "")
-                if not m:
+                parsed = self.parse_deal_row(row)
+                if parsed is None:
                     continue
-                res, qty = m.group(3), int(m.group(2))
-                if pays and pays not in m.group(1):
+                pay_side, res, qty = parsed
+                if pays and pays not in pay_side:
                     continue
                 seen.append("%d%s" % (qty, res))
                 short = qty - float(have.get(res, 0))
@@ -737,18 +775,47 @@ class HonestDrive:
         pick, seen, why = self.patient_pick(faction, pays, biome)
         if not pick:
             return why
-        i, o, pg = pick
-        cur = int(self.t("board_state").get("deal_page", 0))
-        for _ in range(abs(pg - cur)):
-            self.menu.page(pg > cur)
+        o = pick[1]
+        shopped = "%d%s" % (o["quantity"], o["resource"])
         before = {int(a.get("id", -1)) for a in self.actives()}
-        self.menu.pick_row(SEL_KEYS[i])
-        self.menu.accept_row(10)  # accept
+        chosen = None
+        for _ in range(3):
+            # A player reads the highlighted row and its detail line before pressing R, and the
+            # board re-sorts live: find the row on the screen as it is, press its key, read the
+            # screen again, and only then accept. Anything else goes back to the board.
+            found = self.find_offer_row(faction, pays, o["resource"], o["quantity"])
+            if found is None:
+                pick, seen, why = self.patient_pick(faction, pays, biome)
+                if not pick:
+                    return why
+                o = pick[1]
+                shopped = "%d%s" % (o["quantity"], o["resource"])
+                continue
+            key = found[0]
+            self.menu.pick_row(key.lower())
+            row = self.screen_deals().get(key)
+            parsed = self.parse_deal_row(row) if row and row[0] == faction else None
+            detail = self.deal_detail()
+            if parsed is None or parsed[1] != o["resource"] or (pays and pays not in parsed[0]) or not detail:
+                self.menu.close()
+                self.open_deals(biome)
+                continue
+            chosen = "%s %s %s ask %d%s (%s)" % (faction, row[1], key, parsed[2], parsed[1], detail)
+            self.menu.accept_row(10)  # accept
+            break
         self.menu.close()
+        if chosen is None:
+            return "could not read the %s offer for %s on the Deals page before accepting it" % (faction, shopped)
         new = [a for a in self.actives() if int(a.get("id", -1)) not in before]
         if not new:
             return "accepting the %s offer added no commitment" % faction
         q = new[0]
+        got_pay = q.get("pay") or q.get("reward_resources") or {}
+        if (str(q.get("faction", "")) != faction or str(q.get("resource", "")) != o["resource"]
+                or (pays and pays not in got_pay)):
+            return "accepted a different offer than the one chosen: chose %s; the board gave %s ask %s×%s pay %s" % (
+                chosen, q.get("faction"), q.get("quantity"), q.get("resource"),
+                json.dumps(got_pay, ensure_ascii=False))
         res, qty = str(q.get("resource", "")), float(q.get("quantity", 1) or 1)
         gather_biomes = ("TheDemos", "Village") if biome == "Village" else (biome,)
         if res and not self.gather(res, qty, biome_names=gather_biomes):
