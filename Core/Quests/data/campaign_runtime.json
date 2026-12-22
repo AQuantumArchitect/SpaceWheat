@@ -934,88 +934,70 @@
       ]
     },
     {
-      "id": "woodlot_door",
-      "title": "Timber Country — The Door",
+      "id": "act2_two_countries",
+      "title": "Two Countries",
       "campaign": "demos",
       "act": 2,
       "parent": "",
+      "steps": [
+        [
+          {
+            "arc": "a2_timber"
+          },
+          {
+            "arc": "a2_spring"
+          }
+        ],
+        [
+          {
+            "beat": "two_tables"
+          }
+        ]
+      ],
+      "peak": 2,
+      "depth": 2,
+      "beats": [
+        "woodlot_door",
+        "woodlot_contact",
+        "lumber_flows",
+        "woodlot_wakes",
+        "timber_rhythm",
+        "spring_door",
+        "spring_contact",
+        "spring_connects",
+        "spring_wakes",
+        "pond_depths",
+        "pond_breathes",
+        "two_tables"
+      ]
+    },
+    {
+      "id": "a2_timber",
+      "title": "Timber Country",
+      "campaign": "demos",
+      "act": 2,
+      "parent": "act2_two_countries",
       "steps": [
         [
           {
             "beat": "woodlot_door"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "woodlot_door"
-      ]
-    },
-    {
-      "id": "woodlot_contact",
-      "title": "Timber Country — First Contact",
-      "campaign": "demos",
-      "act": 2,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "woodlot_contact"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "woodlot_contact"
-      ]
-    },
-    {
-      "id": "lumber_flows",
-      "title": "Timber Country — The Teaching",
-      "campaign": "demos",
-      "act": 2,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "lumber_flows"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "lumber_flows"
-      ]
-    },
-    {
-      "id": "woodlot_wakes",
-      "title": "Timber Country — The Woodlot Wakes",
-      "campaign": "demos",
-      "act": 2,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "woodlot_wakes"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "woodlot_wakes"
-      ]
-    },
-    {
-      "id": "timber_rhythm",
-      "title": "Timber Country — The Timber Rhythm",
-      "campaign": "demos",
-      "act": 2,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "timber_rhythm"
@@ -1025,111 +1007,45 @@
       "peak": 1,
       "depth": 1,
       "beats": [
+        "woodlot_door",
+        "woodlot_contact",
+        "lumber_flows",
+        "woodlot_wakes",
         "timber_rhythm"
       ]
     },
     {
-      "id": "spring_door",
-      "title": "Spring Country — The Door",
+      "id": "a2_spring",
+      "title": "Spring Country",
       "campaign": "demos",
       "act": 2,
-      "parent": "",
+      "parent": "act2_two_countries",
       "steps": [
         [
           {
             "beat": "spring_door"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "spring_door"
-      ]
-    },
-    {
-      "id": "spring_contact",
-      "title": "Spring Country — First Contact",
-      "campaign": "demos",
-      "act": 2,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "spring_contact"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "spring_contact"
-      ]
-    },
-    {
-      "id": "spring_connects",
-      "title": "Spring Country — The Teaching",
-      "campaign": "demos",
-      "act": 2,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "spring_connects"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "spring_connects"
-      ]
-    },
-    {
-      "id": "spring_wakes",
-      "title": "Spring Country — The Mill Pond",
-      "campaign": "demos",
-      "act": 2,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "spring_wakes"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "spring_wakes"
-      ]
-    },
-    {
-      "id": "pond_depths",
-      "title": "What Survives — The Pond Holds Its Depths",
-      "campaign": "demos",
-      "act": 2,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "pond_depths"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "pond_depths"
-      ]
-    },
-    {
-      "id": "pond_breathes",
-      "title": "What Survives — Make It Breathe",
-      "campaign": "demos",
-      "act": 2,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "pond_breathes"
@@ -1139,31 +1055,17 @@
       "peak": 1,
       "depth": 1,
       "beats": [
+        "spring_door",
+        "spring_contact",
+        "spring_connects",
+        "spring_wakes",
+        "pond_depths",
         "pond_breathes"
       ]
     },
     {
-      "id": "two_tables",
-      "title": "Two Tables",
-      "campaign": "demos",
-      "act": 2,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "two_tables"
-          }
-        ]
-      ],
-      "peak": 0,
-      "depth": 1,
-      "beats": [
-        "two_tables"
-      ]
-    },
-    {
-      "id": "forest_evolving",
-      "title": "The Forest Stirs",
+      "id": "a3_forest",
+      "title": "The Forest Listens",
       "campaign": "demos",
       "act": 3,
       "parent": "",
@@ -1172,59 +1074,17 @@
           {
             "beat": "forest_evolving"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "forest_evolving"
-      ]
-    },
-    {
-      "id": "forest_listener",
-      "title": "The Forest Listens Back",
-      "campaign": "demos",
-      "act": 3,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "forest_listener"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "forest_listener"
-      ]
-    },
-    {
-      "id": "forest_communion",
-      "title": "The Druid's Loop",
-      "campaign": "demos",
-      "act": 3,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "forest_communion"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "forest_communion"
-      ]
-    },
-    {
-      "id": "loop_remembers",
-      "title": "What Survives — The Loop Remembers",
-      "campaign": "demos",
-      "act": 3,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "loop_remembers"
@@ -1234,12 +1094,15 @@
       "peak": 1,
       "depth": 1,
       "beats": [
+        "forest_evolving",
+        "forest_listener",
+        "forest_communion",
         "loop_remembers"
       ]
     },
     {
-      "id": "mill_wakes",
-      "title": "The Mill Runs",
+      "id": "a3_mill",
+      "title": "The Mill Wakes",
       "campaign": "demos",
       "act": 3,
       "parent": "",
@@ -1248,21 +1111,7 @@
           {
             "beat": "mill_wakes"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "mill_wakes"
-      ]
-    },
-    {
-      "id": "mill_master",
-      "title": "Master of the Mill",
-      "campaign": "demos",
-      "act": 3,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "mill_master"
@@ -1272,6 +1121,7 @@
       "peak": 1,
       "depth": 1,
       "beats": [
+        "mill_wakes",
         "mill_master"
       ]
     },
@@ -1984,77 +1834,77 @@
       "arc": "new_voices",
       "step": 0
     },
+    "two_tables": {
+      "arc": "act2_two_countries",
+      "step": 1
+    },
     "woodlot_door": {
-      "arc": "woodlot_door",
+      "arc": "a2_timber",
       "step": 0
     },
     "woodlot_contact": {
-      "arc": "woodlot_contact",
-      "step": 0
+      "arc": "a2_timber",
+      "step": 1
     },
     "lumber_flows": {
-      "arc": "lumber_flows",
-      "step": 0
+      "arc": "a2_timber",
+      "step": 2
     },
     "woodlot_wakes": {
-      "arc": "woodlot_wakes",
-      "step": 0
+      "arc": "a2_timber",
+      "step": 3
     },
     "timber_rhythm": {
-      "arc": "timber_rhythm",
-      "step": 0
+      "arc": "a2_timber",
+      "step": 4
     },
     "spring_door": {
-      "arc": "spring_door",
+      "arc": "a2_spring",
       "step": 0
     },
     "spring_contact": {
-      "arc": "spring_contact",
-      "step": 0
+      "arc": "a2_spring",
+      "step": 1
     },
     "spring_connects": {
-      "arc": "spring_connects",
-      "step": 0
+      "arc": "a2_spring",
+      "step": 2
     },
     "spring_wakes": {
-      "arc": "spring_wakes",
-      "step": 0
+      "arc": "a2_spring",
+      "step": 3
     },
     "pond_depths": {
-      "arc": "pond_depths",
-      "step": 0
+      "arc": "a2_spring",
+      "step": 4
     },
     "pond_breathes": {
-      "arc": "pond_breathes",
-      "step": 0
-    },
-    "two_tables": {
-      "arc": "two_tables",
-      "step": 0
+      "arc": "a2_spring",
+      "step": 5
     },
     "forest_evolving": {
-      "arc": "forest_evolving",
+      "arc": "a3_forest",
       "step": 0
     },
     "forest_listener": {
-      "arc": "forest_listener",
-      "step": 0
+      "arc": "a3_forest",
+      "step": 1
     },
     "forest_communion": {
-      "arc": "forest_communion",
-      "step": 0
+      "arc": "a3_forest",
+      "step": 2
     },
     "loop_remembers": {
-      "arc": "loop_remembers",
-      "step": 0
+      "arc": "a3_forest",
+      "step": 3
     },
     "mill_wakes": {
-      "arc": "mill_wakes",
+      "arc": "a3_mill",
       "step": 0
     },
     "mill_master": {
-      "arc": "mill_master",
-      "step": 0
+      "arc": "a3_mill",
+      "step": 1
     },
     "island_lives": {
       "arc": "island_lives",

@@ -2007,142 +2007,18 @@
      ]
     },
     {
-     "id": "woodlot_door",
-     "title": "Timber Country — The Door",
+     "id": "act2_two_countries",
+     "title": "Two Countries",
      "act": 2,
      "steps": [
       [
        {
-        "beat": "woodlot_door"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "woodlot_contact",
-     "title": "Timber Country — First Contact",
-     "act": 2,
-     "steps": [
-      [
+        "arc": "a2_timber"
+       },
        {
-        "beat": "woodlot_contact"
+        "arc": "a2_spring"
        }
-      ]
-     ]
-    },
-    {
-     "id": "lumber_flows",
-     "title": "Timber Country — The Teaching",
-     "act": 2,
-     "steps": [
-      [
-       {
-        "beat": "lumber_flows"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "woodlot_wakes",
-     "title": "Timber Country — The Woodlot Wakes",
-     "act": 2,
-     "steps": [
-      [
-       {
-        "beat": "woodlot_wakes"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "timber_rhythm",
-     "title": "Timber Country — The Timber Rhythm",
-     "act": 2,
-     "steps": [
-      [
-       {
-        "beat": "timber_rhythm"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "spring_door",
-     "title": "Spring Country — The Door",
-     "act": 2,
-     "steps": [
-      [
-       {
-        "beat": "spring_door"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "spring_contact",
-     "title": "Spring Country — First Contact",
-     "act": 2,
-     "steps": [
-      [
-       {
-        "beat": "spring_contact"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "spring_connects",
-     "title": "Spring Country — The Teaching",
-     "act": 2,
-     "steps": [
-      [
-       {
-        "beat": "spring_connects"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "spring_wakes",
-     "title": "Spring Country — The Mill Pond",
-     "act": 2,
-     "steps": [
-      [
-       {
-        "beat": "spring_wakes"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "pond_depths",
-     "title": "What Survives — The Pond Holds Its Depths",
-     "act": 2,
-     "steps": [
-      [
-       {
-        "beat": "pond_depths"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "pond_breathes",
-     "title": "What Survives — Make It Breathe",
-     "act": 2,
-     "steps": [
-      [
-       {
-        "beat": "pond_breathes"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "two_tables",
-     "title": "Two Tables",
-     "act": 2,
-     "steps": [
+      ],
       [
        {
         "beat": "two_tables"
@@ -2151,46 +2027,94 @@
      ]
     },
     {
-     "id": "forest_evolving",
-     "title": "The Forest Stirs",
+     "id": "a2_timber",
+     "title": "Timber Country",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "woodlot_door"
+       }
+      ],
+      [
+       {
+        "beat": "woodlot_contact"
+       }
+      ],
+      [
+       {
+        "beat": "lumber_flows"
+       }
+      ],
+      [
+       {
+        "beat": "woodlot_wakes"
+       }
+      ],
+      [
+       {
+        "beat": "timber_rhythm"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "a2_spring",
+     "title": "Spring Country",
+     "act": 2,
+     "steps": [
+      [
+       {
+        "beat": "spring_door"
+       }
+      ],
+      [
+       {
+        "beat": "spring_contact"
+       }
+      ],
+      [
+       {
+        "beat": "spring_connects"
+       }
+      ],
+      [
+       {
+        "beat": "spring_wakes"
+       }
+      ],
+      [
+       {
+        "beat": "pond_depths"
+       }
+      ],
+      [
+       {
+        "beat": "pond_breathes"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "a3_forest",
+     "title": "The Forest Listens",
      "act": 3,
      "steps": [
       [
        {
         "beat": "forest_evolving"
        }
-      ]
-     ]
-    },
-    {
-     "id": "forest_listener",
-     "title": "The Forest Listens Back",
-     "act": 3,
-     "steps": [
+      ],
       [
        {
         "beat": "forest_listener"
        }
-      ]
-     ]
-    },
-    {
-     "id": "forest_communion",
-     "title": "The Druid's Loop",
-     "act": 3,
-     "steps": [
+      ],
       [
        {
         "beat": "forest_communion"
        }
-      ]
-     ]
-    },
-    {
-     "id": "loop_remembers",
-     "title": "What Survives — The Loop Remembers",
-     "act": 3,
-     "steps": [
+      ],
       [
        {
         "beat": "loop_remembers"
@@ -2199,22 +2123,15 @@
      ]
     },
     {
-     "id": "mill_wakes",
-     "title": "The Mill Runs",
+     "id": "a3_mill",
+     "title": "The Mill Wakes",
      "act": 3,
      "steps": [
       [
        {
         "beat": "mill_wakes"
        }
-      ]
-     ]
-    },
-    {
-     "id": "mill_master",
-     "title": "Master of the Mill",
-     "act": 3,
-     "steps": [
+      ],
       [
        {
         "beat": "mill_master"
