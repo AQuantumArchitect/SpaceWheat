@@ -31,7 +31,7 @@ from conftest import ROOT
 
 PROBE = "tests/world_tree_probe.gd"
 TAGS = ("CHILD_ID", "FRESH", "FLOW", "DEPTH", "REFUSALS", "SAVED", "LOAD_STATE", "TREE_SAME",
-        "V11_LOAD", "REINDEX", "PRICE_ROUTE", "POSITION", "CAP_AND_CLOSE")
+        "V11_LOAD", "REINDEX", "REINDEX_ALIAS", "PRICE_ROUTE", "POSITION", "CAP_AND_CLOSE")
 
 
 def _godot_env(tmp):
@@ -157,6 +157,14 @@ def test_removing_a_lower_register_keeps_every_node_id(probe):
     assert r["registers_before"][:2] == [5, 6] and r["registers_after"][:2] == [4, 5], r
     assert r["registers_after"][2] == r["registers_before"][2], r  # below the removed one: untouched
     assert r["same_hash_would_differ"], r  # the id is minted once, never recomputed to find a node
+
+
+def test_a_pair_put_back_on_a_register_a_node_left_is_a_new_node(probe):
+    r = probe["REINDEX_ALIAS"]
+    assert r["distinct"], r  # one inside never answers for two registers
+    assert r["hi_a_register"] == 4 and r["again_register"] == 5, r
+    assert r["again_keeps_pair"] and r["again_is_same_node_twice"], r
+    assert r["node_at_4"], r
 
 
 def test_price_kept_cull_route_and_ring(probe):

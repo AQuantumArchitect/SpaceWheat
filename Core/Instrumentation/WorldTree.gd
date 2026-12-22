@@ -54,8 +54,13 @@ static func _sha16(text: String) -> String:
 	return ctx.finish().hex_encode().substr(0, 16)
 
 
-static func child_id(parent_id: String, register_id: int, pole_0: String, pole_1: String) -> String:
+## `salt` is 0 for the first node minted on a (parent, register, poles) and the
+## ordinal of each later one: a node kept its id when the register under it was
+## removed, so the same triple can name a second node.
+static func child_id(parent_id: String, register_id: int, pole_0: String, pole_1: String, salt: int = 0) -> String:
 	var payload := "%s|%d|%s|%s" % [parent_id, register_id, pole_0, pole_1]
+	if salt > 0:
+		payload += "|%d" % salt
 	return "icon:%s" % _sha16(payload)
 
 
@@ -242,13 +247,20 @@ func _child_at(graph_id: String, register: int) -> String:
 
 
 ## Mint a generated node once and store it. The id is the hash of its parent,
-## register and poles; a node already stored under that id is returned as it is.
+## register and poles. A node already stored under that id is returned only when
+## it sits on this register; one that was moved down by a Cull keeps its id and
+## the new node takes the next salted id.
 func mint_generated(graph_id: String, register: int, pole_0: String, pole_1: String, seed: Dictionary = {}) -> String:
 	if not nodes.has(graph_id):
 		return ""
 	var cid := child_id(graph_id, register, pole_0, pole_1)
-	if nodes.has(cid):
-		return cid
+	var salt := 0
+	while nodes.has(cid):
+		var held: Dictionary = nodes[cid]
+		if str(held.get("parent", "")) == graph_id and int(held.get("register", -1)) == register:
+			return cid
+		salt += 1
+		cid = child_id(graph_id, register, pole_0, pole_1, salt)
 	var pair := pair_of(pole_0, pole_1)
 	nodes[cid] = {
 		"parent": graph_id,
@@ -400,13 +412,6 @@ func can_chart(node_id: String, farm_ref: Node) -> Dictionary:
 func mark_charted(node_id: String) -> void:
 	if nodes.has(node_id):
 		nodes[node_id]["charted"] = true
-
-
-## Where you stand: the path from the root to this node.
-func stand_at(node_id: String) -> void:
-	var to := path_to(node_id)
-	if not to.is_empty():
-		path = to
 
 
 ## The charted ids of a node's subtree, the node last (deepest first), each

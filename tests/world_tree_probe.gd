@@ -23,6 +23,7 @@ extends SceneTree
 ##                    worlds are recovered with the same ids, an orphan is dropped and named
 ##   POSITION {...}   a saved probe follows its biome when the rows are reordered
 ##   REINDEX {...}    removing a lower register keeps every node id, moves its register
+##   REINDEX_ALIAS {...} the same pair put back on the register a node left is a new node
 ##   PRICE_ROUTE {...} price(), is_kept(), cull_refusal(), route(), ring()
 ##   CAP_AND_CLOSE {...} the max_charted cap refuses a seventh chart with a line naming Cull;
 ##                    close_inside un-charts, unbuilds and keeps the node
@@ -385,6 +386,17 @@ func _run() -> void:
 		"found_by_register": tree.node_at(parent_id, 4) == hi_a and tree.node_at(parent_id, 5) == hi_b,
 		"same_hash_would_differ": WorldTree.child_id(parent_id, 4, "🪐", "🌌") != hi_a,
 	})
+	# The pair put back on the register hi_a left is a new node, not hi_a again.
+	var again: String = tree.mint_generated(parent_id, 5, "🪐", "🌌")
+	_emit("REINDEX_ALIAS", {
+		"distinct": again != hi_a and again != hi_b,
+		"hi_a_register": int(tree.nodes[hi_a].register),
+		"again_register": int(tree.nodes[again].register),
+		"again_keeps_pair": str(tree.nodes[again].pair) == str(tree.nodes[hi_a].pair),
+		"again_is_same_node_twice": tree.mint_generated(parent_id, 5, "🪐", "🌌") == again,
+		"node_at_4": tree.node_at(parent_id, 4) == hi_a,
+	})
+	tree.remove(again)
 	tree.remove(hi_a)
 	tree.remove(hi_b)
 

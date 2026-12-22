@@ -95,7 +95,8 @@ func _run() -> void:
 		farm.grid.biomes[missing].seat({"north": word["north"], "south": "🌾"})
 		rail.active_biome = holding
 		farm.world_tree.mark_charted(farm.world_tree.node_for_biome("Village"))
-		farm.world_tree.stand_at(farm.world_tree.node_for_biome(holding))
+		# The fixture farm is no Farm: it stands the tree by its path, as the rail above is set by hand.
+		farm.world_tree.path = farm.world_tree.path_to(farm.world_tree.node_for_biome(holding))
 		var text := UIProgression.objective_text()
 		# The banner walks the tree's route to the place that lacks the word: the first press of
 		# that route (Up out of the Village, Chart in from the Demos) is the key it names.
