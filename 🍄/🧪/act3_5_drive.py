@@ -36,8 +36,8 @@ then pushes into:
          village_identity : A Character — the re-priced hub gate (atoms 12 / diversity
                         banked / signature 14): ONE more deliberate incorporation.
          five_doors + eagle_overhead + serfs_ledger : the naming beat and the two dark
-                        teachers cascade; claim the Throne's word (🩸/🦅), unseat the
-                        timber register (Icon hat Q — flags latch), plant the eagle's
+                        teachers cascade; claim the Throne's word (🩸/🦅), Cull the
+                        mill register (Captain shaping Q — flags latch), Grow the eagle's
                         key → village_path_watched fires (first time in QA history).
   Act 5  ledger_opens : discover BloodLedger (pressure-biased once village_identity fires)
                         → incorporate twice (berry≥2).
@@ -156,9 +156,19 @@ def main():
     def active_biome():
         return go("biome_slots").get("active", "")
 
+    def close_menus(limit=4):
+        """Back out of every open menu with ESC, one press at a time (ESC on a bare field
+        opens the escape menu, so it is pressed only while the overlay stack holds more
+        than the field)."""
+        for _ in range(limit):
+            if len(go("ui_stack").get("stack", [])) <= 1:
+                return
+            press("ESCAPE", 3)
+
     def goto_biome(name):
         """Stand in `name` by the presses a player makes (tree_walk.walk_to re-reads the
         report after every press and fails loudly); False when it cannot be reached."""
+        close_menus()  # a menu left open swallows the Up and Chart presses a walk is made of
         try:
             tree_walk.walk_to(tree_walk.Walker(go, press, hats), name)
         except tree_walk.WalkError as err:
@@ -317,8 +327,8 @@ def main():
     def faction_grind(faction, target_fid, max_cycles=16, at_biome="Village"):
         kb = biome_key(at_biome) or "Y"
         for cyc in range(1, max_cycles + 1):
-            press(["ESCAPE", "ESCAPE"], 2)
-            press(kb)
+            close_menus()
+            goto_biome(at_biome)
             menu.open_market(); menu.pick_tab("y", 3)
             pick = None
             seen = []
@@ -417,7 +427,7 @@ def main():
             if arc_commitment()[0] < 0:            # not accepted yet → targeted accept
                 accept_arc()
             if wb_key:
-                press(wb_key)
+                goto_biome(work_biome)
             go("time_skip", phrames=150)           # current_biome=work_biome → flip ready
             idx, st, qid = arc_commitment()
             print(f"  [claim {north}/{south} #{attempt}] arc idx={idx} status={st} berry={berry(work_biome)}")
@@ -446,7 +456,7 @@ def main():
     def learn_mill(vk):
         """Learn the Mill icon (💨/🔨) via the village_stirs apprentice arc. Run this
         BEFORE the Act-2 market grinds so the COMMITMENTS tab is clean."""
-        press(vk)
+        goto_biome("Village")
         for rnd in range(1, 9):
             incorporate(bn="Village")
             b = berry("Village")
@@ -635,7 +645,7 @@ def main():
             if word_known("🪵", "🪓"):
                 plant_pair("Woodlot", "🪵", "🪓", "timber → Woodlot")
                 plant_pair("Village", "🪵", "🪓", "timber → Village (couple)")
-            press(vk); go("time_skip", phrames=120)
+            goto_biome("Village"); go("time_skip", phrames=120)
             print("  ", fprog("woodlot_wakes"))
 
             # Beat 5 (rhythm): berries in the now-awake country, then claim the
@@ -682,7 +692,7 @@ def main():
             if word_known("💧", "🌊"):
                 plant_pair("FreshwaterSpring", "💧", "🌊", "water → FreshwaterSpring")
                 plant_pair("Village", "💧", "🌊", "water → Village (mill pond)")
-            press(vk); go("time_skip", phrames=120)
+            goto_biome("Village"); go("time_skip", phrames=120)
             print("  ", fprog("spring_wakes"))
 
             # Beat 5 (deepening): Spring berries ≥2 → pond_depths; pond_breathes chains.
@@ -714,7 +724,7 @@ def main():
 
             mill_measure("at-plant")
             for rnd in range(1, 8):
-                press(vk)
+                goto_biome("Village")
                 ensure_hat("druid")
                 for pk in PLOT:
                     press(pk, 2); hv("druid", "hadamard", 2)
@@ -811,7 +821,7 @@ def main():
                 wood = next((i for i in known() if "🪵" in (i.get("north", ""), i.get("south", ""))), None)
                 if wood:
                     plant_icon(vk, wood["north"], wood["south"], "wood")
-                press(vk); go("time_skip", phrames=120)
+                goto_biome("Village"); go("time_skip", phrames=120)
             print("  ", fprog("island_lives"))
 
             # Branch-divergence (FINDING 2026-06-26, resolved by chapter 2): commons needs
@@ -839,7 +849,7 @@ def main():
                     # signature outgrows its ~3 visible slots — the inject_icon fallback
                     # is the same seam and is what actually lands on a relay lane.
                     plant_pair("Village", spring["north"], spring["south"], "spring 💧 (commons)")
-                    press(vk); go("time_skip", phrames=120)
+                    goto_biome("Village"); go("time_skip", phrames=120)
                 else:
                     print("  (no 💧-bearing icon known → village_path_commons unreachable this run)")
 
@@ -865,7 +875,7 @@ def main():
                 b0 = berry(bn)
                 want = (b0 + 1) if isinstance(b0, int) else 1
                 farm_berries(bn, want, "village_identity", rounds=3)
-            press(vk); go("time_skip", phrames=150)
+            goto_biome("Village"); go("time_skip", phrames=150)
             print("  ", fprog("village_identity"))
 
             # Relay bank #3.5 (identity): the hub gate is the act-4 midpoint; the
@@ -932,7 +942,7 @@ def main():
             if word_known("🩸", "🦅") and not go("flag_progress", id="village_path_watched").get("fired"):
                 trim_village_last()
                 plant_pair("Village", "🩸", "🦅", "the eagle's key → Village")
-                press(vk); go("time_skip", phrames=180)
+                goto_biome("Village"); go("time_skip", phrames=180)
                 ev4 = go("energy_variance", biome="Village")
                 print(f"  MEASURE Village post-eagle: H-gap={float(ev4.get('h_gap', -1)):.4f} "
                       f"(island_free gate ≤ 0.55, empire band 0.6)")

@@ -122,7 +122,8 @@ def walk_to(drive, name: str, max_presses: int = 24) -> list:
                 raise WalkError("the root has no parent; %s is not below %s" % (name, here))
         after = _report(drive)
         if after.get("active") == here and after.get("path") == rep.get("path"):
-            raise WalkError("the press did not move you from %s toward %s: %s" % (here, name, presses[-1]))
+            raise WalkError("the press did not move you from %s toward %s: %s (path %s)" % (
+                here, name, presses[-1], rep.get("path")))
     raise WalkError("%s not reached after %d presses: %s" % (name, max_presses, presses))
 
 
