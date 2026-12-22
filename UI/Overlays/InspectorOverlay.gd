@@ -13,17 +13,17 @@ extends "res://UI/Core/Surface.gd"
 ##   Network  — biome×biome tensor edges (where stories live)
 ##   Bridges  — admitted-faction bridges + bell gates + dissipation links
 ##              (G/H/J sub-paginator within the frame)
-##   Selector — TYUIOP slot-binding editor (frame-local TYUIOP override)
+##   Map      — the charted places of the world tree, a read-only list (GHJKL; cursor)
 ##   Live     — biomes ranked by recent chatter activity
 ##   Whole    — active biome's whole-biome summary
 ##   Matrix   — active biome's density matrix ρ
 ##
 ## Keyboard grammar (matches KEYBOARD_GRAMMAR.md):
-##   T Y U I O P = direct-jump to the six frames (Selector overrides TYUIOP)
+##   T Y U I O P = direct-jump to the six frames
 ##   GHJKL;      = pick the focused row within the frame
-##   Q ←         = screw out / retreat (clear pending C scope; clear slot on Selector)
+##   Q ←         = screw out / retreat (clear pending C scope)
 ##   E ↓         = pause + inspect inline detail (does NOT leave N)
-##   R →         = screw in / advance (open contracts; bind slot on Selector)
+##   R →         = screw in / advance (open contracts)
 ##   F ↑         = flatten any open E-snapshot
 ##
 ## N now carries the in-biome math views (Whole, Matrix) absorbed from B.
@@ -234,7 +234,7 @@ func _refresh_label() -> void:
 				edge_b,
 			]
 		elif frame_id == FRAME_MAP:
-			subtitle = "Bind biomes to TYUIOP · TYUIOP slot · GHJKL; biome · R bind · Q clear · ESC leave"
+			subtitle = "GHJKL; pick a place · ESC leave"
 		_frame_label.text = "[ %s ]  page %s  ·  %s" % [
 			FRAME_LABELS_LOCAL.get(frame_id, frame_id),
 			page_text,
@@ -247,7 +247,7 @@ func _refresh_label() -> void:
 			FRAME_BRIDGES:
 				_hint_label.text = "G bridges · H gates · J links  — three views of inter-qubit & inter-biome structure."
 			FRAME_MAP:
-				_hint_label.text = "Map binds biomes to TYUIOP keys — press the slot key (T..P), pick a biome (G..;), R binds, Q clears. ESC leaves Map (or click another tab)."
+				_hint_label.text = "Map lists the charted places of the world tree — GHJKL; moves the cursor, W/S pages. ESC leaves Map (or click another tab)."
 			FRAME_LIVE:
 				_hint_label.text = "Ranked by recent chatter activity. E opens the biome inspector."
 			FRAME_WHOLE:
@@ -291,12 +291,6 @@ func _build_map_view() -> void:
 	_map_charted_biomes = []
 	if farm != null and farm.get("world_tree") != null:
 		_map_charted_biomes = farm.world_tree.charted_names()
-	if _map_charted_biomes.is_empty():
-		# Fall back to anything BiomeRegistry knows about (covers headless).
-		var names: Array = biomes.keys()
-		names.sort()
-		for n in names:
-			_map_charted_biomes.append(str(n))
 	_map_biome_idx = clampi(_map_biome_idx, 0, maxi(0, _map_charted_biomes.size() - 1))
 
 	var hdr := Label.new()

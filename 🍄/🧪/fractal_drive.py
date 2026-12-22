@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Fractal icon-world test drive via SpaceWheat instrument rig."""
+"""World-tree test drive via the SpaceWheat instrument rig.
+
+Grow an icon into the graph the player stands in (the root on a fresh boot),
+try to Chart the inside that hangs from its register, read the tree, and go Up.
+A word not yet incorporated is refused by the gate (error not_incorporated): the
+drive passes on that refusal as well as on a chart.
+Nothing is written outside the rig's own files: the tree is in the save.
+"""
 from __future__ import annotations
 
 import json
@@ -12,12 +19,14 @@ ROOT = Path(os.environ.get("PROJECT_ROOT", Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(ROOT / "🍄" / "🎛️"))
 
 from rig_client import RigClient  # type: ignore  # noqa: E402
-from fleet_paths import fleet_path  # noqa: E402
 
-VITALS = Path(os.environ.get(
-    "BUTLER_VITALS",
-    str(fleet_path("yurt-sync", "commons", "vitals")),
-))
+
+def tree_of(blob) -> dict:
+    """The world_tree/v1 dict out of a world_tree turn ({} when the turn gave none)."""
+    t = (blob or {}).get("world_tree") or {}
+    if isinstance(t, dict) and isinstance(t.get("world_tree"), dict):
+        t = t["world_tree"]
+    return t if isinstance(t, dict) and t.get("schema") == "world_tree/v1" else {}
 
 
 def main() -> int:
@@ -39,58 +48,45 @@ def main() -> int:
 
         go("instrument_state")
         go("resource_snapshot")
+        r_atlas = go("world_tree")
+        tree = tree_of(r_atlas)
+        # A fresh boot charts the root alone: Grow and Chart in the graph the tree stands in.
+        root = (tree.get("nodes") or {}).get(tree.get("root"), {}) if tree else {}
+        home = str(root.get("name", ""))
+        if not home:
+            print("no root in the world tree turn", flush=True)
+            return 2
         # fund inject cost (sprout + energy poles)
         go("set_resource", emoji="🌱", amount=50)
         go("set_resource", emoji="⚡", amount=50)
         go("set_resource", emoji="☀", amount=20)
-        r_inj = go("inject_icon", biome="StarterForest", north="☀", south="⚡")
+        r_inj = go("inject_icon", biome=home, north="☀", south="⚡")
         if not ((r_inj or {}).get("inject_result") or {}).get("success"):
             # fallback: auto-pick injectable icon
-            r_inj = go("inject_icon", biome="StarterForest")
+            r_inj = go("inject_icon", biome=home)
         inj = (r_inj or {}).get("inject_result") or {}
         print("inject summary:", json.dumps(inj, ensure_ascii=False)[:1200], flush=True)
 
-        r_atlas = go("world_tree")
-        reg = 0
-        if isinstance(inj, dict):
-            reg = int(inj.get("qubit_index", -1))
-            fr = inj.get("fractal") if isinstance(inj.get("fractal"), dict) else {}
-            if reg < 0:
-                reg = int(fr.get("register_id", 0) or 0)
-            if reg < 0:
-                reg = 0
-        r_enter = go("chart", biome="StarterForest", register_id=reg)
+        reg = int(inj.get("qubit_index", -1)) if isinstance(inj, dict) else -1
+        r_enter = go("chart", biome=home, register_id=max(reg, 0))
         r_atlas2 = go("world_tree")
         r_asc = go("ascend")
         r_atlas3 = go("world_tree")
 
-        # Prefer the full tree from the last successful world_tree turn
-        for blob in (r_atlas3, r_atlas2, r_atlas):
-            fa = (blob or {}).get("world_tree") or {}
-            tree = fa.get("world_tree") if isinstance(fa, dict) else None
-            if isinstance(tree, dict) and tree.get("schema") == "world_tree/v1":
-                dest = VITALS / "world_tree.json"
-                # preserve swarm_overlay from example if present
-                existing = {}
-                if dest.is_file():
-                    try:
-                        existing = json.loads(dest.read_text(encoding="utf-8"))
-                    except Exception:
-                        existing = {}
-                if "swarm_overlay" in existing and "swarm_overlay" not in tree:
-                    tree["swarm_overlay"] = existing["swarm_overlay"]
-                dest.write_text(json.dumps(tree, indent=2, ensure_ascii=False), encoding="utf-8")
-                print("wrote live world tree ->", dest, flush=True)
-                break
-
         go("stop")
-        ok_enter = False
-        if isinstance(r_enter, dict):
-            ei = r_enter.get("chart") or {}
-            ok_enter = bool(ei.get("success"))
+        ei = (r_enter or {}).get("chart") or {}
+        ok_enter = bool(ei.get("success"))
         ok_inj = bool(isinstance(inj, dict) and inj.get("success"))
-        print("\nDRIVE COMPLETE inject_ok=", ok_inj, "enter_ok=", ok_enter, flush=True)
-        return 0 if (ok_inj or ok_enter) else 2
+        charted_after = [n.get("name") for n in (tree_of(r_atlas2).get("nodes") or {}).values() if n.get("charted")]
+        print("\nDRIVE COMPLETE inject_ok=", ok_inj, "enter_ok=", ok_enter,
+              "charted_after_chart=", charted_after, flush=True)
+        if not ok_enter:
+            print("chart refused:", ei.get("error"), ei.get("message"), flush=True)
+        # A word just grown is not incorporated: the gate refuses the chart with its own line, and
+        # that refusal is the expected end of a fresh game's first Grow (incorporating takes the
+        # Icon hat's track and a ripe word, which this drive does not play).
+        gated = str(ei.get("error", "")) == "not_incorporated"
+        return 0 if (ok_inj and (ok_enter or gated)) else 2
     finally:
         try:
             c.terminate_listener(proc)

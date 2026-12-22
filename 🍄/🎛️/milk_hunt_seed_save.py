@@ -290,8 +290,15 @@ def main() -> int:
             # a previous run's save slot from bleeding into the fresh character.
             if args.character:
                 payload["clear_quests"] = True
-            history.append(run_turn(turn, "configure_seed_state", **payload))
+            seeded = run_turn(turn, "configure_seed_state", **payload)
+            history.append(seeded)
             turn += 1
+            # The world tree charts only the places it has rows for; a name it cannot place is
+            # left out, and the character boots into a different world than its config says.
+            left_out = ((seeded or {}).get("seed_state") or {}).get("not_in_tree") or []
+            if left_out:
+                safe_print("seed-save: NOT CHARTED (no place in the world tree, or its parent is not charted): "
+                           + ", ".join(str(n) for n in left_out))
 
         if resource_mode == "add":
             for emoji, amount in resource_map.items():

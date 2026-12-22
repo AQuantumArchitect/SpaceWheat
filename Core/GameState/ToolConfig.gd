@@ -277,7 +277,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 		"emoji": "*",
 		"icon": "res://Assets/UI/Icon/Icon.svg",
 		"time_scale": "meta",
-		"description": "The one who tends the field: F attends a plot (🍞), Q gathers its bank (🧺) and lets the plot go, hold Shift+Q reaps the whole season. E goes up, R charts the icon under the cursor. Mode 2 shapes the world: Q culls the icon under the cursor and everything inside it, E goes up, R grows an icon, F attends.",
+		"description": "The one who tends the field: F attends a plot (🍞), Q gathers its bank (🧺); a plot you attended is let go, a probe the chart holds is paid and stays. Hold Shift+Q reaps the whole season. E goes up, R charts the icon under the cursor. Mode 2 shapes the world: Q culls the icon under the cursor and everything inside it, E goes up, R grows an icon, F attends.",
 		"modes": ["tending", "shaping"],
 		"mode_labels": ["Tend", "Shape"],
 		"mode_emojis": ["🧺", "🌍"],
@@ -285,7 +285,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 			"tending": {
 				"Q": {"action": "pop", "label": "Gather", "emoji": "^",
 					  "icon": "res://Assets/UI/Science/Pop-Harvest.svg",
-					  "hint": "Gather — pull every strike banked on the plot into inventory. Gather never disturbs the state: no measurement, and an empty bank charges nothing. Gather always lets the probe go, so the plot returns to fog; the gathering costs 🧺, flat. Reward = surprisal −kT·log p (rare collapse pays more; certain ones pay the floor). Shift+Q gathers every attended plot here (or the checked ones); hold Shift+Q reaps the whole season (biome-wide harvest, 🍼).",
+					  "hint": "Gather — pull every strike banked on the plot into inventory. Gather never disturbs the state: no measurement, and an empty bank charges nothing. Gather lets an attended probe go, so the plot returns to fog; a probe the chart holds is paid and stays; the gathering costs 🧺, flat. Reward = surprisal −kT·log p (rare collapse pays more; certain ones pay the floor). Shift+Q gathers every attended plot here (or the checked ones); hold Shift+Q reaps the whole season (biome-wide harvest, 🍼).",
 					  "shift_action": "pop", "shift_label": "Mass Gather",
 					  "shift_hold_action": "reap", "shift_hold_label": "Reap Season"},
 				"E": {"action": "ascend", "label": "Up", "emoji": "⬆",

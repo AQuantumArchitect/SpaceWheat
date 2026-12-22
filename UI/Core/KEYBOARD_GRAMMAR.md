@@ -87,8 +87,9 @@ or bottom.
   *selection role* (upper cylinder ring; future will gate which biomes
   appear in TYUIOP). Sticky. Re-pressing the active hat toggles back to
   **Ace** (default toolkit).
-- **`T-Y-U-I-O-P`** — LOWER ring. At gameplay: biome slot 1–6. Inside
-  an open surface: frame slot 1–6.
+- **`T-Y-U-I-O-P`** — LOWER ring. At gameplay: the parent ring, the
+  charted siblings of the place you stand in (slot 1–6; the root has none).
+  Inside an open surface: frame slot 1–6.
 - **`G-H-J-K-L-;`** — BOTTOM ring. At gameplay: plot slot 1–6 in the
   active biome. Inside a surface: item slots within the active frame.
   Left-to-right ordering (`G`=plot 0 .. `;`=plot 5). Transitional — plot
@@ -298,7 +299,7 @@ still exists and the row still has four slots. Source of truth:
 | 4  | Spark     | shift ⚡ / bridge 🌉      | Spark S · Fuse | Gauge 🔍 · Bridge card | Spark N · Span | (global F) · Braid 🪢 |
 | 5  | Icon      | inject 📖 / mirror 🪞    | (none) · Release | Loops 🔍 · Compare 🪞 | Incorporate 🧬 · Stay Home ⌂ | Track ⌖ · (disabled) |
 | 6  | Merchant  | thermal / dephase / damp | Export 📤     | Order book !          | Import 📥 (dephase: refused) | Settle ✔  |
-| 7  | Captain   | biomes (single) / shaping | Gather · Cull | Compass · Up          | Chart · Grow  | Attend           |
+| 7  | Captain   | tending / shaping         | Gather · Cull | Up · Up               | Chart · Grow  | Attend           |
 | 8  | Ace       | probe (single)           | Gather        | Pause ⏸               | Strike !      | Attend 🧭 / Fast-Fwd ⏩ |
 | 9  | Operator  | gate )( / compass 🧭     | Break gate · Comb 🪮 | Inspect · Loops 🔍 | Build gate · Turn 🧭 | (global F) · Shake 🎲 |
 | 0  | Druid     | X / Y / Z                | rot−          | Hadamard              | rot+          | (global F)       |
@@ -526,7 +527,7 @@ playtesters get stuck.
 | `Backspace` | Reserved (no binding). |
 | `F12` | Postcard — capture the view with the physics watermark + sidecar certificate (`user://postcards/`). |
 | `[` | **Bound** — Neighborhood Graph overlay (`MenuRegistry.gd`: ZXCVBNM was full, so the graph took the adjacent key). |
-| `]` | **Bound** — descend into the focused register's icon world; `Shift+]` ascends one level (`QuantumInstrumentInput._descend_into_focused_register`). |
+| `]` | Reserved (no binding). Descend and ascend retired: a place is entered by the Captain's Chart and left by Up. |
 | `,` `.` `/` | **Bound** — subspace row, together with `M` (`InputBindingRegistry.SUBSPACE_KEYS = ["M", ",", ".", "/"]`). |
 | `` ` `` | Reserved (no binding). |
 | `\` | Reserved (no binding). |
@@ -536,9 +537,8 @@ WASD's spin + the row keys' direct-jump cover the entire 4-ring cylinder,
 so an extra *cycle* pair would either duplicate WASD or scatter navigation
 into a less-discoverable place. Future features that need a binding should
 claim from this reserved set rather than overloading an existing key —
-that is exactly how `[` (neighborhood graph) and `]` (fractal depth)
-were claimed. Depth is a genuinely separate axis from the cylinder, which
-is why it earned a key instead of an overload.
+that is how `[` (neighborhood graph) was claimed. `]` once carried fractal
+depth and was released when depth moved onto the Captain (Chart in, Up out).
 
 ---
 

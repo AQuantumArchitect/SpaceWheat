@@ -137,7 +137,6 @@ static func materialize(seed: Dictionary, biome_name: String, parent_node: Node)
 	biome.set_biome_type(biome_name)
 	biome.name = biome_name
 	biome.quantum_computer = qc
-	biome.set_meta("fractal_world", true)
 	biome.set_biome_def({
 		"name": biome_name,
 		"emojis": atoms if atoms is Array else [pole_0, pole_1],

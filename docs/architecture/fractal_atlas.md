@@ -40,13 +40,13 @@ Coverage: `tests/test_inner_world_hamiltonian.py` (real game boot, 🦅/🐇).
 ## Rig actions
 
 ```json
-{"action":"inject_icon","biome":"StarterForest","north":"☀","south":"⚡"}
-{"action":"chart","biome":"StarterForest","register_id":0}
+{"action":"inject_icon","biome":"TheDemos","north":"☀","south":"⚡"}
+{"action":"chart","biome":"TheDemos","register_id":0}
 {"action":"world_tree"}
 {"action":"ascend"}
 ```
 
-Drive script: `python3 🍄/🧪/fractal_drive.py`
+Drive script: `python3 🍄/🧪/fractal_drive.py` (a fresh boot charts the root alone, so it grows and charts in `TheDemos`; a word not yet incorporated is refused with `not_incorporated`, which the drive accepts)
 
 Automated regression coverage: `tests/test_world_tree.py` (runs `tests/world_tree_probe.gd`: boots the
 game, exercises the inject → incorporate → chart → ascend chain, force-fails an injection to prove a

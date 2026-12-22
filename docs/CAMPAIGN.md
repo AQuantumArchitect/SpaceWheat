@@ -56,10 +56,9 @@ A **beat** is one story step:
   the payoff there.
 - A **door** is a beat named in a `world_tree` row's `door` list (a beat carries no
   chart key). While it is open, the Captain can chart that row's biome
-  deliberately (not a random pull) for the row's `price` (5📜, the Carrion
-  Throne's paperwork; the random Add Biome charges the same). A door beat's
-  hint that names a price ("Need 5📜") must match the row's price; the
-  validator checks it.
+  deliberately for the row's `price` (5📜, the Carrion Throne's paperwork).
+  A door beat's hint that names a price ("Need 5📜") must match the row's
+  price; the validator checks it.
 - **`world_tree`** is the world as one tree of graphs, the only place a node's
   parent, hanging icon, seat, door and price are written. `path` is the icon
   pairs from the top (the first row is the root); a row hangs from the register
@@ -67,8 +66,8 @@ A **beat** is one story step:
   written into the parent ('boot' or a beat id). Readers go through
   `tools/campaign/spec.py` (`tree_rows`, `parent_row`, `door_charts`,
   `start_biomes`, `door_price`). `build.py` compiles it into
-  `campaign_runtime.json` and still writes the old `chart` and `chart_cost`
-  keys from it until the runtime reads the tree.
+  `campaign_runtime.json`; the runtime reads the tree (`CampaignRuntime.tree_rows`)
+  and no other chart table.
 
 An objective may carry `"lead": true`. While it is open the Guide walks it
 before the beat's other objectives (`Guide._across`); `spiral_breaks` uses it to
@@ -109,8 +108,9 @@ resource it gives:
     Spring, 🔨 and 🧺 in the Village.
   - Every resource also has a Village trade that a broke player can afford.
     That is the rescue: an empty wallet is never a dead end.
-  - Ordinary market contracts and descending the fractal atlas (`]`) into an
-    incorporated word's world are also legitimate sources. The validator
+  - Ordinary market contracts and charting an
+    incorporated word's inside and culling it (the Cull pays out its flux and
+    mass) are also legitimate sources. The validator
     leaves them out on purpose, so a campaign that passes is playable even
     without them.
 - `low_water`: the objective banner switches to the supply walk before a spend
