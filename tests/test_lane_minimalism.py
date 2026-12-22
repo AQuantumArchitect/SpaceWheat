@@ -1065,7 +1065,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "[7] Captain" in prog
     disc = prog.split("static func _discover_walk_line()")[1].split("\nstatic func ")[0]
     assert "_chart_short" in disc
-    assert "[R] Chart" in disc
+    assert "Chart" in disc and '_verb_key_of("chart")' in disc  # the Chart key is read from the hat table
     wood = next(f for f in flags if f.get("id") == "woodlot_door")
     whint = str(wood.get("arc_quest", {}).get("hint", ""))
     assert "📜" in whint
