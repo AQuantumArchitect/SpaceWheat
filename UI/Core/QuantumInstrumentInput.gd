@@ -628,8 +628,8 @@ func _select_frame_hat(frame_name: String) -> void:
 	set_cursor_layer(1, true)
 
 	# Icon-hat focus: do NOT clear here. Lesson I is 5 → pick → 2 (mirror)
-	# and needs the plot. Add Icon still gets an unfocused inject mode via
-	# _on_mode_changed when the player actually enters inject (mode 1).
+	# and needs the plot. The inject mode unfocuses the cursor in
+	# _on_mode_changed when the player enters it (mode 1).
 
 	if frame_name == ToolConfig.FRAME_NULL:
 		_verbose.info("input", "~", "Frame: none")
@@ -664,7 +664,7 @@ func _on_mode_changed(frame_name: String, mode_index: int) -> void:
 	var mode_emoji = ToolConfig.get_frame_mode_emoji(frame_name)
 	frame_mode_changed.emit(frame_name, mode_index, mode_label)
 	_verbose.info("input", "~", "Mode: %s (%s)" % [mode_label, mode_emoji])
-	# Inject (Icon mode 0) unfocuses the live cursor so mouse can see Add Icon.
+	# Inject (Icon mode 0) unfocuses the live cursor so the mouse can see the field.
 	# eagle_overhead: do not wipe last_selected — Village G is still the
 	# workpiece F tracks / R incorporates. Empty-plot plant still picks J.
 	if frame_name == ToolConfig.FRAME_ICON and mode_index == 0 and _instrument:

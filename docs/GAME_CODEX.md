@@ -187,6 +187,24 @@ a biome's state depends only on how long it has run, not on which biomes shared
 its packet or which lane ran it: a state can be found again
 (`tests/test_shared_clock.py`; owner ruling 2026-11-13).
 
+### 4.7 The world tree
+
+The world is one tree of graphs (`Core/Instrumentation/WorldTree.gd`, saved whole as
+`world_tree` in save version 12). Every icon in a graph is a door to the graph inside it.
+The **root** (the Demos) is the only place charted on a fresh boot; the Forest and the
+Village are its first doors, charted by the player, free. **Chart** (Captain R) charts the
+icon under the cursor and steps in; **Up** (Captain E) steps out to the graph that holds
+you. The authored places (`world_tree` in `campaign.json`: name, the chain of icon pairs
+from the root, the beat that seats the pair, the beats that open the door, the price in 📜)
+are **kept**: a register an authored place hangs from can never be culled. Every other icon
+is a **generated inside**, minted once from the register's live axis and stored; it opens
+only to an incorporated word, costs by its depth from the nearest authored graph (the one
+entry formula), goes no deeper than `depth_cap` (3), and no more than `max_charted` (6) are
+open at once (Cull one to chart another). Charting a place **holds a probe** on the
+register of its parent that it hangs from, so a charted place and the graph above it keep
+evolving while you are elsewhere; Gather pays a held probe's bank and leaves it held, and
+Cull closes an inside, pays its bank and lets the probe go.
+
 ---
 
 ## 5. UI: surfaces, archetype frames, QERF
@@ -202,7 +220,7 @@ A four-layer cylinder; the active layer decides what a letter row selects.
 |------:|------|------|---------|
 | 0 | surface | `Z X C V B N M` | which overlay |
 | 1 | frame | `4 5 6 7 8 9 0` | which archetype hat |
-| 2 | biome | `T Y U I O P` | which biome |
+| 2 | parent ring | `T Y U I O P` | which icon of the graph above you (a charted one moves you there) |
 | 3 | plot | `G H J K L ;` | which plot/qubit |
 
 `W/S` change layers and `A/D` step within a layer. Entering the plot ring
@@ -221,7 +239,7 @@ Re-pressing the active hat returns to the Captain. No hat = **Captain** (default
 | 4 | **Spark** ⚡ | pole shift (Lindblad jolt) | unlocks in Act 5 (`edge_of_the_enclave`); fires only on open ground |
 | 5 | **Icon** 📖 | Loops (inspect) / **Incorporate** / **Track** (Berry) | the progression tool |
 | 6 | **Merchant** 🤝 | Export / Price (order book) / Import / Settle — channels, wet ground only | unlocks in Act 1 (`village_stirs`) |
-| 7 | **Captain** ✳ | Mode 1 (tending): **Gather** (🧺, never measures; Shift+Q mass, hold Shift+Q **Reap**) / **Compass** / **Chart** (a story door's biome, 5📜 bought on the Village board) / **Attend** (🍞; Shift+F mass). Mode 2 (shaping): **Cull** (the icon under the cursor and every place charted inside it, one liquidation, the Trim price) / **Up** / **Grow** (a new icon in the graph you stand in, the Add Icon price) / **Attend** | tends the field; biome lifecycle |
+| 7 | **Captain** ✳ | Mode 1 (tending): **Gather** (🧺, never measures; Shift+Q mass, hold Shift+Q **Reap**) / **Up** (to the graph above) / **Chart** (the icon under the cursor opens the graph inside it: a story door once its beat opens it, 5📜; any other icon only once it is incorporated) / **Attend** (🍞; Shift+F mass). Mode 2 (shaping): **Cull** (the icon under the cursor and every place charted inside it, one liquidation, the Trim price) / **Up** / **Grow** (a new icon in the graph you stand in, the Add Icon price) / **Attend** | tends the field; biome lifecycle |
 | 8 | **Ace** ○ | — (stage 3) / **Pause** / **Strike (measure, 👥; plot stays attended; Shift+R mass)** / **Fast-Fwd** (🍞) | the vantage over time; works in every mode |
 | 9 | **Operator** ⚙ | Break / Inspect / Build gate / — | entangling gates |
 | 0 | **Druid** V | rot− / **Hadamard** / rot+ / — | single-qubit unitary; `1/2/3` = X/Y/Z axis |
@@ -231,7 +249,7 @@ Re-pressing the active hat returns to the Captain. No hat = **Captain** (default
 **Hats unlock with the story.** The unlock table is compiled from
 `Core/Campaign/campaign.json` (`on_open.unlock.hats`) into
 `campaign_runtime.json`; a new game starts with Captain, Ace, Icon and Druid and earns the
-rest. Verbs unlock separately (`verb_unlocks`, by action id): Chart, Compass and Cull wait on the first story door (`woodlot_door` or `spring_door`), Reap on tutorial step 5. A hat that is still locked on a fresh save is the campaign, not a bug.
+rest. Verbs unlock separately (`verb_unlocks`, by action id): Chart and Up are always live (a place's door is what its first Chart waits on: the beat that opens it), Cull waits on the first story door (`woodlot_door` or `spring_door`), Reap on tutorial step 5. A hat that is still locked on a fresh save is the campaign, not a bug.
 
 ### 5.3 The QERF cross (ACTION)
 ```
@@ -446,7 +464,7 @@ Predicate families (`QuestManager.gd`):
   `signature_size_gte`, `signature_growth_gte`.
 - **Composition/ecology:** `atom_in_biome`, `atom_count_gte`, `atom_diversity_gte`,
   `home_biome_has_emoji` (a planted icon with that pole in one of the player
-  faction's `governing_biome_slots` biomes; the demo's 🍼 win rides it).
+  faction's `governs` biomes; the demo's 🍼 win rides it).
 - **Quantum observables (composition-intrinsic):** `biome_spectral_gap_gte/_lte`
   (the `H`'s own gap `E₁−E₀` — wide = one rigid attractor, small = many competing
   modes), `biome_energy_variance_gte/_lte` (Var(H), state restlessness).
