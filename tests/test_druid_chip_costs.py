@@ -109,25 +109,35 @@ def test_multi_e_superpose_batches_and_applies_now() -> None:
     """
     qii = src(QII)
     dispatch = qii.split("func _dispatch_action_key(")[1].split("\nfunc ")[0]
-    assert "elif shift or _batch_this_verb(key):" in dispatch
-    assert "_dispatch_shift_verb(key)" in dispatch
+    promotion, keys = dispatch.split("match key:", 1)
+    assert "shift = shift or (multi_select_mode and not ctrl)" in promotion
+    qer = keys.split('"Q", "E", "R":')[1].split('"F":')[0]
+    batch, single = qer.split("elif shift:")[1].split("else:", 1)
+    assert "_perform_shift_key_action(key)" in batch
+    assert "_perform_action(key)" in single
+
     exec_fn = qii.split("func _execute_action(")[1].split("\nfunc ")[0]
+    assert "var positions = _get_selected_positions()" in exec_fn
+    selected = qii.split("func _get_selected_positions(")[1].split("\nfunc ")[0]
+    assert "positions.append(_get_grid_position())" in selected
+    assert "positions.append(_instrument.last_selected_position)" in selected
+    assert "checked_plots" not in selected
+
     had = exec_fn.split('"hadamard":')[1].split('"spark_north":')[0]
-    assert "_apply_hadamard_now(positions)" in had
-    assert "call_deferred" not in had
-    apply = qii.split("func _apply_hadamard_now(")[1].split("\nfunc ")[0]
-    assert "action_hadamard(typed)" in apply
-    assert "_refresh_plot_tiles(typed)" in apply
-    deferred = qii.split("func _deferred_hadamard(")[1].split("\nfunc ")[0]
-    assert "_apply_hadamard_now(positions)" in deferred
-    batch = qii.split("func _batch_this_verb(")[1].split("\nfunc ")[0]
-    assert "multi_select_mode" in batch
-    assert "checked_plots.is_empty()" in batch
-    assert "_is_gate_action" not in batch
+    assert "result = _execute_druid_gate(action_name, positions)" in had
+    gate = qii.split("func _execute_druid_gate(")[1].split("\nfunc ")[0]
+    had_gate = gate.split('if action_name == "hadamard":')[1]
+    assert had_gate.lstrip().startswith("return _instrument.action_hadamard(positions)")
+    apply = src(QI).split("func action_hadamard(")[1].split("\nfunc ")[0]
+    assert "GateActionHandler.apply_hadamard(farm, positions)" in apply
+    for step in (had, gate, apply):
+        assert "call_deferred" not in step
+
     select = qii.split("func _select_plot(")[1].split("\nfunc ")[0]
-    assert "if multi_select_mode:" in select
-    assert "toggle_check(target_grid_pos)" in select
-    highlighted = select.split("if was_highlighted:")[1]
-    assert "toggle_check" not in highlighted
-    uip = src(ROOT / "UI/Core/UIProgression.gd")
-    assert '"druid:shift+E": 4' in uip
+    multi, highlighted = select.split("if multi_select_mode:")[1].split("if was_highlighted:")
+    multi_pick, _ = multi.split("return", 1)
+    assert "toggle_check(target_grid_pos)" in multi_pick
+    second_tap, first_tap = highlighted.split("return", 1)
+    assert "toggle_check(target_grid_pos)" in second_tap
+    assert "_focus_plot(" not in second_tap
+    assert "_focus_plot(" in first_tap
