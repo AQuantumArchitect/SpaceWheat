@@ -162,7 +162,7 @@ func _on_story_flag_fired(flag_id: String, flag_data: Dictionary) -> void:
 			"act": int(flag_data.get("act", 0)),
 			"display_name": str(flag_data.get("display_name", flag_id)),
 			"arc_beat": beat,
-			"fired_at": Engine.get_physics_frames(),
+			"clock_s": _farm.session_clock_s,
 		})
 	# Standing grants
 	var grants: Dictionary = flag_data.get("standing_grants", {})
@@ -286,7 +286,7 @@ func _on_arc_quest_completed(quest_id: int, _rewards: Dictionary) -> void:
 			"act": int(done_quest.get("act", 0)),
 			"display_name": title,
 			"arc_beat": done,
-			"fired_at": Engine.get_physics_frames(),
+			"clock_s": _farm.session_clock_s,
 		})
 		done_beat_read.emit(source_flag, done)
 	if source_flag == "" or not graph.nodes.has(source_flag):

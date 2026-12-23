@@ -20,7 +20,6 @@ extends Resource
 ## Meta
 @export var scenario_id: String = "new_game_easy"
 @export var save_timestamp: int = 0  # Unix timestamp
-@export var game_time: float = 0.0  # Total playtime
 @export var quantum_time_scale: float = 0.5  # Simulation speed multiplier (0.001-16.0) - Half real-time so day/night cycle is ~50s
 @export var observation_stride: int = 1  # Observation stride (0=locked, 1=normal, 2+=fast forward)
 # max_evolution_dt removed — derived from BiomeCharacteristics continuity sweep, not player state
@@ -72,6 +71,7 @@ extends Resource
 # every node (authored and generated), which are charted, where the player stands and each generated
 # inside's seed. A v11 save loads into it: the authored places come from the campaign, the generated
 # insides are recovered from the saved biome states, and plots restore by the biome they sit in.
+# + session_clock_s, run_id, shelf_beat_id, shelf_title; − game_time (never written).
 const CURRENT_SAVE_VERSION := 12
 
 # Declared default 0 ("unstamped") ON PURPOSE: ResourceSaver omits properties
@@ -79,6 +79,14 @@ const CURRENT_SAVE_VERSION := 12
 # carry NO save_version line and be refused by its own floor. _init stamps
 # the real version; stored saves override it on load.
 @export var save_version: int = 0
+# Declared here, directly after save_version, so a header peek reaches them.
+## Simulated seconds at stride one this world has run (Farm.session_clock_s).
+@export var session_clock_s: float = 0.0
+## Names one run across its saves (Farm.run_id); "" = not yet stamped.
+@export var run_id: String = ""
+## Set on a story-shelf save: the beat that wrote it and that beat's title.
+@export var shelf_beat_id: String = ""
+@export var shelf_title: String = ""
 @export var advanced_mode_enabled: bool = false  # Enables advanced workbench controls in UI/tools
 
 ## Grid Dimensions (for variable-sized farms)

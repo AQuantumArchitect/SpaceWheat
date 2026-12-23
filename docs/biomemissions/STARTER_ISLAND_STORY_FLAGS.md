@@ -10,7 +10,7 @@ This is the live starter-island arc map.
 The current quest surface is the `QuestBoard` Arc tab (`C → Arc`), and the rig exposes the same data through the `story_flags` read action:
 
 - `flags_fired`: `{flag_id: phrame}`
-- `story_log`: `[{id, act, display_name, arc_beat, fired_at}]`
+- `story_log`: `[{id, act, display_name, arc_beat, clock_s}]`
 
 Story flags fire once when their predicates are satisfied. The Arc tab shows a soft progress projection, but the actual fire check is threshold-based. The story log records the beat the moment a flag fires.
 

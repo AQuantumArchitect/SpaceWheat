@@ -10,7 +10,9 @@ reports, and writes the save with save_game_path:
   wear Icon, track, let the loop ripen, incorporate), charts it (a generated inside at
   depth 1), does the same inside it and charts a second one (depth 2);
 - every chart holds a probe on the register it hangs from (stage 2c); one of those held
-  probes is then struck from the parent graph (Ace) so that it carries a bank.
+  probes is then struck from the parent graph (Ace) so that it carries a bank;
+- the saved file's session clock and run id are then written as SESSION_CLOCK_S and RUN_ID,
+  so the loader is tested against known values (the rig has no verb that sets either).
 
     python3 tests/fixtures/make_v12_save_fixtures.py            (godot on PATH)
 
@@ -32,6 +34,8 @@ HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / "v12_tree_c.tres"
 
 START_BEAT = "spring_wakes"
+SESSION_CLOCK_S = "123.46"
+RUN_ID = "fixture_run"
 FOREST = "StarterForest"
 OPENING = ("StarterForest", "Village", "FreshwaterSpring", "Woodlot")
 FUNDS_RE = re.compile(r"needs (\d+)(\S+) \(have (\d+)\)")
@@ -185,6 +189,14 @@ def build_worst_case(drive, generated: int = 6, late_beat: str = "hiding_in_the_
             "charted": sorted(drive.t("biome_slots").get("charted", []))}
 
 
+def stamp_header(path: Path) -> None:
+    text = path.read_bytes().decode("utf-8")
+    for key, value in (("session_clock_s", SESSION_CLOCK_S), ("run_id", '"%s"' % RUN_ID)):
+        text, n = re.subn(r"(?m)^%s = [^\r\n]*" % key, "%s = %s" % (key, value), text)
+        assert n == 1, "the save must carry one %s line, found %d" % (key, n)
+    path.write_bytes(text.encode("utf-8"))
+
+
 def make_fixture() -> None:
     from rig_client import RigClient
     xdg = Path(tempfile.mkdtemp(prefix="sw_fixture_v12_"))
@@ -208,6 +220,7 @@ def make_fixture() -> None:
         print("made", made)
         r = run("save_game_path", path=str(FIXTURE))
         assert r.get("saved"), r
+        stamp_header(FIXTURE)
     finally:
         RigClient.terminate_listener(proc, timeout_s=5.0)
 

@@ -130,10 +130,9 @@ func _run() -> void:
 	# the DELIBERATE "continue" a player only reaches by opening X on
 	# purpose. It still must not silently drop that player into a save
 	# with nothing in it: _save_looks_meaningful gates that into a
-	# redirect confirm instead of a silent load. NOT game_time (dead —
-	# exported but never incremented anywhere in the codebase, always
-	# 0.0) — story_flags_fired.size(), since Act 0 fires first_harvest
-	# within the first real minute of play.
+	# redirect confirm instead of a silent load. It reads
+	# story_flags_fired.size(), since Act 0 fires first_harvest within the
+	# first real minute of play.
 	_check(menu._save_looks_meaningful({"compatible": true, "flags_fired": 0}) == false,
 		"a save with no flags fired does not look meaningful")
 	_check(menu._save_looks_meaningful({"compatible": true, "flags_fired": 3}) == true,

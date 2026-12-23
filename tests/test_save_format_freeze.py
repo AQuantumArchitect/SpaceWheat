@@ -208,7 +208,11 @@ FROZEN_SCHEMAS[11] = FROZEN_SCHEMAS[10]
 # unexplored_biome_pool and active_biome_name empty and never reads them. A v11 save loads
 # through the explicit `save_version == 11` branch of _restore_worlds (the authored places
 # from the campaign, the generated insides recovered from the saved biome states).
-FROZEN_SCHEMAS[12] = FROZEN_SCHEMAS[11] | {"world_tree"}
+# The same version also carries the session clock and run id and the story shelf's two header
+# fields, and drops game_time, which nothing ever incremented (so no save ever wrote it).
+FROZEN_SCHEMAS[12] = (FROZEN_SCHEMAS[11] - {"game_time"}) | {
+    "world_tree", "session_clock_s", "run_id", "shelf_beat_id", "shelf_title",
+}
 
 
 def _declared_version() -> int:

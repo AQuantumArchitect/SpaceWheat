@@ -3,8 +3,8 @@
 It was played by tests/fixtures/make_v12_save_fixtures.py: the root, the Forest, the Village,
 the Woodlot and the Spring are charted; one generated inside of the Forest at depth 1 and one
 inside it at depth 2; every charted place holds a probe on the register it hangs from, and one
-held probe carries a bank. Stage 3 adds its fields to the same version 12 schema and
-regenerates this file.
+held probe carries a bank. The file also carries the session clock and the run id, written
+by the generator as known values.
 
 The first group reads the file as text (no Godot). The second boots the real game, loads the
 file and reports what the loader makes of it; it fails, not skips, when Godot is missing.
@@ -68,8 +68,15 @@ def test_the_fixture_holds_six_probes_and_one_bank():
     assert t.count('"strikes": [{') == 1
 
 
+def test_the_fixture_carries_a_known_session_clock_and_run_id():
+    t = _text()
+    assert re.search(r"^session_clock_s = 123\.46$", t, re.M)
+    assert re.search(r'^run_id = "fixture_run"$', t, re.M)
+    assert "game_time" not in _resource_keys(t)
+
+
 @LONG
-def test_the_fixture_loads_into_the_tree_it_was_saved_from(rig_boot):
+def test_the_fixture_loads_into_the_tree_it_was_saved_from(rig_boot, tmp_path):
     assert shutil.which("godot") is not None, "godot is not on PATH: this test fails, it does not skip"
     rig, _proc = rig_boot(prefix="sw_fixture_v12_", scenario_id="demos_normal",
                           display_mode="headless", allow_resource_injection=False,
@@ -100,3 +107,11 @@ def test_the_fixture_loads_into_the_tree_it_was_saved_from(rig_boot):
     banked = [t for t in terms if t["strikes"]]
     assert len(banked) == 1 and banked[0]["biome"] == "StarterForest", banked
     assert int(banked[0]["strikes"][0]["amount"]) >= 1
+    # The loaded farm carries the saved run id and clock on into its next save (the world has
+    # run since the load, so the clock is at or past the saved one; tests/test_session_clock.py
+    # reads it exactly, in the same frame as the load).
+    again = tmp_path / "resaved.tres"
+    assert rig.run_turn(5, "save_game_path", path=str(again), timeout_s=60).get("saved")
+    resaved = again.read_text(encoding="utf-8")
+    assert re.search(r'^run_id = "fixture_run"$', resaved, re.M)
+    assert 123.46 <= float(re.search(r"^session_clock_s = (\S+)$", resaved, re.M).group(1)) < 1000.0

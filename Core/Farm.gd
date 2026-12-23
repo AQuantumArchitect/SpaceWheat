@@ -30,12 +30,17 @@ var incorporated_icons: Array = []  # DELIBERATE ripening-incorporation ledger (
 const IDENTITY_SLOT_MAX := 6
 var active_icon_slots: Array = [0]
 var reap_count: int = 0  # Number of global seasonal reaps completed
+## The session clock: simulated seconds at stride one this world has run. It never wraps and it
+## is saved. One writer: advance_session_clock.
+var session_clock_s: float = 0.0
+## Names this run across its saves; stamped once by ensure_run_id ("" = not yet stamped).
+var run_id: String = ""
 var faction_density: FactionDensityMatrix = FactionDensityMatrix.new()  # ρ over factions; drives affinity
 var bridge_register: BridgeRegister = BridgeRegister.new()  # Majorana bridges: nonlocal 2×2 registers spanning biome pairs (What Connects)
 var icon_atlas: IconRegistry = null  # Pair-Icon atlas (lazy-init on first use)
 var faction_standings: Dictionary = {}  # faction_name -> FactionStanding (6-channel rep; written by QuestManager, read by FactionAffinity)
 var highlight_uses: Dictionary = {}   # action key -> uses; Q/E/R highlight retires at 3 (ObjectiveTargets)
-var story_log: Array = []              # Array[Dictionary] — fired story flag entries {id, act, display_name, arc_beat, fired_at}
+var story_log: Array = []              # Array[Dictionary] — fired story flag entries {id, act, display_name, arc_beat, clock_s}
 var story_flags_fired: Dictionary = {} # flag_id -> phrame_index (int); prevents re-firing
 var revealed_plots: Dictionary = {}    # Vector2i -> true; plots the player has focused at least once. COSMETIC ONLY (bubble reveal) — never gate mechanics on it. Persisted.
 ## Player's 12-qubit affinity substrate. Starts at |+⟩^⊗12 (no preferred pole);
@@ -202,6 +207,7 @@ signal biome_loaded(biome_name: String, biome_ref)
 ## Emitted BEFORE a biome is removed (for cascading cleanup)
 signal biome_removed(biome_name: String)
 signal world_tree_changed()  # a place was charted, or you stood somewhere else
+signal session_clock_advanced(clock_s: float)
 ## A biome's icon set changed (incorporated, planted, trimmed, loaded). The one
 ## signal every view of a biome's icons redraws on.
 signal biome_icons_changed(biome_name: String)
@@ -264,6 +270,9 @@ func emit_action_signal(action: String, result: Dictionary, grid_pos: Vector2i =
 				int(result.get("credits", 0)))
 
 		"reap":
+			var run: Dictionary = result.get("fast_forward", {})
+			if int(run.get("evolved_steps", 0)) > 0:
+				advance_session_clock(int(run.get("cycles", 0)) * PhysicsConfig.PHRAME_SIM_DT)
 			var harvest_results = result.get("harvest_results", [])
 			if harvest_results is Array and not harvest_results.is_empty():
 				for harvest in harvest_results:
@@ -285,6 +294,20 @@ func emit_action_signal(action: String, result: Dictionary, grid_pos: Vector2i =
 					tid = harvest.terminal_id
 				if h_pos != GridSentinel.INVALID_POSITION and tid != "":
 					terminal_released.emit(h_pos, tid, int(harvest.get("total_credits", 0)))
+
+
+## The one writer of the session clock. Three callers: the physics tick, a time skip and a reap.
+func advance_session_clock(sim_s: float) -> void:
+	if not is_finite(sim_s) or sim_s <= 0.0:
+		return
+	session_clock_s += sim_s
+	session_clock_advanced.emit(session_clock_s)
+
+
+func ensure_run_id() -> String:
+	if run_id == "":
+		run_id = "%d_%d" % [Time.get_unix_time_from_system(), randi()]
+	return run_id
 
 
 func _ready():
@@ -1037,6 +1060,9 @@ func _physics_process(delta: float) -> void:
 		biome_evolution_batcher.hold_evolution()
 		return
 
+	# Past every halt above, this tick is time the world runs.
+	advance_session_clock(PhysicsConfig.sim_dt(delta))
+
 	# BATCHED QUANTUM EVOLUTION (moved here for visual/physics separation)
 	# Runs at fixed 20Hz, independent of visual framerate (60+ FPS)
 	if biome_evolution_batcher:
@@ -1166,6 +1192,11 @@ func time_skip_phrames(phrames: int, delta: float = PhysicsConfig.PHRAME_DT) -> 
 
 	if debug_time_skip:
 		_log_debug("[TIME_SKIP] end evolved=%d skipped=%d" % [evolved_steps, skipped_steps])
+
+	# The batchers count evolved_steps once per biome per packet, so it only says whether
+	# anything ran: the clock moves by the phrames asked for.
+	if evolved_steps > 0:
+		advance_session_clock(steps * PhysicsConfig.sim_dt(dt))
 
 	return {
 		"ok": true,

@@ -44,7 +44,8 @@ func capture_state_from_farm(farm: Node, current_state: GameState, scenario_id: 
 	# Meta
 	state.scenario_id = scenario_id
 	state.save_timestamp = Time.get_unix_time_from_system()
-	state.game_time = current_state.game_time if current_state else 0.0
+	state.session_clock_s = farm.session_clock_s
+	state.run_id = farm.ensure_run_id()
 
 	# Simulation speed (from first biome)
 	if farm.grid and farm.grid.has_biomes():
@@ -439,6 +440,8 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 	# refresh, so their plots have positions to restore into and their ρ has a
 	# biome to land in.
 	_restore_worlds(state, farm)
+	farm.session_clock_s = state.session_clock_s
+	farm.run_id = state.run_id
 
 	var grid = farm.grid
 	if farm.has_method("refresh_grid_for_biomes"):

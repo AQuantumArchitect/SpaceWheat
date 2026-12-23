@@ -353,11 +353,10 @@ static func get_save_info(slot: int) -> Dictionary:
 		"scenario": state.scenario_id,
 		"credits": money,
 		# story_flags_fired is the honest "has anything actually happened"
-		# signal — game_time (below, kept for display) is exported but never
-		# incremented anywhere in the codebase, so it reads 0.0 on every save
-		# and can't tell a real run from a stray one.
+		# signal. The session clock (below) is for display: it runs while
+		# nothing has happened yet, so it can't tell a real run from a stray one.
 		"flags_fired": state.story_flags_fired.size() if state.story_flags_fired is Dictionary else 0,
-		"playtime": state.game_time,
+		"clock_s": state.session_clock_s,
 		"grid_size": "%dx%d" % [state.grid_width, state.grid_height],
 		"save_file": artifact_meta.get("save_file", artifact_meta.get("alias_file", "")),
 		"marker_emoji": artifact_meta.get("marker_emoji", artifact_meta.get("emoji", ""))

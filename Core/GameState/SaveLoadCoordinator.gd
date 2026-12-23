@@ -66,7 +66,6 @@ func new_game(scenario_id: String = SaveStore.DEFAULT_SCENARIO_ID) -> GameState:
 	_gsm.current_state = _gsm._hydrate_state_defaults(_gsm.current_state)
 
 	_gsm.current_state.save_timestamp = Time.get_unix_time_from_system()
-	_gsm.current_state.game_time = 0.0
 	return _gsm.current_state
 
 

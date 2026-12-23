@@ -343,8 +343,9 @@ func _refresh_status_line() -> void:
 		var st = gsm.current_state
 		if "seed" in st:
 			seed_text = str(st.seed)
-		if "game_time" in st:
-			time_text = _format_playtime(float(st.game_time))
+	# The running farm holds the clock; current_state only has it as of the last load.
+	if gsm and gsm.get("active_farm") != null and is_instance_valid(gsm.active_farm):
+		time_text = _format_clock(gsm.active_farm.session_clock_s)
 	_status_line.text = "PAUSED  ·  seed %s  ·  %s" % [seed_text, time_text]
 
 func _refresh_tab_row() -> void:
@@ -598,9 +599,9 @@ func _make_keep_peek_panel(slot: int) -> Control:
 	box.add_child(sep)
 
 	box.add_child(_make_kv_row("scenario", str(info.get("scenario", "—"))))
-	var playtime_raw = info.get("playtime", -1.0)
-	var playtime_str := _format_playtime(float(playtime_raw)) if float(playtime_raw) >= 0.0 else "—"
-	box.add_child(_make_kv_row("playtime", playtime_str))
+	var clock_raw = info.get("clock_s", -1.0)
+	var clock_str := _format_clock(float(clock_raw)) if float(clock_raw) >= 0.0 else "—"
+	box.add_child(_make_kv_row("session clock", clock_str))
 	box.add_child(_make_kv_row("grid", str(info.get("grid_size", "—"))))
 	var credits_val = info.get("credits", null)
 	var credits_str := "💰 %d" % int(credits_val) if credits_val != null else "—"
@@ -2005,8 +2006,7 @@ func _continue_or_play() -> void:
 ## A save with zero story flags fired (nothing has happened yet — Act 0's
 ## first_harvest fires within a minute of real play) or an incompatible format
 ## this version can't really read reads as a stray quit, not a run worth
-## protecting. NOT playtime: GameState.game_time is exported but never
-## incremented anywhere in the codebase, so every save reads 0.0 there.
+## protecting. Not the session clock: it runs before anything has happened.
 func _save_looks_meaningful(peek: Dictionary) -> bool:
 	if not bool(peek.get("compatible", true)):
 		return false
@@ -2119,7 +2119,7 @@ func _get_last_touched_info(gsm, slot: int) -> Dictionary:
 		return info
 	return {}
 
-func _format_playtime(seconds: float) -> String:
+func _format_clock(seconds: float) -> String:
 	var total := int(max(0.0, seconds))
 	var h := int(float(total) / 3600.0)
 	var m := int(float(total % 3600) / 60.0)
