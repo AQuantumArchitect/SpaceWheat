@@ -3,7 +3,7 @@ extends "res://tests/smoke_test_base.gd"
 ## time_bar_scrub_probe.gd — the bar is a slider over the record, and a live page opened in
 ## the past is veiled (stage 3, step 5).
 ##
-## Boots the real UI and renderer headless, runs 30 sim-s with one attended and one
+## Boots the real UI and renderer headless, runs 6 sim-s with one attended and one
 ## unattended plot, drags the bar with synthesized mouse events, then opens pages.
 ##
 ##   godot --headless --script tests/time_bar_scrub_probe.gd
@@ -13,7 +13,9 @@ extends "res://tests/smoke_test_base.gd"
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const GranularityController = preload("res://Core/Utilities/GranularityController.gd")
 
-const RUN_SIM_S := 30.0
+## The record the drags need: long against the attend time (the quarter must fall after it),
+## short against the deadline at the shared clock's 0.2 sim-s per wall second.
+const RUN_SIM_S := 6.0
 
 var farm
 var shell
@@ -176,10 +178,10 @@ func _run() -> void:
 	shell._set_global_paused(false)
 
 	var until: float = farm.session_clock_s + RUN_SIM_S
-	var deadline := Time.get_ticks_msec() + 180000
+	var deadline := Time.get_ticks_msec() + 90000
 	while farm.session_clock_s < until and Time.get_ticks_msec() < deadline:
 		await process_frame
-	_check(farm.session_clock_s >= until, "30 sim-s ran", str(farm.session_clock_s))
+	_check(farm.session_clock_s >= until, "the record ran", str(farm.session_clock_s))
 
 	# ── the track ────────────────────────────────────────────────────────────
 	_check(bar.mouse_filter == Control.MOUSE_FILTER_PASS and bar._track.size.x > 100.0,
