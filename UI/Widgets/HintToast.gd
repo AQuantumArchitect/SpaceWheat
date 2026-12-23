@@ -195,6 +195,22 @@ func _follow_cue() -> String:
 	return "[F] opens %s" % _ladder.home_name
 
 
+func _farm():
+	var ml := Engine.get_main_loop()
+	if not (ml is SceneTree):
+		return null
+	var shells := (ml as SceneTree).get_nodes_in_group("player_shell")
+	if shells.is_empty() or not ("farm" in shells[0]):
+		return null
+	var farm = shells[0].farm
+	return farm if farm != null and is_instance_valid(farm) else null
+
+
+## Time stopped or started: what F does changed, so the cue is written again.
+func refresh_cue() -> void:
+	_refresh_body()
+
+
 func _overlay_is_open() -> bool:
 	var ml := Engine.get_main_loop()
 	if not (ml is SceneTree):
@@ -293,7 +309,13 @@ func owns_f() -> bool:
 	# while a route toast took F and opened the Story memoir. Only the chip of
 	# the hat that carries Play relabels for a toast, so another hat's real F
 	# verb wins over the toast.
+	# In the past F is the transport and a toast's home is a live page. On a held
+	# world the F of the hat that carries Play is the free Play.
 	var frame := str(ToolConfig.get_current_frame())
+	var farm = _farm()
+	if farm != null and (farm.is_past() \
+			or (frame == ToolConfig.hat_for_action("play_forward") and farm.world_held())):
+		return false
 	if frame != ToolConfig.hat_for_action("play_forward") and frame != ToolConfig.FRAME_NULL and str(ToolConfig.get_action(frame, "F").get("action", "")) != "":
 		return false
 	return _ladder.has_home and _ladder.rung != ClickLadder.Rung.HOME

@@ -83,6 +83,10 @@ func _past() -> bool:
 
 ## The hold changed what Ace F and the banner say.
 func _refresh_context_on_hold(_is_held: bool) -> void:
+	if _hint_toast_stack:
+		for child in _hint_toast_stack.get_children():
+			if child is HintToast:
+				child.refresh_cue()
 	if ui_context_controller:
 		ui_context_controller.refresh()
 
@@ -197,11 +201,9 @@ func _input(event: InputEvent) -> void:
 	# LAYER 3: Fall through to Farm._unhandled_input()
 
 
-## Does the top toast take F? Not under a confirm or submenu, and not in the past:
-## there F is the transport, and a toast's home is a live page.
+## Does the top toast take F? Not under a confirm or submenu; the toast's own
+## owns_f() says the rest (a menu, another hat's verb, a held or past world).
 func _toast_owns_f() -> bool:
-	if _past():
-		return false
 	var modal_owns_ef: bool = instrument_input != null \
 			and instrument_input.has_method("owns_ef_keys") \
 			and bool(instrument_input.owns_ef_keys())

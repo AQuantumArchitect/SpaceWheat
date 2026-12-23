@@ -14,6 +14,7 @@ extends "res://tests/smoke_test_base.gd"
 const SAVE_PATH := "user://saves/session_clock_probe.tres"
 const TICKS := 20
 
+const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 var farm
 var gsm
 var shell
@@ -173,21 +174,26 @@ func _run() -> void:
 	for b in farm.biome_evolution_batcher.biomes:
 		b.evolution_paused = false
 
-	# Ace Fast-Fwd: paid, then refused on an empty wallet.
+	# Ace Fast-Fwd: paid, then refused on an empty wallet. Both with the world
+	# running: on a paused world the same key is the free Play.
 	var input = shell.current_farm_ui.instrument_input
-	input._select_frame_hat("ace")
+	var ace: String = ToolConfig.hat_for_action("play_forward")
+	var forward_key: String = ToolConfig.verb_key(ace, "play_forward")
+	input._select_frame_hat(ace)
 	root.get_node("ActiveBiomeManager").set_active_biome("StarterForest")
 	await process_frame
-	input._select_plot(0, "G")
-	input.invoke_action("F")  # Attend, so the next F resolves to Fast-Fwd.
+	shell._set_global_paused(false)
 	farm.economy.set_resource("🍞", 1, "probe")
 	before = farm.session_clock_s
-	input.invoke_action("F")
+	input.invoke_action(forward_key)
 	_check(farm.session_clock_s > before and farm.economy.get_resource("🍞") == 0,
 		"a paid Fast-Fwd moves it", "%.6f" % (farm.session_clock_s - before))
-	shell._set_global_paused(true)
+	shell.hint_ledger.clear()
 	before = farm.session_clock_s
-	input.invoke_action("F")
+	input.invoke_action(forward_key)
+	var said := str(shell.hint_ledger.map(func(e): return str(e.text)))
+	_check("needs 1🍞 (have 0)" in said and not "odds spin" in said,
+		"a Fast-Fwd with no bread is refused", said)
 	_check(farm.session_clock_s == before, "a refused Fast-Fwd leaves it", "%.6f" % (farm.session_clock_s - before))
 	shell._set_global_paused(true)
 

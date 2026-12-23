@@ -13,9 +13,17 @@ extends "res://tests/smoke_test_base.gd"
 
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const GranularityController = preload("res://Core/Utilities/GranularityController.gd")
+const AceChipResolvers = preload("res://Core/UI/AceChipResolvers.gd")
 
-## Saved fields that say where the player is looking, not what the world holds.
-const VIEW_FIELDS := ["save_timestamp", "last_saved_at", "timestamp", "active_biome",
+
+class _Ctx:
+	var farm
+	func _init(f) -> void:
+		farm = f
+
+## Saved fields that say where the player is looking, or when the capture was taken,
+## not what the world holds.
+const VIEW_FIELDS := ["save_timestamp", "atom_map_snapshot_time", "last_saved_at", "timestamp", "active_biome",
 	"current_biome", "selected_plot", "checked_plots", "active_frame", "frame_modes",
 	"cursor", "selection", "current_frame", "frame_mode_indices", "revealed_plots",
 	"highlight_uses", "selected_plot_positions"]
@@ -80,6 +88,50 @@ func _first_difference(a: String, b: String) -> String:
 		if la[i] != lb[i]:
 			return "%s  ->  %s" % [la[i].left(200), lb[i].left(200)]
 	return "line count %d -> %d" % [la.size(), lb.size()]
+
+
+## A routed toast takes the Ace's F only while the world runs. On a paused world the
+## key, the chip and the toast's own cue all say the free Play.
+func _check_toast_f() -> void:
+	ToolConfig.reset_frame_modes()
+	qii = shell.current_farm_ui.instrument_input
+	qii._select_frame_hat(ToolConfig.hat_for_action("play_forward"))
+	shell._set_global_paused(false)
+	await _frames(3)
+	shell.show_hint("need people", 3, "", "supply:👥")
+	await _frames(3)
+	var toast = shell._topmost_toast()
+	var chip: Dictionary = AceChipResolvers.resolve_f(_Ctx.new(farm))
+	_check(toast != null and shell.toast_f_chip_label() != ""
+		and chip.get("label", "") == shell.toast_f_chip_label()
+		and "[F] opens" in toast._label.text,
+		"running, the routed toast takes F", "%s %s" % [str(chip), shell.toast_f_chip_label()])
+	shell._set_global_paused(true)
+	await _frames(3)
+	_check(is_instance_valid(toast) and not "[F] opens" in toast._label.text,
+		"a toast raised before the pause takes its F cue back")
+	shell.show_hint("still need people", 3, "", "supply:👥")
+	await _frames(3)
+	toast = shell._topmost_toast()
+	chip = AceChipResolvers.resolve_f(_Ctx.new(farm))
+	_check(toast != null and toast.home_key == "supply:👥" and shell.paused
+		and shell.toast_f_chip_label() == "" and chip.is_empty()
+		and not "[F] opens" in toast._label.text,
+		"paused, a routed toast on top takes no F: chip and cue",
+		"%s %s" % [str(chip), shell.toast_f_chip_label()])
+	var press := InputEventKey.new()
+	press.keycode = OS.find_keycode_from_string(
+		ToolConfig.verb_key(ToolConfig.hat_for_action("play_forward"), "play_forward"))
+	press.physical_keycode = press.keycode
+	press.pressed = true
+	Input.parse_input_event(press)
+	await _frames(2)
+	var release := press.duplicate()
+	release.pressed = false
+	Input.parse_input_event(release)
+	await _frames(5)
+	_check(not shell.paused and shell.overlay_stack.is_empty(), "and the F key is Play, opening nothing",
+		"paused=%s menu=%s" % [str(shell.paused), str(not shell.overlay_stack.is_empty())])
 
 
 func _enter_past() -> void:
@@ -251,5 +303,7 @@ func _run() -> void:
 	await serializer.apply_state_to_farm(state, farm)
 	_check(not farm.is_past() and not farm.world_held() and heard == [false],
 		"a load lands live and announces it", str(heard))
+
+	await _check_toast_f()
 
 	_finish("Past probe")
