@@ -1435,6 +1435,11 @@ func _tick_field(dt: float) -> void:
 		if OS.has_environment("SW_FIELD_3D_DEBUG"):
 			print("[QF3D] rebuilt biome=", bname, " registers=", _bubbles.size(), " portals=", _portals.size())
 
+	# Null in the standalone cognifold scenes, which have no farm and keep no record.
+	var history: FieldHistory = farm_ref.get("time_history")
+	if history != null:
+		history.drawn_graph = _last_biome
+
 	var ksig := _ledger_sig()
 	if ksig != _known_sig:
 		_known_sig = ksig
@@ -1448,6 +1453,8 @@ func _tick_field(dt: float) -> void:
 		_update_attention_visual(b, bname)
 		_read_bubble(b, vc)
 	_apply_force_layout(biome, vc, dt)
+	if history != null:
+		_record_field(history)
 	var t2 := Time.get_ticks_usec()
 	for b in _bubbles:
 		_update_bank_badge(b, bname)
@@ -1505,6 +1512,29 @@ func _tick_field(dt: float) -> void:
 	FrameCostLedger.add_us("viz_field3d_vectors", t5 - t4)
 	FrameCostLedger.add_us("viz_field3d_chain", t6 - t5)
 	FrameCostLedger.add_us("viz_field3d_lindblad", t7 - t6)
+
+
+## This frame's readings into the farm's record: one row per attended register of the drawn
+## graph. An unattended register writes no row, so it is dark at this time.
+func _record_field(history: FieldHistory) -> void:
+	var now: float = farm_ref.session_clock_s
+	if not history.due(_last_biome, now):
+		return
+	var rows := {}
+	for b in _bubbles:
+		var rec: Dictionary = b.get("reading", {})
+		if rec.is_empty() or not _is_plot_attended(b.grid_pos):
+			continue
+		var pos: Vector3 = b.pos
+		var bloch := _bloch_vector(rec)
+		rows[str(b.reg)] = {
+			"lx": pos.x, "ly": pos.y, "lz": pos.z,
+			"p0": float(rec.get("p0", 0.5)),
+			"x": bloch.x, "y": bloch.y, "z": bloch.z,
+			"north": str(b.get("north_e", "")), "south": str(b.get("south_e", "")),
+			"lit": _lit_in_reading(b),
+		}
+	history.record(_last_biome, now, rows)
 
 
 # --- Bloch radius ball + the cage ----------------------------------------------

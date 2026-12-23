@@ -96,6 +96,21 @@ func _run() -> void:
 	_check(emitted.size() >= TICKS and emitted.back() == farm.session_clock_s,
 		"every advance is emitted with the clock", str(emitted.size()))
 
+	# A strike leaves one mark: when, what, and the graph and register it struck.
+	var history: FieldHistory = farm.time_history
+	_check(history.marks.is_empty(), "no strike yet")
+	farm.economy.add_resource("👥", 10, "probe")
+	shell._set_global_paused(true)
+	var at: float = farm.session_clock_s
+	var struck: Dictionary = inst.action_measure(Vector2i(0, int(farm.get_biome_row(root_name))))
+	_check(bool(struck.get("success", false)) and history.marks.size() == 1, "one strike, one mark",
+		"%s %s" % [str(struck), str(history.marks)])
+	if history.marks.size() == 1:
+		var mark: Dictionary = history.marks[0]
+		_check(mark.t == at and at > 0.0 and mark.graph == root_name and mark.reg == 0
+			and mark.label == struck.get("outcome"), "the mark says when, where and what", str(mark))
+	shell._set_global_paused(false)
+
 	# Paused.
 	shell._set_global_paused(true)
 	moved = await _moved_over(TICKS)
@@ -260,4 +275,8 @@ func _apply(serializer: GameStateSerializer, state) -> void:
 		return
 	farm.session_clock_s = 77.0
 	farm.run_id = "stale"
+	var old: FieldHistory = farm.time_history
+	old.add_strike(77.0, "x", "stale", 0)
 	await serializer.apply_state_to_farm(state, farm)
+	_check(farm.time_history != old and farm.time_history.marks.is_empty()
+		and not farm.time_history.is_past(), "a load starts an empty record")

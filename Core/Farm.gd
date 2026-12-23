@@ -33,6 +33,8 @@ var reap_count: int = 0  # Number of global seasonal reaps completed
 ## The session clock: simulated seconds at stride one this world has run. It never wraps and it
 ## is saved. One writer: advance_session_clock.
 var session_clock_s: float = 0.0
+## What the field showed on that clock, and the strikes. Never saved; a load starts a new one.
+var time_history := FieldHistory.new()
 ## Names this run across its saves; stamped once by ensure_run_id ("" = not yet stamped).
 var run_id: String = ""
 var faction_density: FactionDensityMatrix = FactionDensityMatrix.new()  # ρ over factions; drives affinity
@@ -264,6 +266,9 @@ func emit_action_signal(action: String, result: Dictionary, grid_pos: Vector2i =
 			var terminal_id = terminal.terminal_id if terminal else result.get("terminal_id", "")
 			terminal_measured.emit(grid_pos, terminal_id,
 				result.get("outcome", ""), result.get("probability", 0.0))
+			# The strike's mark, on the graph and register it struck.
+			time_history.add_strike(session_clock_s, str(result.get("outcome", "")),
+				str(result.get("biome_name", "")), int(result.get("register_id", -1)))
 
 		"pop":
 			terminal_released.emit(grid_pos, result.get("terminal_id", ""),
@@ -272,7 +277,7 @@ func emit_action_signal(action: String, result: Dictionary, grid_pos: Vector2i =
 		"reap":
 			var run: Dictionary = result.get("fast_forward", {})
 			if int(run.get("evolved_steps", 0)) > 0:
-				advance_session_clock(int(run.get("cycles", 0)) * PhysicsConfig.PHRAME_SIM_DT)
+				advance_session_clock(int(run.get("cycles", 0)) * PhysicsConfig.PHRAME_SIM_DT, true)
 			var harvest_results = result.get("harvest_results", [])
 			if harvest_results is Array and not harvest_results.is_empty():
 				for harvest in harvest_results:
@@ -297,10 +302,13 @@ func emit_action_signal(action: String, result: Dictionary, grid_pos: Vector2i =
 
 
 ## The one writer of the session clock. Three callers: the physics tick, a time skip and a reap.
-func advance_session_clock(sim_s: float) -> void:
+## A `jump` (skip, reap) has no samples inside it, so the record starts a new run after it.
+func advance_session_clock(sim_s: float, jump: bool = false) -> void:
 	if not is_finite(sim_s) or sim_s <= 0.0:
 		return
 	session_clock_s += sim_s
+	if jump:
+		time_history.cut()
 	session_clock_advanced.emit(session_clock_s)
 
 
@@ -1196,7 +1204,7 @@ func time_skip_phrames(phrames: int, delta: float = PhysicsConfig.PHRAME_DT) -> 
 	# The batchers count evolved_steps once per biome per packet, so it only says whether
 	# anything ran: the clock moves by the phrames asked for.
 	if evolved_steps > 0:
-		advance_session_clock(steps * PhysicsConfig.sim_dt(dt))
+		advance_session_clock(steps * PhysicsConfig.sim_dt(dt), true)
 
 	return {
 		"ok": true,

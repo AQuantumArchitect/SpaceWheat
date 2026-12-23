@@ -333,7 +333,8 @@ static func action_measure(terminal, biome, economy = null, farm = null) -> Dict
 		"drain_eta": drain_eta,
 		"ensemble_drain": not closed,
 		"projective_collapse": closed,
-		"register_id": register_id
+		"register_id": register_id,
+		"biome_name": str(terminal.bound_biome_name)
 	}
 
 

@@ -442,6 +442,8 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 	_restore_worlds(state, farm)
 	farm.session_clock_s = state.session_clock_s
 	farm.run_id = state.run_id
+	# The record is never saved: a load starts live with an empty one.
+	farm.time_history = FieldHistory.new()
 
 	var grid = farm.grid
 	if farm.has_method("refresh_grid_for_biomes"):

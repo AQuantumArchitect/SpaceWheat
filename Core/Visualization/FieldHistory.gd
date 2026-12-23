@@ -1,0 +1,193 @@
+class_name FieldHistory
+extends RefCounted
+
+## What the field showed, against the farm's session clock: per graph, the readings of the
+## attended registers, and the strikes. Memory only, never saved; a load starts an empty one.
+## It holds no clock, biome or simulation ref: the farm passes its clock in and the renderer
+## supplies the samples. A register with no row at a time was not attended: it is dark there.
+## Nothing interpolates between frames.
+
+## [max age in sim-s, min spacing in sim-s], youngest first.
+const THIN_TIERS := [
+	[10.0, PhysicsConfig.PHRAME_SIM_DT],
+	[120.0, 0.2],
+	[1200.0, 2.0],
+	[INF, 20.0],
+]
+const MAX_FRAMES_PER_GRAPH := 4000
+const MAX_STRIKE_MARKS := 256
+const PLAY_RATES := [1.0, 8.0, 64.0]   # a second tap in the same direction steps up
+const EPS := 0.000001
+
+var frames: Dictionary = {}    # graph name -> Array of {t: float, join: bool, rows: Dictionary}
+var marks: Array = []          # strike marks only: {t, label, graph, reg}
+var drawn_graph: String = ""   # the graph the renderer draws; written only by QuantumField3D
+var playhead_s: float = -1.0   # -1 = live (no past is shown)
+var rate: float = 0.0          # signed playhead sim-s per sim-s of wall; 0 = held
+var revision: int = 0
+var _rate_index: int = 0
+var _cut: bool = true
+var _last_graph: String = ""
+var _thinned: Dictionary = {}   # graph name -> the age cutoff each thinning tier has reached
+
+
+func is_past() -> bool:
+	return playhead_s >= 0.0
+
+
+func due(graph: String, t: float) -> bool:
+	if is_past() or graph == "":
+		return false
+	if _cut or graph != _last_graph:
+		return true
+	var list: Array = frames.get(graph, [])
+	return list.is_empty() or t - float(list.back().t) >= PhysicsConfig.PHRAME_SIM_DT - EPS
+
+
+## `rows`: register id (String) -> the reading of one attended register. `join` says the run
+## since the graph's previous frame is unbroken, so that frame holds until this one.
+func record(graph: String, t: float, rows: Dictionary) -> void:
+	if not due(graph, t):
+		return
+	if not frames.has(graph):
+		frames[graph] = []
+	var list: Array = frames[graph]
+	var join := not _cut and graph == _last_graph and not list.is_empty()
+	# No time has passed since this graph's last frame (you looked away and back while the
+	# clock stood): the new reading takes its place.
+	if not list.is_empty() and t - float(list.back().t) < EPS:
+		join = bool(list.pop_back().join)
+	list.append({"t": t, "join": join, "rows": _freeze(rows)})
+	_cut = false
+	_last_graph = graph
+	_thin(graph, t)
+	revision += 1
+
+
+## The clock jumped: nothing was sampled inside the jump, so the next frame starts a new run.
+func cut() -> void:
+	_cut = true
+
+
+func add_strike(t: float, label: String, graph: String, reg: int) -> void:
+	marks.append({"t": t, "label": label, "graph": graph, "reg": reg})
+	if marks.size() > MAX_STRIKE_MARKS:
+		marks.pop_front()
+	revision += 1
+
+
+## The rows the graph showed at `t`, or {} (dark): a frame holds only up to a frame that
+## joins it, and a lone frame only at its own stamp.
+func rows_at(graph: String, t: float) -> Dictionary:
+	var list: Array = frames.get(graph, [])
+	var lo := 0
+	var hi := list.size()
+	while lo < hi:
+		var mid := (lo + hi) >> 1
+		if float(list[mid].t) <= t + EPS:
+			lo = mid + 1
+		else:
+			hi = mid
+	if lo == 0:
+		return {}
+	var frame: Dictionary = list[lo - 1]
+	if absf(float(frame.t) - t) < EPS or (lo < list.size() and bool(list[lo].join)):
+		return frame.rows
+	return {}
+
+
+func enter_past(now: float) -> void:
+	playhead_s = now
+	rate = 0.0
+	_rate_index = 0
+
+
+## At or past `now` is live again.
+func seek(t: float, now: float) -> void:
+	rate = 0.0
+	_rate_index = 0
+	playhead_s = -1.0 if t >= now - EPS else clampf(t, 0.0, now)
+
+
+func play(direction: int) -> void:
+	if signi(int(rate)) == signi(direction):
+		_rate_index = mini(_rate_index + 1, PLAY_RATES.size() - 1)
+	else:
+		_rate_index = 0
+	rate = signi(direction) * float(PLAY_RATES[_rate_index])
+
+
+func hold() -> void:
+	rate = 0.0
+	_rate_index = 0
+
+
+func toggle() -> void:
+	if rate != 0.0:
+		hold()
+	else:
+		play(1)
+
+
+## Move a playing playhead. The start holds it; reaching `now` goes live.
+func tick(sim_delta: float, now: float) -> void:
+	if not is_past() or rate == 0.0:
+		return
+	var at := playhead_s + sim_delta * rate
+	if at <= 0.0:
+		playhead_s = 0.0
+		hold()
+	elif at >= now - EPS:
+		seek(now, now)
+	else:
+		playhead_s = at
+
+
+## Keep one frame per age tier's spacing. A dropped frame's `join` is ANDed into the next one
+## kept, so thinning never bridges a gap. Only the frames that have grown past a tier's age
+## since the last call are looked at (the rest were thinned then), so a long record costs no
+## more than a short one. The youngest tier's spacing is `due`'s.
+func _thin(graph: String, now: float) -> void:
+	var list: Array = frames[graph]
+	if not _thinned.has(graph):
+		var none: Array = []
+		none.resize(THIN_TIERS.size() - 1)
+		none.fill(-INF)
+		_thinned[graph] = none
+	var done: Array = _thinned[graph]
+	for tier in range(THIN_TIERS.size() - 1):
+		var older_than := now - float(THIN_TIERS[tier][0]) - EPS
+		var spacing := float(THIN_TIERS[tier + 1][1]) - EPS
+		var i := maxi(_first_from(list, float(done[tier])), 1)
+		while i < list.size() and float(list[i].t) < older_than:
+			if float(list[i].t) - float(list[i - 1].t) >= spacing:
+				i += 1
+				continue
+			if i + 1 < list.size():
+				list[i + 1].join = bool(list[i + 1].join) and bool(list[i].join)
+			list.remove_at(i)
+		done[tier] = older_than
+	while list.size() > MAX_FRAMES_PER_GRAPH:
+		list.pop_front()
+		list[0].join = false
+
+
+## Index of the first frame at or after `t` (the list is in time order).
+static func _first_from(list: Array, t: float) -> int:
+	var lo := 0
+	var hi := list.size()
+	while lo < hi:
+		var mid := (lo + hi) >> 1
+		if float(list[mid].t) < t:
+			lo = mid + 1
+		else:
+			hi = mid
+	return lo
+
+
+static func _freeze(rows: Dictionary) -> Dictionary:
+	var copy := rows.duplicate(true)
+	for row in copy.values():
+		row.make_read_only()
+	copy.make_read_only()
+	return copy
