@@ -43,7 +43,7 @@ var advanced_mode_enabled: bool = false
 var menu_row: MenuSelectionRowClass = null  # Bottom-stack ZXCVBNM ring (owned by ActionBarManager)
 var fps_display: Control = null  # Top-left FPS projection display
 var chrome_frame: Control = null  # Decorative viewport frame + vignette (dressing pass)
-var time_bar: Control = null  # Inert full-width history-scrubber placeholder (2026-08-25)
+var time_bar: Control = null  # the record's slider (UI/Widgets/TimeBar.gd)
 var _notification_column: VBoxContainer
 var _critical_supply_label: Label
 var _warning_economy: FarmEconomy
@@ -199,6 +199,13 @@ func _input(event: InputEvent) -> void:
 	if overlay_stack and not overlay_stack.is_empty():
 		var top_overlay = overlay_stack.get_top()
 		_verbose.debug("input", "→", "Routing to overlay: %s" % top_overlay.name)
+		# A veiled page hears no key, so F on it takes the chip's path first
+		# (_route_action_key): it closes a page with no F verb of its own.
+		if _page_veiled() and event.keycode == KEY_F and not event.is_shift_pressed() \
+				and not event.ctrl_pressed and _flatten_surface():
+			_mark_input_handled()
+			return
+
 		var consumed = overlay_stack.route_input(event)
 		_verbose.debug("input", "→", "Overlay consumed: %s" % consumed)
 		if consumed:
@@ -1184,8 +1191,8 @@ func _ready() -> void:
 	chrome_frame = ChromeFrameClass.new()
 	add_child(chrome_frame)
 
-	# Inert full-width history-scrubber placeholder (2026-08-25) — sits
-	# between the resource strip and the first top chip band. Positioned in
+	# The time bar, the slider over the record: it sits between the resource strip
+	# and the first top chip band. Positioned in
 	# _apply_top_strip_layout, same as everything else that derives from the
 	# layout manager.
 	time_bar = TimeBarClass.new()

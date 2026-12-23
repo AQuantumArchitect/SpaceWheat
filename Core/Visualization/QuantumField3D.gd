@@ -1077,7 +1077,7 @@ func _rebuild_portals(active_name: String) -> void:
 ## satellite next to every register (Chart on tap, real recursive depth — not the
 ## lateral sibling dive above), plus a single ascend portal when the graph you stand
 ## in has a parent graph (Up on tap). Descend satellites are
-## children of _pivot (they orbit WITH their register); the ascend portal is fixed on _world
+## children of _live, under _pivot (they orbit WITH their register); the ascend portal is fixed on _world
 ## like the sibling rail, since "leave this world" isn't tied to any one register.
 ## Depth-cap enforcement stays server-side in WorldTree — the
 ## renderer doesn't duplicate the cap check; a refused descend (success=false) surfaces

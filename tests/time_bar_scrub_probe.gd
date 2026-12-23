@@ -334,6 +334,8 @@ func _check_veil(_here: String) -> void:
 	_check(_veil_up(), "the past entered under an open page veils it")
 	await _key(KEY_ESCAPE)
 
+	await _check_veil_f(quests_key)
+
 	await _key(KEY_ESCAPE)
 	var menu = shell.overlay_manager.get_overlay("escape_menu")
 	_check(farm.is_past() and shell.overlay_stack.get_top() == menu and not _veil_up(),
@@ -343,3 +345,37 @@ func _check_veil(_here: String) -> void:
 	_check(int(data.tab) == menu.Tab.KEEP and not (data.save_slots as Array).is_empty()
 			and not (data.auto_slots as Array).is_empty(), "its Save tab lists rows", str(data.tab))
 	await _key(KEY_ESCAPE)
+
+
+## F on a veiled page: the key and the chip do one thing. A page with no F verb of its own
+## closes (F is the shell's close key); a page that binds F keeps it, and the veil drops it.
+func _check_veil_f(quests_key: int) -> void:
+	var presses := {
+		"key": func() -> void: await _key(KEY_F),
+		"chip": func() -> void: shell._route_action_key("F"),
+	}
+	var pages := 0
+	for menu in MenuRegistry.get_top_level_menus():
+		var id := str(menu.id)
+		if id != "atlas" and id != "map_meta":
+			continue
+		pages += 1
+		for how in presses:
+			await _key(int(menu.keycode))
+			_check(_veil_up(), "%s opens veiled" % id)
+			await presses[how].call()
+			await _frames(3)
+			_check(shell.overlay_stack.is_empty() and farm.is_past(),
+					"F by %s closes veiled %s and the past stands" % [how, id])
+			if not shell.overlay_stack.is_empty():
+				await _key(KEY_ESCAPE)
+	_check(pages == 2, "two pages without an F verb were tried", str(pages))
+
+	var board = shell.overlay_manager.get_overlay("quests")
+	for how in presses:
+		await _key(quests_key)
+		await presses[how].call()
+		await _frames(3)
+		_check(shell.overlay_stack.get_top() == board and _veil_up() and farm.is_past(),
+				"F by %s does nothing on the veiled board, which binds F" % how)
+		await _key(KEY_ESCAPE)
