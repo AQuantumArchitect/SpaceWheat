@@ -12,7 +12,7 @@ extends "res://UI/Widgets/SelectionButtonRow.gd"
 ## plot, let the loop ripen, incorporate. Ripening runs in REAL TIME — a
 ## mouse-only lost-lamb leg measured ~6% per 15s, i.e. roughly four minutes of
 ## staring at ×1 before the first incorporation is even possible — while the
-## game's own tracking hint says "⏩ = speeds this biome's clock (up to ×32), −
+## game's own tracking hint says "= speeds this biome's clock (up to ×32), −
 ## slows it", naming a control that a mouse could not reach. The hint promised a
 ## dial that wasn't there.
 ##
@@ -110,10 +110,10 @@ func _rebuild_buttons() -> void:
 	var specs: Array[Dictionary] = [
 		{
 			"id": SLOWER_ID,
-			"text": "⏪",
+			"text": "−",
 			"icon_path": "",
 			"enabled": true,
-			"tooltip": "Slow this biome's clock [−] — loops ripen slower; the "
+			"tooltip": "Slower clock for this biome [−] — loops ripen slower; the "
 					+ "physics is unchanged, only how fast you watch it.",
 		},
 		{
@@ -128,10 +128,10 @@ func _rebuild_buttons() -> void:
 		},
 		{
 			"id": FASTER_ID,
-			"text": "⏩",
+			"text": "+",
 			"icon_path": "",
 			"enabled": true,
-			"tooltip": "Speed this biome's clock [=] — loops ripen "
+			"tooltip": "Faster clock for this biome [=] — loops ripen "
 					+ "faster. Berry-tracking needs real time; this is the dial.",
 		},
 	]

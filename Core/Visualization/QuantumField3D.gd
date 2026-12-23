@@ -103,6 +103,9 @@ const CENTRE_UNKNOWN := 0.5        # no attractor forecast: neither pole is favo
 const FOG_SAT := 0.16               # desaturate toward grey — hue survives, vibrancy does not
 const FOG_VAL := 0.44
 const FOG_ALPHA := 0.22             # vs 0.12 live: no dot inside, so the shell carries the shape
+const FACE_NORTH := Color(0.28, 0.94, 0.88)   # recorded face: toward north / toward south
+const FACE_SOUTH := Color(0.62, 0.52, 1.0)
+const FACE_DARK := Color(0.48, 0.52, 0.60)
 const PORTAL_LABEL_COLOR := Color(0.88, 0.93, 0.98, 0.85)   # UIStyleFactory.COLOR_HEADER family
 const SLOT_KEYS := ["G", "H", "J", "K", "L", ";"]
 const SLOT_LABEL_COLOR := Color(0.95, 0.97, 0.88, 0.95)
@@ -128,6 +131,12 @@ var _field_blocked := ""
 var _sv: SubViewport
 var _world: Node3D
 var _pivot: Node3D
+## The drawn graph's live nodes (balls, labels, badges, webs), under the pivot. Hidden while
+## the playhead is back, when the reticle paints the recorded face instead.
+var _live: Node3D
+## The recorded face on show: one {reg, grid_pos, row, at} per register of the graph, `at`
+## pivot-local. A register with no row at the playhead is dark ({}), at its live position.
+var _face: Array = []
 const PIVOT_BASE := Vector3(0, -0.45, 0)
 var _cage_ring_mesh: ArrayMesh = null   # ONE shared unit circle (XY plane), reused by every ring
 var _cage_bar_mesh: ArrayMesh = null    # ONE shared unit segment (0,0,0)->(1,0,0), reused by every bar
@@ -257,6 +266,8 @@ func _ready() -> void:
 	_pivot = Node3D.new()
 	_pivot.position = PIVOT_BASE   # sit the field below the top HUD chrome
 	_world.add_child(_pivot)
+	_live = Node3D.new()
+	_pivot.add_child(_live)
 	_build_cage_meshes()
 
 	# manifold edges: live mutual-information correlation lines, rebuilt each frame
@@ -267,7 +278,7 @@ func _ready() -> void:
 	emat.vertex_color_use_as_albedo = true
 	emat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_edges.material_override = emat
-	_pivot.add_child(_edges)
+	_live.add_child(_edges)
 
 	# metro lines: static Hamiltonian-coupling edges — the biome's PERMANENT wiring
 	# (icons.json), distinct from the live MI overlay above. Offset onto its own parallel
@@ -280,7 +291,7 @@ func _ready() -> void:
 	mmat.vertex_color_use_as_albedo = true
 	mmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_metro_mesh.material_override = mmat
-	_pivot.add_child(_metro_mesh)
+	_live.add_child(_metro_mesh)
 
 	# live Bloch state-vector lines + fading trails (centre → the evolving state point),
 	# rebuilt every frame so the picture IS the physics simulation, not a decorative spin
@@ -291,7 +302,7 @@ func _ready() -> void:
 	vmat.vertex_color_use_as_albedo = true
 	vmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_vectors.material_override = vmat
-	_pivot.add_child(_vectors)
+	_live.add_child(_vectors)
 
 	# live chain-swipe thread: a gold line through the orbs the current drag has gathered
 	# (2+ orbs on release builds a bell/cluster gate — the 3D equivalent of the 2D swipe).
@@ -302,7 +313,7 @@ func _ready() -> void:
 	cmat.vertex_color_use_as_albedo = true
 	cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_chain_mesh.material_override = cmat
-	_pivot.add_child(_chain_mesh)
+	_live.add_child(_chain_mesh)
 
 	# THE selection cursor: a circle on the CAMERA, not a mesh on the ball.
 	# A filled gold shell sat on the globe and hid the plot; a 3D torus
@@ -774,7 +785,7 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 	mat.albedo_color = Color(_glow.r, _glow.g, _glow.b, 0.12)
 	mi.material_override = mat
 	mi.position = pos
-	_pivot.add_child(mi)
+	_live.add_child(mi)
 
 	# known-word halo (#105, QuantumVisualGrammar.CHANNEL_BUBBLE_KNOWN_WORD): a steady
 	# pale shell behind the ball when this register's word is in your vocabulary —
@@ -792,7 +803,7 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 	halo.material_override = hmat
 	halo.position = pos
 	halo.visible = false
-	_pivot.add_child(halo)
+	_live.add_child(halo)
 
 	# poles: |0⟩ = north emoji (top), |1⟩ = south emoji (bottom) — the basis observables
 	var np := _pole_sprite(north_emoji, pos + Vector3(0, R + 0.12, 0), 0.5)
@@ -813,7 +824,7 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 	dmat.render_priority = DOT_PRIORITY
 	dot.material_override = dmat
 	dot.position = pos
-	_pivot.add_child(dot)
+	_live.add_child(dot)
 
 	var cage := _spawn_cage(pos)
 
@@ -888,7 +899,7 @@ func _spawn_slot_label(column: int, pos: Vector3) -> Label3D:
 	lbl.outline_size = 12
 	lbl.modulate = SLOT_LABEL_COLOR
 	lbl.position = pos
-	_pivot.add_child(lbl)
+	_live.add_child(lbl)
 	return lbl
 
 
@@ -927,7 +938,7 @@ func _update_bank_badge(b: Dictionary, bname: String) -> void:
 		lbl.outline_size = 12
 		lbl.modulate = SLOT_LABEL_COLOR
 		lbl.position = at + Vector3(0.28, 0, 0)
-		_pivot.add_child(lbl)
+		_live.add_child(lbl)
 		nodes.append(lbl)
 		row += 1
 	b["bank_nodes"] = nodes
@@ -979,7 +990,7 @@ func _pole_sprite(e: String, at: Vector3, sz: float) -> Sprite3D:
 	sp.render_priority = 0   # below DOT_PRIORITY: the state dot always draws over its emoji (#302)
 	sp.pixel_size = sz / float(max(8, tex.get_width()))
 	sp.position = at
-	_pivot.add_child(sp)
+	_live.add_child(sp)
 	return sp
 
 
@@ -989,6 +1000,7 @@ func _clear_bubbles() -> void:
 		if not plot.has("reg") and is_instance_valid(plot.mesh):
 			plot.mesh.queue_free()
 	_plots.clear()
+	_face.clear()
 	for b in _bubbles:
 		for k in ["mesh", "halo", "np", "spr", "dot", "cage",
 				"slot_lbl", "held_mark"]:
@@ -1099,7 +1111,7 @@ func _spawn_descend_portal(register_id: int, base_pos: Vector3, biome_name: Stri
 	mi.material_override = mat
 	mi.position = pos
 	mi.visible = false   # selected-orb-only: _update_descend_visibility decides
-	_pivot.add_child(mi)
+	_live.add_child(mi)
 
 	var ring := MeshInstance3D.new()
 	var tm := TorusMesh.new(); tm.inner_radius = 0.10; tm.outer_radius = 0.125
@@ -1111,7 +1123,7 @@ func _spawn_descend_portal(register_id: int, base_pos: Vector3, biome_name: Stri
 	ring.material_override = rmat
 	ring.position = pos
 	ring.visible = false
-	_pivot.add_child(ring)
+	_live.add_child(ring)
 
 	# label the satellite with the register's icon so it reads as "descend into THIS
 	# register's world" instead of a meaningless indigo dot
@@ -1126,7 +1138,7 @@ func _spawn_descend_portal(register_id: int, base_pos: Vector3, biome_name: Stri
 		sp.pixel_size = 0.16 / float(max(8, tex.get_width()))
 		sp.position = pos
 		sp.visible = false
-		_pivot.add_child(sp)
+		_live.add_child(sp)
 
 	_descend_portals.append({"mesh": mi, "ring": ring, "sprite": sp, "pos": pos, "biome_name": biome_name, "register_id": register_id})
 
@@ -1440,6 +1452,13 @@ func _tick_field(dt: float) -> void:
 	if history != null:
 		history.drawn_graph = _last_biome
 
+	# The past: nothing live is read, placed or recorded; the recorded face stands in.
+	if history != null and history.is_past():
+		_show_past_face(history)
+		return
+	_live.visible = true
+	_face.clear()
+
 	var ksig := _ledger_sig()
 	if ksig != _known_sig:
 		_known_sig = ksig
@@ -1537,6 +1556,73 @@ func _record_field(history: FieldHistory) -> void:
 	history.record(_last_biome, now, rows)
 
 
+## Hide the live graph and lay out what the record showed at the playhead. The live bubbles
+## are not touched, so they are as they were when the playhead comes back to now.
+func _show_past_face(history: FieldHistory) -> void:
+	_live.visible = false
+	var rows := history.rows_at(_last_biome, history.playhead_s)
+	_face.clear()
+	for b in _bubbles:
+		var row: Dictionary = rows.get(str(b.reg), {})
+		var at: Vector3 = b.pos if row.is_empty() else Vector3(row.lx, row.ly, row.lz)
+		_face.append({"reg": int(b.reg), "grid_pos": b.grid_pos, "row": row, "at": at})
+	_sel_pulse += get_process_delta_time() * 5.2
+	_queue_reticle_redraw()
+
+
+func past_face() -> Array:
+	return _face
+
+
+## Where a plot is on screen now: its recorded place in the past, its live node otherwise.
+func _plot_world_pos(b: Dictionary) -> Vector3:
+	for entry in _face:
+		if entry.grid_pos == b.grid_pos:
+			return _pivot.global_transform * (entry.at as Vector3)
+	return b.mesh.global_position
+
+
+## The recorded face, in the reticle. A register that was dark at the playhead draws dark
+## with "?": never a live state, mark or badge in its place.
+func _paint_past_face() -> void:
+	var font := _sel_reticle.get_theme_default_font()
+	var focused := _selected_plot()
+	var focus_pos = focused.get("grid_pos", null)
+	for entry in _face:
+		var centre: Vector3 = _pivot.global_transform * (entry.at as Vector3)
+		if _cam.is_position_behind(centre):
+			continue
+		var screen := _cam.unproject_position(centre)
+		var edge := _cam.unproject_position(centre + _cam.global_transform.basis.x.normalized() * R)
+		var rad := maxf(12.0, screen.distance_to(edge))
+		var row: Dictionary = entry.row
+		var color := FACE_DARK
+		if not row.is_empty():
+			color = FACE_SOUTH.lerp(FACE_NORTH, float(row.p0))
+		_sel_reticle.draw_circle(screen, rad, Color(0.07, 0.09, 0.14, 0.72))
+		_sel_reticle.draw_arc(screen, rad, 0.0, TAU, 40, color, 1.8, true)
+		if selected_plot_positions.has(entry.grid_pos):
+			_sel_reticle.draw_arc(screen, rad + 9.0, 0.0, TAU, 40, CHECK_CYAN, 2.4, true)
+		var is_focus: bool = focus_pos != null and entry.grid_pos == focus_pos
+		if is_focus:
+			_sel_reticle.draw_arc(screen, rad + 5.0, 0.0, TAU, 40, Color.GOLD, 2.0, true)
+		if row.is_empty():
+			_sel_reticle.draw_string(font, screen + Vector2(-5, 6), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, color)
+			continue
+		var tip := _cam.unproject_position(centre
+				+ _pivot.global_transform.basis * Vector3(row.x, row.y, row.z) * R)
+		_sel_reticle.draw_line(screen, tip, color, 2.0, true)
+		_sel_reticle.draw_circle(tip, 3.5, Color.WHITE)
+		for north in [true, false]:
+			var tex := _emoji_tex(str(row.north if north else row.south))
+			if tex:
+				var pole := screen + Vector2(0, (-1 if north else 1) * (rad + 13.0))
+				_sel_reticle.draw_texture_rect(tex, Rect2(pole - Vector2.ONE * 10.0, Vector2.ONE * 20.0), false)
+		if is_focus:
+			_sel_reticle.draw_string(font, screen + Vector2(rad + 8.0, 6.0), "%.0f%% N" % (float(row.p0) * 100.0),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+
+
 # --- Bloch radius ball + the cage ----------------------------------------------
 # The translucent ball is the state's |r| (open systems shrink it as dissipation acts).
 # A LIT register wears the cage: three thin great-circle rings of radius R, one per
@@ -1605,7 +1691,7 @@ func _spawn_cage(pos: Vector3) -> Node3D:
 	root.set_meta("bars", bars)
 	root.set_meta("ring_mat", rmat)
 	root.set_meta("bar_mat", bmat)
-	_pivot.add_child(root)
+	_live.add_child(root)
 	return root
 
 
@@ -2221,7 +2307,7 @@ func _spawn_lindblad_glyph(tail: Vector3, tip: Vector3, color: Color, register_i
 	smat.albedo_color = color
 	shaft.material_override = smat
 	shaft.position = tail.lerp(tip, 0.3)
-	_pivot.add_child(shaft)
+	_live.add_child(shaft)
 
 	var head := MeshInstance3D.new()
 	var hcm := CylinderMesh.new()
@@ -2239,7 +2325,7 @@ func _spawn_lindblad_glyph(tail: Vector3, tip: Vector3, color: Color, register_i
 	# CylinderMesh's apex (top_radius=0) faces local +Y by default; flip to face `dir`.
 	if dir.y < 0:
 		head.rotation_degrees = Vector3(180, 0, 0)
-	_pivot.add_child(head)
+	_live.add_child(head)
 
 	_lindblad_glyphs.append({"shaft": shaft, "head": head, "register_id": register_id})
 
@@ -2465,7 +2551,7 @@ func _plot_at(screen_pos: Vector2, radius: float) -> Dictionary:
 	for b in _plots:
 		if not is_instance_valid(b.mesh):
 			continue
-		var wp: Vector3 = b.mesh.global_position
+		var wp := _plot_world_pos(b)
 		if _cam.is_position_behind(wp):
 			continue
 		var d := _cam.unproject_position(wp).distance_to(screen_pos)
@@ -2607,7 +2693,7 @@ func _try_pick(screen_pos: Vector2, button: int, shift: bool = false) -> void:
 	var bestd = null
 	var bestd_d := _portal_hit_radius() * 0.75
 	for dp2 in _descend_portals:
-		if not is_instance_valid(dp2.mesh) or not dp2.mesh.visible:
+		if not is_instance_valid(dp2.mesh) or not dp2.mesh.is_visible_in_tree():
 			continue
 		var wpd: Vector3 = dp2.mesh.global_position
 		if _cam.is_position_behind(wpd):
@@ -2673,7 +2759,7 @@ func has_pickable_target(screen_pos: Vector2) -> bool:
 	if not _plot_at(screen_pos, _orb_hit_radius()).is_empty():
 		return true
 	for dp2 in _descend_portals:
-		if not is_instance_valid(dp2.mesh) or not dp2.mesh.visible:
+		if not is_instance_valid(dp2.mesh) or not dp2.mesh.is_visible_in_tree():
 			continue
 		var wpd: Vector3 = dp2.mesh.global_position
 		if _cam.is_position_behind(wpd):
@@ -2712,7 +2798,7 @@ func has_pickable_target_near(screen_pos: Vector2, radius: float) -> bool:
 	if not _plot_at(screen_pos, minf(radius, _orb_hit_radius())).is_empty():
 		return true
 	for dp2 in _descend_portals:
-		if not is_instance_valid(dp2.mesh) or not dp2.mesh.visible:
+		if not is_instance_valid(dp2.mesh) or not dp2.mesh.is_visible_in_tree():
 			continue
 		var wpd2: Vector3 = dp2.mesh.global_position
 		if _cam.is_position_behind(wpd2):
@@ -3105,6 +3191,9 @@ class CameraReticle extends Control:
 ## small fog circle.
 func _paint_camera_reticle() -> void:
 	if _sel_reticle == null or _cam == null:
+		return
+	if not _face.is_empty():
+		_paint_past_face()
 		return
 	var focused := _selected_plot()
 	var focus_pos = focused.get("grid_pos", null)

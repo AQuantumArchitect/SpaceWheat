@@ -81,6 +81,60 @@ func _past() -> bool:
 	return farm != null and is_instance_valid(farm) and farm.has_method("is_past") and farm.is_past()
 
 
+# ── the veil: a live page opened in the past ─────────────────────────────────
+var _past_veil: ColorRect = null
+var _past_veil_line: Label = null
+
+
+func _page_veiled() -> bool:
+	return _past_veil != null and _past_veil.visible
+
+
+## One rule: while the playhead is back, a top page that reads the live world (data on the
+## page, `reads_live_state`) is covered, takes no pointer, and hears only the keys that
+## close it. It writes nothing.
+func _refresh_past_veil() -> void:
+	var top: Control = overlay_stack.get_top() if overlay_stack else null
+	var veil := _past() and top != null and top != play_base \
+			and (not ("reads_live_state" in top) or bool(top.reads_live_state))
+	if not veil:
+		if _past_veil != null:
+			_past_veil.visible = false
+		if overlay_stack:
+			overlay_stack.veil_keys = []
+		return
+	var layer: Node = get_node_or_null("OverlayLayer")
+	if layer == null:
+		return
+	if _past_veil == null:
+		_past_veil = ColorRect.new()
+		_past_veil.name = "PastVeil"
+		_past_veil.color = Color(0.02, 0.03, 0.06, 0.92)
+		_past_veil.mouse_filter = Control.MOUSE_FILTER_STOP
+		_past_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_past_veil_line = Label.new()
+		_past_veil_line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_past_veil_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_past_veil_line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_past_veil_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_past_veil.add_child(_past_veil_line)
+		layer.add_child(_past_veil)
+	_past_veil_line.text = ToolConfig.PAST_PAGE_LINE \
+			% ToolConfig.verb_key(ToolConfig.hat_for_action("play_forward"), "play_forward")
+	_past_veil.z_index = top.z_index + 1
+	_past_veil.visible = true
+	# Above the pages in tree order (that is what picks), under the notification column.
+	layer.move_child(_past_veil, -1)
+	_raise_notification_column()
+	var keys: Array = [KEY_ESCAPE]
+	for menu in MenuRegistry.get_top_level_menus():
+		var page := str(menu.get("overlay_name", ""))
+		if page != "" and overlay_manager != null and overlay_manager.has_overlay(page) \
+				and overlay_manager.get_overlay(page) == top:
+			keys.append(int(menu.get("keycode", 0)))
+	overlay_stack.veil_keys = keys
+
+
 ## The hold changed what Ace F and the banner say.
 func _refresh_context_on_hold(_is_held: bool) -> void:
 	if _hint_toast_stack:
@@ -657,6 +711,9 @@ func _pin_cursor_surface() -> void:
 func _route_action_key(action_key: String, shift: bool = false, held: bool = false) -> void:
 	if action_key == "F" and not shift and _flatten_surface():
 		return
+	# A veiled page takes no verb, and none falls through it.
+	if _page_veiled():
+		return
 	# Overlay first — mirrors the keyboard fallthrough order.
 	if overlay_stack and not overlay_stack.is_empty():
 		var top = overlay_stack.get_top()
@@ -950,6 +1007,8 @@ func _ready() -> void:
 	# couldn't tick. When the last overlay closes onto a paused field, say
 	# so once (the pause-time hint expired minutes ago).
 	overlay_stack.stack_changed.connect(_refresh_flatten_label)
+	overlay_stack.stack_changed.connect(_refresh_past_veil)
+	paused_changed.connect(func(_held): _refresh_past_veil())
 	overlay_stack.overlay_pushed.connect(func(ov):
 		if ov and ov.has_signal("action_labels_changed"):
 			ov.action_labels_changed.connect(_refresh_flatten_label))

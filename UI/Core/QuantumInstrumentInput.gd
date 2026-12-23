@@ -1082,7 +1082,7 @@ func _execute_toggle_berry_track() -> Dictionary:
 	# fast-forward ~50× per berry instead of touching the dial).
 	if not _clock_taught:
 		_clock_taught = true
-		track_msg += "  ⏩ = speeds this biome's clock (up to ×32), − slows it."
+		track_msg += "  = speeds this biome's clock (up to ×32), − slows it."
 	_toast_player(track_msg)
 	var start_result := {"success": true, "tracking": true, "qubit": qid}
 	_record_projection_action("toggle_berry_track", start_result)
@@ -3697,7 +3697,7 @@ func _decrease_time_controls() -> void:
 	# The clock is a player control, not a dev dial — say it (fleet #5: 50+
 	# fast-forwards per berry because nobody knew = existed). Stride is the
 	# REAL multiplier (quantum_time_scale is vestigial); live cap ×32.
-	_toast_player("⏪ %s clock ×%d — = speeds it back up" % [target_biome_name, maxi(1, mini(stride_result.new_stride, 32))])
+	_toast_player("%s clock ×%d (slower) — = speeds it back up" % [target_biome_name, maxi(1, mini(stride_result.new_stride, 32))])
 
 
 ## One step of the biome clock, signed. The pointer twin of `−` / `=` — the
@@ -3750,7 +3750,7 @@ func _increase_time_controls() -> void:
 		speed_result.current_time_scale,
 		speed_result.new_time_scale
 	])
-	_toast_player("⏩ %s clock ×%d — loops ripen faster (- slows it)" % [target_biome_name, maxi(1, mini(stride_result.new_stride, 32))])
+	_toast_player("%s clock ×%d (faster) — loops ripen faster (− slows it)" % [target_biome_name, maxi(1, mini(stride_result.new_stride, 32))])
 
 func _decrease_stride() -> void:
 	# Decrease observation stride - slower playback (- key).

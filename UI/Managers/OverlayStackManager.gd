@@ -32,6 +32,10 @@ const Z_TIER_SYSTEM = 18
 # The overlay stack - topmost overlay receives input
 var overlay_stack: Array[Control] = []
 
+## Set by the shell while it veils the top page: the only keys that still pass, all of them
+## closing it. Empty = no veil.
+var veil_keys: Array = []
+
 # The permanent base (PlayBase sentinel). Never evicted by tier logic, never popped —
 # without this, the first MODAL-tier open (quests/map) silently evicted the
 # "permanent" base and left anonymous ghosts at the bottom of the stack.
@@ -193,6 +197,9 @@ func route_input(event: InputEvent) -> bool:
 	# Route input to the top overlay.
 
 	# Returns true if input was consumed by an overlay.
+	# A veiled page hears nothing: a close key goes on to the shell, the rest is dropped.
+	if not veil_keys.is_empty() and event is InputEventKey:
+		return not (event.keycode in veil_keys)
 	var top = get_top()
 	if top and top.has_method("handle_input"):
 		return top.handle_input(event)

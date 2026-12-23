@@ -35,6 +35,9 @@ signal action_labels_changed()
 var overlay_name: String = "overlay"
 var overlay_icon: String = ""
 var overlay_tier: int = 11  # Z_TIER_INFO=11, Z_TIER_MODAL=14, Z_TIER_SYSTEM=18
+## Does this page show the running world? While the playhead is back the shell veils such a
+## page (it would read the present). System and help pages set it false.
+var reads_live_state: bool = true
 
 var action_labels: Dictionary = {
 	"Q": "",

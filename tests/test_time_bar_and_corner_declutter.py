@@ -7,7 +7,8 @@ fighting for the same patch of screen. The banner and the toasts moved to
 bottom-LEFT and an inert TimeBar strip was scaffolded under the resource bar.
 
 PASS TWO, after the next screenshot. Three things the first pass got wrong or
-left half-done, pinned here so they cannot come back:
+left half-done, pinned here so they cannot come back (the TimeBar has since become a
+slider over the session clock; test_time_bar_scrub.py drives it):
 
   1. Bottom-LEFT was the wrong corner. The field's portal rail — the labelled
      biome orbs — runs down the empty LEFT side (QuantumField3D._rebuild_portals
@@ -26,24 +27,26 @@ left half-done, pinned here so they cannot come back:
 
 import json
 import os
-import shutil
 import subprocess
 
-import pytest
-
-from conftest import ROOT, read_source
+from conftest import ROOT, godot_or_fail, read_source
 
 
-def test_time_bar_cannot_eat_a_click() -> None:
-    # The strip is still draw-only: the transport chips that sit ON it are
-    # their own Controls, parented elsewhere, with their own hitboxes. A
-    # MOUSE_FILTER_IGNORE parent does not block them — and it does keep the
-    # bar itself from ever claiming a pick, which is this codebase's worst
-    # historical failure class (a decorative Control swallowing clicks).
+def test_only_the_track_between_the_chips_can_claim_a_scrub() -> None:
+    # The chips sit ON the strip as their own Controls with their own hitboxes. The bar
+    # passes what it does not use and claims a pick only on the track between them (a
+    # decorative Control swallowing clicks is this codebase's worst historical failure).
     src = read_source("UI/Widgets/TimeBar.gd")
-    assert "mouse_filter = Control.MOUSE_FILTER_IGNORE" in src
+    assert "mouse_filter = Control.MOUSE_FILTER_PASS" in src
     assert "MOUSE_FILTER_STOP" not in src
     assert "add_child(" not in src
+    has_point = src.split("func _has_point", 1)[1].split("\nfunc ", 1)[0]
+    assert "_track.has_point(point)" in has_point
+    assert "session_clock_s" in has_point and "stack.is_empty()" in has_point
+    for chips in ("clock_speed_row", "multi_select_row"):
+        assert "bars.%s.get_combined_minimum_size().x" % chips in src
+    assert "InputEventMouseButton" in src and "InputEventScreenDrag" in src
+    assert "farm.transport_seek(" in src
 
 
 def test_time_bar_height_is_a_layout_authority() -> None:
@@ -140,8 +143,7 @@ def test_the_transport_carries_pause_and_never_owns_the_bit() -> None:
 
 
 def test_clock_readout_follows_stride_pause_and_biome(tmp_path) -> None:
-    if shutil.which("godot") is None:
-        pytest.skip("godot not available on PATH")
+    godot_or_fail("clock readout probe")
     env = dict(os.environ, APPDATA=str(tmp_path), XDG_DATA_HOME=str(tmp_path))
     probe = subprocess.run(
         ["godot", "--headless", "--script", "tests/time_bar_speed_probe.gd"],

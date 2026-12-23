@@ -176,7 +176,7 @@ func bind_quantum_input(instrument_input) -> void:
 		# lands on the identical pair. Before this the biome clock had NO
 		# pointer path — and Act 0's own icon ritual needs real time to ripen
 		# (a mouse-only leg measured ~6% per 15s at ×1), while the tracking hint
-		# told the player "⏩ = speeds this biome's clock" about a control they
+		# told the player "= speeds this biome's clock" about a control they
 		# could not reach.
 		var clock_row = action_bar_manager.get_clock_row()
 		if clock_row and clock_row.has_signal("speed_step_requested"):

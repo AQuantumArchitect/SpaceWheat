@@ -165,6 +165,7 @@ var _confirm_message: Label = null
 func _init() -> void:
 	name = "EscapeMenu"
 	overlay_name = "escape_menu"
+	reads_live_state = false   # system page: reads no world, and Save must work in the past
 	overlay_tier = 18
 	panel_title = "PAUSED"
 	panel_title_size = 22

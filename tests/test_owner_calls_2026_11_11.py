@@ -72,7 +72,8 @@ def test_gate_walks_lock_the_clock_first():
     for fn in ("_gate_word(", "_entangle("):
         body = guide.split("static func " + fn, 1)[1].split("\nstatic func ", 1)[0]
         assert "_hold_clock(q)" in body
-    assert "− (⏪)" in _find_by_body("Two Chores, One Thread")["offer"]["hint"]
+    hint = _find_by_body("Two Chores, One Thread")["offer"]["hint"]
+    assert "Slow the Forest first: − until" in hint and "⏪" not in hint
 
 
 def _find_by_body(prefix: str) -> dict:
