@@ -503,7 +503,10 @@ func _process(delta: float) -> void:
 	# evolution loop that used to live here was deleted 2026-07-06 — it was a
 	# silent second integrator authority that ran whenever the batcher had not
 	# (or could not) claim the biome, at seconds-per-frame cost.
-	time_tracker.update(delta)
+	# A held world's clocks stand (Farm.world_held).
+	var farm = InstrumentLocator.resolve_active_farm(self)
+	if farm == null or not farm.has_method("world_held") or not farm.world_held():
+		time_tracker.update(delta)
 	if quantum_evolution_enabled and not get_meta("batched_evolution", false):
 		_warn_unclaimed_once(delta)
 

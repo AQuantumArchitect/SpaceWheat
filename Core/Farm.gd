@@ -1564,7 +1564,8 @@ func _process_mushroom_composting(delta: float):
 
 	# Composting rate scales with number of planted mushrooms
 	# Ratio: 2 detritus → 1 mushroom
-	if not economy or not grid:
+	# A held world composts nothing (world_held: the pause and the past alike).
+	if not economy or not grid or world_held():
 		return
 
 	# PERFORMANCE: Use cached mushroom count instead of iterating every frame

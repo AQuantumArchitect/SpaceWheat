@@ -62,6 +62,11 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var t0 = Time.get_ticks_usec()
+	# A held world is worth no time to anything that accumulates it (the lesson's
+	# wait, a timed commitment's clock). The rest of this pass reads, it does not count.
+	var farm = _get_active_farm()
+	if farm != null and farm.has_method("world_held") and farm.world_held():
+		delta = 0.0
 	# Story flags don't require a biome — evaluate unconditionally.
 	_evaluate_story_flags()
 	_tick_wayfinding_lesson(delta)

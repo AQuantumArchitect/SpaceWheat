@@ -14,6 +14,7 @@ extends "res://tests/smoke_test_base.gd"
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const GranularityController = preload("res://Core/Utilities/GranularityController.gd")
 const AceChipResolvers = preload("res://Core/UI/AceChipResolvers.gd")
+const QuestTypes = preload("res://Core/Quests/QuestTypes.gd")
 
 
 class _Ctx:
@@ -73,12 +74,83 @@ func _fingerprint() -> String:
 	out["clock"] = str(farm.session_clock_s)
 	var qm = shell.quest_manager
 	out["quests"] = var_to_str(qm.active_quests.keys()) if qm != null else ""
+	out["held " + "trackers"] = _held_readings()
 	var keys := out.keys()
 	keys.sort()
 	var text := PackedStringArray()
 	for k in keys:
 		text.append("%s=%s" % [k, out[k]])
 	return "\n".join(text)
+
+
+# ── the wall-frame movers: composting, a timed commitment, a biome's clock ──
+
+const TIMED_QUEST := 990001
+
+
+## Give each wall-frame mover something to move.
+func _stage_held_movers(here: String) -> void:
+	for n in farm.grid.get_biome_names():
+		var biome = farm.grid.get_biome(str(n))
+		biome.time_tracker.time_elapsed = 1.0
+		# Its own frame tick too, as enable_simulation gives a biome the batcher
+		# has not claimed.
+		biome.set_process(true)
+	farm.economy.add_resource("🍂", 100, "probe")
+	farm._cached_mushroom_count = 4
+	farm._mushroom_count_dirty = false
+	farm.set_meta("composting_accumulator", 1.99)
+	shell.quest_manager.current_biome = farm.grid.get_biome(here)
+	shell.quest_manager.active_quests[TIMED_QUEST] = {"id": TIMED_QUEST, "status": "active",
+			"type": QuestTypes.Type.PREVENT_DECOHERENCE, "min_purity": 0.0, "duration": 100000.0,
+			"elapsed": 0.0}
+
+
+func _held_readings() -> String:
+	var clocks := []
+	for n in farm.grid.get_biome_names():
+		clocks.append(farm.grid.get_biome(str(n)).time_tracker.time_elapsed)
+	var quest: Dictionary = shell.quest_manager.active_quests.get(TIMED_QUEST, {})
+	return var_to_str([farm.economy.get_resource("🍄"), farm.economy.get_resource("🍂"),
+			farm.get_meta("composting_accumulator", 0.0), quest.get("elapsed", -1.0), clocks])
+
+
+## Real time enough for physics ticks and frames at any host speed.
+func _wait_wall() -> void:
+	var until := Time.get_ticks_msec() + 1500
+	var n := 0
+	while Time.get_ticks_msec() < until or n < 30:
+		await process_frame
+		n += 1
+
+
+## Held by the Ace's pause and by the past alike; running, each one moves.
+func _check_held_world(here: String) -> void:
+	shell._set_global_paused(true)
+	await _frames(3)
+	_stage_held_movers(here)
+	var still := _held_readings()
+	await _wait_wall()
+	_check(_held_readings() == still, "under the pause nothing moves on wall frames",
+			"%s -> %s" % [still, _held_readings()])
+	shell._set_global_paused(false)
+	await _frames(3)
+	_enter_past()
+	_stage_held_movers(here)
+	still = _held_readings()
+	await _wait_wall()
+	_check(_held_readings() == still, "in the past nothing moves on wall frames",
+			"%s -> %s" % [still, _held_readings()])
+	farm.transport_now()
+	await _wait_wall()
+	var was: Array = str_to_var(still)
+	var moved: Array = str_to_var(_held_readings())
+	_check(moved[0] > was[0] and moved[1] < was[1], "running, the mushrooms compost", "%s -> %s" % [was, moved])
+	_check(moved[3] > was[3], "running, the timed commitment counts", "%s -> %s" % [was[3], moved[3]])
+	_check(moved[4] != was[4], "running, the biome clocks tick", "%s -> %s" % [was[4], moved[4]])
+	shell.quest_manager.active_quests.erase(TIMED_QUEST)
+	for n in farm.grid.get_biome_names():
+		farm.grid.get_biome(str(n)).set_process(false)
 
 
 func _first_difference(a: String, b: String) -> String:
@@ -232,6 +304,7 @@ func _run() -> void:
 	await _frames(3)
 
 	await _check_multi_latch()
+	await _check_held_world(here)
 
 	_enter_past()
 	_check(farm.is_past() and farm.world_held() and not shell.paused, "the past holds the world, not the player's bit")

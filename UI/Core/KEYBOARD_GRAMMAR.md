@@ -437,6 +437,8 @@ Back, Pause and Play): pause and play write `paused: bool` on **PlayerShell**; B
 the bar move a playhead over the record (`Farm.transport_*`) and never write that bit.
 `Farm.world_held()` is the one answer to "is time flowing" (paused, or the playhead is
 back); `paused_changed(is_held)` carries it, and `Farm._physics_process` checks it first.
+Whatever else moves the world on wall frames (composting, a timed commitment's clock, a
+biome's clock) asks it too: held by the pause or by the past, none of them moves.
 
 While the playhead is back the past is read-only: `Farm.refusal_in_past(verb)` is the one
 rule, asked at two doors (the instrument input and the rig).
