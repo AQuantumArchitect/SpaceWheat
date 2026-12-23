@@ -81,9 +81,12 @@ const DEV_ACTIONS := [
 const ITEM_KEYS := ["G", "H", "J", "K", "L", ";"]
 
 const NUM_KEEP_SLOTS := 3
-# Save tab shows the 3 manual slots (rows 0-2) plus the 3-slot autosave ring
-# (virtual rows 3-5, load/inspect only — the game writes them).
-const NUM_KEEP_ROWS := NUM_KEEP_SLOTS + SaveStore.NUM_AUTO_SLOTS
+# Save tab shows the 3 manual slots (rows 0-2), the 3-slot autosave ring (rows 3-5)
+# and this run's story shelf (one row per beat, from row 6) — the last two are
+# load/inspect only, the game writes them.
+const FIRST_STORY_ROW := NUM_KEEP_SLOTS + SaveStore.NUM_AUTO_SLOTS
+# Story rows shown at once; the page follows the selection.
+const STORY_PAGE_ROWS := 4
 
 # The scenario a fresh player drops into when there's no save to continue: "The Demos" (the
 # guided tutorial). Kept in sync with SaveStore.DEFAULT_SCENARIO_ID so the menu default, a
@@ -124,6 +127,7 @@ var _pending_action: int = PendingAction.NONE
 # Tab-local selection indices.
 var _keep_slot: int = 0
 var _keep_peeking: bool = false  # E toggles expanded save-slot inspector
+var _story_rows: Array = []      # SaveStore.list_story_shelf of the live run
 var _run_peeking: bool = false   # E toggles expanded run-stats inspector
 var _new_item: int = 0           # selected scenario index in New tab
 var _new_peeking: bool = false   # E toggles scenario detail panel
@@ -499,15 +503,78 @@ func _build_keep_body() -> void:
 	_body_box.add_child(_make_section_header("autosaves"))
 	for i in range(SaveStore.NUM_AUTO_SLOTS):
 		_body_box.add_child(_make_auto_slot_row(i))
+	_refresh_story_rows()
+	_add_story_section()
 	if _keep_peeking:
 		_body_box.add_child(_make_spacer(6))
 		if _keep_slot < NUM_KEEP_SLOTS:
 			_body_box.add_child(_make_keep_peek_panel(_keep_slot))
+		elif _keep_slot >= FIRST_STORY_ROW:
+			_body_box.add_child(_make_story_peek_panel(_keep_slot - FIRST_STORY_ROW))
 		else:
 			_body_box.add_child(_make_auto_peek_panel(_keep_slot - NUM_KEEP_SLOTS))
 	_body_box.add_child(_make_spacer(4))
-	var hint := _make_muted_label("GHJ slots · KL; autosaves  ·  Q load  ·  E inspect  ·  R save", 11)
+	var hint := _make_muted_label("GHJ slots · KL; autosaves  ·  A/D every row  ·  Q load  ·  E inspect  ·  R save", 11)
 	_body_box.add_child(hint)
+
+## Read from disk when the tab draws or is asked about; a run with no live farm has none.
+func _refresh_story_rows() -> void:
+	var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
+	_story_rows = []
+	if gsm and gsm.get("active_farm") != null and is_instance_valid(gsm.active_farm):
+		_story_rows = SaveStore.list_story_shelf(str(gsm.current_scenario_id), str(gsm.active_farm.run_id))
+	if _keep_slot >= _keep_row_count():
+		_keep_slot = _keep_row_count() - 1
+
+func _keep_row_count() -> int:
+	return FIRST_STORY_ROW + _story_rows.size()
+
+func _story_row_text(row: Dictionary) -> String:
+	return "%s  ·  %s" % [str(row.title), _format_clock(float(row.clock_s))]
+
+func _add_story_section() -> void:
+	if _story_rows.is_empty():
+		return
+	_body_box.add_child(_make_spacer(4))
+	_body_box.add_child(_make_section_header("story"))
+	var page := maxi(0, _keep_slot - FIRST_STORY_ROW) / STORY_PAGE_ROWS
+	var start := page * STORY_PAGE_ROWS
+	for i in range(start, mini(start + STORY_PAGE_ROWS, _story_rows.size())):
+		_body_box.add_child(_make_story_slot_row(i))
+	var pages := (_story_rows.size() + STORY_PAGE_ROWS - 1) / STORY_PAGE_ROWS
+	if pages > 1:
+		_body_box.add_child(_make_nav_pager("page %d/%d · A/D" % [page + 1, pages]))
+
+func _make_story_slot_row(story_idx: int) -> Control:
+	var virtual_idx := FIRST_STORY_ROW + story_idx
+	var row := HBoxContainer.new()
+	row.name = "StoryRow_%d" % story_idx
+	ClickWire.attach(row, _select_item_in_tab.bind(virtual_idx))
+	row.add_theme_constant_override("separation", 10)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_make_key_chip("·"))
+	var name_lbl := Label.new()
+	name_lbl.text = _story_row_text(_story_rows[story_idx])
+	name_lbl.add_theme_font_size_override("font_size", 12)
+	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var selected := virtual_idx == _keep_slot
+	name_lbl.add_theme_color_override("font_color",
+			UIStyleFactory.COLOR_TAB_ACTIVE if selected else UIStyleFactory.COLOR_ITEM_IDLE)
+	if selected:
+		name_lbl.text = "▸ " + name_lbl.text
+	row.add_child(name_lbl)
+	return row
+
+func _make_story_peek_panel(story_idx: int) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	if story_idx < 0 or story_idx >= _story_rows.size():
+		return box
+	var entry: Dictionary = _story_rows[story_idx]
+	box.add_child(_make_kv_row("story beat", str(entry.title)))
+	box.add_child(_make_kv_row("session clock", _format_clock(float(entry.clock_s))))
+	box.add_child(_make_kv_row("file", str(entry.path).get_file()))
+	return box
 
 func _toggle_keep_peek() -> void:
 	_keep_peeking = not _keep_peeking
@@ -1676,7 +1743,7 @@ func _is_consumed_keyboard_row(keycode: int) -> bool:
 func _select_item_in_tab(slot: int) -> void:
 	match _current_tab:
 		Tab.KEEP:
-			if slot < NUM_KEEP_ROWS and _keep_slot != slot:
+			if slot < _keep_row_count() and _keep_slot != slot:
 				_keep_slot = slot
 				_refresh_body()
 				_refresh_verb_chips()  # R blanks on read-only autosave rows
@@ -1725,7 +1792,7 @@ func _on_navigate(direction: Vector2i) -> void:
 	var step: int = signi(direction.x)
 	match _current_tab:
 		Tab.KEEP:
-			_keep_slot = wrapi(_keep_slot + step, 0, NUM_KEEP_ROWS)
+			_keep_slot = wrapi(_keep_slot + step, 0, _keep_row_count())
 			_refresh_body()
 			_refresh_verb_chips()
 		Tab.NEW:
@@ -2032,6 +2099,9 @@ func _save_to_selected_slot() -> void:
 	var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
 	if not gsm or not ("save_load" in gsm):
 		return
+	if _keep_slot >= FIRST_STORY_ROW:
+		RefusalVoice.note("story rows are written by the game — pick slot 1-%d to save" % NUM_KEEP_SLOTS)
+		return
 	if _keep_slot >= NUM_KEEP_SLOTS:
 		RefusalVoice.note("autosave rows are written by the game — pick slot 1-%d to save" % NUM_KEEP_SLOTS)
 		return
@@ -2064,7 +2134,9 @@ func _load_from_selected_slot() -> void:
 	var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
 	if not gsm or not ("save_load" in gsm):
 		return
-	if _keep_slot >= NUM_KEEP_SLOTS:
+	if _keep_slot >= FIRST_STORY_ROW:
+		pass   # a story row is only there when its file is
+	elif _keep_slot >= NUM_KEEP_SLOTS:
 		if not SaveStore.auto_save_exists(_keep_slot - NUM_KEEP_SLOTS):
 			RefusalVoice.note("this autosave slot is empty")
 			return
@@ -2086,7 +2158,11 @@ func _do_load_from_selected_slot() -> void:
 	if not gsm or not ("save_load" in gsm):
 		return
 	var ok: bool
-	if _keep_slot >= NUM_KEEP_SLOTS:
+	if _keep_slot >= FIRST_STORY_ROW:
+		var story_idx := _keep_slot - FIRST_STORY_ROW
+		ok = story_idx < _story_rows.size() \
+				and await gsm.save_load.load_and_apply_path(str(_story_rows[story_idx].path))
+	elif _keep_slot >= NUM_KEEP_SLOTS:
 		ok = await gsm.save_load.load_and_apply_path(SaveStore.get_auto_save_path(_keep_slot - NUM_KEEP_SLOTS))
 	else:
 		ok = await gsm.save_load.load_and_apply(_keep_slot)
@@ -2182,11 +2258,21 @@ func get_visible_data() -> Dictionary:
 			"selected": (NUM_KEEP_SLOTS + i) == _keep_slot,
 			"detail": _auto_slot_detail_text(i),
 		})
+	_refresh_story_rows()
+	var story_slots: Array = []
+	for i in range(_story_rows.size()):
+		story_slots.append({
+			"story_index": i,
+			"beat_id": str(_story_rows[i].beat_id),
+			"selected": (FIRST_STORY_ROW + i) == _keep_slot,
+			"detail": _story_row_text(_story_rows[i]),
+		})
 	return {
 		"tab": _current_tab,
 		"frame_label": frame_id,
 		"save_slots": save_slots,
 		"auto_slots": auto_slots,
+		"story_slots": story_slots,
 	}
 
 func get_transitions() -> Array:

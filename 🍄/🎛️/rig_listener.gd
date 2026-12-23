@@ -22,6 +22,7 @@ extends SceneTree
 ## - active_quests
 ## - known_icons
 ## - story_flags — returns {flags_fired: {id→phrame}, story_log: [{id,act,arc_beat,...}]}
+## - story_shelf — returns {run_id, rows: [{path, beat_id, title, clock_s}]} (this run's story saves)
 ## - consume_berry: {biome?: String, count?: int, phase_each?: float} — rig-only: advance berry harvest counter
 ## - bridge_build: {a: {biome, north, south}, b: {biome, north, south}} — raise a Majorana span
 ## - bridge_braid: {id: int, end: "a"|"b"} — S at end a, √X at end b
@@ -107,7 +108,7 @@ const PAST_OK := [
 	"policy_snapshot", "predicate_score", "probability_map", "quest_ledger",
 	"quest_pred_scores", "quest_projection", "realization_debug", "recommend_timescale",
 	"resource_mutations", "resource_snapshot", "save_info", "story_chatter", "story_flags",
-	"story_offers", "submenu_state", "terminal_state", "timescale_projection", "ui_lint_dump",
+	"story_offers", "story_shelf", "submenu_state", "terminal_state", "timescale_projection", "ui_lint_dump",
 	"ui_stack", "ui_unlocks", "viz_bloch", "widget_snapshot", "witness_forecast",
 	"witness_gauge", "witness_graph", "world_tree",
 	# player input
@@ -1404,6 +1405,15 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				result["past"] = bool(_farm.is_past())
 				result["held"] = bool(_farm.world_held())
 				result["paused"] = bool(_shell.paused) if _shell != null and ("paused" in _shell) else false
+
+		"story_shelf":
+			# Read-only: this run's story saves, oldest clock first.
+			var shelf_gsm = get_root().get_node_or_null("GameStateManager")
+			if _farm == null or shelf_gsm == null:
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_farm"}
+			else:
+				result["run_id"] = str(_farm.run_id)
+				result["rows"] = SaveStore.list_story_shelf(str(shelf_gsm.current_scenario_id), str(_farm.run_id))
 
 		"parity_state":
 			# Read-only: the UI state a key/click pair must start from — hat, mode,

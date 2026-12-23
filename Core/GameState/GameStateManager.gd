@@ -101,6 +101,7 @@ func _refresh_runtime_bindings() -> void:
 
 	if "farm" in shell:
 		shell.farm = farm
+		RuntimeMount.bind_farm_listeners(farm, shell, self)
 
 	var farm_ui = shell.get_farm_ui() if shell.has_method("get_farm_ui") else null
 	if farm_ui and farm_ui.has_method("setup_farm"):

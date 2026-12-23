@@ -16,6 +16,9 @@ class LifecycleSpy:
 
 class FarmStub:
 	extends Node
+	# What the menu reads off a live farm: the clock (status line) and the run (story shelf).
+	var session_clock_s: float = 0.0
+	var run_id: String = ""
 
 
 func _init() -> void:

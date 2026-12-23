@@ -279,8 +279,6 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 
 	# Set farm reference in PlayerShell (needed for quest board)
 	shell.farm = farm
-	if not farm.transport_changed.is_connected(shell._on_transport_changed):
-		farm.transport_changed.connect(shell._on_transport_changed)
 	_verbose.info("boot", "✓", "Farm reference set in PlayerShell")
 
 	# Setup remaining FarmUI parts (ResourcePanel wiring, signal connections)
@@ -473,18 +471,11 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 					shell.quest_manager.story_flag_fired.connect(ending_cb)
 					_verbose.info("boot", "🚪", "island_free ceremony listener armed")
 
-	# Autosave ring: every story beat + a 5-minute heartbeat write into the
-	# 3 rotating auto slots (SaveLoadCoordinator.autosave is throttled and
-	# boot-gated). Runs headless too — rig sessions deserve recovery as well.
+	# Story shelf and autosave ring: every story beat writes its shelf file and, with a
+	# 5-minute heartbeat, the 3 rotating auto slots (SaveLoadCoordinator.autosave is
+	# throttled and boot-gated). Runs headless too — rig sessions deserve recovery as well.
 	var gsm_auto = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
 	if gsm_auto and "save_load" in gsm_auto and gsm_auto.save_load:
-		if "quest_manager" in shell and shell.quest_manager \
-				and shell.quest_manager.has_signal("story_flag_fired"):
-			var auto_cb := func(_flag_id: String, _flag: Dictionary):
-				# Deferred: the flag fires mid-action; capture at a frame boundary.
-				gsm_auto.save_load.call_deferred("autosave", "story beat")
-			if not shell.quest_manager.story_flag_fired.is_connected(auto_cb):
-				shell.quest_manager.story_flag_fired.connect(auto_cb)
 		var auto_timer := Timer.new()
 		auto_timer.name = "AutosaveHeartbeat"
 		auto_timer.wait_time = 300.0
@@ -495,6 +486,7 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 		)
 		shell.add_child(auto_timer)
 		_verbose.info("boot", "🔁", "Autosave ring armed (story beats + 5-min heartbeat)")
+	bind_farm_listeners(farm, shell, gsm_auto)
 
 	# Create SnapshotService for diagnostics/state snapshots shared by UI + headless runners
 	const SnapshotServiceClass = preload("res://Core/Instrumentation/SnapshotService.gd")
@@ -507,6 +499,26 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 	_verbose.info("boot", "🎛️", "SnapshotService ready (diagnostics + rig snapshots)")
 
 	_verbose.info("boot", "✓", "QuantumInstrumentInput created (Musical Spindle)")
+
+
+## What listens to one farm through the shell, which outlives it: the hold, and the story
+## beats' shelf and autosave writes. stage_ui binds the booted farm; a path load binds the
+## farm it built (GameStateManager._refresh_runtime_bindings).
+static func bind_farm_listeners(farm: Node, shell: Node, gsm: Node) -> void:
+	if not farm.transport_changed.is_connected(shell._on_transport_changed):
+		farm.transport_changed.connect(shell._on_transport_changed)
+	shell._on_transport_changed(farm.is_past())
+	var quests = shell.get("quest_manager")
+	if quests == null or gsm == null or gsm.get("save_load") == null:
+		return
+	# A bound Callable counts as connected whatever it is bound to, so the last farm's
+	# shelf hook has to go before this one's can be connected.
+	var shelve: Callable = gsm.save_load.shelve_story_beat.bind(farm.get_instance_id())
+	if quests.story_flag_fired.is_connected(shelve):
+		quests.story_flag_fired.disconnect(shelve)
+	quests.story_flag_fired.connect(shelve)
+	if not quests.story_flag_fired.is_connected(gsm.save_load.autosave_on_beat):
+		quests.story_flag_fired.connect(gsm.save_load.autosave_on_beat)
 
 
 func stage_music() -> void:

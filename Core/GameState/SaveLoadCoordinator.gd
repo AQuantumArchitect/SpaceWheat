@@ -52,6 +52,38 @@ func autosave(reason: String = "") -> bool:
 	return false
 
 
+## A story flag fired: write the run as it stands onto the story shelf. Bound with the
+## farm's instance id (RuntimeMount.bind_farm_listeners), checked now and again when the
+## write runs, so a deferred beat is never written from another session's farm. The write
+## is deferred past StoryEngine's story_log append, which hangs on the same signal.
+func shelve_story_beat(flag_id: String, flag_data: Dictionary, farm_id: int) -> void:
+	if flag_id == "" or not _can_shelve(farm_id):
+		return
+	call_deferred("_write_story_shelf", flag_id, str(flag_data.get("display_name", flag_id)), farm_id)
+
+
+func _can_shelve(farm_id: int) -> bool:
+	var farm = _gsm.active_farm
+	return _gsm.phase == SessionLifecycle.SessionPhase.RUNNING \
+		and is_instance_valid(farm) and farm.get_instance_id() == farm_id \
+		and farm.is_boot_finalized()
+
+
+## Never touches the autosave throttle or last_active_slot.
+func _write_story_shelf(flag_id: String, title: String, farm_id: int) -> void:
+	if not _can_shelve(farm_id):
+		return
+	var state: GameState = _gsm.capture_state_from_game()
+	var result := SaveStore.save_story(state, flag_id, title)
+	if result != OK:
+		push_error("SaveLoadCoordinator: story shelf write failed for %s (%s)" % [flag_id, error_string(result)])
+
+
+## The autosave ring's story-beat hook. Deferred: the flag fires mid-action.
+func autosave_on_beat(_flag_id: String, _flag: Dictionary) -> void:
+	call_deferred("autosave", "story beat")
+
+
 func new_game(scenario_id: String = SaveStore.DEFAULT_SCENARIO_ID) -> GameState:
 	if _verbose:
 		_verbose.info("quest", "🎮", "Starting new game with scenario: " + scenario_id)
