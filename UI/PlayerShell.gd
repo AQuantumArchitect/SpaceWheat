@@ -91,8 +91,8 @@ func _page_veiled() -> bool:
 
 
 ## One rule: while the playhead is back, a top page that reads the live world (data on the
-## page, `reads_live_state`) is covered, takes no pointer, and hears only the keys that
-## close it. It writes nothing.
+## page, `reads_live_state`) is covered, and hears only the keys that close it; a tap on
+## the veil closes it too. It writes nothing.
 func _refresh_past_veil() -> void:
 	var top: Control = overlay_stack.get_top() if overlay_stack else null
 	var veil := _past() and top != null and top != play_base \
@@ -111,6 +111,7 @@ func _refresh_past_veil() -> void:
 		_past_veil.name = "PastVeil"
 		_past_veil.color = Color(0.02, 0.03, 0.06, 0.92)
 		_past_veil.mouse_filter = Control.MOUSE_FILTER_STOP
+		_past_veil.gui_input.connect(_on_past_veil_input)
 		_past_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_past_veil_line = Label.new()
 		_past_veil_line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -119,8 +120,7 @@ func _refresh_past_veil() -> void:
 		_past_veil_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_past_veil.add_child(_past_veil_line)
 		layer.add_child(_past_veil)
-	_past_veil_line.text = ToolConfig.PAST_PAGE_LINE \
-			% ToolConfig.verb_key(ToolConfig.hat_for_action("play_forward"), "play_forward")
+	_past_veil_line.text = ToolConfig.PAST_PAGE_LINE
 	_past_veil.z_index = top.z_index + 1
 	_past_veil.visible = true
 	# Above the pages in tree order (that is what picks), under the notification column.
@@ -133,6 +133,14 @@ func _refresh_past_veil() -> void:
 				and overlay_manager.get_overlay(page) == top:
 			keys.append(int(menu.get("keycode", 0)))
 	overlay_stack.veil_keys = keys
+
+
+## The pointer's way out of a veiled page: a tap (the release, so nothing beneath gets
+## the other half) does what Escape does.
+func _on_past_veil_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_past_veil.accept_event()
+		_close_all_menus()
 
 
 ## The hold changed what Ace F and the banner say.

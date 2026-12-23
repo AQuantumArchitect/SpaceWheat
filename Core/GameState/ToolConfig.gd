@@ -669,9 +669,9 @@ const _HOLD_OF := {CHORD_SHIFT: CHORD_SHIFT_HOLD}
 
 
 ## The past is read-only. One line says how to get back (keys: back, pause, forward,
-## forward), and one says a page is reading the present (key: forward).
+## forward), and one says a page is reading the present (no key: it is on every veiled page).
 const PAST_REFUSAL := "the past is held — %s back, %s hold, %s forward; %s to now plays on"
-const PAST_PAGE_LINE := "the past — this page reads the present; %s plays to now"
+const PAST_PAGE_LINE := "the past — this page reads the present; close it first"
 
 
 ## True when verb `action` is one the past allows: its own row, on its plain key, says

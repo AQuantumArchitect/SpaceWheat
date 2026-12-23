@@ -302,8 +302,8 @@ func _check_veil(_here: String) -> void:
 	var veil = shell.get_node_or_null("OverlayLayer/PastVeil")
 	if veil == null:
 		return
-	var want: String = ToolConfig.PAST_PAGE_LINE % ToolConfig.verb_key(ace, "play_forward")
-	_check(veil.get_child(0).text == want, "the veil says the line", veil.get_child(0).text)
+	_check(veil.get_child(0).text == ToolConfig.PAST_PAGE_LINE, "the veil says the line", veil.get_child(0).text)
+	_check_line_names_no_key(veil.get_child(0).text)
 	var seen := func() -> String:
 		return var_to_str([board.frame_id, board.get_visible_data(), shell.quest_manager.active_quests.keys()])
 	var before: String = seen.call()
@@ -312,14 +312,14 @@ func _check_veil(_here: String) -> void:
 	await _key(KEY_R)   # accept the row
 	shell._route_action_key("R")
 	shell._route_action_key("Q")
-	await _click(shell.get_viewport_rect().get_center())
 	_check(seen.call() == before and shell.overlay_stack.get_top() == board,
-			"no key, chip or tap reaches a veiled page", board.frame_id)
+			"no key or chip reaches a veiled page", board.frame_id)
 	await _key(KEY_ESCAPE)
 	_check(shell.overlay_stack.is_empty() and not _veil_up(), "Escape closes the veiled page")
 	await _key(quests_key)
 	await _key(quests_key)
 	_check(shell.overlay_stack.is_empty(), "the page's own key closes it too")
+	await _check_veil_tap()
 	_check(bar._history != null, "the bar is up")
 	await _key(quests_key)
 	_check(not bar._has_point(bar._track.get_center()), "the bar takes no pointer while a page is open")
@@ -345,6 +345,36 @@ func _check_veil(_here: String) -> void:
 	_check(int(data.tab) == menu.Tab.KEEP and not (data.save_slots as Array).is_empty()
 			and not (data.auto_slots as Array).is_empty(), "its Save tab lists rows", str(data.tab))
 	await _key(KEY_ESCAPE)
+
+
+## The line is shown on every page under every hat, so it spells no key of any hat.
+func _check_line_names_no_key(line: String) -> void:
+	var named: PackedStringArray = []
+	for hat in ToolConfig.FRAME_IDS:
+		for key in ["Q", "E", "R", "F"]:
+			if line.contains(" %s " % key) or line.contains("%%"):
+				named.append(key)
+	_check(named.is_empty(), "the veil line names no key", line)
+
+
+## A tap on the veil closes the page and the tap does nothing else: on the board and on
+## the pages with no F verb alike.
+func _check_veil_tap() -> void:
+	var tried := 0
+	var quests_before := var_to_str(shell.quest_manager.active_quests.keys())
+	for menu in MenuRegistry.get_top_level_menus():
+		if not str(menu.id) in ["quests", "atlas", "map_meta"]:
+			continue
+		tried += 1
+		await _key(int(menu.keycode))
+		_check(_veil_up(), "%s opens veiled for the tap" % str(menu.id))
+		await _click(shell.get_viewport_rect().get_center())
+		_check(shell.overlay_stack.is_empty() and not _veil_up() and farm.is_past(),
+				"a tap on the veil closes %s and the past stands" % str(menu.id))
+		if not shell.overlay_stack.is_empty():
+			await _key(KEY_ESCAPE)
+	_check(tried == 3, "three veiled pages were tapped", str(tried))
+	_check(var_to_str(shell.quest_manager.active_quests.keys()) == quests_before, "and no tap accepted anything")
 
 
 ## F on a veiled page: the key and the chip do one thing. A page with no F verb of its own
