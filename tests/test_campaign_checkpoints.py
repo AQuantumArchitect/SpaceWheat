@@ -19,7 +19,7 @@ Plus one fire_flag consequence test: forcing a flag through the REAL
 _fire_story_flag path must land it in story_flags_fired, append its beat to the
 story log, and put its arc_quest on the offer board.
 
-Skip with SW_SKIP_LONG=1 (also skipped without godot on PATH).
+Skip with SW_SKIP_LONG=1 (fails without godot on PATH).
 """
 
 import os

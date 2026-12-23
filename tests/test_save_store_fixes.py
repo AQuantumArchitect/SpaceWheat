@@ -22,9 +22,14 @@ def test_a_save_newer_than_this_build_is_not_compatible():
     assert "version <= GameState.CURRENT_SAVE_VERSION" in body
 
 
-@pytest.mark.parametrize("name", ["_encode_complex_matrix", "_decode_complex_matrix"])
-def test_both_codec_functions_copy_their_buffers(name):
-    assert ".duplicate()" in _func_body("Core/GameState/GameStateSerializer.gd", name)
+# The whole buffer expression: the functions also copy the Dictionary that holds it, so a
+# bare ".duplicate()" would be found with the buffer copy gone.
+@pytest.mark.parametrize("name, buffer_copy", [
+    ("_encode_complex_matrix", 'encoded.data = encoded.data.duplicate()'),
+    ("_decode_complex_matrix", 'PackedFloat64Array(encoded.get("data", [])).duplicate()'),
+])
+def test_both_codec_functions_copy_their_buffers(name, buffer_copy):
+    assert buffer_copy in _func_body("Core/GameState/GameStateSerializer.gd", name)
 
 
 @pytest.fixture(scope="module")

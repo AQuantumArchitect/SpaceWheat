@@ -12,7 +12,7 @@ all three campaigns, start_at_beat then assert
   * the hats / menus / overlays the spec unlocks are visible per UIProgression,
   * the charted ancestor biomes the fixture promises are loaded.
 
-Skip the slow half with SW_SKIP_LONG=1 (it also skips itself without godot).
+Skip the slow half with SW_SKIP_LONG=1 (without godot it fails).
 """
 import os
 import sys

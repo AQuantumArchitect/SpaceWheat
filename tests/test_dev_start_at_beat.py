@@ -7,7 +7,7 @@ action, R into the picker, R through campaign/act, R on the beat. Dev-only:
 the Dev tab keeps its gate (UIProgression.ESCAPE_TAB_LOCKED_UNTIL_ACT0_DONE);
 this lane runs with the rig's default RIG_UNLOCK_ALL=1, the dev setting.
 
-Skip with SW_SKIP_LONG=1 (also skipped without godot on PATH).
+Skip with SW_SKIP_LONG=1 (fails without godot on PATH).
 """
 import json
 import os

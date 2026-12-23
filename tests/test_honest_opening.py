@@ -12,7 +12,7 @@ and uses the orbit grace period, Mass Strike and Mass Gather.
 The test requires progress through new_voices and prints the drive report
 with the first stage that could not be reached and its reason.
 
-Long (≈2–5 min headless): skip with SW_SKIP_LONG=1; skipped without godot.
+Long (≈2–5 min headless): skip with SW_SKIP_LONG=1; fails without godot.
 """
 import json
 import os
