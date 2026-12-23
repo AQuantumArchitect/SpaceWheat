@@ -247,13 +247,14 @@ func cancel_pending_confirm() -> void:
 
 
 ## The playhead left the present: what was armed there (a picker, a destructive
-## confirm) is let go. Cleanup, not a check.
+## confirm, the MULTI latch) is let go. Cleanup, not a check.
 func _on_transport_changed(past: bool) -> void:
 	if not past:
 		return
 	if _instrument != null and is_instance_valid(_instrument) and _instrument.is_in_submenu():
 		_close_submenu()
 	_cancel_pending_confirm()
+	set_multi_select_mode(false)
 
 
 ## The past is read-only: every acting entry asks here first. "" verb = no verb (refused).
@@ -1955,6 +1956,9 @@ func toggle_multi_select_mode() -> void:
 func set_multi_select_mode(on: bool) -> void:
 	if multi_select_mode == on:
 		return
+	# Latching is an act (it seeds a check and turns plain keys into chords).
+	if on and _refused_in_past("multi_select"):
+		return
 	multi_select_mode = on
 	var n := 0
 	if _instrument:
@@ -1969,7 +1973,7 @@ func set_multi_select_mode(on: bool) -> void:
 	multi_select_mode_changed.emit(on, n)
 	if on:
 		_toast_note("MULTI — tap plots to add them. Tap MULTI again to go back.")
-	else:
+	elif _past_refusal("multi_select").is_empty():
 		_toast_note("one plot — taps attend / strike again")
 
 

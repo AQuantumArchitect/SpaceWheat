@@ -134,6 +134,32 @@ func _check_toast_f() -> void:
 		"paused=%s menu=%s" % [str(shell.paused), str(not shell.overlay_stack.is_empty())])
 
 
+## The MULTI latch does not survive into the past and cannot be set there, so the plain
+## transport keys are the transport keys. A held Shift is a chord and stays refused.
+func _check_multi_latch() -> void:
+	qii = shell.current_farm_ui.instrument_input
+	ToolConfig.reset_frame_modes()
+	var ace: String = ToolConfig.hat_for_action("play_back")
+	ToolConfig.select_frame(ace)
+	var back := ToolConfig.verb_key(ace, "play_back")
+	qii.set_multi_select_mode(true)
+	_check(qii.multi_select_mode, "MULTI latches in the present")
+	_enter_past()
+	_check(not qii.multi_select_mode, "entering the past drops the MULTI latch")
+	var checked: String = str(qii.get_checked_plots())
+	var said := _spoken(func(): qii.toggle_multi_select_mode())
+	_check(said == 1 and not qii.multi_select_mode and str(qii.get_checked_plots()) == checked,
+			"MULTI cannot be latched in the past", "%d %s" % [said, str(qii.multi_select_mode)])
+	said = _spoken(func(): qii.invoke_action(back))
+	_check(said == 0 and farm.time_history.rate < 0.0, "the plain transport key plays back",
+			"%d %f" % [said, farm.time_history.rate])
+	said = _spoken(func(): qii.invoke_action(back, true))
+	_check(said == 1, "a held Shift chord stays refused", str(said))
+	farm.transport_now()
+	ToolConfig.reset_frame_modes()
+	await _frames(3)
+
+
 func _enter_past() -> void:
 	farm.transport_back()
 	farm.transport_hold()
@@ -204,6 +230,8 @@ func _run() -> void:
 	ToolConfig.reset_frame_modes()
 	shell._set_global_paused(false)
 	await _frames(3)
+
+	await _check_multi_latch()
 
 	_enter_past()
 	_check(farm.is_past() and farm.world_held() and not shell.paused, "the past holds the world, not the player's bit")
