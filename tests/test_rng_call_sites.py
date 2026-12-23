@@ -11,6 +11,9 @@ RNG_CALL_SITES = {
     "Core/Actions/ProbeActions.gd": (
         "sim", "Strike and Reap sample collapses that determine payouts.",
     ),
+    "Core/Farm.gd": (
+        "cosmetic", "Stamps the run id once; it names a run's saves and feeds no simulation draw.",
+    ),
     "Core/Gallery/ReelRunner.gd": (
         "sim", "Decides bridge-fusion parity in the gallery reel simulation.",
     ),
