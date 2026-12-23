@@ -16,10 +16,14 @@ def _body(text, sig):
 
 def test_overlay_f_verb_runs_before_flatten():
     # Overlays route first; F flattens only if the overlay did not consume it,
-    # and always ahead of the bleed-through guard that would swallow it.
+    # and always ahead of the bleed-through guard that would swallow it. The one
+    # flatten ahead of routing is the veiled page's, which hears no key.
     body = _body(SHELL, "func _input(")
-    assert body.index("overlay_stack.route_input") < body.index("_flatten_surface()")
-    assert body.index("_flatten_surface()") < body.index("Bleed-through guard")
+    before, after = body.split("overlay_stack.route_input", 1)
+    assert before.count("_flatten_surface()") == 1
+    guard = before[before.rindex("\n\t\tif "):before.index("_flatten_surface()")]
+    assert "_page_veiled()" in guard and "KEY_F" in guard, guard
+    assert after.index("_flatten_surface()") < after.index("Bleed-through guard")
 
 
 def test_flatten_yields_to_overlays_that_claim_f():
