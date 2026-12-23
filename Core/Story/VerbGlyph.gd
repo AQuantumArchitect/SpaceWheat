@@ -48,6 +48,8 @@ const TABLE := {
 	"pop": {"kind": OPERATOR, "plot": true, "form": "gather"},
 	"attend": {"kind": NON_OPERATOR, "plot": true},
 	"fast_forward": {"kind": NON_OPERATOR, "plot": false},
+	"play_back": {"kind": NON_OPERATOR, "plot": false},
+	"play_forward": {"kind": NON_OPERATOR, "plot": false},
 	"pause": {"kind": NON_OPERATOR, "plot": false},
 	"reap": {"kind": NON_OPERATOR, "plot": false},
 	# Druid

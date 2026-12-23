@@ -40,6 +40,7 @@ const GranularityController = preload("res://Core/Utilities/GranularityControlle
 const UIProgression = preload("res://UI/Core/UIProgression.gd")
 const SpectralPreview = preload("res://Core/QuantumSubstrate/SpectralPreview.gd")
 const LoopCardCls = preload("res://UI/Overlays/LoopCard.gd")
+const AceChipResolvers = preload("res://Core/UI/AceChipResolvers.gd")
 
 ## Ace F (Fast-Forward) advances evolution by this many phrames per press.
 ## PHRAME_HZ=10 so N phrames = N/10 seconds of sim. Lindblad dephasing 0.03
@@ -146,6 +147,9 @@ func inject_farm(farm_ref) -> void:
 	if farm != null and farm.has_signal("identity_band_changed") \
 			and not farm.identity_band_changed.is_connected(_on_identity_band_changed):
 		farm.identity_band_changed.connect(_on_identity_band_changed)
+	if farm != null and farm.has_signal("transport_changed") \
+			and not farm.transport_changed.is_connected(_on_transport_changed):
+		farm.transport_changed.connect(_on_transport_changed)
 	_verbose.info("input", "~", "Farm injected into QuantumInstrumentInput")
 
 
@@ -242,6 +246,31 @@ func cancel_pending_confirm() -> void:
 	_cancel_pending_confirm()
 
 
+## The playhead left the present: what was armed there (a picker, a destructive
+## confirm) is let go. Cleanup, not a check.
+func _on_transport_changed(past: bool) -> void:
+	if not past:
+		return
+	if _instrument != null and is_instance_valid(_instrument) and _instrument.is_in_submenu():
+		_close_submenu()
+	_cancel_pending_confirm()
+
+
+## The past is read-only: every acting entry asks here first. "" verb = no verb (refused).
+func _past_refusal(verb: String) -> Dictionary:
+	var line: String = farm.refusal_in_past(verb) if farm and farm.has_method("refusal_in_past") else ""
+	return {} if line == "" else {"success": false, "error": "past", "message": line}
+
+
+## The same, for entries that return nothing: speak the line once, return true.
+func _refused_in_past(verb: String) -> bool:
+	var r := _past_refusal(verb)
+	if r.is_empty():
+		return false
+	_toast_refusal(verb, r)
+	return true
+
+
 func _cancel_pending_confirm() -> void:
 	if _confirm_pending.is_empty():
 		return
@@ -322,16 +351,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	# Timescale controls: -/= = stride + sim speed, Shift+-/Shift+= = resolution (dt)
 	if key == "-":
 		if event.is_shift_pressed():
-			_decrease_resolution()
+			step_resolution(-1)
 		else:
-			_decrease_time_controls()
+			step_time_controls(-1)
 		get_viewport().set_input_as_handled()
 		return
 	if key == "=":
 		if event.is_shift_pressed():
-			_increase_resolution()
+			step_resolution(1)
 		else:
-			_increase_time_controls()
+			step_time_controls(1)
 		get_viewport().set_input_as_handled()
 		return
 
@@ -492,6 +521,11 @@ func _release_key_hold(event: InputEvent) -> bool:
 func _dispatch_action_key(key: String, shift: bool = false, held: bool = false) -> void:
 	# A latched MULTI bar promises the same press to keyboard and pointer.
 	shift = shift or multi_select_mode
+	var chord_here := ToolConfig.chord_of(shift)
+	if held and ToolConfig.hold_chord_of(chord_here) != "":
+		chord_here = ToolConfig.hold_chord_of(chord_here)
+	if _refused_in_past(str(ToolConfig.chord_verb(ToolConfig.get_current_frame(), key, chord_here).get("action", ""))):
+		return
 	# Keyboard's own cancel-on-any-non-F-key already ran by the time this is
 	# reached via _unhandled_key_input (harmless no-op here, second time).
 	# Pointer/touch chips reach this DIRECTLY with no such upstream check, so
@@ -1284,6 +1318,8 @@ func _execute_gauge_verb(action_name: String) -> Dictionary:
 ## (QuantumField3D.descend_requested -> FarmView), land here, so the price, the
 ## gate, the depth cap AND the words stay one.
 func chart_node(bname: String, qid: int) -> void:
+	if _refused_in_past("chart"):
+		return
 	if _instrument == null:
 		RefusalVoice.note("no live instrument — nothing to chart")
 		return
@@ -1319,6 +1355,8 @@ func _cursor_register() -> int:
 
 ## Up: free, and the 3D ascend portal's tap (QuantumField3D.ascend_requested -> FarmView).
 func go_up() -> void:
+	if _refused_in_past("ascend"):
+		return
 	if _instrument == null:
 		RefusalVoice.note("no live instrument — nothing to ascend from")
 		return
@@ -1462,6 +1500,8 @@ func apply_chain_gate(positions) -> void:
 	# Apply gate from chain swipe gesture.
 	# Populates _instrument.checked_plots, then executes gate build.
 	# Default: bell (2 bubbles) or cluster (3+ bubbles).
+	if _refused_in_past("build_gate"):
+		return
 	clear_all_checks()
 	for pos in positions:
 		_instrument.checked_plots.append(pos)
@@ -2358,7 +2398,11 @@ func invoke_verb(action_name: String) -> Dictionary:
 	if not UIProgression.is_verb_active(action_name):
 		UIProgression.redirect_locked(action_name)
 		return {"success": false, "error": "locked"}
-	return _execute_action(action_name)
+	var result := _execute_action(action_name)
+	# This entry has no toast of its own; a past refusal is spoken once, here.
+	if str(result.get("error", "")) == "past":
+		_toast_refusal(action_name, result)
+	return result
 
 
 func _perform_action(action_key: String) -> void:
@@ -2375,12 +2419,6 @@ func _perform_action(action_key: String) -> void:
 	if not UIProgression.is_verb_active(str(slot_entry.get("action", ""))):
 		UIProgression.redirect_locked(str(slot_entry.get("label", "")))
 		return
-	# A verb that plays time on (Fast-Fwd) resumes a paused world, whatever the
-	# plot says: the pause belongs to the verbs, not to the raw key.
-	if bool(slot_entry.get("resumes_play", false)):
-		var play_shell := _resolve_player_shell()
-		if play_shell and play_shell.has_method("play_on"):
-			play_shell.play_on()
 	var action_info = slot_entry
 	# Apply contextual chip resolver so dispatch matches what the chip displayed.
 	# Resolvers may override `action` (and strip `submenu`) based on sim state.
@@ -2922,6 +2960,9 @@ func _supply_route_for(action_name: String, message: String = "") -> String:
 	if farm == null or not ("economy" in farm) or farm.economy == null \
 			or not farm.economy.has_method("get_resource"):
 		return ""
+	# A past refusal is not a shortfall: its line takes you nowhere to buy.
+	if not _past_refusal(action_name).is_empty():
+		return ""
 	# Reap short of 🍼 (#93): no Village trade sells milk, so the tap opens the
 	# Arc, where "Find the milk" is offered. Read from the wallet, not a flag.
 	if action_name == "reap":
@@ -3059,6 +3100,10 @@ func _execute_action(action_name: String) -> Dictionary:
 	if not farm or not _instrument:
 		return {"success": false, "error": "no_farm", "message": "Farm or instrument not initialized"}
 
+	var past := _past_refusal(action_name)
+	if not past.is_empty():
+		return past
+
 	var positions = _get_selected_positions()
 	var grid_pos = _get_grid_position()
 	var biome_name = _get_current_biome_name()
@@ -3108,11 +3153,29 @@ func _execute_action(action_name: String) -> Dictionary:
 		"measure":
 			result = _instrument.action_measure(grid_pos)
 			_maybe_toast_measure_whisper(result)
+		"play_back":
+			farm.transport_back()
+			result = {"success": true}
+		"play_forward":
+			if farm.is_past():
+				farm.transport_forward()
+				result = {"success": true}
+			elif farm.world_held():
+				var play_shell := _resolve_player_shell()
+				if play_shell == null or not play_shell.has_method("_set_global_paused"):
+					return {"success": false, "error": "no_shell", "message": "no time to play"}
+				play_shell._set_global_paused(false)
+				result = {"success": true}
+			else:
+				return _execute_action(AceChipResolvers.FAST_FORWARD_ACTION)
 		"pause":
-			var pause_shell := _resolve_player_shell()
-			if pause_shell == null or not pause_shell.has_method("pause_verb"):
-				return {"success": false, "error": "no_shell", "message": "no time to pause"}
-			pause_shell.pause_verb()
+			if farm.is_past():
+				farm.transport_toggle()
+			else:
+				var pause_shell := _resolve_player_shell()
+				if pause_shell == null or not pause_shell.has_method("pause_verb"):
+					return {"success": false, "error": "no_shell", "message": "no time to pause"}
+				pause_shell.pause_verb()
 			result = {"success": true}
 		"fast_forward":
 			var gate := ActionCostRuntime.preflight_action(farm, action_name)
@@ -3588,6 +3651,8 @@ func dispatch_action(key: String) -> void:
 	# Equivalent to the player pressing the key in the main gameplay view.
 	# The overlay must have called set_active_selection() first so the correct
 	# plot/biome is targeted.
+	if _refused_in_past(str(ToolConfig.chord_verb(ToolConfig.get_current_frame(), key, ToolConfig.CHORD_PLAIN).get("action", ""))):
+		return
 	if key == "F":
 		# F cycles the tool group — handle separately so overlays can call it too
 		var result = _instrument.action_cycle_group() if _instrument and _instrument.has_method("action_cycle_group") else {}
@@ -3639,10 +3704,22 @@ func _decrease_time_controls() -> void:
 ## clock chips call THIS rather than reaching for either private method, so the
 ## two input paths share one entry and cannot drift.
 func step_time_controls(delta: int) -> void:
+	if _refused_in_past("clock_step"):
+		return
 	if delta >= 0:
 		_increase_time_controls()
 	else:
 		_decrease_time_controls()
+
+
+## One step of the evolution resolution, signed: the twin of Shift+`−` / Shift+`=`.
+func step_resolution(delta: int) -> void:
+	if _refused_in_past("clock_resolution"):
+		return
+	if delta >= 0:
+		_increase_resolution()
+	else:
+		_decrease_resolution()
 
 
 func _increase_time_controls() -> void:

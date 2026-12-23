@@ -36,16 +36,17 @@ RULED = {
         "F": ("toggle_berry_track", "toggle_berry_track", ""),
     },
     ("ace", "probe"): {
+        "Q": ("play_back", "", ""),
         "E": ("pause", "", ""),
         "R": ("measure", "measure", ""),
-        "F": ("fast_forward", "", ""),
+        "F": ("play_forward", "", ""),
     },
 }
 LABELS = {
     ("captain", "tending"): {"Q": "Gather", "E": "Up", "R": "Chart", "F": "Attend"},
     ("captain", "shaping"): {"Q": "Cull", "E": "Up", "R": "Grow", "F": "Attend"},
     ("icon", "inject"): {"E": "Loops", "R": "Incorporate", "F": "Track"},
-    ("ace", "probe"): {"E": "Pause", "R": "Strike", "F": "Fast-Fwd"},
+    ("ace", "probe"): {"Q": "Back", "E": "Pause", "R": "Strike", "F": "Play"},
 }
 
 

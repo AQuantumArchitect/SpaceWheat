@@ -7,7 +7,7 @@ extends SceneTree
 ## tests/test_pointer_any_hat.py read them.
 ##   chords   held Shift and Shift on the keys of the Captain and the Ace, by dispatch
 ##   pause    E toggles pause on the hat that carries Pause; no other hat's E or F
-##            touches the flag; Fast-Fwd resumes
+##            touches the flag; Play resumes
 ##   pointer  every hat in turn: a tap selects, the next taps attend then strike,
 ##            a hold gathers, with no hat switch
 
@@ -39,7 +39,7 @@ func _set_paused(on: bool) -> void:
 	if on:
 		shell._set_global_paused(true)
 	else:
-		shell.play_on()
+		shell._set_global_paused(false)
 
 
 ## One key event, pushed through the viewport the way the keyboard is.
@@ -131,13 +131,13 @@ func _run() -> void:
 	await _frames(20)
 	var here: String = str(qii._active_biome_mgr.get_active_biome())
 	var cells: Array = farm.grid.get_plot_positions_for_biome(here)
-	var ace: String = ToolConfig.hat_for_action("fast_forward")
+	var ace: String = ToolConfig.hat_for_action("play_forward")
 	var live_cells: Array = cells.filter(func(c): return qii._get_qubit_for_position(c, null) >= 0)
 
 	# --- chords: each key of the two farm hats, by dispatch. The Captain (the hat
 	# that carries Reap) reaps on a held Shift+Q and has no other hold verb; Shift+F
 	# with nothing marked sweeps the unattended plots; Shift+Q gathers the marked
-	# plots. The Ace (the hat that carries Fast-Fwd) strikes the marked plots on
+	# plots. The Ace (the hat that carries Play) strikes the marked plots on
 	# Shift+R, and its other keys carry no chord verb.
 	var captain: String = ToolConfig.hat_for_action("reap")
 	var chord_rows := {}
@@ -446,7 +446,7 @@ func _run() -> void:
 	_emit("hold_rules", rules)
 
 	# --- pause: only the pause verb and the verbs that play time on touch the flag.
-	shell.play_on()
+	shell._set_global_paused(false)
 	var before: bool = shell.paused
 	var rows := {"start_paused": before}
 	ToolConfig.select_frame(ace)
@@ -457,7 +457,9 @@ func _run() -> void:
 	rows["ace_E_twice"] = shell.paused
 	qii._dispatch_action_key("E")
 	rows["ace_E_thrice"] = shell.paused
+	rows["bread_before_F"] = farm.economy.get_resource("🍞")
 	qii._dispatch_action_key("F")
+	rows["bread_after_F"] = farm.economy.get_resource("🍞")
 	rows["ace_F_after_pause"] = shell.paused
 	rows["ace_performed"] = performed.duplicate()
 	# Every other hat: E and F leave the flag as they found it, both ways.
@@ -470,11 +472,11 @@ func _run() -> void:
 			if start:
 				shell._set_global_paused(true)
 			else:
-				shell.play_on()
+				shell._set_global_paused(false)
 			for key in ["E", "F"]:
 				qii._dispatch_action_key(key)
 				other["%s %s start=%s" % [hat, key, str(start)]] = shell.paused == start
-	shell.play_on()
+	shell._set_global_paused(false)
 	rows["other_hats_leave_it"] = other
 	# The raw key no longer pauses by itself. A real E and a real F key event go
 	# through the entry the player's keyboard uses (the viewport's input: PlayerShell._input,
@@ -503,7 +505,7 @@ func _run() -> void:
 	await _press(KEY_E)
 	await _press(KEY_F)
 	rows["raw_carrier_F_resumes"] = shell.paused
-	shell.play_on()
+	shell._set_global_paused(false)
 	ToolConfig.select_frame(ToolConfig.default_frame())
 	_emit("pause", rows)
 

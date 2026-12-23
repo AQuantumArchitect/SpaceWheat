@@ -280,7 +280,7 @@ func pause_decay() -> void:
 
 
 ## True only when F would open this toast's named menu. Refusal toasts
-## ("F attends first") have no home. Only the hat that carries Fast-Fwd lends
+## ("F attends first") have no home. Only the hat that carries Play (Ace F) lends
 ## its F to a toast; the Captain's F always Attends (wave 12 earnest: any live
 ## toast ate F and the first plot never woke).
 func owns_f() -> bool:
@@ -291,10 +291,10 @@ func owns_f() -> bool:
 		return false
 	# Wave 20 (distractible, Act 4): in the Icon hat the chip read "[F] Track"
 	# while a route toast took F and opened the Story memoir. Only the chip of
-	# the hat that carries Fast-Fwd relabels for a toast, so another hat's real F
+	# the hat that carries Play relabels for a toast, so another hat's real F
 	# verb wins over the toast.
 	var frame := str(ToolConfig.get_current_frame())
-	if frame != ToolConfig.hat_for_action("fast_forward") and frame != ToolConfig.FRAME_NULL and str(ToolConfig.get_action(frame, "F").get("action", "")) != "":
+	if frame != ToolConfig.hat_for_action("play_forward") and frame != ToolConfig.FRAME_NULL and str(ToolConfig.get_action(frame, "F").get("action", "")) != "":
 		return false
 	return _ladder.has_home and _ladder.rung != ClickLadder.Rung.HOME
 

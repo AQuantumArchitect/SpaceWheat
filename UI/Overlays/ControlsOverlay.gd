@@ -1359,7 +1359,7 @@ func _guide_core_loop() -> void:
 	var k_gather: String = ToolConfig.verb_key(ToolConfig.hat_for_action("pop"), "pop")
 	var k_strike: String = ToolConfig.verb_key(strike, "measure")
 	var k_reap: String = ToolConfig.verb_phrase("reap")
-	var k_ff: String = ToolConfig.verb_key(ToolConfig.hat_for_action("fast_forward"), "fast_forward")
+	var k_ff: String = ToolConfig.verb_key(ToolConfig.hat_for_action("play_forward"), "play_forward")
 	var k_pause: String = ToolConfig.verb_key(ToolConfig.hat_for_action("pause"), "pause")
 
 	_body_box.add_child(_make_section_header("the core loop: attend · strike · gather"))

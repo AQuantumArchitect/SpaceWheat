@@ -199,7 +199,9 @@ def test_ready_claim_outranks_leftover_arc_accept():
     assert "[0] Druid" in coast
     assert "[E] Superpose" in coast
     assert "H²=I" in coast
-    assert "[F] Fast-Fwd" in coast
+    assert '_verb_key_of("play_forward")' in coast
+    assert "AceChipResolvers.FAST_FORWARD_LABEL" in coast
+    assert "[F] Fast-Fwd" not in coast
     assert "ShrineOfAshes" in coast
     assert "the_basin" in coast
     assert "STATUS_STORY" in coast
@@ -257,8 +259,10 @@ def test_ready_claim_outranks_leftover_arc_accept():
     assert "def accept_row_key" in grind
     assert "keys[1]" in grind
     assert "accept_row_key(blob)" in grind
-    assert "Fast-Fwd" in fade
-    assert '_wear_prompt("fast_forward"' in fade  # the hat is named from the table, not typed
+    assert '_verb_key_of("play_forward")' in fade
+    assert "AceChipResolvers.FAST_FORWARD_LABEL" in fade
+    assert "[F] Fast-Fwd" not in fade
+    assert '_wear_prompt("play_forward"' in fade  # the hat is named from the table, not typed
     assert "STATUS_STORY" in fade_walk
     assert fade_walk.index("STATUS_STORY") < fade_walk.index("ESC closes")
     assert fade_walk.index("_named_atom_plant_line") < fade_walk.index("ESC closes")
@@ -823,7 +827,9 @@ def test_eagle_overhead_track_keeps_sticky_focus():
     walk = prog.split("static func _berry_walk_line")[1].split("static func ")[0]
     assert "[F] Track" in walk
     assert "[R] Incorporate" in walk
-    assert "[F] Fast-Fwd" in walk
+    assert '_verb_key_of("play_forward")' in walk
+    assert "AceChipResolvers.FAST_FORWARD_LABEL" in walk
+    assert "[F] Fast-Fwd" not in walk
     assert "wait — loop ripens" not in walk
     assert walk.index("_berry_tracking() and not _berry_ripe()") < walk.index(
         "FRAME_ICON"
@@ -963,7 +969,9 @@ def test_berry_walk_names_one_first_breath_key():
     assert "[R] Incorporate" in berry
     assert "[G]" in berry
     assert "wait" in berry
-    assert "[F] Fast-Fwd" in berry
+    assert '_verb_key_of("play_forward")' in berry
+    assert "AceChipResolvers.FAST_FORWARD_LABEL" in berry
+    assert "[F] Fast-Fwd" not in berry
     assert "wait — loop ripens" not in berry
     assert "⏩" not in berry
     assert "[=]" not in berry
@@ -1092,7 +1100,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "func pause_verb(" in shell
     gather = prog.split("static func _sprout_gather_line()")[1].split("\nstatic func ")[0]
     assert "_sim_paused" in gather
-    assert '"[%s] Play" % _verb_key_of("fast_forward")' in gather   # the key is read off the table
+    assert '"[%s] Play" % _verb_key_of("play_forward")' in gather   # the key is read off the table
 
 
 def test_arc_row_never_accepts_it_shunts_to_the_puzzle():

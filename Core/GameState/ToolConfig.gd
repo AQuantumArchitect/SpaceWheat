@@ -12,7 +12,7 @@ extends RefCounted
 ## |  5  | Icon       | Icon injection (player faction signature)      |
 ## |  6  | Merchant   | Channels: thermal / dephase / damp             |
 ## |  7  | Captain    | Tend (attend / gather / reap), chart, up, cull |
-## |  8  | Ace        | Time and strike (pause / strike / fast-forward)|
+## |  8  | Ace        | Time transport and strike (back / pause / play)|
 ## |  9  | Operator   | Gate building (build / inspect / break)        |
 ## |  0  | Druid      | Unitary (X/Y/Z rotations, Hadamard)            |
 ##
@@ -328,11 +328,13 @@ const ARCHETYPE_FRAMES: Dictionary = {
 	# =========================================================================
 	# ACE — the player-character vantage. The ONLY hat that works in every mode
 	# (open/closed/classical/quantum) because it uses the one universal operation:
-	# measurement. You watch the substrate spin and scrub time (E pause / F
-	# fast-forward), then STRIKE (R) to collapse a register into a classical
-	# outcome. Attend (F) and Gather (Q) are the Captain's. Selection is a free,
-	# transient cursor move — the strike binds the terminal it needs (view renders
-	# from the QC). Q is empty until stage 3 puts the time bar's backward play there.
+	# measurement. You watch the substrate spin and move through what was recorded
+	# (Q plays back, E holds or pauses, F plays forward; at the present, running,
+	# F is the paid Fast-Fwd), then STRIKE (R) to collapse a register into a
+	# classical outcome, at the present only. A `transport` row is one the past
+	# allows (is_transport); every other verb is refused while the playhead is back.
+	# Attend (F) and Gather (Q) are the Captain's. Selection is a free, transient
+	# cursor move — the strike binds the terminal it needs (view renders from QC).
 	# R is a resolve() seam: today it collapses + rewards, later it dispatches into
 	# the biome's mini-game (collapsed state = context, score = reward).
 	# =========================================================================
@@ -341,25 +343,30 @@ const ARCHETYPE_FRAMES: Dictionary = {
 		"emoji": "O",
 		"icon": "res://Assets/UI/Science/Measure.svg",
 		"time_scale": "discrete",
-		"description": "Player vantage over time — E pauses, R strikes (👥, collapse; the plot stays attended), F fast-forwards (🍞). The Captain attends (F) and gathers (Q). Nothing attended = dormant.",
+		"description": "Player vantage over time — Q plays back, E pauses, R strikes (👥, collapse; the plot stays attended), F plays (at the present, running, it is Fast-Fwd, 🍞). The Captain attends (F) and gathers (Q). Nothing attended = dormant.",
 		"modes": ["probe"],
 		"mode_labels": ["?"],
 		"mode_emojis": ["?"],
 		"plane": "probe",
 		"actions": {
 			"probe": {
+				"Q": {"action": "play_back", "label": "Back", "emoji": "◀",
+					  "icon": "",
+					  "transport": true,
+					  "hint": "Back — play the record backward, free; again: faster. The world holds while you look."},
 				"E": {"action": "pause", "label": "Pause", "emoji": "⏸",
 					  "icon": "",
-					  "hint": "Pause — freeze time to read the odds. Press again to play on. The gold banner's [E] more about this opens here too."},
+					  "transport": true,
+					  "hint": "Pause — freeze time to read the odds. Press again to play on. The gold banner's [E] more about this opens here too. In the past: hold or play the playhead."},
 				"R": {"action": "measure", "label": "Strike", "emoji": "!",
 					  "icon": "res://Assets/UI/Science/Measure.svg",
 					  "hint": "Strike — collapse the selected register to one classical outcome, bank what it pays on the plot; the plot stays attended (a social encounter costs 👥). Strike again to bank another; the Captain's Q gathers the bank. Needs an attended plot — the Captain's F attends first. When nothing is attended the world sleeps: no music, no evolution. Shift+R strikes every attended plot here (or the checked ones).",
 					  "shift_action": "measure", "shift_label": "Mass Strike"},
-				"F": {"action": "fast_forward", "label": "Fast-Fwd", "emoji": "⏩",
+				"F": {"action": "play_forward", "label": "Play", "emoji": "▶",
 					  "icon": "",
-					  "resumes_play": true,
-					  "chip_resolver": "toast.f_follow",
-					  "hint": "Fast-forward — let the Hamiltonian spin the odds (advance time). Also resumes play."}
+					  "transport": true,
+					  "chip_resolver": "ace.f_play",
+					  "hint": "Play — in the past: play forward, free; at the present with time paused: play on; with time running: Fast-Fwd (1🍞)."}
 			}
 		}
 	},
@@ -659,6 +666,22 @@ const _CHORD_FIELDS := {
 }
 ## chord -> the chord its hold reaches.
 const _HOLD_OF := {CHORD_SHIFT: CHORD_SHIFT_HOLD}
+
+
+## The past is read-only. One line says how to get back (keys: back, pause, forward,
+## forward), and one says a page is reading the present (key: forward).
+const PAST_REFUSAL := "the past is held — %s back, %s hold, %s forward; %s to now plays on"
+const PAST_PAGE_LINE := "the past — this page reads the present; %s plays to now"
+
+
+## True when verb `action` is one the past allows: its own row, on its plain key, says
+## `transport`. A Shift or hold slot is never transport. No list of names.
+static func is_transport(action: String) -> bool:
+	var s := verb_slot(action)
+	if s.is_empty() or str(s.chord) != CHORD_PLAIN:
+		return false
+	var acts: Dictionary = get_frame(str(s.hat)).get("actions", {}).get(str(s.mode), {})
+	return bool(acts.get(str(s.key), {}).get("transport", false))
 
 
 static func chord_of(shift: bool) -> String:

@@ -21,6 +21,7 @@ changes the menu changes one place.
 """
 from __future__ import annotations
 
+import time
 from typing import Callable, Dict, List, Optional
 
 
@@ -51,6 +52,27 @@ class Hats:
         return dict(r, verb_key=hits[0]["key"], mode=hits[0].get("mode", r.get("mode")),
                     mode_index=hits[0]["mode_index"], mode_key=hits[0]["mode_key"],
                     chord=chord, presses=hits)
+
+    def clock(self) -> dict:
+        """{session_clock_s, playhead_s, rate, past, held, paused} from the rig."""
+        r = self.run("clock")
+        if r.get("ok") is False or "session_clock_s" not in r:
+            raise KeyError("rig gave no clock: %s" % r.get("error"))
+        return r
+
+    def wait_sim(self, seconds: float, timeout: float = 60.0) -> dict:
+        """Poll until the session clock has moved by `seconds`: tests wait on sim time,
+        never on wall time (`timeout` only bounds a world that is not running)."""
+        start = float(self.clock()["session_clock_s"])
+        deadline = time.monotonic() + timeout
+        while True:
+            now = self.clock()
+            if float(now["session_clock_s"]) - start >= seconds:
+                return now
+            if time.monotonic() >= deadline:
+                raise TimeoutError("sim clock moved %.3f of %.3f s in %.0f s: %r" % (
+                    float(now["session_clock_s"]) - start, seconds, timeout, now))
+            time.sleep(0.1)
 
     def hat_key(self, hat: str) -> str:
         for h in self.table():
@@ -181,6 +203,9 @@ class MenuKeys:
 
     def clock_faster(self, settle=4):      # =: the clock one step faster
         return self._p("=", settle=settle)
+
+    def clock_slower(self, settle=4):      # -: the clock one step slower
+        return self._p("-", settle=settle)
 
     def pick_word(self, slot, settle=12):  # Q / E / R: a word in the picker submenu
         return self._p(str(slot).lower(), settle=settle)

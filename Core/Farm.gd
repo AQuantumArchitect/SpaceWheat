@@ -15,6 +15,7 @@ const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 const TerminalPoolClass = preload("res://Core/GameMechanics/TerminalPool.gd")
 const BiomeEvolutionBatcherClass = preload("res://Core/Environment/BiomeEvolutionBatcher.gd")
 const AlignmentGraphCls = preload("res://Core/Alignment/AlignmentGraph.gd")
+const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 
 # Icon system now lives in the shared IconRegistry autoload.
 
@@ -210,6 +211,8 @@ signal biome_loaded(biome_name: String, biome_ref)
 signal biome_removed(biome_name: String)
 signal world_tree_changed()  # a place was charted, or you stood somewhere else
 signal session_clock_advanced(clock_s: float)
+## The playhead left or reached the present (and on every transport press that moves it).
+signal transport_changed(past: bool)
 ## A biome's icon set changed (incorporated, planted, trimmed, loaded). The one
 ## signal every view of a biome's icons redraws on.
 signal biome_icons_changed(biome_name: String)
@@ -310,6 +313,94 @@ func advance_session_clock(sim_s: float, jump: bool = false) -> void:
 	if jump:
 		time_history.cut()
 	session_clock_advanced.emit(session_clock_s)
+
+
+# ── transport: the playhead over the record ─────────────────────────────────
+# The playhead and its rate live in time_history; only these and its tick write them.
+# The player's own pause (PlayerShell.paused) is never touched by the past.
+
+func is_past() -> bool:
+	return time_history.is_past()
+
+
+## Is time flowing? No while the playhead is back, or while the player has paused.
+func world_held() -> bool:
+	if is_past():
+		return true
+	if _player_shell_cache == null or not is_instance_valid(_player_shell_cache):
+		_player_shell_cache = InstrumentLocator.resolve_player_shell(self)
+	if _player_shell_cache and "paused" in _player_shell_cache:
+		return bool(_player_shell_cache.paused)
+	return false
+
+
+## Play backward; from the present, the playhead starts at now. Again: faster.
+func transport_back() -> void:
+	if not is_past():
+		time_history.enter_past(session_clock_s)
+	time_history.play(-1)
+	transport_changed.emit(true)
+
+
+## Past only: play forward. Again: faster. Reaching now is live.
+func transport_forward() -> void:
+	if is_past():
+		time_history.play(1)
+
+
+func transport_hold() -> void:
+	time_history.hold()
+
+
+## Past only: hold the playhead, or play it forward.
+func transport_toggle() -> void:
+	if is_past():
+		time_history.toggle()
+
+
+## Put the playhead at clock `t` and hold it; at or past now is live.
+func transport_seek(t: float) -> void:
+	if not is_past() and t < session_clock_s:
+		time_history.enter_past(session_clock_s)
+	time_history.seek(t, session_clock_s)
+	transport_changed.emit(is_past())
+
+
+func transport_now() -> void:
+	time_history.seek(session_clock_s, session_clock_s)
+	transport_changed.emit(false)
+
+
+## How to get back, with the keys read from the hat table.
+func past_refusal_line() -> String:
+	var keys: Array = []
+	for verb in ["play_back", "pause", "play_forward", "play_forward"]:
+		keys.append(ToolConfig.verb_key(ToolConfig.hat_for_action(verb), verb))
+	return ToolConfig.PAST_REFUSAL % keys
+
+
+## The one past rule: "" when verb `verb` may act (live, or a transport verb), else the
+## refusal line. The past is read-only.
+func refusal_in_past(verb: String) -> String:
+	if not is_past() or ToolConfig.is_transport(verb):
+		return ""
+	return past_refusal_line()
+
+
+## The time bar's marks, oldest first: one per story flag in the log (their ":done"
+## beats are not marks) and one per recorded strike.
+func time_marks() -> Array:
+	var out: Array = []
+	for entry in story_log:
+		if entry.has("clock_s") and story_flags_fired.has(str(entry.get("id", ""))):
+			out.append({"t": float(entry.clock_s), "kind": "story",
+					"label": str(entry.get("display_name", entry.get("id", "")))})
+	for mark in time_history.marks:
+		var strike: Dictionary = mark.duplicate()
+		strike["kind"] = "strike"
+		out.append(strike)
+	out.sort_custom(func(a, b): return float(a.t) < float(b.t))
+	return out
 
 
 func ensure_run_id() -> String:
@@ -1033,6 +1124,12 @@ func _process(delta: float):
 	_process_mushroom_composting(delta)
 	var t2 = Time.get_ticks_usec()
 
+	# A playing playhead moves on wall frames; reaching now is live again.
+	if is_past():
+		time_history.tick(PhysicsConfig.sim_dt(delta), session_clock_s)
+		if not is_past():
+			transport_changed.emit(false)
+
 	FrameCostLedger.add_us("viz_farm", t2 - t0)
 	if Engine.get_process_frames() % 60 == 0:
 		# Use 'trace' category (WARN by default, only shown if explicitly enabled at DEBUG level)
@@ -1046,11 +1143,11 @@ var _player_shell_cache = null  # Cached PlayerShell ref for pause flag.
 func _physics_process(delta: float) -> void:
 	# Physics simulation - runs at fixed 20Hz.
 
-	# Short-circuits when PlayerShell.paused is true (E key sets pause,
-	# F key clears it). See UI/Core/KEYBOARD_GRAMMAR.md.
+	# Short-circuits while the world is held (world_held): the player paused it, or the
+	# playhead is back in the record. See UI/Core/KEYBOARD_GRAMMAR.md.
 	# Any halt tells the evolution layer it is not stepping; the batcher's
 	# evolution_running signal is the one thing music follows.
-	if _is_globally_paused():
+	if world_held():
 		if biome_evolution_batcher:
 			biome_evolution_batcher.hold_evolution()
 		return
@@ -1101,14 +1198,6 @@ func _physics_process(delta: float) -> void:
 	if market_lattice != null:
 		market_lattice.tick_locks(delta)
 	FrameCostLedger.add_us("viz_farm_physics_rest", Time.get_ticks_usec() - rest_us)
-
-
-func _is_globally_paused() -> bool:
-	if _player_shell_cache == null or not is_instance_valid(_player_shell_cache):
-		_player_shell_cache = InstrumentLocator.resolve_player_shell(self)
-	if _player_shell_cache and "paused" in _player_shell_cache:
-		return bool(_player_shell_cache.paused)
-	return false
 
 
 # ── identity band watch ──────────────────────────────────────────────────────

@@ -133,6 +133,7 @@ def test_the_transport_carries_pause_and_never_owns_the_bit() -> None:
     # world's pause bit off PlayerShell's signal, so the glyph cannot disagree
     # with E/F or the escape menu.
     assert "paused_changed" in row
+    assert "world_held" in row  # the chip reads the hold, the player's pause or a past playhead
     assert "get_tree().paused" not in row
     ctx = read_source("UI/Managers/UIContextController.gd")
     assert "pause_toggle_requested" in ctx and "toggle_paused" in ctx

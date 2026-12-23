@@ -35,7 +35,7 @@ static func key_of(action: String) -> String:
 static func farm_keys() -> PackedStringArray:
 	var keys: PackedStringArray = []
 	_append(keys, hat_of("pop"))
-	for action in ["pop", "measure", "fast_forward"]:
+	for action in ["pop", "measure", "play_forward"]:
 		_append(keys, key_of(action))
 	return keys
 

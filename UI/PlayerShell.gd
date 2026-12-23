@@ -56,19 +56,46 @@ var overlay_stack: OverlayStackManager = null
 ## Permanent bottom-of-stack sentinel. Makes gameplay a navigable surface-ring position.
 var play_base: PlayBaseOverlay = null  # stack sentinel — NOT the farm container (UI/FarmView.gd)
 
-## Global pause flag — written by the pause verb and the verbs that play time on
-## (pause_verb / play_on), the time-flow chip (toggle_paused), the gold banner's
-## detail card, and overlays/menus that hold the world while they are up.
-## Read by Farm._physics_process to short-circuit sim evolution.
+## The player's own pause — written by the pause and play verbs, the time-flow chip
+## (toggle_paused), the gold banner's detail card, and overlays/menus that hold the world
+## while they are up. The past never writes it, so leaving the past restores it. Whether
+## time flows is world_held() (this, or a playhead back in the record); paused_changed
+## carries that fact.
 var paused: bool = false
-signal paused_changed(is_paused: bool)
+signal paused_changed(is_held: bool)
+
+
+## Is time held: the player's pause, or the playhead back in the record.
+func world_held() -> bool:
+	if farm != null and is_instance_valid(farm) and farm.has_method("world_held"):
+		return bool(farm.world_held())
+	return paused
+
+
+## The farm's playhead moved onto or off the record (RuntimeMount connects it).
+func _on_transport_changed(_past: bool) -> void:
+	paused_changed.emit(world_held())
+
+
+func _past() -> bool:
+	return farm != null and is_instance_valid(farm) and farm.has_method("is_past") and farm.is_past()
+
+
+## The hold changed what Ace F and the banner say.
+func _refresh_context_on_hold(_is_held: bool) -> void:
+	if ui_context_controller:
+		ui_context_controller.refresh()
 
 # Debounce for the menu-swallow honesty toast (see the bleed-through guard).
 var _last_swallow_toast_ms: int = -10000
 
 
 ## Public pause toggle for pointer chrome (the time-flow chip) — the mouse's E/F.
+## In the past it holds or plays the playhead.
 func toggle_paused() -> void:
+	if _past():
+		farm.transport_toggle()
+		return
 	_set_global_paused(not paused)
 
 ## Farm-attached state. False at title (PlayerShell exists but no Farm yet);
@@ -83,10 +110,10 @@ var _farm_attached: bool = false
 func _input(event: InputEvent) -> void:
 	# Layer 1: High-priority input routing (overlays + shell actions).
 
-	# Time is not a raw-key side effect: the pause verb and the verbs that play
-	# time on (the hat table's `pause` and `resumes_play` entries) own the pause
-	# flag, through pause_verb() / play_on(). Overlays and menus write it by
-	# their own calls (toggle_objective_more, EscapeMenu, EndingOverlay).
+	# Time is not a raw-key side effect: the pause and play verbs (the hat table's
+	# transport rows) own the pause flag, through pause_verb() and
+	# _set_global_paused(). Overlays and menus write it by their own calls
+	# (toggle_objective_more, EscapeMenu, EndingOverlay).
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 
@@ -101,13 +128,8 @@ func _input(event: InputEvent) -> void:
 	# Refusal / mark toasts have no home, and the Captain's F is always Attend.
 	# Shift+F is a chord (Mass Attend on the Captain) — never intercept. Confirm/submenu still own E/F.
 	if event.keycode == KEY_F and not event.is_shift_pressed():
-		var top_toast := _topmost_toast()
-		var modal_owns_ef: bool = instrument_input != null \
-				and instrument_input.has_method("owns_ef_keys") \
-				and bool(instrument_input.owns_ef_keys())
-		var toast_owns_f: bool = top_toast != null and not modal_owns_ef \
-				and top_toast.has_method("owns_f") and bool(top_toast.owns_f())
-		if toast_owns_f:
+		if _toast_owns_f():
+			var top_toast := _topmost_toast()
 			top_toast.follow()
 			_mark_input_handled()
 			return
@@ -175,6 +197,19 @@ func _input(event: InputEvent) -> void:
 	# LAYER 3: Fall through to Farm._unhandled_input()
 
 
+## Does the top toast take F? Not under a confirm or submenu, and not in the past:
+## there F is the transport, and a toast's home is a live page.
+func _toast_owns_f() -> bool:
+	if _past():
+		return false
+	var modal_owns_ef: bool = instrument_input != null \
+			and instrument_input.has_method("owns_ef_keys") \
+			and bool(instrument_input.owns_ef_keys())
+	var top_toast := _topmost_toast()
+	return top_toast != null and not modal_owns_ef \
+			and top_toast.has_method("owns_f") and bool(top_toast.owns_f())
+
+
 ## The pause verb (the hat table's `pause`): toggles time. The gold banner's
 ## "[E] more about this" rides it: with the detail open the verb closes it and
 ## plays on; on the bare field with detail to read it opens the detail (which
@@ -193,17 +228,11 @@ func pause_verb() -> void:
 		_set_global_paused(true)
 
 
-## A verb that plays time on (the hat table's `resumes_play`) resumes a paused
-## world. Idempotent.
-func play_on() -> void:
-	_set_global_paused(false)
-
-
 ## "E or F plays on": the keys of the verbs that end a pause, read from the hat
-## table (pause toggles, fast-forward resumes), for the paused-world hints.
+## table (pause toggles, play resumes), for the paused-world hints.
 func _plays_on_words() -> String:
 	var keys: Array = []
-	for verb in ["pause", "fast_forward"]:
+	for verb in ["pause", "play_forward"]:
 		var k := ToolConfig.verb_key(ToolConfig.hat_for_action(verb), verb)
 		if k != "" and not keys.has(k):
 			keys.append(k)
@@ -333,7 +362,8 @@ func _bind_critical_supply(economy: FarmEconomy) -> void:
 
 
 ## Player-facing names of the farm verbs a staple feeds (keys: STAPLE_FOR_VERB).
-const _VERB_NAMES := {"pop": "Gather", "measure": "Strike", "attend": "Attend", "fast_forward": "Fast-Fwd"}
+const _VERB_NAMES := {"pop": "Gather", "measure": "Strike", "attend": "Attend", "fast_forward": "Fast-Fwd",
+		"play_forward": "Play", "play_back": "Back"}
 
 
 ## What running short of `emoji` blocks, in player words. Staples read off
@@ -473,8 +503,7 @@ static func pick_toast_eviction_victim(stack: Node) -> Node:
 ## F chip text while a toast owns F. Empty = leave the chip as the table has it.
 func toast_f_chip_label() -> String:
 	var t := _topmost_toast()
-	if t != null and t.has_method("owns_f") and bool(t.owns_f()) \
-			and t.has_method("f_chip_label"):
+	if _toast_owns_f() and t.has_method("f_chip_label"):
 		return str(t.f_chip_label())
 	return ""
 
@@ -530,10 +559,12 @@ func _set_global_paused(value: bool) -> void:
 	if paused == value:
 		return
 	paused = value
-	paused_changed.emit(paused)
+	paused_changed.emit(world_held())
 	_verbose.info("input", "⏸" if value else "▶", "Sim %s" % ("paused" if value else "resumed"))
-	# State change is player-visible in text too (fleet: "unclear if paused").
-	show_hint(("⏸ time paused — %s" % _plays_on_words()) if value else "▶ time flows", 2)
+	# State change is player-visible in text too (fleet: "unclear if paused"). In the
+	# past time does not flow whatever this bit says, so nothing is claimed.
+	if not _past():
+		show_hint(("⏸ time paused — %s" % _plays_on_words()) if value else "▶ time flows", 2)
 
 
 func _handle_shell_action(event: InputEvent) -> bool:
@@ -1008,6 +1039,7 @@ func _ready() -> void:
 	ui_context_controller = UIContextController.new()
 	add_child(ui_context_controller)
 	ui_context_controller.setup(action_bar_manager, overlay_stack, overlay_manager)
+	paused_changed.connect(_refresh_context_on_hold)
 
 	# QuantumHUDPanel REMOVED - content merged into InspectorOverlay (N key)
 

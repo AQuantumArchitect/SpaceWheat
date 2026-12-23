@@ -106,7 +106,7 @@ def test_f_follows_a_live_toast_into_its_menu():
     assert "top_toast.follow()" in inp
     assert "owns_f" in inp
     assert "toast_f_chip_label" in shell
-    toast_chip = src(ROOT / "Core" / "UI" / "ToastChipResolvers.gd")
+    toast_chip = src(ROOT / "Core" / "UI" / "AceChipResolvers.gd")
     assert "toast_f_chip_label" in toast_chip
     assert "is_shift_pressed" in inp
     assert "owns_ef_keys" in inp

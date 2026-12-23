@@ -22,7 +22,7 @@ def test_druid_e_is_superpose_not_h_gate() -> None:
 
 def test_ace_e_is_always_pause_never_superpose() -> None:
     cfg = _read("Core/GameState/ToolConfig.gd")
-    ace_chips = _read("Core/UI/ToastChipResolvers.gd") + _read("Core/UI/CaptainChipResolvers.gd")
+    ace_chips = _read("Core/UI/AceChipResolvers.gd") + _read("Core/UI/CaptainChipResolvers.gd")
     qii = _read("UI/Core/QuantumInstrumentInput.gd")
     registry = _read("Core/UI/ChipResolverRegistry.gd")
     assert '"label": "Pause"' in cfg

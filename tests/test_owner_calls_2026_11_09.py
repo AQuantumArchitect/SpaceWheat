@@ -182,7 +182,7 @@ def test_route_toast_does_not_steal_another_hats_f_verb():
     # Wave 20 distractible: Icon chip "[F] Track", but a route toast took F
     # and opened the Story memoir (twice). Only Ace relabels for a toast.
     owns = src("UI/Widgets/HintToast.gd").split("func owns_f(")[1].split("\nfunc ")[0]
-    assert 'frame != ToolConfig.hat_for_action("fast_forward")' in owns
+    assert 'frame != ToolConfig.hat_for_action("play_forward")' in owns
     assert "attend_key_would_attend" not in owns   # F on the Ace is Fast-Fwd alone
 
 

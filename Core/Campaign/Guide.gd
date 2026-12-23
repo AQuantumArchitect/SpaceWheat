@@ -850,8 +850,8 @@ static func _route_parts(tree, route: Array, node_id: String, biome: String) -> 
 	return parts
 
 
-## The plot the field cursor is on right now. Ace's F/R/Q act on this one
-## (no focus: F fast-forwards instead of attending); Icon's track/incorporate
+## The plot the field cursor is on right now. The Ace's R and the Captain's F/Q
+## act on this one (the Ace's Q/E/F are time, not the plot); Icon's track/incorporate
 ## also accept the sticky last plot, which UIP._focused_col() reports.
 ## Picking a plot: with marks on the field a plain plot key edits the marks
 ## ("unmarked G (0/2)") and focuses nothing, so the verb after it hits no
@@ -869,8 +869,8 @@ static func _live_col() -> int:
 	var inst = UIP._instrument()
 	if inst == null or not ("current_plot_idx" in inst):
 		return -1
-	# current_plot_idx starts at 0 before any plot was ever picked, but F on an
-	# unpicked field fast-forwards. A focus counts only once a plot was picked
+	# current_plot_idx starts at 0 before any plot was ever picked, but nothing is
+	# focused then. A focus counts only once a plot was picked
 	# in THIS country: the first banner line must say "plot [G]" too.
 	if "last_selected_position" in inst:
 		var pos = inst.last_selected_position

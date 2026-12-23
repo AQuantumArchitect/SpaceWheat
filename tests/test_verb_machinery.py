@@ -183,13 +183,14 @@ def test_no_test_for_one_specific_chord_is_left():
 
 # ---------------------------------------------------------------- 3. pause belongs to verbs
 
-def test_pause_is_the_ace_e_verb_and_fast_forward_resumes(live, tables):
+def test_pause_is_the_ace_e_verb_and_play_resumes_for_free(live, tables):
     p = live["pause"][0]
     assert p["start_paused"] is False
-    # E toggles: pause, play on, pause; F fast-forwards and resumes.
+    # E toggles: pause, play on, pause; F on a paused world only plays on, and costs nothing.
     assert [p["ace_E_once"], p["ace_E_twice"], p["ace_E_thrice"], p["ace_F_after_pause"]] == [True, False, True, False]
     assert p["ace_performed"][:3] == ["pause", "pause", "pause"]
-    assert p["ace_performed"][3:] == ["fast_forward"]  # plain Fast-Fwd: F no longer attends
+    assert p["ace_performed"][3:] == ["play_forward"]  # plain Play: no skip, no attend
+    assert p["bread_after_F"] == p["bread_before_F"] and p["bread_before_F"] > 0
     look = tables["lookups"][0]
     assert look["carrier_pause"] == look["carrier_ff"] == "ace"
 
@@ -217,7 +218,9 @@ def test_real_e_and_f_key_events_pause_only_on_the_hat_that_carries_pause(live, 
 def test_the_raw_key_peek_is_gone_and_pauses_sim_is_deleted():
     shell = read_source("UI/PlayerShell.gd")
     assert "_time_peek" not in shell and "hat_e_is_verb" not in shell
-    assert "func pause_verb" in shell and "func play_on" in shell
+    assert "func pause_verb" in shell and "func play_on" not in shell
+    assert "resumes_play" not in read_source("Core/GameState/ToolConfig.gd")
+    assert "resumes_play" not in read_source("UI/Core/QuantumInstrumentInput.gd")
     assert "pauses_sim" not in read_source("Core/GameState/ToolConfig.gd")
     assert "does_frame_pause_sim" not in read_source("Core/GameState/ToolConfig.gd")
 

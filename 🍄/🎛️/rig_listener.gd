@@ -89,6 +89,33 @@ const BiomeAlignmentCalc = preload("res://Core/Quantum/BiomeAlignmentCalculator.
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const GateActionHandler = preload("res://Core/Instrumentation/Handlers/GateActionHandler.gd")
 const CampaignFixture = preload("res://Core/Campaign/CampaignFixture.gd")
+
+## The verbs a past (playhead back) still answers: they only read, or they become player
+## input (which meets QII's door), or they run the session. Anything not listed is
+## refused until someone rules it read-only.
+const PAST_OK := [
+	# reads
+	"action_cost", "action_preflight", "active_quests", "atom_diversity", "balance_snapshot",
+	"batcher_metrics", "berry_state", "biome_positions", "biome_slots", "board_market",
+	"board_state", "board_visible", "bridge_list", "bubble_state", "clickables", "clock",
+	"confirm_state", "control_rect", "dispatch_ledger", "energy_variance", "entropy_snapshot",
+	"farm_variable_graph", "flag_progress", "full_snapshot", "get_timescale",
+	"get_timescale_objective", "grid_snapshot", "guide_step", "hamiltonian_stats",
+	"hat_keys", "hat_table", "hint_ledger", "hud_snapshot", "instrument_state", "known_icons",
+	"lindblad_snapshot", "market_quote", "nb_probe", "node_children", "overlay_snapshot",
+	"overlay_text", "parity_state", "parity_targets", "plot_glance", "plot_register_map",
+	"policy_snapshot", "predicate_score", "probability_map", "quest_ledger",
+	"quest_pred_scores", "quest_projection", "realization_debug", "recommend_timescale",
+	"resource_mutations", "resource_snapshot", "save_info", "story_chatter", "story_flags",
+	"story_offers", "submenu_state", "terminal_state", "timescale_projection", "ui_lint_dump",
+	"ui_stack", "ui_unlocks", "viz_bloch", "widget_snapshot", "witness_forecast",
+	"witness_gauge", "witness_graph", "world_tree",
+	# player input
+	"hover_probe", "key_sequence", "multi_select", "open_overlay", "press_key", "scroll", "tap",
+	# session
+	"load_game", "load_game_path", "perf", "ping", "presentation", "save_game",
+	"save_game_path", "screenshot", "set_window_size", "stop",
+]
 # PlayerInputMacroRunner removed — macro input not available in headless mode
 
 signal action_executed(turn_id: int, action: String, result: Dictionary)
@@ -503,6 +530,11 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			}
 
 	var result: Dictionary = {"ok": true, "turn": turn_id, "action": action}
+
+	# The second past door: the rig's direct verbs (player input meets QII's).
+	if _farm and _farm.has_method("is_past") and _farm.is_past() and not PAST_OK.has(action):
+		return {"ok": false, "turn": turn_id, "action": action, "error": "past",
+				"line": _farm.past_refusal_line(), "duration_ms": Time.get_ticks_msec() - started}
 
 	match action:
 		"open_overlay":
@@ -1360,6 +1392,19 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				if bool(cmd.get("clear", false)):
 					_shell.hint_ledger.clear()
 
+		"clock":
+			# Read-only: the session clock and the transport. `paused` is the player's
+			# own bit; `held` is whether the world is held (world_held).
+			if _farm == null:
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_farm"}
+			else:
+				result["session_clock_s"] = float(_farm.session_clock_s)
+				result["playhead_s"] = float(_farm.time_history.playhead_s)
+				result["rate"] = float(_farm.time_history.rate)
+				result["past"] = bool(_farm.is_past())
+				result["held"] = bool(_farm.world_held())
+				result["paused"] = bool(_shell.paused) if _shell != null and ("paused" in _shell) else false
+
 		"parity_state":
 			# Read-only: the UI state a key/click pair must start from — hat, mode,
 			# biome, picked plot, pause, open menu. parity_reset puts it back.
@@ -1378,6 +1423,9 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			var ps_gsm = get_root().get_node_or_null("GameStateManager")
 			var ps_farm = ps_gsm.get_active_farm() if ps_gsm != null and ps_gsm.has_method("get_active_farm") else _farm
 			result["flags_fired"] = ps_farm.story_flags_fired.size() if ps_farm != null and is_instance_valid(ps_farm) and "story_flags_fired" in ps_farm else 0
+			var ps_live: bool = ps_farm != null and is_instance_valid(ps_farm) and ps_farm.has_method("is_past")
+			result["session_clock_s"] = float(ps_farm.session_clock_s) if ps_live else 0.0
+			result["past"] = bool(ps_farm.is_past()) if ps_live else false
 
 		"parity_reset":
 			# Test support for the key/click parity check: put the UI back to a

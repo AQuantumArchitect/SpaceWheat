@@ -430,45 +430,24 @@ different keyboard regions — the physical reach encodes the weight.
 
 ---
 
-## Mechanics — side-effect peek (E and F)
+## Mechanics — pause, play and the past
 
-E and F are the only **overloaded** keys in the grammar: their primary
-meaning (the per-tool / per-menu verb) and their secondary meaning (the
-global pause / play side-effect) both have to fire from the same press.
+Time is not a raw-key side effect. The hat table's transport rows own it (the Ace's
+Back, Pause and Play): pause and play write `paused: bool` on **PlayerShell**; Back and
+the bar move a playhead over the record (`Farm.transport_*`) and never write that bit.
+`Farm.world_held()` is the one answer to "is time flowing" (paused, or the playhead is
+back); `paused_changed(is_held)` carries it, and `Farm._physics_process` checks it first.
 
-`PlayerShell._input` peeks at the event before the existing exclusive
-chain runs. The peek fires the side-effect (`paused = true` / `paused =
-false`) but does **not** call `set_input_as_handled()` and does **not**
-return. The event continues through the normal dispatch chain — overlay
-stack, shell actions, then `Farm._unhandled_input` →
-`QuantumInstrumentInput` — exactly as before. Whoever was going to
-handle E (a menu's `_on_action_e`, or the live tool's
-`_perform_action("E")`) still gets it.
-
-The peek lives in `PlayerShell._time_peek`, and the E and F chip clicks
-(`PlayerShell._route_action_key`) call it too, so the "⏸ Pause" chip pauses
-and speaks exactly like the E key (#241).
+While the playhead is back the past is read-only: `Farm.refusal_in_past(verb)` is the one
+rule, asked at two doors (the instrument input and the rig).
 
 ```
 PlayerShell._input(event):
-    # 1. Side-effect peek — observe E / F without consuming.
-    if e_pressed_this_event(event): _set_global_paused(true)
-    elif f_pressed_this_event(event): _set_global_paused(false)
-    # NO set_input_as_handled, NO return — keep going
-
-    # 2. Early-pierce ring nav: FORWARD the raw ring keys to QII, which
-    #    OWNS cursor_layer. W/S → instrument.change_cursor_layer; A/D →
-    #    step_active_layer; direct-pick (ZXCVBNM/4-0/TYUIOP/GHJKL;) →
-    #    instrument.set_cursor_layer (anchors the ring, does NOT consume).
-    # 3. Exclusive dispatch:
+    # Exclusive dispatch:
     if overlay_stack.route_input(event): consume → return
     if _handle_shell_action(event):     consume → return  # incl. ESC unwind
     # else falls to QuantumInstrumentInput._unhandled_key_input (the one decoder)
 ```
-
-The pause flag is `paused: bool` on **PlayerShell** with a
-`paused_changed(is_paused)` signal. `Farm._physics_process` checks
-`_is_globally_paused()` first and short-circuits when true.
 
 ### Dispatch ownership — one decoder, one cursor owner
 

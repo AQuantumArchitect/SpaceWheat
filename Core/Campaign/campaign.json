@@ -397,7 +397,7 @@
   "pop": {
    "step": 0
   },
-  "fast_forward": {
+  "play_forward": {
    "step": 0
   },
   "reap": {

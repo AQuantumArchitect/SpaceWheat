@@ -1,0 +1,255 @@
+extends "res://tests/smoke_test_base.gd"
+
+## past_is_read_only_probe.gd — while the playhead is back, only the transport acts.
+##
+## Boots the real game headless, attends, strikes and marks two plots, fingerprints the
+## world, enters the past, then calls every instrument entry with every hat, mode and
+## chord. The fingerprint must not move and each non-transport call must say the past
+## line exactly once.
+##
+##   godot --headless --script tests/past_is_read_only_probe.gd
+##
+## tests/test_past_is_read_only.py runs it.
+
+const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
+const GranularityController = preload("res://Core/Utilities/GranularityController.gd")
+
+## Saved fields that say where the player is looking, not what the world holds.
+const VIEW_FIELDS := ["save_timestamp", "last_saved_at", "timestamp", "active_biome",
+	"current_biome", "selected_plot", "checked_plots", "active_frame", "frame_modes",
+	"cursor", "selection", "current_frame", "frame_mode_indices", "revealed_plots",
+	"highlight_uses", "selected_plot_positions"]
+
+var farm
+var shell
+var qii
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _frames(n: int) -> void:
+	for _i in range(n):
+		await process_frame
+
+
+func _lines() -> int:
+	var n := 0
+	for e in shell.hint_ledger:
+		if "the past is held" in str(e.text):
+			n += 1
+	return n
+
+
+## Call `act` and count the past lines it spoke.
+func _spoken(act: Callable) -> int:
+	shell.hint_ledger.clear()
+	act.call()
+	return _lines()
+
+
+func _fingerprint() -> String:
+	var state = GameStateSerializer.new().capture_state_from_farm(farm, null, "demos_normal")
+	var out := {}
+	for p in state.get_property_list():
+		if (int(p.usage) & PROPERTY_USAGE_STORAGE) != 0 and not VIEW_FIELDS.has(str(p.name)):
+			out[str(p.name)] = var_to_str(state.get(p.name))
+	for name in farm.grid.get_biome_names():
+		var biome = farm.grid.get_biome(str(name))
+		out["stride " + str(name)] = str(GranularityController.get_current_stride([biome]))
+		out["dt " + str(name)] = str(biome.quantum_computer.get("max_evolution_dt")) if biome.quantum_computer else ""
+	out["flags"] = var_to_str(farm.story_flags_fired)
+	out["node"] = farm.world_tree.current()
+	out["charted"] = var_to_str(farm.world_tree.charted_names())
+	out["clock"] = str(farm.session_clock_s)
+	var qm = shell.quest_manager
+	out["quests"] = var_to_str(qm.active_quests.keys()) if qm != null else ""
+	var keys := out.keys()
+	keys.sort()
+	var text := PackedStringArray()
+	for k in keys:
+		text.append("%s=%s" % [k, out[k]])
+	return "\n".join(text)
+
+
+func _first_difference(a: String, b: String) -> String:
+	var la := a.split("\n")
+	var lb := b.split("\n")
+	for i in range(mini(la.size(), lb.size())):
+		if la[i] != lb[i]:
+			return "%s  ->  %s" % [la[i].left(200), lb[i].left(200)]
+	return "line count %d -> %d" % [la.size(), lb.size()]
+
+
+func _enter_past() -> void:
+	farm.transport_back()
+	farm.transport_hold()
+
+
+func _run() -> void:
+	var prefix := OS.get_environment("SW_PROBE_USER_DIR_PREFIX").replace("\\", "/").to_lower()
+	if prefix == "" or not OS.get_user_data_dir().replace("\\", "/").to_lower().begins_with(prefix):
+		printerr("PAST_PROBE refusing to boot: user:// is not under SW_PROBE_USER_DIR_PREFIX")
+		quit(2)
+		return
+	var app = load("res://scenes/AppRoot.gd").new()
+	app.name = "AppRoot"
+	root.add_child(app)
+	var gsm = root.get_node("GameStateManager")
+	gsm.pending_boot.requested = true
+	gsm.pending_boot.slot = -1
+	gsm.pending_boot.scenario_id = "demos_normal"
+	for _i in range(3000):
+		if app.game_root and app.game_root._started and app.game_root.farm != null:
+			break
+		await process_frame
+	if not app.game_root or not app.game_root._started:
+		printerr("PAST_PROBE boot did not yield a farm")
+		quit(1)
+		return
+	farm = app.game_root.farm
+	shell = app.get_player_shell()
+	await _frames(20)
+	qii = shell.find_child("QuantumInstrumentInput", true, false)
+	var inst = InstrumentLocator.resolve_quantum_instrument(shell)
+	for e in ["📜", "🧺", "👥", "🍞", "🌱", "💰", "🍼"]:
+		farm.economy.add_resource(e, 500, "probe")
+
+	var here: String = farm.world_tree.root_name()
+	var row := int(farm.get_biome_row(here))
+	var cells: Array = farm.grid.get_plot_positions_for_biome(here)
+	var two: Array = []
+	for pos in cells:
+		if qii._get_qubit_for_position(pos, null) >= 0 and two.size() < 2:
+			two.append(pos)
+	_check(two.size() == 2, "the root has two live plots", str(cells))
+	shell._set_global_paused(true)
+	for pos in two:
+		var att: Dictionary = inst.action_attend(here, pos)
+		_check(bool(att.get("success", false)), "a plot is attended", str(att))
+		var struck: Dictionary = inst.action_measure(pos)
+		_check(bool(struck.get("success", false)), "a plot is struck", str(struck))
+	shell._set_global_paused(false)
+	inst.set_checked_plots(two)
+	farm.time_skip_phrames(500)
+	await _frames(5)
+	qii._focus_plot(two[0].x, here)
+
+	# Armed in the present, then let go when the playhead leaves it.
+	var captain: String = ToolConfig.hat_for_action("cull")
+	ToolConfig.select_frame(captain)
+	ToolConfig.set_frame_mode(captain, ToolConfig.get_frame(captain)["modes"].find(str(ToolConfig.verb_slot("cull").mode)))
+	qii._confirm_pending = {"action": "cull", "emoji": "", "label": "Cull"}
+	_enter_past()
+	_check(qii._confirm_pending.is_empty(), "a pending confirm is let go in the past")
+	farm.transport_now()
+	qii._dispatch_action_key(ToolConfig.verb_key(captain, "inject_icon"))
+	_check(inst.is_in_submenu(), "the Grow picker opens in the present")
+	_enter_past()
+	_check(not inst.is_in_submenu(), "an open picker is closed in the past")
+	farm.transport_now()
+	ToolConfig.reset_frame_modes()
+	shell._set_global_paused(false)
+	await _frames(3)
+
+	_enter_past()
+	_check(farm.is_past() and farm.world_held() and not shell.paused, "the past holds the world, not the player's bit")
+	var head: float = farm.time_history.playhead_s
+	var before := _fingerprint()
+	_check(before == _fingerprint(), "the fingerprint is stable")
+
+	var wrong: PackedStringArray = []
+	var called := 0
+	for hat in ToolConfig.FRAME_IDS:
+		var modes: Array = ToolConfig.get_frame(hat).get("modes", [])
+		for m in range(modes.size()):
+			ToolConfig.select_frame(hat)
+			ToolConfig.set_frame_mode(hat, m)
+			for key in ["Q", "E", "R", "F"]:
+				for chord in ToolConfig.CHORDS:
+					var verb := str(ToolConfig.chord_verb(hat, key, chord).get("action", ""))
+					if ToolConfig.is_transport(verb):
+						continue
+					var shifted: bool = chord != ToolConfig.CHORD_PLAIN
+					var held: bool = chord == ToolConfig.CHORD_SHIFT_HOLD
+					var n := _spoken(func(): qii.invoke_action(key, shifted, held))
+					called += 1
+					if n != 1:
+						wrong.append("invoke_action %s/%s %s %s: %d" % [hat, str(modes[m]), chord, key, n])
+				if not ToolConfig.is_transport(str(ToolConfig.get_action(hat, key).get("action", ""))):
+					var d := _spoken(func(): qii.dispatch_action(key))
+					called += 1
+					if d != 1:
+						wrong.append("dispatch_action %s/%s %s: %d" % [hat, str(modes[m]), key, d])
+	ToolConfig.reset_frame_modes()
+
+	# invoke_verb: every verb the table names on any chord.
+	var verbs := {}
+	for hat in ToolConfig.FRAME_IDS:
+		var def: Dictionary = ToolConfig.get_frame(hat)
+		for mode in def.get("modes", []):
+			for entry in def.get("actions", {}).get(str(mode), {}).values():
+				for field in ["action", "shift_action", "shift_hold_action"]:
+					var verb := str(entry.get(field, ""))
+					if verb != "" and not ToolConfig.is_transport(verb):
+						verbs[verb] = true
+	verbs["fast_forward"] = true
+	for verb in verbs:
+		var n := _spoken(func(): qii.invoke_verb(verb))
+		called += 1
+		if n != 1:
+			wrong.append("invoke_verb %s: %d" % [verb, n])
+
+	for delta in [1, -1]:
+		for entry in [["step_time_controls", func(): qii.step_time_controls(delta)],
+				["step_resolution", func(): qii.step_resolution(delta)]]:
+			var n := _spoken(entry[1])
+			called += 1
+			if n != 1:
+				wrong.append("%s(%d): %d" % [entry[0], delta, n])
+	for entry in [["apply_chain_gate", func(): qii.apply_chain_gate(two)],
+			["chart_node", func(): qii.chart_node(here, 0)],
+			["go_up", func(): qii.go_up()]]:
+		var n := _spoken(entry[1])
+		called += 1
+		if n != 1:
+			wrong.append("%s: %d" % [entry[0], n])
+	_check(wrong.is_empty(), "every non-transport entry says the past line once", str(wrong))
+	_check(called > 100, "the sweep covered the table", str(called))
+
+	# The pointer: the first tap selects (silently), a tap that would act says the line.
+	var acted := 0
+	for pos in cells:
+		var first := _spoken(func(): qii.handle_bubble_tap(pos))
+		var second := _spoken(func(): qii.handle_bubble_tap(pos))
+		var held_n := _spoken(func(): qii.handle_bubble_hold(pos))
+		_check(first <= 1 and second <= 1 and held_n <= 1, "a tap or hold never says it twice",
+			"%s %d %d %d" % [str(pos), first, second, held_n])
+		if pos in two:
+			_check(second == 1, "a tap that would act is refused", "%s %d" % [str(pos), second])
+			_check(held_n == 1, "a hold that would gather is refused", "%s %d" % [str(pos), held_n])
+			acted += 1
+	_check(acted == 2, "both struck plots were tapped")
+
+	var after := _fingerprint()
+	_check(after == before, "the world did not move", _first_difference(before, after))
+	_check(farm.time_history.playhead_s == head and farm.is_past(), "the playhead stayed")
+
+	# The pointer's pause holds or plays the playhead; the player's bit stays.
+	shell.toggle_paused()
+	_check(farm.time_history.rate == 1.0 and not shell.paused, "the pause chip plays the playhead")
+	shell.toggle_paused()
+	_check(farm.time_history.rate == 0.0 and not shell.paused, "and holds it")
+	_check(shell.toast_f_chip_label() == "", "no toast owns F in the past")
+
+	# A load starts live, and says so to whoever follows the hold.
+	var heard: Array = []
+	shell.paused_changed.connect(func(h): heard.append(h))
+	var serializer := GameStateSerializer.new()
+	var state = serializer.capture_state_from_farm(farm, null, "demos_normal")
+	await serializer.apply_state_to_farm(state, farm)
+	_check(not farm.is_past() and not farm.world_held() and heard == [false],
+		"a load lands live and announces it", str(heard))
+
+	_finish("Past probe")

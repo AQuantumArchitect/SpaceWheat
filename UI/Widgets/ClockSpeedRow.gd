@@ -65,7 +65,7 @@ func _resolve_shell() -> void:
 	var n: Node = get_parent()
 	while n != null:
 		if n.has_signal("paused_changed"):
-			_paused = n.paused
+			_paused = n.world_held()
 			if not n.paused_changed.is_connected(_on_paused_changed):
 				n.paused_changed.connect(_on_paused_changed)
 			return

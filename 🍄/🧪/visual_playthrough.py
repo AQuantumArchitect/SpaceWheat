@@ -161,13 +161,12 @@ def main():
         keys(c, "strike", [hats.keys(strike_hat, "measure")["verb_key"]])
         snap(c, "after_measure_grid", "grid_snapshot")
         snap(c, "after_measure_resources", "resource_snapshot")
-        # F = resume
-        keys(c, "ace_resume_F", ["F"], shot=False)
-        # R = Plant (inert in closed system)
-        keys(c, "ace_plant_R_inert", ["R"])
-        # Q = Harvest → pending QF confirm; F confirms
-        keys(c, "ace_harvest_Q_pending", ["Q"])
-        keys(c, "ace_harvest_F_confirm", ["F"])
+        # The Ace's F: Play on a paused world, Fast-Fwd on a running one
+        keys(c, "ace_play_F", [hats.keys(strike_hat, "play_forward")["verb_key"]], shot=False)
+        # Gather what the strike banked: the hat and key come from the table
+        gather_hat = hats.carrier("pop")
+        keys(c, "gather_hat", [hats.hat_key(gather_hat)], shot=False)
+        keys(c, "gather", [hats.keys(gather_hat, "pop")["verb_key"]])
         snap(c, "after_harvest_resources", "resource_snapshot")
         # Druid Hadamard + rotations
         keys(c, "druid_hat2", ["0"], shot=False)

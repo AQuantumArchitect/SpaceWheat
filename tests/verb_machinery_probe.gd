@@ -67,7 +67,7 @@ func _init() -> void:
 		"default": ToolConfig.default_frame(),
 		"current": ToolConfig.get_current_frame(),
 		"carrier_pause": ToolConfig.hat_for_action("pause"),
-		"carrier_ff": ToolConfig.hat_for_action("fast_forward"),
+		"carrier_ff": ToolConfig.hat_for_action("play_forward"),
 		"carrier_attend": ToolConfig.hat_for_action("attend"),
 		"carrier_reap": ToolConfig.hat_for_action("reap"),
 		"slot_reap": ToolConfig.verb_slot("reap"),

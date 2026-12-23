@@ -115,7 +115,7 @@ def test_captain_f_on_an_attended_plot_stays_attend_and_says_where_the_plot_goes
     assert 'hat_for_action("measure")' in f and 'hat_for_action("pop")' in f
     ace = _read("Core/GameState/ToolConfig.gd").split("FRAME_ACE: {")[1].split("FRAME_OPERATOR:")[0]
     ace_f = ace.split('"F":')[1]
-    assert '"action": "fast_forward"' in ace_f and '"attend"' not in ace_f
+    assert '"action": "play_forward"' in ace_f and '"attend"' not in ace_f
 
 
 def test_lamp_oil_has_a_resources_entry():

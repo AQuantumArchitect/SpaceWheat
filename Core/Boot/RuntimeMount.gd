@@ -279,6 +279,8 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 
 	# Set farm reference in PlayerShell (needed for quest board)
 	shell.farm = farm
+	if not farm.transport_changed.is_connected(shell._on_transport_changed):
+		farm.transport_changed.connect(shell._on_transport_changed)
 	_verbose.info("boot", "✓", "Farm reference set in PlayerShell")
 
 	# Setup remaining FarmUI parts (ResourcePanel wiring, signal connections)

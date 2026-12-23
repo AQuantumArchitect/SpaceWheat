@@ -67,17 +67,20 @@ RULED_CHANGES = {"discover_biome": "chart", "forecast_biome_discovery": "ascend"
 # its own row on the step the old `inject_icon` row sat on (Add Icon moved to the Captain as
 # Grow, which keeps the `inject_icon` row and its step).
 RENAMED = {"remove_biome": "cull"}
+# Stage 3: the Ace's F is Play (`play_forward`); at the present it still runs the paid skip.
+# Its row keeps the old `fast_forward` step. Back (`play_back`) has no row, like Pause.
+SAME_STEP = {"fast_forward": "play_forward"}
 RETIRED = {"remove_icon"}
 NEW_ROWS = {"incorporate_icon": "inject_icon"}
 
 
 def test_every_verb_unlocks_where_the_old_table_did(probe):
     walked = {row["action"]: row for row in probe["unlock"]}
-    old = ORACLE["min_step"]
+    old = {SAME_STEP.get(action, action): step for action, step in ORACLE["min_step"].items()}
     # Every verb the old table could name is still in the walk, except the two ruled changes;
     # the new verbs are Pause and the two the ruled changes became.
     assert set(old) - set(walked) == set(RULED_CHANGES) | set(RENAMED) | RETIRED, sorted(set(old) - set(walked))
-    assert set(walked) - set(old) == {"pause"} | set(RULED_CHANGES.values()) | set(RENAMED.values()) | set(NEW_ROWS)
+    assert set(walked) - set(old) == {"pause", "play_back"} | set(RULED_CHANGES.values()) | set(RENAMED.values()) | set(NEW_ROWS)
     for action, row in walked.items():
         if action in FLAGGED:
             continue

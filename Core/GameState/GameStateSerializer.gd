@@ -443,7 +443,10 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 	farm.session_clock_s = state.session_clock_s
 	farm.run_id = state.run_id
 	# The record is never saved: a load starts live with an empty one.
+	var was_past: bool = farm.is_past()
 	farm.time_history = FieldHistory.new()
+	if was_past:
+		farm.transport_changed.emit(false)
 
 	var grid = farm.grid
 	if farm.has_method("refresh_grid_for_biomes"):

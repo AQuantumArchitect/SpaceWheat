@@ -19,6 +19,7 @@ const QuestPlanting = preload("res://Core/Campaign/QuestPlanting.gd")
 ## redirect_locked() toasts the objective, rate-limited, never floods.
 
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
+const AceChipResolvers = preload("res://Core/UI/AceChipResolvers.gd")
 const PredicateGloss = preload("res://Core/Quests/PredicateGloss.gd")
 
 ## Every unlock table (hat → beats, menu → beats, overlay → beats, menu → min
@@ -1335,15 +1336,15 @@ static func _accepted_fade_quest() -> Dictionary:
 
 
 static func _wait_for_fade_line() -> String:
-	# Ace [F] Fast-Fwd while it fades. Ace E is pause. Do not mash
+	# Ace F (running: the paid skip) while it fades. Ace E is pause. Do not mash
 	# Druid E (H²=I undoes the Superpose the Bath is drinking).
 	if _in_icon_submenu() or _menu_open():
 		return "▸ ESC closes"
-	if not _wearing_carrier("fast_forward"):
-		return _wear_prompt("fast_forward", "wait for the fade")
+	if not _wearing_carrier("play_forward"):
+		return _wear_prompt("play_forward", "wait for the fade")
 	if _sim_paused():
-		return "▸ [F] Play"
-	return "▸ [F] Fast-Fwd while it fades"
+		return "▸ [%s] Play" % _verb_key_of("play_forward")
+	return "▸ [%s] %s while it fades" % [_verb_key_of("play_forward"), AceChipResolvers.FAST_FORWARD_LABEL]
 
 
 static var _fade_saw_equator: bool = false
@@ -1690,11 +1691,11 @@ static func _coast_field_walk_line() -> String:
 			if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
 				return "▸ [0] Druid"
 			return "▸ [E] Superpose — seed the urn"
-		if not _wearing_carrier("fast_forward"):
-			return _wear_prompt("fast_forward", "the urn fills")
+		if not _wearing_carrier("play_forward"):
+			return _wear_prompt("play_forward", "the urn fills")
 		if _sim_paused():
-			return "▸ [F] Play"
-		return "▸ [F] Fast-Fwd — the urn fills"
+			return "▸ [%s] Play" % _verb_key_of("play_forward")
+		return "▸ [%s] %s — the urn fills" % [_verb_key_of("play_forward"), AceChipResolvers.FAST_FORWARD_LABEL]
 	# The Bridge Holds: FLAG fired without 🌉 on Lanternfall (🪔🗼 sat
 	# on G). Fast-Fwd on the leftover lamp never made Claim READY.
 	if coast_name == "Lanternfall" \
@@ -1711,11 +1712,11 @@ static func _coast_field_walk_line() -> String:
 				if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
 					return "▸ [0] Druid"
 				return "▸ [E] Superpose — hold the bridge"
-		if not _wearing_carrier("fast_forward"):
-			return _wear_prompt("fast_forward", "the bridge holds")
+		if not _wearing_carrier("play_forward"):
+			return _wear_prompt("play_forward", "the bridge holds")
 		if _sim_paused():
-			return "▸ [F] Play"
-		return "▸ [F] Fast-Fwd — the bridge holds"
+			return "▸ [%s] Play" % _verb_key_of("play_forward")
+		return "▸ [%s] %s — the bridge holds" % [_verb_key_of("play_forward"), AceChipResolvers.FAST_FORWARD_LABEL]
 	# After one Superpose the Bloch is off the pole. Remashing E is H²=I.
 	var off_pole := _bloch_known(col) and not _col_is_pole(col)
 	if _already_superposed(col) or off_pole:
@@ -1728,11 +1729,11 @@ static func _coast_field_walk_line() -> String:
 			var arc := _waiting_arc_line()
 			if arc != "":
 				return arc
-		if not _wearing_carrier("fast_forward"):
-			return _wear_prompt("fast_forward", "hold the coast")
+		if not _wearing_carrier("play_forward"):
+			return _wear_prompt("play_forward", "hold the coast")
 		if _sim_paused():
-			return "▸ [F] Play"
-		return "▸ [F] Fast-Fwd"
+			return "▸ [%s] Play" % _verb_key_of("play_forward")
+		return "▸ [%s] %s" % [_verb_key_of("play_forward"), AceChipResolvers.FAST_FORWARD_LABEL]
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
 		return "▸ [0] Druid"
 	return "▸ [E] Superpose"
@@ -2223,7 +2224,7 @@ static func _sim_paused() -> bool:
 	if shells.is_empty():
 		return false
 	var shell = shells[0]
-	return shell != null and ("paused" in shell) and bool(shell.paused)
+	return shell != null and shell.has_method("world_held") and bool(shell.world_held())
 
 
 static func attend_key_would_attend() -> bool:
@@ -2246,9 +2247,9 @@ static func _sprout_gather_line() -> String:
 	if _in_icon_submenu() or _menu_open():
 		return "▸ ESC closes"
 	if _sim_paused():
-		if not _wearing_carrier("fast_forward"):
-			return _wear_prompt("fast_forward", "[%s] Play" % _verb_key_of("fast_forward"))
-		return "▸ [%s] Play" % _verb_key_of("fast_forward")
+		if not _wearing_carrier("play_forward"):
+			return _wear_prompt("play_forward", "[%s] Play" % _verb_key_of("play_forward"))
+		return "▸ [%s] Play" % _verb_key_of("play_forward")
 	# Short 🌱 with a payable 🌱 trade: walk that trade, not baskets.
 	if _trade_walk_ok("🌱"):
 		var walk := _supply_walk_line("🌱")
@@ -2684,11 +2685,11 @@ static func _berry_walk_line(q: Dictionary = {}) -> String:
 	# ping-pong [5] Icon / [8] Ace (10-key freeze). A keyless ripen
 	# wait aborted grind (no_followable_key).
 	if _berry_tracking() and not _berry_ripe():
-		if wearing != ToolConfig.hat_for_action("fast_forward"):
-			return _wear_prompt("fast_forward", "loop ripens")
+		if wearing != ToolConfig.hat_for_action("play_forward"):
+			return _wear_prompt("play_forward", "loop ripens")
 		if _sim_paused():
-			return "▸ [F] Play"
-		return "▸ [F] Fast-Fwd — loop ripens (~90s)"
+			return "▸ [%s] Play" % _verb_key_of("play_forward")
+		return "▸ [%s] %s — loop ripens (~90s)" % [_verb_key_of("play_forward"), AceChipResolvers.FAST_FORWARD_LABEL]
 	if wearing != ToolConfig.FRAME_ICON:
 		return "▸ [5] Icon"
 	# Leftover 🌹 is a live qubit with no probe. Naming [G] while G is
@@ -2704,11 +2705,11 @@ static func _berry_walk_line(q: Dictionary = {}) -> String:
 		return "▸ [F] Track"
 	if _berry_ripe():
 		return "▸ [R] Incorporate"
-	if wearing != ToolConfig.hat_for_action("fast_forward"):
-		return _wear_prompt("fast_forward", "loop ripens")
+	if wearing != ToolConfig.hat_for_action("play_forward"):
+		return _wear_prompt("play_forward", "loop ripens")
 	if _sim_paused():
-		return "▸ [F] Play"
-	return "▸ [F] Fast-Fwd — loop ripens (~90s)"
+		return "▸ [%s] Play" % _verb_key_of("play_forward")
+	return "▸ [%s] %s — loop ripens (~90s)" % [_verb_key_of("play_forward"), AceChipResolvers.FAST_FORWARD_LABEL]
 
 
 ## The price of the Chart the banner points at: the open door's price from the
