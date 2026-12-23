@@ -303,7 +303,7 @@ B before C (same file). D before E before F (same file). B and D can run togethe
 
 Step C builds on [HAT_POINTER_GESTURES.md](HAT_POINTER_GESTURES.md) (see section 3). The Druid drag and its pricing are part of that doc's work, not this note's first PR.
 
-Floor for every PR: `SW_SKIP_LONG=1 python3 -m pytest tests/ -q`. Godot tests need `godot` on PATH or they skip.
+Floor for every PR: `SW_SKIP_LONG=1 python3 -m pytest tests/ -q`. Godot tests need `godot` on PATH: rig-backed ones fail without it (`SW_ALLOW_NO_GODOT=1` skips them instead).
 
 ## 8. Open for the owner
 
