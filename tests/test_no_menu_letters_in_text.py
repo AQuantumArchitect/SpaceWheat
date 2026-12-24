@@ -12,7 +12,7 @@ import validate as V  # noqa: E402
 
 TYPED_IN_CODE = re.compile(
     # bracketed, arrowed or pressed
-    r"\[[XCVBNMTYUIOP]\]|(?<![A-Za-z])\([XCVBNM]\)|[XCVBNM] ?→|\[C\]ontracts"
+    r"\[[XCVBNMTYUIOP]\]|\([XCVBNM]\)|[XCVBNM] ?→|\[C\]ontracts"
     r"|\b[Pp]ress [XCVBNM]\b|\b[Oo]pen [XCVBNM]\b|\bre-open [XCVBNM]\b"
     # the letter as the name of a place
     r"|\b[XCVBNM] (?:board|overlay|menu|page|surface|handoff|transfers|to choose)\b"
@@ -67,9 +67,10 @@ def test_the_code_guard_sees_the_old_spellings():
                  "▸ [Y] then [R] Claim", "contracts pay it (C board)", "pick B via Y · Eigenstate",
                  "use Y · Eigenstate to pick one.", "trade in C tugs the player", "C handoff", "N handoff",
                  "auto (N to choose)", "C transfers the selected relation", "use Network to seed C with",
-                 "on the farm and re-open B.", "the N overlay shows", "nouns used across X."):
+                 "on the farm and re-open B.", "the N overlay shows", "nouns used across X.",
+                 "quest rewards(C)", "the board(C)"):
         assert TYPED_IN_CODE.search(text), text
-    for text in ("▸ [%s] crosses to %s", "[R] Accept", "4-0, `", "native C++ quantum core", "product W(C)"):
+    for text in ("▸ [%s] crosses to %s", "[R] Accept", "4-0, `", "native C++ quantum core"):
         assert not TYPED_IN_CODE.search(text), text
     assert _literals('x = "a # b"  # "[C]" in a comment') == ['"a # b"']
 
