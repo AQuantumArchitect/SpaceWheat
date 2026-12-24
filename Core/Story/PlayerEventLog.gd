@@ -10,7 +10,8 @@ const MAX_EVENTS := 100
 var _log: Array[Dictionary] = []
 
 
-## route: optional door id ("arc", "commitments[:qid]", "commitments_history")
+## route: optional door id (a MenuRegistry page id, "commitments[:qid]", "commitments_history",
+## "supply:<emoji>", "biome:<name>")
 ## resolved to a tap Callable by PlayerShell at toast-spawn time. A STRING on
 ## purpose: this ring outlives UI nodes and is re-read by the Story ACTIVITY
 ## feed, so a Callable here would dangle — Core stays UI-free.

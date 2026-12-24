@@ -192,13 +192,17 @@ func _select_card(idx: int) -> void:
 		_rebuild_display()
 
 
-## One tab-switch authority — keyboard (TAB_BY_KEYCODE) and tab clicks land here.
+func show_page(frame: String) -> void:
+	_switch_frame(frame)
+
+
+## One tab-switch authority — keyboard (TAB_BY_KEYCODE), tab clicks and show_page land here.
 func _switch_frame(target_frame: String) -> void:
 	if target_frame == "" or target_frame == frame_id:
 		return
-	frame_id = target_frame
 	_selected_idx = 0
 	_current_page = 0
+	set_frame(target_frame)
 	_refresh_action_labels()
 	_rebuild_display()
 

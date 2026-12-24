@@ -166,6 +166,10 @@ func set_frame(new_frame_id: String) -> void:
 	_emit_snapshot()
 
 
+func show_page(frame: String) -> void:
+	set_frame(frame)
+
+
 ## Advance to next frame in frame_ids (wraps). No-op if frame_ids is empty.
 func cycle_frame(step: int = 1) -> void:
 	if frame_ids.is_empty():

@@ -3,7 +3,7 @@
 C and X share T and Y: identity / offers. X adds I (Guide) and O (Story); U is unused.
 C has two tabs: Manifold and Deals, one page of glyph lines where the deals you hold are
 lit lines beside the offers. Arc holds offered and signed story work, one page.
-The tabs and OverlayManager aliases use this grammar.
+The tabs use this grammar.
 """
 import json
 from pathlib import Path
@@ -89,15 +89,3 @@ def test_arc_and_charge_walk_cues_match_action_bar() -> None:
     assert "push_action_infos(infos)" in actions
     context = src("UI/Managers/UIContextController.gd")
     assert "overlay.get_action_info(action_key)" in context
-
-
-def test_overlay_manager_xy_is_arc_xi_is_guide() -> None:
-    om = src("UI/Managers/OverlayManager.gd")
-    # One alias table serves both open_event_home and is_event_home_open.
-    table = om.split("static func _x_tab_for")[1].split("\nfunc ")[0]
-    assert 'ku == "ARC" or ku == "XY"' in table
-    assert 'ku == "CHARGE" or ku == "XU"' not in table
-    assert 'ku == "GUIDE" or ku == "XI"' in table
-    assert 'ku == "STORY" or ku == "XO"' in table
-    home = om.split("func open_event_home")[1].split("func is_event_home_open")[0]
-    assert "_x_tab_for(ku)" in home and "show_tab_named(x_tab)" in home

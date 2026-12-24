@@ -6,7 +6,7 @@ extends SceneTree
 ## Result file:  user://rig/results.jsonl (append-only)
 ##
 ## Actions supported:
-## - open_overlay: {_name: "quests"|"atlas"|"controls"}
+## - show_page: {page: <MenuRegistry page id>} -> {opened, page}
 ## - offer_quests: {include_reward_resources?: bool, include_market_projection?: bool}
 ## - accept_offer: {offer_index: int}
 ## - complete_quest: {quest_id: int}
@@ -112,7 +112,7 @@ const PAST_OK := [
 	"ui_stack", "ui_unlocks", "viz_bloch", "widget_snapshot", "witness_forecast",
 	"witness_gauge", "witness_graph", "world_tree",
 	# player input
-	"hover_probe", "key_sequence", "multi_select", "open_overlay", "press_key", "scroll", "tap",
+	"hover_probe", "key_sequence", "multi_select", "press_key", "scroll", "show_page", "tap",
 	# session
 	"load_game", "load_game_path", "perf", "ping", "presentation", "save_game",
 	"save_game_path", "screenshot", "set_window_size", "stop",
@@ -387,7 +387,6 @@ func _ensure_snapshot_service() -> bool:
 
 func _requires_snapshot_service(action: String) -> bool:
 	return action in [
-		"open_overlay",
 		"resource_snapshot",
 		"policy_snapshot",
 		"grid_snapshot",
@@ -538,13 +537,14 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				"line": _farm.past_refusal_line(), "duration_ms": Time.get_ticks_msec() - started}
 
 	match action:
-		"open_overlay":
-			var _name = cmd.get("name", "")
-			var opened = _snapshot_service.open_quest_board() if _name == "quests" \
-				else _snapshot_service.open_icon_panel() if _name == "atlas" \
-				else _snapshot_service.open_controls_panel() if _name == "controls" \
-				else false
-			result["opened"] = opened
+		"show_page":
+			var om = _shell.overlay_manager if _shell != null and "overlay_manager" in _shell else null
+			if om == null:
+				result["ok"] = false
+				result["error"] = "no_overlay_manager"
+			else:
+				result["opened"] = om.show_page(str(cmd.get("page", "")))
+				result["page"] = om.page_id()
 
 		"entropy_snapshot":
 			# Read-only balance probe: per-biome von Neumann entropy S, purity, the

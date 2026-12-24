@@ -308,7 +308,7 @@ static func puzzle_home(q: Dictionary) -> String:
 	var qm = _quest_manager()
 	var signed: bool = qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q))
 	if str(q.get("status", "")) == "ready":
-		return "arc" if signed else "commitments"
+		return MenuRegistry.PAGE_ARC if signed else "commitments"
 	if _is_board_ask(q) and not signed:
 		return "commitments"
 	return "field"
@@ -743,7 +743,7 @@ static func _waiting_arc_line() -> String:
 	if q.is_empty():
 		return ""
 	var om = _overlay_manager()
-	if om != null and om.has_method("is_event_home_open") and bool(om.is_event_home_open("arc")):
+	if om != null and om.has_method("is_event_home_open") and bool(om.is_event_home_open(MenuRegistry.PAGE_ARC)):
 		# Name the waiting leftover's GHJKL; row. Blind [R] Accept plus
 		# grind G-inject signed Sign and Settle (row G) while Fill the
 		# Urn sat on L. SurfaceRooms: ▸ [R] Accept the [L] Teaching.
@@ -885,7 +885,7 @@ static func objective_target() -> Dictionary:
 		# book key that opens the Arc, nothing else.
 		if not waiting_arc_offer().is_empty():
 			var om = _overlay_manager()
-			if om != null and om.has_method("is_event_home_open") and bool(om.is_event_home_open("arc")):
+			if om != null and om.has_method("is_event_home_open") and bool(om.is_event_home_open(MenuRegistry.PAGE_ARC)):
 				var row := _waiting_arc_row_key()
 				if row != "":
 					return {"key": ObjectiveTargets.row_id(row), "biome": ""}
@@ -2895,7 +2895,7 @@ static func _board_open() -> bool:
 	if shell == null or not ("overlay_manager" in shell) or shell.overlay_manager == null:
 		return false
 	var om = shell.overlay_manager
-	return om.has_method("is_event_home_open") and bool(om.is_event_home_open("board"))
+	return om.has_method("page_id") and MenuRegistry.page_overlay(om.page_id()) == "quests"
 
 
 ## The whole route, live rail key included:
@@ -3494,19 +3494,16 @@ static func _overlay_manager():
 
 static func _story_surface_open() -> bool:
 	var om = _overlay_manager()
-	if om == null or not om.has_method("is_event_home_open"):
+	if om == null or not om.has_method("page_id"):
 		return false
-	return bool(om.is_event_home_open("arc")) \
-		or bool(om.is_event_home_open("story")) \
-		or bool(om.is_event_home_open("self")) \
-		or bool(om.is_event_home_open("guide"))
+	return MenuRegistry.page_overlay(om.page_id()) == "controls"
 
 
 static func _menu_open() -> bool:
 	var om = _overlay_manager()
 	if om == null:
 		return false
-	if om.has_method("is_event_home_open") and bool(om.is_event_home_open("board")):
+	if om.has_method("page_id") and MenuRegistry.page_overlay(om.page_id()) == "quests":
 		return true
 	return om.has_method("is_overlay_active") and bool(om.is_overlay_active())
 
@@ -3679,11 +3676,11 @@ static func redirect_locked(what: String = "") -> void:
 	var route := ""
 	var status := str(_best_objective().get("status", ""))
 	if status == Quest.STATUS_STORY:
-		route = "arc"
+		route = MenuRegistry.PAGE_ARC
 	elif status == "ready":
 		var qm_r = _quest_manager()
 		var best_r := _best_objective()
-		route = "arc" if qm_r != null and qm_r.has_method("is_charge_hold") and bool(qm_r.is_charge_hold(best_r)) else "commitments"
+		route = MenuRegistry.PAGE_ARC if qm_r != null and qm_r.has_method("is_charge_hold") and bool(qm_r.is_charge_hold(best_r)) else "commitments"
 	# Wave 20 distractible: the Spark hat still said "further down Act 0" in Act 4.
 	var when := "further down Act 0" if current_tutorial_step() != NO_TUTORIAL_SENTINEL else "later in the story"
 	var line := ("🔒 %s unlocks %s — now: %s" % [what, when, obj]) if what != "" \

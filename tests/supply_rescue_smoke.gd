@@ -131,7 +131,7 @@ func _run() -> void:
 	if "[C]" not in str(_out["walk_village"]):
 		_fail("in the Village the walk does not name [C]: %s" % str(_out["walk_village"]))
 	var board = om.get_overlay("quests")
-	if not om._overlay_is_open("quests"):
+	if om.page_id() != MenuRegistry.PAGE_DEALS:
 		om.toggle_overlay("quests")
 	for _i in range(5):
 		await process_frame

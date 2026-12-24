@@ -65,7 +65,8 @@ def test_snapshot_service_exposes_ui_snapshot_read_api() -> None:
     src = SNAPSHOT_SERVICE.read_text(encoding="utf-8")
     assert "func get_overlay_snapshot(" in src
     assert "func get_full_ui_snapshot(" in src
-    assert "open_icon_panel()" in src
+    assert "func open_" not in src
+    assert '"show_page":' in RIG_LISTENER.read_text(encoding="utf-8")
 
 
 def test_rig_listener_has_quantum_instrument_guard() -> None:

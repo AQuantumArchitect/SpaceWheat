@@ -108,8 +108,21 @@ func _run() -> void:
 	if abm != null:
 		abm.set_active_biome("Village")
 	await _frames(5)
+	# Deals opens from tutorial step 1. Before it, the supply door is locked like every
+	# other door to that page.
+	if int(_out["tutorial_step"]) != 0:
+		_fail("the probe did not start at tutorial step 0: %s" % str(_out["tutorial_step"]))
 	om.open_board_on_supply("🧺")
 	await _frames(5)
+	if om.page_id() != MenuRegistry.FARM:
+		_fail("the supply door opened a locked page: %s" % om.page_id())
+	for q in shell.quest_manager.active_quests.values() + shell.quest_manager.story_offers.values():
+		if str(q.get("category", "")) == "TUTORIAL":
+			q["tutorial_step"] = 1
+	om.open_board_on_supply("🧺")
+	await _frames(5)
+	if om.page_id() != MenuRegistry.PAGE_DEALS:
+		_fail("the supply door did not open Deals at step 1: %s" % om.page_id())
 	var g2 := _cue("on_market")
 	if Guide.shortage != "🧺":
 		_fail("on the Market the cue lost the basket walk: %s" % str(g2.get("text", "")))
@@ -118,7 +131,7 @@ func _run() -> void:
 	# A stale path mark ("not on the ring") must not hide a guaranteed rescue.
 	Guide._no_trade_until["🧺|Village"] = Time.get_ticks_msec() + 600000
 	var board = om.get_overlay("quests")
-	if om._overlay_is_open("quests"):
+	if om.page_id() == MenuRegistry.PAGE_DEALS:
 		om.toggle_overlay("quests")
 	await _frames(5)
 	if abm != null and home != "":

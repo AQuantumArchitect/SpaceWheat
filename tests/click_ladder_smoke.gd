@@ -9,8 +9,8 @@ class StubOM:
 	extends Node
 	var homes: Array = []
 	var scoots: Array = []
-	func open_controls_on_arc() -> void:
-		homes.append("arc")
+	func open_event_home(route: String, _quest_id: int = -1) -> void:
+		homes.append(route)
 	func open_board_on_commitments(quest_id: int = -1, view: String = "active") -> void:
 		homes.append(["board", quest_id, view])
 	func scoot_toward(biome: String = "") -> void:

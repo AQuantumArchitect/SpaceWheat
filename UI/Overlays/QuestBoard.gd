@@ -156,6 +156,15 @@ func set_biome(biome: Node) -> void:
 			_sync_market_pool()
 			_render_all()
 
+## Deals opens on the live deals: History is a look back you chose on the page, not a
+## state the next visit inherits.
+func show_page(frame: String) -> void:
+	if frame == FRAME_DEALS:
+		_deals_view = "open"
+	set_frame(frame)
+	_render_all()
+
+
 ## The supply door (OverlayManager.open_board_on_supply): land on Deals with
 ## the trade that pays `emoji` selected. Navigation ONLY — the row is
 ## left unaccepted: only R accepts.

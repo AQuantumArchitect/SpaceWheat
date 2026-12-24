@@ -138,8 +138,8 @@ static func toast_for_offer(quest: Dictionary, qm = null) -> Dictionary:
 			"detail": "",
 			"importance": 3,
 			"icon": "📜",
-			"path": "X" + SurfaceRooms.KEY_OFFERS,
-			"route": "arc",
+			"path": MenuRegistry.PAGE_ARC,
+			"route": MenuRegistry.PAGE_ARC,
 		}
 	# Market: log only. Do not say "here" — there is no here to tap.
 	var fac := str(quest.get("faction", "")).strip_edges()
@@ -152,7 +152,7 @@ static func toast_for_offer(quest: Dictionary, qm = null) -> Dictionary:
 		"detail": "",
 		"importance": 1,
 		"icon": "📜",
-		"path": "Q",
+		"path": MenuRegistry.PAGE_DEALS,
 		"route": "",
 	}
 
@@ -449,8 +449,8 @@ static func toast_for_flag(flag_id: String, flag_data: Dictionary) -> Dictionary
 		"detail": "",
 		"importance": 3,
 		"icon": "✨",
-		"path": "X" + SurfaceRooms.KEY_STORY,
-		"route": "story",
+		"path": "controls/story",
+		"route": "controls/story",
 	}
 
 

@@ -1363,15 +1363,13 @@ func _on_action_e() -> void:
 func _on_action_r() -> void:
 	# R = screw in. On Network: open contracts. On Live: drill into B.
 	if frame_id == FRAME_NETWORK:
-		# Advance to the contract board (C) with this edge already scoped.
+		# Open Deals with this edge already scoped.
 		if _network_selected < 0 or _network_selected >= _network_edges.size():
 			return
 		_update_pending_pair_scope()
-		var pair_scope_host = _resolve_pending_pair_scope_host()
-		if pair_scope_host != null and pair_scope_host.has_method("show_overlay"):
-			pair_scope_host.show_overlay("contracts")
-		elif pair_scope_host != null and pair_scope_host.has_method("toggle_overlay"):
-			pair_scope_host.toggle_overlay("contracts")
+		var host = _resolve_pending_pair_scope_host()
+		if host != null:
+			host.show_page(MenuRegistry.PAGE_DEALS)
 	elif frame_id == FRAME_LIVE:
 		if _live_selected < _live_sorted_biomes.size():
 			_activate_biome(str(_live_sorted_biomes[_live_selected]))
@@ -1392,12 +1390,12 @@ func _update_pending_pair_scope() -> void:
 	if pair_scope_host != null and pair_scope_host.has_method("set_pending_pair_scope"):
 		pair_scope_host.set_pending_pair_scope(str(edge.a), str(edge.b))
 
+## The OverlayManager: the pair scope is handed to it, and it opens the page. It is the
+## overlays' sibling under the shell, not their parent.
 func _resolve_pending_pair_scope_host():
-	var n: Node = self
-	while n != null:
-		if n.has_method("set_pending_pair_scope"):
-			return n
-		n = n.get_parent()
+	var shell = InstrumentLocator.resolve_player_shell(self)
+	if shell != null and "overlay_manager" in shell:
+		return shell.overlay_manager
 	return null
 
 func _build_live_view() -> void:

@@ -67,10 +67,10 @@ func _announce_live_beat() -> void:
 	var unsigned := str(q.get("status", "")) == Quest.STATUS_STORY
 	if unsigned:
 		_push("📜 [b]%s[/b]\na new door on the %s" % [title, SurfaceRooms.NAME_ARC], 3, "📜", "quest",
-				"X" + SurfaceRooms.KEY_OFFERS, "arc")
+				MenuRegistry.PAGE_ARC, MenuRegistry.PAGE_ARC)
 	else:
 		_push("📜 [b]%s[/b]\nsigned — it's on %s" % [title, SurfaceRooms.NAME_ARC], 2, "📜", "quest",
-				"X" + SurfaceRooms.KEY_OFFERS, "arc")
+				MenuRegistry.PAGE_ARC, MenuRegistry.PAGE_ARC)
 
 
 func _on_farm_ready(farm: Node, _state) -> void:
@@ -149,7 +149,7 @@ func _on_done_beat_read(flag_id: String, prose: String) -> void:
 	if _quest_manager != null and _quest_manager.has_method("flag_display_name"):
 		title = str(_quest_manager.flag_display_name(flag_id))
 	_push("📜 [b]%s[/b]  %s" % [title, StoryAtlas.sentence_cut(prose, 140)], 3, "📜", "story",
-			"X" + SurfaceRooms.KEY_STORY, "story")
+			"controls/story", "controls/story")
 
 
 func _wire_economy_signals() -> void:
@@ -174,7 +174,7 @@ func _push(message: String, importance: int, icon: String, category: String, pat
 
 
 func _on_icon_learned(north: String, south: String, faction: String) -> void:
-	_push("📖 [b]%s / %s[/b]  taught by %s" % [north, south, FactionRegistry.display_name(faction)], 2, "📖", "vocab", "V", "V")
+	_push("📖 [b]%s / %s[/b]  taught by %s" % [north, south, FactionRegistry.display_name(faction)], 2, "📖", "vocab", "atlas/lexicon", "atlas/lexicon")
 
 
 func _on_story_flag_fired(flag_id: String, flag_data: Dictionary) -> void:
@@ -185,11 +185,11 @@ func _on_story_flag_fired(flag_id: String, flag_data: Dictionary) -> void:
 		return
 	_push(str(toast.get("message", "")), int(toast.get("importance", 3)),
 			str(toast.get("icon", "✨")), "story",
-			str(toast.get("path", "X" + SurfaceRooms.KEY_STORY)), str(toast.get("route", "story")))
+			str(toast.get("path", "controls/story")), str(toast.get("route", "controls/story")))
 
 
 func _on_quest_completed(qid: int, rewards: Dictionary) -> void:
-	_push("✅ %s — %s" % [_quest_name(qid), _format_rewards(rewards)], 1, "✅", "quest", "C")
+	_push("✅ %s — %s" % [_quest_name(qid), _format_rewards(rewards)], 1, "✅", "quest", MenuRegistry.PAGE_DEALS)
 
 
 func _on_quest_ready_to_claim(qid: int) -> void:
@@ -214,7 +214,7 @@ func _on_quest_ready_to_claim(qid: int) -> void:
 				if int(live.get("id", -2)) == qid:
 					silent = true
 			if silent:
-				_push("✅ %s — step complete" % _quest_name(qid), 1, "✅", "quest", "C")
+				_push("✅ %s — step complete" % _quest_name(qid), 1, "✅", "quest", MenuRegistry.PAGE_DEALS)
 				return
 	# One spelling of the claim route, shared with the objective banner
 	# (UIProgression.route_claim). This toast and the banner used to drift —
@@ -223,7 +223,7 @@ func _on_quest_ready_to_claim(qid: int) -> void:
 	# door: its route carries the quest id, so a body-tap lands on this very
 	# contract's Commitments row (claim stays a deliberate click there).
 	_push("🏆 [b]%s ready[/b]" % _quest_name(qid),
-			3, "🏆", "quest", "C", "commitments:%d" % qid)
+			3, "🏆", "quest", MenuRegistry.PAGE_DEALS, "commitments:%d" % qid)
 
 
 ## Player words for a quest id. Raw ids leaked into toasts ("❌ Quest
@@ -272,18 +272,18 @@ func _on_quest_offered(quest: Dictionary) -> void:
 	# Story doors are announced by the live-beat transition (_announce_live_beat)
 	# with the banner's own next step; per-offer gold cards competed with it.
 	if str(quest.get("source_flag", "")).strip_edges() != "" and str(quest.get("category", "")) != "TUTORIAL":
-		_push("📜 %s — on the Arc" % IntroVoice.quest_title(quest), 1, "📜", "quest", "X", "arc")
+		_push("📜 %s — on the Arc" % IntroVoice.quest_title(quest), 1, "📜", "quest", MenuRegistry.PAGE_ARC, MenuRegistry.PAGE_ARC)
 		return
 	var toast: Dictionary = IntroVoice.toast_for_offer(quest, _quest_manager)
 	if toast.is_empty():
 		return
 	_push(str(toast.get("message", "")), int(toast.get("importance", 1)),
-			str(toast.get("icon", "📜")), "quest", str(toast.get("path", "Q")),
+			str(toast.get("icon", "📜")), "quest", str(toast.get("path", MenuRegistry.PAGE_DEALS)),
 			str(toast.get("route", "")), str(toast.get("detail", "")))
 
 
 func _on_quest_failed(qid: int, reason: String) -> void:
-	_push("❌ %s failed — %s" % [_quest_name(qid), reason], 2, "❌", "quest", "C", "C")
+	_push("❌ %s failed — %s" % [_quest_name(qid), reason], 2, "❌", "quest", MenuRegistry.PAGE_DEALS, MenuRegistry.PAGE_DEALS)
 
 
 func _on_quest_expired(_qid: int) -> void:
@@ -292,7 +292,7 @@ func _on_quest_expired(_qid: int) -> void:
 	# Routes to the History sub-view — expired commitments land in
 	# failed_quests, which only that view renders.
 	_push("⌛ a commitment ran out of time",
-			2, "⌛", "quest", "C", "commitments_history")
+			2, "⌛", "quest", MenuRegistry.PAGE_DEALS, "commitments_history")
 
 
 func _on_purchase_failed(reason: String) -> void:
@@ -332,7 +332,7 @@ func _on_standing_changed(faction: String, channel: String, delta: float, new_va
 		return
 	# Felt weather, not a ledger. ±0.12 lives behind E on Self.
 	var msg := "🤝 %s" % IntroVoice.felt_standing(faction, channel, delta)
-	_push(msg, 2, "🤝", "faction", "XT", "self")
+	_push(msg, 2, "🤝", "faction", "controls/self", "controls/self")
 
 
 func _on_biome_loaded(biome_name: String, _biome_ref) -> void:

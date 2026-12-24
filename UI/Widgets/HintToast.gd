@@ -142,8 +142,8 @@ func show_text(bbcode: String, importance: int = 1, path: String = "", on_tap: C
 		_style.border_color = BORDER_COLORS.get(importance, BORDER_COLORS[1])
 		_style.set_border_width_all(2 if importance >= 3 else 1)
 	if _path_label:
-		if path != "":
-			_path_label.text = "[%s]" % path
+		if MenuRegistry.is_page(path):
+			_path_label.text = "%s %s" % [MenuRegistry.page_glyph(path), MenuRegistry.page_label(path)]
 			_path_label.visible = true
 		else:
 			_path_label.visible = false

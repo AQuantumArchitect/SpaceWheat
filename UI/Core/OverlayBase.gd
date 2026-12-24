@@ -97,6 +97,8 @@ var _title_label: Label
 var _scroll_container: ScrollContainer
 var _content_container: VBoxContainer
 var _resolved_panel_size: Vector2 = Vector2.ZERO
+## The page row above the body, when the overlay carries one. The body then fills the rest.
+var _menu_navigation: Control = null
 
 # =============================================================================
 # STATE
@@ -261,6 +263,21 @@ func _stop_listening_for_biome_icons() -> void:
 func _on_biome_icons_changed(_biome_name: String) -> void:
 	# Override to redraw. Runs only while the overlay is open.
 	pass
+
+
+## Select one page of this overlay. A single-page overlay has nothing to select.
+func show_page(_frame: String) -> void:
+	pass
+
+
+## The count a page's title carries (what is waiting on it). "" = none.
+func page_badge(_frame: String) -> String:
+	return ""
+
+
+func scroll_menu_to_top() -> void:
+	if _scroll_container:
+		_scroll_container.scroll_vertical = 0
 
 
 func _on_activated() -> void:
@@ -521,7 +538,8 @@ func _apply_panel_size() -> void:
 		return
 	_panel.custom_minimum_size = _resolved_panel_size
 	if _scroll_container:
-		_scroll_container.custom_minimum_size = Vector2(_resolved_panel_size.x - 40, _resolved_panel_size.y - 80)
+		var body_height := 0.0 if _menu_navigation else _resolved_panel_size.y - 80
+		_scroll_container.custom_minimum_size = Vector2(_resolved_panel_size.x - 40, body_height)
 
 
 # =============================================================================

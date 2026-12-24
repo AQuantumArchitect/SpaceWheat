@@ -114,7 +114,7 @@ func _check_intro_voice() -> void:
 	var otoast: Dictionary = IntroVoice.toast_for_offer(optional, null)
 	_check(str(otoast.get("message", "")).to_lower().contains("arc"),
 			"unsigned offer names the Arc as the door")
-	_check(str(otoast.get("route", "")) == "arc", "unsigned toast doors to Arc")
+	_check(str(otoast.get("route", "")) == MenuRegistry.PAGE_ARC, "unsigned toast doors to Arc")
 
 
 func _check_gloss() -> void:
@@ -315,7 +315,7 @@ func _check_offer_toast() -> void:
 	gold = event_log.get_recent(5, 3)
 	_check(gold.size() == 1, "unsigned offer is a gold toast")
 	if gold.size() == 1:
-		_check(str(gold[0].get("route", "")) == "arc", "unsigned toast doors to Arc")
+		_check(str(gold[0].get("route", "")) == MenuRegistry.PAGE_ARC, "unsigned toast doors to Arc")
 		_check(not str(gold[0].get("message", "")).to_lower().contains("accept"),
 				"unsigned toast does not dump the accept how")
 	bridge._on_quest_offered(optional)

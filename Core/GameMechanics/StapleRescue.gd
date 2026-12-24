@@ -34,7 +34,7 @@ const CHAIN_TRADES := 8
 ## send the player to the Arc, where "Find the milk" is offered.
 const MILK := "🍼"
 ## The toast route a 🍼-short reap refusal carries (PlayerShell._route_to_callable).
-const MILK_ROUTE := "arc"
+const MILK_ROUTE := MenuRegistry.PAGE_ARC
 
 
 ## True while the wallet holds less 🍼 than the next reap costs. State, not

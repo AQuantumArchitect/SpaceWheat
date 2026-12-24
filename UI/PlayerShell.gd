@@ -501,49 +501,18 @@ func _route_to_callable(route: String) -> Callable:
 		return Callable()
 	if overlay_manager != null and overlay_manager.has_method("open_event_home"):
 		return Callable(overlay_manager, "open_event_home").bind(route)
-	# Fallback for partial boots / tests that stub only the named doors.
-	if route == "arc":
-		if overlay_manager != null and overlay_manager.has_method("open_controls_on_arc"):
-			return Callable(overlay_manager, "open_controls_on_arc")
-		return Callable()
-	if route == "commitments_history":
-		if overlay_manager != null and overlay_manager.has_method("open_board_on_commitments"):
-			return Callable(overlay_manager, "open_board_on_commitments").bind(-1, "history")
-		return Callable()
-	if route.begins_with("commitments"):
-		if overlay_manager != null and overlay_manager.has_method("open_board_on_commitments"):
-			var qid := -1
-			var parts := route.split(":")
-			if parts.size() == 2 and parts[1].is_valid_int():
-				qid = int(parts[1])
-			return Callable(overlay_manager, "open_board_on_commitments").bind(qid, "active")
-		return Callable()
 	return Callable()
 
 
 static func _home_name_for(key: String) -> String:
 	var k := key.strip_edges()
-	var ku := k.to_upper()
 	if k.begins_with("biome:"):
 		return k.substr(6).capitalize()
-	if ku.begins_with("SUPPLY:"):
+	if k.begins_with("supply:"):
 		return "the Village market"
-	if ku.begins_with("COMMITMENTS") or ku == "Q" or ku == "C" or ku == "QUESTS" or ku == "BOARD":
-		return "the board"
-	if ku == "V" or ku == "ATLAS":
-		return "the Atlas"
-	if ku == "STORY" or ku == "XO":
-		return "Story"
-	if ku == "SELF" or ku == "XT":
-		return "Self"
-	if ku == "GUIDE" or ku == "XI":
-		return "the Guide"
-	if ku == "N" or ku == "INSPECTOR":
-		return "the network"
-	if ku == "M" or ku == "MAP":
-		return "the map"
-	if ku == "B" or ku == "BIOME":
-		return "the inspector"
+	var page := MenuRegistry.page_for_route(k)
+	if page != "":
+		return "the " + MenuRegistry.page_label(page)
 	return "the Arc"
 
 
@@ -567,19 +536,11 @@ func _home_already_open(key: String) -> bool:
 	return false
 
 
+## A key's page when it lands on one, so every door to a page folds together.
 static func _normalize_home_key(key: String) -> String:
-	var k := str(key).strip_edges().to_lower()
-	if k.begins_with("commitments") or k in ["q", "c", "quests", "board"]:
-		return "board"
-	if k in ["arc", "xy"]:
-		return "arc"
-	if k in ["story", "xo"]:
-		return "story"
-	if k in ["self", "xt"]:
-		return "self"
-	if k in ["guide", "xi"]:
-		return "guide"
-	return k
+	var k := str(key).strip_edges()
+	var page := MenuRegistry.page_for_route(k)
+	return page if page != "" else k
 
 
 ## Overflow policy, one static home (smoke-testable without a shell): the

@@ -329,23 +329,13 @@ func _refresh_status_line() -> void:
 func _refresh_tab_row() -> void:
 	if _tab_labels.is_empty():
 		return
-	# Pending arc offers badge the Arc tab. The ACTIVITY line sends players
-	# to X, but both blind round-2 testers stalled there — the last hop to
-	# [I] needs its own glow (anti-gating: the door must LOOK like a door).
-	var arc_waiting := 0
-	var qm = _arc_quest_manager()
-	if qm != null and "story_offers" in qm and qm.story_offers is Dictionary:
-		arc_waiting = qm.story_offers.size()
 	for entry in TAB_ROW:
 		var key_str := str(entry.get("key", ""))
 		var tab_enum = int(entry.get("tab", Tab.SELF))
 		var name_str := str(entry.get("name", ""))
-		if tab_enum == Tab.ARC and arc_waiting > 0:
-			name_str = "%s 📜%d" % [name_str, arc_waiting]
-		if tab_enum == Tab.ARC:
-			var ready_n := _arc_ready_count()
-			if ready_n > 0:
-				name_str = "%s ✓%d" % [name_str, ready_n]
+		var badge := page_badge(str(entry.get("frame", "")))
+		if badge != "":
+			name_str = "%s %s" % [name_str, badge]
 		var lbl: Label = _tab_labels.get(key_str, null)
 		if lbl == null:
 			continue
@@ -1759,8 +1749,9 @@ func _story_inspect_text() -> String:
 	var ev: Dictionary = recent[0]
 	var msg: String = str(ev.get("message", ""))
 	var path: String = str(ev.get("path", ""))
-	if path != "":
-		msg += "\n→ open via %s" % path
+	var page := MenuRegistry.page_label(path)
+	if page != "":
+		msg += "\n→ on %s" % page
 	return msg
 
 func _self_inspect_text() -> String:
@@ -2464,32 +2455,34 @@ func _tab_label(tab: int) -> String:
 # SURFACE WIRING
 # =============================================================================
 
-## Public door for the objective portal (ActFilament tap): land this surface
-## on the Arc tab — X → I in one touch. Kept name-stable for has_method checks.
-func show_tab_arc() -> void:
-	show_tab_named("arc")
-
-
-## Notification / portal door: land this surface on a named tab
-## (self / story / arc / guide). Unknown names keep the current tab.
-func show_tab_named(tab_name: String) -> void:
-	var t := _tab_for_name(tab_name)
+## Land on one page (self / arc / guide / story). An unknown name keeps the current tab.
+func show_page(frame: String) -> void:
+	var t := _tab_for_name(frame)
 	if t >= 0:
 		_show_tab(t)
 
 
-## "arc" / "charge" / … or the tab's key letter ("Y", "U", …) → Tab, or -1.
+## The Arc's waiting offers and ready charges, so its door looks like a door.
+func page_badge(frame: String) -> String:
+	if frame != FRAME_ARC:
+		return ""
+	var marks := PackedStringArray()
+	var qm = _arc_quest_manager()
+	if qm != null and "story_offers" in qm and qm.story_offers is Dictionary and qm.story_offers.size() > 0:
+		marks.append("📜%d" % qm.story_offers.size())
+	var ready_n := _arc_ready_count()
+	if ready_n > 0:
+		marks.append("✓%d" % ready_n)
+	return " ".join(marks)
+
+
+## Frame name ("arc", "guide", ...) -> Tab, or -1.
 func _tab_for_name(tab_name: String) -> int:
 	var n := str(tab_name).strip_edges().to_lower()
 	for entry in TAB_ROW:
-		if n == str(entry.get("frame", "")) or n == str(entry.get("key", "")).to_lower():
+		if n == str(entry.get("frame", "")):
 			return int(entry.get("tab", -1))
 	return -1
-
-
-func is_on_tab(tab_name: String) -> bool:
-	var t := _tab_for_name(tab_name)
-	return t >= 0 and _current_tab == t
 
 
 func _show_tab(tab: int) -> void:
@@ -2515,7 +2508,7 @@ func _show_tab(tab: int) -> void:
 	if tab == Tab.ARC:
 		var shell = InstrumentLocator.resolve_player_shell(self)
 		if shell != null and shell.has_method("flatten_toasts_for_home"):
-			shell.flatten_toasts_for_home("arc")
+			shell.flatten_toasts_for_home(MenuRegistry.PAGE_ARC)
 	_render_all()
 
 

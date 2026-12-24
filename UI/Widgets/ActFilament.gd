@@ -245,8 +245,6 @@ func _open_banner_home() -> void:
 	if home == "commitments" and _overlay_manager.has_method("open_board_on_commitments"):
 		_overlay_manager.open_board_on_commitments()
 		return
-	if home == "arc" and _overlay_manager.has_method("open_controls_on_arc"):
-		_overlay_manager.open_controls_on_arc()
 
 
 func _gui_input(event: InputEvent) -> void:

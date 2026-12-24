@@ -123,7 +123,7 @@ def test_unpayable_fill_does_not_mill_abandon():
     assert "Abandon" in walk
     assert "_waiting_arc_line" in walk
     waiting = src(PROG).split("static func _waiting_arc_line")[1].split("static func ")[0]
-    assert 'is_event_home_open("arc")' in waiting
+    assert 'is_event_home_open(MenuRegistry.PAGE_ARC)' in waiting
     assert "_story_surface_open" in waiting
     assert "_waiting_arc_row_key" in waiting
     assert "row_item_cue" in waiting

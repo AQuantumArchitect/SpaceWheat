@@ -2016,7 +2016,7 @@ def main() -> int:
             history.append(_run_turn(turn, "load_game", slot=load_slot))
             turn += 1
         if args.open_quests_overlay:
-            history.append(_run_turn(turn, "open_overlay", name="quests"))
+            history.append(_run_turn(turn, "show_page", page="quests/deals"))
             turn += 1
         snap = _run_turn(turn, "policy_snapshot")
         history.append(snap)

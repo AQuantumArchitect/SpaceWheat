@@ -18,12 +18,12 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from conftest import godot_or_fail
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / "Core" / "Campaign" / "campaign.json"
@@ -137,8 +137,7 @@ def test_supply_trades_flow_through_the_canonical_quest_path():
 
 @pytest.fixture(scope="module")
 def rescue() -> dict:
-    if shutil.which("godot") is None:
-        pytest.skip("godot not on PATH — cannot boot the real game")
+    godot_or_fail("cannot boot the real game")
     proc = subprocess.run(["godot", "--headless", "--path", ".", "--script", str(PROBE)],
                           cwd=ROOT, capture_output=True, text=True, timeout=420)
     line = next((l for l in proc.stdout.splitlines()

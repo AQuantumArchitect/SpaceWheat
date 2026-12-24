@@ -19,11 +19,11 @@ The pins:
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+from conftest import godot_or_fail
 
 ROOT = Path(__file__).resolve().parents[1]
 PROBE = ROOT / "tests" / "gather_shortage_cue.gd"
@@ -72,8 +72,7 @@ def test_a_shortage_banner_does_not_wait_to_fade_in():
 
 @pytest.fixture(scope="module")
 def cue() -> dict:
-    if shutil.which("godot") is None:
-        pytest.skip("godot not on PATH — cannot boot the real game")
+    godot_or_fail("cannot boot the real game")
     proc = subprocess.run(["godot", "--headless", "--path", ".", "--script", str(PROBE)],
                           cwd=ROOT, capture_output=True, text=True, timeout=420)
     line = next((l for l in proc.stdout.splitlines()
