@@ -75,9 +75,9 @@ var dispatch_ledger: Array[Dictionary] = []
 
 ## Cursor ring: 0=surface 1=frame 2=biome 3=plot. Owned HERE, co-located with
 ## current_plot_idx (on _instrument) so the two can never desync — entering/leaving
-## the plot ring (layer 3) is the same mutation that selects/clears the plot. The
-## PlayerShell forwards the raw W/S/A/D + direct-pick keys and paints from the
-## cursor_layer_changed signal; it no longer holds its own copy of this state.
+## the plot ring (layer 3) is the same mutation that selects/clears the plot.
+## Direct picks move it; PlayerShell anchors the surface and parent-ring picks,
+## paints from the cursor_layer_changed signal and holds no copy of this state.
 var cursor_layer: int = 2
 
 # Signals

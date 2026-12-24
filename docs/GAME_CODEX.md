@@ -223,11 +223,10 @@ A four-layer cylinder; the active layer decides what a letter row selects.
 | 2 | parent ring | `T Y U I O P` | which icon of the graph above you (a charted one moves you there) |
 | 3 | plot | `G H J K L ;` | which plot/qubit |
 
-`W/S` change layers and `A/D` step within a layer. Entering the plot ring
-with `W/S` and no focus selects plot 0. Direct plot keys pick the requested
-plot first. From a fresh start, `G` focuses plot 0, a second `G` checks it,
-and `Shift+G` toggles its check without moving focus. Leaving the ring clears
-the live cursor. `QuantumInstrumentInput` keeps `last_selected_position`
+Direct plot keys pick the requested plot first. From a fresh start, `G`
+focuses plot 0, a second `G` checks it, and `Shift+G` toggles its check
+without moving focus. Leaving the ring clears the live cursor.
+`QuantumInstrumentInput` keeps `last_selected_position`
 for single-plot actions.
 
 ### 5.2 The archetype frames (the hats)
