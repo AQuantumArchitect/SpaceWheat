@@ -110,7 +110,7 @@ const PAST_OK := [
 	"quest_pred_scores", "quest_projection", "realization_debug", "recommend_timescale",
 	"resource_mutations", "resource_snapshot", "save_info", "story_chatter", "story_flags",
 	"story_offers", "story_shelf", "submenu_state", "terminal_state", "timescale_projection", "ui_lint_dump",
-	"ui_stack", "ui_unlocks", "viz_bloch", "widget_snapshot", "witness_forecast",
+	"ui_stack", "ui_unlocks", "viz_bloch", "waterfall_state", "widget_snapshot", "witness_forecast",
 	"witness_gauge", "witness_graph", "world_tree",
 	# player input
 	"hover_probe", "key_sequence", "multi_select", "press_key", "scroll", "show_page", "tap",
@@ -965,6 +965,21 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				_shell.show_hint(str(cmd.get("text", "rig test toast")), int(cmd.get("importance", 2)),
 						"", str(cmd.get("route", "")))
 				result["shown"] = true
+
+		"waterfall_state":
+			# Read-only. The waterfall as the field last drew it (rig_waterfall_state).
+			var ws_field: Node = null
+			var ws_stack: Array = [get_root()]
+			while ws_field == null and not ws_stack.is_empty():
+				var ws_n: Node = ws_stack.pop_back()
+				if ws_n.has_method("rig_waterfall_state"):
+					ws_field = ws_n
+				ws_stack.append_array(ws_n.get_children())
+			await _wait_settle_frames(int(cmd.get("settle_frames", 2)))
+			if ws_field == null:
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_field"}
+			else:
+				result["waterfall"] = ws_field.rig_waterfall_state()
 
 		"bubble_state":
 			if int(cmd.get("settle_frames", 0)) > 0:

@@ -192,8 +192,10 @@ var _press_moved := false
 var _chain_mode := false          # a left-drag that began on an orb builds a gate chain
 var _chain: Array = []            # orbs gathered by the current chain-swipe (bell/cluster)
 var _chain_mesh: MeshInstance3D = null  # live gold thread through the chained orbs
+var _waterfall: FieldWaterfall = null    # the drawn graph's past, extruded behind it
+var _wf_history: FieldHistory = null     # the record it reads; a load brings a new one
 var _pointer_pos := Vector2.ZERO
-var _cost_us := {"frames": 0, "tick": 0, "force": 0, "samples": 0, "sample_us": 0, "tick_max": 0, "force_max": 0}   # rig read: field cost per frame, mean and worst
+var _cost_us := {"frames": 0, "tick": 0, "force": 0, "samples": 0, "sample_us": 0, "tick_max": 0, "force_max": 0, "waterfall": 0, "waterfall_max": 0}   # rig read: field cost per frame, mean and worst
 var _mi_frame := 0                # MI stride counter (recompute correlations every MI_STRIDE)
 var _mi_segs: Array = []          # cached correlation segments: [posA, posB, color]
 var _mi_dirty := true             # force an MI recompute after a rebuild
@@ -266,6 +268,11 @@ func _ready() -> void:
 	_pivot = Node3D.new()
 	_pivot.position = PIVOT_BASE   # sit the field below the top HUD chrome
 	_world.add_child(_pivot)
+	# A sibling of the pivot: it copies the pivot's turn each tick, and time runs along one fixed
+	# axis, the camera's home view direction, whatever the orbit or zoom.
+	_waterfall = FieldWaterfall.new()
+	_waterfall.time_axis = (CAM_LOOK_AT - CAM_BASE_POS).normalized()
+	_world.add_child(_waterfall)
 	_live = Node3D.new()
 	_pivot.add_child(_live)
 	_build_cage_meshes()
@@ -457,6 +464,7 @@ func _set_bubble_revealed(b: Dictionary, revealed: bool) -> void:
 
 
 func teardown() -> void:
+	_reset_waterfall()
 	_disconnect_reveal_signals(farm_ref)
 	_clear_bubbles()
 	_clear_portals()
@@ -1415,12 +1423,15 @@ func _tick_field(dt: float) -> void:
 			_clear_bubbles()
 			_clear_portals()
 			_clear_fractal_portals()
+			_reset_waterfall()
 			_last_biome = ""
 			_field_blocked = "the farm this field was wired to is gone"
 		return
 
 	var biome = _get_active_biome()
 	if biome == null:
+		if is_instance_valid(_waterfall):
+			_waterfall.reset()
 		return
 	var bname := ""
 	if biome.has_method("get_biome_type"):
@@ -1452,12 +1463,16 @@ func _tick_field(dt: float) -> void:
 
 	# Null in the standalone cognifold scenes, which have no farm and keep no record.
 	var history: FieldHistory = farm_ref.get("time_history")
+	if history != _wf_history:
+		_reset_waterfall()
+		_wf_history = history
 	if history != null:
 		history.drawn_graph = _last_biome
 
 	# The past: nothing live is read, placed or recorded; the recorded face stands in.
 	if history != null and history.is_past():
 		_show_past_face(history)
+		_update_waterfall()
 		return
 	_live.visible = true
 	_face.clear()
@@ -1526,6 +1541,7 @@ func _tick_field(dt: float) -> void:
 	if (_lindblad_frame % LINDBLAD_STRIDE) == 0:
 		_rebuild_lindblad_glyphs()
 	var t7 := Time.get_ticks_usec()
+	_update_waterfall()
 	_cost_us["force"] += t2 - t1
 	_cost_us["force_max"] = maxi(int(_cost_us["force_max"]), t2 - t1)
 	FrameCostLedger.add_us("viz_field3d_force", t2 - t1)
@@ -1542,10 +1558,7 @@ func _record_field(history: FieldHistory) -> void:
 	var now: float = farm_ref.session_clock_s
 	if not history.due(_last_biome, now):
 		return
-	# Twins are counted over every register: attending one must not rename another.
-	var pairs: Array = _bubbles.map(func(b):
-		return {"north": str(b.get("north_e", "")), "south": str(b.get("south_e", ""))})
-	FieldHistory.stamp_twins(pairs)
+	var pairs := _stamped_pairs()
 	var rows := {}
 	for i in range(_bubbles.size()):
 		var b: Dictionary = _bubbles[i]
@@ -1563,6 +1576,37 @@ func _record_field(history: FieldHistory) -> void:
 			"lit": _lit_in_reading(b),
 		}
 	history.record(_last_biome, now, rows)
+
+
+## Every live node as its pair of poles, in `_bubbles` order. Twins are counted over every
+## register: attending one must not rename another.
+func _stamped_pairs() -> Array:
+	var pairs: Array = _bubbles.map(func(b):
+		return {"north": str(b.get("north_e", "")), "south": str(b.get("south_e", ""))})
+	FieldHistory.stamp_twins(pairs)
+	return pairs
+
+
+## The past behind the present: one reader of the farm's FieldHistory. Every tick, live or past,
+## it joins each node's last drawn point to its orb; in the past only the depth moves.
+func _update_waterfall() -> void:
+	if _wf_history == null or not is_instance_valid(_waterfall):
+		return
+	var began := Time.get_ticks_usec()
+	var heads := _stamped_pairs()
+	for i in range(heads.size()):
+		heads[i]["pos"] = _bubbles[i].pos
+		heads[i]["lit"] = _is_plot_attended(_bubbles[i].grid_pos)
+	_waterfall.update(_wf_history, float(farm_ref.session_clock_s), _pivot, _cam, heads)
+	var used := Time.get_ticks_usec() - began
+	_cost_us["waterfall"] += used
+	_cost_us["waterfall_max"] = maxi(int(_cost_us["waterfall_max"]), used)
+
+
+func _reset_waterfall() -> void:
+	_wf_history = null
+	if is_instance_valid(_waterfall):
+		_waterfall.reset()
 
 
 ## The plot of a recorded row whose register no plot holds now.
@@ -3121,7 +3165,47 @@ func rig_field_status() -> Dictionary:
 			"samples": int(_cost_us["samples"]),
 			"clock": {"sim_s": _sim_clock_s, "steps": _sim_steps, "pending_s": _sim_acc},
 			"sample_us_mean": float(_cost_us["sample_us"]) / float(maxi(int(_cost_us["samples"]), 1)),
+			"waterfall_us_mean": float(_cost_us["waterfall"]) / float(maxi(int(_cost_us["frames"]), 1)),
+			"waterfall_us_max": int(_cost_us["waterfall_max"]),
 		},
+	}
+
+
+## Rig read of the waterfall as drawn: where the view is in the record, the heads of the last
+## tick beside the orbs they were drawn to, and the last build's report. {} with no record.
+func rig_waterfall_state() -> Dictionary:
+	if _wf_history == null or not is_instance_valid(_waterfall):
+		return {}
+	var past := _wf_history.is_past()
+	var follows := _waterfall.transform.is_equal_approx(_pivot.transform)
+	var pairs := _stamped_pairs()
+	var orbs := {}
+	for i in range(pairs.size()):
+		var b: Dictionary = _bubbles[i]
+		var key := FieldWaterfall.row_key(pairs[i].north, pairs[i].south, pairs[i].twin, pairs[i].twins)
+		orbs[key] = {"orb": [b.pos.x, b.pos.y, b.pos.z], "grid_pos": [b.grid_pos.x, b.grid_pos.y]}
+	var heads: Array = []
+	for line in _waterfall.head_log:
+		var head: Dictionary = (line as Dictionary).duplicate()
+		head.merge(orbs.get(head.key, {}))
+		heads.append(head)
+	var axis: Vector3 = _waterfall.time_axis
+	return {
+		"graph": str(_waterfall.report.get("graph", "")),
+		"past": past,
+		"playhead_s": _wf_history.playhead_s,
+		"now_s": float(farm_ref.session_clock_s),
+		"camera_depth": _waterfall.camera_depth,
+		"locked": not past and _waterfall.camera_depth == 0.0 and _live.visible and follows,
+		"time_axis": [axis.x, axis.y, axis.z],
+		"transform_is_pivot": follows,
+		"live_visible": _live.visible,
+		"surfaces": _waterfall.mesh.get_surface_count(),
+		"heads": heads,
+		"builds": _waterfall.builds,
+		"build_us_last": _waterfall.build_us_last,
+		"build_us_max": _waterfall.build_us_max,
+		"report": _waterfall.report,
 	}
 
 

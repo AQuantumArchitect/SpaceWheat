@@ -234,12 +234,18 @@ func _run() -> void:
 	_check(not (_face_of(lit_reg).get("row", {}) as Dictionary).is_empty(), "the attended plot is painted")
 	_check((_face_of(dark_reg).get("row", {"x": 1}) as Dictionary).is_empty(), "the unattended plot is dark")
 	_check(field._bubbles.all(func(b): return not b.mesh.is_visible_in_tree()), "no live bubble shows in the past")
+	var ws: Dictionary = field.rig_waterfall_state()
+	var depth := FieldWaterfall.depth_of_age(farm.session_clock_s - farm.time_history.playhead_s)
+	_check(depth > 0.0 and absf(float(ws.get("camera_depth", -1.0)) - depth) < 1e-9,
+			"the view is as deep down the vines as the playhead is old",
+			"%s %f" % [str(ws.get("camera_depth")), depth])
 
 	# ── the right end is the present, exactly as it was ──────────────────────
 	await _drag(_at(0.25), _track_ends()[1] + Vector2(6, 0))
 	_check(not farm.is_past() and shell.paused, "the right end is live and the pause is the player's still")
 	_check(field.past_face().is_empty() and _live_view() == live_before,
 			"the right end restores the live view exactly")
+	_check(bool(field.rig_waterfall_state().get("locked", false)), "and the vines end on the orbs")
 
 	# A running world stays running through a scrub.
 	shell._set_global_paused(false)
