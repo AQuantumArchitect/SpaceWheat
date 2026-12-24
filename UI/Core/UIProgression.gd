@@ -345,8 +345,13 @@ static func objective_detail() -> String:
 
 ## What the banner's "[E] more about this" opens: the live quest's own body
 ## (the story / teaching behind the ask), then its how-line. Empty when there
-## is nothing beyond the one-line ask — then the banner shows no E line.
+## is nothing beyond the one-line ask — then the banner shows no E line. Also empty while
+## the playhead is back: there E moves the playhead and nothing pauses, so the banner
+## offers no "more".
 static func objective_more() -> String:
+	var farm = _active_farm()
+	if farm != null and farm.has_method("is_past") and farm.is_past():
+		return ""
 	var best := _banner_quest()
 	if best.is_empty():
 		return ""

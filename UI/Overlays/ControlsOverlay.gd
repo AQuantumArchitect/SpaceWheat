@@ -176,7 +176,6 @@ var _close_hint: Label = null
 func _init() -> void:
 	name = "ControlsOverlay"
 	overlay_name = "controls"
-	reads_live_state = false   # help page: reads no world
 	overlay_icon = ""
 	overlay_tier = 11
 	panel_title = "Playthrough"

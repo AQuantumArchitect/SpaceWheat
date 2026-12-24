@@ -12,7 +12,8 @@ RIG = "🍄/🎛️/rig_listener.gd"
 
 # Every acting entry of the instrument input asks the rule first.
 GUARDED = ["_dispatch_action_key", "dispatch_action", "_execute_action", "apply_chain_gate",
-           "chart_node", "go_up", "step_time_controls", "step_resolution"]
+           "chart_node", "go_up", "step_time_controls", "step_resolution",
+           "apply_balance_patch"]
 # Public entries that reach the world only through a guarded one.
 DELEGATES = {"invoke_action", "invoke_verb", "handle_bubble_tap", "handle_bubble_hold"}
 # Public entries that select, read or wire up; they write no world.
@@ -62,7 +63,7 @@ def test_every_acting_entry_asks_before_it_touches_anything():
         assert asked, f"{name} never asks the past rule"
         before = code[:min(asked)]
         acting = re.findall(r"_instrument\.|_run_|_perform_|_execute_|_cancel_pending|_decrease_"
-                            r"|_increase_|clear_all_checks|action_chart|action_ascend", before)
+                            r"|_increase_|clear_all_checks|action_chart|action_ascend|BalanceService", before)
         assert not acting, f"{name} acts before asking: {acting}"
 
 
@@ -91,7 +92,8 @@ def test_every_outside_entry_of_the_instrument_is_classified():
             text = path.read_text(encoding="utf-8", errors="replace")
             used |= set(call.findall(text)) | set(bound.findall(text))
     outside = used & public
-    assert {"apply_chain_gate", "chart_node", "go_up", "step_time_controls"} <= outside, outside
+    assert {"apply_chain_gate", "chart_node", "go_up", "step_time_controls",
+            "apply_balance_patch"} <= outside, outside
     unclassified = outside - set(GUARDED) - DELEGATES - SELECTION_ONLY
     assert not unclassified, f"classify these entries against the past rule: {sorted(unclassified)}"
 
@@ -113,3 +115,11 @@ def test_no_rig_verb_that_writes_is_allowed_in_the_past():
     for verb in ("add_resource", "fire_flag", "inject_icon", "set_stride", "time_skip", "chart",
                  "accept_quest", "consume_berry", "bridge_build", "reap_probe", "start_at_beat"):
         assert RIG_WRITES.search(handlers[verb]) and verb not in allowed, verb
+
+
+def test_no_page_writes_the_running_economy_around_the_instrument():
+    for path in (ROOT / "UI").rglob("*.gd"):
+        if path.name == "QuantumInstrumentInput.gd":
+            continue
+        text = _code(path.read_text(encoding="utf-8", errors="replace"))
+        assert not re.search(r"BalanceService\.(apply_patch|reset|load)", text), path.name

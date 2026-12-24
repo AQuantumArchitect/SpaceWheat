@@ -1456,20 +1456,22 @@ func _balance_setting_set_value(setting: Dictionary, value: Variant) -> void:
 	var gsm = get_node_or_null("/root/GameStateManager")
 	if not gsm or not ("current_state" in gsm) or not gsm.current_state:
 		return
-	if gsm.current_state.has_method("set_balance_config_value"):
-		gsm.current_state.set_balance_config_value(path, value)
 	# Apply LIVE to the running economy too — not just the saved config — so board edits
-	# take effect immediately. Builds the same nested patch the rig balance_patch uses and
-	# routes it through BalanceService.apply_patch → FarmEconomy overrides.
-	var farm = InstrumentLocator.resolve_active_farm(self)
-	if farm:
+	# take effect immediately. Builds the same nested patch the rig balance_patch uses; the
+	# instrument input applies it, and refuses it in the past (then nothing is written).
+	if InstrumentLocator.resolve_active_farm(self):
 		var patch: Dictionary = {}
 		var cursor: Dictionary = patch
 		for i in range(path.size() - 1):
 			cursor[str(path[i])] = {}
 			cursor = cursor[str(path[i])]
 		cursor[str(path[path.size() - 1])] = value
-		BalanceService.apply_patch(farm, patch)
+		var shell = InstrumentLocator.resolve_player_shell(self)
+		if shell == null or shell.instrument_input == null \
+				or not shell.instrument_input.apply_balance_patch(patch):
+			return
+	if gsm.current_state.has_method("set_balance_config_value"):
+		gsm.current_state.set_balance_config_value(path, value)
 
 func _balance_setting_format(setting: Dictionary) -> String:
 	var kind: String = str(setting.get("kind", "float"))

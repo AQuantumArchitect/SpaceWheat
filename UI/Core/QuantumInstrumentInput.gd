@@ -272,6 +272,15 @@ func _refused_in_past(verb: String) -> bool:
 	return true
 
 
+## The Balance page's economy rows write the running world: the instrument's door for them, so
+## the past refuses them as it refuses the rig's balance_patch. False when refused.
+func apply_balance_patch(patch: Dictionary) -> bool:
+	if _refused_in_past("balance_patch"):
+		return false
+	BalanceService.apply_patch(farm, patch)
+	return true
+
+
 func _cancel_pending_confirm() -> void:
 	if _confirm_pending.is_empty():
 		return
