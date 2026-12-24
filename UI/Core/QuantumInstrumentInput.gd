@@ -2969,7 +2969,7 @@ const STAPLE_FOR_VERB := {"pop": "🧺", "measure": "👥", "attend": "🍞", "f
 ## board with that rescue trade selected. It NEVER accepts the trade for them.
 ## The verb's own staple first; a 🧺-walk refusal on Attend/Strike (those
 ## refusals name the basket trade) routes to baskets. A reap short of 🍼 routes
-## to the Arc ("arc"). "" when no staple is short.
+## to the Arc (MenuRegistry.PAGE_ARC). "" when no staple is short.
 func _supply_route_for(action_name: String, message: String = "") -> String:
 	if farm == null or not ("economy" in farm) or farm.economy == null \
 			or not farm.economy.has_method("get_resource"):

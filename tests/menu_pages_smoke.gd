@@ -50,6 +50,24 @@ class TimeFarmStub:
 		past = false
 
 
+class BiomeStub:
+	extends Node
+	func get_biome_type() -> String:
+		return "Village"
+
+
+class GridStub:
+	extends RefCounted
+	var biome: Node = null
+	func get_biome(_name):
+		return biome
+
+
+class GraphFarmStub:
+	extends Node
+	var grid = null
+
+
 var om: Node
 var stack: Node
 var base: Control
@@ -113,6 +131,7 @@ func _run() -> void:
 	_hat_lists()
 	_every_page_opens()
 	_titles_follow_the_page()
+	_title_survives_a_graph_rebuild()
 	_routes_land_on_pages()
 	_network_r_opens_scoped_deals()
 	_time_page()
@@ -178,6 +197,25 @@ func _titles_follow_the_page() -> void:
 			_title_of("controls"))
 	om.close_all_overlays()
 	ToolConfigScript.current_frame = "captain"
+
+
+## A redraw of an open page leaves the host's title alone.
+func _title_survives_a_graph_rebuild() -> void:
+	om.show_page("neighborhood_graph")
+	var page = om.overlays["neighborhood_graph"]
+	var biome := BiomeStub.new()
+	root.add_child(biome)
+	var farm := GraphFarmStub.new()
+	root.add_child(farm)
+	farm.grid = GridStub.new()
+	farm.grid.biome = biome
+	page.farm = farm
+	page._on_biome_icons_changed("Village")
+	_check(page._view._graph != null, "the rebuild drew the Village graph")
+	_check(_title_of("neighborhood_graph") == "Captain · Neighborhood graph",
+			"a graph rebuild keeps the host's title", _title_of("neighborhood_graph"))
+	page.farm = null
+	om.close_all_overlays()
 
 
 func _routes_land_on_pages() -> void:
