@@ -24,12 +24,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))  # 🍄/🎛️
+sys.path.insert(0, str(HERE))
+from hat_keys import page_ids  # noqa: E402
 from rig_client import RigClient  # noqa: E402
 
 
-# Surfaces (overlay toggles) + the QERF cross + plot ring — opening each overlay forces
-# the viz layer to build + render that surface, which is where headed-only warnings live.
-OVERLAY_KEYS = ["z", "x", "c", "v", "b", "n", "m"]
+# The system menu, every page and the plot ring: opening each forces the viz layer to
+# build + render it, which is where headed-only warnings live.
 PLOT_KEYS = ["g", "h", "j", "k", "l"]
 
 
@@ -91,8 +92,11 @@ def main() -> int:
     # Open every overlay surface, settle so it renders, then close (esc). Screenshots
     # only headed: headless has no render target, so a screenshot there just self-inflicts
     # dummy-driver texture_2d_get errors that would pollute the tally.
-    for k in OVERLAY_KEYS:
-        step("press_key", key=k, settle_frames=4)
+    for page in ["system"] + page_ids():
+        if page == "system":
+            step("press_key", key="z", settle_frames=4)
+        else:
+            step("show_page", page=page)  # a locked page does not open
         if args.headed:
             step("screenshot")  # force a full render of the open surface
         step("press_key", key="escape", settle_frames=2)

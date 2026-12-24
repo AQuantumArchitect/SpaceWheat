@@ -132,7 +132,9 @@ class Follower:
 # Keys that are honest as the FIRST press of a line on each kind of surface.
 # A line that starts with anything else names a key of a menu you don't
 # have open — the toast/menu mismatch the surface graph exists to prevent.
-MENU_KEYS = set("TYUIO") | set("GHJKL;'") | {"A", "D", "R", "Q", "E", "F", "C", "X", "ESCAPE", "1", "2", "3"}
+_STEPS = re.findall(r'STEP_(?:NEXT|PREV)_KEY := "(.)"',
+                    (ROOT / "UI" / "Core" / "MenuRegistry.gd").read_text(encoding="utf-8"))
+MENU_KEYS = set("GHJKL;'") | {"A", "D", "R", "Q", "E", "F", "ESCAPE", "1", "2", "3"} | set(_STEPS)
 SUBMENU_KEYS = {"Q", "E", "R", "F", "ESCAPE"}
 
 

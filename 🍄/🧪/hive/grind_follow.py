@@ -29,6 +29,8 @@ sys.path.insert(0, str(SEAT))
 import player_seat as ps  # noqa: E402
 sys.path.insert(0, str(HERE.parent.parent.parent / "tools" / "campaign"))
 import spec as campaign_spec  # noqa: E402
+sys.path.insert(0, str(HERE))
+from spine_recipe import walks_to  # noqa: E402
 
 HAT_KEYS = campaign_spec.hat_keys()
 ICON_SNIP = "[%s] icon" % HAT_KEYS["icon"]
@@ -116,7 +118,7 @@ def farm_gold(blob: str) -> str:
     """Prefer a field mill line over leftover 📜 Arc toasts.
 
     After the Captain cull chord, Chart GildedRot was honest; leftover
-    [X] then Arc toasts still matched LIE_SNIPS 'then arc' and aborted.
+    Arc toasts still matched LIE_SNIPS 'then arc' and aborted.
     """
     raw = str(blob or "")
     parts = [p.strip() for p in raw.replace("\n", " | ").split("|")]
@@ -136,7 +138,7 @@ def farm_gold(blob: str) -> str:
     # Leftover unsigned Arc wait uses 📜 not ▸. Still followable.
     for p in parts:
         pl = p.lower()
-        if p.startswith("📜") and ("[x]" in pl or "accept" in pl):
+        if p.startswith("📜") and (walks_to(p, "Arc") or "accept" in pl):
             return p
     return ""
 
@@ -233,7 +235,7 @@ def grind_one(checkpoint: str, budget: int, bank: str) -> dict:
             farm0 = _lines(t("overlay_text", under="ActFilament"))
             blob0 = " | ".join(farm0)
             if "ACCEPT" in blob0.upper() or (
-                "ARC" in blob0.upper() and "[I]" in blob0.upper()
+                "ARC" in blob0.upper() and walks_to(blob0, "Arc")
             ):
                 pass
             else:
@@ -241,11 +243,11 @@ def grind_one(checkpoint: str, budget: int, bank: str) -> dict:
 
         for i in range(max(1, budget)):
             # Do not ESC every turn — that closes Market and freezes farm
-            # gold on [C]ontracts (w417 grind). Follow ActFilament in-room.
+            # gold on Deals (w417 grind). Follow ActFilament in-room.
             farm = _lines(t("overlay_text", under="ActFilament"))
             blob = farm_gold(" | ".join(farm))
             # Load toasts leftover unsigned Arc before the banner poll
-            # paints READY Claim. Wait one beat rather than mill [X].
+            # paints READY Claim. Wait one beat rather than mill the Arc walk.
             if i == 0 and (
                 not farm or "THEN ARC" in blob.upper()
             ) and "CLAIM" not in blob.upper():

@@ -56,7 +56,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
-from hat_keys import MenuKeys, hats_from  # noqa: E402
+from hat_keys import MenuKeys, hats_from, page_ids  # noqa: E402
 import tree_walk  # noqa: E402
 
 os.environ.setdefault("RIG_DISABLE_LOOKAHEAD", "0")
@@ -568,7 +568,7 @@ def main():
 
     def gallery():
         """Screenshot EVERY panel at the rich end-state: every hat, then each top-level
-        surface and its tabs. ESC between so overlays don't stack."""
+        page. ESC between so overlays don't stack."""
         print("\n== PANEL GALLERY (every panel) ==")
         press(["ESCAPE", "ESCAPE"], 2)
         goto_biome("Village"); press("G", 2)  # a populated plot so panels have content
@@ -577,24 +577,15 @@ def main():
             hats.wear(h["hat"], settle=3, force=True)
             shot("g_hat%s_%s" % (h["hat_key"], h["hat"]))
         hats.wear("captain", settle=2, force=True)  # back to the default hat
-        # Surfaces + their tabs (TYUIOP). ESC after each surface.
-        surfaces = [
-            ("Z", "sys_system", []),
-            ("X", "x_playthrough", [("T", "self"), ("Y", "story"), ("I", "balance"), ("O", "guide")]),
-            ("C", "c_quests", [("T", "manifold"), ("Y", "deals"), ("I", "arc")]),
-            ("V", "v_atlas", []),
-            ("B", "b_microscope", []),
-            ("N", "n_inspector", []),
-            ("M", "m_map", []),
-            ("BRACKETLEFT", "nbhd_graph", []),
-        ]
-        for skey, sname, tabs in surfaces:
-            press(["ESCAPE", "ESCAPE"], 2)
-            press(skey, 5)
-            shot("g_%s" % sname)
-            for tkey, tname in tabs:
-                press(tkey, 5); shot("g_%s_%s" % (sname, tname))
-            menu.close(3)
+        # The system menu, then every page (a locked one does not open).
+        press(["ESCAPE", "ESCAPE"], 2)
+        press("Z", 5); shot("g_sys_system"); menu.close(3)
+        for page in page_ids():
+            if go("show_page", page=page).get("opened"):
+                shot("g_" + page.replace("/", "_"))
+                menu.close(3)
+            else:
+                print("  locked, not shot: %s" % page)
         press(["ESCAPE", "ESCAPE"], 2)
         print("  gallery complete")
 

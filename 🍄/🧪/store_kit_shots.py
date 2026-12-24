@@ -33,19 +33,17 @@ from turn_driver import TurnDriver  # noqa: E402
 
 CHECKPOINTS = ROOT / "\U0001F344" / "\U0001F9EA" / "checkpoints"
 
-# (keys pressed BEFORE the shot, shot name, what it is for the page).
+# (page opened BEFORE the shot, keys pressed BEFORE it, shot name, what it is for).
 #
-# Overlay keys TOGGLE. An earlier version pressed B then B, C then C and got the
-# same field frame three times — the second press closed what the first opened.
-# So each beat states the full sequence that reaches its state, and closes the
-# previous overlay explicitly rather than assuming a press advances.
+# A page is opened by its id (show_page closes whatever else is open), so no beat
+# depends on the one before it having left a particular overlay up.
 BEATS = [
-    ([], "01_living_field", "the cloud alive — orbs, couplings, wallet"),
-    (["B"], "02_microscope", "the honest numbers behind a field"),
-    (["B", "C"], "03_contracts", "the contracts board"),
-    (["C", "X"], "04_story", "the arc/story tab"),
-    (["X", "U"], "05_forest", "a second biome — different cloud, different physics"),
-    (["T"], "06_demos", "TheDemos — where the campaign starts"),
+    ("", [], "01_living_field", "the cloud alive — orbs, couplings, wallet"),
+    ("biome_detail/supports", [], "02_microscope", "the honest numbers behind a field"),
+    ("quests/deals", [], "03_contracts", "the contracts board"),
+    ("controls/arc", [], "04_story", "the arc page"),
+    ("", ["ESCAPE", "U"], "05_forest", "a second biome — different cloud, different physics"),
+    ("", ["T"], "06_demos", "TheDemos — where the campaign starts"),
 ]
 
 
@@ -90,7 +88,10 @@ def main() -> int:
         # no frame-stepping verb to fake it with.
         time.sleep(6.0)
 
-        for keys, name, why in BEATS:
+        for page, keys, name, why in BEATS:
+            if page:
+                go("show_page", page=page)
+                time.sleep(0.8)
             for key in keys:
                 press(key, 8)
                 time.sleep(0.8)

@@ -58,8 +58,8 @@ def main():
         flags = set((r.get("flags_fired") or {}).keys())
         print(f"flags at boot: {sorted(flags)}")
 
-        # Open SELF tab (X surface)
-        press(c, "X", 8)
+        # Open the Self page
+        go(c, "show_page", page="controls/self")
         time.sleep(1.5)
 
         # Screenshot — should show TheDemos with Subsistence icon bars

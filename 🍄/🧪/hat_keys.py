@@ -15,13 +15,15 @@ dict. Reads here (`hat_keys`, `hat_table`, `confirm_state`, `parity_state`) are
 orientation only; every key actually pressed goes through `press(key, settle,
 shift, ctrl, kind)` so the caller can count it.
 
-MENU keys (X, C, Y, escape, A/D pages, G/H/J row keys ...) are NOT hats. They are
+MENU keys (comma, period, escape, A/D pages, G/H/J row keys ...) are NOT hats. They are
 named, one helper per menu action, in `MenuKeys` below, so a later stage that
 changes the menu changes one place.
 """
 from __future__ import annotations
 
+import re
 import time
+from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
 
@@ -187,11 +189,22 @@ class Hats:
                           shift=c.startswith("shift"), kind="farm", hold=c.endswith("+hold"))
 
 
+_REGISTRY = (Path(__file__).resolve().parents[2] / "UI" / "Core" / "MenuRegistry.gd").read_text(encoding="utf-8")
+
+
+def page_ids() -> List[str]:
+    """Every page id of MenuRegistry.PAGES, for drivers that look at each page."""
+    block = _REGISTRY.split("const PAGES := {")[1].split("\n}")[0]
+    return re.findall(r'^\t"([^"]+)": \{', block, re.M)
+
+
 class MenuKeys:
     """One named helper per menu action. A menu has no letter: a page is reached by
     stepping the worn hat's list, which `read("menu_pages")` returns.
     `press(key, settle)` is the caller's counted menu press."""
 
+    STEP_NEXT = re.search(r'STEP_NEXT_KEY := "(.)"', _REGISTRY).group(1)
+    STEP_PREV = re.search(r'STEP_PREV_KEY := "(.)"', _REGISTRY).group(1)
     ARC = "controls/arc"
     DEALS = "quests/deals"
 

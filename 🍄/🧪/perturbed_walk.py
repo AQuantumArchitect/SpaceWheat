@@ -37,12 +37,12 @@ from banner_follow import Follower, RUNNER, parse_keys, check_surface  # noqa: E
 
 sys.path.insert(0, str(RUNNER))
 from rig_client import RigClient  # noqa: E402
-from hat_keys import Hats  # noqa: E402
+from hat_keys import Hats, MenuKeys  # noqa: E402
 
 PLOTS = list("ghjkl;")
 # Menu keys by action (not hats): one place to change when the menu moves.
-MENU = {"arc": "x", "market": "c", "accept": "r", "row": "g", "history": "u", "deals_tab": "y",
-        "tabs": "tyuio", "boards": "tyu", "clock_faster": "=", "clock_slower": "-",
+MENU = {"step_next": MenuKeys.STEP_NEXT, "step_prev": MenuKeys.STEP_PREV, "accept": "r", "row": "g",
+        "history": "4", "rail": "tyu", "clock_faster": "=", "clock_slower": "-",
         "clear_marks": "'", "close": "escape", "abandon": "q", "confirm": "f"}
 
 # Each deviation is a name and a list of (key, shift) presses.
@@ -57,6 +57,10 @@ def deviations(rng: random.Random, hats: Hats) -> list[tuple[str, list[tuple[str
     row = hats.verb_row_keys()
     pause = hats.key_for_label("ace", "Pause").lower()
     druid_verbs = ["rotate_down", "hadamard", "rotate_up"]
+    # A page is stepped to: under the Captain the Arc is one step from the farm, Deals two.
+    arc = [(hk("captain"), False), (MENU["step_next"], False)]
+    deals = arc + [(MENU["step_next"], False)]
+    any_step = lambda: (rng.choice([MENU["step_next"], MENU["step_prev"]]), False)
     return [
         ("attend_a_plot", [(hk("captain"), False), (p(), False), vk("captain", "attend")]),
         ("strike_a_plot", [(hk("ace"), False), (p(), False), vk("ace", "measure")]),
@@ -72,13 +76,13 @@ def deviations(rng: random.Random, hats: Hats) -> list[tuple[str, list[tuple[str
         ("select_a_plot", [(p(), False)]),
         ("mark_two_plots", [(p(), True), (p(), True)]),
         ("clear_marks", [(MENU["clear_marks"], False)]),
-        ("open_x_menu", [(MENU["arc"], False), (rng.choice(list(MENU["tabs"])), False)]),
-        ("open_board", [(MENU["market"], False), (rng.choice(list(MENU["boards"])), False)]),
-        ("board_accept_first", [(MENU["market"], False), (MENU["deals_tab"], False), (MENU["row"], False), (MENU["accept"], False)]),
-        ("board_abandon_first", [(MENU["market"], False), (MENU["history"], False), (MENU["row"], False), (MENU["abandon"], False), (MENU["confirm"], False)]),
-        ("arc_accept_first", [(MENU["arc"], False), (MENU["deals_tab"], False), (MENU["row"], False), (MENU["accept"], False)]),
+        ("open_arc_and_step", arc + [any_step()]),
+        ("open_board", deals + [any_step()]),
+        ("board_accept_first", deals + [(MENU["row"], False), (MENU["accept"], False)]),
+        ("board_abandon_first", deals + [(MENU["history"], False), (MENU["row"], False), (MENU["abandon"], False), (MENU["confirm"], False)]),
+        ("arc_accept_first", arc + [(MENU["row"], False), (MENU["accept"], False)]),
         ("reap_season", [(hk("captain"), False), vk("captain", "reap")]),
-        ("travel_a_biome", [(rng.choice(list(MENU["boards"])), False)]),
+        ("travel_a_biome", [(rng.choice(list(MENU["rail"])), False)]),
         ("random_keys", [(rng.choice(row + PLOTS + [hk(x) for x in all_hats if x != "druid"]), False) for _ in range(3)]),
         ("escape", [(MENU["close"], False)]),
         # Anything a hat can do, sometimes with the confirm chord: Cull Biome,
@@ -88,9 +92,9 @@ def deviations(rng: random.Random, hats: Hats) -> list[tuple[str, list[tuple[str
         ("hat_verb_roulette", [(h(), False), (p(), False), (rng.choice(row), False),
                                (rng.choice(row), False)]),
         ("mode_switch", [(h(), False), (rng.choice(hats.mode_keys()), False)]),
-        ("arc_dismiss_first", [(MENU["arc"], False), (MENU["deals_tab"], False), (MENU["row"], False), (MENU["abandon"], False)]),
-        ("arc_dismiss_row", [(MENU["arc"], False), (MENU["deals_tab"], False), (p(), False), (MENU["abandon"], False), (MENU["confirm"], False)]),
-        ("charge_claim_row", [(MENU["arc"], False), (MENU["history"], False), (p(), False), (MENU["accept"], False)]),
+        ("arc_dismiss_first", arc + [(MENU["row"], False), (MENU["abandon"], False)]),
+        ("arc_dismiss_row", arc + [(p(), False), (MENU["abandon"], False), (MENU["confirm"], False)]),
+        ("charge_claim_row", arc + [(p(), False), (MENU["accept"], False)]),
     ]
 
 

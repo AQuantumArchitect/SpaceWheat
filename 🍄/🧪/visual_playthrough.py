@@ -22,7 +22,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))  # 🍄/🎛️
 sys.path.insert(0, str(HERE))
-from hat_keys import Hats  # noqa: E402
+from hat_keys import Hats, page_ids  # noqa: E402
 from rig_client import RigClient  # noqa: E402
 
 SHOTS = HERE / "playthrough_shots"
@@ -50,6 +50,11 @@ def keys(c, label, seq, shot=True, settle=4):
             errors.append((label, f"press {kspec}: {r}"))
     if shot:
         screenshot(c, label)
+
+
+def show(c, page) -> bool:
+    r = c.run_turn(step(c), "show_page", timeout_s=20, page=page)
+    return bool(r.get("opened"))
 
 
 def screenshot(c, label):
@@ -114,30 +119,19 @@ def main():
         snap(c, "hud", "full_snapshot")
 
         # ============ PHASE 1: surface tour ============
-        # M global map + all 6 pages + BroadGraph drill
-        keys(c, "M_map_open", ["M"])
-        snap(c, "M_overlay", "overlay_snapshot", overlay="map_meta")
-        for pg, name in zip("TYUIOP", ["vectors", "eigenstate", "drift", "bits", "atlas", "graph"]):
-            keys(c, f"M_page_{name}", [pg])
-        # BroadGraph (P page) drill: pick a biome (G), drill into neighborhood (E), return (F)
+        # every page, by id (a locked one does not open)
+        for page in page_ids():
+            label = page.replace("/", "_")
+            if show(c, page):
+                screenshot(c, f"{label}_open")
+                snap(c, f"{label}_overlay", "overlay_snapshot", overlay=page.split("/")[0])
+                keys(c, f"{label}_close", ["ESCAPE"], shot=False)
+        # BroadGraph drill: pick a biome (G), drill into neighborhood (E), return (F)
+        show(c, "map_meta/graph")
         keys(c, "M_graph_pickbiome", ["G"])
         keys(c, "M_graph_drill_E", ["E"])
         keys(c, "M_graph_return_F", ["F"])
         keys(c, "M_close_esc", ["ESCAPE"])
-
-        # surface key -> (label, registered overlay name) for overlay_snapshot
-        for k, surf, ov in [("N", "network", "inspector"), ("V", "atlas", "atlas"),
-                            ("B", "microscope", "biome_detail"), ("C", "quest", "quests"),
-                            ("X", "self", "controls")]:
-            keys(c, f"{surf}_open", [k])
-            snap(c, f"{surf}_overlay", "overlay_snapshot", overlay=ov)
-            keys(c, f"{surf}_close", ["ESCAPE"], shot=False)
-
-        # X self sub-frames
-        keys(c, "X_open2", ["X"])
-        for pg in "TYUIO":
-            keys(c, f"X_frame_{pg}", [pg])
-        keys(c, "X_close", ["ESCAPE"], shot=False)
 
         # ============ PHASE 2: hats ============
         # cycle hats via Tab, then direct-select, verifying the sealed Spark and Merchant
@@ -190,22 +184,23 @@ def main():
         keys(c, "esc_spam", ["ESCAPE"] * 6, settle=2)
         # reserved keys — must be no-ops
         keys(c, "reserved_keys", ["BACKSPACE", "BRACKETLEFT", "BRACKETRIGHT",
-                                  "BACKSLASH", "SLASH", "COMMA", "PERIOD"], settle=2)
+                                  "BACKSLASH", "SLASH"], settle=2)
         # bulk select then mass harvest
         keys(c, "bulk_select_apostrophe", [{"key": "APOSTROPHE", "shift": True}])  # Shift+' bulk-checks; plain ' is NULL
         keys(c, "mass_harvest_shiftQ", [{"key": "Q", "shift": True}, {"key": "F"}])
         # rapid hat churn (incl. disabled)
         keys(c, "rapid_hat_churn", [h["hat_key"] for h in hats.table()], settle=1, shot=False)
         screenshot(c, "after_hat_churn")
-        # surface teleport while overlay open (M then Z without ESC)
-        keys(c, "teleport_M", ["M"], shot=False)
+        # surface teleport while overlay open (a page, then Z, then another page, without ESC)
+        show(c, "map_meta/vectors")
         keys(c, "teleport_to_Z", ["Z"])
-        keys(c, "teleport_to_N", ["N"])
+        show(c, "inspector/network")
+        screenshot(c, "teleport_to_network")
         keys(c, "teleport_to_farm_esc", ["ESCAPE", "ESCAPE"], shot=False)
         # number hats while an overlay is open
-        keys(c, "open_V_then_hats", ["V"], shot=False)
+        show(c, "atlas/lexicon")
         keys(c, "hats_under_overlay", [hats.hat_key(h) for h in ("ace", "druid", "operator")], settle=2)
-        keys(c, "close_V", ["ESCAPE"], shot=False)
+        keys(c, "close_atlas", ["ESCAPE"], shot=False)
         screenshot(c, "final_state")
 
         # final live state

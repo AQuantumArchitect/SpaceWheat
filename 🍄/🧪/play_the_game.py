@@ -69,7 +69,7 @@ def main():
             print("\n  raw offer[0]:", j(offers[0], 900))
 
         print("\n================ 3. QUEST BOARD via C key ================")
-        key("C"); shot("02_quest_board")
+        cmd("show_page", page="quests/deals"); shot("02_quest_board")
         ov = cmd("overlay_snapshot", overlay="quests")
         print("  quest board overlay ok:", ov.get("ok"), "snapshot keys:", list((ov.get("snapshot") or {}).keys()))
         key("ESCAPE", s=2)

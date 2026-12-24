@@ -132,12 +132,12 @@ def run_campaign():
 
         # ── 1. SELF tab screenshot ────────────────────────────────────────────
         print("\n── SELF tab screenshot ──")
-        press(c, "X", 5)        # open X surface (SELF / ARC tabs)
+        go(c, "show_page", page="controls/self")
         time.sleep(1.0)         # let content render
         p = shot(c, "SELF_tab_verify")
         report["self_screenshot"] = p
         print(f"  screenshot → {p}")
-        press(c, "ESCAPE", 5)   # close X
+        press(c, "ESCAPE", 5)   # close Self
 
         # ── 2. Save/load validation (write-only tests only) ──────────────────────
         # CRITICAL: do NOT call load_game in headed mode — even for an invalid slot,

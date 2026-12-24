@@ -3,7 +3,7 @@
 
 One headed run captures all states so we can triage rendering bugs across the whole UI:
   every hat of the table — action bar + costs
-  surfaces Z X C V B N M [ — each top-level overlay renders
+  surfaces: the system menu and every page renders
 """
 import os, sys
 from pathlib import Path
@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
-from hat_keys import hats_from  # noqa: E402
+from hat_keys import hats_from, page_ids  # noqa: E402
 
 os.environ.setdefault("RIG_DISABLE_LOOKAHEAD", "0")
 # Historical per-script driver timeouts — deliberately NOT unified (SLOP_PATROL knot #8).
@@ -45,9 +45,12 @@ def main():
         # back to a neutral hat
         hats.wear("ace")
         # --- Surfaces (overlays) ---
-        for key, name in [("Z","surf_z"),("X","surf_x"),("C","surf_c"),("V","surf_v"),
-                          ("B","surf_b"),("N","surf_n"),("M","surf_m"),("BRACKETLEFT","surf_bracket")]:
-            press(key, 5); shot(name); press(key, 3)  # open, shot, toggle-close
+        press("Z", 5); shot("surf_z"); press("Z", 3)  # open, shot, toggle-close
+        for page in page_ids():
+            if go("show_page", page=page).get("opened"):
+                shot("surf_" + page.replace("/", "_")); press("ESCAPE", 3)
+            else:
+                print("locked, not shot:", page)
     finally:
         go("stop"); c.terminate_listener(proc)
 
