@@ -1929,7 +1929,7 @@ func board_walk_cue(q: Dictionary) -> String:
 			return "▸ [R] Accept"
 		return "▸ [%s] for details, [R] Accept" % key
 	if want != "":
-		return "▸ no %s offer yet — walk the market, or [Y] to look again" % want
+		return "▸ no %s offer yet — walk the market to look again" % want
 	return "▸ [E] Refresh"
 
 
@@ -1957,7 +1957,7 @@ func _held_walk_cue(want: String) -> String:
 			return "▸ ESC closes — gather %s %d of %d" % [res, need, have]
 		var verb := "Claim" if str(data.get("status", "")).to_lower() == "ready" else "Deliver"
 		if frame_id != FRAME_DEALS:
-			return "▸ [Y] then [R] %s" % verb
+			return Guide.page_walk(MenuRegistry.PAGE_DEALS, [[verb, "R"]])
 		if i == _selected_index:
 			return "▸ [R] %s" % verb
 		var key := _row_key(i)
@@ -1970,7 +1970,7 @@ func _held_walk_cue(want: String) -> String:
 ## READY claim on this page (wave 15 literalist).
 func claim_walk_cue(q: Dictionary) -> String:
 	if frame_id != FRAME_DEALS:
-		return "▸ [Y] then [R] Claim"
+		return Guide.page_walk(MenuRegistry.PAGE_DEALS, [["Claim", "R"]])
 	var want_id := int(q.get("id", -1))
 	var want := str(q.get("faction", "")).strip_edges()
 	var rows: Array = _deal_rows()
@@ -1991,7 +1991,7 @@ func claim_walk_cue(q: Dictionary) -> String:
 		if key == "":
 			return "▸ [R] Claim"
 		return "▸ [%s] then [R] Claim" % key
-	return "▸ [Y] then [R] Claim"
+	return Guide.page_walk(MenuRegistry.PAGE_DEALS, [["Claim", "R"]])
 
 
 ## Supply walk while this board is open (UIProgression._supply_walk_line):

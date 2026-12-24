@@ -106,6 +106,7 @@ def test_toast_is_tracker_plus_link():
     assert "tap to open %s" in ladder
     assert "[%s] opens %s" not in ladder  # a page is not one key
     assert "tap again to go there" in ladder
+    assert "[F] opens" in t
     assert "func follow(" in t
 
 

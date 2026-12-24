@@ -11,8 +11,7 @@ import spec as S  # noqa: E402
 import validate as V  # noqa: E402
 
 TYPED_IN_CODE = re.compile(
-    r"\[[XCVBNM]\]|\([XCVBNM]\)|[XCVBNM] ?→|\[C\]ontracts|press [XCVBNM]\b|Open [XCVBNM]\b"
-    r"|\b(?:Arc|Deals|Market|Commitments|Self|Guide|Story|Manifold)\s*\[[TYUIOP]\]")
+    r"\[[XCVBNMTYUIOP]\]|\([XCVBNM]\)|[XCVBNM] ?→|\[C\]ontracts|press [XCVBNM]\b|Open [XCVBNM]\b")
 # A string with its comment-free line; "#" inside a string is part of the string.
 TOKEN = re.compile(r'''"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*''')
 # Not menu keys: a planted-plot letter in a debug grid, and the math W(C).
@@ -43,9 +42,10 @@ def test_no_menu_letter_is_typed_into_game_text():
 
 def test_the_code_guard_sees_the_old_spellings():
     for text in ("[C] opens the board", "quest rewards (C)", "M → Eigenstate", "[C]ontracts",
-                 "press C to open", "Open N: apply", "Deals [Y] takes", "Commitments [U]"):
+                 "press C to open", "Open N: apply", "Deals [Y] takes", "Commitments [U]",
+                 "▸ [Y] then [R] Claim"):
         assert TYPED_IN_CODE.search(text), text
-    for text in ("crosses to Village [Y]", "[R] Accept", "4-0, `"):
+    for text in ("▸ [%s] crosses to %s", "[R] Accept", "4-0, `"):
         assert not TYPED_IN_CODE.search(text), text
     assert _literals('x = "a # b"  # "[C]" in a comment') == ['"a # b"']
 

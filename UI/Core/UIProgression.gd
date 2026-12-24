@@ -3431,7 +3431,8 @@ static func _board_ask_biome(q: Dictionary) -> String:
 
 
 static func _claim_walk_line(q: Dictionary) -> String:
-	if _menu_open():
+	# The board's rows are pressable only while it is the open page.
+	if _board_open():
 		var board = _quest_board()
 		if board != null and board.has_method("claim_walk_cue"):
 			var cue := str(board.claim_walk_cue(q)).strip_edges()
@@ -3468,7 +3469,7 @@ static func _board_walk_line(q: Dictionary) -> String:
 				if _menu_open():
 					return "▸ ESC closes"
 				return short
-	if not _menu_open():
+	if not _board_open():
 		return _guide().page_walk(MenuRegistry.PAGE_DEALS)
 	if board != null and board.has_method("board_walk_cue"):
 		var cue := str(board.board_walk_cue(q)).strip_edges()
