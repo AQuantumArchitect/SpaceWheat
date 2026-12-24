@@ -819,8 +819,8 @@ func _any_menu_open() -> bool:
 ## Keys that drive the live farm loop. While a (non-transparent) menu is open
 ## these must never leak past the menu into the main-game dispatcher.
 ## QERF = item axis · GHJKL; = plot select · TYUIOP = biome select ·
-## 4-0 and ` = hats · 1/2/3 = sub-mode. ZXCVBNM/WSAD/ESC are deliberately absent
-## (ring navigation + back-out stay live with a menu up).
+## 4-0 and ` = hats · 1/2/3 = sub-mode. comma, period, Z, WSAD and ESC are deliberately absent
+## (page stepping and back-out stay live with a menu up).
 const _GAMEPLAY_ACTION_KEYS: Array = [
 	KEY_Q, KEY_E, KEY_R, KEY_F,
 	KEY_G, KEY_H, KEY_J, KEY_K, KEY_L, KEY_SEMICOLON,
@@ -980,7 +980,7 @@ func _ready() -> void:
 	if overlay_stack:
 		overlay_manager.set_overlay_stack(overlay_stack)
 
-	# Initialize overlays (ZXCVBNM top-level menus; ESC opens/closes system menu)
+	# Initialize overlays (pages and the system menu; ESC opens/closes system menu)
 	overlay_manager.create_overlays(overlay_layer)
 
 	# Create logger config panel (debug tool, currently unbound from top-level keys)

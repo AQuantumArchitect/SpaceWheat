@@ -81,7 +81,7 @@ axis Q/R fires along. No two keys do the same job.
 - **`4-0`** and backquote select the **archetype hat** (see `docs/design/ARCHETYPE_FRAMES.md`).
   Two roles per key: *action role* (active toolkit verbs Q/E/R/F) and *selection
   role* (which pages the step keys walk). Re-pressing the active hat toggles back to
-  **Ace** (default toolkit).
+  the **Captain** (the default hat).
 - **`T-Y-U-I-O-P`** — at gameplay: the parent ring, the charted siblings of the
   place you stand in (slot 1–6; the root has none). A hat does not gate it.
 - **`G-H-J-K-L-;`** — at gameplay: plot slot 1–6 in the active biome. Inside a
@@ -456,10 +456,10 @@ playtesters get stuck.
 | `F12` | Postcard — capture the view with the physics watermark + sidecar certificate (`user://postcards/`). |
 | `,` `.` | **Bound** — step back / forward through the worn hat's pages (`MenuRegistry.STEP_PREV_KEY` / `STEP_NEXT_KEY`). |
 | `[` `]` `/` | Reserved (no binding). A place is entered by the Captain's Chart and left by Up. |
-| `` ` `` | Reserved (no binding). |
+| `` ` `` | **Bound** — The Demos' hat. |
 | `\` | Reserved (no binding). |
 
-`` ` `` and `\` (plus `Backspace`) are the remaining deliberate no-ops. Future
+`\` and `Backspace` are the remaining deliberate no-ops. Future
 features that need a binding should claim from this reserved set rather than
 overloading an existing key.
 

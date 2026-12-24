@@ -242,7 +242,7 @@ func _apply_pointer_bleed_guard() -> void:
 	# CHIPS must not win clicks either. GUI picking ignores z_index: without
 	# this, the tool/biome chip strips (later in the tree) silently stole
 	# clicks aimed at modal content drawn above them (playtest 2: quest-board
-	# tabs unclickable by mouse). The menu row (ZXCVBNM ring) is guarded too
+	# tabs unclickable by mouse). The menu row is guarded too
 	# (#98: clicking a menu chip through the Job Board toggled overlays from
 	# behind) — an open overlay closes by its own control, Esc, or its toggle
 	# key. Only the bottom QERF chips stay live: they route overlay-first,

@@ -1,11 +1,10 @@
 """Player-facing contracts for Playthrough, Berry and knot progression."""
 
-import shutil
 import subprocess
 
 import pytest
 
-from conftest import ROOT, read_source as src
+from conftest import ROOT, godot_or_fail, read_source as src
 
 
 def test_contracts_name_the_arc_page_by_its_walk() -> None:
@@ -21,8 +20,7 @@ def test_contracts_name_the_arc_page_by_its_walk() -> None:
 
 @pytest.fixture(scope="module")
 def probe_output() -> str:
-    if shutil.which("godot") is None:
-        pytest.skip("godot not available on PATH")
+    godot_or_fail("cannot boot the real game")
     result = subprocess.run(
         ["godot", "--headless", "--audio-driver", "Dummy", "--script",
          "tests/arc_grammar_and_knot_honesty_smoke.gd"],

@@ -6,12 +6,11 @@ Charge tab, no old builders, key hints from the keymap.
 """
 import json
 import re
-import shutil
 import subprocess
 
 import pytest
 
-from conftest import ROOT, read_source
+from conftest import ROOT, godot_or_fail, read_source
 from test_glyph_language import check_form
 
 SMOKE = "tests/arc_page_smoke.gd"
@@ -20,8 +19,7 @@ OVERLAY = "UI/Overlays/ControlsOverlay.gd"
 
 @pytest.fixture(scope="module")
 def drawn():
-    if shutil.which("godot") is None:
-        pytest.skip("godot not available on PATH")
+    godot_or_fail("cannot boot the real game")
     r = subprocess.run(["godot", "--headless", "--script", SMOKE], cwd=ROOT, capture_output=True,
                        text=True, encoding="utf-8", timeout=300)
     tail = (r.stdout + r.stderr)[-3000:]

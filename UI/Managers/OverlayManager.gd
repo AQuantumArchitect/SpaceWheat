@@ -532,7 +532,7 @@ func close_all_overlays() -> void:
 func reset() -> void:
 	# Deactivate all overlays and drop farm-scoped refs for the new session.
 	# Overlay nodes and overlay_stack are app-lifetime (same as PlayerShell)
-	# and stay registered so ESC / ZXCVBNM keep working after a restart.
+	# and stay registered so ESC and the step keys keep working after a restart.
 	close_all_overlays()
 	if escape_menu:
 		if escape_menu.has_method("deactivate"):
@@ -772,7 +772,7 @@ func toggle_overlay(_name: String) -> void:
 	# - If another overlay is open → close it, then open this one
 	# - If no overlay is open → open this one
 
-	# This gives "radio button" behavior for ZXCVBN keys.
+	# This gives "radio button" behavior across overlays.
 	if not overlays.has(_name):
 		# Overlays may not be created yet (early input) or were torn down
 		# by reset(). Silently no-op rather than spam the log.

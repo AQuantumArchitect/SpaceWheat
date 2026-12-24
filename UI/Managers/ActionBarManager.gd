@@ -151,7 +151,7 @@ func _on_parent_resized() -> void:
 
 ## Layout: top → bottom (re-banded 2026-08-24: hats+mode moved to the bottom,
 ## "close to the actions" — owner ask; was top idx 0)
-##   top idx 0: menu (ZXCVBNM surface ring, RIGHT — left half now empty
+##   top idx 0: menu (Farm, page arrows, System; RIGHT — left half now empty
 ##              transparent space, not a styled box: SelectionButtonRow's
 ##              dressing tray only ever hugs its own chip hull, never the full
 ##              band, so an empty half reads as open space, not the old muck)

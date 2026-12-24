@@ -385,7 +385,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 
 	# Selection rows (formerly the separate _unhandled_input path): direct-pick a
-	# biome (TYUIOP), plot (GHJKL;), or subspace (M,./). Disjoint from the QERF
+	# biome (TYUIOP) or plot (GHJKL;). Disjoint from the QERF
 	# quartet below, so order here is just precedence, not collision avoidance.
 	if _handle_biome_row_input(event):
 		get_viewport().set_input_as_handled()
