@@ -295,7 +295,7 @@ func _update_header() -> void:
 func _build_active_plot_view() -> void:
 	if not _active_biome:
 		_content_box.add_child(_muted_label(
-			"No active biome.\nSelect a biome on the farm and re-open B.", 13))
+			"No active biome.\nSelect a biome on the farm.", 13))
 		return
 	var nq = _get_num_qubits()
 	if nq == 0:

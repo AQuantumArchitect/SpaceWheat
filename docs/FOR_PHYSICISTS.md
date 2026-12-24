@@ -36,7 +36,7 @@ That claim is checkable, and the last section tells you how.
 
 | Concept | In-game | What the player does | Grade | Where |
 |---|---|---|---|---|
-| Density matrix ρ | the biome's cloud | Every biome is a ρ; the N overlay shows the raw matrix as a heatmap with per-register probability bars | **exact** | `Core/QuantumSubstrate/` |
+| Density matrix ρ | the biome's cloud | Every biome is a ρ; the Matrix page (Druid) shows the raw matrix as a heatmap with per-register probability bars | **exact** | `Core/QuantumSubstrate/` |
 | Unitary evolution U = exp(−iH·dt) | the season | Watches states evolve under each biome's authored H; purity conserved to machine precision via eigendecomposition in the native C++ engine. There is no GDScript evolution fallback — if the extension is missing, the biome is frozen | **exact** | `QuantumComputer.evolve()`, `native/src/` |
 | Quantum gates | Operator (7) / Druid (6) frames | Builds Bell, GHZ, and cluster states by hand; 14 gates with exact unitary matrices, verified against exact density-matrix elements | **exact** | `Core/QuantumSubstrate/`, `tests/test_gate_exact_states.gd` |
 | Born rule + projective collapse | Strike (R in Ace) — the economy's engine | Draws an outcome from the qubit's Born probabilities using Godot's global RNG, with no save-specific seed. In a closed biome the state projects onto the sampled outcome. | **exact** | `Core/Actions/ProbeActions.gd` |
@@ -44,7 +44,7 @@ That claim is checkable, and the last section tells you how.
 | Purity Tr(ρ²) and von Neumann entropy | "resolved / mixed"; kT | Reads purity on every inspect surface; the economy's kT is computed from live entropy | **exact** | inspect overlays |
 | Mutual information | the loom — gold edges | Entangles qubits and watches MI edges glow in proportion to bits (native path, physics rate) | **exact** | M-Graph view |
 | Surprisal economy E = −kT·log p | the harvest | Gets paid the surprisal of what was learned; improbable outcomes pay more | **faithful** — the bookkeeping is real (Landauer-flavored, kT from live entropy); the credit exchange rate is a game constant | `EnergyPricing` |
-| Open-system decay of identity | "You are a quantum system too" | The player's identity is a ρ over 12-qubit faction concept-space, decaying toward the maximally mixed state (τ = 300 s) unless choices renew it | **faithful** — a real density matrix under real decay; the concept basis is fiction | `Core/`, M overlay |
+| Open-system decay of identity | "You are a quantum system too" | The player's identity is a ρ over 12-qubit faction concept-space, decaying toward the maximally mixed state (τ = 300 s) unless choices renew it | **faithful** — a real density matrix under real decay; the concept basis is fiction | `Core/`, the Eigenstate page |
 | Maxwell's demon | the whole game | Converts information to work for pay; the Throne subplot asks what an information engine owes the world it farms | **faithful** | `docs/inspiration/DEMON_AT_THE_GATE.md` |
 
 ### Geometry and topology — What Survives (acts 1–4)

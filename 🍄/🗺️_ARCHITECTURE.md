@@ -80,7 +80,7 @@ Every turn is one JSON dict on `queue.jsonl`; the reply is one dict on `results.
 
 | Action | What it does |
 |---|---|
-| `press_key` | 🎹 Press one key (`key`, optional `shift`, `settle_frames`) — hats `4–0` and backquote, sub-mode `1/2/3`, biomes `TYUIOP`, plots `GHJKL;`, the **QERF** cross, overlays `ZXCVBNM` |
+| `press_key` | 🎹 Press one key (`key`, optional `shift`, `settle_frames`) — hats `4–0` and backquote, sub-mode `1/2/3`, biomes `TYUIOP`, plots `GHJKL;`, the **QERF** cross, pages `,` `.`, the system menu `Z` |
 | `key_sequence` | ⌨️ Press several keys in order |
 | `start_from_title` | ▶️ Dismiss the title / welcome and enter play |
 

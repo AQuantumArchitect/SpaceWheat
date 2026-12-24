@@ -697,9 +697,11 @@ def _raw_strings(node):
 
 # A menu letter or a tab key typed into campaign text. A biome rail key
 # ("Village [Y]") is not one.
+# Square or round brackets. W(C) is maths: a round bracket counts only when no
+# letter touches it.
 _MENU_KEY = re.compile(
-    r"\[(?:X|C|V|B|N|M|\[)\]|\[C\]ontracts"
-    r"|\b(?:Arc|Deals|Market|Commitments|Self|Guide|Story|Manifold)\s*\[[TYUIOP]\]")
+    r"\[(?:X|C|V|B|N|M|\[)\]|(?<![A-Za-z])\((?:X|C|V|B|N|M)\)|\[C\]ontracts"
+    r"|\b(?:Arc|Deals|Market|Commitments|Self|Guide|Story|Manifold)\s*[\[\(][TYUIOP][\]\)]")
 
 
 def check_hat_keys(spec: dict, R: "Report") -> None:

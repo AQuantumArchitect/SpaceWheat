@@ -1307,7 +1307,7 @@ func _guide_core_loop() -> void:
 func _guide_four_tools() -> void:
 	_body_box.add_child(_make_section_header("the hats (4-0, `)"))
 	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_ICON), "Icon", "Inject a dual-emoji qubit from the neighborhood's installed signature."))
-	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_MERCHANT), "Merchant", "Channels with the country you stand in (wet ground only), issued by its native faction; held ones show on the C board. 1/2/3 picks the channel: thermal ~ (keeps the field warm) · dephase . (sells phase for heat; no buying it back) · damp | (pins and pays). Q=Export, E=order book, R=Import, F=Settle. Price = −kT·log p."))
+	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_MERCHANT), "Merchant", "Channels with the country you stand in (wet ground only), issued by its native faction; held ones show on Deals. 1/2/3 picks the channel: thermal ~ (keeps the field warm) · dephase . (sells phase for heat; no buying it back) · damp | (pins and pays). Q=Export, E=order book, R=Import, F=Settle. Price = −kT·log p."))
 	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_DRUID), "Druid", "Unitary rotations + Hadamard. 1/2/3 = X / Y / Z."))
 	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_OPERATOR), "Operator", "Gate building: Q=break, E=inspect, R=gate."))
 	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_SPARK), "Spark", "One-shot Lindblad jolt — fires only on open (wet) ground; on closed ground the chips grey (openness is a place). The dissipative kick that re-purifies. E reads the gauge. Mode 2 (🌉): Majorana bridges — R spans, F braids, Q fuses, E reads the card — never sealed, any regime."))
@@ -1456,7 +1456,7 @@ func _guide_glossary() -> void:
 	_body_box.add_child(_make_body("Locked vocabulary — one source of truth."))
 	_body_box.add_child(_make_spacer(4))
 	_body_box.add_child(_make_section_header("canonical terms"))
-	_body_box.add_child(_make_body("The core nouns used across X."))
+	_body_box.add_child(_make_body("The core nouns of the game."))
 	if _glossary_reg.size() == 0:
 		_body_box.add_child(_make_body("[no glossary terms loaded]"))
 		return

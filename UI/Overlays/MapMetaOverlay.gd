@@ -615,13 +615,13 @@ func _update_action_labels() -> void:
 func _hint_text_for_frame() -> String:
 	match frame_id:
 		FRAME_VECTORS:
-			return "GHJKL; pick axis · W/S page (0–5 / 6–11) · pick B via Y · Eigenstate"
+			return "GHJKL; pick axis · W/S page (0–5 / 6–11) · pick B on %s" % MenuRegistry.page_label("map_meta/eigen")
 		FRAME_EIGEN:
 			return "Sort follows pin state (Subject when pinned, System when detached) · GHJKL; select · W/S page · E inspect → Bits"
 		FRAME_DRIFT:
-			return "GHJKL; pick axis · W/S page · trade in C tugs the player"
+			return "GHJKL; pick axis · W/S page · trade on %s tugs the player" % MenuRegistry.page_label(MenuRegistry.PAGE_DEALS)
 		FRAME_BITS:
-			return "GHJKL; pick axis · W/S page · pick faction via Y · Eigenstate"
+			return "GHJKL; pick axis · W/S page · pick faction on %s" % MenuRegistry.page_label("map_meta/eigen")
 		FRAME_ATLAS:
 			return "GHJKL; pick node · Q/R adjust orbit · E inspect / activate biome"
 		FRAME_GRAPH:
@@ -638,7 +638,7 @@ func _build_vectors_body() -> void:
 	var fa = _get_pinned_faction()
 	var fb = _get_faction_by_name(_selected_faction_b)
 	if fa == null or fa.alignment == null or fb == null or fb.alignment == null:
-		_body_box.add_child(_make_muted_label("No pinned faction this run — the pin is who you ARE (set by the scenario; The Demos by default). Pick a comparison faction via Y · Eigenstate.", 12))
+		_body_box.add_child(_make_muted_label("No pinned faction this run — the pin is who you ARE (set by the scenario; The Demos by default). Pick a comparison faction on %s." % MenuRegistry.page_label("map_meta/eigen"), 12))
 		return
 
 	var ov: float = fa.alignment.overlap(fb.alignment)
@@ -1035,7 +1035,7 @@ func _build_bits_body() -> void:
 	if fb == null:
 		fb = _get_pinned_faction()
 	if fb == null or fb.alignment == null:
-		_body_box.add_child(_make_muted_label("No faction selected — use Y · Eigenstate to pick one.", 12))
+		_body_box.add_child(_make_muted_label("No faction selected — pick one on %s." % MenuRegistry.page_label("map_meta/eigen"), 12))
 		return
 
 	var ag = fb.alignment

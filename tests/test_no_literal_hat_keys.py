@@ -6,7 +6,8 @@ from conftest import ROOT, read_source
 
 HAT = r"(Captain|Ace|Icon|Druid|Operator|Spark|Merchant)"
 TYPED_IN_TEXT = re.compile(
-    HAT + r"(?: hat)?\W{0,4}[\[\(`][0-9][\]\)`]" + r"|\[[0-9]\] ?" + HAT + r"|▸ \[[04-9]\]")
+    HAT + r"(?: hat)?\W{0,4}[\[\(`][0-9][\]\)`]" + HAT.join((r"|", r"(?: hat)?, ?[0-9]\b"))
+    + r"|\[[0-9]\] ?" + HAT + r"|▸ \[[04-9]\]")
 # The hat keys are 4-0; 1-3 pick a mode and stay legal to press.
 HAT_DIGIT = r"""["'][04-9]["']"""
 PRESSED = re.compile(
@@ -31,6 +32,13 @@ def test_no_hat_key_is_typed_into_game_text():
                     if TYPED_IN_TEXT.search(literal):
                         found.append(f"{path.relative_to(ROOT)}:{n}: {literal}")
     assert not found, "\n".join(found)
+
+
+def test_the_text_guard_sees_the_hat_key_spellings():
+    for text in ("Captain [7]", "Icon hat (5)", "your own gates (Druid, 0).", "[4] Spark"):
+        assert TYPED_IN_TEXT.search(text), text
+    for text in ("your own gates (Druid).", "Spark hat (%s)", "Ace, Captain and The Demos"):
+        assert not TYPED_IN_TEXT.search(text), text
 
 
 def test_no_driver_presses_a_hat_key_by_digit():

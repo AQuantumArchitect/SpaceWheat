@@ -232,8 +232,8 @@ const ARCHETYPE_FRAMES: Dictionary = {
 	# physical counterparty is the Bath — a Lindblad channel's other end is the
 	# environment, by definition. Your wallet is the ledger. Costs use social
 	# fees (🧺 export, 📜 import) + the pole stake from the market's one price
-	# law (MarketLattice.channel_quote). Held channels show on the C board's
-	# Commitments; on open ground the Market tab offers them too.
+	# law (MarketLattice.channel_quote). Held channels show on Deals;
+	# on open ground its Market offers them too.
 	# Openness is a place: channels run only where the regime is open.
 	# Q exports (channel out) · E reads the price · R imports · F settles.
 	# =========================================================================
@@ -242,7 +242,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 		"emoji": "🤝",
 		"icon": "res://Assets/UI/Icon/Icon.svg",
 		"time_scale": "discrete",
-		"description": "Channels (wet country only) — Q exports, E reads the price, R imports, F settles (closes it). Modes 1/2/3 pick the channel: thermal / dephase / damp. Price = −kT·log p × the issuing faction's standing; the same quote as the C board.",
+		"description": "Channels (wet country only) — Q exports, E reads the price, R imports, F settles (closes it). Modes 1/2/3 pick the channel: thermal / dephase / damp. Price = −kT·log p × the issuing faction's standing; the same quote as on Deals.",
 		"reading": "deals",
 		"modes": ["thermal", "dephase", "damp"],
 		"mode_labels": ["~", ".", "|"],
@@ -254,7 +254,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "hint": "Thermal export — couple the plot to a colder reservoir: population flows out at detailed balance, credited to your wallet as it drains (costs 🧺 + south-pole stake). The back-rate keeps the plot warm — the reap bank survives."},
 				"E": {"action": "read_price", "shift_action": "read_price", "label": "Price", "emoji": "!",
 					  "icon": "res://Assets/UI/Science/Measure.svg",
-					  "hint": "Read the order book — what a channel costs each way on this plot, the same quote the C board shows, and how your standing with the issuing faction moves it"},
+					  "hint": "Read the order book — what a channel costs each way on this plot, the same quote Deals shows, and how your standing with the issuing faction moves it"},
 				"R": {"action": "pump", "shift_action": "pump", "label": "Import", "emoji": "📥",
 					  "icon": "res://Assets/UI/Tools/Lindblad/Drive.svg",
 					  "hint": "Thermal import — couple to a hotter reservoir: population flows in at detailed balance (costs 📜 + north-pole stake). The gentle way in: arrives warm, never pinned."},
@@ -267,9 +267,9 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "hint": "Sell your phase to the noise — coherence drains, populations untouched (costs 🧺 only). Nothing lands in the wallet: the biome runs hotter, and the season's reap pays kT·ΔS on the entropy you grew."},
 				"E": {"action": "read_price", "shift_action": "read_price", "label": "Price", "emoji": "!",
 					  "icon": "res://Assets/UI/Science/Measure.svg",
-					  "hint": "Read the order book — what a channel costs each way on this plot, the same quote the C board shows, and how your standing with the issuing faction moves it"},
+					  "hint": "Read the order book — what a channel costs each way on this plot, the same quote Deals shows, and how your standing with the issuing faction moves it"},
 				"R": {"action": "", "label": "—", "emoji": "🚫", "icon": "",
-					  "hint": "No contract can sell you back your phase — decoherence is irreversible. Coherence returns only through your own gates (Druid, 0).",
+					  "hint": "No contract can sell you back your phase — decoherence is irreversible. Coherence returns only through your own gates (Druid).",
 					  "disabled": true},
 				"F": {"action": "settle", "shift_action": "settle", "label": "Settle", "emoji": "✔",
 					  "icon": "", "hint": "Close the channel on the selected plot(s) — free, standing unchanged. The ledger keeps what already moved."}
@@ -280,7 +280,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 					  "hint": "Damping export — one-way drain to the south sink, credited as it flows (costs 🧺 + south-pole stake). Maximum extraction: pins the plot cold and starves the reap bank."},
 				"E": {"action": "read_price", "shift_action": "read_price", "label": "Price", "emoji": "!",
 					  "icon": "res://Assets/UI/Science/Measure.svg",
-					  "hint": "Read the order book — what a channel costs each way on this plot, the same quote the C board shows, and how your standing with the issuing faction moves it"},
+					  "hint": "Read the order book — what a channel costs each way on this plot, the same quote Deals shows, and how your standing with the issuing faction moves it"},
 				"R": {"action": "pump", "shift_action": "pump", "label": "Import", "emoji": "📥",
 					  "icon": "res://Assets/UI/Tools/Lindblad/Drive.svg",
 					  "hint": "Damping import — one-way pump toward north (costs 📜 + north-pole stake). Pins the pole hard: purity rises, the heat dies."},
@@ -537,7 +537,7 @@ static func select_frame(frame_name: String) -> bool:
 
 static func cycle_frame(delta: int) -> void:
 	# Step through the frames by ±1, wrapping.
-	# Used by WASD layer crawl (A/D on frame layer).
+	# Tab steps the hat through this.
 	var ids := available_frame_ids()
 	if ids.is_empty():
 		return

@@ -819,7 +819,7 @@ func _build_network_summary_card(live_count: int, faction_count: int) -> Control
 	row.add_child(network_lbl)
 
 	var handoff_text := "Ready" if (_network_selected >= 0 and _network_selected < _network_edges.size()) else "Pick a relation"
-	var handoff_lbl := _make_summary_block("C handoff", handoff_text)
+	var handoff_lbl := _make_summary_block("Deals handoff", handoff_text)
 	row.add_child(handoff_lbl)
 
 	return panel
@@ -864,7 +864,7 @@ func _build_network_selection_card() -> Control:
 	hint.add_theme_font_size_override("font_size", 10)
 	hint.add_theme_color_override("font_color", COLOR_MUTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.text = "C transfers the selected relation into the contract board. E opens or closes the detail panel."
+	hint.text = "R opens Deals with the selected relation. E opens or closes the detail panel."
 	vbox.add_child(hint)
 
 	return panel
@@ -1557,7 +1557,7 @@ func get_visible_data() -> Dictionary:
 			"tension": float(edge.get("tension", 0.0)),
 			"shared_count": shared_list.size(),
 		}
-		payload["handoff_target"] = "C"
+		payload["handoff_target"] = MenuRegistry.PAGE_DEALS
 		payload["handoff_ready"] = true
 		payload["selected_edge_label"] = "%s ⊗ %s" % [
 			str(edge.get("a", "")),
@@ -1566,9 +1566,9 @@ func get_visible_data() -> Dictionary:
 		payload["selected_edge_summary"] = _network_relation_summary(edge)
 		payload["network_hint"] = _network_hint_text()
 	elif frame_id == FRAME_MAP:
-		payload["handoff_target"] = "C"
+		payload["handoff_target"] = MenuRegistry.PAGE_DEALS
 		payload["handoff_ready"] = false
-		payload["network_hint"] = "Browse biomes here; use Network to seed C with a relation."
+		payload["network_hint"] = "Browse biomes here; use Network to seed Deals with a relation."
 	elif frame_id == FRAME_BRIDGES:
 		payload["network_hint"] = "Bridges show which factions travel across multiple biomes."
 	if frame_id == FRAME_BRIDGES:

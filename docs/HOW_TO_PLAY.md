@@ -61,7 +61,7 @@ Four verbs, same directions on every surface:
 | Key | Hat | What it does |
 |-----|-----|--------------|
 | 4 | **Icon** | The vocabulary hat — **the story runs on it** (see Berries below). Mode **1** is inject: **F tracks** a plot's walk (⌖), **R incorporates** it when ripe. Mode **2** is the mirror 🪞 (see What Turns). Growing and culling icons is the Captain's shaping mode. |
-| 5 | **Merchant** | Channels with the Bath (wet country only), issued by the biome's native faction. 1/2/3 picks the kind — thermal / dephase / damp. Q exports, E reads the order book (the C board's price), R imports, **F settles**. Held channels show on the C board's Commitments. |
+| 5 | **Merchant** | Channels with the Bath (wet country only), issued by the biome's native faction. 1/2/3 picks the kind — thermal / dephase / damp. Q exports, E reads the order book (the price Deals quotes), R imports, **F settles**. Held channels show on Deals. |
 | 6 | **Druid** | Rotations + Hadamard (E); 1/2/3 pick the X/Y/Z axis. |
 | 7 | **Operator** | Gate building: Bell, CNOT, CZ, SWAP, GHZ. Mode **2** is the compass 🧭 (see What Turns). |
 | 8 | **Spark** | One-shot Lindblad jolt — wet country only (chips grey on closed ground); the kick that can *re-purify*. **E** reads the gauge. Mode 2 (🌉): Majorana bridges — never sealed. |
@@ -107,7 +107,7 @@ left and where the live price has gone. **R** accepts at whatever price the
 row shows. Trades (the rescue stalls) have a fixed table price and never move.
 On open (wet) ground the Market also offers **channels**: the Merchant's
 import and export contracts on each free register, priced the same way and
-lockable. A channel you sign runs on Commitments until you close it (**Q**,
+lockable. A channel you sign runs on Deals until you close it (**Q**,
 then **F**), which is free.
 
 ## Berries — tracking and incorporation

@@ -3270,11 +3270,11 @@ func _scope_counterparty_name() -> String:
 
 func _scope_source_label() -> String:
 	if _pair_a_name != "" and _pair_b_name != "":
-		return "N handoff"
+		return "Network handoff"
 	if _nb_name != "" and _nb_auto_scoped:
-		return "auto (N to choose)"
+		return "auto (choose on Network)"
 	if _nb_name != "":
-		return "N handoff"
+		return "Network handoff"
 	return "current biome"
 
 func _scope_mode_label() -> String:

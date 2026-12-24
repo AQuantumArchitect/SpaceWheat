@@ -214,7 +214,7 @@ func _run() -> void:
 	network.set_frame("map")
 	await process_frame
 	var map_visible: Dictionary = network.get_visible_data()
-	assert_eq(map_visible.get("handoff_target", ""), "C", "N map keeps C handoff target")
+	assert_eq(map_visible.get("handoff_target", ""), "quests/deals", "Selector frame keeps the Deals handoff target")
 	assert_true(str(map_visible.get("network_hint", "")).length() > 0, "N map exposes network hint")
 	network.set_frame("bridges")
 	await process_frame

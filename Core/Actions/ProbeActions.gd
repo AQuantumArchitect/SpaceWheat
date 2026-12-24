@@ -106,7 +106,7 @@ static func action_attend(terminal_pool, biome, economy = null, register_id: int
 		return {
 			"success": false,
 			"error": "insufficient_resources",
-			"message": "Need %s to attend — contracts pay it (C board), and Q-gathering earns on plots you already hold." % missing
+			"message": "Need %s to attend — contracts pay it (Deals), and Q-gathering earns on plots you already hold." % missing
 		}
 
 	# 4. Emoji pair for the chosen register (for terminal display)

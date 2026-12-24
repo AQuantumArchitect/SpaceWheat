@@ -1,7 +1,7 @@
 # The Glossary — one page of the canon web
 
 Thirty-two terms, one dictionary between the physics and the story. Each entry is a
-`.md` file with YAML frontmatter, loaded live into the in-game Guide (X → Guide →
+`.md` file with YAML frontmatter, loaded live into the in-game Guide (Guide →
 Glossary) by `Core/Documentation/GlossaryRegistry.gd`.
 
 **Authoring rules the registry enforces** (violators are *skipped* with a console
@@ -72,7 +72,7 @@ Reading paths that teach the game in order:
   (`docs/design/OPEN_CAMPAIGN.md`), the wet country across acts 6–8
 - **The nonlocal campaign:** berry → knot, and bath → bridge — then play
   "What Connects" (`docs/design/CONNECT_CAMPAIGN.md`), interleaved through acts 5–7
-- **The self:** faction → soul → resonance — then press M → Eigenstate and
+- **The self:** faction → soul → resonance — then open the Eigenstate page and
   read who you are becoming
 - **The matter stack:** atom → cloud → icon → (sibling, family)
 - **The authoring stack:** biome → neighborhood ← faction → signature
