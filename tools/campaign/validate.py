@@ -695,6 +695,13 @@ def _raw_strings(node):
             yield from _raw_strings(v)
 
 
+# A menu letter or a tab key typed into campaign text. A biome rail key
+# ("Village [Y]") is not one.
+_MENU_KEY = re.compile(
+    r"\[(?:X|C|V|B|N|M|\[)\]|\[C\]ontracts"
+    r"|\b(?:Arc|Deals|Market|Commitments|Self|Guide|Story|Manifold)\s*\[[TYUIOP]\]")
+
+
 def check_hat_keys(spec: dict, R: "Report") -> None:
     """Hat keys are compiled from ToolConfig.gd, so text spells them as
     {$hat.<id>}. Read RAW: once resolved, {$hat.captain} is a bracketed digit."""
@@ -707,6 +714,9 @@ def check_hat_keys(spec: dict, R: "Report") -> None:
             m = _LITERAL_HAT_KEY.search(text)
             if m:
                 R.err(where, f"spell the hat key as {{$hat.<id>}}, not {m.group(0)}")
+            m = _MENU_KEY.search(text)
+            if m:
+                R.err(where, f"name the page, not {m.group(0)}; the Guide gives the keys")
 
 
 # A verb named as "[k] Label" in a hint uses the key the guide keymap gives that

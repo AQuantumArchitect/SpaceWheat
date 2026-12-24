@@ -28,7 +28,7 @@ def test_surface_rooms_is_the_tyu_table() -> None:
     assert "NAME_GUIDE" in rooms
     assert "func c_tabs" in rooms
     assert "func x_tabs" in rooms
-    assert 'return "▸ [X] then Arc [%s]" % KEY_OFFERS' in rooms
+    assert "[X]" not in rooms and "walk_open" not in rooms  # walks come from SurfaceGraph
     assert 'NOUN_C := "Contract"' in rooms
     assert 'NOUN_X := "Teaching"' in rooms
     assert "func item_noun" in rooms
@@ -76,8 +76,8 @@ def test_arc_and_charge_walk_cues_match_action_bar() -> None:
     guide = src("Core/Campaign/Guide.gd")
     accept = guide.split("static func _door_accept")[1].split("static func ")[0]
     claim = guide.split("static func _door_claim")[1].split("static func ")[0]
-    assert '_go("X/arc")' in accept and '[["Accept", _verb("accept")]]' in accept
-    assert '"X/arc" if signed' in claim and '[["Claim", _verb("claim")]]' in claim
+    assert '_go(MenuRegistry.PAGE_ARC)' in accept and '[["Accept", _verb("accept")]]' in accept
+    assert 'MenuRegistry.PAGE_ARC if signed' in claim and '[["Claim", _verb("claim")]]' in claim
 
     arc = src("UI/Overlays/ControlsOverlay.gd")
     actions = arc.split("func _declare_tab_actions")[1].split("\nfunc ")[0]

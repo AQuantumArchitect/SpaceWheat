@@ -38,7 +38,7 @@ const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 ## C and X share one grammar (SurfaceRooms; the campaign keymap mirrors it
 ## for SurfaceGraph): T identity, Y offers. On C the deals you hold are lit lines on the
-## same page as the offers — signed story beats live on X → Charge.
+## same page as the offers — signed story beats live on the Arc.
 const TAB_ROW := [
 	{"key": SurfaceRooms.KEY_IDENTITY, "frame": FRAME_MANIFOLD, "name": SurfaceRooms.NAME_MANIFOLD},
 	{"key": SurfaceRooms.KEY_OFFERS,   "frame": FRAME_DEALS,    "name": SurfaceRooms.NAME_DEALS},
@@ -1470,7 +1470,7 @@ func _build_deals_body() -> void:
 		var pending: int = quest_manager.story_offers.size()
 		_body_box.add_child(_make_muted_label(
 			"📜 %d story offer%s waiting on the ARC, not this board — %s"
-			% [pending, "s" if pending > 1 else "", SurfaceRooms.walk_open_offers("X")], 11))
+			% [pending, "s" if pending > 1 else "", Guide.page_walk(MenuRegistry.PAGE_ARC)], 11))
 	if _deals_view == "history":
 		_body_box.add_child(_make_muted_label("history  ·  [4] back to the open deals", 11))
 	else:
@@ -1910,7 +1910,7 @@ func board_walk_cue(q: Dictionary) -> String:
 	if held_cue != "":
 		return held_cue
 	if frame_id != FRAME_DEALS:
-		return "▸ %s" % SurfaceRooms.tab_cue(SurfaceRooms.KEY_OFFERS, SurfaceRooms.NAME_DEALS).trim_prefix("▸ ")
+		return "▸ " + SurfaceRooms.NAME_DEALS
 	var rows: Array = _deal_rows()
 	for i in range(rows.size()):
 		var entry: Dictionary = rows[i]
@@ -1995,13 +1995,13 @@ func claim_walk_cue(q: Dictionary) -> String:
 
 
 ## Supply walk while this board is open (UIProgression._supply_walk_line):
-## ONE next key toward the trade that pays `emoji`: the Deals tab [Y],
+## ONE next key toward the trade that pays `emoji`: the Deals page,
 ## the row key, then [R] Accept / [R] Deliver. "" when this board does not
 ## carry that trade. Never accepts or delivers for them.
 func supply_walk_cue(emoji: String) -> String:
 	var tag := "the %s trade" % emoji
 	if frame_id != FRAME_DEALS or _deals_view == "history":
-		return "▸ Deals [Y] — %s" % tag
+		return "▸ Deals — %s" % tag
 	var rows: Array = _deal_rows()
 	for i in range(rows.size()):
 		var data = rows[i].get("data", {})
@@ -2200,7 +2200,7 @@ func _sign_channel_offer(offer: Dictionary) -> void:
 	if bool(result.get("success", false)):
 		_drop_from_pool(offer.get("id", -1))
 		_render_all()
-		_toast_feedback("✓ channel signed — %s. It runs on Commitments [U] until you close it" % _channel_line(offer))
+		_toast_feedback("✓ channel signed — %s. It runs on Deals until you close it" % _channel_line(offer))
 	else:
 		_toast_feedback("✗ %s" % str(result.get("message", "couldn't sign this channel")))
 
@@ -2692,7 +2692,7 @@ func fill_shortfall_cue(q: Dictionary) -> String:
 		var have := int(s.get("have", 0))
 		var need := int(s.get("need", 0))
 		if have * 2 < need:
-			return "▸ [C] then [Q] Abandon — the ask is %s %d of %d" % [res, need, have]
+			return "%s — the ask is %s %d of %d" % [Guide.page_walk(MenuRegistry.PAGE_DEALS, [["Abandon", "Q"]]), res, need, have]
 		return "▸ gather %s %d of %d — [F] Attend then [R] Strike" % [res, need, have]
 	return ""
 

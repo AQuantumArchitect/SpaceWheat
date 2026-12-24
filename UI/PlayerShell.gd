@@ -1459,7 +1459,7 @@ func connect_to_quantum_input() -> void:
 	# ...and from every tutorial-step transition. The C chip's gate is a STEP
 	# condition (menu_unlock_step()), not a flag — with only the flag signal
 	# wired, the chip stayed hidden after its step unlocked until some
-	# unrelated flag happened to fire (while the banner said "press C").
+	# unrelated flag happened to fire (while the banner said to open the board).
 	# active_quests_changed covers accept/ready/claim/complete/expiry;
 	# quest_offered covers the offered-but-unaccepted contracts-step window.
 	if quest_manager:

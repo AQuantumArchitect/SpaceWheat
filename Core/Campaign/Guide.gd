@@ -124,7 +124,7 @@ static func _row(label: String, idx: int) -> Array:
 	if _row_selected(idx):
 		return [label]
 	var slot := idx % BERRY_ROWS
-	if SurfaceGraph.current().begins_with("C/"):
+	if MenuRegistry.page_overlay(SurfaceGraph.current()) == "quests":
 		var cb = UIP._quest_board()
 		if cb != null and cb.has_method("deal_slot_of"):
 			slot = int(cb.deal_slot_of(idx))
@@ -133,10 +133,10 @@ static func _row(label: String, idx: int) -> Array:
 
 static func _row_selected(idx: int) -> bool:
 	var here := SurfaceGraph.current()
-	if here.begins_with("C/"):
+	if MenuRegistry.page_overlay(here) == "quests":
 		var board = UIP._quest_board()
 		return board != null and "_selected_index" in board and int(board.get("_selected_index")) == idx
-	if here.begins_with("X/"):
+	if MenuRegistry.page_overlay(here) == "controls":
 		var om = UIP._overlay_manager()
 		var top = om.get_active_overlay() if om != null and bool(om.is_overlay_active()) else null
 		if top == null:
@@ -189,9 +189,16 @@ static func _close_first() -> Array:
 	return SurfaceGraph.path(SurfaceGraph.FIELD)
 
 
-## Keys from the surface open now to `node` ("X/arc", "C/deals", …).
+## Keys from the surface open now to `node` (a page id).
 static func _go(node: String) -> Array:
 	return SurfaceGraph.path(node)
+
+
+## "How to get to this page, then do this": the one renderer of a menu route in
+## text. "" when the page is already open and there is nothing to do there.
+static func page_walk(page: String, then: Array = []) -> String:
+	var parts: Array = _go(page) + then
+	return "" if parts.is_empty() else str(_chord(parts)["text"])
 
 
 static func _overlay_manager():
@@ -746,7 +753,7 @@ static func _door_accept(q: Dictionary) -> Dictionary:
 	if idx < 0:
 		return {}
 	var row: Array = _page_to(idx) + _row(_title(q), idx)
-	return _chord(_go("X/arc") + row + [["Accept", _verb("accept")]], q, "accept")
+	return _chord(_go(MenuRegistry.PAGE_ARC) + row + [["Accept", _verb("accept")]], q, "accept")
 
 
 ## Claimed where it is held: a signed story beat on X's Arc tab, a
@@ -754,7 +761,7 @@ static func _door_accept(q: Dictionary) -> Dictionary:
 static func _door_claim(q: Dictionary) -> Dictionary:
 	var qm = UIP._quest_manager()
 	var signed: bool = qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q))
-	var node := "X/arc" if signed else "C/deals"
+	var node := MenuRegistry.PAGE_ARC if signed else MenuRegistry.PAGE_DEALS
 	var idx := _arc_row_index(q) if signed else _commitment_index(q)
 	var row: Array = []
 	if idx >= 0:
@@ -767,7 +774,7 @@ static func _door_claim(q: Dictionary) -> Dictionary:
 ## past, and Deliver/Claim do nothing. One press of [4] returns to the open deals.
 static func _active_view_first() -> Array:
 	var board = UIP._quest_board()
-	if board != null and SurfaceGraph.on("C/deals") and str(board.get("_deals_view")) == "history":
+	if board != null and SurfaceGraph.on(MenuRegistry.PAGE_DEALS) and str(board.get("_deals_view")) == "history":
 		return [["open deals", "4"]]
 	return []
 
@@ -781,7 +788,7 @@ static func _commitment_index(q: Dictionary) -> int:
 
 static func _board_row_chord(surface: String, idx: int, label: String, verb_label: String,
 		verb_key: String, q: Dictionary, why: String) -> Dictionary:
-	var parts: Array = _go("C/" + surface)
+	var parts: Array = _go("quests/" + surface)
 	if idx >= 0:
 		parts += _page_to(idx) + _row(label, idx)
 	parts.append([verb_label, verb_key])
@@ -1098,7 +1105,7 @@ static func _deliver_to(faction: String, q: Dictionary, home_override: String = 
 	if not t.is_empty():
 		return t
 	var board = UIP._quest_board()
-	if board == null or not SurfaceGraph.on("C/deals"):
+	if board == null or not SurfaceGraph.on(MenuRegistry.PAGE_DEALS):
 		return _open_surface("deals", q)
 	var rows: Array = board._deal_rows()
 	var best := -1
@@ -1150,16 +1157,16 @@ static func _page_to(idx: int) -> Array:
 	var out: Array = []
 	var cur := 0
 	var here := SurfaceGraph.current()
-	if here.begins_with("C/"):
+	if MenuRegistry.page_overlay(here) == "quests":
 		var board = UIP._quest_board()
 		cur = int(board.deal_page()) if board != null and board.has_method("deal_page") else 0
-	elif here.begins_with("X/"):
+	elif MenuRegistry.page_overlay(here) == "controls":
 		var om = UIP._overlay_manager()
 		var top = om.get_active_overlay() if om != null and bool(om.is_overlay_active()) else null
 		if top != null and top.has_method("current_page"):
 			cur = int(top.current_page())
 	var want := idx / BERRY_ROWS
-	if here.begins_with("C/"):
+	if MenuRegistry.page_overlay(here) == "quests":
 		var cb = UIP._quest_board()
 		if cb != null and cb.has_method("deal_page_of"):
 			want = int(cb.deal_page_of(idx))
@@ -1172,17 +1179,17 @@ static func _page_to(idx: int) -> Array:
 
 
 static func _open_surface(surface: String, q: Dictionary) -> Dictionary:
-	return _chord(_go("C/" + surface), q, "open " + surface)
+	return _chord(_go("quests/" + surface), q, "open " + surface)
 
 
-## A held contract is a row on the Commitments tab of the board (C → [U]).
-## Held work is not on the Market ring: open Commitments, select it, press
+## A held contract is a row on the Deals page.
+## Held work is not on the Market ring: open Deals, select it, press
 ## the verb. The faction's board biome does not matter for settling it.
 static func _market_held_chord(c: Dictionary, _home: String, verb: Array, q: Dictionary,
 		why: String, tail: Array = []) -> Dictionary:
 	var board = UIP._quest_board()
-	if board == null or not SurfaceGraph.on("C/deals"):
-		return _chord(_go("C/deals"), q, why)
+	if board == null or not SurfaceGraph.on(MenuRegistry.PAGE_DEALS):
+		return _chord(_go(MenuRegistry.PAGE_DEALS), q, why)
 	var i := _commitment_index(c)
 	if i < 0:
 		return {}
@@ -1450,7 +1457,7 @@ static func _supply_via(tr: Dictionary, res: String, q: Dictionary, depth: int) 
 	var board = UIP._quest_board()
 	if board == null:
 		return {}
-	if not SurfaceGraph.on("C/deals"):
+	if not SurfaceGraph.on(MenuRegistry.PAGE_DEALS):
 		return _open_surface("deals", q)
 	var rows: Array = board._deal_rows()
 	for i in range(rows.size()):
@@ -1792,7 +1799,7 @@ static func _attend_charge(q: Dictionary) -> Dictionary:
 	var qm = UIP._quest_manager()
 	if qm == null or not qm.has_method("charge_attended") or bool(qm.charge_attended(UIP._active_farm())):
 		return {}
-	var keys: Array = _go("X/arc")
+	var keys: Array = _go(MenuRegistry.PAGE_ARC)
 	if keys.is_empty():
 		return {}
 	var c := _chord(keys, q, "attend charge")
@@ -2369,7 +2376,7 @@ static func _reap(biome: String, q: Dictionary) -> Dictionary:
 	# like every other shortage cue here.
 	if StapleRescue.milk_short(farm):
 		_t("short 🍼 for reap")
-		return _short_of(StapleRescue.MILK, _chord(_go("X/arc"), q, "find milk"))
+		return _short_of(StapleRescue.MILK, _chord(_go(MenuRegistry.PAGE_ARC), q, "find milk"))
 	var parts: Array = _close_first()
 	if _live_col() < 0:
 		parts.append_array(_pick_plot(0))

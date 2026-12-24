@@ -115,7 +115,7 @@ def test_unpayable_fill_does_not_mill_abandon():
     """have*2 < need is a chip, not gold. Unsigned Arc outranks Abandon."""
     board = src(BOARD)
     short = board.split("func fill_shortfall_cue")[1].split("\nfunc ")[0]
-    assert "[Q] Abandon" in short
+    assert '[["Abandon", "Q"]]' in short
     cue = board.split("func _held_walk_cue")[1].split("\nfunc ")[0]
     assert "ESC closes — stall" in cue
     assert 'return "▸ [%s] then [Q] Abandon"' not in cue
@@ -424,8 +424,7 @@ def test_mill_apprentice_names_the_board_key():
     flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
     mill = next(f for f in flags if f.get("id") == "village_stirs")
     hint = str(mill.get("arc_quest", {}).get("hint", ""))
-    assert "[C]" in hint
-    assert "[Y]" in hint
+    assert "Deals" in hint
     assert len(hint) <= 70
     prog = src(PROG)
     assert "func _is_board_ask" in prog
@@ -437,7 +436,7 @@ def test_mill_apprentice_names_the_board_key():
     assert "_live_board_faction" in src(BOARD)
     assert "func propose_faction_offers" in src(ROOT / "Core" / "Markets" / "MarketLattice.gd")
     assert "func fill_shortfall_cue" in src(BOARD)
-    assert "[Q] Abandon" in src(BOARD)
+    assert '[["Abandon", "Q"]]' in src(BOARD)
     assert "func _claim_walk_line" in src(PROG)
     assert "func claim_walk_cue" in src(BOARD)
     assert "_offer_is_keepable" in src(BOARD)
@@ -484,8 +483,7 @@ def test_commerce_walk_names_the_market_key():
     mill = next(f for f in flags if f.get("id") == "mill_wakes")
     aq = mill.get("arc_quest", {})
     hint = str(aq.get("hint", ""))
-    assert "[C]" in hint
-    assert "[Y]" in hint
+    assert "Deals" in hint
     assert "⚙" in hint
     assert "[%s]" % HK["icon"] not in hint
     assert "[R]" not in hint
@@ -495,7 +493,7 @@ def test_commerce_walk_names_the_market_key():
     assert len(hint) <= 70
     assert "Millwright" in str(aq.get("faction", ""))
     walk = prog.split("func _board_walk_line")[1].split("\nstatic func ")[0]
-    assert "Deals [Y]" in walk
+    assert "page_walk(MenuRegistry.PAGE_DEALS)" in walk
 
 
 def test_chart_short_names_the_village_walk():
@@ -565,7 +563,7 @@ def test_basket_short_walks_the_village_trade_not_a_plot():
     assert "CampaignRuntime.low_water" in sup_short
     walk = prog.split("static func _supply_walk_line(")[1].split("\nstatic func ")[0]
     assert "supply_walk_cue" in walk
-    assert "[C] opens the board" in walk
+    assert "page_walk(MenuRegistry.PAGE_DEALS), tag" in walk
     assert "_cross_to(biome)" in walk
     # Gather walks restock BEFORE the last basket: sprout and chart both.
     sprout = prog.split("static func _sprout_gather_line()")[1].split("\nstatic func ")[0]
@@ -581,7 +579,7 @@ def test_basket_short_walks_the_village_trade_not_a_plot():
     # The board answers the walk with one next key.
     board = src(BOARD)
     cue = board.split("func supply_walk_cue(")[1].split("\nfunc _supply_row_cue")[0]
-    assert "Deals [Y]" in cue
+    assert '"▸ Deals — %s" % tag' in cue
     assert "[R] %s" in board.split("func _supply_row_cue")[1].split("\nfunc ")[0]
     # Refusals: strict (a low wallet is not why Strike failed).
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
@@ -691,7 +689,7 @@ def test_lantern_teaching_names_one_next_key():
     assert "🪔" in ask
     assert "biome_evolving" not in ask
     walk = prog.split("static func _teaching_walk_line()")[1].split("\nstatic func ")[0]
-    assert "[X] Arc" in walk
+    assert "page_walk(MenuRegistry.PAGE_ARC)" in walk
     assert "[R] Accept" in walk
     assert "_cross_to" in walk
     assert "Lanternfall" in walk
@@ -700,10 +698,10 @@ def test_lantern_teaching_names_one_next_key():
     assert "_claim_walk_line" in walk
     assert "ask_line" not in walk
     target = prog.split("static func _teaching_target()")[1].split("\nstatic func ")[0]
-    assert '"X"' in target
+    assert "_page_key(MenuRegistry.PAGE_ARC)" in target
     assert "_hat_key_for_frame(\"druid\")" in target
     assert '"E"' in target
-    assert '"C"' in target
+    assert "_page_key(MenuRegistry.PAGE_DEALS)" in target
     assert "Lanternfall" in target
     text_fn = prog.split("static func objective_text()")[1].split("static func ")[0]
     assert "_is_teaching_ask(best)" in text_fn
@@ -733,8 +731,7 @@ def test_lantern_teaching_names_one_next_key():
     assert "[%s]" % HK["druid"] in hint
     assert "[E]" in hint
     assert "🪔" in hint
-    assert "[C]" in hint
-    assert "[X]" in hint
+    assert "on Arc" in hint
     assert "Druid" in hint
     assert len(hint) <= 70
     assert "Icon hat (%s)" % HK["icon"] not in hint
@@ -1092,12 +1089,11 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert len(whint.split(". ")[0]) <= 70  # the first sentence stands alone; the cursor clause follows
     contact = next(f for f in flags if f.get("id") == "woodlot_contact")
     chint = str(contact.get("arc_quest", {}).get("hint", ""))
-    assert "[C]" in chint and "[Y]" in chint
+    assert "Deals" in chint
     assert len(chint) <= 70
     teach = next(f for f in flags if f.get("id") == "lumber_flows")
     thint = str(teach.get("arc_quest", {}).get("hint", ""))
-    assert "[C]" in thint and "[Y]" in thint
-    assert "[X]" in thint
+    assert "Deals" in thint and "Arc" in thint
     assert len(thint) <= 70
     obj = prog.split("static func objective_text()")[1].split("static func ")[0]
     assert "if _is_plant_ask(best):" in obj

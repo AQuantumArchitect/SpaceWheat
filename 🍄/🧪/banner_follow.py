@@ -148,7 +148,7 @@ def check_surface(f, line: str, rep: dict) -> None:
         return
     first = ks[0][0].upper()
     ok = True
-    if here.startswith("X/") or here.startswith("C/"):
+    if here.startswith(("controls/", "quests/")):
         ok = first in MENU_KEYS
     elif here.startswith("menu:"):
         ok = first == "ESCAPE"

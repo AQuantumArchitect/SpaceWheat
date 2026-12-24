@@ -635,7 +635,7 @@ func action_reap() -> Dictionary:
 		var result_blocked := {
 			"success": false,
 			"error": "commitments_outstanding",
-			"message": "Reap is blocked — %s still open. Fill or drop them on the Deals page (C)." % ", ".join(open_holds),
+			"message": "Reap is blocked — %s still open. Fill or drop them on the Deals page." % ", ".join(open_holds),
 		}
 		_emit_farm_action("reap", result_blocked)
 		return result_blocked

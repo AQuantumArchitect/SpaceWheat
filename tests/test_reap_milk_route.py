@@ -49,7 +49,7 @@ def test_guide_reap_step_walks_to_the_arc_while_short():
     # The chord's key is read off the table (the carrier hat's Reap slot), never typed.
     i_reap = body.index('"Reap the season", "hold+shift+" + ToolConfig.verb_key(_carrier("reap"), "reap"')
     assert i_short < i_reap, "the 🍼 check must come before the reap chord"
-    assert '_short_of(StapleRescue.MILK, _chord(_go("X/arc")' in body
+    assert '_short_of(StapleRescue.MILK, _chord(_go(MenuRegistry.PAGE_ARC)' in body
 
 
 def test_refused_reap_records_milk_short_and_opens_find_the_milk():

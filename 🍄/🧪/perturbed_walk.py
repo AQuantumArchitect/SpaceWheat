@@ -121,7 +121,7 @@ def reads_wrong_check(f: Follower, line: str, ks: list, rep: dict) -> int:
     if not m or len(ks) < 2:
         return 0
     here = str(f.t("guide_step").get("surface", ""))
-    if not (here.startswith("X/") or here.startswith("C/")):
+    if not here.startswith(("controls/", "quests/")):
         return 0
     verb, vkey = m.group(1), m.group(2)
     if ks[-1][0] != vkey.lower():
@@ -130,7 +130,7 @@ def reads_wrong_check(f: Follower, line: str, ks: list, rep: dict) -> int:
         f.t("press_key", settle_frames=12, **bf.press_kw(p))
         rep["presses"] += 1
     time.sleep(0.5)
-    under = "ControlsOverlay" if here.startswith("X/") else "QuestBoard"
+    under = "ControlsOverlay" if here.startswith("controls/") else "QuestBoard"
     texts = [str(x.get("text", "")) for x in f.t("overlay_text", under=under).get("lines", [])]
     ok = any(verb.lower() in t.lower() and vkey in t for t in texts)
     rep["verb_checks"] = rep.get("verb_checks", 0) + 1

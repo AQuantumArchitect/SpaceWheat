@@ -371,8 +371,7 @@ func _refresh_body() -> void:
 func _build_self_next_pointer() -> void:
 	# Navigation cue only — do not reprint the live ask (that's the banner).
 	var row := Label.new()
-	row.text = "open doors, and what you hold, are on %s [%s]  ·  tap" % [
-			SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS]
+	row.text = "open doors, and what you hold, are on the %s  ·  tap" % SurfaceRooms.NAME_ARC
 	row.add_theme_font_size_override("font_size", 13)
 	row.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1417,16 +1416,21 @@ func _guide_biomes_economy() -> void:
 		+ "pays ×4. A plot that only shares a vocabulary emoji has a faint highlight and pays ×2. "
 		+ "Your payout vocabulary includes your home biome's words and the words you've incorporated."))
 
+## A page named for a reader: "Matrix page (Druid)".
+func _page_words(page: String, hat: String) -> String:
+	return "%s page (%s)" % [MenuRegistry.page_label(page), ToolConfig.get_frame_name_label(hat)]
+
+
 func _guide_things_to_try() -> void:
 	_body_box.add_child(_make_section_header("a few experiments"))
 	_body_box.add_child(_make_body("Make a Bell pair: Operator (%s) → pick two plots → R. Then Ace (%s) → measure one, watch the other collapse." % [ToolConfig.hat_key(ToolConfig.FRAME_OPERATOR), ToolConfig.hat_key(ToolConfig.hat_for_action("measure"))]))
 	_body_box.add_child(_make_body("Hadamard everything: Druid (%s) → E → measure. Repeat — watch 50/50 emerge." % ToolConfig.hat_key(ToolConfig.FRAME_DRUID)))
-	_body_box.add_child(_make_body("Open N: apply a Hadamard, watch off-diagonal terms appear; measure, watch them vanish."))
+	_body_box.add_child(_make_body("On the %s: apply a Hadamard, watch off-diagonal terms appear; measure, watch them vanish." % _page_words("inspector/matrix", ToolConfig.FRAME_DRUID)))
 	_body_box.add_child(_make_body("Build a GHZ: entangle A↔B, then B↔C. Measure any one — all collapse."))
 	_body_box.add_child(_make_body("Farm a Berry loop: track a qubit, steer it in a closed circle on its sphere, and when it ripens (Ω past 2π) incorporate the axis — a faction will mark the moment."))
-	_body_box.add_child(_make_body("Read a faction's mood: quest board (C) → E on any offer. Resonance is how the biome's live state sits with their axioms — court them by steering it."))
-	_body_box.add_child(_make_body("Watch yourself: M → Eigenstate shows You · Tr(ρ²). Idle five minutes and the fog reclaims you; act, and your identity resolves."))
-	_body_box.add_child(_make_body("See the loom: M → Graph → drill into a biome. Gold edges are the entanglement you wove; dark orange channels are the webway — sealed where the country runs closed, live where it runs wet."))
+	_body_box.add_child(_make_body("Read a faction's mood: on Deals, E on any offer. Resonance is how the biome's live state sits with their axioms — court them by steering it."))
+	_body_box.add_child(_make_body("Watch yourself: the %s shows You · Tr(ρ²). Idle five minutes and the fog reclaims you; act, and your identity resolves." % _page_words("map_meta/eigen", ToolConfig.FRAME_DEMOS)))
+	_body_box.add_child(_make_body("See the loom: the %s → drill into a biome. Gold edges are the entanglement you wove; dark orange channels are the webway — sealed where the country runs closed, live where it runs wet." % _page_words("map_meta/graph", ToolConfig.FRAME_CAPTAIN)))
 	_body_box.add_child(_make_body("Read the compass: same drill-down — 🧭 shows the biome's deep state and its gap. Evolve all you like, the depths never move; measure, and they jump. That's the campaign's second invariant."))
 	_body_box.add_child(_make_body("Spell a braid word: Hadamard then CNOT weaves a thread; CNOT then Hadamard weaves nothing. Same chores, opposite worlds — order is the point."))
 	_body_box.add_child(_make_body("Visit the wet country (post-story): some biomes run OPEN — the Bath drinks phase there and the world goes gray while nothing moves. Superpose something bright and stand witness."))
@@ -2257,7 +2261,7 @@ func _make_arc_footer() -> Control:
 		box.add_child(_make_muted_label("a door ahead  ·  dark until it opens", 11))
 	else:
 		var n := IntroVoice.remembered_count()
-		var remembered := ("%d beats remembered — %s [%s]" % [n, SurfaceRooms.NAME_STORY, SurfaceRooms.KEY_STORY]) if n > 0 else "pick a row"
+		var remembered := ("%d beats remembered — on %s" % [n, SurfaceRooms.NAME_STORY]) if n > 0 else "pick a row"
 		box.add_child(_make_muted_label(remembered, 13))
 	return box
 

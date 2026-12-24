@@ -136,7 +136,6 @@ func show_text(bbcode: String, importance: int = 1, path: String = "", on_tap: C
 	_ladder.has_home = _on_tap.is_valid()
 	_ladder.has_scoot = _on_scoot.is_valid()
 	_ladder.home_name = home_name if home_name != "" else "the Arc"
-	_ladder.home_key = ClickLadder.key_for_home(_ladder.home_name)
 	_refresh_body()
 	if _style:
 		_style.border_color = BORDER_COLORS.get(importance, BORDER_COLORS[1])

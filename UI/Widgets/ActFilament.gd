@@ -222,10 +222,8 @@ func _apply_banner_home() -> void:
 	_ladder.has_scoot = false
 	if home == "commitments":
 		_ladder.home_name = "the board"
-		_ladder.home_key = "C"
 	else:
 		_ladder.home_name = "the Arc"
-		_ladder.home_key = ""
 	# Visible banner always STOP — a label-only ask used to IGNORE and
 	# leak taps through to the menu drawn behind this column.
 	if visible and _text != "":

@@ -45,16 +45,12 @@ enum Rung { FACE, DETAIL, HOME, DONE }
 
 const TAP_FOR_MORE := "tap for more"
 const TAP_FOR_HOME := "tap to open %s"
-const KEY_OPENS := "[%s] opens %s"
 const TAP_FOR_SCOOT := "tap to go there"
 const TAP_AGAIN_HOME := "tap again to open %s"
 const TAP_AGAIN_SCOOT := "tap again to go there"
 
 var rung: int = Rung.FACE
 var home_name: String = "the Arc"
-## Keyboard key that opens this home. Empty = look up via key_for_home().
-## Board homes resolve to C so a keyboard player can follow the chip.
-var home_key: String = ""
 var has_detail: bool = true
 var has_home: bool = true
 var has_scoot: bool = true
@@ -86,36 +82,13 @@ func prompt() -> String:
 			return ""
 
 
-## Keyboard-first: name the key when we know it. Mouse still clicks the chip.
-func _resolved_home_key() -> String:
-	if home_key != "":
-		return home_key
-	return key_for_home(home_name)
-
-
+## A page is not one key, so a home's cue says "tap"; the banner carries the keys.
 func _open_cue() -> String:
-	var k := _resolved_home_key()
-	if k != "":
-		return KEY_OPENS % [k, home_name]
 	return TAP_FOR_HOME % home_name
 
 
 func _open_again_cue() -> String:
-	var k := _resolved_home_key()
-	if k != "":
-		return KEY_OPENS % [k, home_name]
 	return TAP_AGAIN_HOME % home_name
-
-
-## Homes a keyboard player can open by one named key. Empty = mouse "tap".
-static func key_for_home(name: String) -> String:
-	var n := str(name).strip_edges().to_lower()
-	if n == "the board" or n == "board" or n == "commitments":
-		return "C"
-	# X reopens on whatever tab it last showed, so "[X] opens the Arc" was
-	# true only by luck. The menu's own path lives in SurfaceGraph and the
-	# banner names it; a toast says "tap" (or [F] on the field).
-	return ""
 
 
 ## The action THIS click should fire. Call commit() after it lands.
@@ -145,15 +118,9 @@ func commit(action: String) -> void:
 			rung = Rung.DONE
 
 
-static func tap_home(name: String, key: String = "") -> String:
-	var k := key if key != "" else key_for_home(name)
-	if k != "":
-		return KEY_OPENS % [k, name]
+static func tap_home(name: String) -> String:
 	return TAP_FOR_HOME % name
 
 
-static func home_prompt(name: String, key: String = "") -> String:
-	var k := key if key != "" else key_for_home(name)
-	if k != "":
-		return KEY_OPENS % [k, name]
+static func home_prompt(name: String) -> String:
 	return TAP_AGAIN_HOME % name

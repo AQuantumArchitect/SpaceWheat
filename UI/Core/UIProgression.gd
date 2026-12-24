@@ -224,10 +224,30 @@ static func is_verb_active(action: String) -> bool:
 # ============================================================================
 
 const OBJECTIVE_MAX_CHARS := 70
-# Menu keys come from SurfaceRooms (mirroring the campaign keymap); a path
-# from wherever the player is comes from SurfaceGraph.path().
-const OFFER_LINE := "📜 new offer — tap 📖 [X], then Arc [" + SurfaceRooms.KEY_OFFERS + "]"
-const REDIRECT_FALLBACK := "follow the Arc — tap 📖 [X], then [" + SurfaceRooms.KEY_OFFERS + "]"
+# Menu keys are never typed here: a route is SurfaceGraph.path() from wherever
+# the player is, rendered by Guide.page_walk.
+
+
+## The walk to `page` without its lead mark; "" when it is already open.
+static func _way_to(page: String) -> String:
+	return str(_guide().page_walk(page)).trim_prefix("▸ ")
+
+
+## The first key of the route to `page`, "" when it is already open.
+static func _page_key(page: String) -> String:
+	var parts: Array = load("res://Core/Campaign/SurfaceGraph.gd").path(page)
+	return str(parts[0][1]) if not parts.is_empty() else ""
+
+
+## The way to `page` as the lead of a click-first route ("<way>, " or nothing).
+static func _way_lead(page: String) -> String:
+	var way := _way_to(page)
+	return way + ", " if way != "" else ""
+
+
+static func redirect_fallback() -> String:
+	var way := _way_to(MenuRegistry.PAGE_ARC)
+	return "follow the Arc — tap " + (way if way != "" else "its row")
 
 
 ## One spelling per door — every surface that names a route composes from
@@ -239,15 +259,15 @@ const REDIRECT_FALLBACK := "follow the Arc — tap 📖 [X], then [" + SurfaceRo
 ## (docs/design/MOUSE_PARITY_AUDIT.md: zero keyboard-only gaps), so copy that only
 ## says "press R" lies by omission to a mouse-and-trackpad player.
 static func route_accept() -> String:
-	return "tap 📖 [X], %s [%s], its row, then Accept [R]" % [SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS]
+	return "tap " + _way_lead(MenuRegistry.PAGE_ARC) + "its row, then Accept [R]"
 
 
-## Signed story beats are claimed on X → Arc; market contracts on C.
+## Signed story beats are claimed on the Arc; market contracts on Deals.
 static func route_claim(q: Dictionary = {}) -> String:
 	var qm = _quest_manager()
 	if not q.is_empty() and qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q)):
-		return "tap 📖 [X], %s [%s], its row, then Claim [R]" % [SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS]
-	return "tap 📋 [C], its row for details, then Claim [R]"
+		return "tap " + _way_lead(MenuRegistry.PAGE_ARC) + "its row, then Claim [R]"
+	return "tap " + _way_lead(MenuRegistry.PAGE_DEALS) + "its row for details, then Claim [R]"
 
 
 ## True when the live ask is a goods delivery (the mill, a market stall).
@@ -389,7 +409,8 @@ static func objective_more_hint() -> String:
 	if not best.is_empty() and qm != null and qm.has_method("is_charge_hold") \
 			and bool(qm.is_charge_hold(best)) and str(best.get("status", "")) != "ready" \
 			and qm.has_method("charge_attended") and bool(qm.charge_attended(_active_farm())):
-		return "[%s] then %s for more" % [SurfaceRooms.KEY_OFFERS, _pause_key_words()]
+		var way := _way_to(MenuRegistry.PAGE_ARC)
+		return ("%s then " % way if way != "" else "") + "%s for more" % _pause_key_words()
 	return "%s more about this" % _pause_key_words()
 
 
@@ -593,7 +614,8 @@ static func objective_text() -> String:
 	# The legacy lines below assume the field. With a menu open and nothing
 	# from the resolver, the one true instruction is the way back to it.
 	var sg = load("res://Core/Campaign/SurfaceGraph.gd")
-	if not str(sg.current()).begins_with(sg.FIELD):
+	# A transparent page needs no close to reach the field.
+	if not str(sg.current()).begins_with(sg.FIELD) and not sg.path(sg.FIELD).is_empty():
 		return "▸ close [%s]" % sg.close_key()
 	var best := _banner_quest()
 	# Watch It Fade outranks leftover demos atom_in_biome mill [J]. Fog J
@@ -621,7 +643,7 @@ static func objective_text() -> String:
 			return _berry_walk_line(best)
 		# Only a ready beat can be claimed: naming Claim on an active one
 		# opened the Board, found nothing, and ESC'd back for ever (dx3,
-		# 2026-11-11: the_chain_tested, "[C] then [R] Claim" ⇄ "close [ESC]").
+		# 2026-11-11: the_chain_tested, "open Deals, then Claim" ⇄ "close [ESC]").
 		if str(best.get("status", "")) == "ready":
 			return _claim_walk_line(best)
 	# Wave 24 literalist: gathered 🌱 3→21, then chrome-only. Unsigned plant
@@ -658,7 +680,7 @@ static func objective_text() -> String:
 	# Market. Board walk is the live ask, like plant/berry.
 	if _is_board_ask(best):
 		var walk := _board_walk_line(best)
-		# Story overlay is the Arc chord (X → I → R). Overlay ESC here
+		# Story overlay is the Arc chord (open the Arc, then R). Overlay ESC here
 		# ping-pongs grind X/ESC and never Accepts.
 		if "ESC" in walk and _story_surface_open():
 			var arc := _waiting_arc_line()
@@ -752,9 +774,9 @@ static func _waiting_arc_line() -> String:
 			return SurfaceRooms.row_item_cue("X", "[R] Accept", row)
 		return "▸ [R] Accept the teaching"
 	if _story_surface_open():
-		return "▸ %s [%s], then Accept [R]" % [SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS]
+		return _guide().page_walk(MenuRegistry.PAGE_ARC, [["Accept", "R"]])
 	var title := str(q.get("body", "")).split(" — ")[0].strip_edges()
-	var tail := " waits — 📖 [X], %s [%s], Accept [R]" % [SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS]
+	var tail: String = " waits — " + str(_guide().page_walk(MenuRegistry.PAGE_ARC, [["Accept", "R"]])).trim_prefix("▸ ")
 	var room := OBJECTIVE_MAX_CHARS - tail.length() - 2
 	if title.length() > room:
 		title = title.substr(0, maxi(room - 1, 8)).strip_edges() + "…"
@@ -879,7 +901,7 @@ static func objective_target() -> Dictionary:
 			return {"key": "F", "hat": berry_hat, "biome": berry_biome}
 		return {"key": "", "hat": berry_hat, "biome": berry_biome}
 	if _is_board_ask(best):
-		return {"key": "C", "biome": _board_ask_biome(best)}
+		return {"key": _page_key(MenuRegistry.PAGE_DEALS), "biome": _board_ask_biome(best)}
 	if best.is_empty() or str(best.get("status", "")) == Quest.STATUS_STORY:
 		# The story waits on an Arc offer (objective_text names it): pulse the
 		# book key that opens the Arc, nothing else.
@@ -889,14 +911,14 @@ static func objective_target() -> Dictionary:
 				var row := _waiting_arc_row_key()
 				if row != "":
 					return {"key": ObjectiveTargets.row_id(row), "biome": ""}
-			return {"key": "X", "biome": ""}
+			return {"key": _page_key(MenuRegistry.PAGE_ARC), "biome": ""}
 		return {}
 	var status := str(best.get("status", ""))
 	if status == "ready":
-		return {"key": "C", "biome": ""}
+		return {"key": _page_key(MenuRegistry.PAGE_DEALS), "biome": ""}
 	# Goods and standing asks are filled on the board — pulse C, not a field verb.
 	if _is_board_ask(best):
-		return {"key": "C", "biome": ""}
+		return {"key": _page_key(MenuRegistry.PAGE_DEALS), "biome": ""}
 	if str(best.get("category", "")) == "TUTORIAL":
 		var step := int(best.get("tutorial_step", -1))
 		# tutorial_arc.json's own "biome" field names where the step's mechanic
@@ -1040,7 +1062,7 @@ static func _decorate_objective(q: Dictionary) -> String:
 	if verb != "":
 		return verb
 	# Standing/goods live on the board. Derive the walk the same way travel
-	# derives the rail key — even when the authored hint already names [C].
+	# derives the rail key — even when the authored hint already names Deals.
 	# Wave 10/11: Market [Y] + first row was the apprentice (Go there), not
 	# a Millwright delivery. Name Accept / Refresh / Deliver from the board.
 	if _is_board_ask(q):
@@ -1643,7 +1665,7 @@ static func _spark_walk_line() -> String:
 
 
 static func _coast_field_walk_line() -> String:
-	# Chart landed. Name one field key. Leftover [X] then Arc toasts are
+	# Chart landed. Name one field key. Leftover Arc toasts are
 	# not the mill. Slots-full cull is not the mill.
 	var q := _banner_quest()
 	if q.is_empty() or not _is_coast_field_ask(q):
@@ -2899,7 +2921,7 @@ static func _board_open() -> bool:
 
 
 ## The whole route, live rail key included:
-##   "Village [Y] → [C] board → Market → the 🧺 trade (6👥 → 4🧺)"
+##   "Village [Y] → Deals → the 🧺 trade (6👥 → 4🧺)"
 static func supply_route_line(emoji: String) -> String:
 	var t := _supply_step(emoji)
 	if t.is_empty():
@@ -2932,7 +2954,7 @@ static func _supply_walk_line(emoji: String) -> String:
 		return "%s — %s" % [cross, tag]
 	if _active_biome_name() != biome:
 		return "▸ " + CampaignRuntime.supply_route_words(e, "", t)
-	return "▸ [C] opens the board — %s" % tag
+	return "%s — %s" % [_guide().page_walk(MenuRegistry.PAGE_DEALS), tag]
 
 
 static func _first_key(line: String) -> String:
@@ -3264,12 +3286,12 @@ static func _discover_walk_line() -> String:
 
 static func _teaching_walk_line() -> String:
 	# lantern_teaching: one next key. Unsigned Arc accept; rail; the Druid hat;
-	# [E] Superpose until 🪔 55%; then [C] claim. Do not dump the paragraph.
+	# [E] Superpose until 🪔 55%; then claim. Do not dump the paragraph.
 	var q := _banner_quest()
 	if str(q.get("status", "")) == Quest.STATUS_STORY:
 		if _menu_open():
 			return "▸ [R] Accept"
-		return "▸ [X] Arc"
+		return _guide().page_walk(MenuRegistry.PAGE_ARC)
 	if str(q.get("status", "")) == "ready":
 		return _claim_walk_line(q)
 	if _in_icon_submenu() or _menu_open():
@@ -3296,9 +3318,9 @@ static func _teaching_target() -> Dictionary:
 	if str(q.get("status", "")) == Quest.STATUS_STORY:
 		if _menu_open():
 			return {"key": "R", "hat": druid, "biome": ""}
-		return {"key": "X", "hat": druid, "biome": ""}
+		return {"key": _page_key(MenuRegistry.PAGE_ARC), "hat": druid, "biome": ""}
 	if str(q.get("status", "")) == "ready":
-		return {"key": "C", "hat": druid, "biome": coast}
+		return {"key": _page_key(MenuRegistry.PAGE_DEALS), "hat": druid, "biome": coast}
 	if _in_icon_submenu() or _menu_open():
 		return {"key": "", "hat": druid, "biome": coast}
 	var abm := _active_biome_manager()
@@ -3409,18 +3431,17 @@ static func _board_ask_biome(q: Dictionary) -> String:
 
 
 static func _claim_walk_line(q: Dictionary) -> String:
-	if not _menu_open():
-		return "▸ [C] then [R] Claim"
-	var board = _quest_board()
-	if board != null and board.has_method("claim_walk_cue"):
-		var cue := str(board.claim_walk_cue(q)).strip_edges()
-		if cue != "":
-			return cue
-	return "▸ [Y] then [R] Claim"
+	if _menu_open():
+		var board = _quest_board()
+		if board != null and board.has_method("claim_walk_cue"):
+			var cue := str(board.claim_walk_cue(q)).strip_edges()
+			if cue != "":
+				return cue
+	return _guide().page_walk(MenuRegistry.PAGE_DEALS, [["Claim", "R"]])
 
 
 static func _board_walk_line(q: Dictionary) -> String:
-	# Village first (when that's the stall's country), then [C]. Board open
+	# Village first (when that's the stall's country), then Deals. Board open
 	# on the wrong biome: ESC only — Y is Market, not Village, while C is up.
 	var want := _board_ask_biome(q)
 	if want != "":
@@ -3448,12 +3469,13 @@ static func _board_walk_line(q: Dictionary) -> String:
 					return "▸ ESC closes"
 				return short
 	if not _menu_open():
-		return "▸ [C] opens the board"
+		return _guide().page_walk(MenuRegistry.PAGE_DEALS)
 	if board != null and board.has_method("board_walk_cue"):
 		var cue := str(board.board_walk_cue(q)).strip_edges()
 		if cue != "":
 			return cue
-	return "▸ Deals [Y] takes a delivery"
+	var way: String = _guide().page_walk(MenuRegistry.PAGE_DEALS)
+	return (way if way != "" else "▸ Deals") + " takes a delivery"
 
 
 static func _next_unmarked_plot_key() -> String:
@@ -3522,7 +3544,7 @@ static func _objective_rank(q: Dictionary, act_by_flag: Dictionary) -> int:
 	if cat == "TUTORIAL":
 		return int(q.get("tutorial_step", 0))
 	if cat == "ARC" and str(q.get("status", "")) != Quest.STATUS_STORY:
-		# Active arc quests only — arc OFFERS need the Arc (X → Y) acknowledgement first.
+		# Active arc quests only — arc OFFERS need the acknowledgement on the Arc first.
 		return 1000 + int(act_by_flag.get(str(q.get("source_flag", "")), 99))
 	return 0x7FFFFFFF
 
@@ -3666,7 +3688,7 @@ static func redirect_locked(what: String = "") -> void:
 	_last_redirect_ms = now
 	var obj := objective_text()
 	if obj == "":
-		obj = REDIRECT_FALLBACK
+		obj = redirect_fallback()
 	# Name WHAT is locked when the caller knows (playtest 2026-08-24: five
 	# straight reap refusals read as a BUG because "🔒 not yet" never said the
 	# reap itself was the story-gated thing with a road that unlocks it). And

@@ -212,7 +212,7 @@ static func trade_words(trade: Dictionary) -> String:
 
 
 ## The whole supply walk for `emoji`, generated from the table:
-##   "Village [Y] → [C] board → Market → the 🧺 trade (6👥 → 4🧺)"
+##   "Village [Y] → Deals → the 🧺 trade (6👥 → 4🧺)"
 ## `rail_key` is the biome-rail key that crosses to the trade's biome ("" when
 ## unknown or already there). `trade` picks a specific trade (default: rescue).
 ## Plot-only resources read "gather 🌱 in StarterForest".
@@ -229,7 +229,7 @@ static func supply_route_words(emoji: String, rail_key: String = "", trade: Dict
 		return ""
 	var biome := str(t.get("biome", ""))
 	var head := biome if rail_key == "" else "%s [%s]" % [biome, rail_key]
-	return "%s → [C] board → Market → the %s trade (%s)" % [head, emoji, trade_words(t)]
+	return "%s → Deals → the %s trade (%s)" % [head, emoji, trade_words(t)]
 
 
 static func campaigns() -> Array:

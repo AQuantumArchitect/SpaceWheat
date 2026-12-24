@@ -14,8 +14,8 @@ def test_contracts_name_arc_y_not_guide_i() -> None:
     rooms = src("UI/Core/SurfaceRooms.gd")
     assert "[X→I]" not in board
     assert "Arc X→I" not in gloss
-    assert "SurfaceRooms.walk_open_offers" in board
-    assert 'return "▸ [X] then Arc [%s]" % KEY_OFFERS' in rooms
+    assert "Guide.page_walk(MenuRegistry.PAGE_ARC" in board
+    assert "[X]" not in rooms
     assert 'KEY_OFFERS := "Y"' in rooms
     assert 'KEY_INFO := "I"' in rooms
 

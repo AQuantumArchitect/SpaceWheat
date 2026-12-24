@@ -80,12 +80,12 @@ func _check_ladder_unit() -> void:
 	var board := ClickLadder.new()
 	board.has_detail = false
 	board.home_name = "the board"
-	_check(board.prompt() == "[C] opens the board",
-		"board home names the C key for keyboard players")
+	_check(board.prompt() == "tap to open the board",
+		"board home says tap, not a letter")
 	_check(ClickLadder.tap_home("the Arc") == "tap to open the Arc",
-		"Arc (unmapped) keeps the tap line")
-	_check(ClickLadder.tap_home("the board") == "[C] opens the board",
-		"tap_home('the board') resolves to C")
+		"Arc keeps the tap line")
+	_check(ClickLadder.tap_home("the board") == "tap to open the board",
+		"tap_home('the board') keeps the tap line")
 
 
 func _check_banner() -> void:

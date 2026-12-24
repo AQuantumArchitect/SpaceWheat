@@ -130,7 +130,7 @@ func _refresh() -> void:
 
 	if quests.size() > MAX_ROWS:
 		var more := Label.new()
-		more.text = "+%d more — [C]" % (quests.size() - MAX_ROWS)
+		more.text = "+%d more on Deals" % (quests.size() - MAX_ROWS)
 		more.add_theme_font_size_override("font_size", 12)
 		more.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8, 0.8))
 		_rows_box.add_child(more)
@@ -274,9 +274,8 @@ func _ladder_for(qid: int, plant: bool = false) -> ClickLadder:
 	if not _ladders.has(qid):
 		var ladder := ClickLadder.new()
 		ladder.home_name = "the board"
-		ladder.home_key = "C"
 		ladder.has_detail = false
-		# Board does not plant. Mill/standing still climb to C.
+		# Board does not plant. Mill/standing still climb to Deals.
 		ladder.has_home = (not plant) and _overlay_manager != null \
 				and _overlay_manager.has_method("open_board_on_commitments")
 		ladder.has_scoot = not plant

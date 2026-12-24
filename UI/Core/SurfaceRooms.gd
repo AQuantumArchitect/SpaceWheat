@@ -68,39 +68,3 @@ static func row_item_cue(surface: String, verb_cue: String, key: String = "") ->
 	if k != "":
 		return "▸ %s the [%s] %s" % [verb_cue, k, item_noun(surface)]
 	return "▸ %s" % verb_cue
-
-
-static func tab_cue(key: String, name: String) -> String:
-	return "[%s]%s" % [str(key), str(name)]
-
-
-static func offers_cue(surface: String) -> String:
-	if str(surface) == "C":
-		return tab_cue(KEY_OFFERS, NAME_DEALS)
-	return tab_cue(KEY_OFFERS, NAME_ARC)
-
-
-static func held_cue(surface: String) -> String:
-	if str(surface) == "C":
-		return tab_cue(KEY_OFFERS, NAME_DEALS)   # held deals are lit lines on the same page
-	return tab_cue(KEY_OFFERS, NAME_ARC)
-
-
-static func walk_open_offers(surface: String) -> String:
-	if str(surface) == "C":
-		return "▸ [C]ontracts then %s" % offers_cue("C")
-	return "▸ [X] then Arc [%s]" % KEY_OFFERS
-
-
-static func walk_open_held(surface: String) -> String:
-	if str(surface) == "C":
-		return "▸ [C]ontracts then %s" % held_cue("C")
-	return "▸ [X] then Arc [%s]" % KEY_OFFERS
-
-
-static func self_pointer_with_doors() -> String:
-	return "this is Self [%s]  ·  open doors live on Arc [%s]" % [KEY_IDENTITY, KEY_OFFERS]
-
-
-static func self_pointer_banner() -> String:
-	return "this is Self [%s]  ·  the live door is the banner" % KEY_IDENTITY

@@ -112,7 +112,7 @@
     },
     "arc_quest": {
       "body": "Apprentice to the Mill — keep Millwright contracts until the Union counts you reliable, and they will teach you the windmill (💨/🔨).",
-      "hint": "In the Village, board [C] → Deals [Y] takes a Millwright delivery.",
+      "hint": "In the Village, Deals takes a Millwright delivery.",
       "faction": "Millwright's Union",
       "type": 1,
       "category": "ARC",
@@ -379,7 +379,7 @@
     },
     "arc_quest": {
       "body": "Prove Reliable — keep Millwright deliveries until the Union counts you reliable.",
-      "hint": "[C] [Y] Deals: accept a Millwright row, deliver, claim on Arc.",
+      "hint": "On Deals, accept a Millwright row, deliver, claim on the Arc.",
       "faction": "Millwright's Union",
       "math_note": "Soft gate on Millwright's Union access standing, center 0.05, width 0.01 — fires at access ≈0.059 (a hair past 0.05).",
       "state_predicates": [
@@ -416,7 +416,7 @@
     },
     "arc_quest": {
       "body": "The Timber Teaching — keep the Union's timber contracts moving and they will teach you timber itself (🪵/🪓).",
-      "hint": "Arc [X] [Y] [R] accept. Then [C] board, [Y] Deals, keep deliveries.",
+      "hint": "On the Arc, [R] accept. Then on Deals, keep deliveries.",
       "faction": "Millwright's Union",
       "type": 1,
       "category": "ARC",
@@ -497,7 +497,7 @@
     },
     "arc_quest": {
       "body": "The Gear-Bench — keep timber country's contracts turning and the Union will teach you its deep word: the factory axis (🏭/⚙).",
-      "hint": "Arc [X] [Y] [R] accept. Then keep Millwright deliveries until READY; claim on the Arc row.",
+      "hint": "On the Arc, [R] accept. Then keep Millwright deliveries until READY; claim on the Arc row.",
       "faction": "Millwright's Union",
       "type": 1,
       "category": "ARC",
@@ -574,7 +574,7 @@
     },
     "arc_quest": {
       "body": "Carry Water — keep Hearth Keeper deliveries until the kitchen trusts you.",
-      "hint": "[C] [Y] Deals: accept a Hearth Keeper row, deliver, claim on Arc.",
+      "hint": "On Deals, accept a Hearth Keeper row, deliver, claim on the Arc.",
       "faction": "Hearth Keepers",
       "math_note": "Soft gate on Hearth Keepers trust standing, center 0.42, width 0.02 — fires at trust ≈0.437.",
       "state_predicates": [
@@ -611,7 +611,7 @@
     },
     "arc_quest": {
       "body": "The Water Teaching — keep carrying water for the Hearth Keepers, and they will teach you water itself (💧/🌊).",
-      "hint": "Arc [X] [Y] [R] accept. Then keep Hearth Keeper deliveries until READY; claim on the Arc row.",
+      "hint": "On the Arc, [R] accept. Then keep Hearth Keeper deliveries until READY; claim on the Arc row.",
       "faction": "Hearth Keepers",
       "type": 1,
       "category": "ARC",
@@ -948,7 +948,7 @@
     },
     "arc_quest": {
       "body": "Hold Commerce — put wind 💨 in the Village, incorporate two Village words, and hold the mill attractor ⚙.",
-      "hint": "Plant 💨, two Village words. [C] board, Deals [Y] 👥 deepens ⚙.",
+      "hint": "Plant 💨, two Village words. On Deals, 👥 deepens ⚙.",
       "faction": "Millwright's Union",
       "type": "MAINTAIN_COHERENCE",
       "state_predicates": [
@@ -1169,7 +1169,7 @@
     },
     "arc_quest": {
       "body": "The Eagle's Word — watch your own village long enough and the Throne's axis resolves: blood under the eagle (🩸/🦅).",
-      "hint": "Arc [X] [Y] [R] accept. Then one more Village word: Icon [4], track, ripen, [R]. Claim when READY.",
+      "hint": "On the Arc, [R] accept. Then one more Village word: Icon [4], track, ripen, [R]. Claim when READY.",
       "faction": "Carrion Throne",
       "type": 1,
       "category": "ARC",
@@ -1209,7 +1209,7 @@
     },
     "arc_quest": {
       "body": "The Serfs' Word — walk the shared forest one more season and the tally resolves: debt over the dead (💸/💀).",
-      "hint": "Arc [X] [Y] [R] accept. Then one more Starter Forest word: Icon [4], track, ripen, [R]. Claim when READY.",
+      "hint": "On the Arc, [R] accept. Then one more Starter Forest word: Icon [4], track, ripen, [R]. Claim when READY.",
       "faction": "Void Serfs",
       "type": 1,
       "category": "ARC",
@@ -1245,7 +1245,7 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "Stay Yourself — hold your alignment purity above the fog while the island watches.",
-      "hint": "Icon [4]: track, ripen, [R] — take words from ONE faction. Purity fades in ~5 min, so keep taking. [M] Eigen reads Tr(ρ²); hold 0.55.",
+      "hint": "Icon [4]: track, ripen, [R] — take words from ONE faction. Purity fades in ~5 min, so keep taking. The Eigenstate page (The Demos) reads Tr(ρ²); hold 0.55.",
       "state_predicates": [
         {
           "type": "soul_purity_gte",
@@ -1579,7 +1579,7 @@
     },
     "arc_quest": {
       "body": "One Shape — read the empire's gap and know exactly what it imposes.",
-      "hint": "The microscope (B) on the Blood Ledger shows its spectrum: one dominant mode behind a gap past 0.6. Let it evolve and read it.",
+      "hint": "The Microscope page (Druid) on the Blood Ledger shows its spectrum: one dominant mode behind a gap past 0.6. Let it evolve and read it.",
       "state_predicates": [
         {
           "type": "biome_spectral_gap_gte",
@@ -1613,7 +1613,7 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "Stay Many — hold the island loose, varied, and word-rich while the empire holds one shape.",
-      "hint": "Three bars: the Village's gap under 0.55 (microscope [B]; if the ring stiffens, Captain [0] shaping: [Q] Cull a heavy word, [R] Grow a stranger one; Labor and Hearth stay, they hold the Woodlot and the Spring), 18 kinds of atom, 12 words.",
+      "hint": "Three bars: the Village's gap under 0.55 (Microscope page, Druid; if the ring stiffens, Captain [0] shaping: [Q] Cull a heavy word, [R] Grow a stranger one; Labor and Hearth stay, they hold the Woodlot and the Spring), 18 kinds of atom, 12 words.",
       "state_predicates": [
         {
           "type": "biome_spectral_gap_lte",
@@ -1724,7 +1724,7 @@
     },
     "arc_quest": {
       "body": "The Bridge Teaching — hold the beacon once more, deliberately, and the Lamplighters will teach you the bridge (🌉/🪔).",
-      "hint": "Arc [X] accept. Lanternfall, Druid [6]: [E] excites 🪔. Claim [C].",
+      "hint": "Accept on Arc. Lanternfall, Druid [6]: [E] excites 🪔. Claim on Arc.",
       "faction": "Lamplighters",
       "type": 1,
       "category": "ARC",

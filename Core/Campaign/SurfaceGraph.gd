@@ -4,11 +4,11 @@ extends RefCounted
 ## The UI as a graph, and where the player is on it right now.
 ##
 ## Nodes are surfaces: "field" (the farm, keys act on plots), "field:icon" and
-## "field:gate" (the Icon and gate submenus on the field), "X/<tab>" and
-## "C/<tab>" (the two menus and their tabs, from guide.keymap.surfaces in the
-## campaign spec), and "menu:<name>" for any other overlay (Z, V, N, M, …).
-## Edges are keys: a menu's `open` key from anywhere outside it, a tab key
-## inside it, and `close` (ESC) from anything that is not the field.
+## "field:gate" (the Icon and gate submenus on the field), every page id of
+## MenuRegistry, and "menu:<registry name>" for any other overlay (system,
+## welcome, debug). Edges are keys, from guide.keymap.surfaces in the campaign
+## spec: a menu's `open` key from the field, a tab key inside it, and `close`
+## (ESC) from anything that is not the field.
 ##
 ## Every instruction that names keys asks this file for the path from the
 ## surface that is open NOW to the surface the next action lives on. Nothing
@@ -31,7 +31,7 @@ static func close_key() -> String:
 	return str(CampaignRuntime.guide().get("keymap", {}).get("close", "ESC"))
 
 
-## Menu ids ("X", "C") in the spec.
+## Menu ids in the spec.
 static func menus() -> Array:
 	var out: Array = []
 	for m in _surfaces():
@@ -45,46 +45,33 @@ static func tabs(menu: String) -> Array:
 	return spec.get("tabs", []) if spec is Dictionary else []
 
 
-static func tab(menu: String, tab_id: String) -> Dictionary:
-	for t in tabs(menu):
-		if t is Dictionary and str(t.get("id", "")) == tab_id:
-			return t
-	return {}
-
-
-## The key and display name for "X/arc"-style nodes, for text that names a
-## place without walking to it ("it's on Arc [Y]").
-static func tab_key(node: String) -> String:
-	var parts := node.split("/")
-	return str(tab(parts[0], parts[1] if parts.size() > 1 else "").get("key", "")) if parts.size() > 1 else ""
-
-
-static func tab_name(node: String) -> String:
-	var parts := node.split("/")
-	return str(tab(parts[0], parts[1] if parts.size() > 1 else "").get("name", node)) if parts.size() > 1 else node
+## The overlay a spec menu opens (OverlayManager's registry name).
+static func _overlay_of(menu: String) -> String:
+	for entry in MenuRegistry.get_top_level_menus():
+		if str(entry.get("key_label", "")) == menu:
+			return str(entry.get("overlay_name", ""))
+	return ""
 
 
 # ------------------------------------------------------------------ where am I
 
 ## The node the player is on right now, read from the live UI.
 static func current() -> String:
-	if UIP._board_open():
-		var board = UIP._quest_board()
-		var f := str(board.get("frame_id")) if board != null else ""
-		return "C/" + (f if f != "" else ANY_TAB)
 	var om = UIP._overlay_manager()
 	# The stack's bottom is the permanent play base (the game itself), so the
 	# top only means a menu when the stack says something sits above it.
 	var above: bool = om != null and om.has_method("is_overlay_active") and bool(om.is_overlay_active())
 	var top = om.get_active_overlay() if above and om.has_method("get_active_overlay") else null
+	# A transparent page is a lens over the field: a confirm or a submenu under
+	# it still owns the keys.
+	var lens := ""
 	if top != null:
-		var oname := str(top.get("overlay_name")) if "overlay_name" in top else ""
-		if oname == "controls":
-			var f2 := str(top.get("frame_id")) if "frame_id" in top else ""
-			return "X/" + (f2 if f2 != "" else ANY_TAB)
-		# The biome microscope is transparent: field keys pass through it.
-		if oname != "biome_inspector":
-			return "menu:" + oname
+		var page: String = str(om.page_id()) if om.has_method("page_id") else ""
+		if page == "":
+			return "menu:" + str(om.overlays.find_key(top))
+		if not MenuRegistry.is_transparent(page):
+			return page
+		lens = page
 	# An armed destructive confirm (Trim/Cull/Break) owns F until it is
 	# answered: the field's own F (Attend) would confirm it instead. Leaving
 	# it is one key (any other key cancels), so it is a surface to step out of.
@@ -96,7 +83,7 @@ static func current() -> String:
 		return "field:icon"
 	if UIP._in_gate_submenu():
 		return "field:gate"
-	return FIELD
+	return lens if lens != "" else FIELD
 
 
 static func on(node: String) -> bool:
@@ -113,22 +100,23 @@ static func edges(node: String) -> Array:
 	var here_menu := node.split("/")[0] if "/" in node else ""
 	for m in menus():
 		var spec: Dictionary = _surfaces()[m]
-		if m == here_menu:
+		var overlay := _overlay_of(m)
+		if overlay == here_menu:
 			for t in tabs(m):
 				var tid := str(t.get("id", ""))
-				if node != m + "/" + tid:
-					out.append({"to": m + "/" + tid, "key": str(t.get("key", "")), "label": str(t.get("name", tid))})
+				if node != overlay + "/" + tid:
+					out.append({"to": overlay + "/" + tid, "key": str(t.get("key", "")), "label": str(t.get("name", tid))})
 		elif node == FIELD:
 			# Opening a menu lands on its `reopens` tab, else on whatever tab it
 			# last showed — a node the path must still step out of with a tab key.
 			var land := str(spec.get("reopens", ANY_TAB))
-			out.append({"to": m + "/" + land, "key": str(spec.get("open", "")), "label": str(spec.get("name", m))})
+			out.append({"to": overlay + "/" + land, "key": str(spec.get("open", "")), "label": str(spec.get("name", m))})
 	return out
 
 
 ## Breadth-first path from the current surface (or `from`) to `target`, as
 ## Guide chord parts: [[label, key], ...]. [] when already there. A target of
-## "X/*" means "the X menu, any tab".
+## "controls/*" means "that menu, any tab".
 static func path(target: String, from: String = "") -> Array:
 	var start := from if from != "" else current()
 	if _same(start, target):
@@ -156,8 +144,11 @@ static func path(target: String, from: String = "") -> Array:
 static func _same(a: String, b: String) -> bool:
 	if a == b:
 		return true
-	# "X/*" (just opened, tab unknown) is not yet on a specific tab, but a
-	# target of "X/*" is satisfied by any X tab.
+	# Field keys pass through a transparent page, so it needs no close.
+	if b == FIELD and MenuRegistry.is_transparent(a):
+		return true
+	# "controls/*" (just opened, tab unknown) is not yet on a specific tab, but a
+	# target of "controls/*" is satisfied by any of its tabs.
 	if b.ends_with("/" + ANY_TAB) and a.split("/")[0] == b.split("/")[0] and "/" in a:
 		return true
 	return false

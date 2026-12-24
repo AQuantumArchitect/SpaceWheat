@@ -50,7 +50,8 @@ def test_more_path_never_accepts():
 
 def test_held_lesson_line_reads_y_then_e_after_arc_attended():
     hint = _func(PROG, "objective_more_hint")
-    assert '"[%s] then %s for more" % [SurfaceRooms.KEY_OFFERS, _pause_key_words()]' in hint
+    assert "_way_to(MenuRegistry.PAGE_ARC)" in hint and '"%s for more" % _pause_key_words()' in hint
+    assert "page_walk(page)" in _func(PROG, "_way_to")
     assert '"%s more about this" % _pause_key_words()' in hint
     # the detail rides the verb `pause`: the line names the hat that carries it
     words = _func(PROG, "_pause_key_words")

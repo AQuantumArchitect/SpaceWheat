@@ -2,7 +2,7 @@ extends RefCounted
 const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
 ## ONE home for the player-facing one-line gloss of a quest/flag predicate.
-## Used by QuestBoard (C) and the Arc tab (ControlsOverlay, X → Y) — these were
+## Used by QuestBoard (Deals) and the Arc page (ControlsOverlay) — these were
 ## two hand-maintained copies that drifted every time a predicate type landed
 ## (merged 2026-07-06). Pass the QuestManager so numeric targets show the REAL
 ## fire threshold (predicate_fire_target inverts the soft-gate); without it,
@@ -148,7 +148,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			# leg L4a walled reading 9% as "1-2 of 15" when it held 12).
 			var sig_have := int(qm.signature_size_now()) if (qm and qm.has_method("signature_size_now")) else -1
 			var sig_str := ("%d/%d" % [sig_have, itgt]) if sig_have >= 0 else str(itgt)
-			return "know %s icons — sign teachings on the Arc (X→Y) and claim them there; %s R incorporates" % [sig_str, verb_home("icon")]
+			return "know %s icons — sign teachings on the Arc and claim them there; %s R incorporates" % [sig_str, verb_home("icon")]
 		"berry_consumed_count_gte":
 			# Nine fleet testers stalled on "berries[X] ≥ 3" — the gloss must teach
 			# the loop, not just name the count. Live N/M: the ladder is cumulative,
@@ -171,7 +171,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			var have_str := ""
 			if qm and qm.has_method("standing_channel_now"):
 				have_str = "%.2f/" % qm.standing_channel_now(sg_faction, sg_channel)
-			return "standing %s.%s %s%.2f — their contracts ([C]) raise it" % [FactionRegistry.display_name(sg_faction), sg_channel, have_str, tgt]
+			return "standing %s.%s %s%.2f — their contracts, on Deals, raise it" % [FactionRegistry.display_name(sg_faction), sg_channel, have_str, tgt]
 		"biome_state_gte":
 			return "%s.%s ≥ %.2f" % [str(pred.get("biome", "")), str(pred.get("atom", "")), tgt]
 		"biome_state_lte":
@@ -266,7 +266,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			var gg_biome := str(pred.get("biome", ""))
 			var gg_now: float = qm.spectral_gap_in(gg_biome) if (qm and qm.has_method("spectral_gap_in")) else -1.0
 			var gg_live := ("gap %.2f → need ≥ %.2f" % [gg_now, tgt]) if gg_now >= 0.0 else ("gap ≥ %.2f" % tgt)
-			return "%s rigid: %s — the microscope (B) reads it" % [gg_biome, gg_live]
+			return "%s rigid: %s — the Microscope page reads it" % [gg_biome, gg_live]
 		"biome_spectral_gap_lte":
 			var gl_biome := str(pred.get("biome", ""))
 			var gl_now: float = qm.spectral_gap_in(gl_biome) if (qm and qm.has_method("spectral_gap_in")) else -1.0

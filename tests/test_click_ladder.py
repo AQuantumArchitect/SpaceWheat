@@ -32,22 +32,18 @@ def test_ladder_names_the_three_rungs():
     assert '"expand"' in text and '"home"' in text and '"scoot"' in text
 
 
-def test_board_home_names_the_c_key():
-    """Keyboard-first mill chip: C opens the board. Arc names X (wave 8:
-    'tap to open the Arc' / [XI] was not a pressable key)."""
+def test_no_home_names_a_letter():
+    """A page is not one key: every home says "tap" and the banner carries the walk."""
     text = src(LADDER)
-    assert 'KEY_OPENS := "[%s] opens %s"' in text
-    assert "func key_for_home" in text
-    assert 'return "C"' in text
-    # X reopens on its last tab, so "[X] opens the Arc" was true only by
-    # luck: the Arc is a tap home, and the banner names the path.
-    assert 'return "X"' not in text
-    chip = src(CHIP)
-    assert 'home_name = "the board"' in chip
-    assert 'home_key = "C"' in chip
-    banner = src(BANNER)
-    assert '_ladder.home_name = "the board"' in banner
-    assert '_ladder.home_key = "C"' in banner
+    for gone in ("KEY_OPENS", "key_for_home", "home_key"):
+        assert gone not in text, gone
+    assert 'TAP_FOR_HOME := "tap to open %s"' in text
+    for path in (CHIP, BANNER, TOAST):
+        body = src(path)
+        assert "_ladder.home_key" not in body and "ladder.home_key" not in body, path.name
+        assert "key_for_home" not in body, path.name
+    assert 'home_name = "the board"' in src(CHIP)
+    assert '_ladder.home_name = "the board"' in src(BANNER)
 
 
 def test_information_chips_climb_the_ladder():

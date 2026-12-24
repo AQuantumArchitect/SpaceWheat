@@ -491,7 +491,7 @@ func _build_affinity_body() -> void:
 	var farm = InstrumentLocator.resolve_active_farm(self)
 	if _known_icons.is_empty():
 		_dynamic_box.add_child(_muted_label(
-			"No icons learned yet — affinity is the player's pull toward an icon.\nLearn icons via quest rewards (C) to populate this view."))
+			"No icons learned yet — affinity is the player's pull toward an icon.\nLearn icons via quest rewards to populate this view."))
 		return
 	var rows: Array = []
 	for icon in _known_icons:

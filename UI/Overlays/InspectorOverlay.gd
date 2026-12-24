@@ -229,7 +229,7 @@ func _refresh_label() -> void:
 			var edge_b := str(edge.get("b", ""))
 			if bool(edge.get("faction_edge", false)):
 				edge_b = "★%s" % edge_b
-			subtitle = "Selected %s ⊗ %s · C opens contracts" % [
+			subtitle = "Selected %s ⊗ %s · R opens Deals" % [
 				str(edge.get("a", "")),
 				edge_b,
 			]
@@ -935,7 +935,7 @@ func _network_hint_text() -> String:
 	var edge_b := str(edge.get("b", ""))
 	if bool(edge.get("faction_edge", false)):
 		edge_b = "★%s" % edge_b
-	return "Selected: %s ⊗ %s · C opens the contract board" % [
+	return "Selected: %s ⊗ %s · R opens Deals" % [
 		str(edge.get("a", "")),
 		edge_b,
 	]
@@ -1121,7 +1121,7 @@ func _make_network_detail_panel(edge: Dictionary) -> Control:
 	vbox.add_child(score_lbl)
 
 	var hint := Label.new()
-	hint.text = "  F flattens · press C to open the contract board for this relation"
+	hint.text = "  F flattens · R opens Deals for this relation"
 	hint.add_theme_font_size_override("font_size", 10)
 	hint.add_theme_color_override("font_color", COLOR_MUTED)
 	vbox.add_child(hint)

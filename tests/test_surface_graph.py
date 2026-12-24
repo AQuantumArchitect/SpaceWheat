@@ -65,15 +65,15 @@ def test_guide_builds_no_menu_path_by_hand():
     for needle in ("_board_open()", 'get("frame_id")', "is_event_home_open"):
         assert needle not in guide, needle
     claim = guide.split("static func _door_claim(")[1].split("\nstatic func ")[0]
-    assert '"X/arc"' in claim and '"C/deals"' in claim and "is_charge_hold" in claim
+    assert "MenuRegistry.PAGE_ARC" in claim and "MenuRegistry.PAGE_DEALS" in claim and "is_charge_hold" in claim
     accept = guide.split("static func _door_accept(")[1].split("\nstatic func ")[0]
-    assert '_go("X/arc")' in accept
+    assert '_go(MenuRegistry.PAGE_ARC)' in accept
 
 
 def test_surface_graph_reads_the_live_ui_and_walks_the_keymap():
     g = src("Core/Campaign/SurfaceGraph.gd")
     current = g.split("static func current()")[1].split("\nstatic func ")[0]
-    for needle in ("_board_open()", "get_active_overlay", "_in_icon_submenu", "_in_gate_submenu"):
+    for needle in ("page_id()", "get_active_overlay", "_in_icon_submenu", "_in_gate_submenu"):
         assert needle in current, needle
     edges = g.split("static func edges(")[1].split("\nstatic func ")[0]
     assert "close_key()" in edges and '"reopens"' in edges and "tabs(m)" in edges
