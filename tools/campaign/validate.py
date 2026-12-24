@@ -697,11 +697,12 @@ def _raw_strings(node):
 
 # A menu letter or a tab key typed into campaign text. A biome rail key
 # ("Village [Y]") is not one.
-# Square or round brackets. W(C) is maths: a round bracket counts only when no
-# letter touches it.
+# Square or round brackets, touching a word or not.
 _MENU_KEY = re.compile(
-    r"\[(?:X|C|V|B|N|M|\[)\]|(?<![A-Za-z])\((?:X|C|V|B|N|M)\)|\[C\]ontracts"
+    r"\[(?:X|C|V|B|N|M|\[)\]|\((?:X|C|V|B|N|M)\)|\[C\]ontracts"
     r"|\b(?:Arc|Deals|Market|Commitments|Self|Guide|Story|Manifold)\s*[\[\(][TYUIOP][\]\)]")
+# Not menu keys: the maths W(C) and area_axis(B). Cut from the text before the search.
+NOT_A_MENU_KEY = ("W(C)", "area_axis(B)")
 
 
 def check_hat_keys(spec: dict, R: "Report") -> None:
@@ -716,7 +717,10 @@ def check_hat_keys(spec: dict, R: "Report") -> None:
             m = _LITERAL_HAT_KEY.search(text)
             if m:
                 R.err(where, f"spell the hat key as {{$hat.<id>}}, not {m.group(0)}")
-            m = _MENU_KEY.search(text)
+            plain = text
+            for allowed in NOT_A_MENU_KEY:
+                plain = plain.replace(allowed, "")
+            m = _MENU_KEY.search(plain)
             if m:
                 R.err(where, f"name the page, not {m.group(0)}; the Guide gives the keys")
 

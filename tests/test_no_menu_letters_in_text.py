@@ -86,7 +86,9 @@ def _errors_for(hint: str) -> list:
 
 def test_the_validator_rejects_a_menu_key_in_campaign_text():
     for hint in ("board [C] takes it", "claim on Arc [Y]", "[C]ontracts first", "microscope [B]",
-                 "open the graph [[]", "Then back to the Arc (Y): claim it", "the board (C) has it"):
+                 "open the graph [[]", "Then back to the Arc (Y): claim it", "the board (C) has it",
+                 "the board(C)", "W(C) rides on the board(C)"):
         assert _errors_for(hint), hint
-    for hint in ("cross to Village [Y]", "On the Arc, [R] accept.", "the loop product W(C)"):
+    for hint in ("cross to Village [Y]", "On the Arc, [R] accept.", "the loop product W(C)",
+                 "swing area_axis(B) and see"):
         assert not _errors_for(hint), hint
