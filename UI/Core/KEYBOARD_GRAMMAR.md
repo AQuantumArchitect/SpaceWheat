@@ -14,16 +14,16 @@ all describe bindings and any one of them can rot independently. See
 > Every input is **`ACTION × SELECTION`**.
 >
 > - **`ACTION`** = a verb (Q/E/R/F) along a sub-mode-selected axis (1/2/3).
-> - **`SELECTION`** = a position on a 4-ring selection cylinder
->   (surface layer / hat row / TYUIOP biome / GHJKL; plot).
+> - **`SELECTION`** = a position on three rows
+>   (hat row / TYUIOP biome / GHJKL; plot).
 > - **Row keys teleport** to a slot directly; **`,` / `.`** step through the
 >   worn hat's pages.
 > - **ESC** unwinds **one level** at a time (open overlay → gameplay modal:
 >   submenu → pending confirm → plot deselect → finally the system menu);
 >   **Z** opens the system menu from anywhere.
 >
-> Eight keys (QERF + WASD) span four navigation axes. A fifth axis-selector
-> row (1/2/3) chooses which axis Q/R fires along.
+> Four verb keys (QERF) span depth and time. An axis-selector row (1/2/3)
+> chooses which axis Q/R fires along.
 
 > **Mouse:** left click on a plot = auto F/R (two-step tap); **right click = Q**
 > (gather the bank; silent no-op on empty or already-gathered plots). Touch is
@@ -48,19 +48,18 @@ answers *what am I firing it at*. The composition reads "do X to Y."
 Both layers are sticky: pick once, then keep firing — only the verb
 needs a fresh keypress per action.
 
-### Eight keys, five axes
+### Four verb keys, three axes
 
 | Key block | Axis | Role |
 |---|---|---|
 | Q / R     | depth (z)              | screw out / screw in (right-hand rule). REMAPPED by sub-mode 1/2/3. |
 | E / F     | time (t)               | inspect (Ace: pause) / play+flatten. INVARIANT across sub-modes. |
-| W / S     | ring-selection         | rotate cursor outwards/inwards across the cylinder rings. Wraps. |
-| A / D     | position-on-ring       | step prev/next around the active ring. |
 | 1 / 2 / 3 | axis-selector for Q/R  | which axis the depth verbs operate along inside the active hat. |
 
-The "4D + axis-selector" framing is deliberate: WASD covers the whole
-selection geometry; QERF covers depth and time; 1/2/3 chooses which
-axis Q/R fires along. No two keys do the same job.
+QERF covers depth and time; 1/2/3 chooses which axis Q/R fires along.
+Selection is picked on the rows below, and no two keys do the same job.
+W A S D do nothing on the farm; inside a page they move and page
+(`InputBindingRegistry.MENU_MOVE_*` / `MENU_PAGE_*`).
 
 ---
 
@@ -167,8 +166,8 @@ in the Dev tab), the other pole is honestly empty. Two-pole menus like
 ZT (quit / save & resume) are the target shape; one-pole menus are
 fine but indicate you have less to offer the player here.
 
-Q/R is **not list navigation.** Stepping between items belongs to WASD
-(A/D across the focused ring, W/S across rings). A surface that wires
+Q/R is **not list navigation.** Stepping between items belongs to the item
+row (G H J K L ;) and, inside a page, to its move and paging keys. A surface that wires
 Q/R to "previous / next item" is conflating depth with selection — fix
 the binding, not the doc.
 
@@ -234,10 +233,11 @@ with. The chips advertise both.
 the active hat. The choice is sticky. Frames with fewer sub-modes
 ignore unused slots. E/F is invariant — sub-mode does **not** remap E/F.
 
-Three hats consume multi-mode: **Merchant** (1=thermal / 2=dephase /
-3=damp), **Druid** (1=X / 2=Y / 3=Z), and **Spark** (1=shift ⚡ /
-2=bridge 🌉 — Majorana spans). The other hats (Icon, Captain,
-Ace, Operator, The Demos) have a single sub-mode each, so 1/2/3 are no-ops there.
+Six hats consume multi-mode: **Merchant** (1=thermal / 2=dephase /
+3=damp), **Druid** (1=X / 2=Y / 3=Z), **Spark** (1=shift ⚡ /
+2=bridge 🌉 — Majorana spans), **Icon** (1=inject / 2=mirror), **Captain**
+(1=tending / 2=shaping) and **Operator** (1=gate / 2=compass). The Ace and
+The Demos have a single sub-mode, so 1/2/3 are no-ops there.
 
 Action-space size:
 
@@ -400,10 +400,10 @@ PlayerShell._input(event):
 After the flatten sweep, input routing has a single owner per concern:
 
 - **PlayerShell** owns the overlay stack and shell actions, and *forwards*
-  the raw ring keys. It no longer holds cursor state; it paints the active
+  the raw row keys. It no longer holds cursor state; it paints the plot
   ring from QII's `cursor_layer_changed` signal.
 - **`QuantumInstrumentInput` (QII)** is the one gameplay decoder. It owns
-  `cursor_layer` **co-located with `current_plot_idx`**, so the crawl ring
+  `cursor_layer` **co-located with `current_plot_idx`**, so the cursor layer
   and the plot selection can never desync — entering/leaving the plot ring
   (layer 3) is the same mutation that selects/clears the plot, all routed
   through `set_cursor_layer()`. A single `_unhandled_key_input` decodes every
@@ -441,8 +441,7 @@ playtesters get stuck.
   — these keys do nothing" long after the hookup landed.
 - **`Shift + -` / `Shift + =`** = simulation resolution (dt). Coarser /
   finer substeps, multiplicative jump.
-- **`Tab`** cycles the **hat** (4-0 and backquote) — the same step WASD does when
-  the cursor is on the frame ring, but as a one-key shortcut.
+- **`Tab`** cycles the **hat** (4-0 and backquote), one step per press.
 
 ---
 
@@ -467,9 +466,8 @@ overloading an existing key.
 
 ## Why this grammar
 
-**Eight keys, four navigation axes, one mental model on every surface.**
-WASD spins the 4-ring selection cylinder (W/S rotate between rings, A/D
-step around the active ring). Q/R drills depth (right-hand rule). E/F
+**Four verb keys, one mental model on every surface.** A row key picks the
+hat, the place or the plot; `,` and `.` step the pages. Q/R drills depth (right-hand rule). E/F
 flips the time axis (snapshot vs flow). Sub-mode 1/2/3 picks which axis
 Q/R fires along inside the active hat. No two keys do the same job.
 

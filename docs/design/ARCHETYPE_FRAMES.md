@@ -7,35 +7,22 @@ grid, same verb cross, different verbs per frame.
 
 QERF keeps its axial-verb semantics.
 
-## Current keyboard stack
-
-- `4 5 6 7 8 9 0` selects the active archetype frame.
-- `1 2 3` selects a sub-mode within that frame.
-- `T Y U I O P` selects biome slots.
-- `G H J K L ;` selects plot slots.
-- `W A S D` moves within the biome × plot lattice (W/S spin rings, A/D step).
-- `Q E R F` is the verb cross.
-- `Z X C V B N M` opens the top-level menu ring.
-- `ESC` unwinds one level (overlay → submenu → pending confirm → plot
-  deselect → system menu).
-
-> `[` `]` `,` `.` are **reserved no-ops** — WASD already crawls the whole
-> ring cylinder, so a separate cycle pair gains nothing. Canonical bindings:
-> `UI/Core/InputBindingRegistry.gd`; full grammar: `UI/Core/KEYBOARD_GRAMMAR.md`.
-
 ## The keyboard stack
 
 ```
-4 5 6 7 8 9 0   archetype hat row     (7 of 8 cube vertices; null hat has no key)
-1 2 3           sub-mode within current archetype frame
-T Y U I O P     biome slot row
-G H J K L ;     plot slot row
-W A S D         crawl: W/S spin rings, A/D step ±1 around the active ring
-Q E R F         verb cross — Q/R item, E pause+inspect, F play+continue
-Z X C V B N M   top-level menu ring
-ESC             unwind one level (overlay → submenu → confirm → deselect → menu)
-[ ] , .         reserved no-ops (WASD already covers the whole cylinder)
+4 5 6 7 8 9 0 `  archetype hat row   (7 cube vertices, then The Demos)
+1 2 3            sub-mode within current archetype frame
+T Y U I O P      biome slot row
+G H J K L ;      plot slot row
+Q E R F          verb cross — Q/R item, E pause+inspect, F play+continue
+, .              step back / forward through the worn hat's pages
+Z                system menu
+ESC              unwind one level (overlay → submenu → confirm → deselect → menu)
+[ ]              reserved no-ops
 ```
+
+Canonical bindings: `UI/Core/InputBindingRegistry.gd`; full grammar:
+`UI/Core/KEYBOARD_GRAMMAR.md`.
 
 ## Hat assignments
 
@@ -113,8 +100,7 @@ backquote, past the end of it.
 - **Self-face vs World-face HUD.** Self-face frames (Spark/Icon/Merchant/Ace)
   tint the player's own state ring; World-face frames (Captain/Operator/Druid)
   emphasize biome/plot rendering. Mostly a presentation difference.
-- **Tab cycles the hat** (4-0 and backquote) — the one-key version of the WASD
-  frame-ring step. Sub-modes are direct-picked on 1/2/3.
+- **Tab cycles the hat** (4-0 and backquote), one step per press. Sub-modes are direct-picked on 1/2/3.
 
 ## No-hat state
 

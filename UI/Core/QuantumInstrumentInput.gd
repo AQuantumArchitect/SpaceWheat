@@ -11,16 +11,14 @@ extends Node
 ## state through hierarchical navigation.
 ##
 ## Key Layout (Archetype Frames grammar — see docs/design/ARCHETYPE_FRAMES.md):
-##   4 5 6 7 8 9 0 = Archetype hat row (Spark/Icon/Merchant/Captain/
-##                   Ace/Operator/Druid). Re-press the active hat
-##                   toggles back to the default hat.
+##   4-0 and `     = Archetype hat row (ToolConfig.HAT_KEY_TO_FRAME is the table).
+##                   Re-press the active hat toggles back to the default hat.
+##   Tab           = step to the next hat
+##   , .           = step back / forward through the worn hat's pages
 ##   1 2 3         = Sub-mode within the active frame
 ##
 ##   T Y U I O P   = Biome selection (6 spindle slots — direct-pick)
 ##   G H J K L ;   = Homerow plot selection (up to 6 plots — direct-pick)
-##
-##   W/S = move WASD cursor layer: W=up (toward surface row), S=down (toward plot row)
-##   A/D = step within current layer: surface→cycle overlay, frame→cycle hat, biome→cycle biome, plot→cycle plot
 ##
 ##   Q/E/R/F = the primary action quartet.
 ##   Q = screw-out: less / remove / retreat
@@ -75,7 +73,7 @@ var _confirm_pending: Dictionary = {}  # {action, emoji, label} — awaiting QF 
 const DISPATCH_LEDGER_CAP := 64
 var dispatch_ledger: Array[Dictionary] = []
 
-## WASD crawl ring: 0=surface 1=frame 2=biome 3=plot. Owned HERE, co-located with
+## Cursor ring: 0=surface 1=frame 2=biome 3=plot. Owned HERE, co-located with
 ## current_plot_idx (on _instrument) so the two can never desync — entering/leaving
 ## the plot ring (layer 3) is the same mutation that selects/clears the plot. The
 ## PlayerShell forwards the raw W/S/A/D + direct-pick keys and paints from the
@@ -618,7 +616,7 @@ func _handle_plot_row_input(event: InputEvent) -> bool:
 		# Shift+GHJKL; — toggle checkbox without moving highlight
 		_toggle_check_at_plot_idx(i)
 	else:
-		# Pick first. The ring's default plot is only for a W/S crawl.
+		# Pick first. The ring's default plot is only for an entry with no pick.
 		# Entering before the pick turned the first G into a second press.
 		_select_plot(i, InputBindingRegistry.HOMEROW_ACTIONS[i])
 		if _instrument and _instrument.current_plot_idx == i:
@@ -1557,8 +1555,8 @@ func _apply_biome_switch(old_biome: String, new_biome: String, key: String) -> v
 	# Centralized biome switch. Updates the Focus biome and repoints the cursor to
 	# the SAME slot letter (G/H/J/K/L/;) in the new biome, clamped to its register
 	# count. Keeps the multi-select checkboxes and fires NO action — selection is a
-	# free, transient cursor move. Shared by the TYUIOP direct-pick and the WASD
-	# biome-ring crawl, so the Focus never goes stale on a switch.
+	# free, transient cursor move. Shared by the TYUIOP direct-pick and every
+	# other switch, so the Focus never goes stale on a switch.
 	_instrument.select_biome(new_biome)
 	var reg_count := _get_active_biome_register_count()
 	if reg_count > 0:
@@ -1692,7 +1690,7 @@ func _focus_plot(plot_idx: int, biome_name: String) -> Vector2i:
 	return target_grid_pos
 
 
-## Single mutation point for cursor_layer (the WASD crawl ring). Idempotent.
+## Single mutation point for cursor_layer. Idempotent.
 ## Drives the plot-ring enter/leave lifecycle so cursor_layer==3 ⇔ a plot is
 ## selected, then emits cursor_layer_changed for PlayerShell to repaint. This is
 ## the one place the ring state changes — PlayerShell forwards here instead of
@@ -1703,8 +1701,8 @@ func set_cursor_layer(layer: int, keep_plot_selection: bool = false) -> void:
 		return
 	var old_layer := cursor_layer
 	cursor_layer = layer
-	# Plot ring lifecycle: entering → auto-select plot 0; leaving via the WASD
-	# crawl → clear selection. Direct picks (hat/biome keys) pass
+	# Plot ring lifecycle: entering → auto-select plot 0; leaving it
+	# → clear selection. Direct picks (hat/biome keys) pass
 	# keep_plot_selection=true: switching tools must not drop the workpiece —
 	# clearing here made the first verb after EVERY hat switch fail while the
 	# chip row still rendered the last-focused plot (fleet #4: "chip says
@@ -1714,11 +1712,6 @@ func set_cursor_layer(layer: int, keep_plot_selection: bool = false) -> void:
 	elif old_layer == 3 and layer != 3 and not keep_plot_selection:
 		leave_plot_ring()
 	cursor_layer_changed.emit(layer)
-
-
-## Step the ring by ±delta (wraps across all 4 layers). Used by W/S spin.
-func change_cursor_layer(delta: int) -> void:
-	set_cursor_layer(posmod(cursor_layer + delta, 4))
 
 
 ## ESCAPE: unwind exactly ONE gameplay level, innermost first. Returns true if it
@@ -1748,7 +1741,7 @@ func try_escape_unwind() -> bool:
 	return false
 
 
-## Called by PlayerShell when WASD cursor enters the plot ring (layer 3).
+## Entering the plot ring (layer 3).
 ## Auto-selects plot 0 if no plot is currently selected; keeps existing selection if one is set.
 func enter_plot_ring() -> void:
 	if not _instrument:
@@ -1758,7 +1751,7 @@ func enter_plot_ring() -> void:
 	_select_plot(0, "enter")
 
 
-## Called by PlayerShell when WASD cursor leaves the plot ring.
+## Leaving the plot ring.
 ## Clears the active plot — plot selection is only valid while on the plot ring.
 func leave_plot_ring() -> void:
 	if _instrument:
@@ -1787,8 +1780,7 @@ func return_to_null() -> void:
 
 
 func cycle_frame_hat(delta: int) -> void:
-	# Step through FRAME_IDS by ±1, wrapping. Bound to TAB and to the
-	# WASD frame-layer step.
+	# Step through FRAME_IDS by ±1, wrapping. Bound to TAB.
 	ToolConfig.cycle_frame(delta)
 	# Progressive disclosure (phase-2 funnel): the cycle SKIPS locked hats —
 	# a silent skip, not a toast (a wheel gesture must not flood). Bounded:
@@ -3278,7 +3270,7 @@ func _execute_jolt_inspect() -> Dictionary:
 
 func _execute_read_price() -> Dictionary:
 	# Merchant E — the order book: the price of a channel each way on this
-	# plot, at the hat's current kind. It is the C board's quote, from the same
+	# plot, at the hat's current kind. It is Deals' quote, from the same
 	# function (MarketLattice.channel_quote: −kT·log p on the driven pole × the
 	# issuing faction's standing factor, a lock on the board honoured). Read-
 	# only — prices are honest without touching ρ; the collapse verb stays with Ace.
@@ -3315,7 +3307,7 @@ func _execute_read_price() -> Dictionary:
 	lines.append("  " + " · ".join(parts))
 	var faction := str(q_out.get("faction", q_in.get("faction", "")))
 	if faction != "":
-		lines.append("  %s issues it · standing ×%.2f on the price · same quote as the C board" % [
+		lines.append("  %s issues it · standing ×%.2f on the price · same quote as on Deals" % [
 			FactionRegistry.display_name(faction), PriceModel.standing_factor(faction, farm)])
 	shell.show_hint("\n".join(lines))
 	return {"success": true, "gauge": gauge, "quote_import": q_in, "quote_export": q_out,
@@ -3570,7 +3562,7 @@ func get_actions_for_current_frame() -> Dictionary:
 func set_active_selection(plot_idx: int, biome_name: String) -> void:
 	# Set the active plot/biome selection without visual checkbox side-effects.
 
-	# Called from glass overlays when the user navigates qubit cards with WASD.
+	# Called from glass overlays when the user navigates qubit cards.
 	# Updates instrument state so subsequent dispatch_action() fires on the
 	# correct qubit.
 	if _instrument:

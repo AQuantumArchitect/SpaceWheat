@@ -11,7 +11,6 @@ extends Node
 ## Keyboard (per UI/Core/KEYBOARD_GRAMMAR.md):
 ##   TYUIOP = the parent ring (the places that sit beside the one you stand in)
 ##   GHJKL; = the ring you stand in (its plots)
-##   WASD   = crawl pad (W out / S in / A,D step across)
 ##
 ## Signals emitted for UI updates (background, tabs, plot display, quantum graph)
 

@@ -667,7 +667,7 @@ func _handle_shell_action(event: InputEvent) -> bool:
 	return false
 
 
-## Pin the crawl ring to the surface layer (0). Used when a menu opens. No-op if
+## Pin the cursor layer to the surface (0). Used when a menu opens. No-op if
 ## the instrument isn't wired yet (pre-boot).
 func _pin_cursor_surface() -> void:
 	if instrument_input and instrument_input.has_method("set_cursor_layer"):
@@ -699,8 +699,8 @@ func _route_action_key(action_key: String, shift: bool = false, held: bool = fal
 		instrument_input.invoke_action(action_key, shift, shift and held)
 
 
-## Cursor-layer paint hook. The amber active-ring border died with the WASD
-## crawl (2026-07-08) — the only remaining render-side effect is the plot
+## Cursor-layer paint hook. The amber active-ring border is gone
+## (2026-07-08) — the only remaining render-side effect is the plot
 ## grid's ring state (selected-plot lifecycle visuals).
 func _paint_cursor_layer(layer: int) -> void:
 	var pgd = current_farm_ui.plot_grid_display if current_farm_ui and "plot_grid_display" in current_farm_ui else null
