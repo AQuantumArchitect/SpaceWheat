@@ -65,6 +65,9 @@ def test_fresh_boot_plays_the_opening_at_player_parity(rig_boot):
     assert set(pr["by_class"]) == {"menu", "farm", "nav"}
     for act in ("act0", "act1"):
         assert pr["by_act"][act]["total"] > 0, act
+    # Stage 0 measured 62 menu presses in act 0, by this count. Paged menus must stay under it
+    # (docs/history/2026-12-24-stage5-menu-presses.md).
+    assert pr["by_act"]["act0"]["menu"] < 62, pr["by_act"]["act0"]
     # The one way between graphs is a slot key (the rail), Up (ascend) or Chart, the last two
     # reached by wearing their hat. Every navigation press the drive reports is a slot key or
     # a hat key or the mode key of a hat (Grow and Cull are the Captain's shaping mode, 2), never
