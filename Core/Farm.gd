@@ -346,16 +346,21 @@ func transport_back() -> void:
 func transport_forward() -> void:
 	if is_past():
 		time_history.play(1)
+		transport_changed.emit(true)
 
 
 func transport_hold() -> void:
+	var was: float = time_history.rate
 	time_history.hold()
+	if was != 0.0:
+		transport_changed.emit(is_past())
 
 
 ## Past only: hold the playhead, or play it forward.
 func transport_toggle() -> void:
 	if is_past():
 		time_history.toggle()
+		transport_changed.emit(true)
 
 
 ## Put the playhead at clock `t` and hold it; at or past now is live.
@@ -1126,9 +1131,10 @@ func _process(delta: float):
 
 	# A playing playhead moves on wall frames; reaching now is live again.
 	if is_past():
+		var was: float = time_history.rate
 		time_history.tick(PhysicsConfig.sim_dt(delta), session_clock_s)
-		if not is_past():
-			transport_changed.emit(false)
+		if time_history.rate != was:   # held at the start, or live at now
+			transport_changed.emit(is_past())
 
 	FrameCostLedger.add_us("viz_farm", t2 - t0)
 	if Engine.get_process_frames() % 60 == 0:

@@ -29,6 +29,9 @@ signal speed_step_requested(delta: int)
 signal pause_toggle_requested()
 
 var _paused: bool = false
+var _shell: Node = null
+## The pause chip's glyph and tooltip, from the shell that routes its press.
+var _face: Dictionary = {}
 var _observation_stride: Variant = null
 @onready var _speed_readout := Label.new()
 
@@ -58,14 +61,16 @@ func _ready() -> void:
 	_update_speed_readout()
 
 
-## The pause glyph has to tell the truth about the world's state, so the chip
-## follows PlayerShell's `paused_changed` rather than tracking its own flag —
-## E/F on the keyboard, the escape menu and this chip all move one bit.
+## The pause chip has to tell the truth about what a press does, so it follows
+## PlayerShell's `paused_changed` and asks the shell for its face rather than tracking
+## its own flag — the keys, the escape menu and this chip all move one state.
 func _resolve_shell() -> void:
 	var n: Node = get_parent()
 	while n != null:
 		if n.has_signal("paused_changed"):
+			_shell = n
 			_paused = n.world_held()
+			_face = n.pause_chip_face()
 			if not n.paused_changed.is_connected(_on_paused_changed):
 				n.paused_changed.connect(_on_paused_changed)
 			return
@@ -73,9 +78,11 @@ func _resolve_shell() -> void:
 
 
 func _on_paused_changed(is_paused: bool) -> void:
-	if is_paused == _paused:
+	var face: Dictionary = _shell.pause_chip_face()
+	if is_paused == _paused and face == _face:
 		return
 	_paused = is_paused
+	_face = face
 	_rebuild_buttons()
 	_update_speed_readout()
 
@@ -118,13 +125,10 @@ func _rebuild_buttons() -> void:
 		},
 		{
 			"id": PAUSE_ID,
-			"text": "▶" if _paused else "⏸",
+			"text": str(_face.get("text", "⏸")),
 			"icon_path": "",
 			"enabled": true,
-			"tooltip": ("Let time run again [F] — the world is frozen."
-					if _paused else
-					"Freeze time [E] — look as long as you like; nothing ripens "
-					+ "and nothing decays while it holds."),
+			"tooltip": str(_face.get("tooltip", "")),
 		},
 		{
 			"id": FASTER_ID,

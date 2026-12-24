@@ -164,6 +164,27 @@ func toggle_paused() -> void:
 		return
 	_set_global_paused(not paused)
 
+
+## The time-flow chip's face: what a press of it does (toggle_paused), in words. The hat
+## and keys are the table's.
+func pause_chip_face() -> Dictionary:
+	if _past():
+		if farm.time_history.rate != 0.0:
+			return {"text": "⏸", "tooltip": "Hold the playhead %s." % _hat_and_key("pause")}
+		return {"text": "▶", "tooltip": "Play the playhead forward %s — the world stays held until you are back at now."
+				% _hat_and_key("pause")}
+	if paused:
+		return {"text": "▶", "tooltip": "Let time run again %s — the world is frozen."
+				% _hat_and_key("play_forward")}
+	return {"text": "⏸", "tooltip": "Freeze time %s — look as long as you like; nothing ripens and nothing decays while it holds."
+			% _hat_and_key("pause")}
+
+
+func _hat_and_key(verb: String) -> String:
+	var hat := ToolConfig.hat_for_action(verb)
+	return "[%s] %s, [%s]" % [UIProgression._hat_key_carrying(verb),
+			ToolConfig.get_frame_name_label(hat), ToolConfig.verb_key(hat, verb)]
+
 ## Farm-attached state. False at title (PlayerShell exists but no Farm yet);
 ## true once BootManager finishes wiring the runtime. Toggled by AppRoot via
 ## set_farm_attached(). Farm-bound chrome (action bars, biome tab bar, FPS,
