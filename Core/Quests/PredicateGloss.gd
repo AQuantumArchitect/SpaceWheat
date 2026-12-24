@@ -21,8 +21,8 @@ const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 
 
 ## Per-predicate-type structured target: which literal key advances this
-## predicate. kind "hat" resolves a ToolConfig frame to its key; "menu" is
-## a ZXCVBNM surface key; "gate" picks druid/operator from the gate name;
+## predicate. kind "hat" resolves a ToolConfig frame to its key; "page" is
+## a MenuRegistry page (the step key, or the hat that lists it); "gate" picks druid/operator from the gate name;
 ## "biome" has no key of its own (the work IS being in that biome). Types
 ## absent here have no honest single target — the spotlight stays dark for
 ## them rather than guessing (same law as the tutorial table).
@@ -36,9 +36,9 @@ const TARGETS := {
 	"atom_diversity_gte":       {"kind": "hat", "action": "inject_icon"},
 	"frozen_loops_gte":         {"kind": "hat", "frame": "icon"},
 	"biome_frozen_loops_gte":   {"kind": "hat", "frame": "icon"},
-	"standing_gte":             {"kind": "menu", "key": "C"},
-	"biome_spectral_gap_gte":   {"kind": "menu", "key": "B"},
-	"biome_spectral_gap_lte":   {"kind": "menu", "key": "B"},
+	"standing_gte":             {"kind": "page", "page": "quests/deals"},
+	"biome_spectral_gap_gte":   {"kind": "page", "page": "biome_detail/supports"},
+	"biome_spectral_gap_lte":   {"kind": "page", "page": "biome_detail/supports"},
 	"gate_sequence_contains":   {"kind": "gate"},
 	"biome_evolving":           {"kind": "biome"},
 	"active_biome_is":          {"kind": "biome"},
@@ -89,8 +89,8 @@ static func target(pred: Dictionary) -> Dictionary:
 				frame_name = ToolConfig.hat_for_action(str(spec.get("action", "")))
 			var hk := ToolConfig.hat_key(frame_name)
 			return {} if hk == "" else {"key": hk, "biome": biome, "atom": atom}
-		"menu":
-			return {"key": str(spec.get("key", "")), "biome": biome, "atom": atom}
+		"page":
+			return {"key": _page_first_key(str(spec.get("page", ""))), "biome": biome, "atom": atom}
 		"gate":
 			var frame := gate_frame(str(pred.get("gate", "")).strip_edges().to_lower())
 			if frame == "":
@@ -100,6 +100,17 @@ static func target(pred: Dictionary) -> Dictionary:
 		"biome":
 			return {} if biome == "" else {"key": "", "biome": biome, "atom": atom}
 	return {}
+
+
+## The next key toward `page`: a page only other hats list needs its hat first.
+static func _page_first_key(page: String) -> String:
+	if page not in MenuRegistry.SHARED_PAGES:
+		var worn := str(ToolConfig.get_current_frame())
+		if page not in MenuRegistry.HAT_PAGES.get(worn, []):
+			for hat in MenuRegistry.HAT_PAGES:
+				if page in MenuRegistry.HAT_PAGES[hat]:
+					return ToolConfig.hat_key(hat)
+	return MenuRegistry.STEP_NEXT_KEY
 
 
 ## The hat a gate or farm verb is performed on: the gate table above, else the hat
@@ -271,7 +282,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			var gl_biome := str(pred.get("biome", ""))
 			var gl_now: float = qm.spectral_gap_in(gl_biome) if (qm and qm.has_method("spectral_gap_in")) else -1.0
 			var gl_live := ("gap %.2f → need ≤ %.2f" % [gl_now, tgt]) if gl_now >= 0.0 else ("gap ≤ %.2f" % tgt)
-			return "%s plural: %s — unseat a heavy word (%s Q), seat a stranger one (R); B reads it" % [
+			return "%s plural: %s — unseat a heavy word (%s Q), seat a stranger one (R); the Microscope page reads it" % [
 					gl_biome, gl_live, verb_home("icon")]
 		"biome_energy_variance_gte":
 			return "%s restless ≥ %.2f" % [str(pred.get("biome", "")), tgt]

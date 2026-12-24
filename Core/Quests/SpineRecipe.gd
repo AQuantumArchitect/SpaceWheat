@@ -11,8 +11,8 @@ const PredicateGloss = preload("res://Core/Quests/PredicateGloss.gd")
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 
 
-const UNSIGNED_KEYS := ["X", "Y", "R", "G"]
-const MARKET_KEYS := ["C", "Y", "U", "R", "G"]
+const UNSIGNED_KEYS := [MenuRegistry.STEP_NEXT_KEY, "R", "G"]
+const MARKET_KEYS := [MenuRegistry.STEP_NEXT_KEY, "R", "G"]
 const PLOT_KEYS := ["G", "H", "J", "K", "L", ";"]
 const STRICT_IDS := [
 	"arc_handover", "village_stirs", "new_voices", "woodlot_door",

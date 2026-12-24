@@ -32,8 +32,23 @@ CHARTED_AT_BOOT = tuple(
 MENU_REGISTRY = ROOT / "UI" / "Core" / "MenuRegistry.gd"
 # The step key that walks the worn hat's pages: no page has a letter.
 STEP_KEY = re.search(r'STEP_NEXT_KEY := "(.)"', MENU_REGISTRY.read_text(encoding="utf-8")).group(1)
+STEP_PREV = re.search(r'STEP_PREV_KEY := "(.)"', MENU_REGISTRY.read_text(encoding="utf-8")).group(1)
+STEP_KEYS = (STEP_KEY, STEP_PREV)
+# One page step as a banner spells it: "Deals [.]".
+STEP_RE = re.compile(r"([A-Za-z]+) \[[%s]\]" % re.escape("".join(STEP_KEYS)))
 UNSIGNED_KEYS = (STEP_KEY, "R", "G")
 MARKET_KEYS = (STEP_KEY, "R", "G")
+
+
+def walks_to(blob: str, page: str) -> bool:
+    """A line of `blob` ("|"-joined) steps to `page`: its last page step names it."""
+    for line in str(blob).split("|"):
+        steps = STEP_RE.findall(line)
+        if steps and steps[-1].upper() == page.upper():
+            return True
+    return False
+
+
 PLOT_KEYS = ("G", "H", "J", "K", "L", ";")
 # Dump fails gold_off_spine only on this band until mill consumes the compiler.
 STRICT_IDS = frozenset({
@@ -248,10 +263,12 @@ def pred_keys(pred: dict, charted: tuple[str, ...] = CHARTED_AT_BOOT) -> list[st
         hk = _hat_key(str(spec.get("frame") or ""))
         if hk:
             keys.append(hk)
-    elif knd == "menu":
-        mk = str(spec.get("key") or "")
-        if mk:
-            keys.append(mk.upper())
+    elif knd == "page":
+        # A page only some hats list needs one of those hats before the step key.
+        for hat, pages in re.findall(r'"(\w+)": \[([^\]]*)\]', MENU_REGISTRY.read_text(encoding="utf-8")):
+            if '"%s"' % spec.get("page") in pages:
+                keys.append(_hat_key(hat))
+        keys.append(STEP_KEY)
     elif knd == "gate":
         gname = str(pred.get("gate") or "").strip().lower()
         if not gname:

@@ -40,6 +40,9 @@ const SAMPLES := {
 }
 
 
+const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
+
+
 func _init() -> void:
 	call_deferred("_run")
 
@@ -63,11 +66,16 @@ func _run() -> void:
 				_check(key != "", "%s resolves a hat digit" % t, str(tgt))
 				_check(prose.contains("(%s)" % key),
 						"%s prose names its digit (%s)" % [t, key], "prose: %s" % prose)
-			"menu":
-				var mkey := str(tgt.get("key", ""))
-				_check(mkey != "", "%s resolves a surface key" % t)
-				_check(prose.contains(mkey),
-						"%s prose names its surface (%s)" % [t, mkey], "prose: %s" % prose)
+			"page":
+				# Deals is on every hat: one step key. The Microscope is the Druid's
+				# alone, so under another hat the Druid's key comes first.
+				var page := str(spec.get("page", ""))
+				var want := MenuRegistry.STEP_NEXT_KEY if page in MenuRegistry.SHARED_PAGES \
+						else ToolConfig.hat_key("druid")
+				_check(str(tgt.get("key", "")) == want,
+						"%s resolves the key toward %s" % [t, page], str(tgt))
+				_check(prose.contains(str(MenuRegistry.PAGES[page]["label"])),
+						"%s prose names its page" % t, "prose: %s" % prose)
 			"biome":
 				_check(str(tgt.get("key", "")) == "" and str(tgt.get("biome", "")) != "",
 						"%s carries the biome with no key (honest focus-only target)" % t, str(tgt))

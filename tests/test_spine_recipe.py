@@ -42,9 +42,12 @@ def test_targets_parse_matches_gloss_kinds():
     gloss = (ROOT / "Core" / "Quests" / "PredicateGloss.gd").read_text(encoding="utf-8")
     for t, spec in sr.TARGETS.items():
         assert '"%s"' % t in gloss
-        assert spec.get("kind") in ("hat", "menu", "gate", "biome")
+        assert spec.get("kind") in ("hat", "page", "gate", "biome")
     assert sr.TARGETS["gate_sequence_contains"]["kind"] == "gate"
     assert sr.TARGETS["biome_evolving"]["kind"] == "biome"
+    assert sr.pred_keys({"type": "standing_gte"}).count(sr.STEP_KEY) == 1
+    microscope = sr.pred_keys({"type": "biome_spectral_gap_gte"})
+    assert sr.STEP_KEY in microscope and sr._hat_key("druid") in microscope
     # Farm verbs are not in the gate table: the hat table says which hat carries them.
     assert "attend" not in sr.GATE_FRAMES and sr.hat_for_verb("attend") == "captain"
     assert sr.hat_for_verb("measure") == "ace" and sr.hat_for_verb("pop") == "captain"
@@ -187,3 +190,12 @@ def test_the_table_parse_names_every_hat_and_the_ace_verbs():
     assert all(sr.FARM_KEYS) and all(sr.CHART_KEYS)
     assert sr.verb_key("captain", "attend", "shift") and sr.verb_key("captain", "reap", "shift+hold")
     assert sr.verb_key("ace", "measure", "shift") and not sr.verb_key("ace", "attend")
+
+
+def test_walks_to_reads_the_last_page_step_of_a_line():
+    step = sr.STEP_KEY
+    assert sr.walks_to(f"▸ Arc [{step}] → Accept [R]", "Arc")
+    through = f"▸ Arc [{step}] → Deals [{step}] → Claim [R]"
+    assert sr.walks_to(through, "Deals") and not sr.walks_to(through, "Arc")
+    assert sr.walks_to(f"📜 toast | ▸ Deals [{step}] — the 🧺 trade", "DEALS")
+    assert not sr.walks_to("▸ [R] Claim", "Deals")
