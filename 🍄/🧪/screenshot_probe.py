@@ -52,7 +52,7 @@ def main():
         paths["icon_plot"] = shot("icon_plot")
         hats.wear("ace")            # the reported overlap
         paths["ace_hat"] = shot("ace_hat")
-        press("B", 6)                 # B microscope (plot still selected)
+        go("show_page", page="biome_detail/supports")  # microscope (plot still selected)
         paths["b_inspect"] = shot("b_inspect")
         print("\nPATHS:")
         for k, v in paths.items():

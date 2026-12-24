@@ -1,6 +1,7 @@
 """SpineRecipe: walks compile from quest fields, not from hint prose."""
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -27,6 +28,10 @@ DISCOVER = sr.verb_key("captain", "chart")
 
 def _flags():
     return {f["id"]: f for f in sr.load_flags()}
+
+
+# The step key, as the game's page table declares it: no page has a letter.
+STEP = re.search(r'STEP_NEXT_KEY := "(.)"', (ROOT / "UI" / "Core" / "MenuRegistry.gd").read_text(encoding="utf-8")).group(1)
 
 
 def _tutorial():
@@ -58,10 +63,10 @@ def test_tutorial_clocks_follow_signed_lessons():
     for name, recipe in recipes.items():
         assert recipe["auto_accept"] is False, name
         assert recipe["auto_claim"] is False, name
-        assert set(recipe["keys"]) >= {"X", "Y", "U", "R"}, name
+        assert set(recipe["keys"]) >= {STEP, "R"}, name
     contracts = recipes["contracts"]
     assert contracts["kind"] == "contracts_kept_gte"
-    assert set(contracts["keys"]) >= {"C", "Y", "U"}
+    assert set(contracts["keys"]) >= {STEP, "R"}
     assert recipes["wayfinding"]["kind"] == "mixed"
     assert set(recipes["superposition"]["keys"]) >= {DRUID, HADAMARD}
 
@@ -71,10 +76,10 @@ def test_village_to_mill_kinds():
     wheel = sr.compile_flag(flags["arc_handover"])
     assert wheel["kind"] == "handshake"
     assert wheel["auto_claim"] is True
-    assert set(wheel["keys"]) >= {"X", "Y", "R"}
+    assert set(wheel["keys"]) >= {STEP, "R"}
     stirs = sr.compile_flag(flags["village_stirs"])
     assert stirs["kind"] == "standing"
-    assert "C" in stirs["keys"] and "💨" in stirs["teaches"]
+    assert STEP in stirs["keys"] and "💨" in stirs["teaches"]
     voices = sr.compile_flag(flags["new_voices"])
     breath = sr.compile_flag(flags["first_breath"])
     assert breath["kind"] == "berry"
@@ -87,7 +92,7 @@ def test_village_to_mill_kinds():
     mill = sr.compile_flag(flags["mill_wakes"])
     assert mill["kind"] == "mixed"
     assert mill["teaches"] == []
-    assert set(mill["keys"]) >= {ICON, TRACK, INCORPORATE, ACE, "X", "U", "C", "Y"}
+    assert set(mill["keys"]) >= {ICON, TRACK, INCORPORATE, ACE, STEP}
 
 
 def test_hint_keys_subset_of_recipe():
@@ -156,13 +161,13 @@ def test_gold_off_spine_follows_current_mill_objectives():
     assert mill is not None
     assert mill["id"] == "mill_wakes"
     assert sr.gold_off_spine(mill, [sr.HAT_FRAME_TO_KEY["icon"]]) is False
-    assert sr.gold_off_spine(mill, ["C"]) is False
+    assert sr.gold_off_spine(mill, [STEP]) is False
     assert sr.gold_off_spine(mill, [sr.HAT_FRAME_TO_KEY["operator"]]) is True
 
     gear = sr.compile_flag(_flags()["timber_rhythm"])
     assert sr.gold_off_spine(gear, [sr.HAT_FRAME_TO_KEY["icon"]]) is True
     assert sr.gold_off_spine(gear, ["L"]) is False
-    assert sr.gold_off_spine(gear, ["C"]) is False
+    assert sr.gold_off_spine(gear, [STEP]) is False
 
 
 def test_mermaid_names_the_village_band():

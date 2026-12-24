@@ -12,7 +12,7 @@ def test_rig_listener_exposes_player_input_backend_and_key_commands() -> None:
     assert "func _press_key(" in src
     assert "func _select_biome_via_input(" in src
     assert "func _select_plot_via_input(" in src
-    assert "func _open_quest_board_via_input(" in src
+    assert "func _open_quest_board_via_input(" not in src and '"menu_pages"' in src
     assert "{page: <MenuRegistry page id>}" in src
     assert '"show_page":' in src
     assert '"vocabulary"|"semantic_map"' not in src

@@ -1,28 +1,12 @@
 class_name SurfaceRooms
 extends Object
 
-## One grammar for C and X.
-##   T  identity of the surface (Manifold / Self)
-##   Y  the board of offers (Deals / Arc; Arc also holds what you took on)
-##   U  unused on both surfaces (held deals sit on Deals, lit; held charges sit on Arc)
-##   I  information (Guide, on X)
-##   O  the world's chatter (Story, on X)
+## The names of the board's and the playthrough surface's frames, and the item nouns.
 ##
-## The keys mirror guide.keymap.surfaces in Core/Campaign/campaign.json,
-## which SurfaceGraph walks to compute every menu path; a test holds the two
-## equal. Text that only NAMES a place uses these; text that tells you how
-## to get there asks SurfaceGraph.path().
-##
-## C has two tabs: Manifold, and Deals (offers and the deals you hold, one page of glyph
-## lines). Arc holds offered and signed teachings on one page, grouped by arc.
-## The item noun is Contract on C, Teaching on X — toasts, tabs, and
-## Accept/Claim gold compose from this file.
-
-const KEY_IDENTITY := "T"
-const KEY_OFFERS := "Y"
-const KEY_HELD := "U"
-const KEY_INFO := "I"
-const KEY_STORY := "O"
+## The board has two frames: Manifold, and Deals (offers and the deals you hold, one page
+## of glyph lines). Arc holds offered and signed teachings on one page, grouped by arc.
+## The item noun is Contract on the board ("C"), Teaching on the playthrough surface ("X")
+## — toasts and Accept/Claim gold compose from this file.
 
 const ROOM_MANIFOLD := "manifold"
 const ROOM_DEALS := "deals"
@@ -39,21 +23,6 @@ const NAME_STORY := "Story"
 
 const NOUN_C := "Contract"
 const NOUN_X := "Teaching"
-
-
-static func c_tabs() -> Array:
-	return [
-		{"key": KEY_IDENTITY, "frame": ROOM_MANIFOLD, "name": NAME_MANIFOLD},
-		{"key": KEY_OFFERS, "frame": ROOM_DEALS, "name": NAME_DEALS},
-	]
-
-
-static func x_tabs() -> Array:
-	return [
-		{"key": KEY_IDENTITY, "frame": ROOM_SELF, "name": NAME_SELF},
-		{"key": KEY_OFFERS, "frame": ROOM_ARC, "name": NAME_ARC},
-		{"key": KEY_INFO, "frame": ROOM_GUIDE, "name": NAME_GUIDE},
-	]
 
 
 static func item_noun(surface: String) -> String:

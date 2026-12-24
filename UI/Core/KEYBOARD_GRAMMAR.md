@@ -15,11 +15,12 @@ all describe bindings and any one of them can rot independently. See
 >
 > - **`ACTION`** = a verb (Q/E/R/F) along a sub-mode-selected axis (1/2/3).
 > - **`SELECTION`** = a position on a 4-ring selection cylinder
->   (ZXCVBNM surface / hat row / TYUIOP biome / GHJKL; plot).
-> - **WASD** spins the cylinder; **row keys teleport** to a slot directly.
+>   (surface layer / hat row / TYUIOP biome / GHJKL; plot).
+> - **Row keys teleport** to a slot directly; **`,` / `.`** step through the
+>   worn hat's pages.
 > - **ESC** unwinds **one level** at a time (open overlay → gameplay modal:
 >   submenu → pending confirm → plot deselect → finally the system menu);
->   **Z/X/C/V/B/N/M** teleports between top-level surfaces.
+>   **Z** opens the system menu from anywhere.
 >
 > Eight keys (QERF + WASD) span four navigation axes. A fifth axis-selector
 > row (1/2/3) chooses which axis Q/R fires along.
@@ -36,7 +37,7 @@ Every player input composes two orthogonal layers:
 
 ```
   ACTION:    (axis: 1 2 3) (verb: Q E R F)
-  SELECTION: (outer: Z X C V B N M)
+  SELECTION: (outer: , . over the hat's pages)
              (upper: 4-0 `)
              (lower: T Y U I O P)
              (bottom: G H J K L ;)
@@ -63,78 +64,44 @@ axis Q/R fires along. No two keys do the same job.
 
 ---
 
-## The 4-ring selection cylinder
+## The selection rows
 
 ```
-  Z X C V B N M   ← OUTER  ring: top-level surfaces
-  4 5 6 7 8 9 0   ← UPPER  ring: hat / archetype scope
-  T Y U I O P     ← LOWER  ring: biome row / surface frame slots
-  G H J K L ;     ← BOTTOM ring: plot row / surface item slots (transitional)
-  W A S D         ← spin pad: W/S rotate between rings (wraps),
-                                A/D step around the active ring
+  , .             ← PAGES: step through the worn hat's pages (the farm is one stop)
+  4 5 6 7 8 9 0   ← HAT row: hat / archetype scope
+  T Y U I O P     ← BIOME row: the charted siblings of the place you stand in
+  G H J K L ;     ← PLOT row: plot slots / item slots within a page
 ```
 
-The cylinder is **closed** — W/S wraps top-to-bottom (S past GHJKL; →
-ZXCVBNM; W past ZXCVBNM → GHJKL;). The naming (outer / upper / lower /
-bottom) is just descriptive convenience; geometrically there is no top
-or bottom.
-
-- **`Z-X-C-V-B-N-M`** — OUTER ring. Top-level surfaces (see *Surfaces*
-  below). Each key direct-jumps to its surface; WASD-with-cursor-on-outer
-  cycles between open surfaces.
+- **`,` / `.`** step back / forward through `MenuRegistry.pages_for_hat(hat)`,
+  wrapping through the farm; locked pages are skipped. Arc, Deals and Guide are
+  on every hat (the Merchant leads with Deals), and there are further pages per hat:
+  the Icon hat the atlas, the Captain the network and map, and so on.
+  A page has no letter and no tab key.
 - **`4-0`** and backquote select the **archetype hat** (see `docs/design/ARCHETYPE_FRAMES.md`).
-  Two roles per key: *action role* (active toolkit verbs Q/E/R/F) and
-  *selection role* (upper cylinder ring). A hat does not gate TYUIOP: at
-  gameplay TYUIOP is the parent ring, the charted siblings of the place you
-  stand in, read from the world tree. Sticky. Re-pressing the active hat toggles back to
+  Two roles per key: *action role* (active toolkit verbs Q/E/R/F) and *selection
+  role* (which pages the step keys walk). Re-pressing the active hat toggles back to
   **Ace** (default toolkit).
-- **`T-Y-U-I-O-P`** — LOWER ring. At gameplay: the parent ring, the
-  charted siblings of the place you stand in (slot 1–6; the root has none).
-  Inside an open surface: frame slot 1–6.
-- **`G-H-J-K-L-;`** — BOTTOM ring. At gameplay: plot slot 1–6 in the
-  active biome. Inside a surface: item slots within the active frame.
-  Left-to-right ordering (`G`=plot 0 .. `;`=plot 5). Transitional — plot
-  information will eventually unify into other rings.
-- **`W A S D`** spins the cylinder:
-  - `W` / `S` rotate the cursor between rings (wraps both directions).
-  - `A` / `D` step prev/next around the active ring.
-
-Every direct row key is a **teleport**: jump to that ring + slot in one
-keystroke. WASD-crawl is the gradual alternative.
-
-### Surfaces may under-fill TYUIOP
-
-A surface is welcome to bind only the frame slots it actually
-populates; unbound row keys are no-ops on that surface, the same way
-an empty Q/R chip is honest. Six slots are *available*, not required.
-Slot ordering still matches the keyboard (T=first, P=sixth) so muscle
-memory carries across surfaces. An overlay that today binds only
-T/Y/U/O is making a real statement: "this surface has four frames; I
-and P are reserved for future content or are intentionally absent."
+- **`T-Y-U-I-O-P`** — at gameplay: the parent ring, the charted siblings of the
+  place you stand in (slot 1–6; the root has none). A hat does not gate it.
+- **`G-H-J-K-L-;`** — at gameplay: plot slot 1–6 in the active biome. Inside a
+  page: item slots. Left-to-right ordering (`G`=plot 0 .. `;`=plot 5).
 
 ### Pure visual overlays
 
-A surface may declare itself a magnifier-only overlay: all four QERF
-chips empty, no TYUIOP claims, no `[`/`]` cycling. Keys forward
-through to the surface beneath via
-`SurfaceRegistry.get_topmost_excluding(self)`. The B microscope is
-the canonical example — it reads the live plot selection from the
-instrument and renders a richer view, but it never changes selection,
-never owns verbs, and never blocks the hat. Pure overlays are exempt
-from the QERF "every chip is honest" framing because they have no
-chips at all.
+A surface may declare itself a magnifier-only overlay: all four QERF chips
+empty. Keys forward through to the surface beneath via
+`SurfaceRegistry.get_topmost_excluding(self)`. The microscope page is the
+canonical example — it reads the live plot selection from the instrument and
+renders a richer view, but it never changes selection, never owns verbs, and
+never blocks the hat.
 
-### Frame-local TYUIOP override
+### Long lists
 
-Most surfaces use TYUIOP for direct-jump between their frames (`T`=first
-frame, `Y`=second, etc.), and every frame of every surface does today: there is no
-slot editor, so no frame consumes TYUIOP for content selection. N's Map frame is a
-read-only list of the charted places of the world tree; `GHJKL;` moves its cursor and
-the paging keys step its pages when more than six places are charted (the same
-keys the other overlays page with, `InputBindingRegistry.MENU_PAGE_*`). A place is
-reached through its parent's register, never from the Map. The slot is kept in the
-grammar as a possibility, not a feature: a frame that ever consumes TYUIOP must say how
-to leave it (`W` out to the surface-frame ring, then `A`/`D`, or `ESC`).
+The Selector page is a read-only list of the charted places of the world tree;
+`GHJKL;` moves its cursor and the paging keys step it when more than six places
+are charted (`InputBindingRegistry.MENU_PAGE_*`). A place is reached through its
+parent's register, never from that list.
 
 ---
 
@@ -240,7 +207,7 @@ A surface may legitimately leave E **empty**. An empty E slot is honest.
   when there is something to collapse; otherwise "—".
 
 **F is never "back," never "drill out," never "cancel," never
-navigation.** Those belong to ESC and the ZXCVBNM ring. F is always
+navigation.** Those belong to ESC and the step keys. F is always
 about the direction of time or the depth of information: forward,
 flowing, flat.
 
@@ -328,30 +295,18 @@ the feedback half of the Track/incorporate verbs.
 
 ---
 
-## Surfaces (🌾 + Z X C V B N M)
+## Pages (farm + the worn hat's list)
 
-The outer ring of the cylinder. Each key direct-jumps to its surface.
-ZXCVBNM swaps overlays unconditionally; ESC unwinds the stack one level.
-A/D on the surface ring cycle includes **FarmView** (index 0, no key) —
-the ring is now closed: ... M → FarmView → X → Z → C → V → B → N → M ...
+One list per hat, walked by `,` and `.` (the menu row and each panel carry the
+same two arrows). ESC unwinds the stack one level; Z opens the system menu, which
+is not a page and ignores the step keys. `OverlayManager.show_page` is the one
+door.
 
-| Key | Surface | What it is |
-|----|---------|------------|
-| *(none)* | **FarmView** | The game itself. Navigable via A/D only; no direct key. Permanent base of the overlay stack. |
-| **Z** | system (EscapeMenu) | Run / Keep / New / Levels / Dev. Save/load, scenarios, settings, dev tools. Also reachable via ESC. |
-| **X** | self / playthrough (ControlsOverlay) | Self / Story / Verbs / Chatter / Guide. Player faction posture, story trajectory, vocab, how-to-play. |
-| **C** | quest pipeline | Manifold / market / commitments / arc. Receives pair-scope handoffs from N's Network frame. |
-| **V** | vocab atlas | Atoms, icons, signatures, affinities, relations — context-free, stripped of biome-local execution. |
-| **B** | biome microscope | `supports` (single — pure visual overlay; keys forward to surface beneath). The magnifier lens. |
-| **N** | Lindbladian network | Network / Bridges (G/H/J: bridges/gates/links) / Selector (the Map: the charted places of the world tree, a read-only list; `GHJKL;` cursor, page keys when more than six) / Live (chatter) / Whole / Matrix. |
-| **M** | global map | Biome × faction map. Cross-biome / cluster-scale views. `T`Vectors `Y`Eigenstate `U`Drift `I`Bits `O`Atlas `P`Graph. Atlas page allows Q/R for orbit / zoom (2D viewport exception). **`P` Graph** = the BroadGraph: a whole-world federation `GraphEdit` (one node per live biome, shared-vocabulary seams) — `GHJKL;`/`W·S` pick a biome, `E` drills into its neighborhood cluster (live population bars, coherent/webway/sink edges, 🌐 ports), `F` returns to the federation. |
-
-`N → C` is a deliberate two-step loop. N's Network frame selects a
-relation and seeds scope; C consumes the pending scope on open and shows
-the contract board for that relation, falling back to current-biome
-scope when no handoff exists. The N/C status readouts expose the
-selected edge and scope source so the player can tell handoff from
-fallback at a glance.
+`Network R → Deals` is a deliberate two-step loop. The Network page selects a
+relation and seeds scope; Deals consumes the pending scope on open and shows the
+contract board for that relation, falling back to current-biome scope when no
+handoff exists. The status readouts expose the selected edge and scope source so
+the player can tell handoff from fallback at a glance.
 
 ---
 
@@ -369,9 +324,8 @@ There is no QERF "back" key. Two paths instead:
   Each ESC peels one layer, so you can always feel where you are. The
   gameplay rungs (2–4) live in `QuantumInstrumentInput.try_escape_unwind()`;
   PlayerShell handles the overlay rung and the final system-menu open.
-- **The ZXCVBNM ring teleports.** Each key abandons the current
-  overlay and swaps to its surface unconditionally. No risk of being
-  trapped in a deep stack. Also reachable via WASD spin.
+- **The step keys walk on.** `,` / `.` replace the open page with its neighbour,
+  and the farm is on that walk. No risk of being trapped in a deep stack.
 
 ---
 
@@ -500,19 +454,14 @@ playtesters get stuck.
 | `Enter` / `Space` | Confirm / activate the selected item in menus. |
 | `Backspace` | Reserved (no binding). |
 | `F12` | Postcard — capture the view with the physics watermark + sidecar certificate (`user://postcards/`). |
-| `[` | **Bound** — Neighborhood Graph overlay (`MenuRegistry.gd`: ZXCVBNM was full, so the graph took the adjacent key). |
-| `]` | Reserved (no binding). Descend and ascend retired: a place is entered by the Captain's Chart and left by Up. |
-| `,` `.` `/` | **Bound** — subspace row, together with `M` (`InputBindingRegistry.SUBSPACE_KEYS = ["M", ",", ".", "/"]`). |
+| `,` `.` | **Bound** — step back / forward through the worn hat's pages (`MenuRegistry.STEP_PREV_KEY` / `STEP_NEXT_KEY`). |
+| `[` `]` `/` | Reserved (no binding). A place is entered by the Captain's Chart and left by Up. |
 | `` ` `` | Reserved (no binding). |
 | `\` | Reserved (no binding). |
 
-`` ` `` and `\` (plus `Backspace`) are the remaining deliberate no-ops.
-WASD's spin + the row keys' direct-jump cover the entire 4-ring cylinder,
-so an extra *cycle* pair would either duplicate WASD or scatter navigation
-into a less-discoverable place. Future features that need a binding should
-claim from this reserved set rather than overloading an existing key —
-that is how `[` (neighborhood graph) was claimed. `]` once carried fractal
-depth and was released when depth moved onto the Captain (Chart in, Up out).
+`` ` `` and `\` (plus `Backspace`) are the remaining deliberate no-ops. Future
+features that need a binding should claim from this reserved set rather than
+overloading an existing key.
 
 ---
 

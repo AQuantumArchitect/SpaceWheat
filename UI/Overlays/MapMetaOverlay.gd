@@ -3,15 +3,15 @@ extends "res://UI/Core/Surface.gd"
 
 ## M — Affinity Hypercube.
 ##
-## Tabs map to the 12-D complex affinity substrate that holds every faction:
-##   T  vectors    — pairwise faction relationship: A vs B per-axis disagreement
-##   Y  eigenstate — factions ranked by alignment with the joint system principal axis
-##   U  drift      — Farm.player_alignment vs pinned-faction.alignment (player trajectory)
-##   I  bits       — raw 12-axis readout for one faction (marginals + complex coherence)
-##   O  atlas      — visual-spatial cluster layout (preserved from prior M)
+## Pages map to the 12-D complex affinity substrate that holds every faction:
+##   vectors    — pairwise faction relationship: A vs B per-axis disagreement
+##   eigenstate — factions ranked by alignment with the joint system principal axis
+##   drift      — Farm.player_alignment vs pinned-faction.alignment (player trajectory)
+##   bits       — raw 12-axis readout for one faction (marginals + complex coherence)
+##   atlas      — visual-spatial cluster layout (preserved from prior M)
 ##
-## Cross-tab state: Y selects a faction → _selected_faction_b → drives T's B side
-## and I's target. T/U/I share a focused axis (GHJKL; → 0–5, W/S → 6–11).
+## Cross-page state: Eigenstate selects a faction → _selected_faction_b → drives Vectors'
+## B side and Bits' target. Vectors, Drift and Bits share a focused axis (GHJKL; → 0–5, W/S → 6–11).
 
 const AlignmentGraphCls = preload("res://Core/Alignment/AlignmentGraph.gd")
 const BroadGraphRef = preload("res://Core/QuantumSubstrate/BroadGraph.gd")
@@ -39,15 +39,6 @@ const FRAME_LABELS_LOCAL := {
 	FRAME_ATLAS: "Atlas",
 	FRAME_GRAPH: "Graph",
 }
-
-const TAB_ROW := [
-	{"key": "T", "frame": FRAME_VECTORS, "name": "Vectors"},
-	{"key": "Y", "frame": FRAME_EIGEN,   "name": "Eigenstate"},
-	{"key": "U", "frame": FRAME_DRIFT,   "name": "Drift"},
-	{"key": "I", "frame": FRAME_BITS,    "name": "Bits"},
-	{"key": "O", "frame": FRAME_ATLAS,   "name": "Atlas"},
-	{"key": "P", "frame": FRAME_GRAPH,   "name": "Graph"},
-]
 
 const ITEM_KEYS := ["G", "H", "J", "K", "L", ";"]
 # Plot-ring keycode→slot via InputBindingRegistry.plot_index_for_keycode (shared source).
@@ -121,8 +112,6 @@ var _faction_roster: Array = []        # Array[Faction], stable order
 # UI nodes
 var _header_label: Label
 var _hint_label: Label
-var _tab_row_box: HBoxContainer
-var _tab_labels: Dictionary = {}
 var _body_box: VBoxContainer
 
 func _init() -> void:
@@ -186,12 +175,6 @@ func _build_content(container: Control) -> void:
 	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	container.add_child(_hint_label)
 
-	# Shared frame-tab builder (slop knot #17), styling pinned.
-	var row := _build_frame_tab_row(container, TAB_ROW,
-		{"name_prefix": "MapTab_", "font_size": 15})
-	_tab_row_box = row["box"]
-	_tab_labels = row["labels"]
-
 	var sep := HSeparator.new()
 	sep.add_theme_color_override("color", Color(0.4, 0.4, 0.3, 0.45))
 	container.add_child(sep)
@@ -241,9 +224,6 @@ func _on_frame_changed(_new_frame_id: String, _prev_frame_id: String) -> void:
 # =============================================================================
 
 func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
-	if super._on_unhandled_key(keycode, _event):
-		return true
-
 	# Graph keeps its own key grammar: broad → GHJKL;/W/S move the biome cursor;
 	# neighborhood drill-down has no per-key selection (F returns to broad).
 	if frame_id == FRAME_GRAPH:
@@ -503,7 +483,6 @@ func _rebuild() -> void:
 	_refresh_faction_roster()
 	_normalize_selection_state()
 	_refresh_header()
-	_refresh_tab_row()
 	_render_body()
 
 func _refresh_faction_roster() -> void:
@@ -542,11 +521,6 @@ func _refresh_header() -> void:
 	_header_label.text = "M · Affinity Hypercube · [ %s ] · pinned: %s" % [frame_label, pin_label]
 	if _hint_label:
 		_hint_label.text = _hint_text_for_frame()
-
-func _refresh_tab_row() -> void:
-	# M keeps its own palette: hilite/body rather than the tab-active pair.
-	_refresh_frame_tab_row(TAB_ROW, _tab_labels,
-		{"active_color": COLOR_HILITE, "idle_color": UIStyleFactory.COLOR_BODY})
 
 func _render_body() -> void:
 	if _body_box == null:

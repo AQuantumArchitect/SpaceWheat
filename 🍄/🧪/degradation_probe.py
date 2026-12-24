@@ -120,14 +120,14 @@ def main():
                 ok = check(False, "r%d: ActionBtn_R not visible/clickable" % round_no)
 
             # 4) Piercing: with the quest board open, a bubble tap must be inert
-            press("c", settle=12)
+            t("show_page", page="quests/deals")
             b0 = bubble([0, 0])
             if b0 is not None:
                 t("tap", pos=[0, 0], settle_frames=10)
                 b1 = bubble([0, 0])
                 ok = check(bool(b1) and b1.get("attended") == b0.get("attended"),
                            "r%d: bubble tap behind quest board is inert" % round_no) and ok
-            press("c", settle=10)  # close board
+            press("escape", settle=10)  # close board
             return ok
 
         # Baseline
@@ -144,8 +144,8 @@ def main():
                 pos = vis[0]["pos"]
                 t("tap", pos=pos, settle_frames=10)
                 t("tap", pos=pos, settle_frames=10)
-            # Overlay churn: C quests, B microscope, V atlas, M map
-            for key in ["c", "c", "b", "b", "v", "v", "m", "m"]:
+            # Overlay churn: step through the worn hat's pages and back, then close
+            for key in [".", ".", ".", ".", ",", ",", ".", "escape"]:
                 press(key, settle=8)
             # Biome hops
             for key in ["y", "u", "t"]:

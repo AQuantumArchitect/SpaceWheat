@@ -143,7 +143,7 @@ def main():
         return f"{fid} fired={fp.get('fired')} comb={fp.get('combined', 0):.2f} [{','.join(parts)}]"
 
     hats = hats_from(go, press)
-    menu = MenuKeys(lambda k, settle=6: press(k, settle))
+    menu = MenuKeys(lambda k, settle=6: press(k, settle), read=go)
 
     def ensure_hat(h):
         """Don hat `h` (a hat NAME: the key comes from ToolConfig via the rig). Pressing
@@ -1103,9 +1103,10 @@ def main():
                     go("time_skip", phrames=300)
                 # Story-beat captures: the finale mechanic made legible (B microscope on the
                 # rigid empire vs the plural island) + the Arc spine in its fired end state.
-                goto_biome("BloodLedger"); press("G", 3); press("B", 5); shot("b_bloodledger_rigid"); press("B", 3)
-                goto_biome("Village"); press("G", 3); press("B", 5); shot("b_village_plural"); press("B", 3)
-                menu.open_market(4); menu.pick_tab("i", 3); shot("arc_final"); menu.open_market(3)
+                ensure_hat("druid")
+                goto_biome("BloodLedger"); press("G", 3); menu.show("biome_detail/supports", 5); shot("b_bloodledger_rigid"); menu.close(3)
+                goto_biome("Village"); press("G", 3); menu.show("biome_detail/supports", 5); shot("b_village_plural"); menu.close(3)
+                menu.open_arc(4); shot("arc_final"); menu.close(3)
             else:
                 print("  (BloodLedger/ledger_opens not reached — ending skipped)")
 

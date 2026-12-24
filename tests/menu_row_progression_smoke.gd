@@ -1,14 +1,12 @@
 extends "res://tests/smoke_test_base.gd"
 
-## Pins the 2026-08-17 C-chip fixes: the quest-board chip's step gate reads
-## the offered-but-unaccepted contracts step (story_offers, not just
-## active_quests — the old sentinel hole briefly opened the whole funnel),
-## and refresh_progression() actually surfaces the chip when the gate opens
-## (it used to wait for an unrelated story flag to rebuild the row). Also
-## pins the X chip's 📖 (it was a keyboard).
+## The step list and the row follow story progress: Deals joins at the contracts step (the
+## offered-but-unaccepted step counts), and the right arrow lands on it once open; the
+## neighborhood graph joins the Captain's list at village_stirs. Also pins the Arc's glyph.
 
 const UIProgressionScript = preload("res://UI/Core/UIProgression.gd")
 const MenuRegistryScript = preload("res://UI/Core/MenuRegistry.gd")
+const ToolConfigScript = preload("res://Core/GameState/ToolConfig.gd")
 
 
 class QMStub:
@@ -20,13 +18,8 @@ class QMStub:
 class ShellStub:
 	extends Node
 	var quest_manager: Node = null
-
-
-class OMStub:
-	extends Node
-	var toggled: Array = []
-	func toggle_overlay(name: String) -> void:
-		toggled.append(name)
+	func show_hint(_text: String, _importance: int = 1, _path: String = "", _route: String = "") -> void:
+		pass
 
 
 class FarmStub:
@@ -35,6 +28,9 @@ class FarmStub:
 	# MusicManager polls the active farm every frame; a stub without this
 	# property spams script errors from its fallback probe.
 	var terminal_pool = null
+	var economy = null
+	var grid = null
+	var faction_density = null
 
 
 func _init() -> void:
@@ -43,18 +39,7 @@ func _init() -> void:
 
 func _run() -> void:
 	print("\n=== Menu row progression smoke ===")
-
-	# 📖 pin: the X (playthrough) chip is a book — it names the narrative,
-	# not the input device.
-	var x_emoji := ""
-	var c_emoji := ""
-	for entry in MenuRegistryScript.TOP_LEVEL_MENUS:
-		if str(entry.get("key_label", "")) == "X":
-			x_emoji = str(entry.get("button_emoji", ""))
-		elif str(entry.get("key_label", "")) == "C":
-			c_emoji = str(entry.get("button_emoji", ""))
-	_check(x_emoji == "📖", "X chip emoji is the book")
-	_check(c_emoji != "", "C chip declares an emoji")
+	_check(str(MenuRegistryScript.PAGES["controls/arc"].glyph) == "📜", "the Arc page's glyph is the scroll")
 
 	var gsm = root.get_node_or_null("/root/GameStateManager")
 	if gsm == null:
@@ -68,6 +53,8 @@ func _run() -> void:
 	root.add_child(farm)
 	var prev_farm = gsm.active_farm
 	gsm.active_farm = farm
+	var prev_hat: String = ToolConfigScript.get_current_frame()
+	ToolConfigScript.current_frame = "captain"
 
 	var qm := QMStub.new()
 	root.add_child(qm)
@@ -76,47 +63,46 @@ func _run() -> void:
 	shell.add_to_group("player_shell")
 	root.add_child(shell)
 
-	# Step 0 live → the quests menu is still gated (MENU_UNLOCK_STEP: 1).
-	qm.active_quests = {0: {"category": "TUTORIAL", "tutorial_step": 0}}
-	_check(UIProgressionScript.current_tutorial_step() == 0, "step 0 reads from active_quests")
-	_check(not UIProgressionScript.is_menu_visible("quests"), "C is gated during step 0")
-
+	var stack := OverlayStackManager.new()
+	var om := OverlayManager.new()
+	var layer := Control.new()
+	var board := QuestBoard.new()
+	board.visible = false
+	for node in [stack, om, layer]:
+		root.add_child(node)
+	layer.add_child(board)
+	om.set_overlay_stack(stack)
+	om.quest_board = board
+	om._create_overlays(layer)
 	var row := MenuSelectionRow.new()
 	root.add_child(row)
-	await process_frame
-	_check(row.get_button_pulse_target("C") == null, "no C chip while gated")
-	_check(row.get_button_pulse_target("X") != null, "X chip renders while C is gated")
+	row.set_overlay_manager(om)
+
+	qm.active_quests = {0: {"category": "TUTORIAL", "tutorial_step": 0}}
+	_check(UIProgressionScript.current_tutorial_step() == 0, "step 0 reads from active_quests")
+	_check("quests/deals" not in om.step_list(), "Deals is not stepped during step 0", str(om.step_list()))
+	om.show_page("controls/arc")
+	_check(om.page_beside(1) != "quests/deals", "the right arrow skips it", om.page_beside(1))
+	om.close_all_overlays()
 
 	# The mill is in the lane: step 1 auto-accepts into active_quests.
-	# C must unlock, and refresh_progression() must surface the chip.
 	qm.active_quests = {7: {"category": "TUTORIAL", "tutorial_step": 1}}
-	qm.story_offers = {}
 	_check(UIProgressionScript.current_tutorial_step() == 1,
 		"step 1 reads from active_quests (the mill is auto-accepted)")
-	_check(UIProgressionScript.is_menu_visible("quests"), "C unlocks at the contracts step")
+	_check("quests/deals" in om.step_list(), "Deals joins at the contracts step", str(om.step_list()))
+	om.show_page("controls/arc")
 	row.refresh_progression()
-	await process_frame
-	_check(row.get_button_pulse_target("C") != null, "refresh_progression surfaces the C chip")
-
-	# Graph chip: the "[" entry is on the row exactly when neighborhood_graph
-	# is unlocked (village_stirs), and clicking it toggles the same overlay.
-	_check(not UIProgressionScript.is_menu_visible("neighborhood_graph"),
-		"Graph is gated before village_stirs")
-	_check(row.get_button_pulse_target("[") == null, "no Graph chip while gated")
-	farm.story_flags_fired = {"village_stirs": true}
-	_check(UIProgressionScript.is_menu_visible("neighborhood_graph"),
-		"Graph unlocks at village_stirs")
-	row.refresh_progression()
-	await process_frame
-	_check(row.get_button_pulse_target("[") != null, "Graph chip renders once unlocked")
-	var toggled: Array = []
-	var om := OMStub.new()
-	om.toggled = toggled
-	row.set_overlay_manager(om)
 	for id in row._entry_by_id:
-		if str(row._entry_by_id[id].get("key_label", "")) == "[":
+		if int(row._entry_by_id[id].get("step", 0)) == 1:
 			row._on_button_selected(id)
-	_check(toggled == ["neighborhood_graph"], "Graph chip toggles the overlay")
+			break
+	_check(om.page_id() == "quests/deals", "the row's right arrow lands on it once open", om.page_id())
+	om.close_all_overlays()
+
+	_check("neighborhood_graph" not in om.step_list(), "the graph is not stepped before village_stirs")
+	farm.story_flags_fired = {"village_stirs": true}
+	_check("neighborhood_graph" in om.step_list(), "it joins at village_stirs", str(om.step_list()))
 
 	gsm.active_farm = prev_farm
+	ToolConfigScript.current_frame = prev_hat
 	_finish("Menu row progression smoke")

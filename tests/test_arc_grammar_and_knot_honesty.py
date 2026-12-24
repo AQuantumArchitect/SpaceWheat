@@ -8,7 +8,7 @@ import pytest
 from conftest import ROOT, read_source as src
 
 
-def test_contracts_name_arc_y_not_guide_i() -> None:
+def test_contracts_name_the_arc_page_by_its_walk() -> None:
     board = src("UI/Overlays/QuestBoard.gd")
     gloss = src("Core/Quests/PredicateGloss.gd")
     rooms = src("UI/Core/SurfaceRooms.gd")
@@ -16,8 +16,7 @@ def test_contracts_name_arc_y_not_guide_i() -> None:
     assert "Arc X→I" not in gloss
     assert "Guide.page_walk(MenuRegistry.PAGE_ARC" in board
     assert "[X]" not in rooms
-    assert 'KEY_OFFERS := "Y"' in rooms
-    assert 'KEY_INFO := "I"' in rooms
+    assert "KEY_" not in rooms   # no page has a letter to name
 
 
 @pytest.fixture(scope="module")

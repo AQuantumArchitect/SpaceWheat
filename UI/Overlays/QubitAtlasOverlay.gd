@@ -7,15 +7,14 @@ extends "res://UI/Core/Surface.gd"
 ## Pairs with X (player faction) and B (biome microscope): both call IconCard;
 ## V is where the player explores the icon dimension on its own terms.
 ##
-## Tabs (TYUIO):
-##   T  Lexicon    — owned icons, paginated cards (current main view)
-##   Y  Affinity   — same icons sorted by player-↔-icon affinity desc
-##   U  Alignment  — 12 canonical axes; icons grouped by axis pole
-##   I  Coverage   — biome × icon matrix
-##   O  Hints      — undiscovered icons with progress hints
+## Pages:
+##   Lexicon    — owned icons, paginated cards (current main view)
+##   Affinity   — same icons sorted by player-↔-icon affinity desc
+##   Alignment  — 12 canonical axes; icons grouped by axis pole
+##   Coverage   — biome × icon matrix
+##   Hints      — undiscovered icons with progress hints
 ##
 ## Controls:
-##   T-O    = direct-jump tab
 ##   GHJKL; = item picker within frame
 ##   A/D    = page prev/next on Lexicon and Hints (the paginated grids)
 ##   E      = inspect (toast via OverlayBase)
@@ -25,7 +24,7 @@ extends "res://UI/Core/Surface.gd"
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const HAT_INCLUSION_THRESHOLD := 0.45  # matches AuthorityAdapter
 
-# Surface frames (TYUIOP)
+# Surface frames
 const FRAME_LEXICON   := "lexicon"
 const FRAME_AFFINITY  := "affinity"
 const FRAME_ALIGNMENT := "alignment"  # 12-axis alignment view (icons by axis pole)
@@ -40,24 +39,6 @@ const FRAME_LABELS_LOCAL := {
 	FRAME_COVERAGE:  "Coverage",
 	FRAME_HINTS:     "Hints",
 	FRAME_SUBSPACE:  "Subspace",
-}
-
-const TAB_ROW := [
-	{"key": "T", "frame": FRAME_LEXICON,   "name": "Lexicon"},
-	{"key": "Y", "frame": FRAME_AFFINITY,  "name": "Affinity"},
-	{"key": "U", "frame": FRAME_ALIGNMENT, "name": "Alignment"},
-	{"key": "I", "frame": FRAME_COVERAGE,  "name": "Coverage"},
-	{"key": "O", "frame": FRAME_HINTS,     "name": "Hints"},
-	{"key": "P", "frame": FRAME_SUBSPACE,  "name": "Subspace"},
-]
-
-const TAB_BY_KEYCODE := {
-	KEY_T: FRAME_LEXICON,
-	KEY_Y: FRAME_AFFINITY,
-	KEY_U: FRAME_ALIGNMENT,
-	KEY_I: FRAME_COVERAGE,
-	KEY_O: FRAME_HINTS,
-	KEY_P: FRAME_SUBSPACE,
 }
 
 # Layout constants
@@ -103,8 +84,6 @@ var _page_label: Label
 var _cards_grid: GridContainer
 var _coverage_container: VBoxContainer
 var _card_nodes: Array = []  # Array of card VBoxContainers for live update
-var _tab_row_box: HBoxContainer = null
-var _tab_labels: Dictionary = {}  # key str → Label
 var _frame_stub_label: Label = null  # shown for frames without a builder yet
 var _dynamic_box: VBoxContainer = null  # per-frame body (cleared on rebuild)
 var _detail_box: VBoxContainer = null   # IconCard drill-in for selected item
@@ -140,8 +119,6 @@ func _build_content(container: Control) -> void:
 	_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	container.add_child(_header_label)
 
-	_build_tab_row(container)
-
 	var sep_top := HSeparator.new()
 	sep_top.add_theme_color_override("color", Color(0.3, 0.4, 0.5, 0.4))
 	container.add_child(sep_top)
@@ -176,15 +153,6 @@ func _on_biome_icons_changed(_biome_name: String) -> void:
 	_refresh_data()
 	_rebuild_display()
 
-func _build_tab_row(container: Control) -> void:
-	# Shared frame-tab builder (slop knot #17); clicks route through this
-	# surface's own _switch_frame, styling pinned.
-	var row := _build_frame_tab_row(container, TAB_ROW,
-		{"name_prefix": "AtlasTab_", "font_size": 14, "on_frame": _switch_frame})
-	_tab_row_box = row["box"]
-	_tab_labels = row["labels"]
-
-
 ## Card/row click twin of the GHJKL; keys.
 func _select_card(idx: int) -> void:
 	if _selected_idx != idx:
@@ -196,7 +164,7 @@ func show_page(frame: String) -> void:
 	_switch_frame(frame)
 
 
-## One tab-switch authority — keyboard (TAB_BY_KEYCODE), tab clicks and show_page land here.
+## The one frame switch: show_page lands here.
 func _switch_frame(target_frame: String) -> void:
 	if target_frame == "" or target_frame == frame_id:
 		return
@@ -206,16 +174,10 @@ func _switch_frame(target_frame: String) -> void:
 	_refresh_action_labels()
 	_rebuild_display()
 
-func _refresh_tab_row() -> void:
-	_refresh_frame_tab_row(TAB_ROW, _tab_labels)
-
 # Plot-ring keycode→slot via InputBindingRegistry.plot_index_for_keycode (shared source).
 
-# Direct-jump tab via T/Y/U/I/O; GHJKL; selects within current frame.
+# GHJKL; selects within the current frame.
 func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
-	if TAB_BY_KEYCODE.has(keycode):
-		_switch_frame(str(TAB_BY_KEYCODE[keycode]))
-		return true
 	var slot: int = InputBindingRegistry.plot_index_for_keycode(keycode, 6)
 	if slot >= 0:
 		if _selected_idx != slot:
@@ -410,7 +372,6 @@ func _find_biome_for_icon(north: String, south: String) -> String:
 # =============================================================================
 
 func _rebuild_display() -> void:
-	_refresh_tab_row()
 	_clear_dynamic()
 	if _frame_stub_label:
 		_frame_stub_label.visible = false

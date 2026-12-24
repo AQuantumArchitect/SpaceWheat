@@ -1,6 +1,6 @@
 ## PlayerShell - Player-level UI layer
 ## Handles:
-## - Overlay/menu system (Z/X/C/V/B/N/M ring, ESC stack unwinds)
+## - Overlay/menu system (comma and period step the pages, Z and ESC the system menu)
 ## - Player inventory/resource panel
 ## - Keyboard help, settings
 ## - Farm loading/switching (when implemented)
@@ -13,7 +13,7 @@ extends Control
 # Access autoload safely (avoids compile-time errors)
 @onready var _verbose = get_node_or_null("/root/VerboseConfig")
 
-# QuantumHUDPanel REMOVED - content merged into InspectorOverlay (N key)
+# QuantumHUDPanel REMOVED - content merged into InspectorOverlay
 const CampaignRuntime = preload("res://Core/Campaign/CampaignRuntime.gd")
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const MenuSelectionRowClass = preload("res://UI/Widgets/MenuSelectionRow.gd")
@@ -39,8 +39,7 @@ var instrument_input = null  # Projection of current_farm_ui.instrument_input fo
 ## co-located with current_plot_idx. PlayerShell forwards the raw ring keys and
 ## paints from QII's cursor_layer_changed signal — it no longer holds the state.
 var advanced_mode_enabled: bool = false
-# quantum_hud_panel REMOVED - content merged into InspectorOverlay (N key)
-var menu_row: MenuSelectionRowClass = null  # Bottom-stack ZXCVBNM ring (owned by ActionBarManager)
+var menu_row: MenuSelectionRowClass = null  # Bottom-stack page arrows (owned by ActionBarManager)
 var fps_display: Control = null  # Top-left FPS projection display
 var chrome_frame: Control = null  # Decorative viewport frame + vignette (dressing pass)
 var time_bar: Control = null  # the record's slider (UI/Widgets/TimeBar.gd)
@@ -49,7 +48,6 @@ var _critical_supply_label: Label
 var _warning_economy: FarmEconomy
 var _hint_toast_stack: VBoxContainer = null  # Bottom-right stack of ephemeral hint toasts
 var _quest_biome_connected: bool = false
-var _overlay_open_frame: Dictionary = {}  # overlay_name -> Engine frame opened
 
 ## Unified Overlay Stack Management (replaces modal_stack)
 var overlay_stack: OverlayStackManager = null
@@ -126,12 +124,10 @@ func _refresh_past_veil() -> void:
 	# Above the pages in tree order (that is what picks), under the notification column.
 	layer.move_child(_past_veil, -1)
 	_raise_notification_column()
-	var keys: Array = [KEY_ESCAPE]
-	for menu in MenuRegistry.get_top_level_menus():
-		var page := str(menu.get("overlay_name", ""))
-		if page != "" and overlay_manager != null and overlay_manager.has_overlay(page) \
-				and overlay_manager.get_overlay(page) == top:
-			keys.append(int(menu.get("keycode", 0)))
+	# Escape closes it; a step leaves it for the next page.
+	var keys: Array = [KEY_ESCAPE,
+			InputBindingRegistry.get_keycode_for_label(MenuRegistry.STEP_NEXT_KEY),
+			InputBindingRegistry.get_keycode_for_label(MenuRegistry.STEP_PREV_KEY)]
 	overlay_stack.veil_keys = keys
 
 
@@ -253,8 +249,8 @@ func _input(event: InputEvent) -> void:
 		# main-game dispatcher and fire a phantom strike / plot-select / hat-switch.
 		# Transparent magnifier overlays (B / BiomeInspector) are the explicit
 		# exception: they pass QERF through to the plot beneath by design. ESC and
-		# ring navigation (ZXCVBNM / WSAD) are never gameplay-action keys, so
-		# back-out and surface-switching keep working while a menu is up.
+		# the step keys are never gameplay-action keys, so back-out and stepping
+		# keep working while a menu is up.
 		if menu_owns_gameplay_keys() and _is_gameplay_action_key(event.keycode):
 			_verbose.debug("input", "🚧", "Swallowed gameplay key %d — menu open, not a menu action" % event.keycode)
 			# Honest swallow (fleet: "pressed 5, nothing changed" — the guard
@@ -271,7 +267,7 @@ func _input(event: InputEvent) -> void:
 	# plot 0 before the requested key reached the instrument.
 	if event is InputEventKey and instrument_input:
 		var kc = event.keycode
-		if kc in [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_N, KEY_M]:
+		if kc == KEY_Z or MenuRegistry.page_step(event) != 0:
 			instrument_input.set_cursor_layer(0)
 		# The hat row is not anchored here. QII._select_frame_hat owns the
 		# layer write (keep_plot_selection) so a locked or redirected hat cannot
@@ -623,11 +619,6 @@ func _set_global_paused(value: bool) -> void:
 func _handle_shell_action(event: InputEvent) -> bool:
 	# Handle shell-level actions (overlay toggles, menu)
 
-	# All menus are mutually exclusive - opening one closes others.
-
-	# Shell menus (Z, X, ESC): system-level panels
-	# Game overlays (C, V, B, N, M): game content overlays
-	# TAB: current-tool mode-cycle alias (only when no menu active)
 	var keycode = event.keycode
 
 	# E still pauses a toast's decay when the hat has no E verb. F is
@@ -650,38 +641,20 @@ func _handle_shell_action(event: InputEvent) -> bool:
 		_open_escape_menu()
 		return true
 
+	# The step keys walk the worn hat's pages (the open overlay has had first refusal).
+	var step := MenuRegistry.page_step(event)
+	if step != 0 and _farm_attached and overlay_manager != null:
+		return overlay_manager.step_page(step)
+
+	# The system menu (Z) is the one surface with a key of its own.
 	var menu_entry = MenuRegistry.get_menu_for_keycode(keycode)
 	if not menu_entry.is_empty():
-		# Progressive disclosure (phase-2 funnel): a locked menu's key redirects
-		# instead of acting. Z/X never lock. C ("quests") gates on tutorial step
-		# 2 (UIProgression.menu_unlock_step(), from the campaign spec) layered on its always-unlocked
-		# menu unlock entry; the 5 fully-gated surfaces (atlas V,
-		# biome_detail B, inspector N, map_meta M, neighborhood_graph [) gate on
-		# a story flag instead.
-		if not UIProgression.is_menu_active(str(menu_entry.get("id", ""))):
-			UIProgression.redirect_locked()
-			return true
-		var overlay_name = str(menu_entry.get("overlay_name", ""))
-		var menu_group = str(menu_entry.get("menu_group", ""))
-		if menu_group == "game":
-			_toggle_farm_overlay(overlay_name)
-		else:
-			_toggle_shell_menu(overlay_name)
+		_toggle_shell_menu(str(menu_entry.get("overlay_name", "")))
 		return true
-
-	# , / . are reserved per KEYBOARD_GRAMMAR.md "Selection layer (4 rings)" —
-	# the cylinder's outer ring (ZXCVBNM) is reachable via WASD spin to
-	# cursor_layer=0 + A/D, so ,/. would only duplicate that gesture.
-	# Intentionally unhandled.
 
 	# - / = (and Shift variants) — simulation stride/speed + resolution. Owned by
 	# QII._unhandled_key_input → GranularityController; PlayerShell must NOT claim
 	# them here or it shadows the real handler (the keys would go dead). Fall through.
-
-	# [ / ] are reserved per KEYBOARD_GRAMMAR.md — WASD already crawls the
-	# whole hat row / TYUIOP / GHJKL; selection block, so a separate cycle
-	# pair next to TYUIOP would gain no functionality. Intentionally
-	# unhandled here.
 
 	# TAB only works when no menu is active
 	if _any_menu_open():
@@ -690,8 +663,6 @@ func _handle_shell_action(event: InputEvent) -> bool:
 	if keycode == KEY_TAB:
 		_cycle_frame_hat(1)
 		return true
-
-	# WASD is handled by the early-pierce block in _input() — not here.
 
 	return false
 
@@ -738,7 +709,7 @@ func _paint_cursor_layer(layer: int) -> void:
 
 
 func _cycle_frame_hat(delta: int) -> void:
-	# Used by TAB and by step_active_layer when WASD cursor is on the frame layer.
+	# Used by TAB.
 	if instrument_input and instrument_input.has_method("cycle_frame_hat"):
 		instrument_input.cycle_frame_hat(delta)
 
@@ -883,87 +854,12 @@ func _open_escape_menu() -> void:
 	_pin_cursor_surface()
 
 
+## Toggle the system menu (it closes any page on the way).
 func _toggle_shell_menu(menu_name: String) -> void:
-	# Toggle a shell menu (Z=escape_menu/system, X=controls/playthrough).
-
-	# Shell menus close all other menus when opening.
 	if not overlay_manager:
 		return
-
-	match menu_name:
-		"escape_menu":
-			overlay_manager.toggle_overlay("escape_menu")
-
-		"controls":
-			overlay_manager.toggle_overlay("controls")
-
+	overlay_manager.toggle_overlay(menu_name)
 	_pin_cursor_surface()
-
-
-func _toggle_farm_overlay(overlay_name: String) -> void:
-	# Toggle a farm overlay (C, V, B, N keys).
-
-	# Farm overlays close all other menus when opening.
-	if not overlay_manager:
-		return
-
-	# Pre-boot: there is no farm to inspect. Refuse rather than opening an
-	# overlay that would render against null data.
-	if not _farm_attached:
-		return
-
-	var overlay = overlay_manager.get_overlay(overlay_name) if overlay_manager.has_overlay(overlay_name) else null
-	if overlay and overlay_stack and overlay_stack.has_overlay(overlay):
-		var opened_frame = int(_overlay_open_frame.get(overlay_name, -999999))
-		var frame_delta = Engine.get_process_frames() - opened_frame
-		# Guard against duplicate key/touch events causing open-then-instant-close flash.
-		if frame_delta <= 1:
-			_verbose.debug("ui", "⏱️", "Ignoring rapid re-toggle for '%s' (frame delta=%d)" % [overlay_name, frame_delta])
-			return
-
-	overlay_manager.toggle_overlay(overlay_name)
-	if overlay and overlay_stack and overlay_stack.has_overlay(overlay):
-		_overlay_open_frame[overlay_name] = Engine.get_process_frames()
-	else:
-		_overlay_open_frame.erase(overlay_name)
-	_pin_cursor_surface()
-
-
-func _cycle_menu_overlay(delta: int) -> void:
-	# Cycle the surface ring: A/D on cursor_layer 0 (ZXCVBNM).
-	# Includes "play" (FarmView) at index 0 — the full ring now wraps.
-	if not overlay_manager or not overlay_stack:
-		return
-
-	var menus = MenuRegistry.get_top_level_menus()
-	if menus.is_empty():
-		return
-
-	# PlayBase at top → play (index 0). Otherwise find the open registered overlay.
-	var current_idx := 0
-	var top = overlay_stack.get_top()
-	if top and top != play_base:
-		for i in range(menus.size()):
-			var entry_name = str(menus[i].get("overlay_name", ""))
-			if entry_name == "" or not overlay_manager.has_overlay(entry_name):
-				continue
-			if overlay_manager.get_overlay(entry_name) == top:
-				current_idx = i
-				break
-
-	var n = menus.size()
-	var next_idx = (current_idx + delta + n) % n
-	var next_entry = menus[next_idx]
-	var next_group = str(next_entry.get("menu_group", ""))
-	var next_name  = str(next_entry.get("overlay_name", ""))
-
-	match next_group:
-		"play":
-			overlay_manager.close_all_overlays()
-		"game":
-			_toggle_farm_overlay(next_name)
-		_:
-			_toggle_shell_menu(next_name)
 
 
 func _ready() -> void:
@@ -1099,7 +995,7 @@ func _ready() -> void:
 	ui_context_controller.setup(action_bar_manager, overlay_stack, overlay_manager)
 	paused_changed.connect(_refresh_context_on_hold)
 
-	# QuantumHUDPanel REMOVED - content merged into InspectorOverlay (N key)
+	# QuantumHUDPanel REMOVED - content merged into InspectorOverlay
 
 	# MenuSelectionRow now lives at the bottom of the cylinder stack — owned
 	# by ActionBarManager alongside the other 3 selection rings. Wire its
@@ -1425,12 +1321,10 @@ func connect_to_quantum_input() -> void:
 	var local_instrument_input = farm_ui.instrument_input
 	self.instrument_input = local_instrument_input
 
-	# Cylinder outer-ring step: when WASD A/D fires on cursor_layer=0
-	# (the ZXCVBNM surface ring), QII emits surface_ring_step_requested
-	# and we route it to the existing menu-overlay cycle.
-	if local_instrument_input.has_signal("surface_ring_step_requested"):
-		if not local_instrument_input.surface_ring_step_requested.is_connected(_cycle_menu_overlay):
-			local_instrument_input.surface_ring_step_requested.connect(_cycle_menu_overlay)
+	# A hat change under an open page retitles it and re-captions the arrows.
+	if local_instrument_input.has_signal("frame_changed"):
+		if not local_instrument_input.frame_changed.is_connected(_on_hat_changed_for_pages):
+			local_instrument_input.frame_changed.connect(_on_hat_changed_for_pages)
 
 	# QII owns cursor_layer; repaint the active ring whenever it changes.
 	if local_instrument_input.has_signal("cursor_layer_changed"):
@@ -1476,6 +1370,11 @@ func connect_to_quantum_input() -> void:
 		ui_context_controller.bind_quantum_input(instrument_input)
 		ui_context_controller.bind_farm_ui(farm_ui)
 		_verbose.info("ui", "✔", "UIContextController bound to QuantumInstrumentInput")
+
+
+func _on_hat_changed_for_pages(_frame: String) -> void:
+	if overlay_manager:
+		overlay_manager.refresh_page()
 
 
 func _on_progression_flag_fired(_flag_id: String, _flag_data: Dictionary) -> void:

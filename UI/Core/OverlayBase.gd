@@ -275,6 +275,42 @@ func page_badge(_frame: String) -> String:
 	return ""
 
 
+## The page row above the body: ‹, the title, Farm, ›. The farm's menu row is
+## pointer-blocked behind a modal, so a page carries its own way on.
+func install_menu_navigation(step: Callable, go_home: Callable) -> void:
+	if _title_label == null or _menu_navigation != null:
+		return
+	var row := HBoxContainer.new()
+	_menu_navigation = row
+	row.name = "MenuPages"
+	_main_vbox.add_child(row)
+	_main_vbox.move_child(row, 0)
+	var prev := OverlayChrome.page_button("‹", "Previous page", step.bind(-1))
+	prev.name = "PagerPrev"
+	row.add_child(prev)
+	_title_label.reparent(row, false)
+	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_label.clip_text = true
+	_title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var home := OverlayChrome.page_button("Farm", "Return to Farm", go_home)
+	home.name = "PagerHome"
+	row.add_child(home)
+	var next := OverlayChrome.page_button("›", "Next page", step.bind(1))
+	next.name = "PagerNext"
+	row.add_child(next)
+	if _scroll_container:
+		# The panel already owns the desired height. Let the body fill the
+		# remainder under the header instead of expanding the panel.
+		_scroll_container.custom_minimum_size.y = 0
+
+
+## The pager's ‹ (direction < 0) or › button; null on an overlay with no pager.
+func pager_arrow(direction: int) -> Control:
+	if _menu_navigation == null:
+		return null
+	return _menu_navigation.get_node_or_null("PagerPrev" if direction < 0 else "PagerNext")
+
+
 func scroll_menu_to_top() -> void:
 	if _scroll_container:
 		_scroll_container.scroll_vertical = 0

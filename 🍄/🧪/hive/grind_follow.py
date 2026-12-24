@@ -266,9 +266,6 @@ def grind_one(checkpoint: str, budget: int, bank: str) -> dict:
                 stop = "lie"
                 break
             key, shift = first_press(blob)
-            if key == "escape" and presses and presses[-1] == "x":
-                # X opened Story. Arc chord is I then R, not ESC ping-pong.
-                key, shift = "i", False
             if key == "r" and "accept" in blob.lower() \
                     and "claim" not in blob.lower():
                 # Arc [R] Accept needs the OPEN row (GHJKL;). Gold names
@@ -293,11 +290,11 @@ def grind_one(checkpoint: str, budget: int, bank: str) -> dict:
                 break
             if (
                 len(presses) >= 8
-                and set(presses[-8:]) <= {"c", "escape"}
-                and "c" in presses[-8:]
+                and set(presses[-8:]) <= {".", "escape"}
+                and "." in presses[-8:]
                 and "escape" in presses[-8:]
             ):
-                lie = "banner_c_esc_pong"
+                lie = "banner_step_esc_pong"
                 stop = "lie"
                 break
             if blob == last_gold:

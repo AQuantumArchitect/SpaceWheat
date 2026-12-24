@@ -91,7 +91,7 @@ def main():
         return f"{fid} fired={fp.get('fired')} comb={fp.get('combined', 0):.2f} [{','.join(parts)}]"
 
     hats = hats_from(go, press)
-    menu = MenuKeys(lambda k, settle=6: press(k, settle))
+    menu = MenuKeys(lambda k, settle=6: press(k, settle), read=go)
 
     def ensure_hat(h):
         """Don hat `h` (a hat NAME: the key comes from ToolConfig via the rig). Pressing
@@ -176,7 +176,7 @@ def main():
 
         def accept_arc():
             # Keyboard first: the row may be on the visible Arc tab.
-            menu.open_arc(); menu.pick_tab("i", 4)
+            menu.open_arc(4)
             row = _arc_row_key_for(accept_snippet)
             if row:
                 menu.pick_row(row, 3); menu.accept_row(4)
@@ -204,7 +204,7 @@ def main():
             print(f"  [claim {north}/{south} #{attempt}] arc idx={idx} status={st} berry={berry(work_biome)}")
             if st == "ready":
                 if 0 <= idx < len(PLOT):
-                    menu.open_market(); menu.pick_tab("u", 4)      # COMMITMENTS tab
+                    menu.open_market()                              # held deals are on Deals
                     menu.pick_row(PLOT[idx], 3); menu.accept_row(4)
                     menu.close(3)
                 if not word_known(north, south) and qid >= 0:
@@ -235,7 +235,7 @@ def main():
         for cyc in range(1, max_cycles + 1):
             press(["ESCAPE", "ESCAPE"], 2)  # clear any stale overlay before opening fresh
             press(kb)                       # active = the biome where this faction speaks
-            menu.open_market(); menu.pick_tab("y", 3)
+            menu.open_market(3)
             bstate = go("board_state")
             pick = None
             seen = []
@@ -255,7 +255,7 @@ def main():
                 continue
             menu.pick_row(PLOT[pick["index"]], 2); menu.accept_row(3); menu.close(3)
             go("time_skip", phrames=40)
-            menu.open_market(); menu.pick_tab("u", 3)
+            menu.open_market(3)
             for pk in PLOT:
                 menu.pick_row(pk, 2); menu.accept_row(4)
             menu.close(3)

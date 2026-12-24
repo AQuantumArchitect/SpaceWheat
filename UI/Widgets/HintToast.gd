@@ -65,7 +65,7 @@ var home_key: String = ""
 var _surface_at_raise: String = ""
 var _surface_poll: float = 0.0
 const SURFACE_POLL_SEC := 0.25
-const KEY_CHORD := "\\[[A-Z;'=]{1,3}\\]|\\bESC\\b|SHIFT \\["
+const KEY_CHORD := "\\[[A-Z;'=.,`]{1,3}\\]|\\bESC\\b|SHIFT \\["
 var _key_rx: RegEx = null
 
 

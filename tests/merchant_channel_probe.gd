@@ -93,8 +93,9 @@ func _run() -> void:
 	var lattice = farm._ensure_market_lattice()
 
 	# offers: the Market tab on open ground lists channels.
-	await _press(KEY_C, 5)
-	await _press(KEY_Y, 5)
+	shell.overlay_manager.show_page("quests/deals")
+	for _f in range(5):
+		await process_frame
 	var board = get_root().get_tree().get_first_node_in_group("quest_board")
 	if board == null or not board.visible or board.frame_id != "deals":
 		_fail("the board did not open on Deals")

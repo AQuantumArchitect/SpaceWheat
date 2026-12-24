@@ -3928,52 +3928,6 @@
   ],
   "_fade_note": "GuideFade: seconds without progress before the banner speaks, indexed by the share of story flags fired (first entry at the start, last at the end). The tutorial always speaks; headless seats default to always (SW_GUIDE_MODE=fade|always|off overrides).",
   "keymap": {
-   "surfaces": {
-    "_doc": "The UI as a graph. A menu opens with `open` onto `reopens` (or the tab it last showed, when absent); its tabs are reached by their keys; `close` from any menu returns to the field. Guide.gd and every toast compute key paths from here and from the surface that is open right now (SurfaceGraph.gd), never by hand.",
-    "X": {
-     "open": "X",
-     "name": "📖",
-     "tabs": [
-      {
-       "id": "self",
-       "key": "T",
-       "name": "Self"
-      },
-      {
-       "id": "arc",
-       "key": "Y",
-       "name": "Arc"
-      },
-      {
-       "id": "guide",
-       "key": "I",
-       "name": "Guide"
-      },
-      {
-       "id": "story",
-       "key": "O",
-       "name": "Story"
-      }
-     ]
-    },
-    "C": {
-     "open": "C",
-     "name": "board",
-     "reopens": "deals",
-     "tabs": [
-      {
-       "id": "manifold",
-       "key": "T",
-       "name": "Manifold"
-      },
-      {
-       "id": "deals",
-       "key": "Y",
-       "name": "Deals"
-      }
-     ]
-    }
-   },
    "rows": [
     "G",
     "H",

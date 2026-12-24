@@ -1,28 +1,23 @@
 class_name ControlsOverlay
 extends "res://UI/Core/Surface.gd"
 
-## X — playthrough surface (X key).
+## The playthrough surface: the Arc, Guide, Self and Story pages.
 ## This run's identity, narrative, economy, and how-to-play. Where Z holds
 ## save/system/identity ("which truth"), X holds the *current* truth: who you
 ## are in this playthrough, what's happened, what to do.
 ##
 ## Keyboard grammar matches the rest of the game (and Z):
-##   TYIO   = tabs (Self / Arc / Guide / Story), top row. Arc is the one page of
-##           charges grouped by arc: what is on offer and what you hold (the
-##           old Charge room is gone; U is only Commitments, on C)
-##   GHJKL; = items within the active tab, same row as plot slots
-##   [ / ]  = cycle tabs (surface frame cycle)
-##   , / .  = cycle top-level menus
+##   , / .  = step pages (PlayerShell; this surface claims no tab keys)
+##   GHJKL; = items within the page, same row as plot slots
 ##   Q ←   = screw-out / retreat / withdraw (depth axis, never list nav)
 ##   R →   = screw-in / commit / advance / assign  (depth axis, never list nav)
 ##   E ↓   = pause + inspect / refresh / observe (snapshot)
 ##   F ↑   = flatten: collapses whatever E opened. No open panel → no-op.
-##            F is never "back" and never navigation — those belong to ESC / [ ].
-##   W/S    = navigate items within the active tab (page / cycle action)
+##   A/D    = page / crawl within the page
 ##   1/2/3/4/5/6 = identity qubit on Self (biome plots, cap 6); Story 1/2/3 still picks expression icons.
 ##   Z/ESC  = close
 ##
-## frame_ids = [self, arc, guide, story] — one per tab.
+## frame_ids = [self, arc, guide, story] — one per page.
 
 const PredicateGloss = preload("res://Core/Quests/PredicateGloss.gd")
 const ChargeGlyph     = preload("res://Core/Story/ChargeGlyph.gd")
@@ -40,25 +35,14 @@ const IntroVoice      = preload("res://Core/Story/IntroVoice.gd")
 
 enum Tab { SELF, STORY, ARC, GUIDE }
 
-## X shares C's grammar (UI/Core/SurfaceRooms.gd): T identity, Y the arcs (what
-## is on offer and what you hold, one page), I information (Guide). Story — the
-## world's chatter — keeps O. The keys are the campaign keymap's
-## (guide.keymap.surfaces.X); tests/test_surface_graph.py holds them equal.
 const TAB_ROW := [
-	{"key": SurfaceRooms.KEY_IDENTITY, "tab": Tab.SELF,   "name": SurfaceRooms.NAME_SELF,   "frame": "self"},
-	{"key": SurfaceRooms.KEY_OFFERS,   "tab": Tab.ARC,    "name": SurfaceRooms.NAME_ARC,    "frame": "arc"},
-	{"key": SurfaceRooms.KEY_INFO,     "tab": Tab.GUIDE,  "name": SurfaceRooms.NAME_GUIDE,  "frame": "guide"},
-	{"key": SurfaceRooms.KEY_STORY,    "tab": Tab.STORY,  "name": SurfaceRooms.NAME_STORY,  "frame": "story"},
+	{"tab": Tab.SELF,   "name": SurfaceRooms.NAME_SELF,   "frame": "self"},
+	{"tab": Tab.ARC,    "name": SurfaceRooms.NAME_ARC,    "frame": "arc"},
+	{"tab": Tab.GUIDE,  "name": SurfaceRooms.NAME_GUIDE,  "frame": "guide"},
+	{"tab": Tab.STORY,  "name": SurfaceRooms.NAME_STORY,  "frame": "story"},
 ]
 
-const TAB_BY_KEYCODE := {
-	KEY_T: Tab.SELF,
-	KEY_Y: Tab.ARC,
-	KEY_I: Tab.GUIDE,
-	KEY_O: Tab.STORY,
-}
-
-# Left-to-right slot keys (same convention as X).
+# Left-to-right slot keys (the page's row keys).
 # 7-slot item labels (G-; plus '); keycode→slot via _item_index_for_keycode
 # (the shared ring for G-;, plus this overlay's own ' row).
 const ITEM_KEYS := ["G", "H", "J", "K", "L", ";", "'"]
@@ -81,7 +65,7 @@ const FRAME_TO_TAB := {
 	FRAME_GUIDE:   Tab.GUIDE,
 }
 
-# Arc tab (Y) — one page of glyph lines grouped by arc: offers and held charges.
+# Arc page — one page of glyph lines grouped by arc: offers and held charges.
 const MAX_VISIBLE_ITEMS := 6
 const COLOR_ARC_FIRED := Color(0.5, 0.75, 0.55, 0.85)
 const COLOR_ARC_UNFIRED := Color(0.85, 0.7, 0.4, 0.95)
@@ -94,8 +78,8 @@ const LANE_COLORS := {
 	"turns": Color(0.85, 0.7, 0.5, 0.95),
 }
 
-# Guide tab: 7 sections, GHJKL;' selects which. The Verbs section absorbs
-# what used to live on Z's I tab — the 7-hat × QERF reference.
+# Guide page: 7 sections, GHJKL;' selects which. The Verbs section absorbs
+# what used to live on the system menu — the 7-hat × QERF reference.
 # Glossary (') is the final section; projects Core/Documentation/glossary/*.md live.
 const GUIDE_ITEMS := [
 	{"id": "loop",     "title": "Core Loop"},
@@ -168,8 +152,6 @@ var _arc_detail_box: VBoxContainer = null
 
 # UI refs.
 var _status_line: Label = null
-var _tab_row_box: HBoxContainer = null
-var _tab_labels: Dictionary = {}  # key str → Label
 var _body_box: VBoxContainer = null
 var _close_hint: Label = null
 
@@ -200,8 +182,6 @@ func _build_content(container: Control) -> void:
 	_status_line.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
 	container.add_child(_status_line)
 
-	_build_tab_row(container)
-
 	var sep := HSeparator.new()
 	sep.add_theme_color_override("color", Color(0.4, 0.4, 0.3, 0.45))
 	container.add_child(sep)
@@ -212,10 +192,7 @@ func _build_content(container: Control) -> void:
 	container.add_child(_body_box)
 
 	_close_hint = Label.new()
-	var tab_keys: PackedStringArray = []
-	for entry in TAB_ROW:
-		tab_keys.append(str(entry.get("key", "")))
-	_close_hint.text = "tabs and rows are tappable   ·   ESC close   ·   %s tabs   ·   G H J K L ; ' items" % " ".join(tab_keys)
+	_close_hint.text = "rows are tappable   ·   ESC close   ·   G H J K L ; ' items"
 	_close_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_close_hint.add_theme_font_size_override("font_size", 11)
 	_close_hint.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
@@ -239,28 +216,12 @@ func _on_biome_icons_changed(_biome_name: String) -> void:
 		_refresh_body()
 
 
-func _build_tab_row(container: Control) -> void:
-	_tab_row_box = HBoxContainer.new()
-	_tab_row_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	_tab_row_box.add_theme_constant_override("separation", 18)
-	container.add_child(_tab_row_box)
-	_tab_labels.clear()
-	for entry in TAB_ROW:
-		var lbl := Label.new()
-		lbl.name = "XTab_%s" % str(entry.get("key", ""))
-		lbl.add_theme_font_size_override("font_size", 15)
-		ClickWire.attach(lbl, _show_tab.bind(int(entry.get("tab", 0))))
-		_tab_row_box.add_child(lbl)
-		_tab_labels[str(entry.get("key", ""))] = lbl
-		ObjectiveTargets.register(str(entry.get("key", "")), lbl)
-
 # =============================================================================
 # RENDER
 # =============================================================================
 
 func _render_all() -> void:
 	_refresh_status_line()
-	_refresh_tab_row()
 	_refresh_body()
 	_declare_tab_actions()
 
@@ -325,26 +286,6 @@ func _refresh_status_line() -> void:
 			_status_line.text = "this run · how to play"
 		_:
 			_status_line.text = "this run"
-
-func _refresh_tab_row() -> void:
-	if _tab_labels.is_empty():
-		return
-	for entry in TAB_ROW:
-		var key_str := str(entry.get("key", ""))
-		var tab_enum = int(entry.get("tab", Tab.SELF))
-		var name_str := str(entry.get("name", ""))
-		var badge := page_badge(str(entry.get("frame", "")))
-		if badge != "":
-			name_str = "%s %s" % [name_str, badge]
-		var lbl: Label = _tab_labels.get(key_str, null)
-		if lbl == null:
-			continue
-		if tab_enum == _current_tab:
-			lbl.text = "[%s] %s" % [key_str, name_str.to_upper()]
-			lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_TAB_ACTIVE)
-		else:
-			lbl.text = "[%s] %s" % [key_str, name_str]
-			lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_TAB_IDLE)
 
 func _refresh_body() -> void:
 	if not _body_box:
@@ -1450,14 +1391,14 @@ func _guide_quick_reference() -> void:
 	_body_box.add_child(_make_action_row("Tab", "Cycle hat",   "Advance the archetype frame (4-0, `)"))
 	_body_box.add_child(_make_action_row("1/2/3", "Pick sub-mode", "Direct sub-mode select within current frame"))
 	_body_box.add_child(_make_action_row("4-0, `", "Frame hat",    "Pick archetype frame; re-press toggles to the Captain"))
-	_body_box.add_child(_make_action_row("WASD", "Spin cylinder", "W/S rotate between rings (frame/biome/plot/surface), A/D step around the active ring"))
 	_body_box.add_child(_make_action_row("F12", "Postcard",    "Capture the view with the physics watermark in the pixels + a certificate. The toast names the folder."))
 	_body_box.add_child(_make_spacer(4))
 	_body_box.add_child(_make_section_header("rows"))
 	_body_box.add_child(_make_action_row("4-0, `",      "Frames",  ""))
 	_body_box.add_child(_make_action_row("T-Y-U-I-O-P", "Biomes",  ""))
 	_body_box.add_child(_make_action_row("G-H-J-K-L-;", "Plots",   ""))
-	_body_box.add_child(_make_action_row("Z-X-C-V-B-N-M", "Surfaces", "Top-level menus (system / self / quests / atlas / biome / network / map)"))
+	_body_box.add_child(_make_action_row("%s %s" % [MenuRegistry.STEP_PREV_KEY, MenuRegistry.STEP_NEXT_KEY], "Pages", "Step back / forward through the worn hat's pages; the farm is one of them"))
+	_body_box.add_child(_make_action_row("Z", "System", "Save, load, settings (ESC on a bare farm)"))
 	_body_box.add_child(_make_action_row("'",            "Null",    "Let go: no plot focused, checks cleared, multi-select off. G or a tap brings the selection circle back"))
 	_body_box.add_child(_make_action_row("Shift+'",      "Bulk plots","Toggle: check all plots in active biome, or clear if any are checked"))
 	_body_box.add_child(_make_action_row("Shift+key",    "Bulk",    "the key's mass form, on keys that have one (the Guide page names them for the hat you wear) — Shift+click the chip does the same"))
@@ -1479,6 +1420,9 @@ func _guide_verbs_table() -> void:
 		var frame_def: Dictionary = ToolConfig.get_frame(frame_name)
 		var label_name: String = str(frame_def.get("name", frame_name))
 		_body_box.add_child(_make_section_header("[%s] %s" % [hat_key, label_name]))
+
+		if frame_def.get("actions", {}).values().all(func(actions): return actions.is_empty()):
+			_body_box.add_child(_make_body("no verbs; its pages read the world"))
 
 		var mode_name: String = ToolConfig.get_frame_mode_name(frame_name)
 		var mode_actions: Dictionary = frame_def.get("actions", {}).get(mode_name, {})
@@ -2544,9 +2488,6 @@ func _identity_digit_slot(keycode: int) -> int:
 
 
 func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
-	if TAB_BY_KEYCODE.has(keycode):
-		_show_tab(int(TAB_BY_KEYCODE[keycode]))
-		return true
 	# A/D = step INNER (items/pages within the active tab) — _on_navigate has
 	# always implemented this per-tab (Arc paging, Self icon paging, Story
 	# crawl, Guide paging) but was never wired to a keypress (wave-3 sensor
@@ -2579,12 +2520,7 @@ func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
 				_self_picker_slot = digit_slot
 				_refresh_body()
 			return true
-	if _item_index_for_keycode(keycode) >= 0:
-		return true
-	for kc in TAB_BY_KEYCODE.keys():
-		if kc == keycode:
-			return true
-	return false
+	return _item_index_for_keycode(keycode) >= 0
 
 ## G H J K L ; pick rows 0-5 (the shared plot ring). This modal surface keeps its
 ## own 7th row on ' — the gameplay ring no longer owns that key.
@@ -2638,16 +2574,7 @@ func _select_item_in_tab(slot: int) -> void:
 			pass
 
 func _on_navigate(direction: Vector2i) -> void:
-	# Per KEYBOARD_GRAMMAR.md "Selection layer":
-	#   W/S = step OUTER (tabs)
-	#   A/D = step INNER (items / pages within active tab)
-	if direction.y != 0:
-		var order: Array = []
-		for entry in TAB_ROW:
-			order.append(int(entry.get("tab", 0)))
-		var at := maxi(0, order.find(_current_tab))
-		_show_tab(int(order[wrapi(at + signi(direction.y), 0, order.size())]))
-		return
+	# A/D = items / pages within the page.
 	if direction.x == 0:
 		return
 	var step: int = signi(direction.x)

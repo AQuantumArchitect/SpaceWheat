@@ -141,3 +141,57 @@ def test_routes_are_page_ids():
                     if _old(line.split(":", 1)[1])]
     assert bad == []
     assert "_x_tab_for" not in read_source("UI/Managers/OverlayManager.gd")
+
+
+def _gd(*roots):
+    for root in roots:
+        for path in ROOT.glob(root + "/**/*.gd"):
+            yield path.name, path.read_text(encoding="utf-8")
+
+
+def test_no_letter_opens_a_page():
+    table = REGISTRY.split("const TOP_LEVEL_MENUS", 1)[1].split("\n]", 1)[0]
+    keys = re.findall(r'"keycode": (-?\w+)', table)
+    assert keys == ["-1", "KEY_Z"], "only the farm (no key) and the system menu: %s" % keys
+    shell = read_source("UI/PlayerShell.gd")
+    assert "_toggle_farm_overlay" not in shell and 'menu_group == "game"' not in shell
+    for path in ROOT.glob("UI/Overlays/*.gd"):
+        if path.name == "EscapeMenu.gd":
+            continue  # the system menu is not a page; its own tabs stay
+        src = path.read_text(encoding="utf-8")
+        assert "TAB_BY_KEYCODE" not in src and "biome_index_for_keycode" not in src, path.name
+        for row in re.findall(r"const TAB_ROW := \[(.*?)\n\]", src, re.S):
+            assert '"key"' not in row, path.name
+    assert "_on_unhandled_key" not in read_source("UI/Core/Surface.gd")
+    assert "KEY_" not in read_source("UI/Core/SurfaceRooms.gd")
+
+
+def test_one_door_per_page():
+    pages = "|".join(SURFACES) + "|neighborhood_graph|time"
+    door = re.compile(r'(?:open_overlay|toggle_overlay)\(\s*"(?:%s)"' % pages)
+    bad = [name for name, src in _gd("UI", "Core") if name != "OverlayManager.gd" and door.search(src)]
+    assert bad == []
+
+
+def test_the_step_keys_are_claimed_once():
+    bindings = read_source("UI/Core/InputBindingRegistry.gd")
+    assert "SUBSPACE_" not in bindings and "OVERLAY_SHORTCUTS" not in bindings
+    assert "_handle_subspace_row_input" not in read_source("UI/Core/QuantumInstrumentInput.gd")
+    claims = sorted(name for name, src in _gd("UI", "Core") if re.search(r"\bKEY_(COMMA|PERIOD)\b", src))
+    assert claims == ["InputBindingRegistry.gd"]
+    assert re.findall(r'(?m)^const STEP_(?:NEXT|PREV)_KEY := "(.)"', REGISTRY) == [".", ","]
+
+
+def test_guide_targets_are_on_every_hat():
+    """A walk is a number of steps through the worn hat's list, so what the guide and the
+    banner send the player to has to be on all of them."""
+    shared = {name for name, value in _consts().items() if name.startswith("PAGE_") and value in _shared()}
+    door = re.compile(r"\b(?:_go|page_walk|_way_to|_way_lead|_page_key)\(\s*MenuRegistry\.(PAGE_\w+)")
+    asked = set()
+    for path in ("Core/Campaign/Guide.gd", "UI/Core/UIProgression.gd"):
+        src = read_source(path)
+        asked.update(door.findall(src))
+        assert set(re.findall(r'\b(?:_go|page_walk)\(\s*"([^"]*)"', src)) <= {"quests/"}, path
+    assert {"PAGE_ARC", "PAGE_DEALS"} <= asked <= shared, asked
+    surfaces = set(re.findall(r'\b_open_surface\("(\w+)"', read_source("Core/Campaign/Guide.gd")))
+    assert surfaces == {"deals"}, "the one board walk built from a name"

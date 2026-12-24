@@ -2,7 +2,8 @@ extends "res://tests/smoke_test_base.gd"
 
 ## One host: every page opens through OverlayManager.show_page, on the real stack and the
 ## real overlays. Also the doors that go through it (routes, the board doors, the Network
-## page's R), the lock line, the worn hat's step list and the Ace's time page.
+## page's R), the lock line, the worn hat's step list and the Ace's time page. Then the same
+## pages walked on a real PlayerShell by the two step keys, the menu row and the pager.
 
 const OverlayManagerScript = preload("res://UI/Managers/OverlayManager.gd")
 const OverlayStackScript = preload("res://UI/Managers/OverlayStackManager.gd")
@@ -138,6 +139,12 @@ func _run() -> void:
 	_locked_pages_and_step_list(gsm, qm)
 
 	om.close_all_overlays()
+	gsm.active_farm = null
+	for node in [shell, om, stack, base, qm]:
+		node.queue_free()
+	await _frames(3)
+	await _shell_steps()
+
 	gsm.active_farm = prev_farm
 	ToolConfigScript.current_frame = prev_hat
 	_finish("Menu pages smoke")
@@ -298,3 +305,212 @@ func _locked_pages_and_step_list(gsm, qm) -> void:
 	qm.active_quests = {0: {"category": "TUTORIAL", "tutorial_step": 1}}
 	_check(om.step_list() == ["play", "controls/arc", "quests/deals", "controls/guide"],
 			"Deals joins at step 1", str(om.step_list()))
+
+# ---------------------------------------------------------------- the step keys, on the shell
+
+const GraphScript = preload("res://Core/Campaign/SurfaceGraph.gd")
+
+var real: Node
+
+
+func _press(code: Key, echo := false, ctrl := false) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = true
+	event.echo = echo
+	event.ctrl_pressed = ctrl
+	real._input(event)
+
+
+func _tap(control: Control) -> void:
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = false
+	touch.position = control.get_global_rect().get_center()
+	await process_frame
+	control.gui_input.emit(touch)
+
+
+func _shell_steps() -> void:
+	real = load("res://UI/PlayerShell.tscn").instantiate()
+	root.add_child(real)
+	await _frames(4)
+	real._farm_attached = true
+	om = real.overlay_manager
+	stack = real.overlay_stack
+	_check(om != null and stack != null, "the shell mounted its host")
+	_each_hat_walks_its_list()
+	_no_letter_opens_and_no_tab_key_turns()
+	_escape_and_system_stay_apart()
+	await _row_and_pager_step_like_keys()
+	_routes_off_the_list()
+	_graph_walks_the_lists()
+	_spotlight_finds_the_arrows()
+	await _arrows_are_touchable()
+	om.close_all_overlays()
+	ToolConfigScript.current_frame = "captain"
+	real.queue_free()
+	await _frames(2)
+
+
+func _each_hat_walks_its_list() -> void:
+	for hat in ToolConfigScript.FRAME_IDS:
+		ToolConfigScript.current_frame = hat
+		om.close_all_overlays()
+		var want: Array = MenuRegistryScript.pages_for_hat(hat)
+		_check(om.step_list() == want, "%s: with no flags to lock them, every page is stepped" % hat,
+				str(om.step_list()))
+		var seen: Array = []
+		for _i in range(want.size()):
+			_press(KEY_PERIOD)
+			seen.append(om.page_id())
+		var ahead: Array = want.slice(1)
+		ahead.append("play")
+		_check(seen == ahead, "%s: period visits its pages in order, then the farm" % hat, str(seen))
+		seen = []
+		for _i in range(want.size()):
+			_press(KEY_COMMA)
+			seen.append(om.page_id())
+		var back: Array = want.slice(1)
+		back.reverse()
+		back.append("play")
+		_check(seen == back, "%s: comma walks them back" % hat, str(seen))
+	ToolConfigScript.current_frame = "captain"
+	for code in [KEY_PERIOD, KEY_COMMA]:
+		_press(code, true)
+		_press(code, false, true)
+	_check(om.page_id() == "play" and stack.size() == 1, "a repeat or a chord steps nowhere", om.page_id())
+
+
+func _no_letter_opens_and_no_tab_key_turns() -> void:
+	om.close_all_overlays()
+	for code in [KEY_X, KEY_C, KEY_V, KEY_B, KEY_N, KEY_M, KEY_BRACKETLEFT]:
+		_press(code)
+		_check(stack.size() == 1, "%s on the farm opens nothing" % OS.get_keycode_string(code),
+				om.page_id())
+		om.close_all_overlays()
+	for page in MenuRegistryScript.PAGES:
+		om.show_page(page)
+		for code in [KEY_T, KEY_Y, KEY_U, KEY_I, KEY_O, KEY_P, KEY_BRACKETLEFT, KEY_BRACKETRIGHT]:
+			_press(code)
+			if MenuRegistryScript.is_transparent(page) and om.page_id() != page:
+				om.show_page(page)  # field keys pass through the microscope
+				continue
+			_check(om.page_id() == page, "%s leaves %s where it is" % [OS.get_keycode_string(code), page],
+					om.page_id())
+	om.close_all_overlays()
+
+
+func _escape_and_system_stay_apart() -> void:
+	om.show_page("controls/guide")
+	_press(KEY_ESCAPE)
+	_check(om.page_id() == "play", "Escape on a page returns to the farm", om.page_id())
+	_press(KEY_ESCAPE)
+	var menu = om.overlays["escape_menu"]
+	_check(stack.get_top() == menu, "Escape on the farm opens the system menu")
+	for code in [KEY_PERIOD, KEY_COMMA]:
+		_press(code)
+		_check(stack.get_top() == menu and om.page_id() == "", "a step key leaves the system menu be")
+	_check(menu.find_child("MenuPages", true, false) == null, "the system menu has no pager")
+	om.close_all_overlays()
+	_press(KEY_Z)
+	_check(stack.get_top() == menu, "Z opens the system menu")
+	om.close_all_overlays()
+
+
+func _row_and_pager_step_like_keys() -> void:
+	var row = real.menu_row
+	_check(row != null, "the shell has a menu row")
+	row.visible = true
+	om.show_page("controls/arc")
+	om.close_all_overlays()
+	await _frames(2)
+	_check(row.buttons.size() == 4, "farm, two arrows, system", str(row.buttons.size()))
+	var next_chip: Control = row.get_button_pulse_target(".")
+	var prev_chip: Control = row.get_button_pulse_target(",")
+	_check(next_chip != null and next_chip.text == "›" and prev_chip != null and prev_chip.text == "‹",
+			"the step keys name the arrows")
+	_check(row.get_button_pulse_target("Z") != null and row.get_button_pulse_target("X") == null,
+			"Z names the system chip; no letter names a page")
+	row._on_button_selected(2)
+	_check(om.page_id() == "controls/arc", "the row's right arrow steps forward", om.page_id())
+	await _frames(2)
+	var arc = stack.get_top()
+	_check(arc.pager_arrow(1) != null and arc.pager_arrow(-1) != null, "the page carries its arrows")
+	await _tap(arc.pager_arrow(1))
+	_check(om.page_id() == "quests/deals" and stack.size() == 2, "the panel's right arrow steps like a key",
+			om.page_id())
+	await _tap(stack.get_top().pager_arrow(-1))
+	_check(om.page_id() == "controls/arc", "and the left arrow steps back", om.page_id())
+	await _frames(2)
+	row._on_button_selected(1)
+	_check(om.page_id() == "play", "the row's left arrow from the first page is the farm", om.page_id())
+
+
+func _routes_off_the_list() -> void:
+	ToolConfigScript.current_frame = "captain"
+	om.open_event_home("controls/story")
+	_check(om.page_id() == "controls/story", "a toast route opens a page the worn hat does not list",
+			om.page_id())
+	_press(KEY_PERIOD)
+	_check(om.page_id() == "controls/arc", "and the next step is the hat's first page", om.page_id())
+	om.close_all_overlays()
+
+
+func _graph_walks_the_lists() -> void:
+	for hat in ToolConfigScript.FRAME_IDS:
+		ToolConfigScript.current_frame = hat
+		om.close_all_overlays()
+		var arc: Array = GraphScript.path("controls/arc", "field")
+		var deals: Array = GraphScript.path("quests/deals", "field")
+		var merchant: bool = hat == "merchant"
+		_check(arc.size() == (2 if merchant else 1) and str(arc[0][1]) == ".",
+				"%s: the Arc is period from the farm" % hat, str(arc))
+		_check(deals.size() == (1 if merchant else 2), "%s: Deals is steps from the farm" % hat, str(deals))
+	ToolConfigScript.current_frame = "captain"
+	var back: Array = GraphScript.path("field", "controls/guide")
+	_check(back.size() == 1 and str(back[0][1]) == GraphScript.close_key(),
+			"from a page the farm is the close key", str(back))
+	_check(GraphScript.path("field", "biome_detail/supports").is_empty(),
+			"the microscope passes field keys through")
+
+
+func _spotlight_finds_the_arrows() -> void:
+	var spot: Node = load("res://UI/Widgets/ObjectiveSpotlight.gd").new()
+	real.add_child(spot)
+	spot.setup(real.action_bar_manager)
+	_check(spot != null, "the spotlight is mounted")
+	if spot == null:
+		return
+	om.close_all_overlays()
+	real.menu_row._rebuild_buttons()
+	_check(spot._resolve_target(".") == real.menu_row.get_button_pulse_target("."),
+			"on the farm the pulse is the row's arrow")
+	om.show_page("controls/arc")
+	_check(spot._resolve_target(".") == stack.get_top().pager_arrow(1),
+			"with a page open it is the page's arrow")
+	om.close_all_overlays()
+
+
+## project.godot stretches a 1280x720 canvas; an 800-wide tablet renders it at 0.625.
+func _arrows_are_touchable() -> void:
+	root.size = Vector2i(800, 450)
+	await _frames(3)
+	om.show_page("controls/arc")
+	await _frames(3)
+	var scale: float = root.get_stretch_transform().get_scale().y
+	_check(scale < 0.7, "the window is stretched down", str(scale))
+	var arrow: Control = stack.get_top().pager_arrow(1)
+	_check(arrow.size.x * scale >= 43.9 and arrow.size.y * scale >= 43.9,
+			"the panel arrow is 44 rendered pixels", "%s at %.3f" % [arrow.size, scale])
+	real.menu_row.visible = true
+	real.menu_row._rebuild_buttons()
+	om.close_all_overlays()
+	await _frames(3)
+	var chip: Control = real.menu_row.buttons[2].container
+	# A container never lays a child out below its minimum once shown; this shell has no
+	# farm, so the row band stays hidden and unsorted: the minimum is the claim.
+	_check(chip.custom_minimum_size.x * scale >= 43.9 and chip.custom_minimum_size.y * scale >= 43.9,
+			"the row arrow is 44 rendered pixels", "%s at %.3f" % [chip.custom_minimum_size, scale])
+	print("row chip visible_in_tree=", chip.is_visible_in_tree(), " size=", chip.size)
+	om.close_all_overlays()

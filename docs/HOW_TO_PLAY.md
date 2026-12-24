@@ -34,8 +34,8 @@ you a chain of small asks on the quest board.
 5. On the Ace, **E** pauses time (and on menu surfaces, E is "tell me more"); **F**
    plays a paused world on, and with time running it fast-forwards (1🍞): let the
    odds spin. **Q** plays back what you saw, free.
-6. **C** opens the quest board: market offers to accept, and your active
-   commitments. Early tutorial steps appear among the offers — each teaches
+6. The **Deals** page (step to it with `.`) is the quest board: market offers to
+   accept, and your active commitments. Early tutorial steps appear among the offers — each teaches
    one mechanic and its progress bar fills as the live state approaches the
    ask. The bar is the teacher.
 
@@ -89,7 +89,7 @@ can change was never physics.
 ## Contracts and teachings — how the early story moves
 
 The early acts advance on **kept contracts**: accept a delivery on the board
-(**C**, market tab **Y**), gather fresh, claim it in Commitments (**C → U**).
+(step to the **Deals** page), gather fresh, claim it on the same page.
 Every kept contract raises that faction's standing — and standing is the
 early game's whole ladder: factions **teach** you their words when they
 count you reliable (the claim of a teaching quest IS the lesson), taught
@@ -120,8 +120,8 @@ to your vocabulary.
 
 Your payout vocabulary includes your home biome's words and the words you've
 incorporated. Strike a glowing plot with a known word for **×4**. A faintly
-highlighted plot that only shares an emoji pays **×2**. The Arc tab
-(**X → I**) shows which biomes and berry counts the story asks for.
+highlighted plot that only shares an emoji pays **×2**. The Arc page
+shows which biomes and berry counts the story asks for.
 
 Three things the impatient learn the hard way: loops only ripen while **time
 flows** (on the Ace, E pauses the world and F plays it on — the ⏸/▶ toast tells you which);
@@ -141,18 +141,23 @@ had not attended at that moment, and a place you were not looking at, are dark. 
 at the present again, or drag the bar to its right end. The record is not saved:
 after a load it starts again.
 
-## The surfaces (letter row)
+## The pages
 
-- **C** — quest board: offers, contracts, the tutorial chain. Press **E**
-  on any offer to read the faction's *resonance* with this biome — which
-  axiom sings, which grates, and how they sit with who *you* are becoming.
-- **V** — vocabulary atlas: the icons you know, and the ones you've seen.
-- **B** — biome inspector. **N** — the network view: manifold, bridges, and
-  (under its P tab) the density matrix itself as a heatmap.
-- **M** — the affinity hypercube: the world's factions plotted on their
+**`.`** steps forward through the pages of the hat you wear and **`,`** steps
+back; the farm is one stop on the walk, and the arrows **‹ ›** on the bottom row
+and on each page do the same. Arc, Deals and Guide are on every hat; wearing
+another hat adds its own.
+
+- **Deals** — offers, contracts, the tutorial chain. Press **E** on any offer to
+  read the faction's *resonance* with this biome — which axiom sings, which
+  grates, and how they sit with who *you* are becoming.
+- **Icon hat** — the vocabulary atlas: the icons you know, and the ones you've seen.
+- **Druid** — the microscope and the density matrix. **Captain** — the network
+  view and the maps.
+- **Demos** — the affinity hypercube: the world's factions plotted on their
   alignment axes — where *you* sit among them, read back as physics.
-- **X** — the Guide: an in-game version of all of this, plus the glossary
-  (twenty canonical terms) and a list of experiments to try.
+- **Guide** — an in-game version of all of this, plus the glossary (twenty
+  canonical terms) and a list of experiments to try.
 - **Z / ESC** — system menu: save, load, new run. The Save page also lists a
   story save for each story beat of this run; load one to go back to it.
 - **F12** — postcard: captures the view with the physics watermark in the
@@ -162,8 +167,7 @@ after a load it starts again.
 
 `T Y U I O P` — the icons of the graph above you; one moves you to that place if it is charted (or tap a biome's labelled orb on the field's
 left rail). `G H J K L ;` — plots (the game starts with none picked; G or a tap picks
-one). `'` — let go of the selection; `Shift+'` — select all plots. `W A S D` — spin the selection cylinder (frames / biomes / plots /
-surfaces).
+one). `'` — let go of the selection; `Shift+'` — select all plots.
 
 ## Where it goes from here
 
@@ -172,7 +176,7 @@ Berry phase), depths that never move (the spectrum), a chain that protects
 its ends, braids that care about order — and after the story's door opens,
 the **wet country**, where the Bath drinks phase and looking becomes the
 only way to keep. (The two post-game campaigns are still in development.) Ripe qubits teach you words; words make you somebody
-(watch your purity resolve in M → Eigenstate); being somebody changes how
+(watch your purity resolve on the Demos' Eigenstate page); being somebody changes how
 every faction treats you.
 
 If a claim in the game sounds too good to be physics, check

@@ -1,9 +1,7 @@
-"""SurfaceRooms is the one grammar table for C and X.
+"""SurfaceRooms names the frames and items of the board and the playthrough surface.
 
-C and X share T and Y: identity / offers. X adds I (Guide) and O (Story); U is unused.
-C has two tabs: Manifold and Deals, one page of glyph lines where the deals you hold are
-lit lines beside the offers. Arc holds offered and signed story work, one page.
-The tabs use this grammar.
+The board has two frames: Manifold and Deals, one page of glyph lines where the deals you
+hold are lit lines beside the offers. Arc holds offered and signed story work, one page.
 """
 import json
 from pathlib import Path
@@ -15,19 +13,14 @@ def src(rel: str) -> str:
     return (ROOT / rel).read_text(encoding="utf-8")
 
 
-def test_surface_rooms_is_the_tyu_table() -> None:
+def test_surface_rooms_names_the_frames_and_the_items() -> None:
     rooms = src("UI/Core/SurfaceRooms.gd")
-    assert 'KEY_IDENTITY := "T"' in rooms
-    assert 'KEY_OFFERS := "Y"' in rooms
-    assert 'KEY_HELD := "U"' in rooms
-    assert 'KEY_INFO := "I"' in rooms
+    assert "KEY_" not in rooms  # no frame has a letter: pages are stepped
     assert "NAME_DEALS" in rooms
     assert "NAME_MARKET" not in rooms and "NAME_COMMITMENTS" not in rooms
     assert "NAME_ARC" in rooms
-    assert "NAME_CHARGE" not in rooms  # X has no Charge room; Arc holds the charges
+    assert "NAME_CHARGE" not in rooms  # the playthrough surface has no Charge room; Arc holds the charges
     assert "NAME_GUIDE" in rooms
-    assert "func c_tabs" in rooms
-    assert "func x_tabs" in rooms
     assert "[X]" not in rooms and "walk_open" not in rooms  # walks come from SurfaceGraph
     assert 'NOUN_C := "Contract"' in rooms
     assert 'NOUN_X := "Teaching"' in rooms
@@ -36,26 +29,16 @@ def test_surface_rooms_is_the_tyu_table() -> None:
     assert "the [%s] %s" in rooms
 
 
-def test_c_and_x_tabs_read_surface_rooms() -> None:
+def test_board_and_playthrough_frames_read_surface_rooms() -> None:
     board = src("UI/Overlays/QuestBoard.gd")
     arc = src("UI/Overlays/ControlsOverlay.gd")
-    for token in (
-        "SurfaceRooms.KEY_IDENTITY",
-        "SurfaceRooms.KEY_OFFERS",
-        "SurfaceRooms.NAME_DEALS",
-    ):
+    for token in ("SurfaceRooms.NAME_MANIFOLD", "SurfaceRooms.NAME_DEALS"):
         assert token in board, token
-    assert "SurfaceRooms.KEY_HELD" not in board   # held deals are lit lines on Deals, no tab
-    for token in (
-        "SurfaceRooms.KEY_IDENTITY",
-        "SurfaceRooms.KEY_OFFERS",
-        "SurfaceRooms.KEY_INFO",
-    ):
+    for token in ("SurfaceRooms.NAME_SELF", "SurfaceRooms.NAME_ARC",
+                  "SurfaceRooms.NAME_GUIDE", "SurfaceRooms.NAME_STORY"):
         assert token in arc, token
-    for gone in ("Tab.CHARGE", "FRAME_CHARGE", "SurfaceRooms.KEY_HELD"):
-        assert gone not in arc, gone
-    # Story (the world's chatter) keeps a tab, on O — after the shared TYUI.
-    assert "SurfaceRooms.KEY_STORY" in arc
+    for gone in ("Tab.CHARGE", "FRAME_CHARGE", "SurfaceRooms.KEY_"):
+        assert gone not in arc + board, gone
 
 
 def test_commitments_are_market_holds_arc_holds_the_story() -> None:

@@ -259,12 +259,10 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
     arc, charge, self_tab = [], [], []
     farm_after, chips_after = farm, chips
     if not farm_only:
-        t("press_key", key="x", settle_frames=10)
-        t("press_key", key="y", settle_frames=10)
+        t("show_page", page="controls/arc")
         arc = _lines(t("overlay_text", under="ControlsOverlay"))
-        t("press_key", key="y", settle_frames=10)   # one Arc page now holds what Charge held
-        charge = _lines(t("overlay_text", under="ControlsOverlay"))
-        t("press_key", key="t", settle_frames=10)
+        charge = list(arc)   # one Arc page now holds what Charge held
+        t("show_page", page="controls/self")
         self_tab = _lines(t("overlay_text", under="ControlsOverlay"))
         t("press_key", key="escape", settle_frames=10)
         farm_after = _lines(t("overlay_text", under="ActFilament"))

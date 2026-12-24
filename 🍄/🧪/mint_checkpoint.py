@@ -49,7 +49,7 @@ def main() -> int:
 
         # Hats and verbs by name (keys from ToolConfig via the rig); menu keys by action.
         hats = Hats(t, press=press)
-        menu = MenuKeys(lambda k, settle=6: press(k, settle=settle))
+        menu = MenuKeys(lambda k, settle=6: press(k, settle=settle), read=t)
 
         def flags():
             return t("story_flags").get("flags_fired", {}) or {}
@@ -126,15 +126,13 @@ def main() -> int:
             hats.verb("captain", "attend", settle=10)
             hats.verb("ace", "measure", settle=12)
             hats.verb("captain", "pop", settle=10)
-            # 1 contracts — accept on the Arc tab, deliver 2×🌾 in Commitments.
+            # 1 contracts — accept on the Arc page, deliver 2×🌾 on Deals.
             #   demos_normal boots with 21×🌾, so the granary covers it.
             menu.open_arc()
-            menu.pick_tab("i")
             menu.pick_row("g")     # the contracts offer is the first Arc row
             menu.accept_row(10)    # accept
             menu.close()
             menu.open_market(6)
-            menu.pick_tab("u")
             menu.pick_row("g")     # the delivery is the first commitment row
             menu.accept_row(12)    # deliver
             menu.close()
@@ -170,7 +168,6 @@ def main() -> int:
                     return True
                 press("y", settle=10)      # stand in the Village (its board)
                 menu.open_market(6)
-                menu.pick_tab("y")         # market tab
                 menu.pick_row("g")         # first offer row
                 menu.accept_row(10)        # accept
                 menu.close()
@@ -187,7 +184,6 @@ def main() -> int:
                 if idx < 0 or idx >= 6:
                     continue
                 menu.open_market(6)
-                menu.pick_tab("u")
                 menu.pick_row("ghjkl;"[idx])
                 menu.accept_row(12)        # claim
                 menu.close()

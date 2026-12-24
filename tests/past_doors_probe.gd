@@ -172,19 +172,19 @@ func _check_playthrough_page() -> void:
 			_ledger())
 	await _enter_past()
 	var before := _ledger()
-	await _key(KEY_X)
+	await _key(KEY_PERIOD)   # one step from the farm is the Arc
 	var page = shell.overlay_manager.get_overlay("controls")
 	_check(shell.overlay_stack.get_top() == page and _veil_up(), "the playthrough page opens veiled")
-	for code in [KEY_Y, KEY_G, KEY_R, KEY_Q]:
+	for code in [KEY_G, KEY_R, KEY_Q]:
 		await _key(code)
 	shell._route_action_key("R")
 	_check(_ledger() == before, "no claim, accept or dismiss in the past")
-	await _key(KEY_X)
-	_check(shell.overlay_stack.is_empty() and farm.is_past(), "its own key closes it")
+	await _key(KEY_COMMA)
+	_check(shell.overlay_stack.is_empty() and farm.is_past(), "a step back to the farm closes it")
 	farm.transport_now()
 	await _frames(3)
-	await _key(KEY_X)
-	for code in [KEY_Y, KEY_G, KEY_R]:
+	await _key(KEY_PERIOD)
+	for code in [KEY_G, KEY_R]:
 		await _key(code)
 	_check(_ledger() != before, "the same keys accept or claim at now")
 	await _key(KEY_ESCAPE)

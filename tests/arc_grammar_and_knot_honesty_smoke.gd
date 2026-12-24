@@ -89,12 +89,12 @@ func _press(shell: PlayerShell, key: Key) -> void:
 func _arc_keyboard() -> void:
 	var shell := _mount_shell()
 	await process_frame
-	_press(shell, KEY_X)
+	shell._farm_attached = true
+	_press(shell, KEY_PERIOD)
 	var overlay = shell.overlay_stack.get_top()
-	_check(overlay is ControlsOverlay, "X opens Playthrough")
+	_check(overlay is ControlsOverlay, "period opens the first page")
 	if overlay is ControlsOverlay:
-		_press(shell, KEY_Y)
-		_check(overlay.get_snapshot()["frame_id"] == "arc", "Y selects Arc")
+		_check(overlay.get_snapshot()["frame_id"] == "arc", "and it is the Arc")
 
 
 func _berry_fast_forward() -> void:

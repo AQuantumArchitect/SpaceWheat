@@ -18,13 +18,12 @@ const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 # Overlay instances
 var quest_board: QuestBoard  # New modal 4-slot quest board (primary interface)
 var escape_menu: EscapeMenu
-# keyboard_hint_button REMOVED - controls/help now lives on Z
 var biome_inspector: BiomeInspectorOverlay  # Biome inspection overlay
 var map_meta_overlay: MapMetaOverlay  # Biome × faction map overlay
 
 # Unified overlay registry
 var overlays: Dictionary = {}  # _name → OverlayBase instance
-var _pending_pair_scope: Array = []  # [biome_a_name, biome_b_name] passed from N → C
+var _pending_pair_scope: Array = []  # [biome_a_name, biome_b_name] from the Network page to Deals
 # Active overlay is tracked by OverlayStackManager
 var inspector_overlay = null  # Density matrix inspector
 var controls_overlay = null  # Keyboard controls reference
@@ -44,6 +43,8 @@ signal menu_resumed()
 
 # Overlay stack signals
 signal overlay_changed(overlay_name: String, is_open: bool)
+## The page on screen, its badge or the worn hat changed (the menu row's captions).
+signal page_changed()
 
 # Once-per-lifetime latch for create_overlays(); a second call is a boot bug.
 var _overlays_created: bool = false
@@ -162,10 +163,10 @@ func create_overlays(parent: Control) -> void:
 	quest_board.quest_accepted.connect(_on_quest_board_quest_accepted)
 	quest_board.quest_completed.connect(_on_quest_board_quest_completed)
 	quest_board.quest_abandoned.connect(_on_quest_board_quest_abandoned)
-	_verbose.info("ui", "📋", "Quest Board created (C key)")
+	_verbose.info("ui", "📋", "Quest Board created")
 	_setup_visibility_processing(quest_board)
 
-	# SimStatsOverlay merged into InspectorOverlay (N key) — perf stats live there.
+	# SimStatsOverlay merged into InspectorOverlay — perf stats live there.
 
 	# Create Escape Menu
 	escape_menu = EscapeMenu.new()
@@ -178,17 +179,15 @@ func create_overlays(parent: Control) -> void:
 
 	# Connect escape menu signals
 	escape_menu.resume_pressed.connect(_on_menu_resume)
-	_verbose.info("ui", "🎮", "Escape menu created (ESC to toggle)")
+	_verbose.info("ui", "🎮", "Escape menu created")
 	_setup_visibility_processing(escape_menu)
-
-	# KeyboardHintButton removed - controls/help now lives on the Z shell menu
 
 	# Create Biome Inspector Overlay (now extends Control with internal CanvasLayer)
 	biome_inspector = BiomeInspectorOverlay.new()
 	# z_index managed by OverlayStackManager via overlay_tier property
 	parent.add_child(biome_inspector)
 	biome_inspector.overlay_closed.connect(_on_biome_inspector_closed)
-	_verbose.info("ui", "🌍", "Biome inspector overlay created (B to toggle)")
+	_verbose.info("ui", "🌍", "Biome inspector overlay created")
 	_setup_visibility_processing(biome_inspector)
 
 	# Create unified overlays
@@ -209,10 +208,6 @@ func update_positions() -> void:
 func _on_biome_inspector_closed() -> void:
 	# Handle biome inspector overlay closed signal
 	pass
-
-
-# _create_keyboard_hint_button REMOVED
-# Z opens ControlsOverlay via PlayerShell, and M is the biome × faction map.
 
 
 # ============================================================================
@@ -272,7 +267,7 @@ func _create_overlays(parent: Control) -> void:
 		parent, WelcomeOverlay.new(), "welcome",
 		{"z_index": 14, "visibility_processing": false})
 
-	# Atom Atlas (V — atoms / icons / signature / affinity)
+	# Atom Atlas (atoms / icons / signature / affinity)
 	atlas_overlay = _spawn_registered_overlay(
 		parent, QubitAtlasOverlay.new(), "atlas", {"z_index": 11})
 
@@ -284,13 +279,11 @@ func _create_overlays(parent: Control) -> void:
 	if biome_inspector:
 		register_overlay("biome_detail", biome_inspector)
 
-	# M surface — biome × faction relationships
+	# Biome × faction relationships
 	map_meta_overlay = _spawn_registered_overlay(
 		parent, MapMetaOverlay.new(), "map_meta")
 
 	# Neighborhood Graph — GraphEdit cluster view of the active biome's reservoir.
-	# No top-level keybind yet (ZXCVBNM is full + in flux); reachable as a menu
-	# button via MenuRegistry (keycode -1). Assign a key when the keymap settles.
 	_spawn_registered_overlay(
 		parent, NeighborhoodGraphOverlay.new(), "neighborhood_graph")
 
@@ -335,6 +328,13 @@ func register_overlay(_name: String, overlay) -> void:
 		var close_callable = Callable(self, "_on_registered_overlay_closed").bind(_name)
 		if not overlay.overlay_closed.is_connected(close_callable):
 			overlay.overlay_closed.connect(close_callable)
+	if MenuRegistry.is_page_overlay(_name) and overlay.has_method("install_menu_navigation"):
+		overlay.install_menu_navigation(step_page, close_all_overlays)
+	# A render re-declares the action chips; a page's badge is re-read with it.
+	if overlay and overlay.has_signal("action_labels_changed"):
+		var labels_callable = Callable(self, "_refresh_page_title").bind(overlay)
+		if not overlay.action_labels_changed.is_connected(labels_callable):
+			overlay.action_labels_changed.connect(labels_callable)
 	if overlay and overlay.has_signal("frame_changed"):
 		var frame_callable = Callable(self, "_on_page_frame_changed").bind(overlay)
 		if not overlay.frame_changed.is_connected(frame_callable):
@@ -349,8 +349,8 @@ func unregister_overlay(_name: String) -> void:
 		_verbose.info("ui", "📋", "Unregistered overlay: %s" % _name)
 
 
-## Write a pair scope without opening an overlay. N calls this on GHJKL selection
-## so that when the player presses C (ZXCVBNM ring), the scope is already set.
+## Write a pair scope without opening an overlay. The Network page calls this on row
+## selection, so that when Deals opens the scope is already set.
 func set_pending_pair_scope(biome_a_name: String, biome_b_name: String) -> void:
 	_pending_pair_scope = [biome_a_name, biome_b_name]
 
@@ -381,8 +381,8 @@ func open_overlay(_name: String) -> bool:
 			var biome = _get_current_biome(farm_ref)
 			if biome:
 				overlay.set_biome(biome)
-		# Pair-mode scope (N → C handoff). Cleared after read so reopening the
-		# C surface without explicit scope returns to single-biome mode.
+		# Pair-mode scope (Network → Deals). Cleared after read so reopening Deals
+		# without an explicit scope returns to single-biome mode.
 		if _pending_pair_scope.size() == 2 and overlay.has_method("set_pair_scope"):
 			var scope_a: String = str(_pending_pair_scope[0])
 			var scope_b: String = str(_pending_pair_scope[1])
@@ -588,6 +588,27 @@ func step_list() -> Array[String]:
 	return pages
 
 
+## One page on (+1) or back (-1) through step_list(), wrapping; the farm closes what is
+## open. A page the worn hat does not list counts as the farm. False when something that
+## is not a page is on top: Escape stays apart.
+func step_page(direction: int) -> bool:
+	var here := page_id()
+	if direction == 0 or here == "" or overlay_stack == null:
+		return false
+	var page := page_beside(direction)
+	if page == MenuRegistry.FARM:
+		close_all_overlays()
+		return true
+	return show_page(page)
+
+
+## The page one step from the one on screen, the farm included.
+func page_beside(direction: int) -> String:
+	var pages := step_list()
+	var at := maxi(0, pages.find(page_id()))
+	return pages[posmod(at + signi(direction), pages.size())]
+
+
 ## The page on screen: the farm, a page id, or "" (the system menu, welcome or a debug
 ## panel is on top).
 func page_id() -> String:
@@ -612,6 +633,12 @@ func _on_page_frame_changed(_new_frame: String, _prev_frame: String, overlay) ->
 	_refresh_page_title(overlay)
 
 
+## The worn hat changed under an open page: retitle it.
+func refresh_page() -> void:
+	_refresh_page_title(get_active_overlay())
+	page_changed.emit()
+
+
 ## "<hat> · <page> <badge>" on the page on screen.
 func _refresh_page_title(overlay) -> void:
 	var page := page_id()
@@ -624,7 +651,10 @@ func _refresh_page_title(overlay) -> void:
 	var badge := page_badge(page)
 	if badge != "":
 		title = "%s %s" % [title, badge]
+	if title == str(overlay.panel_title):
+		return
 	overlay.set_title(title)
+	page_changed.emit()
 
 
 ## A route (a toast tap, a banner tap, a path chip) is a page id, or one of

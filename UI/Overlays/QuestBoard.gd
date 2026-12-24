@@ -36,12 +36,11 @@ const GlyphLineScript := preload("res://UI/Widgets/GlyphLine.gd")
 const GlyphPageScript := preload("res://UI/Widgets/GlyphPage.gd")
 const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
-## C and X share one grammar (SurfaceRooms; the campaign keymap mirrors it
-## for SurfaceGraph): T identity, Y offers. On C the deals you hold are lit lines on the
-## same page as the offers — signed story beats live on the Arc.
+## The board's two frames. The deals you hold are lit lines on the same page as the offers
+## — signed story beats live on the Arc.
 const TAB_ROW := [
-	{"key": SurfaceRooms.KEY_IDENTITY, "frame": FRAME_MANIFOLD, "name": SurfaceRooms.NAME_MANIFOLD},
-	{"key": SurfaceRooms.KEY_OFFERS,   "frame": FRAME_DEALS,    "name": SurfaceRooms.NAME_DEALS},
+	{"frame": FRAME_MANIFOLD, "name": SurfaceRooms.NAME_MANIFOLD},
+	{"frame": FRAME_DEALS,    "name": SurfaceRooms.NAME_DEALS},
 ]
 
 # Item labels (G-;); keycode→slot via InputBindingRegistry.plot_index_for_keycode.
@@ -103,8 +102,6 @@ var _deals_view: String = "open"   # "open" | "history"
 # UI nodes
 var _status_line: Label = null
 var _scope_line: Label = null
-var _tab_row_box: HBoxContainer = null
-var _tab_labels: Dictionary = {}
 var _body_box: VBoxContainer = null
 var _verb_palette: PanelContainer = null
 var _verb_chip_box: HBoxContainer = null
@@ -218,8 +215,6 @@ func _build_content(container: Control) -> void:
 	_scope_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	container.add_child(_scope_line)
 
-	_build_tab_row(container)
-
 	var sep := HSeparator.new()
 	sep.add_theme_color_override("color", Color(0.4, 0.35, 0.5, 0.5))
 	container.add_child(sep)
@@ -237,17 +232,6 @@ func _build_content(container: Control) -> void:
 	_build_verb_chips(container)
 	_build_close_hint(container)
 	_render_all()
-
-func _build_tab_row(container: Control) -> void:
-	# Shared frame-tab builder (slop knot #17); ClickWire replaces the old
-	# hand-rolled gui_input handler — same release edge and accept-then-
-	# set_frame order, plus the pointing-hand cursor the other tab rows had.
-	var row := _build_frame_tab_row(container, TAB_ROW,
-		{"name_prefix": "BoardTab_", "font_size": 15})
-	_tab_row_box = row["box"]
-	_tab_labels = row["labels"]
-	for tab_key in _tab_labels:
-		ObjectiveTargets.register(str(tab_key), _tab_labels[tab_key])
 
 func _build_verb_chips(container: Control) -> void:
 	_verb_palette = PanelContainer.new()
@@ -310,9 +294,6 @@ func _build_close_hint(container: Control) -> void:
 # =============================================================================
 
 func _on_unhandled_key(keycode: int, event: InputEvent) -> bool:
-	if super._on_unhandled_key(keycode, event):
-		_on_frame_changed_local()
-		return true
 	# A/D = step INNER (the item page inside the active tab), the same layer
 	# ControlsOverlay/EscapeMenu/QubitAtlasOverlay bind. Before this the board's
 	# six-key ring could only ever address the first six rows of any list.
@@ -686,7 +667,6 @@ func _render_all() -> void:
 	# showing six empty slots over a non-empty list.
 	_item_page = clampi(_item_page, 0, _item_page_count(_rc) - 1)
 	_refresh_status()
-	_refresh_tab_row()
 	_refresh_body()
 	_refresh_verb_chips()
 	_refresh_close_hint()
@@ -697,9 +677,9 @@ func _refresh_close_hint() -> void:
 	var paging_hint := "  ·  A/D page" if _current_row_count() > MAX_VISIBLE_ITEMS else ""
 	if frame_id == FRAME_DEALS:
 		var sort_label := str(MARKET_SORT_LABELS.get(_market_sort_mode, "?"))
-		_close_hint.text = "tap a row — again to act  ·  prices move live, [F] locks one  ·  ESC close  ·  T Y tabs%s  ·  [1] Comfort↓  [2] Magnitude↓  [3] Tension↓  [4] history  ·  active: %s" % [paging_hint, sort_label]
+		_close_hint.text = "tap a row — again to act  ·  prices move live, [F] locks one  ·  ESC close%s  ·  [1] Comfort↓  [2] Magnitude↓  [3] Tension↓  [4] history  ·  active: %s" % [paging_hint, sort_label]
 	else:
-		_close_hint.text = "tap a row  ·  ESC close   ·   T Y tabs%s" % paging_hint
+		_close_hint.text = "tap a row  ·  ESC close%s" % paging_hint
 
 func _refresh_status() -> void:
 	if not _status_line:
@@ -729,9 +709,6 @@ func _current_tab_label() -> String:
 		if str(entry.get("frame", "")) == frame_id:
 			return str(entry.get("name", frame_id))
 	return str(frame_id)
-
-func _refresh_tab_row() -> void:
-	_refresh_frame_tab_row(TAB_ROW, _tab_labels)
 
 func _refresh_body() -> void:
 	if not _body_box:

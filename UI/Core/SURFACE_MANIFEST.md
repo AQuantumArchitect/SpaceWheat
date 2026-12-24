@@ -1,6 +1,6 @@
 # Surface Manifest
 
-This is the current target map for the ZXCVBNM ring. If this manifest
+This is the current map of the surfaces and their pages. If this manifest
 conflicts with newer runtime code, newer overlay comments, or fresher
 timestamps, treat the newer code/comments as authoritative and update this
 file on the next pass. Last reconciled against live overlay headers:
@@ -13,74 +13,60 @@ Every entry below extends `UI/Core/Surface.gd` (or is Surface-shaped) and
 emits the canonical snapshot `{surface_id, frame_id, context_id,
 object_focus, visible_data, available_actions, transitions}`.
 
-| id     | Overlay / Node                                 | Pages |
-|--------|------------------------------------------------|-------|
-| farm   | `UI/Core/FarmSurface.gd` (headless participant; same snapshot contract as UI surfaces) | derived from plane: `coherent` / `dissipative` / `probe` |
-| Z      | `UI/Overlays/EscapeMenu.gd` (system)           | Now / Save / New / Balance / Dev — see EscapeMenu.gd header (`TAB_ROW`) |
-| X      | `UI/Overlays/ControlsOverlay.gd` (playthrough) | Self / Story / · / Arc / Guide (U slot honestly empty) — see ControlsOverlay.gd header (`TAB_ROW`) |
-| C      | `UI/Overlays/QuestBoard.gd`                    | Manifold / Market / History — see QuestBoard.gd header (`TAB_ROW`; held contracts pin Market stalls; Arc moved to X) |
-| V      | `UI/Overlays/QubitAtlasOverlay.gd`             | Lexicon / Affinity / Alignment / Coverage / Hints / Subspace — see QubitAtlasOverlay.gd header (`TAB_ROW`) |
-| B      | `UI/Overlays/BiomeInspectorOverlay.gd`         | `supports` (single — pure visual overlay; keys forward to surface beneath) |
-| N      | `UI/Overlays/InspectorOverlay.gd`              | Network / Bridges / Selector / Live / Whole / Matrix — see InspectorOverlay.gd header (`TAB_ROW`; Bridges sub-paginates G/H/J) |
-| M      | `UI/Overlays/MapMetaOverlay.gd`                | Vectors / Eigenstate / Drift / Bits / Atlas / Graph — see MapMetaOverlay.gd header (`TAB_ROW`) |
+| id           | Overlay / Node                                 | Pages (MenuRegistry ids) |
+|--------------|------------------------------------------------|-------|
+| farm         | `UI/Core/FarmSurface.gd` (headless participant; same snapshot contract as UI surfaces) | derived from plane: `coherent` / `dissipative` / `probe` |
+| system       | `UI/Overlays/EscapeMenu.gd` (Z, and ESC on the bare farm) | not a page; its own tabs — see its header |
+| controls     | `UI/Overlays/ControlsOverlay.gd`               | arc / guide / self / story |
+| quests       | `UI/Overlays/QuestBoard.gd`                    | deals / manifold |
+| atlas        | `UI/Overlays/QubitAtlasOverlay.gd`             | lexicon / affinity / alignment / coverage / hints / subspace |
+| biome_detail | `UI/Overlays/BiomeInspectorOverlay.gd`         | supports (transparent: field keys pass through) |
+| inspector    | `UI/Overlays/InspectorOverlay.gd`              | network / bridges / map / live / whole / matrix |
+| map_meta     | `UI/Overlays/MapMetaOverlay.gd`                | vectors / eigen / drift / bits / atlas / graph |
+| neighborhood_graph, time | the neighborhood graph; the Ace's time page | one page each |
 
-## Ring Notes
+## Page Notes
 
-- Z is the system/meta surface around the player: run ("Now"), save/load,
-  new game, the live Balance tunables board, and transitional dev tools.
-  (ESC also reaches it — Z + ESC share the surface.)
-- X is the most personal surface: this playthrough's identity (Self),
-  narrative + faction chatter feed (Story), the story-flag spine (Arc),
-  and how-to-play (Guide, which absorbed the old Verbs reference).
-- C is the contract board. It consumes the N→C handoff when present and
+- The system menu is the surface around the player: run ("Now"), save/load,
+  new game, the live Balance board and dev tools. It is not a page.
+- The Arc page is the story spine, offered and held teachings grouped by arc.
+  Guide is how to play; Self is this playthrough's identity; Story is the
+  world's chatter.
+- Deals is the contract board. It consumes the Network page's handoff when present and
   falls back to current-biome scope when no handoff exists. Its visible
   snapshot surfaces `scope_mode`, `scope_source`, and `scope_counterparty`.
-  The tabs are pipeline-aligned (manifold → market → history). Market is
-  one board: held commitments occupy stalls, offers fill the free ones
-  (hands N/6). Sort modes stay a 1/2/3 chord. History (U) is the ledger
-  of past contracts. The Arc tab moved to X.
-- V is the canonical knowledge surface for atoms, icons, signature, and
-  affinity. It is the signature and inspection atlas.
-- B is the biome microscope, **a pure visual overlay**: single page,
-  no QERF chips, no TYUIOP claims, no `[`/`]` cycling. It mirrors the
-  live instrument's plot selection and renders a richer view (IconCard
-  + marginals strip + entanglement summary). All keys forward through
-  to the surface beneath. The whole-biome / matrix / gates / links /
-  subspace pages migrated to N and V; eigen and per-qubit marginals
-  already live on M as Eigenstate / Bits.
-- N is the biome network / dissipation surface. Its first page is the
-  network view; the selector page is a browseable biome atlas. The
-  network page seeds C and exposes the selected edge in visible_data.
-  N now also carries `whole` (active biome's whole-summary, slot O)
-  and `matrix` (density matrix, slot P), absorbed from B. The
-  `bridges` page sub-paginates G/H/J between admitted-faction bridges,
-  bell-gate history, and dissipation links.
-- M is the biome × faction map, centered on the selected biome. In live
-  code it is the affinity hypercube — the 12-D complex affinity substrate
-  that holds every faction: pairwise relationships (Vectors),
-  principal-axis ranking (Eigenstate), player trajectory (Drift), raw
-  per-faction axis readout (Bits), the spatial cluster view (Atlas), and
-  Graph. Q / R adjust the orbit and zoom on
-  that atlas only.
+  Held deals are lit lines beside the offers; History is its sub-view (1/2).
+- The atlas is the canonical knowledge surface for atoms, icons, signature, and
+  affinity.
+- The microscope is **a pure visual overlay**: single page, no QERF chips. It
+  mirrors the live plot selection and renders a richer view.
+- The Network page is the biome network / dissipation view. Its R opens Deals
+  scoped to the selected edge, which it also exposes in visible_data. The
+  Selector page is the charted places of the world tree, a read-only list.
+- The map pages are the biome x faction affinity hypercube: pairwise
+  relationships (Vectors), principal-axis ranking (Eigenstate), player
+  trajectory (Drift), per-faction axis readout (Bits), the spatial cluster view
+  (Map atlas, where Q / R zoom) and the federation graph.
 
 ## Explicit Page Model
 
-- Every surface uses TYUIOP page slots when it has enough pages to fill them.
-- GHJKL; selects within the current page or page-local list.
-- `[` / `]` cycle pages on the active surface.
-- `,` / `.` cycle top-level overlays.
+- No page has a letter. `.` steps forward through the worn hat's pages and `,`
+  steps back; the farm is one stop on that walk (`MenuRegistry.pages_for_hat`,
+  `OverlayManager.step_page`). The menu row and each panel carry the same two
+  arrows.
+- Arc, Deals and Guide are on every hat (the Merchant leads with Deals); a
+  locked page is skipped.
+- GHJKL; selects within the current page or page-local list; A/D turns a long
+  page.
+- `OverlayManager.show_page` is the one door a page opens through.
 
 ## WIP Boundaries
 
-- V `subspace` is wired to `BiomeStateViews.build_subspace_view` and
-  the N `matrix` slot is the canonical density-matrix view (both
-  migrated from B); follow-up work may iterate the visualization.
-- The faction chatter feed lives inside X's Story tab (GHJKL; cursor into
-  the feed), not as its own page; the old experimental chatter/sculpting
-  page is gone from the tab row.
-- Z keeps `dev` only as a transitional page; it is not the core of the
-  system surface.
-- N's network-to-contract handoff is part of the intended player loop.
+- The atlas `subspace` page is wired to `BiomeStateViews.build_subspace_view` and
+  the `matrix` page is the canonical density-matrix view.
+- The faction chatter feed lives inside the Story page, not as its own page.
+- The system menu keeps `dev` only as a transitional tab.
+- The Network-to-contract handoff is part of the intended player loop.
 
 ## Invariants
 
@@ -93,16 +79,9 @@ See `UI/Core/KEYBOARD_GRAMMAR.md` for the full keyboard grammar.
 - **Stopping time is a verb** (the Ace's Pause, and the middle click).
   An E press elsewhere runs that slot's own verb and the clock keeps running.
 - **F is never pagination.** F is a verb (play / advance / page).
-  Frame cycling is `[` / `]`; menu cycling is `,` / `.`.
-- **No QERF "back" key.** ESC unwinds the overlay stack; ZXCVBNM
-  abandons the current overlay and swaps to a new one. Between them
-  the player can never get stuck.
+- **No QERF "back" key.** ESC unwinds the overlay stack; the step keys leave a
+  page for the next one. Between them the player can never get stuck.
 - **Hat cycling is Tab.** Tab advances; `4`-`0` and backquote direct-pick.
-- **Frame cycling is `[` / `]`.** PlayerShell calls
-  `Surface.cycle_frame(±1)` on the topmost surface. Surfaces that
-  paginate within a single frame may override `cycle_frame()` to
-  repurpose `[/]` to that paginator.
-- **Top-level menu cycling is `,` / `.`** (PlayerShell `_cycle_menu_overlay`).
 - **`Shift+'` is select / clear all** (plain `'` is NULL in gameplay: no plot
   focused). Reserved for surfaces that expose a bulk-select affordance.
 - **Macro/structural actions route through `MacroActions.dispatch()`**
@@ -117,21 +96,10 @@ See `UI/Core/KEYBOARD_GRAMMAR.md` for the full keyboard grammar.
 
 ## WIP History
 
-- The Z/X roles settled as: Z = EscapeMenu (system: which truth — saves,
-  runs, balance, dev), X = ControlsOverlay (playthrough: the current
-  truth — self, story, arc, guide). An earlier pass of this manifest had
-  them swapped; the overlay headers were always the authority.
-- QuestBoard's pages settled as the pipeline tabs Manifold / Market /
-  Commitments; the older comfort / stretch / magnitude / ledger page
-  model survives only as Market sort modes (chord 1/2/3) and the
-  Commitments history sub-view (chord 1/2). Arc moved to X.
-- B was once a multi-frame surface (active / whole / matrix / probabilities
-  / subspace / eigen / gates / links). It is now a pure visual overlay
-  with one page; whole and matrix migrated to N (slots O and P),
-  subspace migrated to V (slot P), gates and links became sub-sections
-  of N's Bridges page (G/H/J), and eigen + marginals are covered by
-  M's Eigenstate and Bits pages.
-- N used to own the biome map. Its selector page is now the browseable atlas;
-  the network page is the handoff and dissipation path.
-- M grew from a two-page biome × faction map (field / atlas) into the
-  six-tab affinity hypercube; the atlas orbit controls carried over.
+- QuestBoard's pages settled as Manifold and Deals; the older comfort / stretch /
+  magnitude / ledger page model survives only as sort modes (chord 1/2/3) and
+  the history sub-view (chord 1/2).
+- The microscope was once multi-frame; whole and matrix moved to the inspector,
+  subspace to the atlas, gates and links into Bridges.
+- Letters used to open each surface and jump between its tabs. Pages are now one
+  list per hat, stepped.

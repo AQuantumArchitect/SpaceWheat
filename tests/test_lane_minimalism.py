@@ -179,7 +179,7 @@ def test_ready_claim_outranks_leftover_arc_accept():
     code = tree_src.split("func cull_code(")[1].split("\nfunc ")[0]
     assert "is_authored(node_id)" in code and "Woodlot" not in code
     grind = src(ROOT / "🍄" / "🧪" / "hive" / "grind_follow.py")
-    assert "banner_c_esc_pong" in grind
+    assert "banner_step_esc_pong" in grind
     assert '"jolt" in blob.lower()' in grind
     assert "def farm_gold" in grind
     assert "opens the arc" in grind
@@ -871,7 +871,7 @@ def test_braid_order_operator_after_hadamard_names_cnot():
     (E in Gate), not Bell-on-Q. Do not mill leftover."""
     shell = src(ROOT / "UI" / "PlayerShell.gd")
     hat_anchor = shell.split(
-        "if kc in [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_N, KEY_M]:"
+        "if kc == KEY_Z or MenuRegistry.page_step(event) != 0:"
     )[1].split("elif kc in [KEY_T")[0]
     assert "instrument_input.set_cursor_layer(1" not in hat_anchor
     assert "elif kc in [KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]:" not in shell

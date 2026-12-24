@@ -59,9 +59,8 @@ def test_one_tab_replaces_arc_and_charge():
         assert gone not in overlay, gone
     assert not re.search(r"\b_arc_rows\(", overlay)
     assert "func _build_arc_page" in overlay
-    keymap = json.loads(read_source("Core/Campaign/campaign.json"))["guide"]["keymap"]
-    ids = [t["id"] for t in keymap["surfaces"]["X"]["tabs"]]
-    assert ids == ["self", "arc", "guide", "story"], ids
+    pages = re.findall(r'(?m)^\t"(controls/\w+)": \{"label"', read_source("UI/Core/MenuRegistry.gd"))
+    assert pages == ["controls/arc", "controls/guide", "controls/self", "controls/story"], pages
 
 
 def test_the_footer_and_key_hints_come_from_the_keymap():
@@ -69,6 +68,7 @@ def test_the_footer_and_key_hints_come_from_the_keymap():
     footer = overlay.split("func _make_arc_footer")[1].split("\nfunc ")[0]
     assert "_verb_cue(" in footer
     assert not re.search(r'text = "\[[A-Z]\]', footer), "a footer label spells its key by hand"
+    assert "tabs" not in overlay.split("_close_hint.text = ")[1].split("\n")[0], "the footer names a tab key"
     verbs = json.loads(read_source("Core/Campaign/campaign.json"))["guide"]["keymap"]["verbs"]
     assert verbs["dismiss"] == "Q" and verbs["accept"] == "R" and verbs["claim"] == "R"
 

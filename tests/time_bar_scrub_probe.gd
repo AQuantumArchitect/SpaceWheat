@@ -294,11 +294,7 @@ func _check_veil(_here: String) -> void:
 	farm.transport_hold()
 	_check(farm.is_past(), "Ace Back enters the past")
 
-	var quests_key := 0
-	for menu in MenuRegistry.get_top_level_menus():
-		if str(menu.id) == "quests":
-			quests_key = int(menu.keycode)
-	await _key(quests_key)
+	await _open_page("quests/deals")
 	var board = shell.overlay_manager.get_overlay("quests")
 	_check(shell.overlay_stack.get_top() == board and _veil_up(), "the board opens veiled")
 	var veil = shell.get_node_or_null("OverlayLayer/PastVeil")
@@ -310,33 +306,38 @@ func _check_veil(_here: String) -> void:
 		return var_to_str([board.frame_id, board.get_visible_data(), shell.quest_manager.active_quests.keys()])
 	var before: String = seen.call()
 	var frame_before: String = board.frame_id
-	await _key(KEY_T)   # the other tab of the board (it opens on Deals)
-	await _key(KEY_R)   # accept the row
+	await _key(KEY_G)   # pick the first row
+	await _key(KEY_R)   # accept it
 	shell._route_action_key("R")
 	shell._route_action_key("Q")
 	_check(seen.call() == before and shell.overlay_stack.get_top() == board,
 			"no key or chip reaches a veiled page", board.frame_id)
 	await _key(KEY_ESCAPE)
 	_check(shell.overlay_stack.is_empty() and not _veil_up(), "Escape closes the veiled page")
-	await _key(quests_key)
-	await _key(quests_key)
-	_check(shell.overlay_stack.is_empty(), "the page's own key closes it too")
+	await _open_page("quests/deals")
+	await _key(KEY_PERIOD)
+	_check(shell.overlay_manager.page_id() != "quests/deals" and farm.is_past(), "a step leaves a veiled page",
+			shell.overlay_manager.page_id())
+	await _key(KEY_ESCAPE)
 	await _check_veil_tap()
 	_check(bar._history != null, "the bar is up")
-	await _key(quests_key)
+	await _open_page("quests/deals")
 	_check(not bar._has_point(bar._track.get_center()), "the bar takes no pointer while a page is open")
 	farm.transport_now()
 	await _frames(3)
 	_check(not _veil_up(), "back at now the veil lifts off the open page")
-	await _key(KEY_T)
-	_check(board.frame_id != frame_before, "and the same key acts on it", board.frame_id)
+	var acted := {"quests": var_to_str(shell.quest_manager.active_quests.keys())}
+	await _key(KEY_G)
+	await _key(KEY_E)
+	_check(seen.call() != before or var_to_str(shell.quest_manager.active_quests.keys()) != acted.quests,
+			"and the same keys act on it", board.frame_id)
 	farm.transport_back()
 	farm.transport_hold()
 	await _frames(3)
 	_check(_veil_up(), "the past entered under an open page veils it")
 	await _key(KEY_ESCAPE)
 
-	await _check_veil_f(quests_key)
+	await _check_veil_f()
 
 	await _key(KEY_ESCAPE)
 	var menu = shell.overlay_manager.get_overlay("escape_menu")
@@ -364,15 +365,13 @@ func _check_line_names_no_key(line: String) -> void:
 func _check_veil_tap() -> void:
 	var tried := 0
 	var quests_before := var_to_str(shell.quest_manager.active_quests.keys())
-	for menu in MenuRegistry.get_top_level_menus():
-		if not str(menu.id) in ["quests", "atlas", "map_meta"]:
-			continue
+	for page in ["quests/deals", "atlas/lexicon", "map_meta/vectors"]:
 		tried += 1
-		await _key(int(menu.keycode))
-		_check(_veil_up(), "%s opens veiled for the tap" % str(menu.id))
+		await _open_page(page)
+		_check(_veil_up(), "%s opens veiled for the tap" % page)
 		await _click(shell.get_viewport_rect().get_center())
 		_check(shell.overlay_stack.is_empty() and not _veil_up() and farm.is_past(),
-				"a tap on the veil closes %s and the past stands" % str(menu.id))
+				"a tap on the veil closes %s and the past stands" % page)
 		if not shell.overlay_stack.is_empty():
 			await _key(KEY_ESCAPE)
 	_check(tried == 3, "three veiled pages were tapped", str(tried))
@@ -381,19 +380,21 @@ func _check_veil_tap() -> void:
 
 ## F on a veiled page: the key and the chip do one thing. A page with no F verb of its own
 ## closes (F is the shell's close key); a page that binds F keeps it, and the veil drops it.
-func _check_veil_f(quests_key: int) -> void:
+func _open_page(page: String) -> void:
+	shell.overlay_manager.show_page(page)
+	await _frames(3)
+
+
+func _check_veil_f() -> void:
 	var presses := {
 		"key": func() -> void: await _key(KEY_F),
 		"chip": func() -> void: shell._route_action_key("F"),
 	}
 	var pages := 0
-	for menu in MenuRegistry.get_top_level_menus():
-		var id := str(menu.id)
-		if id != "atlas" and id != "map_meta":
-			continue
+	for id in ["atlas/lexicon", "map_meta/vectors"]:
 		pages += 1
 		for how in presses:
-			await _key(int(menu.keycode))
+			await _open_page(id)
 			_check(_veil_up(), "%s opens veiled" % id)
 			await presses[how].call()
 			await _frames(3)
@@ -405,7 +406,7 @@ func _check_veil_f(quests_key: int) -> void:
 
 	var board = shell.overlay_manager.get_overlay("quests")
 	for how in presses:
-		await _key(quests_key)
+		await _open_page("quests/deals")
 		await presses[how].call()
 		await _frames(3)
 		_check(shell.overlay_stack.get_top() == board and _veil_up() and farm.is_past(),

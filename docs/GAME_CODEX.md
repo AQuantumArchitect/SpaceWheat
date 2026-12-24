@@ -218,7 +218,7 @@ A four-layer cylinder; the active layer decides what a letter row selects.
 
 | Layer | Ring | Keys | Selects |
 |------:|------|------|---------|
-| 0 | surface | `Z X C V B N M` | which overlay |
+| 0 | surface | `,` `.` | which page of the worn hat (the farm is one stop) |
 | 1 | frame | ``4 5 6 7 8 9 0 ` `` | which archetype hat |
 | 2 | parent ring | `T Y U I O P` | which icon of the graph above you (a charted one moves you there) |
 | 3 | plot | `G H J K L ;` | which plot/qubit |
@@ -272,24 +272,31 @@ the same press costs 4👥. Gathering releases an empty bank for free. With
 no marks or tapped plot, Mass Attend sweeps the current biome. A partial
 batch reports how many plots ran and what the whole batch would have cost.
 
-### 5.4 Surfaces (the ZXCVBNM ring)
+### 5.4 Surfaces and pages
 All extend `UI/Core/Surface.gd` and emit one snapshot contract the action bar reads.
+No page has a letter: `.` steps forward and `,` back through the worn hat's list,
+with the farm on the walk, and the menu row and every panel carry the same arrows
+(`UI/Core/MenuRegistry.gd`, `OverlayManager.step_page`). Arc, Deals and Guide are
+on every hat; locked pages are skipped.
 
-| Key | Surface | Tabs / purpose |
-|----:|---------|----------------|
-| *(base)* | **Farm** | live gameplay: plot grid + biome spindle |
-| Z | **EscapeMenu** (system) | Now / Save / New / **Balance** / Dev |
-| X | **ControlsOverlay** (playthrough) | Self / Story / · / **Arc** / Guide |
-| C | **QuestBoard** | Manifold / Market / Commitments |
-| V | **Qubit Atlas** | Lexicon / Affinity / Alignment / Coverage / Hints / Subspace |
-| B | **Biome Microscope** | single-plot detail; *transparent overlay* (keys pass through) |
-| N | **Inspector** | Network / Bridges / Selector / Live / Whole / Matrix |
-| M | **MapMeta** (affinity hypercube) | Vectors / Eigenstate / Drift / Bits / Atlas / Graph |
+**Pages per hat** (after the shared Arc / Deals / Guide):
 
-*(The recent menu re-org moved Arc C→X and Balance X→Z; both kept key `I`.)*
+| Hat | Its own pages |
+|-----|---------------|
+| Icon | Self, atlas (Lexicon / Affinity / Alignment / Coverage / Hints) |
+| Merchant | (leads with Deals) |
+| Druid | Microscope, Subspace, Whole, Matrix |
+| Operator | Manifold, Bridges |
+| Spark | Bridges |
+| Ace | Time |
+| Captain | Network, Selector, Map atlas, Map graph, Neighborhood graph |
+| Demos | Vectors, Eigenstate, Drift, Bits, Story, Live |
+
+The **system menu** (Now / Save / New / Balance / Dev) is not a page: `Z` opens it
+anywhere, `ESC` closes a page first and opens the system menu on the bare farm.
 
 ### 5.5 Input path (one decoder)
-`PlayerShell._input` takes F for a toast that offers a page, forwards ring-nav to
+`PlayerShell._input` takes F for a toast that offers a page, forwards the cursor anchor to
 `QuantumInstrumentInput`, and routes to an open overlay or the shell. Otherwise it
 falls through to `QuantumInstrumentInput._unhandled_key_input`, the single decoder:
 hat / sub-mode / biome / plot / subspace / QERF. A QERF press →

@@ -125,7 +125,7 @@ def main():
               f"revealed={len(bs.get('revealed_plots', []))})")
 
         # --- 5. Toast above the QuestBoard overlay (eyeball shot). ---
-        press("c", settle=8)  # QuestBoard
+        t("show_page", page="quests/deals")  # QuestBoard
         t("toast", text="[b]TOAST LAYER TEST[/b] — must render above this overlay", importance=3)
         shot("rv_toast")
         press("escape", settle=6)

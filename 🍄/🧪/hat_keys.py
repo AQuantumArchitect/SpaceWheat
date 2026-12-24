@@ -188,15 +188,41 @@ class Hats:
 
 
 class MenuKeys:
-    """One named helper per menu action. Menu and page keys are not hats; they
-    are kept here so a later stage that re-seats the menu edits this class only.
+    """One named helper per menu action. A menu has no letter: a page is reached by
+    stepping the worn hat's list, which `read("menu_pages")` returns.
     `press(key, settle)` is the caller's counted menu press."""
 
-    def __init__(self, press: Callable[..., object]):
-        self._p = press
+    ARC = "controls/arc"
+    DEALS = "quests/deals"
 
-    def open_arc(self, settle=6):          # X: the quest board
-        return self._p("x", settle=settle)
+    def __init__(self, press: Callable[..., object], read: Optional[Callable[..., dict]] = None):
+        self._p = press
+        self._read = read
+
+    def show(self, page, settle=6):
+        """Step to `page` the shorter way round, and check that it is on screen."""
+        state = self._read("menu_pages")
+        if state.get("page") == page:
+            return state
+        pages = list(state.get("pages") or [])
+        if page not in pages:
+            raise ValueError("%s is not on %s's list: %s" % (page, state.get("hat"), pages))
+        at = pages.index(state["page"]) if state.get("page") in pages else 0
+        to = pages.index(page)
+        ahead, behind = (to - at) % len(pages), (at - to) % len(pages)
+        key = state["next_key"] if ahead <= behind else state["prev_key"]
+        for _ in range(min(ahead, behind)):
+            self._p(key, settle=settle)
+        state = self._read("menu_pages")
+        if state.get("page") != page:
+            raise RuntimeError("stepped to %r, wanted %r" % (state.get("page"), page))
+        return state
+
+    def open_arc(self, settle=6):          # the Arc page
+        return self.show(self.ARC, settle=settle)
+
+    def open_market(self, settle=8):       # the Deals page: offers and held deals
+        return self.show(self.DEALS, settle=settle)
 
     def leave_history(self, settle=6):     # 4: back from the history view of Deals
         return self._p("4", settle=settle)
@@ -209,15 +235,6 @@ class MenuKeys:
 
     def pick_word(self, slot, settle=12):  # Q / E / R: a word in the picker submenu
         return self._p(str(slot).lower(), settle=settle)
-
-    def open_market(self, settle=8):       # C: the market / commitments
-        return self._p("c", settle=settle)
-
-    def open_deals_tab(self, settle=8):    # Y: the Deals tab
-        return self._p("y", settle=settle)
-
-    def pick_tab(self, tab, settle=6):     # a tab key on the quest board
-        return self._p(tab, settle=settle)
 
     def pick_row(self, key, settle=6):     # a row key (G H J K L ;)
         return self._p(key, settle=settle)

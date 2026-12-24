@@ -344,6 +344,8 @@ built, so the board printed "[X] then Arc [Y]" while Y opened Story.
   where the player is from the live UI; `path(target)` is a breadth-first walk
   from there. Guide.gd builds every menu path from it. Nothing spells a menu
   path by hand.
+  *(Since superseded: no page has a letter. The edges are the two step keys over
+  the worn hat's page list, and `guide.keymap.surfaces` is gone.)*
 - **X shares C's grammar**: T Self, Y Arc (doors you haven't signed, and
   the beats you have signed — claimed there with R; the separate Charge tab
   on U was folded into Arc on 2026-12-12), I Guide, O Story.

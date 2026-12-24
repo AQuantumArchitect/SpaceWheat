@@ -1,7 +1,8 @@
 class_name MenuRegistry
 extends RefCounted
 
-## MenuRegistry - Shared source of truth for top-level menu metadata.
+## MenuRegistry - the one table of pages and of which hat lists them.
+## TOP_LEVEL_MENUS holds only the two things that are not pages: the farm and the system menu.
 
 const TOP_LEVEL_MENUS := [
 	{
@@ -17,18 +18,6 @@ const TOP_LEVEL_MENUS := [
 		"touch_button": false,
 	},
 	{
-		"id": "controls",
-		"overlay_name": "controls",
-		"keycode": KEY_X,
-		"key_label": "X",
-		"display_name": "Playthrough",
-		"caption": "Story",
-		"description": "Self, story, balance, guide — this run",
-		"menu_group": "shell",
-		"button_emoji": "📖",
-		"touch_button": false,
-	},
-	{
 		"id": "system",
 		"overlay_name": "escape_menu",
 		"keycode": KEY_Z,
@@ -39,79 +28,6 @@ const TOP_LEVEL_MENUS := [
 		"menu_group": "shell",
 		"button_emoji": "⏸",
 		"touch_button": false,
-	},
-	{
-		"id": "quests",
-		"overlay_name": "quests",
-		"keycode": KEY_C,
-		"key_label": "C",
-		"display_name": "Quest Board",
-		"caption": "Board",
-		"description": "View and manage quests",
-		"menu_group": "game",
-		"button_emoji": "📋",
-		"touch_button": true,
-	},
-	{
-		"id": "atlas",
-		"overlay_name": "atlas",
-		"keycode": KEY_V,
-		"key_label": "V",
-		"display_name": "Knowledge Atlas",
-		"caption": "Atlas",
-		"description": "atoms · icons · signature · affinity",
-		"menu_group": "game",
-		"button_emoji": "🧪",
-		"touch_button": true,
-	},
-	{
-		"id": "biome_detail",
-		"overlay_name": "biome_detail",
-		"keycode": KEY_B,
-		"key_label": "B",
-		"display_name": "Biome Inspector",
-		"caption": "Biome",
-		"description": "Whole-biome view",
-		"menu_group": "game",
-		"button_emoji": "🌍",
-		"touch_button": true,
-	},
-	{
-		"id": "inspector",
-		"overlay_name": "inspector",
-		"keycode": KEY_N,
-		"key_label": "N",
-		"display_name": "Biome Network",
-		"caption": "Network",
-		"description": "Network of biomes",
-		"menu_group": "game",
-		"button_emoji": "🕸",
-		"touch_button": true,
-	},
-	{
-		"id": "map_meta",
-		"overlay_name": "map_meta",
-		"keycode": KEY_M,
-		"key_label": "M",
-		"display_name": "Biome Map",
-		"caption": "Map",
-		"description": "Biome x neighborhood relationships",
-		"menu_group": "game",
-		"button_emoji": "🗺",
-		"touch_button": true,
-	},
-	{
-		# ZXCVBNM is full; the neighborhood graph takes the adjacent "[" key.
-		"id": "neighborhood_graph",
-		"overlay_name": "neighborhood_graph",
-		"keycode": KEY_BRACKETLEFT,
-		"key_label": "[",
-		"display_name": "Neighborhood Graph",
-		"caption": "Graph",
-		"description": "Cluster graph of the active biome's reservoir",
-		"menu_group": "game",
-		"button_emoji": "🕸",
-		"touch_button": true,
 	},
 ]
 
@@ -275,14 +191,6 @@ static func get_menu_for_keycode(keycode: int) -> Dictionary:
 		if int(entry.get("keycode", -1)) == keycode:
 			return entry
 	return {}
-
-
-static func get_touch_button_menus() -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	for entry in TOP_LEVEL_MENUS:
-		if bool(entry.get("touch_button", false)):
-			result.append(entry)
-	return result
 
 
 static func get_debug_menus() -> Array[Dictionary]:

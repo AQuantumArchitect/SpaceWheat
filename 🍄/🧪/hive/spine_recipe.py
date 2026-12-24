@@ -29,8 +29,11 @@ CHARTED_AT_BOOT = tuple(
     r["name"] for r in json.loads(RUNTIME.read_text(encoding="utf-8"))["world_tree"]["nodes"]
     if not r.get("parent")
 )
-UNSIGNED_KEYS = ("X", "Y", "R", "G")
-MARKET_KEYS = ("C", "Y", "U", "R", "G")
+MENU_REGISTRY = ROOT / "UI" / "Core" / "MenuRegistry.gd"
+# The step key that walks the worn hat's pages: no page has a letter.
+STEP_KEY = re.search(r'STEP_NEXT_KEY := "(.)"', MENU_REGISTRY.read_text(encoding="utf-8")).group(1)
+UNSIGNED_KEYS = (STEP_KEY, "R", "G")
+MARKET_KEYS = (STEP_KEY, "R", "G")
 PLOT_KEYS = ("G", "H", "J", "K", "L", ";")
 # Dump fails gold_off_spine only on this band until mill consumes the compiler.
 STRICT_IDS = frozenset({
@@ -307,8 +310,6 @@ def allowed_keys(quest: dict, charted: tuple[str, ...] = CHARTED_AT_BOOT) -> lis
         keys.extend(PLOT_KEYS)
     if not auto_accept_of(quest) and not is_delivery(quest):
         keys.extend(UNSIGNED_KEYS)
-        if not auto_claim_of(quest):
-            keys.append("U")
     for p in quest.get("state_predicates") or []:
         if isinstance(p, dict):
             keys.extend(pred_keys(p, charted))

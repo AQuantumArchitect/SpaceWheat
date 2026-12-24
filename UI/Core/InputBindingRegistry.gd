@@ -13,7 +13,6 @@ const ACTION_KEYCODES := {
 
 const BIOME_KEYS := ["T", "Y", "U", "I", "O", "P"]
 const HOMEROW_KEYS := ["G", "H", "J", "K", "L", ";"]
-const SUBSPACE_KEYS := ["M", ",", ".", "/"]
 const QUEST_SLOT_KEYS := ["U", "I", "O", "P"]
 
 const KEY_LABEL_TO_KEYCODE := {
@@ -33,7 +32,6 @@ const KEY_LABEL_TO_KEYCODE := {
 	"M": KEY_M,
 	",": KEY_COMMA,
 	".": KEY_PERIOD,
-	"/": KEY_SLASH,
 	"Tab": KEY_TAB,
 	"Space": KEY_SPACE,
 	"-": KEY_MINUS,
@@ -62,13 +60,6 @@ const HOMEROW := {
 	";": 5,
 }
 
-const SUBSPACE_ROW := {
-	"M": 0,
-	",": 1,
-	".": 2,
-	"/": 3,
-}
-
 const BIOME_ACTIONS := ["biome_0", "biome_1", "biome_2", "biome_3", "biome_4", "biome_5"]
 const HOMEROW_ACTIONS := ["plot_0", "plot_1", "plot_2", "plot_3", "plot_4", "plot_5"]
 
@@ -95,7 +86,6 @@ static func plot_keycodes(slots: int = 6) -> Array:
 ## Index of a biome-ring keycode (T Y U I O P), or -1.
 static func biome_index_for_keycode(keycode: int) -> int:
 	return BIOME_ROW_KEYCODES.find(keycode)
-const SUBSPACE_ACTIONS := ["subspace_0", "subspace_1", "subspace_2", "subspace_3"]
 const TOOL_GROUP_KEYS := ["1", "2", "3", "4"]
 const ACTION_KEYS := ["Q", "E", "R", "F"]
 const MENU_CONFIRM_KEYCODES := [KEY_Q, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
@@ -117,19 +107,6 @@ const GLOBAL_BINDINGS := [
 	{"key": "F12", "label": "Postcard", "description": "Capture the view with the physics watermark + sidecar certificate (user://postcards/)"},
 ]
 
-const OVERLAY_SHORTCUTS := {
-	"escape_menu": [
-		{"key": ",", "label": "Volume Down", "description": "Lower music volume while the system menu is open"},
-		{"key": ".", "label": "Volume Up", "description": "Raise music volume while the system menu is open"},
-		{"key": "/", "label": "Mute", "description": "Toggle music mute while the system menu is open"},
-	],
-	"balance_workbench": [
-		{"key": "T", "label": "Quest Ratio +", "description": "Raise quest reward base ratio in advanced mode"},
-		{"key": "Y", "label": "Quest Ratio -", "description": "Lower quest reward base ratio in advanced mode"},
-	],
-}
-
-
 static func get_biome_keys() -> Array[String]:
 	var keys: Array[String] = []
 	for key_label in BIOME_KEYS:
@@ -140,13 +117,6 @@ static func get_biome_keys() -> Array[String]:
 static func get_plot_keys() -> Array[String]:
 	var keys: Array[String] = []
 	for key_label in HOMEROW_KEYS:
-		keys.append(key_label)
-	return keys
-
-
-static func get_subspace_keys() -> Array[String]:
-	var keys: Array[String] = []
-	for key_label in SUBSPACE_KEYS:
 		keys.append(key_label)
 	return keys
 
@@ -178,18 +148,6 @@ static func get_plot_entries() -> Array[Dictionary]:
 			"slot": int(HOMEROW[key_label]),
 			"label": "Plot %d" % (int(HOMEROW[key_label]) + 1),
 			"description": "Highlight plot and toggle its batch checkbox on repeat press"
-		})
-	return entries
-
-
-static func get_subspace_entries() -> Array[Dictionary]:
-	var entries: Array[Dictionary] = []
-	for key_label in SUBSPACE_KEYS:
-		entries.append({
-			"key": key_label,
-			"slot": int(SUBSPACE_ROW[key_label]),
-			"label": "Subspace %d" % (int(SUBSPACE_ROW[key_label]) + 1),
-			"description": "Reserved for future subspace navigation"
 		})
 	return entries
 
@@ -272,7 +230,6 @@ static func get_quest_slot_index_for_keycode(keycode: int) -> int:
 static func ensure_inputmap_actions() -> void:
 	_ensure_key_actions(BIOME_ACTIONS, BIOME_KEYS)
 	_ensure_key_actions(HOMEROW_ACTIONS, HOMEROW_KEYS)
-	_ensure_key_actions(SUBSPACE_ACTIONS, SUBSPACE_KEYS)
 
 
 static func _ensure_key_actions(action_names: Array, key_labels: Array) -> void:
@@ -302,21 +259,10 @@ static func _action_has_keycode(action_name: String, keycode: int) -> bool:
 
 
 static func get_global_bindings() -> Array[Dictionary]:
-	var entries: Array[Dictionary] = []
+	var entries: Array[Dictionary] = [
+		{"key": MenuRegistry.STEP_NEXT_KEY, "label": "Next page", "description": "Step forward through the worn hat's pages"},
+		{"key": MenuRegistry.STEP_PREV_KEY, "label": "Previous page", "description": "Step back through the worn hat's pages"},
+	]
 	for entry in GLOBAL_BINDINGS:
 		entries.append(entry.duplicate(true))
 	return entries
-
-
-static func get_overlay_shortcuts(overlay_name: String) -> Array[Dictionary]:
-	var entries: Array[Dictionary] = []
-	for entry in OVERLAY_SHORTCUTS.get(overlay_name, []):
-		entries.append(entry.duplicate(true))
-	return entries
-
-
-static func overlay_has_shortcut(overlay_name: String, keycode: int) -> bool:
-	for entry in OVERLAY_SHORTCUTS.get(overlay_name, []):
-		if get_keycode_for_label(str(entry.get("key", ""))) == keycode:
-			return true
-	return false

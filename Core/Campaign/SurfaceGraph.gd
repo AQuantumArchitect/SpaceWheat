@@ -6,9 +6,8 @@ extends RefCounted
 ## Nodes are surfaces: "field" (the farm, keys act on plots), "field:icon" and
 ## "field:gate" (the Icon and gate submenus on the field), every page id of
 ## MenuRegistry, and "menu:<registry name>" for any other overlay (system,
-## welcome, debug). Edges are keys, from guide.keymap.surfaces in the campaign
-## spec: a menu's `open` key from the field, a tab key inside it, and `close`
-## (ESC) from anything that is not the field.
+## welcome, debug). Edges are keys: the step keys walk the worn hat's list of
+## pages, the farm in it, and `close` (ESC) leaves anything that is not the field.
 ##
 ## Every instruction that names keys asks this file for the path from the
 ## surface that is open NOW to the surface the next action lives on. Nothing
@@ -16,41 +15,13 @@ extends RefCounted
 ## key of a menu you don't have open.
 
 const UIP := preload("res://UI/Core/UIProgression.gd")
+const ToolConfig := preload("res://Core/GameState/ToolConfig.gd")
 
 const FIELD := "field"
-const ANY_TAB := "*"   # a menu just opened onto its last-shown tab
-
-
-static func _surfaces() -> Dictionary:
-	var km: Dictionary = CampaignRuntime.guide().get("keymap", {})
-	var s = km.get("surfaces", {})
-	return s if s is Dictionary else {}
 
 
 static func close_key() -> String:
 	return str(CampaignRuntime.guide().get("keymap", {}).get("close", "ESC"))
-
-
-## Menu ids in the spec.
-static func menus() -> Array:
-	var out: Array = []
-	for m in _surfaces():
-		if not str(m).begins_with("_") and _surfaces()[m] is Dictionary:
-			out.append(str(m))
-	return out
-
-
-static func tabs(menu: String) -> Array:
-	var spec = _surfaces().get(menu, {})
-	return spec.get("tabs", []) if spec is Dictionary else []
-
-
-## The overlay a spec menu opens (OverlayManager's registry name).
-static func _overlay_of(menu: String) -> String:
-	for entry in MenuRegistry.get_top_level_menus():
-		if str(entry.get("key_label", "")) == menu:
-			return str(entry.get("overlay_name", ""))
-	return ""
 
 
 # ------------------------------------------------------------------ where am I
@@ -92,31 +63,37 @@ static func on(node: String) -> bool:
 
 # ------------------------------------------------------------------ the graph
 
-## Outgoing edges of `node`: [{to, key, label}].
+## Outgoing edges of `node`: [{to, key, label}]. The farm and each page step both ways
+## through the worn hat's list; a page off that list steps as the farm does.
 static func edges(node: String) -> Array:
 	var out: Array = []
 	if node != FIELD:
 		out.append({"to": FIELD, "key": close_key(), "label": "close"})
-	var here_menu := node.split("/")[0] if "/" in node else ""
-	for m in menus():
-		var spec: Dictionary = _surfaces()[m]
-		var overlay := _overlay_of(m)
-		if overlay == here_menu:
-			for t in tabs(m):
-				var tid := str(t.get("id", ""))
-				if node != overlay + "/" + tid:
-					out.append({"to": overlay + "/" + tid, "key": str(t.get("key", "")), "label": str(t.get("name", tid))})
-		elif node == FIELD:
-			# Opening a menu lands on its `reopens` tab, else on whatever tab it
-			# last showed — a node the path must still step out of with a tab key.
-			var land := str(spec.get("reopens", ANY_TAB))
-			out.append({"to": overlay + "/" + land, "key": str(spec.get("open", "")), "label": str(spec.get("name", m))})
+	if node != FIELD and not MenuRegistry.is_page(node):
+		return out
+	var pages := _step_list()
+	var at := maxi(0, pages.find(node))
+	for step in [[1, MenuRegistry.STEP_NEXT_KEY], [-1, MenuRegistry.STEP_PREV_KEY]]:
+		var to: String = pages[posmod(at + step[0], pages.size())]
+		var label := "Farm" if to == MenuRegistry.FARM else MenuRegistry.page_label(to)
+		if to == MenuRegistry.FARM:
+			to = FIELD
+		if to != node:
+			out.append({"to": to, "key": step[1], "label": label})
 	return out
 
 
+## The list the keys walk; with no shell mounted, the worn hat's whole list.
+static func _step_list() -> Array:
+	var om = UIP._overlay_manager()
+	if om != null and om.has_method("step_list"):
+		return om.step_list()
+	return MenuRegistry.pages_for_hat(ToolConfig.get_current_frame())
+
+
 ## Breadth-first path from the current surface (or `from`) to `target`, as
-## Guide chord parts: [[label, key], ...]. [] when already there. A target of
-## "controls/*" means "that menu, any tab".
+## Guide chord parts: [[label, key], ...]. [] when already there, and when no key
+## from the field reaches it (a locked page).
 static func path(target: String, from: String = "") -> Array:
 	var start := from if from != "" else current()
 	if _same(start, target):
@@ -138,17 +115,11 @@ static func path(target: String, from: String = "") -> Array:
 					cur = prev[cur][0]
 				return parts
 			queue.append(to)
-	return [[ "close", close_key() ]]
+	return [] if start == FIELD else [["close", close_key()]]
 
 
 static func _same(a: String, b: String) -> bool:
 	if a == b:
 		return true
 	# Field keys pass through a transparent page, so it needs no close.
-	if b == FIELD and MenuRegistry.is_transparent(a):
-		return true
-	# "controls/*" (just opened, tab unknown) is not yet on a specific tab, but a
-	# target of "controls/*" is satisfied by any of its tabs.
-	if b.ends_with("/" + ANY_TAB) and a.split("/")[0] == b.split("/")[0] and "/" in a:
-		return true
-	return false
+	return b == FIELD and MenuRegistry.is_transparent(a)

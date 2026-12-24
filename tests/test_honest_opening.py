@@ -98,6 +98,17 @@ def test_fresh_boot_plays_the_opening_at_player_parity(rig_boot):
 # routine's bounds and its report line. The real-game evidence is the drive above and
 # docs/history/2026-12-12-market-dynamics.md.
 
+PAGES = ["play", "controls/arc", "quests/deals", "controls/guide"]
+
+
+def _stepped(page, key):
+    """The page a key leaves on screen: the step keys walk PAGES, escape goes home."""
+    if key == "escape":
+        return "play"
+    step = {".": 1, ",": -1}.get(key, 0)
+    return PAGES[(PAGES.index(page) + step) % len(PAGES)]
+
+
 class _ScriptedRig:
     """A board that shows one Millwright offer; `cheap_after` closes-and-reopens turn it
     into one the wallet covers. The Village clock advances 3 sim-s per quote read, but only
@@ -123,6 +134,7 @@ class _ScriptedRig:
         self.wall = 0.0
         self.paused, self.attended, self.refuse_attend = paused, attended, refuse_attend
         self.worn = "captain"
+        self.page = "play"
         self.presses = []      # (key, hat worn when it was pressed)
         self.toasts = []
         self.focus, self.checked = "G", set()
@@ -134,6 +146,7 @@ class _ScriptedRig:
             self.keys.append(key)
             self.presses.append((key, self.worn))
             self.escapes += key == "escape"
+            self.page = _stepped(self.page, key)
             for h in self.HATS:
                 if key == h["hat_key"]:
                     self.worn = h["hat"]
@@ -153,6 +166,9 @@ class _ScriptedRig:
                 else:
                     self.attended = True
             return {"ok": True}
+        if action == "menu_pages":
+            return {"hat": self.worn, "pages": PAGES, "page": self.page,
+                    "next_key": ".", "prev_key": ",", "close_key": "ESC"}
         if action == "market_quote":
             if not self.paused and self.attended:
                 self.sim = (self.sim + 3.0) % 20.0
@@ -343,14 +359,19 @@ class _CountingRig:
     def __init__(self):
         self.keys = []
         self.worn = "captain"
+        self.page = "play"
 
     def run_turn(self, n, action, timeout_s=60, **kw):
         if action == "press_key":
             self.keys.append((kw["key"], kw.get("shift", False)))
+            self.page = _stepped(self.page, kw["key"])
             for h in self.HATS:
                 if kw["key"] == h["hat_key"]:
                     self.worn = h["hat"]
             return {}
+        if action == "menu_pages":
+            return {"hat": self.worn, "pages": PAGES, "page": self.page,
+                    "next_key": ".", "prev_key": ",", "close_key": "ESC"}
         if action == "confirm_state":
             return {"current_frame": self.worn}
         if action == "parity_state":
@@ -451,3 +472,24 @@ def test_millwright_delivery_tries_every_pick_it_finds_and_names_the_one_it_last
     assert called["pick"] == 3, called    # the first pick plus one fresh pick per failed look except the last
     assert "for 2🌾" in out and "no row for 2🌾" in out, out
     assert "7👥" not in out and "35🍞" not in out
+
+
+def test_a_page_is_reached_by_counted_step_presses(monkeypatch):
+    import honest_opening as H
+    rig = _CountingRig()
+    d = H.HonestDrive(rig, log=lambda *_: None)
+    d.menu.open_arc()
+    assert [k for k, _ in rig.keys] == ["."]
+    d.menu.close()
+    del rig.keys[:]
+    d.menu.open_market()
+    assert [k for k, _ in rig.keys] == [".", "."]
+    del rig.keys[:]
+    d.menu.show("controls/guide")   # one step on from Deals
+    assert [k for k, _ in rig.keys] == ["."]
+    d.menu.close()
+    del rig.keys[:]
+    d.menu.show("controls/guide")   # the shorter way round is back
+    assert [k for k, _ in rig.keys] == [","]
+    with pytest.raises(ValueError):
+        d.menu.show("atlas/hints")

@@ -7,6 +7,7 @@ extends SceneTree
 ##
 ## Actions supported:
 ## - show_page: {page: <MenuRegistry page id>} -> {opened, page}
+## - menu_pages -> {hat, pages, page, next_key, prev_key, close_key} (read only: the list the step keys walk)
 ## - offer_quests: {include_reward_resources?: bool, include_market_projection?: bool}
 ## - accept_offer: {offer_index: int}
 ## - complete_quest: {quest_id: int}
@@ -103,7 +104,7 @@ const PAST_OK := [
 	"farm_variable_graph", "flag_progress", "full_snapshot", "get_timescale",
 	"get_timescale_objective", "grid_snapshot", "guide_step", "hamiltonian_stats",
 	"hat_keys", "hat_table", "hint_ledger", "hud_snapshot", "instrument_state", "known_icons",
-	"lindblad_snapshot", "market_quote", "nb_probe", "node_children", "overlay_snapshot",
+	"lindblad_snapshot", "market_quote", "menu_pages", "nb_probe", "node_children", "overlay_snapshot",
 	"overlay_text", "parity_state", "parity_targets", "plot_glance", "plot_register_map",
 	"policy_snapshot", "predicate_score", "probability_map", "quest_ledger",
 	"quest_pred_scores", "quest_projection", "realization_debug", "recommend_timescale",
@@ -545,6 +546,19 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			else:
 				result["opened"] = om.show_page(str(cmd.get("page", "")))
 				result["page"] = om.page_id()
+
+		"menu_pages":
+			var om = _shell.overlay_manager if _shell != null and "overlay_manager" in _shell else null
+			if om == null:
+				result["ok"] = false
+				result["error"] = "no_overlay_manager"
+			else:
+				result["hat"] = ToolConfig.get_current_frame()
+				result["pages"] = om.step_list()
+				result["page"] = om.page_id()
+				result["next_key"] = MenuRegistry.STEP_NEXT_KEY
+				result["prev_key"] = MenuRegistry.STEP_PREV_KEY
+				result["close_key"] = load("res://Core/Campaign/SurfaceGraph.gd").close_key()
 
 		"entropy_snapshot":
 			# Read-only balance probe: per-biome von Neumann entropy S, purity, the
@@ -3894,18 +3908,6 @@ func _select_plot_via_input(plot_idx: int) -> Dictionary:
 		return {"ok": false, "error": "unknown_plot_key", "plot_idx": plot_idx, "key": key_label}
 	await _press_key(keycode, false, 2)
 	return {"ok": true, "plot_idx": plot_idx, "key": key_label}
-
-
-func _open_quest_board_via_input() -> Dictionary:
-	await _close_player_overlays_via_input()
-	var overlay_manager = _resolve_overlay_manager()
-	var board = overlay_manager.get_overlay("quests") if overlay_manager and overlay_manager.has_method("get_overlay") else null
-	if board and board.visible:
-		return {"ok": true, "already_open": true}
-	await _press_key(KEY_C, false, 2)
-	board = overlay_manager.get_overlay("quests") if overlay_manager and overlay_manager.has_method("get_overlay") else null
-	return {"ok": board != null and board.visible, "opened": board != null and board.visible}
-
 
 
 ## Sibling: ReelRunner._positions — intentionally divergent (arrays-only,

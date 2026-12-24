@@ -53,7 +53,7 @@ READ_VERBS = {"story_flags", "story_offers", "active_quests", "resource_snapshot
               "overlay_text", "biome_slots", "board_state", "instrument_state",
               "confirm_state", "ui_unlocks", "berry_state", "plot_glance",
               "submenu_state", "quest_projection", "market_quote", "hint_ledger",
-              "hat_keys", "hat_table", "parity_state", "world_tree"}
+              "hat_keys", "hat_table", "parity_state", "world_tree", "menu_pages"}
 INPUT_VERBS = {"press_key"}
 
 
@@ -74,7 +74,7 @@ class HonestDrive:
         self.counts = {a: {k: 0 for k in PRESS_CLASSES} for a in ACTS}
         # Hats and verbs are pressed by name: the keys come from ToolConfig via the rig.
         self.hats = Hats(self.t, press=self._hat_press)
-        self.menu = MenuKeys(lambda k, settle=6: self.press(k, settle=settle, kind="menu"))
+        self.menu = MenuKeys(lambda k, settle=6: self.press(k, settle=settle, kind="menu"), read=self.t)
         self.hat_switches = {a: 0 for a in ACTS}       # every top-row hat key pressed
         self.loop_hat_switches = {a: 0 for a in ACTS}  # of those, inside attend / strike / gather / reap
         self.loop_verbs = {a: 0 for a in ACTS}         # attend / strike / gather / reap presses
@@ -297,14 +297,13 @@ class HonestDrive:
         return rows
 
     def accept_on_arc(self, snippet):
-        return self.choose_story_row("y", snippet)
+        return self.choose_story_row(snippet)
 
     def claim_on_charge(self, quest):
-        return self.choose_story_row("y", self.snippet(quest))
+        return self.choose_story_row(self.snippet(quest))
 
-    def choose_story_row(self, tab, snippet):
+    def choose_story_row(self, snippet):
         self.menu.open_arc()
-        self.menu.pick_tab(tab)
         row = self.row_key_for(snippet)
         if row is not None:
             self.menu.pick_row(row.lower())
@@ -321,7 +320,7 @@ class HonestDrive:
         return None
 
     def claim_on_commitments(self, qid):
-        # C opens on the Deals page, held deals lit among the offers.
+        # Held deals are lit among the offers on the Deals page.
         self.menu.open_market(6)
         bs = self.t("board_state")
         if str(bs.get("deals_view", "")) == "history":
@@ -449,7 +448,6 @@ class HonestDrive:
             if rnd == 0:
                 # Attend to the Arc page before leaving for the lesson's Market.
                 self.menu.open_arc()
-                self.menu.pick_tab("y")
                 self.menu.close()
                 return self.millwright_delivery(pays="🍞", biome="TheDemos")
 
@@ -564,7 +562,6 @@ class HonestDrive:
     def open_deals(self, biome):
         self.to_biome(biome)
         self.menu.open_market(8)
-        self.menu.pick_tab("y", settle=8)  # the Deals tab
 
     @staticmethod
     def parse_deal_row(row):

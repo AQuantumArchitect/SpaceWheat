@@ -18,8 +18,7 @@ extends "res://UI/Core/Surface.gd"
 ##   Whole    — active biome's whole-biome summary
 ##   Matrix   — active biome's density matrix ρ
 ##
-## Keyboard grammar (matches KEYBOARD_GRAMMAR.md):
-##   T Y U I O P = direct-jump to the six frames
+## Keys within a frame (the comma and period keys step pages):
 ##   GHJKL;      = pick the focused row within the frame
 ##   Q ←         = screw out / retreat (clear pending C scope)
 ##   E ↓         = pause + inspect inline detail (does NOT leave N)
@@ -46,16 +45,6 @@ const FRAME_LABELS_LOCAL := {
 	FRAME_WHOLE: "Whole",
 	FRAME_MATRIX: "Matrix",
 }
-
-# Visible tab row — TYUIOP slots: Network, Bridges, Selector, Live, Whole, Matrix.
-const TAB_ROW := [
-	{"key": "T", "frame": FRAME_NETWORK, "name": "Network"},
-	{"key": "Y", "frame": FRAME_BRIDGES, "name": "Bridges"},
-	{"key": "U", "frame": FRAME_MAP,     "name": "Selector"},
-	{"key": "I", "frame": FRAME_LIVE,    "name": "Live"},
-	{"key": "O", "frame": FRAME_WHOLE,   "name": "Whole"},
-	{"key": "P", "frame": FRAME_MATRIX,  "name": "Matrix"},
-]
 
 # Bridges sub-sections — paged via G/H/J on the home row.
 const BRIDGES_SECTION_BRIDGES := 0
@@ -95,8 +84,6 @@ const COLOR_EDGE_AMBER := Color(1.0, 0.78, 0.45)
 var _frame_label: Label
 var _hint_label: Label
 var _body_box: VBoxContainer
-var _tab_row_box: HBoxContainer = null
-var _tab_labels: Dictionary = {}
 
 func _init() -> void:
 	overlay_name = "inspector"
@@ -122,8 +109,6 @@ func _build_content(container: Control) -> void:
 	_frame_label.add_theme_color_override("font_color", UIStyleFactory.COLOR_HEADER)
 	container.add_child(_frame_label)
 
-	_build_tab_row(container)
-
 	var sep := HSeparator.new()
 	sep.add_theme_color_override("color", Color(0.3, 0.4, 0.5, 0.4))
 	container.add_child(sep)
@@ -141,18 +126,7 @@ func _build_content(container: Control) -> void:
 	container.add_child(_body_box)
 
 	_refresh_label()
-	_refresh_tab_row()
 	_rebuild_body()
-
-func _build_tab_row(container: Control) -> void:
-	# Shared frame-tab builder (slop knot #17), styling pinned.
-	var row := _build_frame_tab_row(container, TAB_ROW,
-		{"name_prefix": "InspTab_", "font_size": 14})
-	_tab_row_box = row["box"]
-	_tab_labels = row["labels"]
-
-func _refresh_tab_row() -> void:
-	_refresh_frame_tab_row(TAB_ROW, _tab_labels)
 
 func _on_activated() -> void:
 	super._on_activated()
@@ -169,7 +143,6 @@ func _on_biome_icons_changed(_biome_name: String) -> void:
 func _on_frame_changed(_new_frame_id: String, _prev_frame_id: String) -> void:
 	_network_detail_open = false
 	_refresh_label()
-	_refresh_tab_row()
 	_update_action_labels()
 	_rebuild_body()
 
@@ -223,7 +196,7 @@ func _refresh_label() -> void:
 		var idx := frame_ids.find(frame_id)
 		var total := frame_ids.size()
 		var page_text := "%d/%d" % [idx + 1 if idx >= 0 else 1, total if total > 0 else 1]
-		var subtitle := "TYUIOP jump · ESC close"
+		var subtitle := "ESC close"
 		if frame_id == FRAME_NETWORK and _network_selected >= 0 and _network_selected < _network_edges.size():
 			var edge: Dictionary = _network_edges[_network_selected]
 			var edge_b := str(edge.get("b", ""))
@@ -1343,8 +1316,7 @@ func _on_unhandled_key(keycode: int, _event) -> bool:
 			_map_step_page(1)
 			return true
 
-	# Defer to base Surface for TYUIOP frame-jumping on every other frame.
-	return super._on_unhandled_key(keycode, _event)
+	return false
 
 func _on_action_q() -> void:
 	# Q has no verb on any frame here yet.

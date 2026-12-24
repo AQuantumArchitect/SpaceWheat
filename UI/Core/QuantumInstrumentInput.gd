@@ -116,9 +116,6 @@ var _tap_last_verb: String = ""
 ## It teaches the rule a few times per run, then goes quiet (halo + the lit Ace
 ## chip, UIContextController._apply_tap_preview_highlight, carry it from there).
 var _tap_select_hints_left: int = 3
-## Cylinder outer-ring step. Emitted when A/D fires on layer=0 (ZXCVBNM surface ring).
-## PlayerShell listens and dispatches to _cycle_menu_overlay.
-signal surface_ring_step_requested(delta: int)
 ## Emitted whenever cursor_layer changes. PlayerShell connects this to repaint the
 ## active ring (action bar + plot grid). Keeps the painter (PlayerShell, which holds
 ## the chrome refs) decoupled from the owner (QII, which holds the state).
@@ -396,9 +393,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if _handle_plot_row_input(event):
 		get_viewport().set_input_as_handled()
 		return
-	if _handle_subspace_row_input(event):
-		get_viewport().set_input_as_handled()
-		return
 
 	# Action keys — one dispatch authority shared with pointer chips (invoke_action).
 	match key:
@@ -629,15 +623,6 @@ func _handle_plot_row_input(event: InputEvent) -> bool:
 		_select_plot(i, InputBindingRegistry.HOMEROW_ACTIONS[i])
 		if _instrument and _instrument.current_plot_idx == i:
 			set_cursor_layer(3)
-	return true
-
-
-func _handle_subspace_row_input(event: InputEvent) -> bool:
-	var key := InputBindingRegistry.get_label_for_keycode(event.keycode)
-	var i: int = int(InputBindingRegistry.SUBSPACE_ROW.get(key, -1))
-	if i < 0:
-		return false
-	_select_subspace(i, key)
 	return true
 
 
@@ -1700,26 +1685,6 @@ func _focus_plot(plot_idx: int, biome_name: String) -> Vector2i:
 	return target_grid_pos
 
 
-## ============================================================================
-## CRAWL STEP — WASD plot navigation in main game.
-## ============================================================================
-
-func step_active_plot(delta: int) -> void:
-	# Advance the active plot by ±1, wrapping within the active biome's
-	# register count. Mirrors the direct GHJKL; jump but in delta form so
-	# WASD can crawl horizontally.
-	if not _instrument:
-		return
-	var register_count := _get_active_biome_register_count()
-	if register_count <= 0:
-		return
-	var current_idx: int = int(_instrument.current_plot_idx)
-	# First step from NULL lands on plot 0 (deliberate), not plot 0 + delta.
-	var new_idx := 0 if current_idx < 0 else wrapi(current_idx + delta, 0, register_count)
-	var key_label := "D" if delta > 0 else "A"
-	_select_plot(new_idx, key_label)
-
-
 ## Single mutation point for cursor_layer (the WASD crawl ring). Idempotent.
 ## Drives the plot-ring enter/leave lifecycle so cursor_layer==3 ⇔ a plot is
 ## selected, then emits cursor_layer_changed for PlayerShell to repaint. This is
@@ -1828,43 +1793,6 @@ func cycle_frame_hat(delta: int) -> void:
 		guard += 1
 	frame_changed.emit(ToolConfig.get_current_frame())
 	_verbose.debug("input", "~", "Frame → %s" % ToolConfig.get_current_frame())
-
-
-## The A/D crawl on the biome layer: the next (D) or previous (A) charted place
-## on the parent ring, wrapping, skipping the one you stand in.
-func _step_ring(delta: int) -> void:
-	if not farm or not farm.has_method("parent_ring"):
-		return
-	var ring: Array = farm.parent_ring()
-	var here := str(_active_biome_mgr.get_active_biome()) if _active_biome_mgr else ""
-	var at := -1
-	for i in range(ring.size()):
-		if str(ring[i].get("name", "")) == here:
-			at = i
-	if at < 0:
-		return
-	for step in range(1, ring.size()):
-		var i := posmod(at + step * (1 if delta > 0 else -1), ring.size())
-		if bool(ring[i].get("charted", false)):
-			_step_to_sibling(int(ring[i].get("register", i)), "D" if delta > 0 else "A")
-			return
-
-
-func step_active_layer(layer: int, delta: int) -> void:
-	# A/D crawl dispatched by PlayerShell's cursor_layer.
-	# 0 (surface) → surface_ring_step_requested  → PlayerShell cycles overlay
-	# 1 (frame)   → cycle_frame_hat              → frame_changed
-	# 2 (biome)   → cycle biome                  → biome_switched
-	# 3 (plot)    → step_active_plot             → selection_changed
-	match layer:
-		0:
-			surface_ring_step_requested.emit(delta)
-		1:
-			cycle_frame_hat(delta)
-		2:
-			_step_ring(delta)
-		3:
-			step_active_plot(delta)
 
 
 ## ============================================================================
@@ -2009,19 +1937,6 @@ func _toggle_bulk_check_active_biome() -> void:
 		_instrument.checked_plots.append(grid_pos)
 		plot_checked.emit(grid_pos, true)
 	_verbose.debug("input", "☑", "Bulk-checked %d plots in %s" % [_instrument.checked_plots.size(), biome_name])
-
-
-## ============================================================================
-## SUBSPACE SELECTION (M,./ Row - Reserved)
-## ============================================================================
-
-func _select_subspace(subspace_idx: int, key: String) -> void:
-	# Select a subspace within the current biome (reserved for future).
-
-	# Args:
-	# subspace_idx: Which subspace (0-3) was selected
-	# key: The key that was pressed (for logging)
-	_verbose.debug("input", "~", "Subspace selection reserved for future (idx: %d)" % subspace_idx)
 
 
 ## ============================================================================
@@ -3591,7 +3506,6 @@ func get_current_selection() -> Dictionary:
 	return {
 		"plot_idx": int(_instrument.current_plot_idx) if _instrument else -1,
 		"biome": str(_instrument.current_biome) if _instrument else "",
-		"subspace_idx": -1,
 	}
 
 

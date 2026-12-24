@@ -58,6 +58,5 @@ def test_hat_and_menu_chips_carry_a_caption_box() -> None:
     menus = _read("UI/Widgets/MenuSelectionRow.gd")
     assert '"caption": caption' in menus
     registry = _read("UI/Core/MenuRegistry.gd")
-    assert '"caption": "Board"' in registry
-    assert '"caption": "Story"' in registry
     assert '"caption": "Farm"' in registry
+    assert '"caption": "System"' in registry

@@ -26,6 +26,9 @@ def village_market(rig_boot):
     def press(key):
         step("press_key", key=key, settle_frames=3)
 
+    def open_deals():
+        step("show_page", page="quests/deals", settle_frames=3)
+
     def market():
         board = step("board_state")
         assert board["visible"] and board["current_biome"] == "Village", board
@@ -37,14 +40,13 @@ def village_market(rig_boot):
     walker = HonestDrive(rig, log=lambda *_a, **_k: None)
     walker.n = 5000  # the fixture's own turn ids stay distinct from the walk's
     walker.to_biome("Village")
-    return step, press, market
+    return step, press, open_deals, market
 
 
 @pytest.mark.parametrize("board_open", [True, False], ids=["open", "closed"])
 def test_planting_refreshes_village_offers(village_market, board_open):
-    step, press, market = village_market
-    press("C")
-    press("Y")
+    step, press, open_deals, market = village_market
+    open_deals()
     apiary = {"🍯", "🐝"}  # Both poles occur in the HearthKeepers prior.
     before = market()
     assert before and before.isdisjoint(apiary), before
@@ -59,15 +61,14 @@ def test_planting_refreshes_village_offers(village_market, board_open):
         # The next UI frame updates the visible pool. A modifier leaves the board in place.
         press("SHIFT")
     else:
-        press("C")
-        press("Y")
+        open_deals()
 
     after = market()
     assert apiary <= after, (before, after)
 
 
 def test_berry_incorporation_preserves_village_ask_vocabulary(village_market):
-    step, press, market = village_market
+    step, press, open_deals, market = village_market
     plots = "GHJ"
     hats = Hats(step)
     hats.wear("druid", settle=3)
@@ -99,8 +100,7 @@ def test_berry_incorporation_preserves_village_ask_vocabulary(village_market):
     known_count = len(step("known_icons")["icons"])
     before_layout = step("nb_probe")["num_qubits"]
     before_balance = step("balance_snapshot")["balance"]
-    press("C")
-    press("Y")
+    open_deals()
     before = market()
     assert before
 
@@ -111,7 +111,6 @@ def test_berry_incorporation_preserves_village_ask_vocabulary(village_market):
     assert len(step("known_icons")["icons"]) == known_count + 1
     assert step("nb_probe")["num_qubits"] == before_layout
     assert step("balance_snapshot")["balance"] == before_balance
-    press("C")
-    press("Y")
+    open_deals()
     # Live prices and rerolled rewards can move independently of eligibility.
     assert market() == before
