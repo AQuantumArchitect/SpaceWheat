@@ -10,7 +10,8 @@ ratchets pin the rail's grammar so the bar can be removed without regressing
 the mouse-first pass:
 
   1. a rail dive captures old BEFORE the set and emits biome_confirmed only when
-     the switch actually landed (set_active_biome silently no-ops mid-transition);
+     the switch actually landed; a refusal speaks the message set_active_biome
+     returns (anti-gating);
   2. FarmView routes biome_confirmed to the shared QII.confirm_biome_switch tail;
   3. every orb says its name and bracketed key (say-the-click needs screen words);
   4. every ASSIGNED slot gets an orb — placeholders included — because keyboard
@@ -29,14 +30,21 @@ def _field() -> str:
 
 def test_rail_click_gets_the_same_confirm_as_keyboard() -> None:
     field = _field()
-    # The dive helper: old captured before the set, emit only on a real switch,
-    # refusal spoken when the crossing is refused (anti-gating).
+    # The dive helper: old captured before the set, the returned refusal is spoken,
+    # and the confirm is emitted only when the switch landed (anti-gating).
     assert "signal biome_confirmed(old_biome: String, new_biome: String, key: String)" in field
     assert "func _dive_to_biome(nm: String) -> void:" in field
     assert 'var old := str(abm.get_active_biome())' in field
-    assert "abm.set_active_biome(nm)" in field
-    assert "biome_confirmed.emit(old, nm, key)" in field
-    assert '_toast("mid-crossing' in field
+    dive = field.split("func _dive_to_biome", 1)[1].split("\nfunc ", 1)[0]
+    assert dive.index("var old :=") < dive.index("var res: Dictionary = abm.set_active_biome(nm)")
+    lines = [ln.strip() for ln in dive.splitlines()]
+    refusal = lines.index('if not bool(res.get("success", false)):')
+    assert lines[refusal + 1:refusal + 4] == [
+        '_toast(str(res.get("message", "")))',
+        "elif nm != old:",
+        "biome_confirmed.emit(old, nm, key)",
+    ]
+    assert field.count("biome_confirmed.emit(") == 1
     # The pick branch routes through the helper -- no bare silent set left.
     assert "_dive_to_biome(str(bestp.name))" in field
 

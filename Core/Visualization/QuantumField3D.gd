@@ -113,7 +113,7 @@ const SLOT_LABEL_COLOR := Color(0.95, 0.97, 0.88, 0.95)
 const HELD_MARK_VERB := "commit"
 const CHECK_CYAN := Color(0.0, 1.0, 1.0, 0.95)
 ## Hover lift on a rail orb — matches the HUD chips' hover_color (SelectionButtonRow 1.35)
-## so "the pointer is over something clickable" reads identically in 2D and 3D.
+## so "the pointer is over something clickable" reads identically on the chips and the rail.
 const RAIL_HOVER_LIFT := Color(1.35, 1.35, 1.35)
 ## Below this the reported free band is a layout still settling, not a real strip —
 ## fall back to the play-area centre rather than jam the cloud into a sliver.
@@ -305,7 +305,7 @@ func _ready() -> void:
 	_live.add_child(_vectors)
 
 	# live chain-swipe thread: a gold line through the orbs the current drag has gathered
-	# (2+ orbs on release builds a bell/cluster gate — the 3D equivalent of the 2D swipe).
+	# (2+ orbs on release builds a bell/cluster gate).
 	_chain_mesh = MeshInstance3D.new()
 	_chain_mesh.mesh = ImmediateMesh.new()
 	var cmat := StandardMaterial3D.new()
@@ -2144,7 +2144,7 @@ func _draw_segs(mesh: ImmediateMesh, segs: Array) -> void:
 
 ## A pair of edges between the SAME two orbs (one MI, one H-coupling) would otherwise render
 ## as one indistinguishable overlapping line. Push each line class onto its own small parallel
-## "track", perpendicular to the edge, the same fix the 2D metro renderer already uses.
+## "track", perpendicular to the edge.
 func _perp_offset(a: Vector3, b: Vector3) -> Vector3:
 	var dir := (b - a).normalized()
 	if dir.length() < 0.001:
@@ -2186,8 +2186,7 @@ func _bubble_shown(b: Dictionary) -> bool:
 
 
 ## Static Hamiltonian-coupling edges — the biome's PERMANENT wiring (icons.json), not a live
-## measurement. Same authority the 2D metro-line renderer uses (QuantumEdgeRenderer.gd):
-## viz_cache.get_hamiltonian_couplings(emoji).
+## measurement. Read from viz_cache.get_hamiltonian_couplings(emoji).
 ##
 ## One strand per coupling: orb-centre to orb-centre, qubit-pair aggregated.
 ## IconRegistry copies couplings onto BOTH pole atoms, so emoji-pair metro
@@ -2277,7 +2276,7 @@ func _coupling_magnitude(value) -> float:
 		return value.length()
 	if value is Array and value.size() == 2:
 		# JSON complex coupling [re, im] arrives as a raw Array — it scored
-		# 0.0 here (and still does in the 2D twin), silently hiding every
+		# 0.0 here, silently hiding every
 		# complex-valued line.
 		return Vector2(float(value[0]), float(value[1])).length()
 	if value is String and value.is_valid_float():
@@ -2492,8 +2491,8 @@ func _gui_input(ev: InputEvent) -> void:
 			_press_moved = true
 			_hold_armed = false
 		if _chain_mode:
-			# extend the chain when the pointer crosses onto a NEW orb (dedup consecutive,
-			# matching the 2D drag-chain: a node re-enters only if it isn't the current tail)
+			# extend the chain when the pointer crosses onto a NEW orb (dedup consecutive:
+			# a node re-enters only if it isn't the current tail)
 			var hit := _plot_at(ev.position, _orb_hit_radius())
 			if hit.has("reg") and (_chain.is_empty() or int(hit.reg) != int((_chain.back() as Dictionary).reg)):
 				_chain.append(hit)
@@ -2661,12 +2660,11 @@ func _dive_to_biome(nm: String) -> void:
 		for entry in farm_ref.parent_ring():
 			if str(entry.get("name", "")) == nm:
 				key = str(entry.get("key", ""))
-	abm.set_active_biome(nm)
-	var now := str(abm.get_active_biome()) if abm.has_method("get_active_biome") else nm
-	if now == nm and nm != old:
+	var res: Dictionary = abm.set_active_biome(nm)
+	if not bool(res.get("success", false)):
+		_toast(str(res.get("message", "")))
+	elif nm != old:
 		biome_confirmed.emit(old, nm, key)
-	elif now != nm:
-		_toast("mid-crossing — tap %s again in a moment" % nm)
 	biome_selected.emit(nm)
 
 
@@ -2836,7 +2834,7 @@ func receive_deferred_tap(screen_pos: Vector2, button: int, shift: bool = false)
 	_try_pick(screen_pos, button, shift)
 
 
-## Join the tap-arbitration protocol the 2D handlers already speak: marking the tap consumed
+## Join the TouchInputManager tap-arbitration protocol: marking the tap consumed
 ## stops any later (deferred) handler — e.g. a hidden-but-listening rack — from dispatching
 ## the SAME click a second time against a different plot.
 func _consume_tap() -> void:
@@ -3143,7 +3141,7 @@ func _is_plot_attended(grid_pos: Vector2i) -> bool:
 
 ## Rig tap support: the live screen position of the orb at a grid position (or (-1,-1) if it
 ## has no visible orb). The rig injects a synthetic mouse press+release at this point, which
-## _gui_input picks up as a TAP → node_clicked → handle_bubble_tap, exactly like the 2D path.
+## _gui_input picks up as a TAP → node_clicked → handle_bubble_tap, exactly like a real tap.
 func rig_screen_pos_for_grid(grid_pos: Vector2i) -> Vector2:
 	if _cam == null:
 		return Vector2(-1, -1)

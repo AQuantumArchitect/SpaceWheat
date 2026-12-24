@@ -43,7 +43,7 @@ var _content: Control = null
 var _won_demo: bool = false
 
 ## The live cognifold field (QuantumField3D), shown drifting
-## behind the ceremony. Null in 2D-absent/headless setups → opaque backdrop fallback.
+## behind the ceremony. Null in headless setups → opaque backdrop fallback.
 var _field: Node = null
 var _field_prev_process_mode: int = -1
 
