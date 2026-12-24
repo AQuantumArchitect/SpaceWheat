@@ -127,7 +127,7 @@ func _run() -> void:
 	# --- No-brainer save-continue safety net (2026-08-17) ---
 	# The title screen's F/R/Enter/Space/click now bypass save detection
 	# entirely (AppRoot._input / _start_fresh_demo) — RUN tab's F here is
-	# the DELIBERATE "continue" a player only reaches by opening X on
+	# the DELIBERATE "continue" a player only reaches by opening the menu on
 	# purpose. It still must not silently drop that player into a save
 	# with nothing in it: _save_looks_meaningful gates that into a
 	# redirect confirm instead of a silent load. It reads

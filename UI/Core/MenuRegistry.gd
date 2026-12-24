@@ -186,6 +186,14 @@ static func get_top_level_menus() -> Array[Dictionary]:
 	return entries
 
 
+## The system menu's key as a hint spells it.
+static func system_menu_key_label() -> String:
+	for entry in TOP_LEVEL_MENUS:
+		if str(entry.get("id", "")) == "system":
+			return str(entry.get("key_label", ""))
+	return ""
+
+
 static func get_menu_for_keycode(keycode: int) -> Dictionary:
 	for entry in TOP_LEVEL_MENUS:
 		if int(entry.get("keycode", -1)) == keycode:

@@ -185,7 +185,7 @@ func _hat_and_key(verb: String) -> String:
 ## true once BootManager finishes wiring the runtime. Toggled by AppRoot via
 ## set_farm_attached(). Farm-bound chrome (action bars, biome tab bar, FPS,
 ## quantum mode indicator, touch buttons, the FarmUIContainer itself) is only
-## visible when this is true. Shell-level overlays (X, Z) stay reachable
+## visible when this is true. Shell-level overlays (the system menu) stay reachable
 ## either way.
 var _farm_attached: bool = false
 
