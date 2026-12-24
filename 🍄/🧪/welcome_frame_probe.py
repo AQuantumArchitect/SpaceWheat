@@ -43,10 +43,10 @@ def main():
         # FIX CHECK: a NON-F key (the user pressed frame keys, got stuck) must dismiss the
         # welcome. The Icon hat key: welcome should clear (any-key dismiss, consumed).
         hats.press(hats.hat_key("icon"), settle=6)
-        istate("after_5_dismiss"); shot("02_after_5_dismiss")
-        # Now the player plays normally: 5 → Icon frame, R → Add Icon, frames cycle freely.
-        for key, name in [("5","03_icon"), ("7","04_captain"), ("8","05_ace")]:
-            press(key, 5); shot(name); istate("after_%s" % name)
+        istate("after_icon_dismiss"); shot("02_after_icon_dismiss")
+        # Now the player plays normally: the hats change freely.
+        for hat, name in [("icon","03_icon"), ("captain","04_captain"), ("ace","05_ace")]:
+            hats.wear(hat, settle=5); shot(name); istate("after_%s" % name)
         press("G", 4); press("R", 4); istate("after_G_R_action"); shot("06_plot_action")
     finally:
         go("stop"); c.terminate_listener(proc)

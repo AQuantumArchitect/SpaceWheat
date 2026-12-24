@@ -269,14 +269,14 @@ ignore unused slots. E/F is invariant — sub-mode does **not** remap E/F.
 
 Three hats consume multi-mode: **Merchant** (1=thermal / 2=dephase /
 3=damp), **Druid** (1=X / 2=Y / 3=Z), and **Spark** (1=shift ⚡ /
-2=bridge 🌉 — Majorana spans). The other four hats (Icon, Captain,
-Ace, Operator) have a single sub-mode each, so 1/2/3 are no-ops there.
+2=bridge 🌉 — Majorana spans). The other hats (Icon, Captain,
+Ace, Operator, The Demos) have a single sub-mode each, so 1/2/3 are no-ops there.
 
 Action-space size:
 
 ```
   3 sub-modes × 2 (Q vs R) per multi-mode hat   = 6 depth verbs
-  7 hats × up-to-6                              ≤ 42 archetypal verbs
+  8 hats × up-to-6                              ≤ 48 archetypal verbs
   + the always-on E/F pair on top of every one of them
 ```
 

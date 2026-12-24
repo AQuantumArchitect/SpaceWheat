@@ -10,8 +10,13 @@ TYPED_IN_TEXT = re.compile(
 # The hat keys are 4-0; 1-3 pick a mode and stay legal to press.
 HAT_DIGIT = r"""["'][04-9]["']"""
 PRESSED = re.compile(
-    r"""(?:\b(?:press\w*|key|wear|ensure_hat)\(\s*(?:k=)?|\bkey=)""" + HAT_DIGIT
-    + r"""|\bkeys\([^\n]*\[\s*""" + HAT_DIGIT)
+    # press("8"), press(client, "0"), wear(k="5"): the key first, or after the client
+    r"""(?:\b(?:press\w*|key|wear|ensure_hat)\(\s*(?:[\w.]+\s*,\s*)?(?:k(?:ey)?=)?""" + HAT_DIGIT
+    # key="8", key, shift = "8", False
+    + r"""|\bkey(?:\s*,\s*\w+)*\s*=(?!=)\s*""" + HAT_DIGIT
+    # (key, name) pairs walked by a loop
+    + r"""|(?:^\s*|[\[(,]\s*)\(\s*""" + HAT_DIGIT + r"""\s*,\s*["']"""
+    + r"""|\bkeys\([^\n]*\[\s*""" + HAT_DIGIT + r""")""")
 LITERAL = re.compile(r'"(?:[^"\\\n]|\\.)*"')
 
 
@@ -35,3 +40,15 @@ def test_no_driver_presses_a_hat_key_by_digit():
             if PRESSED.search(line.split("#", 1)[0]):
                 found.append(f"{path.relative_to(ROOT)}:{n}: {line.strip()}")
     assert not found, "press the hat by name (hat_keys.py):\n" + "\n".join(found)
+
+
+def test_the_driver_guard_sees_every_way_a_driver_spells_a_press():
+    for line in ('press("8")', 'press(c, "0", 3)', 'self.press(client, "9")', 'wear(k="5")',
+                 't("press_key", key="7")', 'key, shift = "8", False', 'key = "4"',
+                 'for key, name in [("5","03_icon"), ("7","04_captain")]:',
+                 '    ("6", "druid"),'):
+        assert PRESSED.search(line), line
+    # menu keys, mode keys and env flags are not hat presses
+    for line in ('return self._p("4", settle=settle)', 'press("1")', 'key == "4"',
+                 'if x in ("0", "false"):', 'env.setdefault("RIG_UNLOCK_ALL", "0")'):
+        assert not PRESSED.search(line), line

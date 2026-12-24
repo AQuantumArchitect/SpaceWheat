@@ -17,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001f39b️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 REAL_SAVE_DIR = Path.home() / ".local/share/godot/app_userdata/SpaceWheat - Quantum Farm/saves"
 SHOTS = HERE / "playthrough_shots"
@@ -66,12 +67,14 @@ def incorporate_round(c, biome_key="T", phrames=1500):
     press(c, biome_key, 5)  # navigate to biome
     time.sleep(0.3)
     # Druid E (Hadamard) on all plots — excites qubits off ground eigenstate
-    press(c, "0", 3)        # Druid hat
+    hats = hats_from(lambda action, **kw: go(c, action, **kw),
+                     lambda key, settle: press(c, key, settle))
+    hats.wear("druid", settle=3)
     for pk in PLOT_KEYS:
         press(c, pk, 2)
         press(c, "E", 3)
-    # Icon F — start Berry-phase tracking (do NOT re-press '5' between track + incorporate)
-    press(c, "5", 3)        # Icon hat
+    # Icon F — start Berry-phase tracking (do NOT re-press the Icon hat key between track + incorporate)
+    hats.wear("icon", settle=3)
     for pk in PLOT_KEYS:
         press(c, pk, 2)
         press(c, "F", 3)

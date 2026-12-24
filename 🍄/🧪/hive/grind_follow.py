@@ -286,7 +286,7 @@ def grind_one(checkpoint: str, budget: int, bank: str) -> dict:
                     and "urn" in blob.lower() \
                     and "e" in presses:
                 # One Superpose seeds the urn gate. Remashing E is H²=I.
-                key, shift = "8", False
+                key, shift = HAT_KEYS["ace"], False
             if not key:
                 t("press_key", key="escape", settle_frames=8)
                 stop = "no_followable_key"

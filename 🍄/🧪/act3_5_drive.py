@@ -567,7 +567,7 @@ def main():
         return bool(info.get("farm"))
 
     def gallery():
-        """Screenshot EVERY panel at the rich end-state: all 7 hats, then each top-level
+        """Screenshot EVERY panel at the rich end-state: every hat, then each top-level
         surface and its tabs. ESC between so overlays don't stack."""
         print("\n== PANEL GALLERY (every panel) ==")
         press(["ESCAPE", "ESCAPE"], 2)

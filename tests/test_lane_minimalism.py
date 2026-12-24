@@ -1012,6 +1012,9 @@ def test_plant_walk_names_the_icon_hat_key():
     assert "StarterForest" in prog
     assert "never call that a" in prog or "🐺" in prog
     assert "static func _wear_prompt" in prog
+    gather = prog.split("func _sprout_gather_line")[1].split("\nstatic func ")[0]
+    assert '"measure"' in gather
+    assert "_wear_prompt(step_verb, need" in gather   # the strike step names its hat from the table
     assert '] gather" % _verb_key_of("pop")' in prog   # the key is read off the table
     assert "_sprout_short" in prog
     assert "attend_key_would_attend" in prog

@@ -4,7 +4,7 @@ const QuestPlanting = preload("res://Core/Campaign/QuestPlanting.gd")
 
 ## UIProgression — single authority for progressive UI disclosure.
 ##
-## The day-one interface drowned new players (7 hats × modes + 9 menu surfaces
+## The day-one interface drowned new players (every hat × modes + 9 menu surfaces
 ## before their first key press). This maps STORY PROGRESS → which chrome is
 ## visible. Derived entirely from farm.story_flags_fired (already persisted):
 ## no new save state, old saves see everything they've already reached.
@@ -1631,7 +1631,7 @@ static func _spark_walk_line() -> String:
 		return _hat_cue(ToolConfig.FRAME_SPARK)
 	if int(ToolConfig.get_frame_mode_index(ToolConfig.FRAME_SPARK)) != 0:
 		return "▸ [1] ⚡"
-	# Hat 4 leave_plot_ring clears current_plot_idx. Sticky last-selected
+	# The Spark hat's leave_plot_ring clears current_plot_idx. Sticky last-selected
 	# is not a Spark seat — mill named [R] and grind no-op mashed it.
 	var live := -1
 	var inst = _instrument()

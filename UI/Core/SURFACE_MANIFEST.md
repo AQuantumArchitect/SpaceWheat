@@ -97,7 +97,7 @@ See `UI/Core/KEYBOARD_GRAMMAR.md` for the full keyboard grammar.
 - **No QERF "back" key.** ESC unwinds the overlay stack; ZXCVBNM
   abandons the current overlay and swaps to a new one. Between them
   the player can never get stuck.
-- **Mode cycling is Tab + 5-0.** Tab advances; `4`-`0` and backquote direct-pick.
+- **Hat cycling is Tab.** Tab advances; `4`-`0` and backquote direct-pick.
 - **Frame cycling is `[` / `]`.** PlayerShell calls
   `Surface.cycle_frame(±1)` on the topmost surface. Surfaces that
   paginate within a single frame may override `cycle_frame()` to
