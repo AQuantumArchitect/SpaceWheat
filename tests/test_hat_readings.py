@@ -32,7 +32,7 @@ def rows(tmp_path_factory):
         if line.startswith("HAT_READING "):
             row = json.loads(line[len("HAT_READING "):])
             out[(row["state"], row["hat"])] = row
-    assert len(out) == 4 * len(HATS), proc.stdout[-4000:]
+    assert len(out) == 6 * len(HATS), proc.stdout[-4000:]
     return out
 
 
@@ -80,6 +80,29 @@ def test_nothing_focused_is_the_scope_alone(rows):
 def test_the_operator_reads_its_marks(rows):
     parsed = check_line(rows[("marked", "operator")]["reading"])
     assert len(parsed["pops"]) == 1 and len(parsed["darks"]) == 1, parsed
+
+
+def test_the_past_reads_the_recorded_number_not_the_live_one(rows):
+    live = check_line(rows[("attended", "captain")]["reading"])["pops"]
+    for hat in FOCUS_HATS:
+        sentence = rows[("past_recorded", hat)]["reading"]
+        parsed = check_line(sentence)
+        assert len(parsed["pops"]) == 1 and not parsed["darks"], (hat, sentence)
+        assert NUMBER.findall(sentence) == ["[.14]"], sentence
+        assert parsed["pops"] != live, sentence
+    marks = rows[("past_recorded", "operator")]["reading"]
+    parsed = check_line(marks)
+    assert len(parsed["pops"]) == 1 and len(parsed["darks"]) == 1, marks
+    assert NUMBER.findall(marks) == ["[.14]"], marks
+
+
+def test_a_register_with_no_row_in_the_past_is_dark_though_attended_now(rows):
+    assert rows[("past_unrecorded", "captain")]["attended"] == [True, False]
+    for hat, count in [(h, 1) for h in FOCUS_HATS] + [("operator", 2)]:
+        sentence = rows[("past_unrecorded", hat)]["reading"]
+        parsed = check_line(sentence)
+        assert not parsed["pops"] and len(parsed["darks"]) == count, (hat, sentence)
+        assert not NUMBER.search(sentence), sentence
 
 
 def test_the_counting_hats_read_a_ledger(rows):

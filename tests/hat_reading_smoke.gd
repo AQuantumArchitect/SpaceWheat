@@ -1,10 +1,12 @@
 extends SceneTree
 
 ## hat_reading_smoke.gd — the bottom strip's one glyph line, in a booted farm: one plot
-## attended, one not, every hat worn in turn. Prints one HAT_READING row per state, read off
+## attended, one not, every hat worn in turn; then twice in the past, on a recorded frame and
+## before the record. Prints one HAT_READING row per state, read off
 ## the real ActionPreviewRow after the hat switch; tests/test_hat_readings.py reads them.
 
 const ToolConfig := preload("res://Core/GameState/ToolConfig.gd")
+const RECORDED_P0 := 0.137
 
 
 func _init() -> void:
@@ -61,6 +63,29 @@ func _run() -> void:
 	input.set_checked_plots([Vector2i(0, y), Vector2i(1, y)])
 	await process_frame
 	await _sample(input, row, farm, "marked")
+
+	# The past. One frame goes on the record for register 0 alone, holding a number the live
+	# state does not; register 1 has no row. Then the clock moves on past it.
+	input._select_frame_hat("captain")
+	input._select_plot(0, "G")
+	await process_frame
+	farm.advance_session_clock(5.0, true)
+	var at: float = farm.session_clock_s
+	var qc = farm.grid.get_biome("StarterForest").quantum_computer
+	var axis: Dictionary = qc.register_map.axis(0)
+	farm.time_history.record("StarterForest", at, {"0": {"lx": 0.0, "ly": 0.0, "lz": 0.0,
+			"p0": RECORDED_P0, "x": 0.0, "y": 0.0, "z": 0.0,
+			"north": str(axis.north), "south": str(axis.south), "lit": false}})
+	farm.advance_session_clock(5.0, true)
+	for spec in [["past_recorded", at], ["past_unrecorded", 0.0]]:
+		farm.transport_seek(spec[1])
+		await process_frame
+		if not farm.is_past():
+			printerr("hat reading smoke is not in the past")
+			quit(2)
+			return
+		input.set_checked_plots([Vector2i(0, y), Vector2i(1, y)])
+		await _sample(input, row, farm, spec[0])
 
 	quit(0)
 

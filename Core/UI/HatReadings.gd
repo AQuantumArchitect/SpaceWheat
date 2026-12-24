@@ -4,7 +4,8 @@ extends Object
 ## The bottom strip reading: one line of the glyph language saying what the worn hat cares
 ## about. ToolConfig names a reading id on every hat ("reading"); this file resolves the id,
 ## never the hat. Every line is composed by Core/Story/GlyphLanguage.gd. Only looks: nothing
-## here creates, spends or measures. What is not measured is dark.
+## here creates, spends or measures. What is not measured is dark. In the past a register
+## reads what the record held at the playhead, and is dark where the record holds no row.
 ##
 ##   focus   the graph you stand in, then the focused register
 ##   marks   the graph, then each marked register, at most MARK_LIMIT
@@ -54,18 +55,37 @@ static func _graph_line(ctx, register_ids: Array, attended: Array) -> String:
 		var axis: Dictionary = qc.register_map.axis(q)
 		pairs.append([str(axis.get("north", "")), str(axis.get("south", ""))])
 	var scope := GlyphLanguage.biome_scope(str(ctx.cost_target.get("target_biome", "")), pairs)
+	var past: bool = ctx.farm != null and ctx.farm.is_past()
+	var recorded := _recorded_p0(ctx) if past else {}
 	var lit: Array = []
 	var darks: Array = []
 	for q in register_ids:
 		if q < 0 or q >= pairs.size():
 			continue
-		if q in attended and qc.density_matrix != null:
-			lit.append({"glyph": pairs[q][0], "p": qc.get_marginal(q, 0)})
-		else:
+		var p = null
+		if past:
+			p = recorded.get(pairs[q])
+		elif q in attended and qc.density_matrix != null:
+			p = qc.get_marginal(q, 0)
+		if p == null:
 			darks.append(pairs[q][0] + pairs[q][1])
+		else:
+			lit.append({"glyph": pairs[q][0], "p": p})
 	if lit.is_empty() and darks.is_empty():
 		return scope
 	return str(GlyphLanguage.compose(scope, lit, darks, []).sentence)
+
+
+## [north, south] -> the north population the record holds for that pair at the playhead,
+## in the graph stood in. A row is its pair of poles, as the field's past face reads it.
+static func _recorded_p0(ctx) -> Dictionary:
+	var history = ctx.farm.time_history
+	var rows: Dictionary = history.rows_at(
+			str(ctx.cost_target.get("target_biome", "")), history.playhead_s)
+	var out := {}
+	for row in rows.values():
+		out[[str(row.north), str(row.south)]] = float(row.p0)
+	return out
 
 
 ## `ledger/<name>@tag  <n><unit>`; a count nobody can take is written `?<unit>`.

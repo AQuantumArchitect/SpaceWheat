@@ -271,7 +271,8 @@ worn hat cares about (`Core/UI/HatReadings.gd`, named per hat in ToolConfig as
 `reading`). Captain, Ace, Druid and Spark read the focused register of the graph
 you stand in; the Operator its marked registers, at most six; the Icon the words
 you know; the Merchant the deals and channels you hold; The Demos the story beats
-remembered. An unattended register is dark (`👥🍞?`), never a number.
+remembered. An unattended register is dark (`👥🍞?`), never a number. In the past a
+register reads what the record held at the playhead, dark where it holds no row.
 
 **Shift or MULTI** shows the full price at the current state of the field.
 Five checked, measurable plots cost 5👥 to strike. If one of them is dark,
