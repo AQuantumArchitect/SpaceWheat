@@ -539,6 +539,11 @@ func set_time_flow_scale(s: float) -> void:
 	_time_scale = s
 
 
+## The shell's hold, as a connection that goes with this renderer when it is freed.
+func set_world_held(is_held: bool) -> void:
+	set_time_flow_scale(0.0 if is_held else 1.0)
+
+
 ## Route a renderer-side refusal (e.g. the fractal depth cap) to the player as a toast —
 ## a click that does nothing and says nothing is a silent hindrance (anti-gating law).
 func _toast(msg: String) -> void:
@@ -1556,18 +1561,37 @@ func _record_field(history: FieldHistory) -> void:
 	history.record(_last_biome, now, rows)
 
 
-## Hide the live graph and lay out what the record showed at the playhead. The live bubbles
-## are not touched, so they are as they were when the playhead comes back to now.
+## The plot of a recorded row whose register no plot holds now.
+const NO_PLOT := Vector2i(-1, -1)
+
+
+## Hide the live graph and lay out what the record showed at the playhead: every recorded
+## row, and dark every live register with no row. A row is its pair of poles, not its place in
+## the register list (a Cull packs that list), so a row whose register has left the graph is
+## painted too, on no plot. The live bubbles are not touched, so they are as they were when the
+## playhead comes back to now.
 func _show_past_face(history: FieldHistory) -> void:
 	_live.visible = false
 	var rows := history.rows_at(_last_biome, history.playhead_s)
 	_face.clear()
+	var unplaced := {}   # [north, south] -> the recorded register id
+	for key in rows:
+		unplaced[[str(rows[key].north), str(rows[key].south)]] = key
 	for b in _bubbles:
-		var row: Dictionary = rows.get(str(b.reg), {})
-		var at: Vector3 = b.pos if row.is_empty() else Vector3(row.lx, row.ly, row.lz)
-		_face.append({"reg": int(b.reg), "grid_pos": b.grid_pos, "row": row, "at": at})
+		var pair := [str(b.get("north_e", "")), str(b.get("south_e", ""))]
+		if unplaced.has(pair):
+			_face.append(_face_entry(unplaced[pair], rows[unplaced[pair]], b.grid_pos))
+			unplaced.erase(pair)
+		else:
+			_face.append({"reg": int(b.reg), "grid_pos": b.grid_pos, "row": {}, "at": b.pos})
+	for key in unplaced.values():
+		_face.append(_face_entry(key, rows[key], NO_PLOT))
 	_sel_pulse += get_process_delta_time() * 5.2
 	_queue_reticle_redraw()
+
+
+func _face_entry(key: String, row: Dictionary, grid_pos: Vector2i) -> Dictionary:
+	return {"reg": int(key), "grid_pos": grid_pos, "row": row, "at": Vector3(row.lx, row.ly, row.lz)}
 
 
 func past_face() -> Array:

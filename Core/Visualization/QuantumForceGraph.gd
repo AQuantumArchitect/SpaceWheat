@@ -1297,6 +1297,11 @@ func set_time_flow_scale(s: float) -> void:
 	time_flow_scale = maxf(s, 0.0)
 
 
+## The shell's hold, as a connection that goes with this renderer when it is freed.
+func set_world_held(is_held: bool) -> void:
+	set_time_flow_scale(0.0 if is_held else 1.0)
+
+
 ## Brief 3× surge after fast-forward/reap so "time just moved" is visible.
 func surge_time_flow() -> void:
 	_flow_surge = 2.0

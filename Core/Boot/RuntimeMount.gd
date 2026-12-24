@@ -264,12 +264,12 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 				_verbose.info("boot", "📡", "OverlayManager connected to field-renderer inspection layers")
 
 		# E-pause freezes the renderer's idle motion — motion means "time is passing".
+		# A bound method: the shell outlives this renderer, and Godot drops the
+		# connection when the renderer is freed.
 		if field_renderer and shell.has_signal("paused_changed") \
-				and field_renderer.has_method("set_time_flow_scale"):
-			var flow_cb := func(is_paused: bool):
-				field_renderer.set_time_flow_scale(0.0 if is_paused else 1.0)
-			if not shell.paused_changed.is_connected(flow_cb):
-				shell.paused_changed.connect(flow_cb)
+				and field_renderer.has_method("set_world_held"):
+			if not shell.paused_changed.is_connected(field_renderer.set_world_held):
+				shell.paused_changed.connect(field_renderer.set_world_held)
 				_verbose.info("boot", "📡", "PlayerShell pause connected to sim-flow clock")
 
 	# NOW add to tree - _ready() runs with all dependencies available
