@@ -518,7 +518,7 @@ func _refresh_header() -> void:
 	var frame_label: String = str(FRAME_LABELS_LOCAL.get(frame_id, frame_id))
 	var pname := _get_pinned_faction_name()
 	var pin_label: String = pname if pname != "" else "Detached"
-	_header_label.text = "M · Affinity Hypercube · [ %s ] · pinned: %s" % [frame_label, pin_label]
+	_header_label.text = "Affinity Hypercube · [ %s ] · pinned: %s" % [frame_label, pin_label]
 	if _hint_label:
 		_hint_label.text = _hint_text_for_frame()
 

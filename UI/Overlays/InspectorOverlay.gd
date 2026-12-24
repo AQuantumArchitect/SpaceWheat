@@ -246,7 +246,7 @@ func _rebuild_body() -> void:
 	_refresh_label()
 
 # =============================================================================
-# SELECTOR — biome cards / pair-scope handoff page
+# SELECTOR — the charted places, read-only
 # =============================================================================
 
 ## Map frame: the charted places of the world tree, read-only.
@@ -319,7 +319,7 @@ func _map_sub_text() -> String:
 
 func _map_hint_text() -> String:
 	var paging := ", %s pages" % _map_page_keys() if _map_charted_biomes.size() > NETWORK_HOMEROW.size() else ""
-	return "Map lists the charted places of the world tree — GHJKL; moves the cursor%s. ESC leaves Map (or click another tab)." % paging
+	return "Map lists the charted places of the world tree — GHJKL; moves the cursor%s. ESC leaves Map." % paging
 
 
 ## Step the page of places; the cursor lands on the page's first place.

@@ -36,3 +36,6 @@ No page has been removed. Which to retire is the owner's or the lead's choice.
 
 Only the graph you stand in is drawn on the field, so no view of the field replaces the Map
 graph or the Network page.
+
+One page outside this list also travels: Live (`inspector/live`, on The Demos) stands you in the
+chosen place with `R`. It is not a Captain page, but it counts if travel from pages is retired.

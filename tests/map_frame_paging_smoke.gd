@@ -48,6 +48,8 @@ func _run() -> void:
 		+ "/" + InputBindingRegistry.menu_page_key_label(InputBindingRegistry.MENU_PAGE_NEXT_KEYCODES)
 	_check(keys.length() == 3, "the paging keys read from the binding tables", keys)
 	_check(board._hint_label.text.find(keys + " pages") >= 0, "the hint names the paging keys", board._hint_label.text)
+	_check(board._hint_label.text.findn("tab") < 0, "the hint offers no tab to click (the Map has none)",
+		board._hint_label.text)
 	var reached := {}
 	var guard := 0
 	while guard < 6:
