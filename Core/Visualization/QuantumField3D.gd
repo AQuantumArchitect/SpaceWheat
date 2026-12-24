@@ -1,7 +1,7 @@
 class_name QuantumField3D
 extends SubViewportContainer
-# A 3D cognifold renderer for the live farm — the default renderer since the sprint
-# flip. It reads the SAME `biome.viz_cache` the 2D renderer reads — per-register Bloch
+# The 3D cognifold renderer for the live farm, the one renderer. It reads
+# `biome.viz_cache` — per-register Bloch
 # coords (theta/phi/r, p0/p1) — and draws each register as a legible BLOCH BALL:
 #   • a translucent biome-tinted state-space ball; a LIT register wears the CAGE: three
 #     thin great-circle rings (the XY, YZ and ZX planes), each carrying one bar, the
@@ -19,7 +19,7 @@ extends SubViewportContainer
 # evolution, force dynamics below) or the player's own camera drag — nothing spins on
 # its own. Mini-Metro clarity: flat vibrant colour, no bloom/glow.
 #
-# Mechanics input is wired through the SAME seam the 2D renderer uses: a TAP on an orb
+# Mechanics input is wired through FarmView's seam: a TAP on an orb
 # emits node_clicked(grid_pos) (FarmView → handle_bubble_tap), and a SWIPE across 2+ orbs
 # emits chain_swiped([grid_pos…]) (FarmView → apply_chain_gate → bell/cluster gate build).
 # A left-drag that begins on EMPTY space orbits the camera instead — that is how tap, chain,
@@ -45,7 +45,7 @@ extends SubViewportContainer
 # (parallel-track offset on the edges; local, register-attached glyphs for the arrows):
 #   • MI edges (_recompute_mi_segs) — live measured correlation, symmetric, no direction.
 #   • metro lines (_recompute_metro_segs) — the PERMANENT Hamiltonian coupling (icons.json),
-#     static per biome, same authority + math as the 2D QuantumEdgeRenderer's metro lines.
+#     static per biome, from the biome's icon couplings.
 #   • Lindblad flow arrows (_rebuild_lindblad_glyphs) — directional pump/drain cones local to
 #     a register's own poles (BasePlot.lindblad_pump_active/lindblad_drain_active), not an
 #     edge between two registers.
@@ -157,11 +157,11 @@ var _sel_plot_idx := -1
 var _sel_biome := ""
 var _sel_reticle: Control = null   # screen-space circle, child overlay — not a 3D mesh
 var _sel_pulse := 0.0
-# B-microscope contract (mirrors QuantumForceGraph.on_overlay_changed): the default view
+# B-microscope contract: the default view
 # is the clean metro map — deep-physics webs (live MI edges, state vectors + trails) draw
 # only while the B biome microscope is open. Wired in RuntimeMount.
 var show_inspection_layers: bool = false
-# E-pause contract (mirrors QuantumForceGraph.set_time_flow_scale): 0 freezes the
+# E-pause contract: 0 freezes the
 # live Bloch-state trail accumulation and force dynamics below.
 var _time_scale: float = 1.0
 var _edges: MeshInstance3D = null   # live MI correlation lines between orbs
@@ -377,7 +377,7 @@ func _disconnect_reveal_signals(farm: Node) -> void:
 		farm.world_tree_changed.disconnect(_on_world_tree_changed)
 
 
-## Cosmetic reveal state (mirrors QuantumForceGraph._is_plot_revealed). Fail OPEN
+## Cosmetic reveal state. Fail OPEN
 ## (visible) when no farm is connected — a bare field without a farm must never
 ## render empty by accident.
 func _is_plot_revealed(grid_pos: Vector2i) -> bool:
@@ -400,15 +400,13 @@ func _on_plot_unrevealed(grid_pos: Vector2i) -> void:
 	_update_selection_visuals()
 
 
-## HARVEST pops the bubble back to unattended fog (mirrors
-## QuantumForceGraph._on_terminal_released) — the register persists, only the
+## HARVEST pops the bubble back to unattended fog — the register persists, only the
 ## cosmetic reveal state resets.
 func _on_terminal_released(grid_pos: Vector2i, _terminal_id: String, _credits_earned: int) -> void:
 	# Farm.revealed_plots is the reveal authority _spawn()/_rebuild() read back from
 	# (see _is_plot_revealed above). Without clearing it here too, a later rebuild of
 	# this biome (switching the active-biome view to explore elsewhere and back) reads
-	# the still-true entry and re-paints full glow, undoing the grey — QuantumForceGraph
-	# already clears it on its own harvest path; this one silently didn't.
+	# the still-true entry and re-paints full glow, undoing the grey.
 	if farm_ref and farm_ref.has_method("unreveal_plot"):
 		farm_ref.unreveal_plot(grid_pos)
 	for b in _bubbles:
@@ -466,7 +464,7 @@ func teardown() -> void:
 	farm_ref = null
 
 
-## Multi-select (checkbox) channel — same signature as QuantumForceGraph's handler, fed by
+## Multi-select (checkbox) channel, fed by
 ## PlotGridDisplay.plot_selection_changed via FarmView. The rack still owns checkbox STATE;
 ## the field just mirrors it so batch verbs read against a visible set.
 func _on_plot_selection_changed(grid_pos: Vector2i, is_selected: bool) -> void:
@@ -525,7 +523,7 @@ func _bubble_for_reg(reg: int) -> Dictionary:
 	return {}
 
 
-## B-microscope contract (same signature as QuantumForceGraph's): deep-physics webs
+## B-microscope contract: deep-physics webs
 ## (MI edges, state vectors + trails) draw only while B is open.
 func on_overlay_changed(overlay_name: String, is_open: bool) -> void:
 	if overlay_name == "biome_detail":
@@ -533,7 +531,7 @@ func on_overlay_changed(overlay_name: String, is_open: bool) -> void:
 		_mi_dirty = true
 
 
-## E-pause contract (same signature as QuantumForceGraph's): 0 freezes the live state
+## E-pause contract: 0 freezes the live state
 ## trail + force dynamics so a paused game LOOKS paused.
 func set_time_flow_scale(s: float) -> void:
 	_time_scale = s
@@ -792,7 +790,7 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 	mi.position = pos
 	_live.add_child(mi)
 
-	# known-word halo (#105, QuantumVisualGrammar.CHANNEL_BUBBLE_KNOWN_WORD): a steady
+	# known-word halo (#105): a steady
 	# pale shell behind the ball when this register's word is in your vocabulary —
 	# ProbeActions.word_known, the same check that pays the strike multiplier.
 	var halo := MeshInstance3D.new()
@@ -840,8 +838,8 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 		"slot_lbl": slot_lbl}
 	_bubbles.append(b)
 	# Attend-on-action (owner ruling 2026-08-02): a register stays UNLABELLED until the
-	# player actually attends its plot — mirrors QuantumForceGraph's own reveal gate so
-	# 2D and 3D agree on what "attended" means. Since 2026-08-11 the ball itself always
+	# player actually attends its plot — the reveal gate is what
+	# "attended" means here. Since 2026-08-11 the ball itself always
 	# draws (dimmed), so the biome's shape is constant and every plot has a click target.
 	# The SLOT LETTER stays on unattended fog so G H J K L ; are findable.
 	_set_bubble_revealed(b, _is_plot_revealed(grid_pos))
@@ -2110,7 +2108,7 @@ func _reposition_bubble_visuals(b: Dictionary) -> void:
 ## Rebuild the manifold edges from live mutual information: a line between two orbs whose
 ## registers are correlated, brightness ∝ MI. Product (uncorrelated) states draw nothing.
 ## get_mutual_information is O(n²) over registers, so the correlation set is recomputed only
-## every MI_STRIDE frames (the 2D renderer caches MI at a ~6-frame stride too); the cached
+## every MI_STRIDE frames; the cached
 ## segments still redraw every frame so orbit/drift stays smooth.
 func _update_edges(vc) -> void:
 	_mi_frame += 1
@@ -2522,8 +2520,7 @@ func _portal_hit_radius() -> float:
 
 ## Hover feedback for the portal rail only (a handful of orbs — cheap per-motion test).
 ## The lift matches the HUD chips' hover (modulate 1.35) and the cursor flips to the
-## hand, so the pointer itself says "clickable" — port of the 2D graph's
-## cursor-on-hover (QuantumForceGraph), which the 3D field never had.
+## hand, so the pointer itself says "clickable".
 func _update_rail_hover(screen_pos: Vector2) -> void:
 	if _cam == null:
 		return
@@ -2605,9 +2602,8 @@ func _flash_orb(b: Dictionary) -> void:
 		b.dot.scale = Vector3.ONE * 1.8
 
 
-## Emit the gathered chain as an Array[Vector2i] of grid positions — the exact payload the
-## 2D renderer emits, so FarmView._on_chain_swiped → apply_chain_gate builds bell (2) / cluster
-## (3+) identically to a 2D swipe.
+## Emit the gathered chain as an Array[Vector2i] of grid positions — the exact payload
+## FarmView._on_chain_swiped expects: apply_chain_gate builds bell (2) / cluster (3+).
 func _emit_chain() -> void:
 	var positions: Array[Vector2i] = []
 	for b in _chain:
@@ -2652,8 +2648,8 @@ func _draw_chain() -> void:
 ## direct set_active_biome here switched SILENTLY — no "→ Village" toast, no Focus
 ## repoint, a pending destructive confirm left armed: byte-for-byte the wave-5
 ## defect the bar's biome_confirmed grammar was built to fix. The emit happens ONLY
-## when the switch actually landed (set_active_biome silently no-ops mid-transition,
-## and a click that does nothing must say so — anti-gating).
+## when the switch actually landed (a click that does nothing must say so —
+## anti-gating).
 func _dive_to_biome(nm: String) -> void:
 	var abm = get_node_or_null("/root/ActiveBiomeManager")
 	if abm == null or not abm.has_method("set_active_biome"):
@@ -2892,9 +2888,9 @@ func dev_tap_register_edge(idx: int) -> Vector2i:
 
 
 ## ------------------------------------------------------ rig/harness surface
-## Renderer-agnostic mirror of the 2D rig's per-bubble read, so automated drives (the act
+## The rig's per-bubble read, so automated drives (the act
 ## campaign, tap_to_farm probe) can enumerate + target orbs under the 3D field. `visible`
-## mirrors the SAME reveal-on-first-touch state the 2D renderer's node.visible carries — the
+## mirrors the reveal-on-first-touch state — the
 ## 3D field used to report a blanket true here ("3D shows all registers"), which was true of
 ## the RENDER but not of the rig surface's honesty; fixed per task #405.
 ##

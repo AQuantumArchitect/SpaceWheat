@@ -15,7 +15,7 @@ def t(): _t[0] += 1; return _t[0]
 CANDIDATES = [
     "PlotGridDisplay",
     "PlotTile",
-    "QuantumForceGraph",
+    "QuantumField3D",
     "Farm",
     "StoryEngine",
     "SnapshotService",

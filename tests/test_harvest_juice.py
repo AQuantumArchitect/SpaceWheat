@@ -64,9 +64,9 @@ def test_gather_size_reads_the_payout_not_a_missing_key():
     assert "FeedbackTuning.harvest_size(result)" in layer
 
 
-def test_both_renderers_take_a_punch():
-    for rel in ["Core/Visualization/QuantumField3D.gd", "Core/Visualization/QuantumForceGraph.gd"]:
-        assert "func punch_register(" in _src(ROOT / rel), rel
+def test_the_field_takes_a_punch():
+    rel = "Core/Visualization/QuantumField3D.gd"
+    assert "func punch_register(" in _src(ROOT / rel), rel
 
 
 def test_settings_rows_in_the_escape_menu():

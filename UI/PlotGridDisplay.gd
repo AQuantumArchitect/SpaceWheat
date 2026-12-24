@@ -64,7 +64,6 @@ var _skip_next_click: bool = false  # Skip click handler after multi-plot drag
 # Signals for selection state changes
 signal selection_count_changed(count: int)
 signal plot_selection_changed(position: Vector2i, is_selected: bool)  # NEW: individual plot selection
-signal plot_positions_changed(positions: Dictionary, biome_name: String)
 
 # Rejection effects (for visual feedback when actions are rejected)
 var rejection_effects: Array[Dictionary] = []  # [{grid_pos, start_time, reason}]
@@ -173,7 +172,6 @@ func inject_layout_calculator(calculator: BiomeLayoutCalculator) -> void:
 	# Inject shared BiomeLayoutCalculator (SINGLE source of truth)
 	#
 	# Can be called before OR after inject_biomes() - will trigger calculation when ready.
-	# The calculator instance should come from QuantumForceGraph.layout_calculator.
 	layout_calculator = calculator
 	if _verbose:
 		_verbose.info("ui", "💉", "BiomeLayoutCalculator injected into PlotGridDisplay")
@@ -455,7 +453,6 @@ func _update_layout_for_active_biome(biome_name: String) -> void:
 		return
 
 	# Apply positions to tiles
-	var biome_positions: Dictionary = {}
 	for i in range(plots_in_biome.size()):
 		if i >= screen_positions.size():
 			break
@@ -465,7 +462,6 @@ func _update_layout_for_active_biome(biome_name: String) -> void:
 
 		# Store in classical_plot_positions
 		classical_plot_positions[grid_pos] = screen_pos
-		biome_positions[grid_pos] = screen_pos
 
 		# If tile exists, reposition it (handles biome switching)
 		if tiles.has(grid_pos):
@@ -476,7 +472,6 @@ func _update_layout_for_active_biome(biome_name: String) -> void:
 			tile.position = local_pos - tile_size / 2.0
 
 	_verbose.debug("ui", "✅", "Positioned %d plots for '%s'" % [plots_in_biome.size(), biome_name])
-	plot_positions_changed.emit(biome_positions, biome_name)
 
 
 func _get_biome_plot_layout_positions(biome_name: String, plot_count: int, viewport_size: Vector2) -> Array[Vector2]:
@@ -610,7 +605,7 @@ func inject_farm(farm_ref: Node) -> void:
 		update_tile_from_farm(pos)
 
 	# PHASE 4: Connect to farm signals so PlotGridDisplay updates when plots change
-	# PlotGridDisplay is plot/topology only; QuantumForceGraph owns the bubble visuals.
+	# PlotGridDisplay is plot/topology only; the field owns the bubble visuals.
 	# We keep these connections for tile state, selection, and plot-side feedback.
 	# NOTE: _verbose may be null if called before node is in tree (pre-injection)
 	if farm.has_signal("plot_planted"):
@@ -1245,17 +1240,7 @@ func _get_quad_screen_positions() -> Array[Vector2]:
 	return positions
 
 
-## PARAMETRIC POSITIONING - PUBLIC API FOR QUANTUM GRAPH
-
-func get_classical_plot_positions() -> Dictionary:
-	# Get parametric plot positions for QuantumForceGraph tethering
-	#
-	# Returns: Dictionary mapping Vector2i (grid position) → Vector2 (screen position)
-	#
-	# This allows QuantumForceGraph to read plots as the foundation and tether
-	# quantum bubbles to fixed plot positions.
-	return classical_plot_positions.duplicate()
-
+## PARAMETRIC POSITIONING - PUBLIC API
 
 func get_plot_position(grid_pos: Vector2i) -> Vector2:
 	# Get parametric screen position for a specific plot

@@ -32,7 +32,7 @@ func _run() -> void:
 	_check(not teal.is_persistent(), "importance-2 toast still decays")
 
 	# Let the fade-in tween settle. Bounded FRAME loop, not wall-clock —
-	# headless frame pacing stalls while emoji atlases load, which starves
+	# headless frame pacing stalls while boot assets load, which starves
 	# tween ticks even as SceneTreeTimers count the wall time.
 	var frames := 0
 	while gold.modulate.a < 0.95 and frames < 240:

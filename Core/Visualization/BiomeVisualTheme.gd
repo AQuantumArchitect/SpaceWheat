@@ -10,15 +10,10 @@ extends RefCounted
 ## ever special-cased in code.
 ##
 ## Theme dict vocabulary (all consumers read exactly these keys):
-##   base          Color — flat zone field (dark)
-##   ink           Color — silhouette band / outlines / dots (near-black)
-##   paper         Color — station disc fill (light)
-##   warm          Color — plural-tint target (background lerps toward this
-##                          as the biome's H spectral gap closes)
+##   base          Color — the biome's flat field colour (dark)
 ##   accent        Color — GLOBAL ripeness/value gold (same in every biome:
 ##                          one color = one meaning, like a metro line)
 ##   line_palette  Array[Color] — GLOBAL metro-line colors for H couplings
-##   silhouette_id String — which band SVG the zone background tiles
 
 const THEME_RULES_PATH := "res://Core/Biomes/data/visual_themes.json"
 
@@ -58,25 +53,19 @@ static func get_theme(biome_name: String) -> Dictionary:
 ## Pure composer. seed_color = Color.TRANSPARENT means "no authored seed".
 static func compose(biome_name: String, tags: Array, seed_color: Color = Color.TRANSPARENT) -> Dictionary:
 	_ensure_rules()
-	var silhouette_id := "horizon"
 	var hue := fmod(float(hash(biome_name) & 0xFFFF) * 0.61803, 1.0)
 	for rule in _rules:
 		if not (rule is Dictionary):
 			continue
 		if _tags_match(tags, rule.get("match_tags", [])):
-			silhouette_id = str(rule.get("silhouette", "horizon"))
 			hue = float(rule.get("hue", hue))
 			break
 	if seed_color != Color.TRANSPARENT:
 		hue = seed_color.h
 	return {
 		"base": Color.from_hsv(hue, 0.30, 0.14),
-		"ink": Color.from_hsv(hue, 0.40, 0.05),
-		"paper": Color.from_hsv(hue, 0.08, 0.96),
-		"warm": Color.from_hsv(_toward_warm(hue), 0.48, 0.22),
 		"accent": _accent,
 		"line_palette": _line_palette,
-		"silhouette_id": silhouette_id,
 	}
 
 
@@ -93,13 +82,6 @@ static func _tags_match(biome_tags: Array, match_tags: Array) -> bool:
 		if biome_tags.has(str(t)):
 			return true
 	return false
-
-
-## Pull a hue halfway toward the warm band (~0.07) along the short way around
-## the wheel — the "plural" tint target stays kin to the zone's own hue.
-static func _toward_warm(hue: float) -> float:
-	var delta := fposmod(0.07 - hue + 0.5, 1.0) - 0.5
-	return fposmod(hue + 0.5 * delta, 1.0)
 
 
 static func _ensure_rules() -> void:

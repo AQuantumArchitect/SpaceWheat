@@ -115,11 +115,6 @@ func compute_layout(biomes: Dictionary, new_viewport_size: Vector2, active_biome
 	return biome_ovals
 
 
-func get_biome_oval(biome_name: String) -> Dictionary:
-	# Get cached oval config for a biome
-	return biome_ovals.get(biome_name, {})
-
-
 func get_parametric_position(biome_name: String, t: float, ring: float) -> Vector2:
 	# Convert parametric coordinates to absolute screen position
 
@@ -148,36 +143,6 @@ func get_parametric_position(biome_name: String, t: float, ring: float) -> Vecto
 		center.x + cos(angle) * semi_a * r,
 		center.y + sin(angle) * semi_b * r
 	)
-
-
-func update_node_positions(nodes: Array) -> void:
-	# Update all node anchors from their parametric coordinates
-
-	# Args:
-	# nodes: Array of QuantumNode instances with biome_name, parametric_t, parametric_ring
-	for node in nodes:
-		if not node:
-			continue
-
-		var biome_name = node.biome_name if "biome_name" in node else ""
-		if biome_name.is_empty():
-			continue
-
-		var t = node.parametric_t if "parametric_t" in node else 0.5
-		var ring = node.parametric_ring if "parametric_ring" in node else 0.5
-
-		var new_anchor = get_parametric_position(biome_name, t, ring)
-
-		# Update anchor and snap position (for immediate response to layout changes)
-		var old_anchor = node.classical_anchor
-		node.classical_anchor = new_anchor
-
-		# Move position by the same delta (keeps node near its anchor)
-		var anchor_delta = new_anchor - old_anchor
-		node.position += anchor_delta
-
-		# Clear velocity to prevent overshoot
-		node.velocity = Vector2.ZERO
 
 
 func distribute_nodes_in_biome(_biome_name: String, count: int, seed_offset: int = 0) -> Array:

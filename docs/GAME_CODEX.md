@@ -313,10 +313,9 @@ override, e.g. Icon-R "Add" vs "Incorporate") → `_run_action` →
 
 ### 5.6 Renderer, the Witness, and the transparency instrument
 
-- **The default renderer is the 3D cognifold field.** `scenes/GameRoot.gd`
-  (`_field3d_enabled`) mounts `Core/Visualization/QuantumField3D.gd` by default;
-  the legacy 2D force graph survives one release behind `--classic-2d` /
-  `SW_CLASSIC_2D` (an explicit 2D request wins over an explicit 3D one). Each
+- **The renderer is the 3D cognifold field**,
+  `Core/Visualization/QuantumField3D.gd`, mounted by `scenes/GameRoot.gd`. There is
+  no other renderer and no switch. Each
   assigned plot has a place on the 3D shell. Occupied plots draw orbs and empty
   plots draw labeled rings. Both tap through `handle_bubble_tap`.
   **The game starts at NULL** (`current_plot_idx = -1`, no selection circle);

@@ -110,7 +110,7 @@ def test_the_lane_that_swaps_the_farm_is_the_lane_that_re_points_the_view() -> N
     assert "func rebind_farm" in VIEW.read_text(encoding="utf-8"), (
         "FarmView owns the renderer, so FarmView is where the re-point lands"
     )
-    assert "_connect_quantum_viz_to_farm()" in body(VIEW, "rebind_farm"), (
+    assert "_connect_field_to_farm()" in body(VIEW, "rebind_farm"), (
         "re-pointing must go through the same wiring boot uses — not a second path"
     )
 

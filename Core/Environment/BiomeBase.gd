@@ -46,7 +46,7 @@ var viz_cache: QuantumVizCache = QuantumVizCache.new()
 ## Ambient biome-state scalars (spectral gap, Var(H)) are O(dim³) — never
 ## computed per frame. Mutation funnels and collapse events only mark them
 ## dirty; the actual recompute happens lazily in get_ambient_scalars(), which
-## the zone background polls at its own throttled cadence (≤2Hz, active biome).
+## `spectral_gap_now()` reads.
 var _ambient_scalars_dirty: bool = true
 ## Per-biome cache of `Icon` instances keyed by emoji. Populated on demand from
 ## `IconRegistry` (the canonical icon physics source). Editing entries here does
@@ -64,7 +64,7 @@ var grid = null  # Injected FarmGrid reference
 # Central quantum state core for this biome (ONLY source of truth)
 var quantum_computer = null  # QuantumComputer type
 
-# Visual Properties for QuantumForceGraph rendering
+# Visual properties read by BiomeLayoutCalculator for the plot rack
 var visual_color: Color = Color(0.5, 0.5, 0.5, 0.3)
 var visual_label: String = ""
 var visual_center_offset: Vector2 = Vector2.ZERO
@@ -666,13 +666,13 @@ func refresh_viz_projection() -> void:
 	_ambient_scalars_dirty = true
 
 
-## Ambient scalars for the zone background tint: {gap, var_h}.
+## Ambient scalars: {gap, var_h}.
 ## gap  — H spectral gap E₁−E₀ (rigid=large, plural=small); pure function of H.
 ## var_h — Var(H) restlessness; constant under closed evolution, moves on
 ##         collapse/injection, drifts continuously only in OPEN biomes.
-## Lazy + dirty-flag: callers poll at low cadence (BiomeBackground ≤2Hz for the
-## ACTIVE biome only), so the O(dim³) recomputes stay off the frame path and
-## unviewed biomes never pay. Values also land in viz_cache for the read contract.
+## Lazy + dirty-flag: read by spectral_gap_now(), so the O(dim³) recomputes stay
+## off the frame path and unviewed biomes never pay. Values also land in viz_cache
+## for the read contract.
 func get_ambient_scalars() -> Dictionary:
 	if viz_cache == null:
 		return {"gap": 0.0, "var_h": 0.0}

@@ -50,12 +50,6 @@ RNG_CALL_SITES = {
     "Core/Story/SocialiteCluster.gd": (
         "cosmetic", "Picks ambient speakers' biomes and glyph details.",
     ),
-    "Core/Visualization/QuantumEffectsRenderer.gd": (
-        "cosmetic", "Varies lightning paths and particle timing and placement.",
-    ),
-    "Core/Visualization/QuantumNodeManager.gd": (
-        "cosmetic", "Picks initial positions for visual nodes.",
-    ),
 }
 
 COMMENTS_AND_STRINGS = re.compile(

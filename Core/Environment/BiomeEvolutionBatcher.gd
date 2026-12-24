@@ -25,7 +25,7 @@ const _PC = preload("res://Core/Config/PhysicsConfig.gd")
 const EVOLUTION_INTERVAL = _PC.PHRAME_DT  # Phrame rate (see PhysicsConfig)
 
 # Lookahead configuration (Stage 2)
-const ENABLE_LOOKAHEAD = true   # C++ batched lookahead: fills per-biome position buffers consumed by QuantumForceGraph.
+const ENABLE_LOOKAHEAD = true   # C++ batched lookahead: fills per-biome position buffers.
 const LOOKAHEAD_STEPS = 13  # 13 phrames × PHRAME_DT = ~2.2s lookahead (Fib[6])
 const LOOKAHEAD_DT = _PC.PHRAME_DT  # Wall time per phrame (see PhysicsConfig)
 ## Simulated time per phrame for every biome: the shared clock (PhysicsConfig).
@@ -391,9 +391,6 @@ const EVOLUTION_STALE_MS: int = 1000
 # Pending biomes waiting for native engine to be ready
 var _pending_biomes: Array = []
 
-# Biome oval centers (world-space) pushed from QuantumForceGraph via update_biome_center().
-# Stored here so they can be re-applied once deferred native engine initialization finishes.
-var _biome_centers_cache: Dictionary = {}  # biome_name -> Vector2
 var _engine_ready: bool = false
 
 # Runtime activity ledger
@@ -557,7 +554,6 @@ func _teardown_runtime_state() -> void:
 
 	_lookahead_buffers.clear()
 	_active_biome_names.clear()
-	_biome_centers_cache.clear()
 	_biome_engine_ids.clear()
 	_engine_id_to_biome.clear()
 	_biome_engine_dims.clear()
@@ -944,12 +940,6 @@ func _register_and_prime_biome(biome) -> void:
 	lookahead_enabled = (lookahead_engine.get_biome_count() > 0) and not _disable_lookahead_env
 	lookahead_accumulator = LOOKAHEAD_DT * LOOKAHEAD_STEPS
 
-	# Apply cached biome center (set by update_layout before or after engine init)
-	if biome_id >= 0 and lookahead_engine.has_method("set_biome_center"):
-		var cached_center = _biome_centers_cache.get(biome_name, Vector2.ZERO)
-		if cached_center != Vector2.ZERO:
-			lookahead_engine.set_biome_center(biome_id, cached_center)
-
 	# Prime the biome's 10-step lookahead buffers
 	if lookahead_enabled and biome_id >= 0:
 		_prime_single_biome(biome, biome_id)
@@ -1053,9 +1043,6 @@ func _create_lookahead_engine_deferred() -> void:
 	_engine_ready = true
 	lookahead_enabled = (lookahead_engine.get_biome_count() > 0) and not _disable_lookahead_env
 	lookahead_accumulator = LOOKAHEAD_DT * LOOKAHEAD_STEPS
-
-	# Apply any oval centers that QuantumForceGraph pushed before the engine was ready.
-	_flush_cached_biome_centers()
 
 	# Prime all registered biomes at once using batched evolution
 	if lookahead_enabled and not registered_biomes.is_empty():
@@ -3180,121 +3167,6 @@ func get_stats() -> Dictionary:
 		"lookahead_refills": lookahead_refills,
 		"lookahead_steps": LOOKAHEAD_STEPS,
 	}
-
-
-# =============================================================================
-# VISUAL INTERPOLATION LAYER
-# =============================================================================
-# Phrames update at PhysicsConfig.PHRAME_HZ, visual ticks render at 60fps.
-# These methods provide smooth interpolation between phrames.
-
-func get_interpolation_factor() -> float:
-	# Get interpolation factor t in [0, 1] for smooth visual rendering.
-	#
-	# t=0.0: At the current phrame (evolution frame)
-	# t=1.0: About to advance to next phrame
-	#
-	# Visual layer should call this each tick (60 FPS) and use it to interpolate
-	# between get_viz_snapshot(biome, reg, 0) and get_viz_snapshot(biome, reg, 1).
-	if not lookahead_enabled:
-		return 0.0
-	return clampf(evolution_accumulator / EVOLUTION_INTERVAL, 0.0, 1.0)
-
-
-func get_interpolated_snapshot(biome_name: String, register_id: int) -> Dictionary:
-	# Get interpolated visualization snapshot for smooth 60fps tick rendering.
-	#
-	# Interpolates between current phrame and next phrame based on
-	# time elapsed since last phrame consumption.
-	#
-	# Returns: {p0, p1, r_xy, phi, purity, t} where t is the interpolation factor
-	var t = get_interpolation_factor()
-
-	# Get current and next frame snapshots
-	var curr = get_viz_snapshot(biome_name, register_id, 0)
-	var next = get_viz_snapshot(biome_name, register_id, 1)
-
-	# If either is empty, return the non-empty one or empty
-	if curr.is_empty():
-		return next
-	if next.is_empty():
-		return curr
-
-	# Interpolate all values
-	return {
-		"p0": lerpf(curr.get("p0", 0.5), next.get("p0", 0.5), t),
-		"p1": lerpf(curr.get("p1", 0.5), next.get("p1", 0.5), t),
-		"r_xy": lerpf(curr.get("r_xy", 0.0), next.get("r_xy", 0.0), t),
-		"theta": lerpf(curr.get("theta", PI / 2.0), next.get("theta", PI / 2.0), t),
-		"phi": _lerp_angle(curr.get("phi", 0.0), next.get("phi", 0.0), t),
-		"purity": lerpf(curr.get("purity", 1.0), next.get("purity", 1.0), t),
-		"r_bloch": lerpf(curr.get("r_bloch", 1.0), next.get("r_bloch", 1.0), t),
-		"t": t
-	}
-
-
-func update_biome_center(biome_name: String, center: Vector2) -> void:
-	# Push the biome's visual oval center to the C++ ForceGraphEngine.
-	#
-	# Call this after layout changes (viewport resize, active biome switch) so that purity-radial
-	# and phase-angular forces are anchored to the correct screen position.
-	#
-	# Always caches the center so it can be re-applied once deferred engine initialization finishes.
-	_biome_centers_cache[biome_name] = center
-	if not lookahead_engine:
-		return
-	var biome_id: int = _biome_engine_ids.get(biome_name, -1)
-	if biome_id < 0:
-		return
-	if lookahead_engine.has_method("set_biome_center"):
-		lookahead_engine.set_biome_center(biome_id, center)
-
-
-func _flush_cached_biome_centers() -> void:
-	# Apply every cached biome center to the native engine.
-	#
-	# Called after deferred engine initialization, and after any biome registration that
-	# assigns a new engine biome_id, so the force graph anchors to the correct oval centers
-	# from the first evolved frame (not the default (960,540)).
-	if not lookahead_engine or not lookahead_engine.has_method("set_biome_center"):
-		return
-	for biome_name in _biome_centers_cache:
-		var biome_id: int = _biome_engine_ids.get(biome_name, -1)
-		if biome_id >= 0:
-			lookahead_engine.set_biome_center(biome_id, _biome_centers_cache[biome_name])
-
-
-func get_interpolated_force_positions(biome_name: String) -> PackedVector2Array:
-	# Get interpolated force positions for smooth 60fps rendering.
-	#
-	# Returns interpolated positions between current phrame (t=0) and next phrame (t=1).
-	var t = get_interpolation_factor()
-	var lookahead_buffer = _get_lookahead_buffer(biome_name)
-	var cursor = lookahead_buffer.cursor if lookahead_buffer else 0
-	var positions = lookahead_buffer.positions if lookahead_buffer else []
-
-	if positions.is_empty() or cursor >= positions.size():
-		return PackedVector2Array()
-
-	# Get current and next positions
-	var curr_positions = positions[cursor] if cursor < positions.size() else PackedVector2Array()
-	var next_positions = positions[cursor + 1] if (cursor + 1) < positions.size() else curr_positions
-
-	# Interpolate each position
-	var result = PackedVector2Array()
-	var num_nodes = mini(curr_positions.size(), next_positions.size())
-	result.resize(num_nodes)
-
-	for i in range(num_nodes):
-		result[i] = curr_positions[i].lerp(next_positions[i], t)
-
-	return result
-
-
-func _lerp_angle(a: float, b: float, t: float) -> float:
-	# Interpolate angles handling wraparound at 2*PI.
-	var diff = fmod(b - a + 3.0 * PI, TAU) - PI
-	return a + diff * t
 
 
 func _track_physics_fps() -> void:

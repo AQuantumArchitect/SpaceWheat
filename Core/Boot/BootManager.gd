@@ -203,8 +203,8 @@ func boot_initial_biomes(farm: Node, state = null) -> Dictionary:
 
 
 ## Canonical runtime/UI mount entrypoint.
-func boot_runtime(farm: Node, shell: Node, quantum_viz: Node = null) -> void:
-	# Boot visualization + UI after core is ready.
+func boot_runtime(farm: Node, shell: Node) -> void:
+	# Boot the UI after core is ready.
 
 	if _ui_booted:
 		return
@@ -221,13 +221,11 @@ func boot_runtime(farm: Node, shell: Node, quantum_viz: Node = null) -> void:
 	_verbose.info("boot", "🚀", "======================================================================")
 	_boot_timing("boot_runtime start")
 
-	# Stage 3B: Visualization
-	_runtime_mount.stage_visualization(farm, quantum_viz)
-	_boot_timing("visualization initialized")
+	# Stage 3B: the field is mounted by GameRoot before this; the signal still marks the stage.
 	visualization_ready.emit()
 
 	# Stage 3C: UI (async - must await to ensure QuantumInstrumentInput is created)
-	_runtime_mount.stage_ui(farm, shell, quantum_viz, _world_builder)
+	_runtime_mount.stage_ui(farm, shell, _world_builder)
 	_boot_timing("ui initialized")
 	ui_ready.emit()
 

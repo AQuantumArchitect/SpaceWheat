@@ -8,7 +8,6 @@ signal game_started(farm: Node)
 var farm: Node = null
 var farm_view: Control = null
 var player_shell = null  # Borrowed from AppRoot — app-lifetime, never owned here
-var quantum_viz: QuantumForceGraph = null
 var _starting: bool = false
 var _started: bool = false
 
@@ -60,10 +59,10 @@ func start(request: Dictionary = {}) -> Node:
 	# (no render target headless); boot_runtime + FarmView no-op the viz wiring there.
 	if not headless:
 		_mount_quantum_visualization()
-	farm_view.attach_runtime(farm, player_shell, quantum_viz, headless)
+	farm_view.attach_runtime(farm, player_shell, headless)
 	farm_view.prepare_runtime_visuals(headless)
 
-	await boot_mgr.boot_runtime(farm, player_shell, quantum_viz)
+	await boot_mgr.boot_runtime(farm, player_shell)
 	farm_view.finalize_runtime_mount(headless)
 
 	_maybe_show_welcome(farm, player_shell)
@@ -113,10 +112,7 @@ func teardown_visuals() -> void:
 	# player_shell.clear_farm_ui() before re-entering start().
 	if farm_view and is_instance_valid(farm_view) and farm_view.has_method("teardown_runtime"):
 		farm_view.teardown_runtime()
-	if quantum_viz and is_instance_valid(quantum_viz):
-		quantum_viz.queue_free()
 	player_shell = null
-	quantum_viz = null
 
 
 func _exit_tree() -> void:
@@ -252,7 +248,7 @@ func _mount_farm_view(is_headless: bool) -> void:
 	farm_view.name = "FarmView"
 	add_child(farm_view)
 	if farm_view.has_method("attach_runtime"):
-		farm_view.attach_runtime(farm, null, null, is_headless)
+		farm_view.attach_runtime(farm, null, is_headless)
 
 
 func _resolve_player_shell() -> Node:
@@ -265,57 +261,20 @@ func _resolve_player_shell() -> Node:
 	return shells[0] if shells.size() > 0 else null
 
 
-## 3D cognifold renderer toggle. The DEFAULT is now the 3D field (the sprint flip). Force the
-## legacy 2D renderer with --classic-2d / SW_CLASSIC_2D (the fallback lane + 2D-regression
-## harness, kept for one release); force 3D explicitly with --field3d / SW_FIELD_3D. An
-## explicit 2D request always wins over an explicit 3D one.
-func _field3d_enabled() -> bool:
-	# Explicit overrides (2D wins ties): RuntimeEnv first (env + web query),
-	# then command-line + user args. OS.has_environment is the wrong test —
-	# SW_CLASSIC_2D=0 would still count as set.
-	if RuntimeEnv.classic_2d():
-		return false
-	if RuntimeEnv.field_3d_forced():
-		return true
-	for a in OS.get_cmdline_args() + OS.get_cmdline_user_args():
-		if a == "--classic-2d":
-			return false
-		if a == "--field3d":
-			return true
-	return true  # DEFAULT: 3D cognifold field (--classic-2d falls back to the legacy 2D)
-
-
 func _mount_quantum_visualization() -> void:
-	# 3D cognifold renderer toggle (see _field3d_enabled). With it OFF the path below is
-	# byte-for-byte the original 2D renderer.
-	if _field3d_enabled():
-		var field3d = load("res://Core/Visualization/QuantumField3D.gd").new()
-		field3d.name = "QuantumField3D"
-		add_child(field3d)
-		if _verbose:
-			_verbose.info("perf", "🖼", "mounted QuantumField3D (default renderer)")
-		# NOT top_level: a Control needs its parent's rect to resolve PRESET_FULL_RECT
-		# anchors. GameRoot is full-rect, so the field fills it; the app HUD (PlayerShell)
-		# is a plain Control sibling of GameRoot under AppRoot, NOT a CanvasLayer -- it
-		# stays on top of the field purely because AppRoot.start_game() sibling-orders
-		# GameRoot below it (move_child(game_root, 0)). Don't reorder GameRoot after
-		# PlayerShell without also fixing that, or the field's full-screen
-		# MOUSE_FILTER_STOP rect will eat every HUD click again.
-		field3d.z_index = 0
-		# quantum_viz stays null so RuntimeMount skips its QuantumForceGraph-only staging
-		# (atlas batchers, layout_calculator, quantum_nodes). FarmView wires the 3D field
-		# through its `field3d` slot instead — same node_clicked/chain_swiped/connect_to_farm
-		# contract, so a tap in the 3D field dispatches through handle_bubble_tap exactly
-		# like a 2D bubble tap.
-		if farm_view:
-			farm_view.field3d = field3d
-		quantum_viz = null
-		return
-	quantum_viz = QuantumForceGraph.new()
-	quantum_viz.name = "QuantumForceGraph"
-	add_child(quantum_viz)
+	# Mount the field (QuantumField3D), the one renderer.
+	var field3d = load("res://Core/Visualization/QuantumField3D.gd").new()
+	field3d.name = "QuantumField3D"
+	add_child(field3d)
 	if _verbose:
-		_verbose.info("perf", "🖼", "mounted QuantumForceGraph (--classic-2d)")
-	quantum_viz.top_level = true
-	quantum_viz.position = Vector2.ZERO
-	quantum_viz.z_index = 40
+		_verbose.info("perf", "🖼", "mounted QuantumField3D")
+	# NOT top_level: a Control needs its parent's rect to resolve PRESET_FULL_RECT
+	# anchors. GameRoot is full-rect, so the field fills it; the app HUD (PlayerShell)
+	# is a plain Control sibling of GameRoot under AppRoot, NOT a CanvasLayer -- it
+	# stays on top of the field purely because AppRoot.start_game() sibling-orders
+	# GameRoot below it (move_child(game_root, 0)). Don't reorder GameRoot after
+	# PlayerShell without also fixing that, or the field's full-screen
+	# MOUSE_FILTER_STOP rect will eat every HUD click again.
+	field3d.z_index = 0
+	if farm_view:
+		farm_view.field3d = field3d

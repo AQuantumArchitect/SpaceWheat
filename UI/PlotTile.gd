@@ -250,7 +250,7 @@ func _process(delta):
 
 ## REMOVED: _gui_input() was dead code - PlotTile has mouse_filter=IGNORE
 ## Input is now handled by PlotGridDisplay._input() for plots
-## and QuantumForceGraph._unhandled_input() for bubbles
+## and QuantumField3D._gui_input() for bubbles
 
 
 func _update_visuals():

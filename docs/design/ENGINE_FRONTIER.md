@@ -212,7 +212,7 @@ already exists and was built for other reasons.
 | **The rig** (`🍄/🎛️/rig_listener.gd`) | Headless persistent session executing a JSONL action queue — ~40 verbs incl. gates, pumps, time-skip, overlays, quest ops | An attract reel is *data, not code*: a queue file plus timing |
 | **Deterministic measurement seeds** | Planned. Measurement currently draws from Godot's global RNG, whose state saves do not restore. | A restorable seeded source would let postcard replays reproduce measurement outcomes. |
 | **Headless assay pattern** (`tools/ssh_assay.py`) | Shipped (What Survives ch. 3) | The atlas plate generator follows it exactly |
-| **Visual grammar** (`QuantumVisualGrammar.gd`, one owner per channel) | Shipped; enforced (`VISUAL_MOTION_SCOUT.md`) | Wet country just made purity→radius and coherence→saturation vary *for the first time* — audit the newly live channels |
+| **Visual grammar** (`QuantumVisualGrammar.gd`, one owner per channel) | Retired with the 2D renderer (stage 4); the field keeps `QuantumVisualGrammar`'s two shared colours | Wet country just made purity→radius and coherence→saturation vary *for the first time* — audit the newly live channels |
 | **Web preset** | Exists, experimental; wired for native WASM GDExtension (`EXPORT_HEALTH.md`) | The play link — the portfolio's front door |
 | **Desktop lanes** | Linux healthy, Windows mostly (`release/ITCH_STATUS.md`) | itch uploads are close; not engine work |
 

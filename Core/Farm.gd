@@ -192,7 +192,7 @@ signal instrument_action_performed(action: String, result: Dictionary)
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TERMINAL LIFECYCLE SIGNALS (ATTEND/MEASURE/POP actions)
-# These trigger bubble visualization in QuantumForceGraph
+# These trigger bubble visualization in the field
 # ═══════════════════════════════════════════════════════════════════════════════
 
 ## Emitted when ATTEND binds a terminal to a quantum register
@@ -2346,7 +2346,7 @@ func step_to_sibling(index: int) -> Dictionary:
 
 
 ## The one mover: the only thing that changes where you stand. Refuses a node
-## that is not charted. Direction is +1 down, -1 up, 0 sideways.
+## that is not charted.
 func stand_in(node_id: String) -> Dictionary:
 	if world_tree == null or not world_tree.nodes.has(node_id):
 		return {"success": false, "error": "unknown_world", "message": WorldTree.REFUSALS["unknown_world"] % node_id}
@@ -2356,15 +2356,9 @@ func stand_in(node_id: String) -> Dictionary:
 	var abm = _get_active_biome_router()
 	if abm == null:
 		return {"success": false, "error": "no_router", "message": "ActiveBiomeManager not available"}
-	var from_depth := world_tree.path.size()
 	var to_path: Array = world_tree.path_to(node_id)
-	var direction := signi(to_path.size() - from_depth)
-	var was_path: Array = world_tree.path.duplicate()
 	world_tree.path = to_path
-	abm._apply_active(biome_name, direction)
-	if str(abm.get_active_biome()) != biome_name:
-		world_tree.path = was_path
-		return {"success": false, "error": "busy", "message": "Let the current crossing finish."}
+	abm._apply_active(biome_name)
 	return {"success": true, "node_id": node_id, "biome_name": biome_name, "depth": world_tree.depth(node_id),
 		"active_path": world_tree.path.duplicate()}
 

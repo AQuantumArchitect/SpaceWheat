@@ -138,7 +138,7 @@ def test_the_flag_is_derived_never_saved():
 def test_the_field_marks_held_plots_and_only_those(tmp_path):
     assert shutil.which("godot") is not None, "godot is not on PATH: this test fails, it does not skip"
     env = dict(os.environ, APPDATA=str(tmp_path), XDG_DATA_HOME=str(tmp_path),
-               SW_PROBE_USER_DIR_PREFIX=str(tmp_path), RIG_SKIP_WELCOME="1", SW_CLASSIC_2D="0")
+               SW_PROBE_USER_DIR_PREFIX=str(tmp_path), RIG_SKIP_WELCOME="1")
     result = subprocess.run(["godot", "--headless", "--audio-driver", "Dummy", "--fixed-fps", "30",
                              "--script", "tests/chart_held_mark_probe.gd"],
                             cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=300, env=env)
@@ -169,7 +169,7 @@ def test_the_held_mark_is_a_glyph_of_the_glyph_language_not_a_word(tmp_path):
     assert 'HELD_MARK_VERB := "commit"' in field
     assert shutil.which("godot") is not None, "godot is not on PATH: this test fails, it does not skip"
     env = dict(os.environ, APPDATA=str(tmp_path), XDG_DATA_HOME=str(tmp_path),
-               SW_PROBE_USER_DIR_PREFIX=str(tmp_path), RIG_SKIP_WELCOME="1", SW_CLASSIC_2D="0")
+               SW_PROBE_USER_DIR_PREFIX=str(tmp_path), RIG_SKIP_WELCOME="1")
     result = subprocess.run(["godot", "--headless", "--audio-driver", "Dummy", "--fixed-fps", "30",
                              "--script", "tests/chart_held_mark_probe.gd"],
                             cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=300, env=env)

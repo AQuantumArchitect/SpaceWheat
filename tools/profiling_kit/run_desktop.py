@@ -137,8 +137,6 @@ def main() -> int:
     ap.add_argument("--warmup", type=float, default=25.0,
                     help="boot grace kept out of the percentiles (sampled separately)")
     ap.add_argument("--only", choices=["capped", "uncapped"], default=None)
-    ap.add_argument("--classic-2d", action="store_true",
-                    help="force the legacy 2D renderer (isolates the 3D SubViewport)")
     ap.add_argument("--headless", action="store_true",
                     help="CPU-only / no-GPU boxes. fps is not a player frame rate.")
     ap.add_argument("--prefix", default="desktop",
@@ -155,9 +153,6 @@ def main() -> int:
     extra_env = {}
     extra_args = []
     suffix = ""
-    if args.classic_2d:
-        extra_env["SW_CLASSIC_2D"] = "1"
-        suffix = "-2d"
     if args.headless:
         extra_args.append("--headless")
 
@@ -165,7 +160,7 @@ def main() -> int:
     print(f"save       {save}{'' if save.exists() else '   [MISSING — endgame will be skipped]'}")
     print(f"window     {args.warmup:.0f}s warmup + {args.seconds:.0f}s sample per run")
     print(f"scenarios  {', '.join(args.scenarios)}")
-    print(f"renderer   {'classic-2d' if args.classic_2d else 'default 3D'}"
+    print(f"renderer   3D"
           f"{'  HEADLESS' if args.headless else ''}")
     print()
     print("Each run opens a game window and closes itself. Leave the window in front.")

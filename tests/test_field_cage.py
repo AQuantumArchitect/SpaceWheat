@@ -73,7 +73,6 @@ def test_the_retired_marks_are_not_built_any_more():
         assert gone not in spawn, f"_spawn still builds {gone}"
     for gone in ("_build_phi_lights", "_hide_phi_light", "_lights", "LIGHT_RADIUS", "VC.ripeness"):
         assert gone not in src, f"{gone} is a retired mark"
-    assert "ripeness" not in (ROOT / "Core/Visualization/VisualizationConstants.gd").read_text(encoding="utf-8")
 
 
 def test_multi_live_reaches_the_field_from_the_one_asker_and_not_from_input():

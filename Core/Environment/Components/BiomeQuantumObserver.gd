@@ -112,14 +112,13 @@ func get_observable_phase(emoji: String) -> float:
 
 
 # ============================================================================
-# Quantum Data Access (for QuantumNode visualization)
+# Quantum Data Access (for the field's readouts)
 # ============================================================================
 
 func get_emoji_probability(emoji: String) -> float:
 	# Get probability of seeing this emoji when measured.
 
 	# Maps emoji to its register and pole, then computes marginal probability.
-	# Used by QuantumNode for opacity visualization.
 	if not quantum_computer or not quantum_computer.register_map:
 		return -1.0
 
@@ -172,7 +171,6 @@ func get_purity() -> float:
 	# Get purity Tr(rho^2) of the quantum state.
 
 	# Pure state = 1.0 (bright glow), maximally mixed = 1/N (dim).
-	# Used by QuantumNode for glow intensity.
 	if quantum_computer:
 		return quantum_computer.get_purity()
 	return -1.0

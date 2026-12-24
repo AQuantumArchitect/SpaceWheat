@@ -60,10 +60,6 @@ func set_biome_couplings(biome_id: int, couplings: Dictionary) -> void:
 	if _engine and _engine.has_method("set_biome_couplings"):
 		_engine.set_biome_couplings(biome_id, couplings)
 
-func set_biome_center(biome_id: int, center: Vector2) -> void:
-	if _engine and _engine.has_method("set_biome_center"):
-		_engine.set_biome_center(biome_id, center)
-
 func set_biome_coherent(biome_id: int, on: bool) -> void:
 	# The per-biome coherent switch lives on the inner QuantumEvolutionEngine; exposed via
 	# the multi-biome engine only if the native build provides it. No-op otherwise (the

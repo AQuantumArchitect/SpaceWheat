@@ -971,10 +971,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				await _wait_settle_frames(int(cmd["settle_frames"]))
 			# Read-only: per-plot bubble visibility (reveal-on-first-touch) + the farm's
 			# persisted revealed set. Drives automated asserts for the attendance reveal.
-			# Renderer-agnostic: the 2D force graph exposes quantum_nodes_by_grid_pos; the 3D
-			# field exposes rig_bubble_state(). Exactly one renderer is live. Prefer the 2D
-			# node if present (default), else fall through to the 3D field's rig surface.
-			var bs_fg: Node = null
+			# The source is the field's rig_bubble_state().
 			var bs_field3d: Node = null
 			var bs_field_paths: Array = []
 			var bs_stack: Array = [get_root()]
@@ -982,45 +979,26 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				var bs_n: Node = bs_stack.pop_back()
 				for bs_ch in bs_n.get_children():
 					bs_stack.push_back(bs_ch)
-				if "quantum_nodes_by_grid_pos" in bs_n:
-					bs_fg = bs_n
-					break
 				if bs_n.has_method("rig_bubble_state"):
 					bs_field_paths.append(str(bs_n.get_path()))
 					if bs_field3d == null:
 						bs_field3d = bs_n
-			if bs_fg == null and bs_field3d == null:
-				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_force_graph"}
+			if bs_field3d == null:
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_field"}
 			else:
 				var bs_bubbles: Array = []
 				var bs_visible := 0
-				if bs_fg != null:
-					var bs_by_pos: Dictionary = bs_fg.quantum_nodes_by_grid_pos
-					for bs_pos in bs_by_pos:
-						var bs_node = bs_by_pos[bs_pos]
-						if bs_node == null:
-							continue
-						var bs_vis: bool = bool(bs_node.visible)
-						if bs_vis:
-							bs_visible += 1
-						bs_bubbles.append({
-							"pos": [bs_pos.x, bs_pos.y], "visible": bs_vis, "attended": bs_node.terminal != null,
-							"biome": str(bs_node.biome_name), "register_id": int(bs_node.register_id),
-							"axis": "%s%s" % [str(bs_node.emoji_north), str(bs_node.emoji_south)],
-							"screen_pos": [int(bs_node.position.x), int(bs_node.position.y)],
-						})
-				else:
-					bs_bubbles = bs_field3d.rig_bubble_state()
-					for bs_bb in bs_bubbles:
-						if bool(bs_bb.get("visible", false)):
-							bs_visible += 1
-					# WHICH biome the field is drawing, vs which one the player is
-					# standing in. bubble_count alone cannot tell "empty field" from
-					# "field showing the wrong country" — #519 hid behind exactly that.
-					if bs_field3d.has_method("rig_field_status"):
-						var bs_fs: Dictionary = bs_field3d.rig_field_status()
-						bs_fs["nodes"] = bs_field_paths
-						result["field"] = bs_fs
+				bs_bubbles = bs_field3d.rig_bubble_state()
+				for bs_bb in bs_bubbles:
+					if bool(bs_bb.get("visible", false)):
+						bs_visible += 1
+				# WHICH biome the field is drawing, vs which one the player is
+				# standing in. bubble_count alone cannot tell "empty field" from
+				# "field showing the wrong country" — #519 hid behind exactly that.
+				if bs_field3d.has_method("rig_field_status"):
+					var bs_fs: Dictionary = bs_field3d.rig_field_status()
+					bs_fs["nodes"] = bs_field_paths
+					result["field"] = bs_fs
 				result["bubbles"] = bs_bubbles
 				result["bubble_count"] = bs_bubbles.size()
 				result["visible_count"] = bs_visible
@@ -1046,28 +1024,19 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 					tap_screen = Vector2(float(ts[0]), float(ts[1]))
 			elif cmd.has("pos"):
 				var tp: Array = cmd["pos"]
-				# Renderer-agnostic grid_pos → screen: 2D reads the node's live position; the
-				# 3D field unprojects its orb via rig_screen_pos_for_grid(). Either way the
-				# synthetic press+release below injects a real tap the live renderer handles.
-				var tap_fg: Node = null
+				# The field unprojects its orb via rig_screen_pos_for_grid(); the synthetic
+				# press+release below injects a real tap it handles.
 				var tap_field3d: Node = null
 				var tap_stack: Array = [get_root()]
 				while not tap_stack.is_empty():
 					var tap_n: Node = tap_stack.pop_back()
 					for tap_ch in tap_n.get_children():
 						tap_stack.push_back(tap_ch)
-					if "quantum_nodes_by_grid_pos" in tap_n:
-						tap_fg = tap_n
-						break
 					if tap_field3d == null and tap_n.has_method("rig_screen_pos_for_grid"):
 						tap_field3d = tap_n
 				if tp.size() == 2:
 					var tap_key := Vector2i(int(tp[0]), int(tp[1]))
-					if tap_fg != null:
-						var tap_node = tap_fg.quantum_nodes_by_grid_pos.get(tap_key)
-						if tap_node != null:
-							tap_screen = tap_node.position
-					elif tap_field3d != null:
+					if tap_field3d != null:
 						tap_screen = tap_field3d.rig_screen_pos_for_grid(tap_key)
 			if tap_screen.x < 0.0:
 				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_tap_target"}
@@ -1341,7 +1310,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 		"plot_register_map":
 			# Diagnostic: per assigned plot, compare what the DISPLAY renders
 			# (register = grid column, the plot_idx ≡ register_id law in
-			# QuantumForceGraph._ensure_register_bubbles) with what the GATE
+			# QuantumField3D._rebuild) with what the GATE
 			# path would hit (GateActionHandler._resolve_biome_register).
 			# Any row where display != gate is a druid wrong-target bug.
 			var prm_grid = _farm.grid if _farm else null
@@ -3061,16 +3030,6 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			result["draw_calls"] = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 			result["video_mem_mb"] = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / (1024.0 * 1024.0)
 			result["cpp_engine_loaded"] = ClassDB.class_exists("MultiBiomeLookaheadEngine")
-			# Force-graph stage breakdown (it keeps its own rolling samples).
-			var fg_stack: Array = [root]
-			while not fg_stack.is_empty():
-				var fg_n: Node = fg_stack.pop_back()
-				for fg_ch in fg_n.get_children():
-					fg_stack.push_back(fg_ch)
-				if fg_n.has_method("get_perf_averages") and fg_n.has_method("get_stats"):
-					result["force_graph_ms"] = fg_n.get_perf_averages()
-					result["force_graph_stats"] = fg_n.get_stats()
-					break
 
 		"toggle_process":
 			# Perf bisection: enable/disable _process on every node whose name contains

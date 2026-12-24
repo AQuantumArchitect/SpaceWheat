@@ -6,7 +6,7 @@ extends RefCounted
 ## Why this exists. The batcher already reports native/merge/consume/refill/poll
 ## as shares of wall time. Headed endgame on the 960M (2026-08-13) spent 14% of
 ## wall inside those seams and 86% somewhere else. The somewhere else is other
-## `_process` / `_draw` work — the default 3D field, the legacy 2D force graph,
+## `_process` / `_draw` work — the field,
 ## the farm tick, the plot grid — and without a ledger those frames had no name.
 ##
 ## PerfSampler copies `totals()` into every snapshot and turns first/last

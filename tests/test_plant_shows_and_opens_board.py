@@ -9,8 +9,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FIELD = ROOT / "Core" / "Visualization" / "QuantumField3D.gd"
-GRAPH = ROOT / "Core" / "Visualization" / "QuantumForceGraph.gd"
-NODES = ROOT / "Core" / "Visualization" / "QuantumNodeManager.gd"
 INST = ROOT / "Core" / "Instrumentation" / "QuantumInstrument.gd"
 QII = ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd"
 BOARD = ROOT / "UI" / "Overlays" / "QuestBoard.gd"
@@ -32,17 +30,6 @@ def test_field3d_rebuilds_when_register_layout_changes() -> None:
     tick = body(FIELD, "_tick_field")
     assert "register_layout_revision" in tick
     assert "_rebuild(biome" in tick
-
-
-def test_force_graph_updates_bubbles_when_register_layout_changes() -> None:
-    proc = body(GRAPH, "_process")
-    assert "_register_layout_changed()" in proc
-    assert "_ensure_register_bubbles()" in proc
-    assert "register_layout_revision" in body(GRAPH, "_register_layout_changed")
-    visual_update = body(NODES, "_update_node_visual_batched")
-    assert "get_axis(node.register_id)" in visual_update
-    assert "node.emoji_north = axis.get(" in visual_update
-    assert "node.emoji_south = axis.get(" in visual_update
 
 
 def test_inject_reveals_the_new_register_slot() -> None:

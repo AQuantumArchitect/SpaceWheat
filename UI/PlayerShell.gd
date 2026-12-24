@@ -923,7 +923,7 @@ func _ready() -> void:
 	var overlay_layer = get_node("OverlayLayer")
 	var action_bar_layer = get_node("ActionBarLayer")
 
-	# CRITICAL: FarmUIContainer must pass input through to PlotGridDisplay/QuantumForceGraph
+	# CRITICAL: FarmUIContainer must pass input through to PlotGridDisplay/the field
 	farm_ui_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_verbose.info("ui", "✅", "FarmUIContainer mouse_filter set to IGNORE for plot/bubble input")
 

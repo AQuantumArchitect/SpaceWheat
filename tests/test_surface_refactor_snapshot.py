@@ -168,7 +168,7 @@ def test_boot_manager_exposes_canonical_request_entrypoints() -> None:
     src = _read("Core/Boot/BootManager.gd")
     for token in [
         "func boot_session(request: Dictionary = {}, farm_parent: Node = null) -> Node:",
-        "func boot_runtime(farm: Node, shell: Node, quantum_viz: Node = null) -> void:",
+        "func boot_runtime(farm: Node, shell: Node) -> void:",
         "boot_session start",
         "boot_runtime start",
     ]:
@@ -181,7 +181,7 @@ def test_boot_callers_use_canonical_request_path() -> None:
     callers = {
         "scenes/GameRoot.gd": [
             "boot_session(boot_request, self)",
-            "boot_runtime(farm, player_shell, quantum_viz)",
+            "boot_runtime(farm, player_shell)",
         ],
         "tools/export_live_icon_map_live.gd": [
             "boot_session({",
