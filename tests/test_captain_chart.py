@@ -1,4 +1,4 @@
-"""Captain [7] R = Chart: the one way in (and Captain [7] E = Up the one way out).
+"""Captain R = Chart: the one way in (and Captain E = Up the one way out).
 
 Chart opens the icon under the cursor: a place the campaign wrote, or an inside the
 icon's own physics generates. An authored place is gated by its door beat (a fired
@@ -11,13 +11,18 @@ the refusal toast and the banner on the one authority (Farm.can_chart, Farm.door
 Farm.open_doors).
 """
 import json
-import shutil
 import subprocess
+import sys
 from pathlib import Path
 
-import pytest
+
+from conftest import godot_or_fail
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+import spec as campaign_spec  # noqa: E402
+
+HK = campaign_spec.hat_keys()
 FARM = ROOT / "Core" / "Farm.gd"
 PROG = ROOT / "UI" / "Core" / "UIProgression.gd"
 QII = ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd"
@@ -34,8 +39,7 @@ def src(p: Path) -> str:
 
 
 def test_chart_battery_drives_the_real_chart():
-    if shutil.which("godot") is None:
-        pytest.skip("godot not available on PATH")
+    godot_or_fail()
     result = subprocess.run(
         ["godot", "--headless", "--script", "tests/captain_chart_smoke.gd"],
         cwd=ROOT, capture_output=True, text=True, timeout=300,
@@ -131,7 +135,7 @@ def test_banner_points_at_captain_then_r_chart():
     # The chart of a named place is the tree's route (Up, the plot key, Chart), asked of Guide:
     # the banner never says R charts a place it does not stand under.
     assert "_chart_walk(chart)" in walk
-    assert "[R] Chart %s" not in walk and "[7]" not in walk
+    assert "[R] Chart %s" not in walk and "[%s]" % HK["captain"] not in walk
     helper = prog.split("static func _chart_walk(")[1].split("\nstatic func ")[0]
     assert "chart_step(place)" in helper
     target = prog.split("static func objective_target()")[1].split("static func ")[0]
@@ -140,4 +144,4 @@ def test_banner_points_at_captain_then_r_chart():
     flags = json.loads(src(FLAGS))
     lantern = next(f for f in flags if f.get("id") == "lantern_door")
     hint = str(lantern.get("arc_quest", {}).get("hint", ""))
-    assert "[7]" in hint and "[R] Chart Lanternfall" in hint
+    assert "[%s]" % HK["captain"] in hint and "[R] Chart Lanternfall" in hint

@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 os.environ.setdefault("RIG_DISABLE_LOOKAHEAD", "0")
 # Historical per-script driver timeouts — deliberately NOT unified (SLOP_PATROL knot #8).
@@ -40,10 +41,11 @@ def main():
                             extra_env={"RIG_DISABLE_LOOKAHEAD": "0"})
     go = _driver.make_go(c, timeout_s=GO_TIMEOUT_S)
     press = _driver.make_press(c, settle_frames=PRESS_SETTLE_FRAMES, timeout_s=PRESS_TIMEOUT_S)
+    hats = hats_from(go, press)
     try:
         c.wait_for_ready(proc, timeout_s=300)
         print("READY (headed)")
-        press("8", 4)  # Ace hat — the reported-overlap state
+        hats.wear("ace")  # Ace hat — the reported-overlap state
         for (w, h) in RESOLUTIONS:
             rs = go("set_window_size", w=w, h=h)
             got = rs.get("window_size", {})

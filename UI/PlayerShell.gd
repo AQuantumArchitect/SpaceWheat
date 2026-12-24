@@ -273,10 +273,10 @@ func _input(event: InputEvent) -> void:
 		var kc = event.keycode
 		if kc in [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_N, KEY_M]:
 			instrument_input.set_cursor_layer(0)
-		# Hat row 4-0 is not anchored here. QII._select_frame_hat owns the
-		# layer write (keep_plot_selection) so a locked/redirected 9 cannot
+		# The hat row is not anchored here. QII._select_frame_hat owns the
+		# layer write (keep_plot_selection) so a locked or redirected hat cannot
 		# paint a plot-ring leave before the Operator chips exist.
-		# braid_order: KEY_9 after honest Druid Hadamard killed the seat
+		# braid_order: the Operator key after a Druid Hadamard killed the seat
 		# when this early set_cursor_layer ran first.
 		elif kc in [KEY_T, KEY_Y, KEY_U, KEY_I, KEY_O, KEY_P]:
 			# keep_plot_selection: the biome-switch handler re-maps the SAME
@@ -718,7 +718,7 @@ func _handle_shell_action(event: InputEvent) -> bool:
 	# them here or it shadows the real handler (the keys would go dead). Fall through.
 
 	# [ / ] are reserved per KEYBOARD_GRAMMAR.md — WASD already crawls the
-	# whole 4-0 / TYUIOP / GHJKL; selection block, so a separate cycle
+	# whole hat row / TYUIOP / GHJKL; selection block, so a separate cycle
 	# pair next to TYUIOP would gain no functionality. Intentionally
 	# unhandled here.
 
@@ -887,13 +887,13 @@ func _any_menu_open() -> bool:
 ## Keys that drive the live farm loop. While a (non-transparent) menu is open
 ## these must never leak past the menu into the main-game dispatcher.
 ## QERF = item axis · GHJKL; = plot select · TYUIOP = biome select ·
-## 4-0 = hat frames · 1/2/3 = sub-mode. ZXCVBNM/WSAD/ESC are deliberately absent
+## 4-0 and ` = hats · 1/2/3 = sub-mode. ZXCVBNM/WSAD/ESC are deliberately absent
 ## (ring navigation + back-out stay live with a menu up).
 const _GAMEPLAY_ACTION_KEYS: Array = [
 	KEY_Q, KEY_E, KEY_R, KEY_F,
 	KEY_G, KEY_H, KEY_J, KEY_K, KEY_L, KEY_SEMICOLON,
 	KEY_T, KEY_Y, KEY_U, KEY_I, KEY_O, KEY_P,
-	KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0,
+	KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0, KEY_QUOTELEFT,
 	KEY_1, KEY_2, KEY_3,
 ]
 

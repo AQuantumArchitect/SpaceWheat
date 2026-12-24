@@ -41,6 +41,7 @@ const UIProgression = preload("res://UI/Core/UIProgression.gd")
 const SpectralPreview = preload("res://Core/QuantumSubstrate/SpectralPreview.gd")
 const LoopCardCls = preload("res://UI/Overlays/LoopCard.gd")
 const AceChipResolvers = preload("res://Core/UI/AceChipResolvers.gd")
+const PredicateGloss = preload("res://Core/Quests/PredicateGloss.gd")
 
 ## Ace F (Fast-Forward) advances evolution by this many phrames per press.
 ## PHRAME_HZ=10 so N phrames = N/10 seconds of sim. Lindblad dephasing 0.03
@@ -589,7 +590,7 @@ func _dispatch_action_key(key: String, shift: bool = false, held: bool = false) 
 			_perform_shift_key_action(key)
 		_:
 			ObjectiveTargets.note_use(farm, key)
-			# No hat back doors. The player wears the hat (banner names [0]
+			# No hat back doors. The player wears the hat (banner names the
 			# Druid) then presses the verb. Never silently swap frames and fire
 			# the other hat's gate.
 			# One path for all four keys: an empty slot reaches the refusal
@@ -646,7 +647,7 @@ func _handle_subspace_row_input(event: InputEvent) -> bool:
 
 func _mark_key_handled() -> void:
 	# QII is a Node; after a farm rebuild it can receive the hat key while
-	# off-tree. Null viewport here used to kill the seat (braid_order [9]).
+	# off-tree. Null viewport here used to kill the seat (braid_order, Operator).
 	if not is_inside_tree():
 		return
 	var vp := get_viewport()
@@ -655,7 +656,7 @@ func _mark_key_handled() -> void:
 
 
 func _select_frame_hat(frame_name: String) -> void:
-	# Select an archetype frame (hat row 4-0). Empty string = no hat.
+	# Select an archetype frame (hat row 4-0 and `). Empty string = no hat.
 	if not ToolConfig.select_frame(frame_name):
 		_verbose.warn("input", "⚠️", "Ignored invalid frame selection '%s'" % frame_name)
 		return
@@ -704,7 +705,7 @@ func _cycle_mode() -> void:
 	var frame_name: String = ToolConfig.get_current_frame()
 	if frame_name == ToolConfig.FRAME_NULL:
 		_verbose.debug("input", "~", "No active frame to cycle")
-		RefusalVoice.note("no hat selected — 4-0 picks one, Tab cycles its modes")
+		RefusalVoice.note("no hat selected — 4-0 and ` pick one, Tab cycles its modes")
 		return
 	var new_index = ToolConfig.cycle_frame_mode(frame_name)
 	if new_index < 0:
@@ -2645,14 +2646,14 @@ func _block_reason_for_player(action_name: String) -> String:
 
 
 ## Ace-hat R ("Strike") and Icon-hat R ("Incorporate") are different verbs
-## sharing one key. A player following the tutorial copy ("Icon hat (5) ...
+## sharing one key. A player following the tutorial copy ("Icon hat ...
 ## R incorporates") who never actually switched hats hits "nothing live to
 ## strike" on every press with no signal that the fix is a hat swap, not an
 ## attend (wave-2 sensor wall: 32 presses, no cost ever charged). Name the
 ## other hat's verb when the focused qubit is mid-track.
 func _tracked_elsewhere_hint() -> String:
-	# lantern_teaching: Ace R on a tracked plot toasted Icon 5. The lamp
-	# is Druid [0], not incorporate.
+	# lantern_teaching: Ace R on a tracked plot toasted the Icon. The lamp
+	# is the Druid, not incorporate.
 	var teach := UIProgression.teaching_wrong_hat_refusal()
 	if teach != "":
 		return teach
@@ -2668,7 +2669,7 @@ func _tracked_elsewhere_hint() -> String:
 		# plot); only an attended, tracked plot is held by its loop.
 		var plot = farm.grid.get_plot(_get_grid_position()) if farm and farm.grid else null
 		if plot != null and plot.terminal != null:
-			return "this plot is being tracked — switch to Icon hat (5), R incorporates there"
+			return "this plot is being tracked — switch to %s, R incorporates there" % PredicateGloss.verb_home("icon")
 	return ""
 
 

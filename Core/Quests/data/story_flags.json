@@ -151,7 +151,7 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "First Breath — track one loop, and keep what it traced. A word you keep glows on every plot that carries it, in every land, and strikes there pay ×4. A shared emoji, faintly lit, pays ×2.",
-      "hint": "Icon [5]: [F] tracks the 🦅/🐇 plot; wait ~90s; [R] Incorporate.",
+      "hint": "Icon [4]: [F] tracks the 🦅/🐇 plot; wait ~90s; [R] Incorporate.",
       "math_note": "Count gate on StarterForest berry_consumed_count ≥ 1 — fires exactly at the first incorporation (the ritual consumes the berry). The old signature_growth gate moved off this beat when teachings began growing the signature in act 1; berries are the only witness that the word came from the land.",
       "state_predicates": [
         {
@@ -188,7 +188,7 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "The Spiral Breaks — strike a glowing plot, the word you just learned, then take a second word from the land.",
-      "hint": "Esc, Captain [7] then [E] Up to the Demos, Ace [8], [R]: strike a glowing word. It pays ×4. Then Icon [5]: track a fresh plot, ripen, [R].",
+      "hint": "Esc, Captain [0] then [E] Up to the Demos, Ace [9], [R]: strike a glowing word. It pays ×4. Then Icon [4]: track a fresh plot, ripen, [R].",
       "math_note": "One strike_known gate AND StarterForest berry_consumed_count ≥ 2. strike_known is a measure on a register whose axis is in the player's vocabulary (ProbeActions.word_known — the same check that lights the known-word glow; ProbeActions.action_measure → QuantumInstrument records strike_known). The strike objective is the lead: the Guide walks it first, to the newest incorporated word on the biome (Guide.known_word_col). The payout is the vocabulary tier (ProbeActions.vocabulary_tier): ×4 for a known word (×2 shared emoji × ×2 icon), ×2 for a shared emoji, ×1 otherwise; the vocabulary is the Demos' own axes plus the incorporated ledger.",
       "state_predicates": [
         {
@@ -308,7 +308,7 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "Plant a New Voice — seat a known word where it has yet to grow and hear the biome change key.",
-      "hint": "Need 5🌱 from the Forest. Then Captain [7] shaping, [R] Grow plants.",
+      "hint": "Need 5🌱 from the Forest. Then Captain [0] shaping, [R] Grow plants.",
       "faction": "Millwright's Union",
       "math_note": "Complete after a successful plant recorded in the durable ledger, or when every loaded biome already holds every word you know. A refused plant never counts.",
       "state_predicates": [
@@ -344,7 +344,7 @@
     },
     "arc_quest": {
       "body": "Find the Woodlot — timber country lies inside the Village's Labor 👥/🍞, upstream, where it turns under your feet.",
-      "hint": "Need 5📜 (Village), cursor on 👥/🍞: Captain [7], [R] Chart Woodlot.",
+      "hint": "Need 5📜 (Village), cursor on 👥/🍞: Captain [0], [R] Chart Woodlot.",
       "faction": "Millwright's Union",
       "math_note": "Structural predicate: fires the instant the Woodlot biome is loaded and has a live QuantumComputer (1.0), no soft gate.",
       "state_predicates": [
@@ -460,7 +460,7 @@
     },
     "arc_quest": {
       "body": "Couple the Countries — plant 🪵 into the Village so woodlot and village share one rhythm.",
-      "hint": "In the Village, Captain [7] shaping, [R] Grow, pick 🪵 (5🌱 + 13🪓).",
+      "hint": "In the Village, Captain [0] shaping, [R] Grow, pick 🪵 (5🌱 + 13🪓).",
       "faction": "Millwright's Union",
       "type": "DELIVER",
       "math_note": "Structural predicate: fires the instant 🪵 appears as a register in the Village biome (1.0), no soft gate.",
@@ -540,7 +540,7 @@
     },
     "arc_quest": {
       "body": "Find the Spring — it lies inside the Village's Hearth 🔥/❄, upstream, the cold water.",
-      "hint": "Need 5📜 (Village), cursor on 🔥/❄: Captain [7], [R] Chart the Spring.",
+      "hint": "Need 5📜 (Village), cursor on 🔥/❄: Captain [0], [R] Chart the Spring.",
       "faction": "Hearth Keepers",
       "math_note": "Structural predicate: fires the instant the FreshwaterSpring biome is loaded and has a live QuantumComputer (1.0), no soft gate.",
       "state_predicates": [
@@ -655,7 +655,7 @@
     },
     "arc_quest": {
       "body": "Couple the Spring — plant 💧 into the Village so the spring's rhythm phase-locks with the hearth.",
-      "hint": "In the Village, Captain [7] shaping, [R] Grow, pick 💧 (5🌱 + 13🌊).",
+      "hint": "In the Village, Captain [0] shaping, [R] Grow, pick 💧 (5🌱 + 13🌊).",
       "faction": "Hearth Keepers",
       "type": "DELIVER",
       "math_note": "Structural predicate: fires the instant 💧 appears as a register in the Village biome (1.0), no soft gate.",
@@ -691,7 +691,7 @@
     },
     "arc_quest": {
       "body": "Still the Pond — stand in the spring and quiet its surface until it all but stills.",
-      "hint": "In the spring, Druid [0]: spin each plot toward its nearer pole until the churn settles.",
+      "hint": "In the spring, Druid [6]: spin each plot toward its nearer pole until the churn settles.",
       "math_note": "Stand in the spring and halve its churn: coherence (pure-state scale) from its resting ~0.85 below 0.55 (fires ≈0.55; Druid spins toward the poles reach ≈0.53 in a few presses, gathering a plot ≈0.45). The spring's H keeps stirring, so a full stillness (<0.15) was not reachable by any key — interim gate, see the 2026-11-09 ledger. Was dynamics_at_most, which read the channel retired with BiomeDynamicsTracker (-1 forever, never completable — 2026-11-09). Ready latches, so one still moment is enough.",
       "state_predicates": [
         {
@@ -725,7 +725,7 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "Make It Breathe — put coherence back on the spring and let the surface run while the depths hold.",
-      "hint": "Druid [0]: rotate qubits off their poles to superpose energies — the pulse is the energy gap. The compass shows the depths never move.",
+      "hint": "Druid [6]: rotate qubits off their poles to superpose energies — the pulse is the energy gap. The compass shows the depths never move.",
       "math_note": "In the spring, coherence ≥ 0.35 (soft gate, width 0.05, fires ≈0.393). The dynamics ≥ 0.25 half read the retired dynamics channel (-1 forever) and was dropped 2026-11-09.",
       "state_predicates": [
         {
@@ -796,7 +796,7 @@
     },
     "arc_quest": {
       "body": "The Forest Stirs — hear the forest speak once more.",
-      "hint": "Stand in the Starter Forest. Icon [5]: [F] track, ripen, [R] incorporate — one more forest word.",
+      "hint": "Stand in the Starter Forest. Icon [4]: [F] track, ripen, [R] incorporate — one more forest word.",
       "math_note": "Two threads (smooth_and, geometric mean): StarterForest must be loaded (structural 1/0) AND hold berry_consumed_count ≥ 1 (count gate — fires exactly at 1 consumed berry).",
       "state_predicates": [
         {
@@ -830,7 +830,7 @@
     },
     "arc_quest": {
       "body": "The Forest Listens Back — four words from the same forest.",
-      "hint": "Once more: Icon [5], [F] track, ripen, [R]. Four forest words and the patterns stop being noise.",
+      "hint": "Once more: Icon [4], [F] track, ripen, [R]. Four forest words and the patterns stop being noise.",
       "math_note": "Count gate on StarterForest berry_consumed_count ≥ 3 — fires exactly at 3, not sooner.",
       "state_predicates": [
         {
@@ -998,7 +998,7 @@
     },
     "arc_quest": {
       "body": "Master of the Mill — eight Village words, and eight hemispheres of deliberate angle.",
-      "hint": "In the Village: Icon [5], [F] track, let it swing wide, [R] incorporate. Eight in all.",
+      "hint": "In the Village: Icon [4], [F] track, let it swing wide, [R] incorporate. Eight in all.",
       "faction": "Millwright's Union",
       "state_predicates": [
         {
@@ -1093,7 +1093,7 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "A Character — the village built to its cap, the island varied, your signature one word deeper.",
-      "hint": "Three bars: 10 atoms in the Village ring, 22 kinds across the island, 12 words in your signature. Plant what you were taught; Icon [5] tracks a word you lack.",
+      "hint": "Three bars: 10 atoms in the Village ring, 22 kinds across the island, 12 words in your signature. Plant what you were taught; Icon [4] tracks a word you lack.",
       "state_predicates": [
         {
           "type": "atom_count_gte",
@@ -1131,7 +1131,7 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "Five Keys — 💧 Commons · 🔨 Artisan · 🏭 Manufactory (after Timber Rhythm) · 🦅 Eagle (after The Eagle Overhead) · 💀 Cemetery (after The Serfs' Ledger). Any key seated in the Village ring opens its path.",
-      "hint": "Captain [7] shaping, [R] Grow a key (5🌱 + 13 of its south pole). Six seats in the ring; if all are taken, [Q] Cull a word you can spare (13🐺 + 3 of each pole; Q arms, F confirms).",
+      "hint": "Captain [0] shaping, [R] Grow a key (5🌱 + 13 of its south pole). Six seats in the ring; if all are taken, [Q] Cull a word you can spare (13🐺 + 3 of each pole; Q arms, F confirms).",
       "state_predicates": [
         {
           "type": "story_flag_any",
@@ -1169,7 +1169,7 @@
     },
     "arc_quest": {
       "body": "The Eagle's Word — watch your own village long enough and the Throne's axis resolves: blood under the eagle (🩸/🦅).",
-      "hint": "Arc [X] [Y] [R] accept. Then one more Village word: Icon [5], track, ripen, [R]. Claim when READY.",
+      "hint": "Arc [X] [Y] [R] accept. Then one more Village word: Icon [4], track, ripen, [R]. Claim when READY.",
       "faction": "Carrion Throne",
       "type": 1,
       "category": "ARC",
@@ -1209,7 +1209,7 @@
     },
     "arc_quest": {
       "body": "The Serfs' Word — walk the shared forest one more season and the tally resolves: debt over the dead (💸/💀).",
-      "hint": "Arc [X] [Y] [R] accept. Then one more Starter Forest word: Icon [5], track, ripen, [R]. Claim when READY.",
+      "hint": "Arc [X] [Y] [R] accept. Then one more Starter Forest word: Icon [4], track, ripen, [R]. Claim when READY.",
       "faction": "Void Serfs",
       "type": 1,
       "category": "ARC",
@@ -1245,7 +1245,7 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "Stay Yourself — hold your alignment purity above the fog while the island watches.",
-      "hint": "Icon [5]: track, ripen, [R] — take words from ONE faction. Purity fades in ~5 min, so keep taking. [M] Eigen reads Tr(ρ²); hold 0.55.",
+      "hint": "Icon [4]: track, ripen, [R] — take words from ONE faction. Purity fades in ~5 min, so keep taking. [M] Eigen reads Tr(ρ²); hold 0.55.",
       "state_predicates": [
         {
           "type": "soul_purity_gte",
@@ -1284,7 +1284,7 @@
     },
     "arc_quest": {
       "body": "Hold the Commons — keep working the village's grain-and-water rhythm so it stays the people's own.",
-      "hint": "A shared village answers to the hands that tend it. Icon [5] in the Village: track, ripen, [R] — five words.",
+      "hint": "A shared village answers to the hands that tend it. Icon [4] in the Village: track, ripen, [R] — five words.",
       "faction": "Hearth Keepers",
       "type": "DELIVER",
       "state_predicates": [
@@ -1334,7 +1334,7 @@
     },
     "arc_quest": {
       "body": "Feed the Manufactory — keep the works running, whatever it costs the hands that turn them.",
-      "hint": "The hands that turn the works are paying for it. Icon [5] in the Village: track, ripen, [R] — five words.",
+      "hint": "The hands that turn the works are paying for it. Icon [4] in the Village: track, ripen, [R] — five words.",
       "faction": "Millwright's Union",
       "type": "DELIVER",
       "state_predicates": [
@@ -1379,7 +1379,7 @@
     },
     "arc_quest": {
       "body": "Keep the Forge Honest — sustain craft and growth together so neither crowds the other out.",
-      "hint": "Made things and grown things, in the same hands. Icon [5] in the Village: track, ripen, [R] — five words.",
+      "hint": "Made things and grown things, in the same hands. Icon [4] in the Village: track, ripen, [R] — five words.",
       "faction": "Granary Guilds",
       "type": "DELIVER",
       "state_predicates": [
@@ -1424,7 +1424,7 @@
     },
     "arc_quest": {
       "body": "Read the Watcher — learn how the eagle's heavy mode widens your village's gap and pulls its many voices toward a single imposed shape.",
-      "hint": "You built the empire's word into your home. Icon [5] in the Village: track, ripen, [R] — five words.",
+      "hint": "You built the empire's word into your home. Icon [4] in the Village: track, ripen, [R] — five words.",
       "faction": "Carrion Throne",
       "type": "DELIVER",
       "state_predicates": [
@@ -1470,7 +1470,7 @@
     },
     "arc_quest": {
       "body": "Bury the Dead Honestly — keep the village alive enough that the cemetery does not outgrow it.",
-      "hint": "Death and labor on one axis is a debt the living pay. Icon [5] in the Village: track, ripen, [R] — five words.",
+      "hint": "Death and labor on one axis is a debt the living pay. Icon [4] in the Village: track, ripen, [R] — five words.",
       "faction": "Void Serfs",
       "type": "DELIVER",
       "state_predicates": [
@@ -1506,7 +1506,7 @@
     },
     "arc_quest": {
       "body": "Read the Ledger's Monolith — find the Blood Ledger and take two of its words.",
-      "hint": "Need 5📜 (Village board). In the Demos, cursor on 🦅/🩸: Captain [7], [R] Chart the Ledger. Then Icon [5]: track and incorporate two Ledger loops (any Ledger plot counts).",
+      "hint": "Need 5📜 (Village board). In the Demos, cursor on 🦅/🩸: Captain [0], [R] Chart the Ledger. Then Icon [4]: track and incorporate two Ledger loops (any Ledger plot counts).",
       "faction": "Carrion Throne",
       "type": "DELIVER",
       "state_predicates": [
@@ -1546,7 +1546,7 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "14 Words — the enclave's vocabulary runs out; what the island cannot grow, the countries teach.",
-      "hint": "Icon [5] where a word still grows: track, ripen, [R]. When the ground refuses, claim a teaching on the Arc when its row reads READY.",
+      "hint": "Icon [4] where a word still grows: track, ripen, [R]. When the ground refuses, claim a teaching on the Arc when its row reads READY.",
       "state_predicates": [
         {
           "type": "signature_size_gte",
@@ -1613,7 +1613,7 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "Stay Many — hold the island loose, varied, and word-rich while the empire holds one shape.",
-      "hint": "Three bars: the Village's gap under 0.55 (microscope [B]; if the ring stiffens, Captain [7] shaping: [Q] Cull a heavy word, [R] Grow a stranger one; Labor and Hearth stay, they hold the Woodlot and the Spring), 18 kinds of atom, 12 words.",
+      "hint": "Three bars: the Village's gap under 0.55 (microscope [B]; if the ring stiffens, Captain [0] shaping: [Q] Cull a heavy word, [R] Grow a stranger one; Labor and Hearth stay, they hold the Woodlot and the Spring), 18 kinds of atom, 12 words.",
       "state_predicates": [
         {
           "type": "biome_spectral_gap_lte",
@@ -1656,7 +1656,7 @@
     },
     "arc_quest": {
       "body": "Find Lanternfall — it lies inside the 🪔/🗼 the Village now holds, the coast where five lights stand in a row.",
-      "hint": "Need 5📜 (Village), cursor on 🪔/🗼: Captain [7], [R] Chart Lanternfall.",
+      "hint": "Need 5📜 (Village), cursor on 🪔/🗼: Captain [0], [R] Chart Lanternfall.",
       "faction": "Lamplighters",
       "state_predicates": [
         {
@@ -1689,7 +1689,7 @@
     },
     "arc_quest": {
       "body": "Hold the Lamp — keep the beacon 🪔 bright while the chain runs; witness is the only contract they honor.",
-      "hint": "Feed the chain at its ends, not its middle. Druid [0] on the beacon's plot: [E] excites 🪔; let it run and hold the beacon bright. The bridge lamp 🌉 cannot be lit yet — its word is not in the chain.",
+      "hint": "Feed the chain at its ends, not its middle. Druid [6] on the beacon's plot: [E] excites 🪔; let it run and hold the beacon bright. The bridge lamp 🌉 cannot be lit yet — its word is not in the chain.",
       "faction": "Lamplighters",
       "state_predicates": [
         {
@@ -1724,7 +1724,7 @@
     },
     "arc_quest": {
       "body": "The Bridge Teaching — hold the beacon once more, deliberately, and the Lamplighters will teach you the bridge (🌉/🪔).",
-      "hint": "Arc [X] accept. Lanternfall, Druid [0]: [E] excites 🪔. Claim [C].",
+      "hint": "Arc [X] accept. Lanternfall, Druid [6]: [E] excites 🪔. Claim [C].",
       "faction": "Lamplighters",
       "type": 1,
       "category": "ARC",
@@ -1766,7 +1766,7 @@
     },
     "arc_quest": {
       "body": "Light the Bridge — plant the bridge word (🌉/🪔) into Lanternfall and close the chain.",
-      "hint": "Lanternfall: Captain [7] shaping, [R] Grow plants 🌉. Full? [Q] Cull.",
+      "hint": "Lanternfall: Captain [0] shaping, [R] Grow plants 🌉. Full? [Q] Cull.",
       "faction": "Lamplighters",
       "state_predicates": [
         {
@@ -1803,7 +1803,7 @@
     },
     "arc_quest": {
       "body": "The Middle Cannot Hold — let the horn go dark and keep the bridge burning: let 📯 settle while 🌉 still burns.",
-      "hint": "In Lanternfall: Druid [0] on the horn's plot: [E] excites 📯 — then stop and watch the bulk disperse it. The chain keeps its ends, not its middle.",
+      "hint": "In Lanternfall: Druid [6] on the horn's plot: [E] excites 📯 — then stop and watch the bulk disperse it. The chain keeps its ends, not its middle.",
       "state_predicates": [
         {
           "type": "biome_state_lte",
@@ -1843,7 +1843,7 @@
     },
     "arc_quest": {
       "body": "Two Chores, One Thread — superpose then couple: Hadamard first, CNOT second, and push the pair's mutual information past 1 bit.",
-      "hint": "Slow the Forest first: − until its clock stops, so the pair holds still; = lets it run again. Druid [0]: Superpose (Hadamard) the control. Operator [9]: mark two plots, CNOT the pair. In that order — the other order makes something else entirely.",
+      "hint": "Slow the Forest first: − until its clock stops, so the pair holds still; = lets it run again. Druid [6]: Superpose (Hadamard) the control. Operator [7]: mark two plots, CNOT the pair. In that order — the other order makes something else entirely.",
       "state_predicates": [
         {
           "type": "gate_order",
@@ -1988,7 +1988,7 @@
     },
     "arc_quest": {
       "body": "Ask the Loop What It Kept — hold a reference qubit home, walk another around a ripe loop, and read the pair's sign in the mirror.",
-      "hint": "Icon hat (5). Pick the traveler. Key 2 opens the mirror 🪞: R marks a DIFFERENT plot as stay-home. Key 1, F tracks the traveler. Wait until ripe (do not Incorporate first). Key 2, E compares. A ripe traveler against a stay-home reads −1.",
+      "hint": "Icon hat (4). Pick the traveler. Key 2 opens the mirror 🪞: R marks a DIFFERENT plot as stay-home. Key 1, F tracks the traveler. Wait until ripe (do not Incorporate first). Key 2, E compares. A ripe traveler against a stay-home reads −1.",
       "math_note": "γ = Ω/2 = π at ripeness ⇒ |ψ⟩ → e^{iπ}|ψ⟩ = −|ψ⟩. Same Bloch point; opposite lift.",
       "state_predicates": [
         {
@@ -2021,7 +2021,7 @@
     },
     "arc_quest": {
       "body": "Bring Light In — carry something coherent into the gilded rot: superpose a qubit there and hold its coherence.",
-      "hint": "Need 5📜 (Village board). In Lanternfall, cursor on 🌹/🥀: Captain [7], [R] Chart the Gilded Rot. Then Druid [0]: rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson.",
+      "hint": "Need 5📜 (Village board). In Lanternfall, cursor on 🌹/🥀: Captain [0], [R] Chart the Gilded Rot. Then Druid [6]: rotate a qubit off its poles and hold it. What happens to bright things here is the next lesson.",
       "state_predicates": [
         {
           "type": "biome_evolving",
@@ -2057,7 +2057,7 @@
     },
     "arc_quest": {
       "body": "Watch It Fade — take one word from the wet country, hold a qubit coherent, then stand witness while the Bath drinks the color out and the biome grays.",
-      "hint": "The first ask you complete by losing. Icon [5]: one Gilded word (track, ripen, [R]). Then Druid [0] superpose, and wait while the color drains — Operator [9], mode 2, [E] reads the fading live.",
+      "hint": "The first ask you complete by losing. Icon [4]: one Gilded word (track, ripen, [R]). Then Druid [6] superpose, and wait while the color drains — Operator [7], mode 2, [E] reads the fading live.",
       "state_predicates": [
         {
           "type": "berry_consumed_count_gte",
@@ -2099,7 +2099,7 @@
     },
     "arc_quest": {
       "body": "Keep the Horn — the Lamplighters' horn is dying into the open air. Watch it alive: measure it over and over, and keep 📯 burning.",
-      "hint": "Need 5📜 (Village board). In the Gilded Rot, cursor on 🪔/📯: Captain [7], [R] Chart the Zeno Latch. Then Ace [8]: strike 📯 again and again — stop watching and the drain wins. Six glances is a start; a vigil is better.",
+      "hint": "Need 5📜 (Village board). In the Gilded Rot, cursor on 🪔/📯: Captain [0], [R] Chart the Zeno Latch. Then Ace [9]: strike 📯 again and again — stop watching and the drain wins. Six glances is a start; a vigil is better.",
       "state_predicates": [
         {
           "type": "biome_evolving",
@@ -2174,7 +2174,7 @@
     },
     "arc_quest": {
       "body": "Turn Every Needle — re-zero the phase convention at three plots and watch what refuses to move.",
-      "hint": "Operator hat (9), compass mode 🧭: R turns the focused plot's convention (χ = π; every fence touching it flips). Free, always — bookkeeping is not physics. Turn three and compare what changed against what held.",
+      "hint": "Operator hat (7), compass mode 🧭: R turns the focused plot's convention (χ = π; every fence touching it flips). Free, always — bookkeeping is not physics. Turn three and compare what changed against what held.",
       "math_note": "|ψ⟩ → e^{iχ}|ψ⟩ per plot; A_ij → A_ij + χ_i − χ_j on the fences. Local freedom, no observable moved.",
       "state_predicates": [
         {
@@ -2208,7 +2208,7 @@
     },
     "arc_quest": {
       "body": "Rain on the Fields — jolt a wet-country qubit toward a pole with the Spark. One kick, paid in the pole's own emoji.",
-      "hint": "Spark hat (4), ⚡ mode: stand in the fading country, pick a plot, E reads the gauge (odds, kT, price), then R jolts north or Q jolts south. On the island the chips grey — the enclave holds.",
+      "hint": "Spark hat (8), ⚡ mode: stand in the fading country, pick a plot, E reads the gauge (odds, kT, price), then R jolts north or Q jolts south. On the island the chips grey — the enclave holds.",
       "state_predicates": [
         {
           "type": "gate_sequence_contains",
@@ -2241,7 +2241,7 @@
     },
     "arc_quest": {
       "body": "Sign and Settle — open a standing export in wet country, let it pay, then close it yourself.",
-      "hint": "Merchant hat (6): 1/2/3 picks the channel (thermal ~ keeps the field warm · dephase . sells phase for heat · damp | pins and pays). E reads the order book, Q signs the export... and F settles it. A contract left open drinks forever.",
+      "hint": "Merchant hat (5): 1/2/3 picks the channel (thermal ~ keeps the field warm · dephase . sells phase for heat · damp | pins and pays). E reads the order book, Q signs the export... and F settles it. A contract left open drinks forever.",
       "state_predicates": [
         {
           "type": "gate_sequence_contains",
@@ -2279,7 +2279,7 @@
     },
     "arc_quest": {
       "body": "Fill the Urn — push the shrine's urn ⚱ past its threshold and let the basin take over: hold ⚱ above 50% after your hands leave it.",
-      "hint": "In the Shrine of Ashes: Druid [0], Superpose [E] the urn plot off its 💀 pole. Ash calls to ash — past the tipping point the urn fills itself (the gated channel feeds on its own population). Feel the moment the world stops needing you: that is hysteresis.",
+      "hint": "In the Shrine of Ashes: Druid [6], Superpose [E] the urn plot off its 💀 pole. Ash calls to ash — past the tipping point the urn fills itself (the gated channel feeds on its own population). Feel the moment the world stops needing you: that is hysteresis.",
       "state_predicates": [
         {
           "type": "biome_evolving",
@@ -2321,7 +2321,7 @@
     },
     "arc_quest": {
       "body": "The Bridge Holds — with the Bath drinking at Lanternfall, keep the bridge lantern 🌉 above 35% while the biome grays around it.",
-      "hint": "In the Village, cursor on 🪔/🗼: Captain [7], [R] Chart Lanternfall. Feed the ends.",
+      "hint": "In the Village, cursor on 🪔/🗼: Captain [0], [R] Chart Lanternfall. Feed the ends.",
       "state_predicates": [
         {
           "type": "biome_evolving",
@@ -2475,7 +2475,7 @@
     },
     "arc_quest": {
       "body": "Flip the Posts, Walk the Fence — read the loop card, turn a post, and certify that every closed fence-product held.",
-      "hint": "Operator hat (9), compass mode 🧭: E reads the loop card FIRST (β₁ cycles and their Wilson products), then R turns a post on one of those loops. The record certifies read → turn → held. Q combs the tree flat if you want to see what refuses to go; F scrambles everything for the full red-team.",
+      "hint": "Operator hat (7), compass mode 🧭: E reads the loop card FIRST (β₁ cycles and their Wilson products), then R turns a post on one of those loops. The record certifies read → turn → held. Q combs the tree flat if you want to see what refuses to go; F scrambles everything for the full red-team.",
       "math_note": "W(C) = Π s_ij invariant under s_ij → σ_i s_ij σ_j (each σ enters twice). Survivor count: β₁ = E − V + C.",
       "state_predicates": [
         {
@@ -2514,7 +2514,7 @@
     },
     "arc_quest": {
       "body": "Break It Without Cutting — make the knot card's winding change by smooth moves alone: no loop cut, no record lost.",
-      "hint": "Icon hat (5): re-walk the partner's dance with its axis swung — steer the same qubit around a tilted circuit and bank the new loop beside the old ones. The card re-reads the strongest pair; if the integer moves while every banked record stands, the number confessed.",
+      "hint": "Icon hat (4): re-walk the partner's dance with its axis swung — steer the same qubit around a tilted circuit and bank the new loop beside the old ones. The card re-reads the strongest pair; if the integer moves while every banked record stands, the number confessed.",
       "math_note": "w(A, B) is axis-relative: smooth moves of B swing area_axis(B) and change w with nothing torn. Integer-valued ⇏ invariant.",
       "state_predicates": [
         {
@@ -2583,7 +2583,7 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "18 Words — walk through the door carrying every word the whole world taught you.",
-      "hint": "The island grew most of them; the far countries carry the rest. Claim what the teachers still owe you — the eagle's (🩸/🦅), the serfs' (💸/💀), the Ledger's (📜/🏰) — and harvest the words the wet country grows in its own registers: Icon hat (5), F tracks a loop, time ripens it, R incorporates, in any land where a word lives. 18 is the door's ask.",
+      "hint": "The island grew most of them; the far countries carry the rest. Claim what the teachers still owe you — the eagle's (🩸/🦅), the serfs' (💸/💀), the Ledger's (📜/🏰) — and harvest the words the wet country grows in its own registers: Icon hat (4), F tracks a loop, time ripens it, R incorporates, in any land where a word lives. 18 is the door's ask.",
       "state_predicates": [
         {
           "type": "signature_size_gte",
@@ -2623,7 +2623,7 @@
     },
     "arc_quest": {
       "body": "Walk It Twice — close a lift upstairs on each of two qubits, until the record accepts the linking question.",
-      "hint": "In the Starter Forest: Icon hat (5): track a qubit and let it walk its ripe loop TWICE without stopping (Ω = 4π closes the lift; the record stitches consecutive banked loops itself). Then do it again on a second qubit. The knot card's experimental line stops refusing the moment both lifts truly close.",
+      "hint": "In the Starter Forest: Icon hat (4): track a qubit and let it walk its ripe loop TWICE without stopping (Ω = 4π closes the lift; the record stitches consecutive banked loops itself). Then do it again on a second qubit. The knot card's experimental line stops refusing the moment both lifts truly close.",
       "math_note": "Lift closes iff Ω ≡ 0 (mod 4π). gauss_linking(open lift) = NAN — refusal, not failure; earn the closed curve and the number becomes real.",
       "state_predicates": [
         {

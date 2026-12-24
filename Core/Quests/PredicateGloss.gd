@@ -11,7 +11,7 @@ const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 ## TARGETS (below) is the MACHINE side of the same knowledge: per predicate
 ## type, which surface/hat advances it. summary()'s prose and target()'s key
 ## live in one file so they cannot drift — an anti-drift smoke asserts every
-## hat-kind prose names the digit target() returns.
+## hat-kind prose names the key target() returns.
 
 
 # Explicit preload, not the bare class_name identifier — bare autoload/class
@@ -21,7 +21,7 @@ const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 
 
 ## Per-predicate-type structured target: which literal key advances this
-## predicate. kind "hat" resolves a ToolConfig frame to its digit; "menu" is
+## predicate. kind "hat" resolves a ToolConfig frame to its key; "menu" is
 ## a ZXCVBNM surface key; "gate" picks druid/operator from the gate name;
 ## "biome" has no key of its own (the work IS being in that biome). Types
 ## absent here have no honest single target — the spotlight stays dark for
@@ -87,7 +87,7 @@ static func target(pred: Dictionary) -> Dictionary:
 			var frame_name := str(spec.get("frame", ""))
 			if spec.has("action"):
 				frame_name = ToolConfig.hat_for_action(str(spec.get("action", "")))
-			var hk := hat_key_for_frame(frame_name)
+			var hk := ToolConfig.hat_key(frame_name)
 			return {} if hk == "" else {"key": hk, "biome": biome, "atom": atom}
 		"menu":
 			return {"key": str(spec.get("key", "")), "biome": biome, "atom": atom}
@@ -95,7 +95,7 @@ static func target(pred: Dictionary) -> Dictionary:
 			var frame := gate_frame(str(pred.get("gate", "")).strip_edges().to_lower())
 			if frame == "":
 				return {}
-			var ghk := hat_key_for_frame(frame)
+			var ghk := ToolConfig.hat_key(frame)
 			return {} if ghk == "" else {"key": ghk, "biome": biome, "atom": atom}
 		"biome":
 			return {} if biome == "" else {"key": "", "biome": biome, "atom": atom}
@@ -111,12 +111,12 @@ static func gate_frame(gate: String) -> String:
 	return str(GATE_FRAMES.get(gate, ToolConfig.hat_for_action(gate)))
 
 
-## "Captain hat (7)" for the hat that carries `action`, from the hat table.
+## "<Hat> hat (<key>)" for the hat that carries `action`, from the hat table.
 static func _home_of(action: String) -> String:
 	return verb_home(ToolConfig.hat_for_action(action))
 
 
-## "Captain hat (7) shaping" for the hat and mode that carry Grow and Cull.
+## "<Hat> hat (<key>) <mode>" for the hat and mode that carry Grow and Cull.
 static func _grow_home() -> String:
 	var slot := ToolConfig.verb_slot("inject_icon")
 	return "%s %s" % [verb_home(str(slot.get("hat", ""))), str(slot.get("mode", ""))]
@@ -127,19 +127,12 @@ static func _key_of(action: String) -> String:
 	return str(ToolConfig.verb_slot(action).get("key", ""))
 
 
-## "Icon hat (5)" — the prose name summary() interpolates, derived from the
+## "<Hat> hat (<key>)" — the prose name summary() interpolates, derived from the
 ## SAME frame resolution target() uses so the two can't disagree.
 static func verb_home(frame: String) -> String:
-	var digit := hat_key_for_frame(frame)
+	var digit := ToolConfig.hat_key(frame)
 	var word := frame.capitalize()
 	return "%s hat (%s)" % [word, digit] if digit != "" else "%s hat" % word
-
-
-static func hat_key_for_frame(frame: String) -> String:
-	for hat_key in ToolConfig.HAT_KEY_TO_FRAME:
-		if str(ToolConfig.HAT_KEY_TO_FRAME[hat_key]) == frame:
-			return str(hat_key)
-	return ""
 
 
 static func summary(pred: Dictionary, qm = null) -> String:
@@ -155,7 +148,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			# leg L4a walled reading 9% as "1-2 of 15" when it held 12).
 			var sig_have := int(qm.signature_size_now()) if (qm and qm.has_method("signature_size_now")) else -1
 			var sig_str := ("%d/%d" % [sig_have, itgt]) if sig_have >= 0 else str(itgt)
-			return "know %s icons — sign teachings on the Arc (X→Y) and claim them there; Icon hat (5) R incorporates" % sig_str
+			return "know %s icons — sign teachings on the Arc (X→Y) and claim them there; %s R incorporates" % [sig_str, verb_home("icon")]
 		"berry_consumed_count_gte":
 			# Nine fleet testers stalled on "berries[X] ≥ 3" — the gloss must teach
 			# the loop, not just name the count. Live N/M: the ladder is cumulative,
@@ -166,7 +159,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			# "F again STOPS" is load-bearing: F is a toggle, and runners who
 			# poll ripeness with F destroy their own loop (fleet #4, hub L4f —
 			# two fleets lost to the same reflex despite the stop-toast).
-			return "berries %s in %s — Icon hat (5): F tracks (F again STOPS the loop), time ripens, R incorporates" % [count_str, b]
+			return "berries %s in %s — %s: F tracks (F again STOPS the loop), time ripens, R incorporates" % [count_str, b, verb_home("icon")]
 		"berry_total_phase_gte":
 			return "phase[%s] ≥ %.2f — %s: F tracks, wide orbits build phase" % [str(pred.get("biome", "")), tgt, verb_home("icon")]
 		"standing_gte":
@@ -185,14 +178,14 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			return "%s.%s ≤ %.2f" % [str(pred.get("biome", "")), str(pred.get("atom", "")), tgt]
 		"soul_purity_gte":
 			# The campaign's ONE meta-state gate. Banner-first sentence must fit
-			# OBJECTIVE_MAX_CHARS (70) and name the hat digit in (N) form so
+			# OBJECTIVE_MAX_CHARS (70) and name the hat key in (N) form so
 			# predicate_target_smoke can pin the spotlight. The lever is real —
 			# Farm._pump_for_icon pumps the owning faction on each incorporation;
 			# τ=300s decay pulls it back.
 			var sp_have := ""
 			if qm and qm.has_method("soul_purity_now"):
 				sp_have = "%.2f/" % qm.soul_purity_now()
-			return "you · Tr(ρ²) %s%.2f — Icon (5): F track, R take. Fades ~5 min." % [sp_have, tgt]
+			return "you · Tr(ρ²) %s%.2f — Icon (%s): F track, R take. Fades ~5 min." % [sp_have, tgt, ToolConfig.hat_key("icon")]
 		"biome_evolving":
 			# A biome you haven't found yet reads as an impossible ask (marathon
 			# #4: "requires BloodLedger to be active" with no verb) — teach
@@ -244,7 +237,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 				names.append("'%s'" % adisp)
 			return "choose one door — any of: %s" % ", ".join(names)
 		"signature_growth_gte":
-			return "learn %d new icon%s — Icon hat (5): F tracks, R incorporates" % [maxi(1, itgt), "s" if itgt > 1 else ""]
+			return "learn %d new icon%s — %s: F tracks, R incorporates" % [maxi(1, itgt), "s" if itgt > 1 else "", verb_home("icon")]
 		"atom_count_gte":
 			# The act-4/5 buildout gate — teach the verb (marathon #3: five legs
 			# never planted an icon because nothing said to).
@@ -297,9 +290,9 @@ static func summary(pred: Dictionary, qm = null) -> String:
 		"gate_sequence_contains":
 			var gname := str(pred.get("gate", "?")).strip_edges().to_lower()
 			var gcount := int(pred.get("count", 1))
-			# Farm verbs speak as taps, not as gate names. Digit form "(8)" is
+			# Farm verbs speak as taps, not as gate names. The "(key)" form is
 			# load-bearing: predicate_target_smoke pins hat-kind prose to the
-			# same digit target() returns.
+			# same key target() returns.
 			match gname:
 				"measure":
 					return "Strike ×%d — %s: select a live bubble, tap it again (or %s); strike again when it has spread" % [gcount, _home_of("measure"), _key_of("measure")]

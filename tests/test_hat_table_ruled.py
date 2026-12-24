@@ -15,6 +15,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "🍄" / "🧪"))
+sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+import spec as S  # noqa: E402
 
 from hat_keys import Hats  # noqa: E402
 
@@ -72,9 +74,10 @@ def test_the_game_table_is_the_ruled_table(rig_boot):
         got = {m["mode"]: m for m in table[hat]["modes"]}[mode]
         assert {v["key"]: (v["verb"], v["shift_verb"], v["shift_hold_verb"]) for v in got["verbs"]} == keys, (hat, mode)
         assert {v["key"]: v["label"] for v in got["verbs"]} == LABELS[(hat, mode)], (hat, mode)
-    # The mode keys: 1 tends, 2 shapes. Hat keys do not move.
+    # The mode keys: 1 tends, 2 shapes. Hat keys come from one table.
     assert [m["mode_key"] for m in table["captain"]["modes"]] == ["1", "2"]
-    assert table["captain"]["hat_key"] == "7" and table["ace"]["hat_key"] == "8"
+    assert table["captain"]["hat_key"] == S.hat_keys()["captain"] == "0"
+    assert table["ace"]["hat_key"] == S.hat_keys()["ace"] == "9"
 
     # 2. No verb id sits on two hats.
     seen = {}

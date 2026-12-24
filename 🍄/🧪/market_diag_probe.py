@@ -8,6 +8,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 os.environ.setdefault("RIG_DISABLE_LOOKAHEAD", "0")
 PLOT = ["G", "H", "J", "K", "L", "SEMICOLON"]
@@ -26,6 +27,7 @@ def main():
                             extra_env={"RIG_DISABLE_LOOKAHEAD": "0"})
     go = _driver.make_go(c, timeout_s=GO_TIMEOUT_S)
     press = _driver.make_press(c, settle_frames=PRESS_SETTLE_FRAMES, timeout_s=PRESS_TIMEOUT_S)
+    hats = hats_from(go, press)
     def known(): return go("known_icons").get("icons", []) or []
     def grid():
         g = go("grid_snapshot").get("grid", {}); return g.get("biomes", g)
@@ -43,9 +45,9 @@ def main():
         print(f"  StarterForest native_factions={rd.get('native_factions')}")
         # Grow signature: incorporate from StarterForest.
         qs = qstate(bn); plots = PLOT[:len(qs)] if qs else PLOT
-        press("0", 2)
+        hats.wear("druid")
         for pk in plots: press(pk, 3); press("E", 3)
-        press("5", 2)
+        hats.wear("icon")
         trk = [bool(q.get("tracked")) for q in qstate(bn)]
         for i, pk in enumerate(plots):
             if i < len(trk) and not trk[i]: press(pk, 3); press("F", 3)
@@ -54,7 +56,7 @@ def main():
         sc, n, off = mkt(bn)
         print(f"AFTER-incorp sig={len(known())} market[{bn}] scope={sc} count={n}")
         # Discover a biome → check market for it + StarterForest.
-        press("7", 2); press("R", 6)
+        hats.wear("captain"); press("R", 6)
         g = grid()
         print(f"  grid after discover: {g}")
         for b in g:

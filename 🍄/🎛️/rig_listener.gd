@@ -3742,6 +3742,8 @@ func _keycode_from_name(key_name: String) -> int:
 			return KEY_PERIOD
 		"/", "SLASH":
 			return KEY_SLASH
+		"`", "BACKQUOTE", "QUOTELEFT":
+			return KEY_QUOTELEFT
 		"[", "BRACKETLEFT":
 			return KEY_BRACKETLEFT
 		"]", "BRACKETRIGHT":
@@ -3817,25 +3819,6 @@ func _close_player_overlays_via_input(max_presses: int = 4) -> void:
 		if not _shell._any_menu_open():
 			return
 		await _press_key(KEY_ESCAPE, false, 2)
-
-
-# Map tool group numbers to the current archetype-hat keycodes.
-func _tool_group_keycode(group_num: int) -> int:
-	match group_num:
-		1:
-			return KEY_0
-		2:
-			return KEY_4
-		3:
-			return KEY_8
-		4:
-			return KEY_7
-	return KEY_UNKNOWN
-
-
-func _ensure_tool_group_mode(group_num: int, mode_name: String = "") -> Dictionary:
-	# ToolConfig group API replaced by frame API — tool group mode unavailable in headless.
-	return {"ok": false, "error": "tool_group_mode_unavailable_headless", "group": group_num}
 
 
 func _sort_vec2i(a: Vector2i, b: Vector2i) -> bool:

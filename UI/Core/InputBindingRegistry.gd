@@ -38,7 +38,8 @@ const KEY_LABEL_TO_KEYCODE := {
 	"Space": KEY_SPACE,
 	"-": KEY_MINUS,
 	"=": KEY_EQUAL,
-	# Digit row: sub-mode (1/2/3) + archetype hats (4-0).
+	# Digit row: sub-mode (1/2/3) + archetype hats (4-0, `).
+	"`": KEY_QUOTELEFT,
 	"0": KEY_0, "1": KEY_1, "2": KEY_2, "3": KEY_3, "4": KEY_4,
 	"5": KEY_5, "6": KEY_6, "7": KEY_7, "8": KEY_8, "9": KEY_9,
 }
@@ -106,7 +107,7 @@ const MENU_PAGE_NEXT_KEYCODES := [KEY_PAGEDOWN, KEY_RIGHT, KEY_D, KEY_F]
 const GLOBAL_BINDINGS := [
 	# Descriptions state what the RUNTIME does (PlayerShell is the authority);
 	# a binding that is not wired must not be listed here.
-	{"key": "Tab", "label": "Cycle Hat", "description": "Advance the archetype frame (4-0)"},
+	{"key": "Tab", "label": "Cycle Hat", "description": "Advance the archetype frame (4-0, `)"},
 	{"key": "-", "label": "Time Down", "description": "Slow the active biome's clock (halves observation_stride; 0 locks it)"},
 	{"key": "=", "label": "Time Up", "description": "Speed the active biome's clock (doubles observation_stride, up to ×256)"},
 	{"key": "Shift+-", "label": "Resolution Down", "description": "Use finer substeps with a 10x smaller dt"},

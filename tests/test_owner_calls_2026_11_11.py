@@ -4,9 +4,14 @@ Each test names the call it pins. Source-level, like the 11-09 pins: the live
 proof for each is in the hive ledger (strict follower runs from sk32_end).
 """
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+import spec as campaign_spec  # noqa: E402
+
+HK = campaign_spec.hat_keys()
 
 
 def _read(rel: str) -> str:
@@ -14,7 +19,9 @@ def _read(rel: str) -> str:
 
 
 def _campaign() -> dict:
-    return json.loads(_read("Core/Campaign/campaign.json"))
+    """The spec as the player reads it: {$...} references filled in."""
+    raw = campaign_spec.load()
+    return campaign_spec.resolve(raw, raw["params"])
 
 
 def _beat(cid: str) -> dict:
@@ -39,7 +46,7 @@ def test_fill_the_urn_names_its_lever():
     # Druid Superpose lifts the urn off its 💀 pole past the tipping point;
     # the basin fills itself (urn11: ⚱ 0% → 100%, held hands-off).
     hint = _beat("the_basin")["offer"]["hint"]
-    assert "Druid [0]" in hint and "Superpose [E]" in hint
+    assert "Druid [%s]" % HK["druid"] in hint and "Superpose [E]" in hint
     guide = _read("Core/Campaign/Guide.gd")
     assert "static func _lift_off_pole(" in guide
     steer = guide.split("static func _steer(", 1)[1].split("\nstatic func ", 1)[0]

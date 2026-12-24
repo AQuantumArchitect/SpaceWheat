@@ -152,7 +152,7 @@ def test_tracked_unbound_plot_names_the_way_out():
     # refusal now fires only for a plot that is attended and tracked, and names the Icon hat.
     qii = src("UI/Core/QuantumInstrumentInput.gd")
     hint = qii.split("func _tracked_elsewhere_hint(")[1].split("\nfunc ")[0]
-    assert "plot.terminal != null" in hint and "switch to Icon hat (5), R incorporates there" in hint
+    assert "plot.terminal != null" in hint and 'switch to %s, R incorporates there" % PredicateGloss.verb_home("icon")' in hint
     assert "Ace F attends" not in hint
     block = qii.split("func _block_reason_for_player(")[1].split("\nfunc ")[0]
     pop = block.split('"pop", "reap":')[1]

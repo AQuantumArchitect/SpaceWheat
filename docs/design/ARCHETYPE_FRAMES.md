@@ -39,18 +39,19 @@ ESC             unwind one level (overlay → submenu → confirm → deselect �
 
 ## Hat assignments
 
-Self-face frames sit on the left of the row, World-face frames on the
-right. Spark and Druid bookend the set.
+The row runs from the personal to the abstract; The Demos sits on
+backquote, past the end of it.
 
 | Key | Archetype | Cube coords    | Live wiring                                          |
 |-----|-----------|----------------|------------------------------------------------------|
-| `4` | Spark     | (Self, Q, P)   | One-shot Lindblad jolt (wet country) / 🌉 bridges     |
-| `5` | Icon      | (Self, Q, F)   | Signature growth: F-track a qubit's Berry phase → ripen → R-incorporate into your signature (empty plot: R injects) |
-| `6` | Merchant  | (Self, C, F)   | Standing Bath contracts: thermal / dephase / damp     |
-| `7` | Captain   | (World, C, F)  | Biome lifecycle (discover / cull)          |
-| `8` | Ace       | (Self, C, P)   | Player vantage (back / pause / strike / play) |
-| `9` | Operator  | (World, Q, F)  | Gate building (build / inspect / break)    |
-| `0` | Druid     | (World, Q, P)  | Unitary (X/Y/Z rotations, Hadamard)        |
+| `4` | Icon      | (Self, Q, F)   | Signature growth: F-track a qubit's Berry phase → ripen → R-incorporate into your signature (empty plot: R injects) |
+| `5` | Merchant  | (Self, C, F)   | Standing Bath contracts: thermal / dephase / damp     |
+| `6` | Druid     | (World, Q, P)  | Unitary (X/Y/Z rotations, Hadamard)        |
+| `7` | Operator  | (World, Q, F)  | Gate building (build / inspect / break)    |
+| `8` | Spark     | (Self, Q, P)   | One-shot Lindblad jolt (wet country) / 🌉 bridges     |
+| `9` | Ace       | (Self, C, P)   | Player vantage (back / pause / strike / play) |
+| `0` | Captain   | (World, C, F)  | Biome lifecycle (discover / cull)          |
+| `` ` `` | The Demos | — | No verbs: reads the world |
 
 > **Regimes:** openness is a *place*, not a setting — and the keyboard is
 > never sealed. Every hat is always selectable; the Lindblad **verbs**
@@ -112,7 +113,7 @@ right. Spark and Druid bookend the set.
 - **Self-face vs World-face HUD.** Self-face frames (Spark/Icon/Merchant/Ace)
   tint the player's own state ring; World-face frames (Captain/Operator/Druid)
   emphasize biome/plot rendering. Mostly a presentation difference.
-- **Tab cycles the hat** (4-0) — the one-key version of the WASD
+- **Tab cycles the hat** (4-0 and backquote) — the one-key version of the WASD
   frame-ring step. Sub-modes are direct-picked on 1/2/3.
 
 ## No-hat state

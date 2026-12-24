@@ -68,7 +68,7 @@ func _rebuild_buttons() -> void:
 			"icon_path": icon_path,
 			"enabled": true,
 			"tooltip": tip,
-			# The banner says "Druid hat [0]"; the caption now carries the same
+			# The banner names a hat with its key; the caption carries the same
 			# key (literalist, wave 32: hat chips showed no key).
 			"caption": "[%s] %s" % [hat_key, label_name],
 		})

@@ -323,7 +323,7 @@ def test_mouse_biome_tab_click_gets_the_same_confirm_as_keyboard() -> None:
 
 def test_shift_tap_toggles_multiselect_check_for_entanglement() -> None:
     # Wave-6 sensor wall (earnest): the entanglement tutorial step reads
-    # "Operator hat (9): hold Shift and tap two plot keys (G H J K L ;) to
+    # "Operator hat: hold Shift and tap two plot keys (G H J K L ;) to
     # check the pair, then press R and weave a Bell (Q)." The keyboard path
     # (Shift+GHJKL;) calls _toggle_check_at_plot_idx -> toggle_check, but a
     # mouse tap always ran the single-plot Attend/Strike/Extract cycle

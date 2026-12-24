@@ -21,7 +21,7 @@ why):
   village_stirs:ready  access ≥ 0.06 — the teaching's bar fills
   village_stirs:claimed claimed on the Arc page (teaches 💨/🔨)
   first_breath … new_voices   the Icon hat: berry ritual, then plant a known word
-  woodlot_door + spring_door  Captain [7] R (Chart) until both biomes stand
+  woodlot_door + spring_door  Captain R (Chart) until both biomes stand
   woodlot_contact, lumber_flows   kept Millwright deliveries (standing ladder)
   spring_contact, spring_connects kept Hearth Keepers deliveries
   forest_evolving     the forest's third berry; ends at forest_listener offered

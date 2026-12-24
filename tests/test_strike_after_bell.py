@@ -16,12 +16,11 @@ tests/strike_after_bell_probe.gd drives it by keys in the real game, paused.
 """
 import json
 import os
-import shutil
 import subprocess
 
 import pytest
 
-from conftest import ROOT
+from conftest import ROOT, godot_or_fail
 
 PROBE = "tests/strike_after_bell_probe.gd"
 TOL = 1e-6
@@ -29,8 +28,7 @@ TOL = 1e-6
 
 @pytest.fixture(scope="module")
 def run(tmp_path_factory):
-    if shutil.which("godot") is None:
-        pytest.skip("godot not available on PATH")
+    godot_or_fail()
     tmp = tmp_path_factory.mktemp("bell_strike")
     env = dict(os.environ)
     env["APPDATA"] = str(tmp)               # Windows: user:// lives under %APPDATA%

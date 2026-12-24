@@ -12,11 +12,16 @@ real keys and real mouse events:
 """
 import re
 import time
+import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+import spec as campaign_spec  # noqa: E402
+
+HK = campaign_spec.hat_keys()
 QII = (ROOT / "UI/Core/QuantumInstrumentInput.gd").read_text(encoding="utf-8")
 TOOL = (ROOT / "Core/GameState/ToolConfig.gd").read_text(encoding="utf-8")
 REG = (ROOT / "UI/Core/InputBindingRegistry.gd").read_text(encoding="utf-8")
@@ -162,7 +167,7 @@ def test_boot_is_null_and_g_brings_the_circle(seat):
     assert st["checked_plots"] == [PLOT], st   # the second marks it for a batch
 
     seat.key("'")
-    seat.key("8")                             # leave the plot ring
+    seat.key(HK["ace"])                       # leave the plot ring
     seat.key("g", shift=True)
     st = seat.state()
     assert st["checked_plots"] == [PLOT], st
@@ -206,9 +211,9 @@ def test_apostrophe_also_turns_multi_mode_off(seat):
 def test_keyed_plot_verbs_are_safe_at_null(seat):
     seat.verbs()
     before = seat.wallet()
-    for hat, k in (("8", "r"), ("8", "q"), ("0", "e"), ("0", "q"), ("9", "r"), ("9", "q"),
-                   ("5", "r"), ("4", "r"), ("4", "q"), ("8", "f")):
-        seat.key(hat)
+    for hat, k in (("ace", "r"), ("ace", "q"), ("druid", "e"), ("druid", "q"), ("operator", "r"),
+                   ("operator", "q"), ("icon", "r"), ("spark", "r"), ("spark", "q"), ("ace", "f")):
+        seat.key(HK[hat])
         seat.key(k)
     st = seat.state()
     assert st["current_plot_idx"] == -1, st

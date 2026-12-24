@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 WET = {"GildedRot", "Clinic", "ShrineOfAshes", "NullingChamber", "ZenoLatch",
        "WheelOfHours", "LaserGlint", "TwofacedTide", "BrittleDawn", "MothGarden"}
@@ -37,6 +38,8 @@ def main():
         def press(k, settle=8):
             return t("press_key", key=k, settle_frames=settle)
 
+        hats = hats_from(t, press)
+
         def grid():
             return list(t("biome_slots").get("charted", []))
 
@@ -58,14 +61,14 @@ def main():
         CORE = {"TheDemos", "Village", "StarterForest"}
 
         def cull(name):
-            # Captain hat 7, Q arms (destructive), F confirms — the first F
+            # Captain hat, Q arms (destructive), F confirms — the first F
             # flattens the hint toast, a later F confirms (act3_5 workaround).
             bk = next((str(s2["key"]).lower() for s2 in t("biome_slots").get("parent_ring", [])
                        if s2["name"] == name and s2["charted"]), "")
             if not bk:
                 return False
             press(bk, settle=8)
-            press("7", settle=4)
+            hats.wear("captain")
             press("q", settle=6)
             for _ in range(4):
                 press("f", settle=6)

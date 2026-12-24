@@ -70,7 +70,7 @@ func _chip() -> Array:
 	return [text, tip]
 
 
-## "[8] Ace, [E]": the hat that carries `verb` and its key, from the table.
+## "[key] Ace, [E]": the hat that carries `verb` and its key, from the table.
 func _words(verb: String) -> String:
 	var hat := ToolConfig.hat_for_action(verb)
 	return "%s, [%s]" % [ToolConfig.get_frame_name_label(hat), ToolConfig.verb_key(hat, verb)]

@@ -328,7 +328,7 @@ static func objective_detail() -> String:
 	# 🌱 gather walk. One live beat. Do not plant for them.
 	if _is_plant_ask(best) and _sprout_short():
 		return ""
-	# lantern_door: authored [7] Captain [R] outran the chart's supply walk.
+	# lantern_door: an authored Captain [R] outran the chart's supply walk.
 	if _is_discover_ask(best) and _chart_short():
 		return ""
 	# lantern_teaching: do not dump the Arc/Druid/E/C paragraph beside the walk.
@@ -394,7 +394,7 @@ static func objective_more_hint() -> String:
 
 
 ## The banner's detail rides the Pause verb, so the line names the hat and key the
-## table puts it on: "[E]" when that hat is worn, "[8] Ace, [E]" when it is not.
+## table puts it on: "[E]" when that hat is worn, "[key] Ace, [E]" when it is not.
 static func _pause_key_words() -> String:
 	var key := _verb_key_of("pause")
 	if _wearing_carrier("pause"):
@@ -481,7 +481,7 @@ static func _unsigned_berry_offer() -> Dictionary:
 
 static func _banner_quest() -> Dictionary:
 	# Unsigned Watch It Fade outranks leftover accepted braid/wet Superpose.
-	# live_quest Two Chores milled [0] Druid while Arc still held OPEN fade.
+	# live_quest Two Chores milled the Druid hat while Arc still held OPEN fade.
 	# After watching_keeps the fade door is resolved. Leftover Watch It Fade
 	# remashes Fast-Fwd for a session watermark. Open the Bank is the mill.
 	var fade_first := {}
@@ -625,7 +625,7 @@ static func objective_text() -> String:
 		if str(best.get("status", "")) == "ready":
 			return _claim_walk_line(best)
 	# Wave 24 literalist: gathered 🌱 3→21, then chrome-only. Unsigned plant
-	# is STORY — hiding the banner after the gather walk ate Icon [5].
+	# is STORY — hiding the banner after the gather walk ate the Icon hat line.
 	# Plant is the live beat whether or not they have signed the Arc.
 	if _is_plant_ask(best):
 		return _plant_walk_line()
@@ -962,7 +962,12 @@ static func _wearing_carrier(action: String) -> bool:
 			and ToolConfig.get_frame_mode_name(hat) == str(slot.get("mode", ""))
 
 
-## "▸ [8] Ace — <tail>": the walk that puts on the hat carrying `action`.
+## "▸ [key] Name": the cue that puts on `hat`, its key from the hat table.
+static func _hat_cue(hat: String) -> String:
+	return "▸ [%s] %s" % [_hat_key_for_frame(hat), ToolConfig.get_frame_name_label(hat)]
+
+
+## "▸ [key] Hat — <tail>": the walk that puts on the hat carrying `action`.
 static func _wear_prompt(action: String, tail: String, joiner: String = " — ") -> String:
 	var hat := ToolConfig.hat_for_action(action)
 	var mode := _mode_prompt(action)
@@ -1572,7 +1577,7 @@ static func _fade_walk_line() -> String:
 			and not _already_superposed(col) and not _fade_has_drunk(q)
 	if need_h:
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-			return "▸ [0] Druid"
+			return _hat_cue(ToolConfig.FRAME_DRUID)
 		_fade_saw_equator = true
 		return "▸ [E] Superpose"
 	if not _fade_has_drunk(q):
@@ -1611,7 +1616,7 @@ static func _biome_is_open_here(name: String) -> bool:
 
 
 static func _spark_walk_line() -> String:
-	# Spark hat (4), ⚡ mode: wet plot, R jolts north. Enclave chips grey.
+	# Spark hat, ⚡ mode: wet plot, R jolts north. Enclave chips grey.
 	if _in_icon_submenu() or _menu_open():
 		return "▸ ESC closes"
 	var here := _active_biome_name()
@@ -1623,7 +1628,7 @@ static func _spark_walk_line() -> String:
 					return cross
 				break
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_SPARK:
-		return "▸ [4] Spark"
+		return _hat_cue(ToolConfig.FRAME_SPARK)
 	if int(ToolConfig.get_frame_mode_index(ToolConfig.FRAME_SPARK)) != 0:
 		return "▸ [1] ⚡"
 	# Hat 4 leave_plot_ring clears current_plot_idx. Sticky last-selected
@@ -1694,7 +1699,7 @@ static func _coast_field_walk_line() -> String:
 		# lands, off-pole mill Fast-Fwds. A remash is grind's freeze.
 		if _col_is_pole(col) or not _bloch_known(col):
 			if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-				return "▸ [0] Druid"
+				return _hat_cue(ToolConfig.FRAME_DRUID)
 			return "▸ [E] Superpose — seed the urn"
 		if not _wearing_carrier("play_forward"):
 			return _wear_prompt("play_forward", "the urn fills")
@@ -1715,7 +1720,7 @@ static func _coast_field_walk_line() -> String:
 				return "▸ [%s] the bridge" % br_tok
 			if _col_is_pole(col) or not _bloch_known(col):
 				if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-					return "▸ [0] Druid"
+					return _hat_cue(ToolConfig.FRAME_DRUID)
 				return "▸ [E] Superpose — hold the bridge"
 		if not _wearing_carrier("play_forward"):
 			return _wear_prompt("play_forward", "the bridge holds")
@@ -1740,7 +1745,7 @@ static func _coast_field_walk_line() -> String:
 			return "▸ [%s] Play" % _verb_key_of("play_forward")
 		return "▸ [%s] %s" % [_verb_key_of("play_forward"), AceChipResolvers.FAST_FORWARD_LABEL]
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-		return "▸ [0] Druid"
+		return _hat_cue(ToolConfig.FRAME_DRUID)
 	return "▸ [E] Superpose"
 
 
@@ -1766,7 +1771,7 @@ static func _standing_wet_country_line() -> String:
 			return arc
 		return _wait_for_fade_line()
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-		return "▸ [0] Druid"
+		return _hat_cue(ToolConfig.FRAME_DRUID)
 	return "▸ [E] Superpose"
 
 
@@ -1806,7 +1811,7 @@ static func _is_braid_ask(q: Dictionary) -> bool:
 
 
 static func _braid_walk_line() -> String:
-	# After honest Superpose, name [9] then [R] Gate then [E] CNOT.
+	# After honest Superpose, name the Operator, then [R] Gate, then [E] CNOT.
 	# Bell sits on Q in the same picker — that restacks H and is not the word.
 	if _menu_open():
 		return "▸ ESC closes"
@@ -1815,7 +1820,7 @@ static func _braid_walk_line() -> String:
 	if wearing != ToolConfig.FRAME_OPERATOR:
 		var col := _focused_col()
 		if wearing != ToolConfig.FRAME_DRUID and not _already_superposed(col):
-			return "▸ [0] Druid"
+			return _hat_cue(ToolConfig.FRAME_DRUID)
 		if wearing == ToolConfig.FRAME_DRUID and not _already_superposed(col):
 			return "▸ [E] Superpose"
 		return "▸ [%s] Operator" % op.to_upper()
@@ -1836,13 +1841,13 @@ static func _braid_target() -> Dictionary:
 		var col := _focused_col()
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID \
 				and not _already_superposed(col):
-			out["key"] = "0"
-			out["hat"] = "0"
+			out["key"] = _hat_key_for_frame("druid")
+			out["hat"] = out["key"]
 			return out
 		if str(ToolConfig.get_current_frame()) == ToolConfig.FRAME_DRUID \
 				and not _already_superposed(col):
 			out["key"] = "E"
-			out["hat"] = "0"
+			out["hat"] = _hat_key_for_frame("druid")
 			return out
 		out["key"] = op
 		return out
@@ -2299,7 +2304,7 @@ static func _sprout_gather_line() -> String:
 		# (wave 25 hat-toggle: Superpose then Ace then Druid again).
 		if _biased_against_sprout(focused) and not _already_superposed(focused):
 			if wearing != ToolConfig.FRAME_DRUID:
-				return "▸ [0] Druid for " + need
+				return _hat_cue(ToolConfig.FRAME_DRUID) + " for " + need
 			return "▸ [E] Superpose for " + need
 		if wearing == ToolConfig.FRAME_DRUID:
 			return _wear_prompt("measure", need, " for ")
@@ -2687,7 +2692,7 @@ static func _berry_walk_line(q: Dictionary = {}) -> String:
 			return cross
 	var wearing := str(ToolConfig.get_current_frame())
 	# Live Track: Ace F ripens. Icon F would stop the loop. Do not
-	# ping-pong [5] Icon / [8] Ace (10-key freeze). A keyless ripen
+	# ping-pong between the Icon and Ace hats (10-key freeze). A keyless ripen
 	# wait aborted grind (no_followable_key).
 	if _berry_tracking() and not _berry_ripe():
 		if wearing != ToolConfig.hat_for_action("play_forward"):
@@ -2696,7 +2701,7 @@ static func _berry_walk_line(q: Dictionary = {}) -> String:
 			return "▸ [%s] Play" % _verb_key_of("play_forward")
 		return "▸ [%s] %s — loop ripens (~90s)" % [_verb_key_of("play_forward"), AceChipResolvers.FAST_FORWARD_LABEL]
 	if wearing != ToolConfig.FRAME_ICON:
-		return "▸ [5] Icon"
+		return _hat_cue(ToolConfig.FRAME_ICON)
 	# Leftover 🌹 is a live qubit with no probe. Naming [G] while G is
 	# already focused mashed G (10-key freeze). Track does not need a
 	# bound terminal.
@@ -3258,7 +3263,7 @@ static func _discover_walk_line() -> String:
 
 
 static func _teaching_walk_line() -> String:
-	# lantern_teaching: one next key. Unsigned Arc accept; rail; [0] Druid;
+	# lantern_teaching: one next key. Unsigned Arc accept; rail; the Druid hat;
 	# [E] Superpose until 🪔 55%; then [C] claim. Do not dump the paragraph.
 	var q := _banner_quest()
 	if str(q.get("status", "")) == Quest.STATUS_STORY:
@@ -3273,7 +3278,7 @@ static func _teaching_walk_line() -> String:
 	if cross != "":
 		return cross
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-		return "▸ [0] Druid"
+		return _hat_cue(ToolConfig.FRAME_DRUID)
 	var want := _glyph_plot_key("🪔")
 	var focused := _focused_col()
 	var token := ";" if want == ";" else want.to_upper()
@@ -3311,7 +3316,7 @@ static func _teaching_target() -> Dictionary:
 
 
 static func teaching_wrong_hat_refusal() -> String:
-	# Ace/Icon R and E are not the lamp. Name [0] Druid. Do not excite for them.
+	# Ace/Icon R and E are not the lamp. Name the Druid. Do not excite for them.
 	var q := _banner_quest()
 	if q.is_empty() or not _is_teaching_ask(q):
 		return ""
@@ -3323,7 +3328,7 @@ static func teaching_wrong_hat_refusal() -> String:
 		return ""
 	var rest := _teaching_walk_line().replace("▸ ", "").strip_edges()
 	if rest == "" or rest == "ESC closes":
-		return "The Bridge Teaching holds the lamp — [0] Druid"
+		return "The Bridge Teaching holds the lamp — %s" % _hat_cue(ToolConfig.FRAME_DRUID).trim_prefix("▸ ")
 	return "The Bridge Teaching holds the lamp — %s" % rest
 
 

@@ -219,7 +219,7 @@ A four-layer cylinder; the active layer decides what a letter row selects.
 | Layer | Ring | Keys | Selects |
 |------:|------|------|---------|
 | 0 | surface | `Z X C V B N M` | which overlay |
-| 1 | frame | `4 5 6 7 8 9 0` | which archetype hat |
+| 1 | frame | ``4 5 6 7 8 9 0 ` `` | which archetype hat |
 | 2 | parent ring | `T Y U I O P` | which icon of the graph above you (a charted one moves you there) |
 | 3 | plot | `G H J K L ;` | which plot/qubit |
 
@@ -231,18 +231,19 @@ the live cursor. `QuantumInstrumentInput` keeps `last_selected_position`
 for single-plot actions.
 
 ### 5.2 The archetype frames (the hats)
-Hat row `4–0` selects a tool; `1/2/3` pick a sub-mode; `Q/E/R/F` are the verbs.
-Re-pressing the active hat returns to the Captain. No hat = **Captain** (default, worn on the first frame).
+Hat row `4–0` and backquote selects a hat, from the personal to the abstract; `1/2/3` pick a sub-mode; `Q/E/R/F` are the verbs.
+Re-pressing the active hat returns to the Captain (`0`). No hat = **Captain** (default, worn on the first frame).
 
 | Key | Hat | Q / E / R / F | Notes |
 |----:|-----|---------------|-------|
-| 4 | **Spark** ⚡ | pole shift (Lindblad jolt) | unlocks in Act 5 (`edge_of_the_enclave`); fires only on open ground |
-| 5 | **Icon** 📖 | Loops (inspect) / **Incorporate** / **Track** (Berry) | the progression tool |
-| 6 | **Merchant** 🤝 | Export / Price (order book) / Import / Settle — channels, wet ground only | unlocks in Act 1 (`village_stirs`) |
-| 7 | **Captain** ✳ | Mode 1 (tending): **Gather** (🧺, never measures; Shift+Q mass, hold Shift+Q **Reap**) / **Up** (to the graph above) / **Chart** (the icon under the cursor opens the graph inside it: a story door once its beat opens it, 5📜; any other icon only once it is incorporated) / **Attend** (🍞; Shift+F mass). Mode 2 (shaping): **Cull** (the icon under the cursor and every place charted inside it, one liquidation, the Trim price) / **Up** / **Grow** (a new icon in the graph you stand in, the Add Icon price) / **Attend** | tends the field; biome lifecycle |
-| 8 | **Ace** ○ | **Back** (free) / **Pause** / **Strike (measure, 👥; plot stays attended; Shift+R mass)** / **Play** (Fast-Fwd at the present, 🍞) | the vantage over time; works in every mode |
-| 9 | **Operator** ⚙ | Break / Inspect / Build gate / — | entangling gates |
-| 0 | **Druid** V | rot− / **Hadamard** / rot+ / — | single-qubit unitary; `1/2/3` = X/Y/Z axis |
+| 4 | **Icon** 📖 | Loops (inspect) / **Incorporate** / **Track** (Berry) | the progression tool |
+| 5 | **Merchant** 🤝 | Export / Price (order book) / Import / Settle — channels, wet ground only | unlocks in Act 1 (`village_stirs`) |
+| 6 | **Druid** V | rot− / **Hadamard** / rot+ / — | single-qubit unitary; `1/2/3` = X/Y/Z axis |
+| 7 | **Operator** ⚙ | Break / Inspect / Build gate / — | entangling gates |
+| 8 | **Spark** ⚡ | pole shift (Lindblad jolt) | unlocks in Act 5 (`edge_of_the_enclave`); fires only on open ground |
+| 9 | **Ace** ○ | **Back** (free) / **Pause** / **Strike (measure, 👥; plot stays attended; Shift+R mass)** / **Play** (Fast-Fwd at the present, 🍞) | the vantage over time; works in every mode |
+| 0 | **Captain** ✳ | Mode 1 (tending): **Gather** (🧺, never measures; Shift+Q mass, hold Shift+Q **Reap**) / **Up** (to the graph above) / **Chart** (the icon under the cursor opens the graph inside it: a story door once its beat opens it, 5📜; any other icon only once it is incorporated) / **Attend** (🍞; Shift+F mass). Mode 2 (shaping): **Cull** (the icon under the cursor and every place charted inside it, one liquidation, the Trim price) / **Up** / **Grow** (a new icon in the graph you stand in, the Add Icon price) / **Attend** | tends the field; biome lifecycle |
+| `` ` `` | **The Demos** 👥 | — / — / — / — (no verbs) | the hat that reads the world |
 
 **One chord rule for Q, E, R, F** (`ToolConfig.chord_of`, `chord_verb`, `has_hold`): the plain key runs the entry's `action`, Shift runs its `shift_action` (the batch over the marked plots), and Shift held past the pointer's hold-to-gather time (`PlotTile.LONG_PRESS_TIME`, half a second) runs its `shift_hold_action`. An entry with a hold verb the player has (`QuantumInstrumentInput.hold_verb_live`: the entry names one and `UIProgression.is_verb_active` says it is unlocked) fires its Shift verb on key release (a tap) and its hold verb once at the threshold; an entry without one, or whose hold verb is still locked (Reap before its tutorial step), fires on press and shows its tap verb. The threshold is counted in frame time: the hold fires from `_process`, on the `delta` accumulated while the key is down (the frame the key went down adds nothing), and only if the key is still down at that tick. A release that arrives before it fired is always the tap, so one slow frame between press and release cannot turn Mass Gather into Reap; the chip's pointer hold counts the same way. A hold also ends, firing nothing, when its Shift, hat or mode changes under it, when a menu or overlay opens (`PlayerShell.menu_owns_gameplay_keys`), or when a submenu opens. Gather's entry carries `shift_hold_action: reap`, so Q gathers one, Shift+Q gathers the marked batch, and holding Shift+Q reaps the season. On the pointer the same: hold a chip under Shift or Multi. Ctrl is not a chord key (browsers own the Ctrl-modified letters).
 
@@ -518,7 +519,7 @@ engaging and Acts 4–5 grindy. The most valuable fresh perspective would probe:
    ETA — waiting is legible. Deliberately NOT auto-paced (an untested heuristic
    would be silent hindrance). Still open: whether a macro affordance is wanted.
 2. **Is composition felt?** *(The premise here was wrong — planting was never a
-   DELIVER side-effect; it has always been the deliberate Icon-hat (5) R verb.
+   DELIVER side-effect; it has always been the deliberate Icon-hat (4) R verb.
    DELIVER quests teach icons; a learned icon is then planted separately.)*
    *Addressed:* the picker now shows the slot budget ("Village: 4/6 axes"),
    "+N new atoms" per candidate, and the what-if gap ("0.61→0.54 ▼"); the

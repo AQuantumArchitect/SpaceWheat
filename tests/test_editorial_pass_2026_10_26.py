@@ -10,9 +10,14 @@
 """
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+import spec as campaign_spec  # noqa: E402
+
+HK = campaign_spec.hat_keys()
 
 
 def src(rel: str) -> str:
@@ -20,7 +25,8 @@ def src(rel: str) -> str:
 
 
 def _demos():
-    return json.loads(src("Core/Campaign/campaign.json"))["campaigns"][0]
+    raw = campaign_spec.load()
+    return campaign_spec.resolve(raw["campaigns"], raw["params"])[0]
 
 
 def _beats():
@@ -70,7 +76,9 @@ def test_offers_do_not_quote_stale_standing_numbers():
     b = _beats()
     for bid in ("woodlot_contact", "spring_contact", "village_stirs"):
         assert not re.search(r"\b0\.\d+", b[bid]["offer"]["body"]), bid
-    assert "{$hub.enclave_signature}" in b["edge_of_the_enclave"]["offer"]["body"]
+    # Read raw: the body must say the parameter, not the number it resolves to.
+    raw = {x["id"]: x for _c, _a, _ch, x in campaign_spec.iter_beats(campaign_spec.load(), resolved=False)}
+    assert "{$hub.enclave_signature}" in raw["edge_of_the_enclave"]["offer"]["body"]
     assert "gap" not in b["pond_depths"]["offer"]["body"]
     assert "8%" not in b["mill_wakes"]["offer"]["body"]
     assert b["mill_master"].get("offer"), "a bar with no ask"
@@ -90,14 +98,15 @@ def test_spiral_breaks_requires_the_strike_it_teaches():
 
 
 def test_spiral_breaks_hint_spells_the_strike_route():
-    """#102: the strike is an Ace verb on the farm, not an Icon [5] verb. The
-    hint walks Esc → Captain [7], [E] Up to the Demos (the root, the place that holds
-    the Forest and the Village) → Ace [8] → [R]. The Demos is no longer on a key: it is
+    """#102: the strike is an Ace verb on the farm, not an Icon verb. The
+    hint walks Esc → the Captain, [E] Up to the Demos (the root, the place that holds
+    the Forest and the Village) → the Ace → [R]. The Demos is no longer on a key: it is
     the parent, and Up is the way to it."""
     hint = _beats()["spiral_breaks"]["offer"]["hint"]
     strike = hint.split("Then", 1)[0]
-    assert "Icon [5]" not in strike
-    for step in ("Esc", "Captain [7] then [E] Up to the Demos", "Ace [8]", "[R]: strike"):
+    assert "Icon [%s]" % HK["icon"] not in strike
+    for step in ("Esc", "Captain [%s] then [E] Up to the Demos" % HK["captain"],
+                 "Ace [%s]" % HK["ace"], "[R]: strike"):
         assert step in strike, step
     tres = src("Scenarios/demos_normal.tres")
     assert 'unlocked_biomes = Array[String]([])' in tres, "the scenario names no charted places; the tree's boot rows do"

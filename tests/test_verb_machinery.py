@@ -9,17 +9,15 @@ import json
 import os
 import pathlib
 import re
-import shutil
 import subprocess
 
 import pytest
 
-from conftest import ROOT, read_source
+from conftest import ROOT, read_source, godot_or_fail
 
 
 def _run(script, extra_env, tmp, args=()):
-    if shutil.which("godot") is None:
-        pytest.skip("godot not available on PATH")
+    godot_or_fail()
     env = dict(os.environ, APPDATA=str(tmp), XDG_DATA_HOME=str(tmp), SW_PROBE_USER_DIR_PREFIX=str(tmp), **extra_env)
     r = subprocess.run(["godot", "--headless", "--audio-driver", "Dummy", *args, "--script", script],
                        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=600, env=env)
@@ -49,8 +47,8 @@ def live(tmp_path_factory):
 
 def test_every_key_of_every_hat_reads_its_chord_from_its_own_entry(tables):
     rows = tables["chords"][0]["rows"]
-    # 7 hats, 15 modes between them (the Captain tends and shapes), 4 keys, 3 chords: every one is walked.
-    assert len(rows) == 15 * 4 * 3
+    # 8 hats, 16 modes between them (the Captain tends and shapes), 4 keys, 3 chords: every one is walked.
+    assert len(rows) == 16 * 4 * 3
     for row in rows:
         assert row["verb"] == row["want"], row
         assert row["chip"] == row["want"], row  # the chip is produced by the same rule
@@ -206,7 +204,7 @@ def test_real_e_and_f_key_events_pause_only_on_the_hat_that_carries_pause(live, 
     assert carrier == tables["lookups"][0]["carrier_pause"], "the carrier is read from the table"
     raw = p["raw_keys"]
     others = {k: v for k, v in raw.items() if not k.startswith(carrier + " ")}
-    assert len(others) == 6 * 2 * 2, others  # six other hats, E and F, both start states
+    assert len(others) == 7 * 2 * 2, others  # seven other hats, E and F, both start states
     for what, paused in others.items():
         start = what.endswith("start=true")
         assert paused is start, f"{what}: a real key event changed the pause flag on a hat without the verb"
@@ -230,7 +228,7 @@ def test_the_raw_key_peek_is_gone_and_pauses_sim_is_deleted():
 def test_planes_come_from_the_hat_table(tables):
     planes = tables["planes"][0]["planes"]
     assert planes == {"spark": "dissipative", "icon": "", "merchant": "", "captain": "",
-                      "ace": "probe", "operator": "coherent", "druid": "coherent"}
+                      "ace": "probe", "operator": "coherent", "druid": "coherent", "demos": ""}
     assert tables["planes"][0]["none"] == ""
     src = read_source("Core/GameState/PlaneRegistry.gd")
     assert '"ace"' not in src and '"druid"' not in src
@@ -268,7 +266,7 @@ def test_validator_names_no_hat_in_code():
 
 def test_the_pointer_taps_and_holds_on_every_hat_without_a_hat_switch(live, tables):
     hats = live["pointer"][0]["hats"]
-    assert set(hats) == {"spark", "icon", "merchant", "captain", "ace", "operator", "druid"}
+    assert set(hats) == {"spark", "icon", "merchant", "captain", "ace", "operator", "druid", "demos"}
     for hat, row in hats.items():
         assert row["worn"] == hat, "the probe wore the hat it names and never switched"
         assert row["tap1"] == "select", hat

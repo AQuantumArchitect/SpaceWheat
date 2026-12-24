@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 os.environ.setdefault("RIG_DISABLE_LOOKAHEAD", "0")
 PLOT = ["G", "H", "J", "K", "L", "SEMICOLON"]
@@ -37,6 +38,8 @@ def main():
 
     press = _driver.make_press(c, settle_frames=PRESS_SETTLE_FRAMES, timeout_s=PRESS_TIMEOUT_S)
 
+    hats = hats_from(go, press)
+
     def qn(bn):
         return len(go("berry_state", biome=bn).get("qubits", []))
 
@@ -57,8 +60,7 @@ def main():
         return go("instrument_state")
 
     def ensure_hat(h):
-        other = "7" if h != "7" else "8"
-        press(other, 2); press(h, 2)
+        hats.wear(h, settle=2)
 
     def goto(name):
         bk = biome_key(name)
@@ -74,10 +76,10 @@ def main():
     def incorporate(bn, ripen=900):
         qs = go("berry_state", biome=bn).get("qubits", [])
         plots = PLOT[:len(qs)] if qs else PLOT
-        ensure_hat("0")
+        ensure_hat("druid")
         for pk in plots:
             press(pk, 3); press("E", 3)
-        ensure_hat("5")
+        ensure_hat("icon")
         trk = [bool(q.get("tracked")) for q in go("berry_state", biome=bn).get("qubits", [])]
         for i, pk in enumerate(plots):
             if i < len(trk) and not trk[i]:
@@ -89,7 +91,7 @@ def main():
     def plant_into(name):
         goto(name)
         nq = qn(name)
-        ensure_hat("5")
+        ensure_hat("icon")
         for pk in (PLOT[nq:] + PLOT):
             press(pk, 3); press("R", 4)
             if not go("submenu_state").get("in_submenu"):
@@ -117,7 +119,7 @@ def main():
 
         # ---- A2a: plot-key → cursor index (SEMICOLON must reach 5) ----
         print("=== A2a: plot ring indices (Village) ===")
-        goto("Village"); ensure_hat("5")
+        goto("Village"); ensure_hat("icon")
         idxs = []
         for pk in PLOT:
             press(pk, 4)
@@ -147,12 +149,12 @@ def main():
         print("\n=== A1: single-F destructive confirm (Cull) ===")
         before = set(grid())
         bridge("🦅", 80)
-        ensure_hat("7"); press("R", 6)  # discover something to cull
+        ensure_hat("captain"); press("R", 6)  # discover something to cull
         new = [b for b in grid() if b not in before]
         if new:
             tgt = new[0]
             bridge("💀", 50)
-            goto(tgt); ensure_hat("7")
+            goto(tgt); ensure_hat("captain")
             press("Q", 3)
             cs = go("confirm_state")
             print(f"  armed: pending={cs.get('pending', {}).get('label')} active={cs.get('active_biome')}")

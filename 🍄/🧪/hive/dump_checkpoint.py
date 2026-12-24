@@ -19,6 +19,10 @@ SEAT = HERE.parent  # 🍄/🧪
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(SEAT))
 import player_seat as ps  # noqa: E402
+sys.path.insert(0, str(HERE.parent.parent.parent / "tools" / "campaign"))
+import spec as campaign_spec  # noqa: E402
+
+HAT_KEYS = campaign_spec.hat_keys()
 
 
 def _first_live_beat(cspec, spec, camp, fired: set) -> tuple:
@@ -279,11 +283,11 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
     if not farm_for_keys and farm_after:
         farm_for_keys = farm_after
     first_keys = _keys_named(first_join)
-    # w338: first ActFilament was [5] Icon while Village L already 🦅🐇;
+    # w338: first ActFilament was the Icon hat while Village L already 🦅🐇;
     # after overlay settle gold named [L] 🦅. Prefer the field mill.
     if "🦅" in after_join and "ICON" in first_join.upper():
         farm_for_keys = farm_after
-    # w479: first ActFilament [5] Icon, after overlay ▸ [L] for 🐇 0/1.
+    # w479: first ActFilament was the Icon hat, after overlay ▸ [L] for 🐇 0/1.
     # Keep the Forge berry stole Icon; millwright 🐇 is the field mill.
     if "🐇" in after_join and "ICON" in first_join.upper():
         farm_for_keys = farm_after
@@ -298,9 +302,9 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
     if "CLAIM" in after_join.upper() and (
             "THEN ARC" in first_join.upper() or first_keys[:1] == ["X"]):
         farm_for_keys = farm_after
-    # w352 dump: hat already captain, first gold ▸ [7] Captain, after
+    # w352 dump: hat already captain, first gold was the Captain, after
     # overlay ▸ [R] Add Biome — FreshwaterSpring. Prefer the field mill.
-    if "ADD BIOME" in after_join.upper() and first_keys[:1] == ["7"] \
+    if "ADD BIOME" in after_join.upper() and first_keys[:1] == [HAT_KEYS["captain"]] \
             and "CULL" not in first_join.upper() and "ADD" not in first_join.upper():
         farm_for_keys = farm_after
     farm_blob = " | ".join(farm_for_keys)
@@ -372,11 +376,11 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
             if not p.get("axis") or p.get("empty"):
                 village_empty = True
             break
-    if hat == farm_hat and "[5]" in farm_blob and "ICON" in farm_blob.upper() \
+    if hat == farm_hat and "[%s]" % HAT_KEYS["icon"] in farm_blob and "ICON" in farm_blob.upper() \
             and "GATHER" not in farm_blob.upper() and "STRIKE" not in farm_blob.upper() \
             and "🐺" not in farm_blob and "INCORPORATE" not in farm_blob.upper() \
             and not village_empty and village_berries >= 5 \
-            and farm_keys[:1] != ["5"]:
+            and farm_keys[:1] != [HAT_KEYS["icon"]]:
         lies.append("banner_ace_icon_pingpong")
     spring_seated = any(str(t.get("biome") or "") == "FreshwaterSpring" for t in tabs)
     blood_seated = any(str(t.get("biome") or "") == "BloodLedger" for t in tabs)
@@ -396,7 +400,7 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
         if "🦅" in axis:
             village_has_eagle = True
             break
-    if village_has_eagle and "[5]" in farm_blob and "ICON" in farm_blob.upper() \
+    if village_has_eagle and "[%s]" % HAT_KEYS["icon"] in farm_blob and "ICON" in farm_blob.upper() \
             and "🦅" not in farm_blob:
         lies.append("banner_icon_while_eagle_seated")
     if village_has_eagle and not village_register_eagle:
@@ -429,7 +433,7 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
         if "EMPTY PLOT" in blob_u or "GATHER TO EMPTY" in blob_u:
             if not live_factory and "banner_empty_plot_occupied" not in lies:
                 lies.append("banner_plant_while_mill_seated")
-        if farm_keys[:1] == ["5"] and "ICON" in blob_u:
+        if farm_keys[:1] == [HAT_KEYS["icon"]] and "ICON" in blob_u:
             if not live_factory and "island_free" not in flag_names:
                 lies.append("banner_icon_plant_while_mill_seated")
         # Hold Commerce / Granary teaching stays on Arc after ⚙ seats.

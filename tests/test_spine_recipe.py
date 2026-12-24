@@ -155,12 +155,12 @@ def test_gold_off_spine_follows_current_mill_objectives():
     )
     assert mill is not None
     assert mill["id"] == "mill_wakes"
-    assert sr.gold_off_spine(mill, ["5"]) is False
+    assert sr.gold_off_spine(mill, [sr.HAT_FRAME_TO_KEY["icon"]]) is False
     assert sr.gold_off_spine(mill, ["C"]) is False
-    assert sr.gold_off_spine(mill, ["9"]) is True
+    assert sr.gold_off_spine(mill, [sr.HAT_FRAME_TO_KEY["operator"]]) is True
 
     gear = sr.compile_flag(_flags()["timber_rhythm"])
-    assert sr.gold_off_spine(gear, ["5"]) is True
+    assert sr.gold_off_spine(gear, [sr.HAT_FRAME_TO_KEY["icon"]]) is True
     assert sr.gold_off_spine(gear, ["L"]) is False
     assert sr.gold_off_spine(gear, ["C"]) is False
 
@@ -178,7 +178,7 @@ def test_mermaid_names_the_village_band():
 
 
 def test_the_table_parse_names_every_hat_and_the_ace_verbs():
-    assert set(sr.HAT_FRAME_TO_KEY) == {"spark", "icon", "merchant", "captain", "ace", "operator", "druid"}
+    assert set(sr.HAT_FRAME_TO_KEY) == {"spark", "icon", "merchant", "captain", "ace", "operator", "druid", "demos"}
     assert all(sr.FARM_KEYS) and all(sr.CHART_KEYS)
     assert sr.verb_key("captain", "attend", "shift") and sr.verb_key("captain", "reap", "shift+hold")
     assert sr.verb_key("ace", "measure", "shift") and not sr.verb_key("ace", "attend")

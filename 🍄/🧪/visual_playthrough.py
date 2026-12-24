@@ -140,17 +140,17 @@ def main():
         keys(c, "X_close", ["ESCAPE"], shot=False)
 
         # ============ PHASE 2: hats ============
-        # cycle hats via Tab, then direct-select, verifying disabled Spark(4)/Merchant(6)
-        for i in range(7):
+        # cycle hats via Tab, then direct-select, verifying the sealed Spark and Merchant
+        for i in range(len(hats.table())):
             keys(c, f"tab_hat_{i}", ["TAB"], shot=(i in (0, 3, 6)))
         for entry in hats.table():
             keys(c, "hat_" + entry["hat"], [entry["hat_key"]])
         # Lindblad hats — always selectable; their verbs grey on closed ground
-        keys(c, "hat_spark_sealed_ground", ["4"])
+        keys(c, "hat_spark_sealed_ground", [hats.hat_key("spark")])
         snap(c, "spark_policy", "policy_snapshot")
-        keys(c, "hat_merchant_sealed_ground", ["6"])
+        keys(c, "hat_merchant_sealed_ground", [hats.hat_key("merchant")])
         # Druid sub-modes
-        keys(c, "druid_submodes", ["0", "1", "2", "3"])
+        keys(c, "druid_submodes", [hats.hat_key("druid"), "1", "2", "3"])
 
         # ============ PHASE 3: gameplay actions ============
         keys(c, "select_biome_T", ["T"], shot=False)
@@ -169,11 +169,11 @@ def main():
         keys(c, "gather", [hats.keys(gather_hat, "pop")["verb_key"]])
         snap(c, "after_harvest_resources", "resource_snapshot")
         # Druid Hadamard + rotations
-        keys(c, "druid_hat2", ["0"], shot=False)
+        keys(c, "druid_hat2", [hats.hat_key("druid")], shot=False)
         keys(c, "druid_hadamard_E", ["E"])
         keys(c, "druid_rotations", ["Q", "R"])
         # Operator gate
-        keys(c, "operator_hat", ["9"], shot=False)
+        keys(c, "operator_hat", [hats.hat_key("operator")], shot=False)
         keys(c, "operator_inspect_E", ["E"])
         # time scale
         keys(c, "timescale_faster", ["EQUAL", "EQUAL"])
@@ -190,12 +190,12 @@ def main():
         keys(c, "esc_spam", ["ESCAPE"] * 6, settle=2)
         # reserved keys — must be no-ops
         keys(c, "reserved_keys", ["BACKSPACE", "BRACKETLEFT", "BRACKETRIGHT",
-                                  "BACKSLASH", "SLASH", "QUOTELEFT", "COMMA", "PERIOD"], settle=2)
+                                  "BACKSLASH", "SLASH", "COMMA", "PERIOD"], settle=2)
         # bulk select then mass harvest
         keys(c, "bulk_select_apostrophe", [{"key": "APOSTROPHE", "shift": True}])  # Shift+' bulk-checks; plain ' is NULL
         keys(c, "mass_harvest_shiftQ", [{"key": "Q", "shift": True}, {"key": "F"}])
         # rapid hat churn (incl. disabled)
-        keys(c, "rapid_hat_churn", ["4", "5", "6", "7", "8", "9", "0"], settle=1, shot=False)
+        keys(c, "rapid_hat_churn", [h["hat_key"] for h in hats.table()], settle=1, shot=False)
         screenshot(c, "after_hat_churn")
         # surface teleport while overlay open (M then Z without ESC)
         keys(c, "teleport_M", ["M"], shot=False)
@@ -204,7 +204,7 @@ def main():
         keys(c, "teleport_to_farm_esc", ["ESCAPE", "ESCAPE"], shot=False)
         # number hats while an overlay is open
         keys(c, "open_V_then_hats", ["V"], shot=False)
-        keys(c, "hats_under_overlay", ["8", "0", "9"], settle=2)
+        keys(c, "hats_under_overlay", [hats.hat_key(h) for h in ("ace", "druid", "operator")], settle=2)
         keys(c, "close_V", ["ESCAPE"], shot=False)
         screenshot(c, "final_state")
 

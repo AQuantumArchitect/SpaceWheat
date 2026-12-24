@@ -1,6 +1,6 @@
 extends "res://tests/smoke_test_base.gd"
 
-## Captain [7] R = Chart: the one way in. Boots a real farm (a fresh boot: the root alone)
+## Captain R = Chart: the one way in. Boots a real farm (a fresh boot: the root alone)
 ## and drives the real Farm.can_chart / Farm.chart on the world tree:
 ##   - no door open        → the door is closed: nothing opens, nothing is spent
 ##   - woodlot_door open, 📜 < 5 → refused, names the place and the need, spends 0

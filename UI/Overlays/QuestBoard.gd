@@ -2179,7 +2179,7 @@ func _sign_channel_offer(offer: Dictionary) -> void:
 	var inst = InstrumentLocator.resolve_quantum_instrument(self)
 	var pos: Vector2i = offer.get("plot_pos", GridSentinel.INVALID_POSITION)
 	if inst == null or pos == GridSentinel.INVALID_POSITION:
-		_toast_feedback("✗ no plot carries this register — sign it from the Merchant hat [6]")
+		_toast_feedback("✗ no plot carries this register — sign it from the Merchant hat [%s]" % ToolConfig.hat_key("merchant"))
 		return
 	var ps: Array[Vector2i] = [pos]
 	var kind := str(offer.get("channel_kind", "thermal"))

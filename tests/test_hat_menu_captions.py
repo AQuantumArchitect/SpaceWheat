@@ -1,6 +1,6 @@
 """Hats and menus name themselves. Ace never does Druid things.
 
-Superpose is Druid E. Ace E is Pause, always. The banner names [0] Druid
+Superpose is Druid E. Ace E is Pause, always. The banner names the Druid
 then [E] Superpose — the player walks that door. No auto-wear, no Ace
 chip that advertises Superpose.
 """

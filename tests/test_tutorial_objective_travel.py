@@ -19,9 +19,14 @@ grow the duplicate back.
 """
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+import spec as campaign_spec  # noqa: E402
+
+HK = campaign_spec.hat_keys()
 ARC = ROOT / "Core/Quests/data/tutorial_arc.json"
 PROGRESSION = ROOT / "UI/Core/UIProgression.gd"
 QII = ROOT / "UI/Core/QuantumInstrumentInput.gd"
@@ -75,7 +80,7 @@ def test_superpose_and_bell_name_the_verb_key() -> None:
     """Wave 5: Superpose named no key. Wave 6: `[E] Superpose` while Ace
     still labels `[E] Pause` is the dual-key wall.
 
-    Name the hat first (`[0] Druid` / `[9] Operator`). After they wear it,
+    Name the hat first (the Druid, the Operator). After they wear it,
     name the verb (`[E]` Superpose). Bell is a walk: mark two plots, then
     `[R] Gate` (the chip), then `[Q] Bell` (submenu Q, not R — R is CZ).
     Authored tutorial_hint stays English.
@@ -100,7 +105,7 @@ def test_superpose_and_bell_name_the_verb_key() -> None:
     hints = {int(s["tutorial_step"]): s.get("tutorial_hint", "") for s in steps()}
     superposition = hints[3].lower()
     assert superposition.index("attend") < superposition.index("druid hat") < superposition.index("superpose")
-    assert "[E]" not in hints[3] and "[0]" not in hints[3]
+    assert "[E]" not in hints[3] and "[%s]" % HK["druid"] not in hints[3]
     assert "Bell pair" in hints[4]
     assert "[R]" not in hints[4]
 
@@ -261,7 +266,7 @@ def test_the_incorporation_teaching_survives_the_banner_and_names_the_wait() -> 
         "first_breath's hint lead is %d chars, over the %d-char banner — the one "
         "line a player reads would be a stump" % (len(first), max_chars())
     )
-    assert "5" in first, "the lead must name the Icon hat key"
+    assert HK["icon"] in first, "the lead must name the Icon hat key"
     assert re.search(r"\bF\b", first), "the lead must name the tracking verb F"
     assert re.search(r"\bR\b", hint), "the hint must name R (incorporate)"
     assert re.search(r"wait|orbit|ripe|clock|⏩", hint, re.I), (

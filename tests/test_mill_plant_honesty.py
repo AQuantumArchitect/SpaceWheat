@@ -6,9 +6,14 @@ completed from that subsistence plant. Walk then kept saying plant because
 Q-Subsistence was affordable while Mill needed 🔨.
 """
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+import spec as campaign_spec  # noqa: E402
+
+HK = campaign_spec.hat_keys()
 FLAGS = ROOT / "Core" / "Quests" / "data" / "story_flags.json"
 PROG = ROOT / "UI" / "Core" / "UIProgression.gd"
 PICKER = ROOT / "UI" / "Core" / "Submenus" / "IconInjectionSubmenu.gd"
@@ -44,7 +49,7 @@ def test_new_voices_requires_mill_hammer_in_village() -> None:
     assert "Mill" in hint
     assert "🔨" in hint
     assert "[R] Plant" in hint
-    assert "[5]" in hint
+    assert "[%s]" % HK["icon"] in hint
     assert len(hint) <= 70
     body_txt = str(aq.get("body", ""))
     assert "🔨" in body_txt

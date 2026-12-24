@@ -21,6 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 SLOT_KEYS = [("g", None), ("h", None), ("j", None), ("k", None), ("l", None), (None, 59)]  # ; = KEY_SEMICOLON
 _t = [0]
@@ -47,6 +48,8 @@ def main():
                 return t("press_key", keycode=keycode, settle_frames=settle)
             return t("press_key", key=k, settle_frames=settle)
 
+        hats = hats_from(t, lambda k, s: press(k=k, settle=s))
+
         def check(cond, label):
             print(("PASS " if cond else "FAIL ") + label)
             if not cond:
@@ -64,10 +67,10 @@ def main():
             len(rows), [(r.get("pos"), r.get("biome")) for r in bad]))
 
         # Pause the sim (E peek) so bloch deltas come from OUR gates only,
-        # then put on the druid hat (0). Seed the rotate costs (⛰/🏜) —
+        # then put on the Druid. Seed the rotate costs (⛰/🏜) —
         # an economy refusal is honest feedback, not a targeting failure.
         press(k="e", settle=8)
-        press(k="0", settle=8)
+        hats.wear("druid", settle=8)
         t("add_resource", emoji="⛰", amount=100)
         t("add_resource", emoji="🏜", amount=100)
 

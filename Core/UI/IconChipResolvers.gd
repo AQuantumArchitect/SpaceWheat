@@ -14,12 +14,12 @@ static func resolve_r(ctx: ChipContext) -> Dictionary:
 	#   tracked + unripe               -> disabled "Ripening N%"
 	#   tracked + ripe                 -> "Incorporate" (harvest the learned icon)
 	# Adding an icon is the Captain's Grow (CaptainChipResolvers.resolve_grow).
-	# lantern_teaching: Track-first is not the lamp. Name [0] Druid.
+	# lantern_teaching: Track-first is not the lamp. Name the Druid.
 	var Prog = load("res://UI/Core/UIProgression.gd")
 	if Prog != null:
 		var teach := str(Prog.teaching_wrong_hat_refusal())
 		if teach != "":
-			return {"action": "", "label": "[0] Druid", "disabled": true, "reason": teach}
+			return {"action": "", "label": "[%s] %s" % [ToolConfig.hat_key(ToolConfig.FRAME_DRUID), ToolConfig.get_frame_name_label(ToolConfig.FRAME_DRUID)], "disabled": true, "reason": teach}
 	var register = ctx.get_berry_register() if ctx != null and ctx.has_focused_qubit() else null
 	if register == null or not register.is_tracked(ctx.qubit_index):
 		# A blank chip reads as broken (fleet ×2) — name the prerequisite instead.

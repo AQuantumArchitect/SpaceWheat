@@ -69,7 +69,7 @@ static func _verb(name: String) -> String:
 
 
 static func _hat_key(hat: String) -> String:
-	return str(_km().get("hats", {}).get(hat, ""))
+	return ToolConfig.hat_key(hat)
 
 
 ## The hat that carries verb `action` (ToolConfig's table; no hat is named here).
@@ -77,7 +77,7 @@ static func _carrier(action: String) -> String:
 	return ToolConfig.hat_for_action(action)
 
 
-## The chord part that puts on the hat carrying `action`: ["Captain hat", "7"].
+## The chord part that puts on the hat carrying `action`: ["Captain hat", <its key>].
 static func _wear(action: String) -> Array:
 	var hat := _carrier(action)
 	return [_hat_name(hat) + " hat", _hat_key(hat)]
@@ -107,7 +107,7 @@ static func _wear_for(action: String) -> Array:
 
 
 static func _hat_name(hat: String) -> String:
-	return str(_km().get("hat_names", {}).get(hat, hat.capitalize()))
+	return ToolConfig.get_frame_name_label(hat)
 
 
 static func _row_key(i: int) -> String:
@@ -646,8 +646,8 @@ static func _step(step: String, pred: Dictionary, q: Dictionary) -> Dictionary:
 					only = _axis_cols(UIP._active_biome_name(), str(pred.get("north", "")), str(pred.get("south", "")))
 				if _berry_needs_reveal(only):
 					return {}
-				# Mid-nudge in the Druid: the spin comes first, or "Druid hat [0]"
-				# ⇄ "Icon hat [5]" for ever.
+				# Mid-nudge in the Druid: the spin comes first, or the Druid hat
+				# and the Icon hat cue each other for ever.
 				if str(ToolConfig.get_current_frame()) == ToolConfig.FRAME_DRUID:
 					var nd := _nudge(q)
 					if not nd.is_empty():
@@ -916,7 +916,7 @@ static func _hat(hat: String, q: Dictionary) -> Dictionary:
 ## register column, not an attended plot), else let time ripen the loops.
 ## True when _berry's next act would be a reveal (no ripe loop; the plot it
 ## would track is still fog). The walks run "hat:icon" before "berry", so in
-## Ace the hat step won ("▸ Icon hat [5]"), then in Icon _berry sent the
+## Ace the hat step won ("▸ Icon hat"), then in Icon _berry sent the
 ## player back to Ace to attend — a strict banner-follower ping-ponged
 ## between hats forever (overnight strict-follower run, 21 flags in).
 static func _berry_needs_reveal(only: Array = []) -> bool:
@@ -1631,7 +1631,7 @@ static func _learn_word(q: Dictionary) -> Dictionary:
 				return t
 			# A fogged word needs the Captain's Attend before the Icon can track
 			# it: putting the Icon hat on first made _berry's reveal ask for the
-			# Captain hat again — "Icon hat [5]" ⇄ "attend it first → Captain hat [7]"
+			# Captain hat again — "Icon hat" ⇄ "attend it first → Captain hat"
 			# forever (keeper sitting 1 and a strict follower, Master of the Mill).
 			var cols := _unknown_cols(str(b))
 			_t("learn %s cols %s" % [str(b), str(cols)])
@@ -2145,8 +2145,8 @@ static func _gate_word(pred: Dictionary, q: Dictionary) -> Dictionary:
 			return hold
 	if nxt == "hadamard":
 		# Reveal before the hat: _reveal puts the Ace hat on, so a Druid-hat
-		# check first took it straight back off ("Druid hat [0]" ⇄ "attend it
-		# first → Ace hat [8]", orchestrator wave 3, dgb_end in Lanternfall).
+		# check first took it straight back off ("Druid hat" ⇄ "attend it
+		# first → Ace hat", orchestrator wave 3, dgb_end in Lanternfall).
 		if not _is_revealed(biome, 0) and not _tracked(0):
 			return _reveal(0, q, [0, 1])
 		var hd := _hat("druid", q)
@@ -2509,7 +2509,7 @@ static func _steer(biome: String, emoji: String, q: Dictionary) -> Dictionary:
 	if not t.is_empty():
 		return t
 	# The tip wears the Druid; it must come before the Ace hat or the two
-	# undo each other ("Druid hat [0]" ⇄ "Ace hat [8]", sk29/dk26).
+	# undo each other ("Druid hat" ⇄ "Ace hat", sk29/dk26).
 	if UIP._plot_bound(col) and not UIP._plot_measured(col) and _live_col() == col:
 		var tip0 := _tip_toward(emoji, q)
 		if not tip0.is_empty():

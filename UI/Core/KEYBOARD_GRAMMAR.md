@@ -15,7 +15,7 @@ all describe bindings and any one of them can rot independently. See
 >
 > - **`ACTION`** = a verb (Q/E/R/F) along a sub-mode-selected axis (1/2/3).
 > - **`SELECTION`** = a position on a 4-ring selection cylinder
->   (ZXCVBNM surface / 4-0 hat / TYUIOP biome / GHJKL; plot).
+>   (ZXCVBNM surface / hat row / TYUIOP biome / GHJKL; plot).
 > - **WASD** spins the cylinder; **row keys teleport** to a slot directly.
 > - **ESC** unwinds **one level** at a time (open overlay → gameplay modal:
 >   submenu → pending confirm → plot deselect → finally the system menu);
@@ -37,7 +37,7 @@ Every player input composes two orthogonal layers:
 ```
   ACTION:    (axis: 1 2 3) (verb: Q E R F)
   SELECTION: (outer: Z X C V B N M)
-             (upper: 4-0)
+             (upper: 4-0 `)
              (lower: T Y U I O P)
              (bottom: G H J K L ;)
 ```
@@ -82,7 +82,7 @@ or bottom.
 - **`Z-X-C-V-B-N-M`** — OUTER ring. Top-level surfaces (see *Surfaces*
   below). Each key direct-jumps to its surface; WASD-with-cursor-on-outer
   cycles between open surfaces.
-- **`4-0`** select the **archetype hat** (see `docs/design/ARCHETYPE_FRAMES.md`).
+- **`4-0`** and backquote select the **archetype hat** (see `docs/design/ARCHETYPE_FRAMES.md`).
   Two roles per key: *action role* (active toolkit verbs Q/E/R/F) and
   *selection role* (upper cylinder ring). A hat does not gate TYUIOP: at
   gameplay TYUIOP is the parent ring, the charted siblings of the place you
@@ -174,7 +174,7 @@ nothing, acting does.
 > **full projective collapse** — measurement is the only irreversible act,
 > and the Hamiltonian re-spreads the collapsed qubit over the following
 > ticks (time + H is the "pump"). Every hat is always selectable, but the
-> Lindblad **verbs** — Spark's jolt (4) and Merchant's contracts (6) —
+> Lindblad **verbs** — Spark's jolt (8) and Merchant's contracts (5) —
 > refuse per-plot wherever the target biome's regime runs closed, and run
 > live wherever it leaks (the wet landmarks boot open before the endgame
 > door). **Plant** (the population drive) is gone from Ace entirely — it
@@ -290,13 +290,14 @@ still exists and the row still has four slots. Source of truth:
 
 | Hat | Frame    | Sub-mode (1/2/3 active?)  | Q (out/less)  | E (pause + inspect)   | R (in/more)   | F (play/flatten) |
 |----|-----------|--------------------------|---------------|-----------------------|---------------|------------------|
-| 4  | Spark     | shift ⚡ / bridge 🌉      | Spark S · Fuse | Gauge 🔍 · Bridge card | Spark N · Span | (global F) · Braid 🪢 |
-| 5  | Icon      | inject 📖 / mirror 🪞    | (none) · Release | Loops 🔍 · Compare 🪞 | Incorporate 🧬 · Stay Home ⌂ | Track ⌖ · (disabled) |
-| 6  | Merchant  | thermal / dephase / damp | Export 📤     | Order book !          | Import 📥 (dephase: refused) | Settle ✔  |
-| 7  | Captain   | tending / shaping         | Gather · Cull | Up · Up               | Chart · Grow  | Attend           |
-| 8  | Ace       | probe (single)           | Back ◀        | Pause ⏸               | Strike !      | Play ▶ (Fast-Fwd ⏩ at the present) |
-| 9  | Operator  | gate )( / compass 🧭     | Break gate · Comb 🪮 | Inspect · Loops 🔍 | Build gate · Turn 🧭 | (global F) · Shake 🎲 |
-| 0  | Druid     | X / Y / Z                | rot−          | Hadamard              | rot+          | (global F)       |
+| 4  | Icon      | inject 📖 / mirror 🪞    | (none) · Release | Loops 🔍 · Compare 🪞 | Incorporate 🧬 · Stay Home ⌂ | Track ⌖ · (disabled) |
+| 5  | Merchant  | thermal / dephase / damp | Export 📤     | Order book !          | Import 📥 (dephase: refused) | Settle ✔  |
+| 6  | Druid     | X / Y / Z                | rot−          | Hadamard              | rot+          | (global F)       |
+| 7  | Operator  | gate )( / compass 🧭     | Break gate · Comb 🪮 | Inspect · Loops 🔍 | Build gate · Turn 🧭 | (global F) · Shake 🎲 |
+| 8  | Spark     | shift ⚡ / bridge 🌉      | Spark S · Fuse | Gauge 🔍 · Bridge card | Spark N · Span | (global F) · Braid 🪢 |
+| 9  | Ace       | probe (single)           | Back ◀        | Pause ⏸               | Strike !      | Play ▶ (Fast-Fwd ⏩ at the present) |
+| 0  | Captain   | tending / shaping         | Gather · Cull | Up · Up               | Chart · Grow  | Attend           |
+| `` ` `` | The Demos | story (no verbs)          | —             | —                     | —             | —                |
 
 **What Turns modes (2026-08-10):** Icon mode 2 🪞 is the mirror — R holds a
 stay-home reference (a different plot), E interferes the focused traveler's Berry log against it. Key 2 opens the mirror; key 1 F tracks. Do not Incorporate before the compare — the frozen record still works if you did.
@@ -486,7 +487,7 @@ playtesters get stuck.
   — these keys do nothing" long after the hookup landed.
 - **`Shift + -` / `Shift + =`** = simulation resolution (dt). Coarser /
   finer substeps, multiplicative jump.
-- **`Tab`** cycles the **hat** (4-0) — the same step WASD does when
+- **`Tab`** cycles the **hat** (4-0 and backquote) — the same step WASD does when
   the cursor is on the frame ring, but as a one-key shortcut.
 
 ---

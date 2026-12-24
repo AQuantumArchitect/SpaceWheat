@@ -16,6 +16,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "campaign"))
 import spec as S  # noqa: E402
@@ -46,13 +48,26 @@ def test_walk_steps_and_resolver_kinds_agree():
 
 
 def test_hat_keys_match_the_live_bindings():
-    hats = S.load()["guide"]["keymap"]["hats"]
     tc = _src("Core/GameState/ToolConfig.gd")
     consts = dict(re.findall(r'const (FRAME_[A-Z]+) := "([a-z]*)"', tc))
-    bound = {consts[c]: k for k, c in re.findall(r'"(\d)": (FRAME_[A-Z]+)', tc)}
+    order = re.findall(r"FRAME_[A-Z]+", tc.split("const FRAME_IDS: Array = [")[1].split("]")[0])
+    block = tc.split("const HAT_KEY_TO_FRAME: Dictionary = {")[1].split("}")[0]
+    bound = {consts[c]: k for k, c in re.findall(r'"([0-9`])": (FRAME_[A-Z]+)', block)}
     assert bound, "ToolConfig's number-row table not found"
-    for hat, key in hats.items():
-        assert bound.get(hat) == key, "keymap says %s=[%s], ToolConfig binds %r" % (hat, key, bound.get(hat))
+    assert S.load()["params"]["hat"] == bound
+    assert set(bound) == {consts[c] for c in order}, "every hat in FRAME_IDS has a key"
+    raw = json.loads(_src("Core/Campaign/campaign.json"))
+    assert "hat" not in raw.get("params", {}), "hat keys are never stored in campaign.json"
+    assert not {"hats", "hat_names"} & set(raw["guide"]["keymap"])
+
+
+def test_a_spec_that_stores_hat_keys_is_refused(tmp_path):
+    raw = json.loads(_src("Core/Campaign/campaign.json"))
+    raw.setdefault("params", {})["hat"] = {"captain": "7"}
+    p = tmp_path / "campaign.json"
+    p.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(S.SpecError):
+        S.load(p)
 
 
 def test_main_campaign_and_act0_are_fully_walked():

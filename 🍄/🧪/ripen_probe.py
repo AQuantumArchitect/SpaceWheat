@@ -17,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE.parent / "🎛️"))
 from rig_client import RigClient  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 TARGET = sys.argv[1] if len(sys.argv) > 1 else "Lanternfall"
 SCEN_ID = "demos_normal"
@@ -39,6 +40,7 @@ def main():
             t[0] += 1
             return c.run_turn(t[0], "press_key", key=key, settle_frames=settle)
 
+        hats = hats_from(step, press)
         # The place is charted through the tree, as the seed verb does, parents first:
         # a fresh boot charts the root alone, and the verb refuses a place whose parent
         # is not charted. The chain comes from the tree's own report.
@@ -50,8 +52,8 @@ def main():
         seeded = step("configure_seed_state", charted=chain or [TARGET], active_biome=TARGET)
         assert TARGET in ((seeded.get("seed_state") or {}).get("charted") or []), f"{TARGET} was not charted: {seeded}"
         print(f"── ripening curve: {TARGET} plot 0")
-        press("0"); press("G"); press("E")   # Hadamard off the pole
-        press("5"); press("G"); press("F")   # Berry tracking on
+        hats.wear("druid"); press("G"); press("E")   # Hadamard off the pole
+        hats.wear("icon"); press("G"); press("F")   # Berry tracking on
         for i in range(6):
             step("time_skip", phrames=300)
             q = (step("berry_state", biome=TARGET).get("qubits") or [{}])[0]

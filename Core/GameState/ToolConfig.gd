@@ -2,19 +2,20 @@ extends RefCounted
 
 ## ToolConfig — Archetype Frame configuration.
 ##
-## Top of the keyboard hierarchy is now the **archetype hat row** (4-0).
-## Each hat picks a frame; 1/2/3 picks a sub-mode within that frame; QERF
+## Top of the keyboard hierarchy is now the **archetype hat row** (4-0 and `),
+## in the personal-to-abstract order. Each hat picks a frame; 1/2/3 picks a sub-mode within that frame; QERF
 ## is the four-chip primary action row. See `docs/design/ARCHETYPE_FRAMES.md`.
 ##
 ## | Hat | Frame      | Live wiring                                    |
 ## |-----|------------|------------------------------------------------|
-## |  4  | Spark      | Lindblad jolt (wet country) / Majorana bridges |
-## |  5  | Icon       | Icon injection (player faction signature)      |
-## |  6  | Merchant   | Channels: thermal / dephase / damp             |
-## |  7  | Captain    | Tend (attend / gather / reap), chart, up, cull |
-## |  8  | Ace        | Time transport and strike (back / pause / play)|
-## |  9  | Operator   | Gate building (build / inspect / break)        |
-## |  0  | Druid      | Unitary (X/Y/Z rotations, Hadamard)            |
+## |  4  | Icon       | Icon injection (player faction signature)      |
+## |  5  | Merchant   | Channels: thermal / dephase / damp             |
+## |  6  | Druid      | Unitary (X/Y/Z rotations, Hadamard)            |
+## |  7  | Operator   | Gate building (build / inspect / break)        |
+## |  8  | Spark      | Lindblad jolt (wet country) / Majorana bridges |
+## |  9  | Ace        | Time transport and strike (back / pause / play)|
+## |  0  | Captain    | Tend (attend / gather / reap), chart, up, cull |
+## |  `  | The Demos  | No verbs: the hat that reads the world         |
 ##
 ## No hat pressed = the default hat (DEFAULT_FRAME).
 ##
@@ -31,22 +32,24 @@ const FRAME_CAPTAIN := "captain"
 const FRAME_ACE := "ace"             # probe / measure / harvest
 const FRAME_OPERATOR := "operator"
 const FRAME_DRUID := "druid"
+const FRAME_DEMOS := "demos"
 const FRAME_NULL := ""               # no hat selected
 
 const FRAME_IDS: Array = [
-	FRAME_SPARK, FRAME_ICON, FRAME_MERCHANT, FRAME_CAPTAIN,
-	FRAME_ACE, FRAME_OPERATOR, FRAME_DRUID,
+	FRAME_ICON, FRAME_MERCHANT, FRAME_DRUID, FRAME_OPERATOR,
+	FRAME_SPARK, FRAME_ACE, FRAME_CAPTAIN, FRAME_DEMOS,
 ]
 
 ## Top-row hat keys → archetype frame.
 const HAT_KEY_TO_FRAME: Dictionary = {
-	"4": FRAME_SPARK,
-	"5": FRAME_ICON,
-	"6": FRAME_MERCHANT,
-	"7": FRAME_CAPTAIN,
-	"8": FRAME_ACE,
-	"9": FRAME_OPERATOR,
-	"0": FRAME_DRUID,
+	"4": FRAME_ICON,
+	"5": FRAME_MERCHANT,
+	"6": FRAME_DRUID,
+	"7": FRAME_OPERATOR,
+	"8": FRAME_SPARK,
+	"9": FRAME_ACE,
+	"0": FRAME_CAPTAIN,
+	"`": FRAME_DEMOS,
 }
 
 # =============================================================================
@@ -71,6 +74,7 @@ const DEFAULT_FRAME_MODES := {
 	FRAME_ACE: 0,
 	FRAME_OPERATOR: 0,
 	FRAME_DRUID: 2,
+	FRAME_DEMOS: 0,
 }
 static var frame_mode_indices: Dictionary = DEFAULT_FRAME_MODES.duplicate()
 
@@ -104,6 +108,20 @@ static func get_hold_verb() -> String:
 # =============================================================================
 
 const ARCHETYPE_FRAMES: Dictionary = {
+	# =========================================================================
+	# THE DEMOS — the people, as a hat. No verbs: what it offers are pages.
+	# =========================================================================
+	FRAME_DEMOS: {
+		"name": "The Demos",
+		"emoji": "👥",
+		"icon": "",
+		"time_scale": "meta",
+		"description": "Read the world your people tell. Its pages are the readings.",
+		"modes": ["story"],
+		"mode_labels": ["Story"],
+		"mode_emojis": ["📖"],
+		"actions": {"story": {}}
+	},
 	# =========================================================================
 	# SPARK (S, Q, P) — casting moment. Spend the pole emoji (surprisal-priced)
 	# to instantly shove the qubit toward that pole: a strong ONE-SHOT Lindblad
@@ -270,7 +288,7 @@ const ARCHETYPE_FRAMES: Dictionary = {
 
 	# =========================================================================
 	# CAPTAIN (W, C, F) — strategic decree. Now holds biome lifecycle only;
-	# the signature/icon-injection sub-mode moved to Icon (5).
+	# the signature/icon-injection sub-mode moved to the Icon.
 	# =========================================================================
 	FRAME_CAPTAIN: {
 		"name": "Captain",

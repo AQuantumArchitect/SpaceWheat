@@ -27,6 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC_PATH = ROOT / "Core" / "Campaign" / "campaign.json"
+TOOLCONFIG_PATH = ROOT / "Core" / "GameState" / "ToolConfig.gd"
 
 # Post-game campaigns share global act numbers starting here (act = 7 + campaign_act - 1).
 POSTGAME_ACT_BASE = 7
@@ -36,8 +37,40 @@ class SpecError(ValueError):
     pass
 
 
+def block(src: str, const_name: str) -> str:
+    """The `{...}` literal of GDScript const `const_name` in `src` ("" if absent)."""
+    m = re.search(r"const %s\s*(?::\s*\w+\s*)?:?=\s*\{" % const_name, src)
+    if not m:
+        return ""
+    i = m.end() - 1
+    depth = 0
+    for j, ch in enumerate(src[i:], i):
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return src[i : j + 1]
+    return ""
+
+
+def hat_keys() -> dict:
+    """frame id -> hat key, read from ToolConfig.gd (the one table)."""
+    src = TOOLCONFIG_PATH.read_text(encoding="utf-8")
+    names = dict(re.findall(r'const (FRAME_[A-Z]+)\s*:=\s*"([a-z]+)"', src))
+    body = block(src, "HAT_KEY_TO_FRAME")
+    return {names[f]: k for k, f in re.findall(r'"([0-9\x60])"\s*:\s*(FRAME_[A-Z]+)', body)}
+
+
 def load(path: Path | None = None) -> dict:
-    return json.loads((path or SPEC_PATH).read_text(encoding="utf-8"))
+    """The spec, with `params.hat` filled from ToolConfig.gd so text can say
+    {$hat.<id>}. campaign.json never stores a hat key."""
+    spec = json.loads((path or SPEC_PATH).read_text(encoding="utf-8"))
+    params = spec.setdefault("params", {})
+    if "hat" in params:
+        raise SpecError("hat keys come from ToolConfig.gd")
+    params["hat"] = hat_keys()
+    return spec
 
 
 def _lookup(params: dict, ref: str):

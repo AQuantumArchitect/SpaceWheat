@@ -18,7 +18,6 @@ sys.path.insert(0, str(ROOT / "tools" / "campaign"))
 import spec as S  # noqa: E402
 import validate as V  # noqa: E402
 
-CAMPAIGN = ROOT / "Core" / "Campaign" / "campaign.json"
 RUNTIME = ROOT / "Core" / "Quests" / "data" / "campaign_runtime.json"
 JSONL = ROOT / "Core" / "Config" / "FarmVariableGraph" / "default.jsonl"
 FACTIONS = ROOT / "Core" / "Factions" / "data" / "factions.json"
@@ -28,7 +27,7 @@ DOC = ROOT / "docs" / "design" / "CAPTAIN_LEDGER_BAILIFFS.md"
 
 
 def _spec() -> dict:
-    return json.loads(CAMPAIGN.read_text(encoding="utf-8"))
+    return S.load()
 
 
 def _chart_cost() -> dict:

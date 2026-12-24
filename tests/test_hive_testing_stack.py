@@ -67,7 +67,8 @@ def test_grind_follow_is_player_parity_and_raises_cap():
     assert 'kw["settle_frames"] = 60' in grind
     assert "collapse the rose" in grind
     assert "pole then superpose" not in grind
-    assert 'snip == "[5] icon"' in grind
+    assert 'ICON_SNIP = "[%s] icon" % HAT_KEYS["icon"]' in grind
+    assert "snip == ICON_SNIP" in grind
     assert '"island_free" in flags' in grind
     assert "add_resource" not in grind
     assert "inject_icon" not in grind

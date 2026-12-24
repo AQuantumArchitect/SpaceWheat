@@ -602,6 +602,7 @@ def validate(spec: dict, report_table: bool = False) -> Report:
     check_guide(spec, R)
     check_hints(spec, R)
     check_hint_keys(spec, R)
+    check_hat_keys(spec, R)
     check_arcs(spec, R)
 
     if report_table:
@@ -631,7 +632,7 @@ def check_guide(spec: dict, R: "Report") -> None:
             kind, _, arg = str(st).partition(":")
             if kind not in GUIDE_STEPS:
                 R.err("guide", f"walk {wtype!r} uses unknown step {st!r}")
-            if kind == "hat" and arg not in km.get("hats", {}):
+            if kind == "hat" and arg not in spec["params"]["hat"]:
                 R.err("guide", f"walk {wtype!r} names hat {arg!r} with no key")
     main = next(c for c in spec["campaigns"] if c.get("kind", "main") == "main")
     for c, a, ch, b in S.iter_beats(spec):
@@ -678,8 +679,38 @@ def check_hints(spec: dict, R: "Report") -> None:
                         R.err(st.get("tutorial_teaches", "lesson"), f"hint's first sentence is {len(first)} chars (> {HINT_FIRST_SENTENCE_MAX})")
 
 
+# A bracketed digit in campaign text is a hat key typed by hand.
+_LITERAL_HAT_KEY = re.compile(r"[\[\(\x60][0-9][\]\)\x60]")
+
+
+def _raw_strings(node):
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for k, v in node.items():
+            if not str(k).startswith("_"):
+                yield from _raw_strings(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _raw_strings(v)
+
+
+def check_hat_keys(spec: dict, R: "Report") -> None:
+    """Hat keys are compiled from ToolConfig.gd, so text spells them as
+    {$hat.<id>}. Read RAW: once resolved, {$hat.captain} is a bracketed digit."""
+    rows = [(b["id"], b) for _c, _a, _ch, b in S.iter_beats(spec, resolved=False)]
+    rows += [(str(st.get("tutorial_teaches", "lesson")),
+              {"body": st.get("body", ""), "tutorial_hint": st.get("tutorial_hint", "")})
+             for st in S.tutorial_steps(spec)]
+    for where, node in rows:
+        for text in _raw_strings(node):
+            m = _LITERAL_HAT_KEY.search(text)
+            if m:
+                R.err(where, f"spell the hat key as {{$hat.<id>}}, not {m.group(0)}")
+
+
 # A verb named as "[k] Label" in a hint uses the key the guide keymap gives that
-# verb; a hat named as "<Hat> [k]" uses the keymap's hat key.
+# verb.
 HINT_VERB_LABELS = {"Chart": "chart", "Up": "up", "Cull": "cull", "Grow": "grow"}
 
 
@@ -698,17 +729,11 @@ def _hint_texts(spec: dict):
 def check_hint_keys(spec: dict, R: "Report") -> None:
     keymap = spec.get("guide", {}).get("keymap", {})
     verbs = keymap.get("verbs", {})
-    hats = keymap.get("hats", {})
-    names = keymap.get("hat_names", {})
     for where, h in _hint_texts(spec):
         for m in re.finditer(r"\[(\w)\]\s+(Chart|Up|Cull|Grow)\b", h):
             verb = HINT_VERB_LABELS[m.group(2)]
             if verb in verbs and verbs[verb] != m.group(1):
                 R.err(where, f"hint says [{m.group(1)}] {m.group(2)} but the keymap puts {verb} on {verbs[verb]}")
-        for hat, label in names.items():
-            for m in re.finditer(re.escape(str(label)) + r" \[(\d)\]", h):
-                if hat in hats and hats[hat] != m.group(1):
-                    R.err(where, f"hint says {label} [{m.group(1)}] but the keymap puts the {label} hat on {hats[hat]}")
 
 
 # ---------------------------------------------------------------- arcs

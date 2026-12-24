@@ -720,24 +720,6 @@
       300
     ],
     "keymap": {
-      "hats": {
-        "spark": "4",
-        "icon": "5",
-        "merchant": "6",
-        "captain": "7",
-        "ace": "8",
-        "operator": "9",
-        "druid": "0"
-      },
-      "hat_names": {
-        "spark": "Spark",
-        "icon": "Icon",
-        "merchant": "Merchant",
-        "captain": "Captain",
-        "ace": "Ace",
-        "operator": "Operator",
-        "druid": "Druid"
-      },
       "surfaces": {
         "_doc": "The UI as a graph. A menu opens with `open` onto `reopens` (or the tab it last showed, when absent); its tabs are reached by their keys; `close` from any menu returns to the field. Guide.gd and every toast compute key paths from here and from the surface that is open right now (SurfaceGraph.gd), never by hand.",
         "X": {

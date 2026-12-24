@@ -4,9 +4,14 @@ Playtest 2026-09-09: squeeze then re-inflate. These pins are the compiler
 for the cut that should stop that cycle.
 """
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+import spec as S  # noqa: E402
+
+HK = S.hat_keys()
 INTRO = ROOT / "Core" / "Story" / "IntroVoice.gd"
 PROG = ROOT / "UI" / "Core" / "UIProgression.gd"
 BANNER = ROOT / "UI" / "Widgets" / "ActFilament.gd"
@@ -162,7 +167,7 @@ def test_ready_claim_outranks_leftover_arc_accept():
     assert obj.index("_is_discover_ask") < obj.index("_is_coast_field_ask")
     assert "_standing_wet_country_line" in obj
     coast = src(PROG).split("static func _coast_field_walk_line")[1].split("static func ")[0]
-    assert "[0] Druid" in coast
+    assert "_hat_cue(ToolConfig.FRAME_DRUID)" in coast
     assert "[E] Superpose" in coast
     assert "_cull_walk_line" not in src(PROG), "the cull walk is retired with the slot row"
     # Woodlot is never cullable because an authored place hangs from its register (cull_kept),
@@ -196,7 +201,7 @@ def test_ready_claim_outranks_leftover_arc_accept():
     fade = src(PROG).split("static func _wait_for_fade_line")[1].split("static func ")[0]
     fade_walk = src(PROG).split("static func _fade_walk_line")[1].split("static func ")[0]
     wet = src(PROG).split("static func _wet_workpiece_key")[1].split("static func ")[0]
-    assert "[0] Druid" in coast
+    assert "_hat_cue(ToolConfig.FRAME_DRUID)" in coast
     assert "[E] Superpose" in coast
     assert "H²=I" in coast
     assert '_verb_key_of("play_forward")' in coast
@@ -293,7 +298,7 @@ def test_ready_claim_outranks_leftover_arc_accept():
     assert "func _spark_walk_line" in src(PROG)
     assert "func _is_spark_ask" in src(PROG)
     spark_walk = src(PROG).split("static func _spark_walk_line")[1].split("static func ")[0]
-    assert "[4] Spark" in spark_walk
+    assert "_hat_cue(ToolConfig.FRAME_SPARK)" in spark_walk
     assert "[R] jolt north" in spark_walk
     assert "current_plot_idx" in spark_walk
     assert "_plot_bound" not in spark_walk
@@ -482,7 +487,7 @@ def test_commerce_walk_names_the_market_key():
     assert "[C]" in hint
     assert "[Y]" in hint
     assert "⚙" in hint
-    assert "[5]" not in hint
+    assert "[%s]" % HK["icon"] not in hint
     assert "[R]" not in hint
     # mill_wakes' ONE objective includes 💨 in the Village (it always did,
     # silently, as a flag predicate) — the hint names the plant honestly.
@@ -525,7 +530,7 @@ def test_chart_short_names_the_village_walk():
     # the trade/cull choreography lives in the banner walk, not the hint.
     assert "Village" in hint
     assert "📜" in hint
-    assert "[7]" in hint
+    assert "[%s]" % HK["captain"] in hint
     assert "[R] Chart Lanternfall" in hint
     assert "cursor on" in hint  # Chart opens the icon under the cursor
     assert "F reads" not in hint
@@ -600,7 +605,7 @@ def test_basket_short_walks_the_village_trade_not_a_plot():
     # Captain Chart hint: 📜 source + chart key (the 🧺 walk is the banner's).
     assert "Village" in hint
     assert "📜" in hint
-    assert "[7]" in hint
+    assert "[%s]" % HK["captain"] in hint
     assert "[R] Chart Lanternfall" in hint
     assert "cursor on" in hint  # Chart opens the icon under the cursor
     assert "F reads" not in hint
@@ -672,7 +677,7 @@ def test_after_strike_the_plot_stays_attended_and_f_does_not_attend():
 def test_lantern_teaching_names_one_next_key():
     """lantern_teaching: toast R-holds-reference / E-compares vs action bar
     Track-first / Loops, Ace [8] vs Icon [5]. Origin ask_line dumped the
-    paragraph. One next key: Arc accept, rail, [0] Druid, [E], then [C].
+    paragraph. One next key: Arc accept, rail, the Druid, [E], then [C].
     Do not dump the paragraph. Do not mill leftover first_breath."""
     prog = src(PROG)
     assert "func _is_teaching_ask" in prog
@@ -690,13 +695,13 @@ def test_lantern_teaching_names_one_next_key():
     assert "[R] Accept" in walk
     assert "_cross_to" in walk
     assert "Lanternfall" in walk
-    assert "[0] Druid" in walk
+    assert "_hat_cue(ToolConfig.FRAME_DRUID)" in walk
     assert "[E] Superpose" in walk
     assert "_claim_walk_line" in walk
     assert "ask_line" not in walk
     target = prog.split("static func _teaching_target()")[1].split("\nstatic func ")[0]
     assert '"X"' in target
-    assert '"0"' in target or "druid" in target
+    assert "_hat_key_for_frame(\"druid\")" in target
     assert '"E"' in target
     assert '"C"' in target
     assert "Lanternfall" in target
@@ -716,23 +721,23 @@ def test_lantern_teaching_names_one_next_key():
     assert "teaching_wrong_hat_refusal" in tracked
     assert "return teach" in tracked
     rest = tracked.split("return teach", 1)[1]
-    assert "Icon hat (5)" in rest
+    assert 'verb_home("icon")' in rest
     chips = src(ROOT / "Core" / "UI" / "IconChipResolvers.gd")
     resolve = chips.split("static func resolve_r")[1].split("\nstatic func ")[0]
     assert "teaching_wrong_hat_refusal" in resolve
-    assert "[0] Druid" in resolve
+    assert "ToolConfig.hat_key(ToolConfig.FRAME_DRUID)" in resolve
     flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
     teach = next(f for f in flags if f.get("id") == "lantern_teaching")
     hint = str(teach.get("arc_quest", {}).get("hint", ""))
     assert "Lanternfall" in hint
-    assert "[0]" in hint
+    assert "[%s]" % HK["druid"] in hint
     assert "[E]" in hint
     assert "🪔" in hint
     assert "[C]" in hint
     assert "[X]" in hint
     assert "Druid" in hint
     assert len(hint) <= 70
-    assert "Icon hat (5)" not in hint
+    assert "Icon hat (%s)" % HK["icon"] not in hint
     assert "holds a reference" not in hint
     assert "Track first" not in hint
     assert "Commitments tab" not in hint
@@ -786,13 +791,13 @@ def test_lantern_wakes_names_unseat_then_plant():
     assert any(p.get("type") == "gate_sequence_contains" and p.get("gate") == "inject_icon"
                and p.get("biome") == "Lanternfall" for p in sp)
     hint = str(aq.get("hint", ""))
-    assert "[7]" in hint and "Captain" in hint
+    assert "[%s]" % HK["captain"] in hint and "Captain" in hint
     assert "[R] Grow" in hint
     assert "[Q] Cull" in hint
     assert "Lanternfall" in hint
     assert "unseat" not in hint.lower()
     assert len(hint) <= 70
-    assert "Icon hat (5)" not in hint
+    assert "Icon hat (%s)" % HK["icon"] not in hint
     assert "Track first" not in hint
     assert "Middle Cannot Hold" not in hint
 
@@ -920,7 +925,7 @@ def test_paid_eagles_name_lanternfall_and_the_chart_key():
     assert "_named_discover_target" in disc
     assert "_chart_target_biome()" in disc
     assert "_chart_walk(chart)" in disc  # the open door's place: the tree's route, from Guide
-    assert "[R] Chart %s" not in disc and "[7]" not in disc
+    assert "[R] Chart %s" not in disc and "[%s]" % HK["captain"] not in disc
     assert "Chart — %s" in disc  # no open door: the place the quest names
     named = prog.split("static func _named_discover_target()")[1].split("\nstatic func ")[0]
     assert "biome_evolving" in named
@@ -949,7 +954,7 @@ def test_paid_eagles_name_lanternfall_and_the_chart_key():
     assert "Lanternfall" in hint
     assert "Village" in hint
     assert "📜" in hint
-    assert "[7]" in hint
+    assert "[%s]" % HK["captain"] in hint
     assert "[R] Chart Lanternfall" in hint
     assert "cursor on" in hint  # Chart opens the icon under the cursor
     assert "F reads" not in hint
@@ -964,7 +969,7 @@ def test_berry_walk_names_one_first_breath_key():
     assert "func _berry_walk_line" in prog
     assert "func _unsigned_berry_offer" in prog
     berry = prog.split("func _berry_walk_line")[1].split("\nstatic func ")[0]
-    assert "[5]" in berry
+    assert "_hat_cue(ToolConfig.FRAME_ICON)" in berry
     assert "[F] Track" in berry
     assert "[R] Incorporate" in berry
     assert "[G]" in berry
@@ -986,7 +991,7 @@ def test_berry_walk_names_one_first_breath_key():
     flags = json.loads(HANDOVER.read_text(encoding="utf-8"))
     breath = next(f for f in flags if f.get("id") == "first_breath")
     hint = str(breath.get("arc_quest", {}).get("hint", ""))
-    assert "[5]" in hint
+    assert "[%s]" % HK["icon"] in hint
     assert "[F]" in hint
     assert "[R]" in hint
     assert "90" in hint
@@ -1006,7 +1011,7 @@ def test_plant_walk_names_the_icon_hat_key():
     assert "_sprout_gather_line" in prog
     assert "StarterForest" in prog
     assert "never call that a" in prog or "🐺" in prog
-    assert "[8] Ace" in prog
+    assert "static func _wear_prompt" in prog
     assert '] gather" % _verb_key_of("pop")' in prog   # the key is read off the table
     assert "_sprout_short" in prog
     assert "attend_key_would_attend" in prog
@@ -1046,7 +1051,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     hint = str(voices.get("arc_quest", {}).get("hint", ""))
     assert "Forest" in hint
     assert "🌱" in hint
-    assert "[7]" in hint and "Captain" in hint
+    assert "[%s]" % HK["captain"] in hint and "Captain" in hint
     assert "[R] Grow" in hint
     assert "GHJKL" not in hint
     assert len(hint) <= 70
@@ -1062,7 +1067,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "Ace Rabi is also named" in inject
     gather = prog.split("static func _sprout_gather_line()")[1].split("\nstatic func ")[0]
     assert "attend_key_would_attend()" in gather
-    assert "[0] Druid" in gather
+    assert "_hat_cue(ToolConfig.FRAME_DRUID)" in gather
     assert "_already_superposed" in gather
     assert "FRAME_DRUID" in gather
     plant_ask = prog.split("static func _plant_ask_predicate")[1].split("\nstatic func ")[0]
@@ -1070,7 +1075,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert "func _is_discover_ask" in prog
     assert "func _discover_walk_line" in prog
     assert "func _chart_supply_line" in prog
-    assert "[7] Captain" in prog
+    assert "_chart_walk(" in prog
     disc = prog.split("static func _discover_walk_line()")[1].split("\nstatic func ")[0]
     assert "_chart_short" in disc
     assert "Chart" in disc and '_verb_key_of("chart")' in disc  # the Chart key is read from the hat table
@@ -1078,7 +1083,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     whint = str(wood.get("arc_quest", {}).get("hint", ""))
     assert "📜" in whint
     assert "Village" in whint
-    assert "[7]" in whint
+    assert "[%s]" % HK["captain"] in whint
     assert "[R]" in whint
     assert "F reads" not in whint
     assert len(whint.split(". ")[0]) <= 70  # the first sentence stands alone; the cursor clause follows

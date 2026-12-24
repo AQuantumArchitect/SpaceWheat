@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -18,6 +19,9 @@ FLAGS = ROOT / "Core" / "Quests" / "data" / "story_flags.json"
 TUTORIAL = ROOT / "Core" / "Quests" / "data" / "tutorial_arc.json"
 GLOSS = ROOT / "Core" / "Quests" / "PredicateGloss.gd"
 TOOLCONFIG = ROOT / "Core" / "GameState" / "ToolConfig.gd"
+
+sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+import spec as campaign_spec  # noqa: E402
 
 RUNTIME = ROOT / "Core" / "Quests" / "data" / "campaign_runtime.json"
 # The places a fresh run holds charted: the root of the world tree, alone (the row with no parent).
@@ -52,28 +56,9 @@ def load_tutorial() -> list[dict]:
     return list(raw.get("steps") or [])
 
 
-def _block(src: str, const_name: str) -> str:
-    m = re.search(r"const %s\s*(?::\s*\w+\s*)?:?=\s*\{" % const_name, src)
-    if not m:
-        return ""
-    i = m.end() - 1
-    depth = 0
-    for j, ch in enumerate(src[i:], i):
-        if ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0:
-                return src[i : j + 1]
-    return ""
-
-
 def load_hat_keys() -> dict[str, str]:
     """frame id -> hat key, read from ToolConfig.gd (the one table)."""
-    src = TOOLCONFIG.read_text(encoding="utf-8")
-    names = dict(re.findall(r'const (FRAME_[A-Z]+)\s*:=\s*"([a-z]+)"', src))
-    body = _block(src, "HAT_KEY_TO_FRAME")
-    return {names[f]: k for k, f in re.findall(r'"(\d)"\s*:\s*(FRAME_[A-Z]+)', body)}
+    return campaign_spec.hat_keys()
 
 
 def load_verb_keys() -> dict[tuple[str, str, str], str]:
@@ -82,7 +67,7 @@ def load_verb_keys() -> dict[tuple[str, str, str], str]:
     "shift" or "shift+hold"."""
     src = TOOLCONFIG.read_text(encoding="utf-8")
     names = dict(re.findall(r'const (FRAME_[A-Z]+)\s*:=\s*"([a-z]+)"', src))
-    body = _block(src, "ARCHETYPE_FRAMES")
+    body = campaign_spec.block(src, "ARCHETYPE_FRAMES")
     out: dict[tuple[str, str, str], str] = {}
     frames = list(re.finditer(r'^\t(FRAME_[A-Z]+): \{', body, re.M))
     for i, fm in enumerate(frames):
@@ -138,7 +123,7 @@ CHART_KEYS = (hat_key(hat_for_verb("chart")), key_of("chart"))
 
 def load_targets() -> dict[str, dict]:
     src = GLOSS.read_text(encoding="utf-8")
-    body = _block(src, "TARGETS")
+    body = campaign_spec.block(src, "TARGETS")
     out: dict[str, dict] = {}
     for m in re.finditer(
         r'"([a-z0-9_]+)"\s*:\s*\{([^}]*)\}',
@@ -153,7 +138,7 @@ def load_targets() -> dict[str, dict]:
 
 def load_gate_frames() -> dict[str, str]:
     src = GLOSS.read_text(encoding="utf-8")
-    body = _block(src, "GATE_FRAMES")
+    body = campaign_spec.block(src, "GATE_FRAMES")
     return dict(re.findall(r'"([a-z0-9_]+)"\s*:\s*"([a-z]+)"', body))
 
 

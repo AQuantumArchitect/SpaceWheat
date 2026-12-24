@@ -34,12 +34,12 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SHELL = ROOT / "UI" / "PlayerShell.gd"
 
-KEY_NAMES = {"SEMICOLON": ";"}
+KEY_NAMES = {"SEMICOLON": ";", "QUOTELEFT": "`"}
 
 # Where each key's click twin lives (parity_targets resolves the point).
 FAMILIES = {
     "QERF": "action chip (ActionPreviewRow)",
-    "4567890": "hat chip (ToolSelectionRow)",
+    "4567890`": "hat chip (ToolSelectionRow)",
     "123": "mode chip (ModeSelectionRow)",
     "TYUIOP": "biome rail orb (QuantumField3D portal)",
     "GHJKL;": "plot orb / empty slot (QuantumField3D)",
@@ -176,7 +176,7 @@ def test_key_and_click_say_the_same(rig_boot, tmp_path, checkpoint):
     mode_frame = ""
     reset(start_state("Q", ""))
     for hat, spec in sorted(turn("parity_targets")["targets"].items()):
-        if hat in "4567890":
+        if hat in "4567890`":
             reset(dict(start_state("Q", ""), frame=spec["label"], mode=0))
             if "1" in turn("parity_targets")["targets"]:
                 mode_frame = spec["label"]

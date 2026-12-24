@@ -68,6 +68,7 @@ static func from_market_contract(contract, biome) -> Dictionary:
 ## their own branch). The id is stable per (emoji, biome) so a re-rolled board
 ## re-proposes the SAME contract and never duplicates an accepted one.
 const SUPPLY_ID_BASE: int = 900000000
+const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 
 static func supply_offer_id(emoji: String, biome_name: String, give_key: String = "") -> int:
 	# give_key distinguishes two trades for the same emoji on one board (the
@@ -186,7 +187,7 @@ static func suggest_ward_quest(biome_name: String, faction: String, purity: floa
 	return quantum_quest(QuestTypes.Type.PREVENT_DECOHERENCE, faction, biome_name, {
 		"min_purity": min_purity,
 		"duration": 60.0,
-		"tutorial_hint": "Ward %s: hold purity above %.2f for a minute while the Bath gnaws. Watching keeps — repeated strikes pin the state (Zeno), and Spark's jolt (4) re-purifies." % [biome_name, min_purity],
+		"tutorial_hint": "Ward %s: hold purity above %.2f for a minute while the Bath gnaws. Watching keeps — repeated strikes pin the state (Zeno), and Spark's jolt (%s) re-purifies." % [biome_name, min_purity, ToolConfig.hat_key("spark")],
 	}, quest_id)
 
 

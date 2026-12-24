@@ -27,13 +27,18 @@ HERE = Path(__file__).resolve().parent
 SEAT = HERE.parent
 sys.path.insert(0, str(SEAT))
 import player_seat as ps  # noqa: E402
+sys.path.insert(0, str(HERE.parent.parent.parent / "tools" / "campaign"))
+import spec as campaign_spec  # noqa: E402
+
+HAT_KEYS = campaign_spec.hat_keys()
+ICON_SNIP = "[%s] icon" % HAT_KEYS["icon"]
 
 KEY_RE = re.compile(r"\[([A-Z0-9;,'\.\-\]]+)\]")
 LIE_SNIPS = (
     "empty plot",
     "gather to empty",
     "then arc",
-    "[5] icon",
+    ICON_SNIP,
     "plant the mill",
     "cull woodlot",
 )
@@ -150,7 +155,7 @@ def gold_is_lie(blob: str, seated: bool, flags: list | None = None) -> str:
             if snip in low and not live_factory:
                 # After island_free, lanternfall fade may plant a pole
                 # into GildedRot. Village ⚙ must not brand that a lie.
-                if snip == "[5] icon" and "island_free" in flags:
+                if snip == ICON_SNIP and "island_free" in flags:
                     continue
                 return "banner_plant_while_mill_seated:" + snip
     if "empty plot" in low and seated:

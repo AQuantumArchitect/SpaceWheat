@@ -10,7 +10,7 @@ reference in [docs/design/ARCHETYPE_FRAMES.md](design/ARCHETYPE_FRAMES.md).
 ## The first sixty seconds
 
 You wake in **The Demos** — your own people, wheat and folk — wearing the **Captain** hat (the default —
-that's the `7` key). A toast names the doors; the Hearth Keepers have left
+that's the `0` key). A toast names the doors; the Hearth Keepers have left
 you a chain of small asks on the quest board.
 
 1. Pick a plot: `G H J K L ;` (left to right) — or just tap it. **With a mouse or
@@ -21,14 +21,14 @@ you a chain of small asks on the quest board.
 2. On the Captain, **F** attends — mount an expedition (costs 🍞: breaking bread opens
    doors). The register binds and its bubble wakes. (Tap the selected,
    unattended plot again to do the same.)
-3. Wear the Ace (`8`) and **R** strikes — Born's rule picks an answer and the state collapses.
+3. Wear the Ace (`9`) and **R** strikes — Born's rule picks an answer and the state collapses.
    The game's one irreversible act, a social encounter that costs 👥. The
    answer is *banked* on the plot and priced right then: the surprisal of
    the outcome, −kT·log p. Rare answers pay more, because you learned more;
    a certain answer pays the floor. The probe stays, so once the state has
    spread back out you can strike again and bank another. (Tapping the selected live
    bubble does the same.)
-4. Back on the Captain (`7`), **Q** gathers (one flat 🧺) — pays out everything banked on the plot,
+4. Back on the Captain (`0`), **Q** gathers (one flat 🧺) — pays out everything banked on the plot,
    and the plot goes back to fog. Attend it again before the next strike.
    (Tapping the selected struck bubble does the same.)
 5. On the Ace, **E** pauses time (and on menu surfaces, E is "tell me more"); **F**
@@ -56,17 +56,18 @@ Four verbs, same directions on every surface:
   once, the state is spent, and the round ends (costs 🍼). On the Ace, **F**
   plays: with time running it fast-forwards.
 
-## The seven hats (number row 4–0)
+## The eight hats (number row 4–0, then backquote)
 
 | Key | Hat | What it does |
 |-----|-----|--------------|
-| 4 | **Spark** | One-shot Lindblad jolt — wet country only (chips grey on closed ground); the kick that can *re-purify*. **E** reads the gauge. Mode 2 (🌉): Majorana bridges — never sealed. |
-| 5 | **Icon** | The vocabulary hat — **the story runs on it** (see Berries below). Mode **1** is inject: **F tracks** a plot's walk (⌖), **R incorporates** it when ripe. Mode **2** is the mirror 🪞 (see What Turns). Growing and culling icons is the Captain's shaping mode. |
-| 6 | **Merchant** | Channels with the Bath (wet country only), issued by the biome's native faction. 1/2/3 picks the kind — thermal / dephase / damp. Q exports, E reads the order book (the C board's price), R imports, **F settles**. Held channels show on the C board's Commitments. |
-| 7 | **Captain** | The default hat. Mode **1** tends: **F** attends (1🍞), **Q** gathers the bank (🧺; an attended plot is let go, a probe the chart holds is paid and stays), **E** goes up a graph, **R** charts the icon under the cursor (opens the graph inside it); Shift+Q gathers all marked, Shift+F attends every unattended plot, hold Shift+Q reaps the season. Mode **2** shapes the world: **Q** culls the icon under the cursor and everything inside it (the Trim price), **E** goes up, **R** grows an icon (the Add Icon price), **F** attends. |
-| 8 | **Ace** | Time and strike: **Q** plays back what you saw (free), **E** pauses (again to play on), **R** strikes (banks; strike again when it spreads; Shift+R strikes all marked), **F** plays — with time running it fast-forwards (1🍞). |
-| 9 | **Operator** | Gate building: Bell, CNOT, CZ, SWAP, GHZ. Mode **2** is the compass 🧭 (see What Turns). |
-| 0 | **Druid** | Rotations + Hadamard (E); 1/2/3 pick the X/Y/Z axis. |
+| 4 | **Icon** | The vocabulary hat — **the story runs on it** (see Berries below). Mode **1** is inject: **F tracks** a plot's walk (⌖), **R incorporates** it when ripe. Mode **2** is the mirror 🪞 (see What Turns). Growing and culling icons is the Captain's shaping mode. |
+| 5 | **Merchant** | Channels with the Bath (wet country only), issued by the biome's native faction. 1/2/3 picks the kind — thermal / dephase / damp. Q exports, E reads the order book (the C board's price), R imports, **F settles**. Held channels show on the C board's Commitments. |
+| 6 | **Druid** | Rotations + Hadamard (E); 1/2/3 pick the X/Y/Z axis. |
+| 7 | **Operator** | Gate building: Bell, CNOT, CZ, SWAP, GHZ. Mode **2** is the compass 🧭 (see What Turns). |
+| 8 | **Spark** | One-shot Lindblad jolt — wet country only (chips grey on closed ground); the kick that can *re-purify*. **E** reads the gauge. Mode 2 (🌉): Majorana bridges — never sealed. |
+| 9 | **Ace** | Time and strike: **Q** plays back what you saw (free), **E** pauses (again to play on), **R** strikes (banks; strike again when it spreads; Shift+R strikes all marked), **F** plays — with time running it fast-forwards (1🍞). |
+| 0 | **Captain** | The default hat. Mode **1** tends: **F** attends (1🍞), **Q** gathers the bank (🧺; an attended plot is let go, a probe the chart holds is paid and stays), **E** goes up a graph, **R** charts the icon under the cursor (opens the graph inside it); Shift+Q gathers all marked, Shift+F attends every unattended plot, hold Shift+Q reaps the season. Mode **2** shapes the world: **Q** culls the icon under the cursor and everything inside it (the Trim price), **E** goes up, **R** grows an icon (the Add Icon price), **F** attends. |
+| `` ` `` | **The Demos** | No verbs: the hat that reads the world. |
 
 Re-press the active hat to fall back to the Captain. `Tab` cycles hats (not modes).
 Keys `1`/`2`/`3` pick a hat's sub-mode. `Shift` + Q/E/R applies the verb to
@@ -75,12 +76,12 @@ every valid plot.
 ## What Turns — the mirror and the compass
 
 A ripe loop comes home on the Bloch sphere with its spinor sign reversed.
-Nothing local can see that. **Icon `5`, key `2` (🪞):** pick a traveler, **R**
+Nothing local can see that. **Icon `4`, key `2` (🪞):** pick a traveler, **R**
 marks a *different* plot stay-home, key `1` **F** tracks the traveler, wait
 until ripe (**do not Incorporate first**), key `2` **E** compares. A ripe
 traveler against a stay-home reads **−1**.
 
-**Operator `9`, key `2` (🧭):** **E** reads the loop card (β₁, Wilson
+**Operator `7`, key `2` (🧭):** **E** reads the loop card (β₁, Wilson
 products, frozen lifts), **R** turns a plot's convention (fences flip; every
 closed loop holds), **Q** combs the tree flat, **F** scrambles. What a turn
 can change was never physics.
@@ -112,7 +113,7 @@ then **F**), which is free.
 ## Berries — tracking and incorporation
 
 Act 1 (*The Village*) teaches incorporation in *First Breath*. Pick a plot
-(`G H J K L ;`), put on the Icon hat (`5`), and press **F** to track its walk
+(`G H J K L ;`), put on the Icon hat (`4`), and press **F** to track its walk
 (⌖). Let time run. On the Ace, F fast-forwards a running world. When the loop **ripens**, press
 the Icon-hat **R** chip, *Incorporate*, to consume the berry and add its word
 to your vocabulary.

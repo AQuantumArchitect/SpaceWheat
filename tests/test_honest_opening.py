@@ -102,7 +102,7 @@ class _ScriptedRig:
     """A board that shows one Millwright offer; `cheap_after` closes-and-reopens turn it
     into one the wallet covers. The Village clock advances 3 sim-s per quote read, but only
     while the world runs: not paused, and one plot attended (nothing attended is dormant).
-    The hats are the real table's shape: the Captain [7] attends on F, the Ace [8] pauses on
+    The hats are the real table's shape: the Captain [0] attends on F, the Ace [9] pauses on
     E (a toggle). E and F pressed on any other hat do nothing to time. A plot key moves the
     focus to that plot; a second press on the plot already focused only toggles its check
     mark (UI/Core/QuantumInstrumentInput.gd), and checked plots are what mass verbs sweep.
@@ -110,10 +110,10 @@ class _ScriptedRig:
     focuses plot 0; it is never checked by that press.
     The apostrophe key unmarks every plot."""
 
-    HATS = [{"hat": "captain", "hat_key": "7", "modes": [
+    HATS = [{"hat": "captain", "hat_key": "0", "modes": [
                 {"mode": "tending", "mode_index": 0, "mode_key": "1", "verbs": [
                     {"key": "F", "verb": "attend", "label": "Attend"}]}]},
-            {"hat": "ace", "hat_key": "8", "modes": [
+            {"hat": "ace", "hat_key": "9", "modes": [
                 {"mode": "probe", "mode_index": 0, "mode_key": "1", "verbs": [
                     {"key": "E", "verb": "pause", "label": "Pause"}]}]}]
     VERB_KEYS = {("captain", "attend"): "F", ("ace", "pause"): "E"}
@@ -334,9 +334,9 @@ class _CountingRig:
     """Answers the reads the named presses make (two hats, the Captain worn first);
     records every key sent and wears the hat a hat key names."""
 
-    HATS = [{"hat": "captain", "hat_key": "7", "modes": [{"mode": "tending", "mode_index": 0, "mode_key": "1"},
+    HATS = [{"hat": "captain", "hat_key": "0", "modes": [{"mode": "tending", "mode_index": 0, "mode_key": "1"},
                                                           {"mode": "shaping", "mode_index": 1, "mode_key": "2"}]},
-            {"hat": "ace", "hat_key": "8", "modes": [{"mode": "probe", "mode_index": 0, "mode_key": "1"}]}]
+            {"hat": "ace", "hat_key": "9", "modes": [{"mode": "probe", "mode_index": 0, "mode_key": "1"}]}]
     VERBS = {("captain", "attend"): "F", ("captain", "pop"): "Q", ("ace", "measure"): "R",
              ("captain", "reap"): "Q"}
 

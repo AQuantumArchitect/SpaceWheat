@@ -1375,23 +1375,24 @@ func _guide_core_loop() -> void:
 		+ "%s on the %s reaps the whole season: every plot settles and pays at once, the quantum state is spent, and the round ends. It costs 🍼, which only the loom (a Bell weave) leaves you. On a pointer, latch Multi (or hold Shift) and hold the %s chip." % [k_reap, tend_name, tend_name]))
 
 func _guide_four_tools() -> void:
-	_body_box.add_child(_make_section_header("the seven archetype frames (4-0)"))
-	_body_box.add_child(_make_action_row("4", "Spark",     "One-shot Lindblad jolt — fires only on open (wet) ground; on closed ground the chips grey (openness is a place). The dissipative kick that re-purifies. E reads the gauge. Mode 2 (🌉): Majorana bridges — R spans, F braids, Q fuses, E reads the card — never sealed, any regime."))
-	_body_box.add_child(_make_action_row("5", "Icon",      "Inject a dual-emoji qubit from the neighborhood's installed signature."))
-	_body_box.add_child(_make_action_row("6", "Merchant", "Channels with the country you stand in (wet ground only), issued by its native faction; held ones show on the C board. 1/2/3 picks the channel: thermal ~ (keeps the field warm) · dephase . (sells phase for heat; no buying it back) · damp | (pins and pays). Q=Export, E=order book, R=Import, F=Settle. Price = −kT·log p."))
+	_body_box.add_child(_make_section_header("the hats (4-0, `)"))
+	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_ICON), "Icon", "Inject a dual-emoji qubit from the neighborhood's installed signature."))
+	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_MERCHANT), "Merchant", "Channels with the country you stand in (wet ground only), issued by its native faction; held ones show on the C board. 1/2/3 picks the channel: thermal ~ (keeps the field warm) · dephase . (sells phase for heat; no buying it back) · damp | (pins and pays). Q=Export, E=order book, R=Import, F=Settle. Price = −kT·log p."))
+	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_DRUID), "Druid", "Unitary rotations + Hadamard. 1/2/3 = X / Y / Z."))
+	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_OPERATOR), "Operator", "Gate building: Q=break, E=inspect, R=gate."))
+	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_SPARK), "Spark", "One-shot Lindblad jolt — fires only on open (wet) ground; on closed ground the chips grey (openness is a place). The dissipative kick that re-purifies. E reads the gauge. Mode 2 (🌉): Majorana bridges — R spans, F braids, Q fuses, E reads the card — never sealed, any regime."))
+	var ace: String = ToolConfig.hat_for_action("measure")
+	var k_strike: String = ToolConfig.verb_key(ace, "measure")
+	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ace), "Ace", "Time and strike: %s=back through the record, %s=pause (again to play on), %s=strike (collapse, banks), %s=play (with time running, Fast-Fwd); Shift+%s=strike all marked." % [
+		ToolConfig.verb_key(ace, "play_back"), ToolConfig.verb_key(ace, "pause"), k_strike,
+		ToolConfig.verb_key(ace, "play_forward"), k_strike]))
 	var tend: String = ToolConfig.hat_for_action("attend")
 	var k_gather: String = ToolConfig.verb_key(tend, "pop")
 	_body_box.add_child(_make_action_row(ToolConfig.hat_key(tend), "Captain",   "The default hat. Mode 1 tends: %s=gather the bank (🧺), %s=up a graph, %s=chart the icon under the cursor, %s=attend a plot (🍞); Shift+%s=gather all marked, Shift+%s=attend every unattended plot, hold Shift+%s=reap the season. Mode 2 shapes: %s=cull the icon and what is inside it, %s=grow an icon." % [
 		k_gather, ToolConfig.verb_key(tend, "ascend"), ToolConfig.verb_key(tend, "chart"), ToolConfig.verb_key(tend, "attend"),
 		k_gather, ToolConfig.verb_key(tend, "attend"), k_gather,
 		ToolConfig.verb_key(tend, "cull"), ToolConfig.verb_key(tend, "inject_icon")]))
-	var ace: String = ToolConfig.hat_for_action("measure")
-	var k_strike: String = ToolConfig.verb_key(ace, "measure")
-	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ace), "Ace", "Time and strike: %s=back through the record, %s=pause (again to play on), %s=strike (collapse, banks), %s=play (with time running, Fast-Fwd); Shift+%s=strike all marked." % [
-		ToolConfig.verb_key(ace, "play_back"), ToolConfig.verb_key(ace, "pause"), k_strike,
-		ToolConfig.verb_key(ace, "play_forward"), k_strike]))
-	_body_box.add_child(_make_action_row("9", "Operator",  "Gate building: Q=break, E=inspect, R=gate."))
-	_body_box.add_child(_make_action_row("0", "Druid",     "Unitary rotations + Hadamard. 1/2/3 = X / Y / Z."))
+	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_DEMOS), "The Demos", "No verbs: the hat that reads the world."))
 	_body_box.add_child(_make_spacer(4))
 	_body_box.add_child(_make_body(
 		"Re-press (or re-tap) the active hat to toggle back to the Captain (default toolkit). "
@@ -1428,8 +1429,8 @@ func _guide_biomes_economy() -> void:
 
 func _guide_things_to_try() -> void:
 	_body_box.add_child(_make_section_header("a few experiments"))
-	_body_box.add_child(_make_body("Make a Bell pair: Operator (9) → pick two plots → R. Then Ace (8) → measure one, watch the other collapse."))
-	_body_box.add_child(_make_body("Hadamard everything: Druid (0) → E → measure. Repeat — watch 50/50 emerge."))
+	_body_box.add_child(_make_body("Make a Bell pair: Operator (%s) → pick two plots → R. Then Ace (%s) → measure one, watch the other collapse." % [ToolConfig.hat_key(ToolConfig.FRAME_OPERATOR), ToolConfig.hat_key(ToolConfig.hat_for_action("measure"))]))
+	_body_box.add_child(_make_body("Hadamard everything: Druid (%s) → E → measure. Repeat — watch 50/50 emerge." % ToolConfig.hat_key(ToolConfig.FRAME_DRUID)))
 	_body_box.add_child(_make_body("Open N: apply a Hadamard, watch off-diagonal terms appear; measure, watch them vanish."))
 	_body_box.add_child(_make_body("Build a GHZ: entangle A↔B, then B↔C. Measure any one — all collapse."))
 	_body_box.add_child(_make_body("Farm a Berry loop: track a qubit, steer it in a closed circle on its sphere, and when it ripens (Ω past 2π) incorporate the axis — a faction will mark the moment."))
@@ -1452,14 +1453,14 @@ func _guide_quick_reference() -> void:
 	_body_box.add_child(_make_action_row("R", "Screw in",        "Commit / deeper / advance / resume"))
 	_body_box.add_child(_make_action_row("E ↓", "Drill in",     "Hadamard / Measure / open detail / open submenu"))
 	_body_box.add_child(_make_action_row("F ↑", "Flatten",      "Collapses whatever E opened. No-op if nothing is open."))
-	_body_box.add_child(_make_action_row("Tab", "Cycle hat",   "Advance the archetype frame (4-0)"))
+	_body_box.add_child(_make_action_row("Tab", "Cycle hat",   "Advance the archetype frame (4-0, `)"))
 	_body_box.add_child(_make_action_row("1/2/3", "Pick sub-mode", "Direct sub-mode select within current frame"))
-	_body_box.add_child(_make_action_row("4-0", "Frame hat",    "Pick archetype frame; re-press toggles to the Captain"))
+	_body_box.add_child(_make_action_row("4-0, `", "Frame hat",    "Pick archetype frame; re-press toggles to the Captain"))
 	_body_box.add_child(_make_action_row("WASD", "Spin cylinder", "W/S rotate between rings (frame/biome/plot/surface), A/D step around the active ring"))
 	_body_box.add_child(_make_action_row("F12", "Postcard",    "Capture the view with the physics watermark in the pixels + a certificate. The toast names the folder."))
 	_body_box.add_child(_make_spacer(4))
 	_body_box.add_child(_make_section_header("rows"))
-	_body_box.add_child(_make_action_row("4-0",         "Frames",  ""))
+	_body_box.add_child(_make_action_row("4-0, `",      "Frames",  ""))
 	_body_box.add_child(_make_action_row("T-Y-U-I-O-P", "Biomes",  ""))
 	_body_box.add_child(_make_action_row("G-H-J-K-L-;", "Plots",   ""))
 	_body_box.add_child(_make_action_row("Z-X-C-V-B-N-M", "Surfaces", "Top-level menus (system / self / quests / atlas / biome / network / map)"))

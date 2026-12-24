@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 _t = [0]
 
@@ -36,6 +37,8 @@ def main():
 
         def press(k, settle=8, shift=False):
             return t("press_key", key=k, shift=shift, settle_frames=settle)
+
+        hats = hats_from(t, press)
 
         def offers():
             return t("story_offers").get("story_offers", []) or []
@@ -121,7 +124,7 @@ def main():
         # STEP 0 core_loop — hint: G (or tap), F attends, R strikes, Q extracts.
         def drive0(_rnd):
             press(dk, settle=6)
-            press("8", settle=4)
+            hats.wear("ace")
             press("g", settle=6)
             press("f", settle=10)
             press("r", settle=12)
@@ -134,7 +137,7 @@ def main():
         def drive2(_rnd):
             if float(wallet().get("🌾", 0)) < 2:
                 press(dk, settle=6)
-                press("8", settle=4)
+                hats.wear("ace")
                 press("g", settle=4)
                 press("f", settle=8)
                 press("r", settle=10)
@@ -148,18 +151,18 @@ def main():
             press(fk, settle=10)
         run_step("wayfinding", drive3)
 
-        # STEP 3 superposition — hint: Druid hat (0), E Hadamard, coherence>=0.3.
+        # STEP 3 superposition — hint: the Druid hat, E Hadamard, coherence>=0.3.
         def drive4(rnd):
             press(fk, settle=8)
-            press("0", settle=4)
+            hats.wear("druid")
             press("ghjkl;"[rnd % 6], settle=4)
             press("e", settle=8)
         run_step("superposition", drive4)
 
-        # STEP 4 entanglement — hint: Operator (9), Shift-check two plots, R, pick Bell (Q).
+        # STEP 4 entanglement — hint: the Operator, Shift-check two plots, R, pick Bell (Q).
         def drive5(_rnd):
             press(fk, settle=8)
-            press("9", settle=4)
+            hats.wear("operator")
             # Stray checks accumulate from plain re-presses (re-press on the
             # current plot toggles its checkbox) — clear before checking the
             # deliberate pair, exactly like a player tidying the board with '.
@@ -176,12 +179,12 @@ def main():
 
         # STEP 5 reap_season — the CAPSTONE: come home, put the field in play
         # (reap only has material when attended plots are still in the season),
-        # then Ace hat (8), Shift+F. Locked by the funnel until this step is
+        # then the Ace hat, Shift+F. Locked by the funnel until this step is
         # live; the entanglement claim's 🍼 pays its cost, so a refusal here
         # is a real finding.
         def drive_reap(rnd):
             press(dk, settle=8)
-            press("8", settle=4)
+            hats.wear("ace")
             press("ghjkl;"[rnd % 6], settle=4)
             press("f", settle=8)           # attend — puts the plot in play
             press("f", settle=12, shift=True)
