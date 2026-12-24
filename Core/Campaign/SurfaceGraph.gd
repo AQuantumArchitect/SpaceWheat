@@ -91,6 +91,12 @@ static func _step_list() -> Array:
 	return MenuRegistry.pages_for_hat(ToolConfig.get_current_frame())
 
 
+## Whether keys lead to `target` at all. path() is [] both when the player is
+## there and when no key reaches it (a locked page): this tells the two apart.
+static func reaches(target: String) -> bool:
+	return target == FIELD or _same(current(), target) or not path(target, FIELD).is_empty()
+
+
 ## Breadth-first path from the current surface (or `from`) to `target`, as
 ## Guide chord parts: [[label, key], ...]. [] when already there, and when no key
 ## from the field reaches it (a locked page).

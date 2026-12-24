@@ -159,6 +159,9 @@ static func _chord(parts: Array, beat: Dictionary = {}, why: String = "") -> Dic
 	var keys: Array = []
 	var words: Array = []
 	for p in parts:
+		if p is Dictionary:  # no key leads there: nothing after it can be pressed
+			words.append("%s is not open yet" % str(p["locked"]))
+			break
 		if p is Array:  # [label, key]; "shift+F" renders SHIFT [F]
 			var label := str(p[0])
 			var key := str(p[1])
@@ -189,8 +192,11 @@ static func _close_first() -> Array:
 	return SurfaceGraph.path(SurfaceGraph.FIELD)
 
 
-## Keys from the surface open now to `node` (a page id).
+## Keys from the surface open now to `node` (a page id). A locked page has none:
+## the one part says so, and _chord ends there.
 static func _go(node: String) -> Array:
+	if not SurfaceGraph.reaches(node):
+		return [{"locked": MenuRegistry.page_label(node)}]
 	return SurfaceGraph.path(node)
 
 

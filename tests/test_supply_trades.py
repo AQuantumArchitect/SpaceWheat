@@ -156,7 +156,14 @@ def test_broke_player_climbs_out_at_the_village_market(rescue):
 def test_the_walk_names_one_next_key_at_each_step(rescue):
     assert "Village" in rescue["refusal"] and "🧺 trade" in rescue["refusal"]
     # From the field the walk is the route to Deals, its key read off the surface graph.
-    assert rescue["walk_village"].startswith("▸ board [C] — the 🧺 trade")
+    step = rescue["step_next_key"]
+    assert rescue["walk_keys"] and set(rescue["walk_keys"]) == {step}
+    assert rescue["walk_village"].startswith("▸ ")
+    assert f"Deals [{step}] — the 🧺 trade" in rescue["walk_village"]
+    # Before the contracts step Deals is locked: a clean line, no key and no page verb.
+    assert rescue["walk_locked"].startswith("▸ Deals is not open yet — the 🧺 trade")
+    assert "[" not in rescue["walk_locked"]
+    assert rescue["claim_locked"] == "▸ Deals is not open yet"
     # The board opens on the Deals page, so with it open there is no tab step: the walk names
     # the row key (or R) toward the trade.
     assert "Accept" in rescue["walk_board"] and "Market" not in rescue["walk_board"]

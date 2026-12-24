@@ -267,6 +267,8 @@ static func route_claim(q: Dictionary = {}) -> String:
 	var qm = _quest_manager()
 	if not q.is_empty() and qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q)):
 		return "tap " + _way_lead(MenuRegistry.PAGE_ARC) + "its row, then Claim [R]"
+	if not load("res://Core/Campaign/SurfaceGraph.gd").reaches(MenuRegistry.PAGE_DEALS):
+		return _way_to(MenuRegistry.PAGE_DEALS)
 	return "tap " + _way_lead(MenuRegistry.PAGE_DEALS) + "its row for details, then Claim [R]"
 
 
