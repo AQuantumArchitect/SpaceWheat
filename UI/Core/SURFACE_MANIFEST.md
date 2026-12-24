@@ -90,9 +90,8 @@ See `UI/Core/KEYBOARD_GRAMMAR.md` for the full keyboard grammar.
   axis (screw out / screw in). E/F carry the time axis
   (pause / inspect / hold / broker / expand vs play / advance / page-text /
   flatten). Empty chips are honest and still part of the row.
-- **E pauses the sim globally** (PlayerShell-level). Every E press
-  freezes evolution as a side-effect, regardless of whether the tool's
-  E slot has a verb. An empty E slot is still useful — it's pause.
+- **Stopping time is a verb** (the Ace's Pause, and the middle click).
+  An E press elsewhere runs that slot's own verb and the clock keeps running.
 - **F is never pagination.** F is a verb (play / advance / page).
   Frame cycling is `[` / `]`; menu cycling is `,` / `.`.
 - **No QERF "back" key.** ESC unwinds the overlay stack; ZXCVBNM

@@ -240,7 +240,7 @@ Re-pressing the active hat returns to the Captain. No hat = **Captain** (default
 | 5 | **Icon** 📖 | Loops (inspect) / **Incorporate** / **Track** (Berry) | the progression tool |
 | 6 | **Merchant** 🤝 | Export / Price (order book) / Import / Settle — channels, wet ground only | unlocks in Act 1 (`village_stirs`) |
 | 7 | **Captain** ✳ | Mode 1 (tending): **Gather** (🧺, never measures; Shift+Q mass, hold Shift+Q **Reap**) / **Up** (to the graph above) / **Chart** (the icon under the cursor opens the graph inside it: a story door once its beat opens it, 5📜; any other icon only once it is incorporated) / **Attend** (🍞; Shift+F mass). Mode 2 (shaping): **Cull** (the icon under the cursor and every place charted inside it, one liquidation, the Trim price) / **Up** / **Grow** (a new icon in the graph you stand in, the Add Icon price) / **Attend** | tends the field; biome lifecycle |
-| 8 | **Ace** ○ | — (stage 3) / **Pause** / **Strike (measure, 👥; plot stays attended; Shift+R mass)** / **Fast-Fwd** (🍞) | the vantage over time; works in every mode |
+| 8 | **Ace** ○ | **Back** (free) / **Pause** / **Strike (measure, 👥; plot stays attended; Shift+R mass)** / **Play** (Fast-Fwd at the present, 🍞) | the vantage over time; works in every mode |
 | 9 | **Operator** ⚙ | Break / Inspect / Build gate / — | entangling gates |
 | 0 | **Druid** V | rot− / **Hadamard** / rot+ / — | single-qubit unitary; `1/2/3` = X/Y/Z axis |
 
@@ -261,7 +261,8 @@ rest. Verbs unlock separately (`verb_unlocks`, by action id): Chart and Up are a
 ```
 - **Q** = gather / withdraw. **R** = invest / commit.
 - **E** = pause + inspect. **F** = play + advance (also confirms armed destructive
-  actions, and closes submenus).
+  actions, and closes submenus). Only the Ace's E stops the clock; while the
+  playhead is in the past it holds or plays the playhead.
 Meaning is contextual: the active **hat** and **surface** decide what Q/E/R/F do.
 
 **Shift or MULTI** shows the full price at the current state of the field.
@@ -287,7 +288,7 @@ All extend `UI/Core/Surface.gd` and emit one snapshot contract the action bar re
 *(The recent menu re-org moved Arc C→X and Balance X→Z; both kept key `I`.)*
 
 ### 5.5 Input path (one decoder)
-`PlayerShell._input` peeks side-effects (E/F), forwards ring-nav to
+`PlayerShell._input` takes F for a toast that offers a page, forwards ring-nav to
 `QuantumInstrumentInput`, and routes to an open overlay or the shell. Otherwise it
 falls through to `QuantumInstrumentInput._unhandled_key_input`, the single decoder:
 hat / sub-mode / biome / plot / subspace / QERF. A QERF press →
@@ -310,7 +311,7 @@ override, e.g. Icon-R "Add" vs "Incorporate") → `_run_action` →
   focus walk the pointer's `tap_cycle` (Attend, Strike, Attend...) on an occupied
   plot. On empty ground a second tap toggles the check, like a second key press.
   Holding the button for half a second, or a right click, fires the hat's `hold`
-  verb (Gather); middle click is the E key (Pause). Both lists live in
+  verb (Gather); middle click is the Pause verb. Both lists live in
   `ToolConfig.POINTER_GRAMMAR` and are the same on every hat: the tap dispatches each verb by its action id, so the pointer loop needs no hat switch. Shift-tap or
   MULTI can toggle a check in one tap. Moving focus by key or switching biomes
   disarms the second tap.
@@ -339,7 +340,7 @@ either *attended* (a probe is bound to it) or *unattended*; unattended is the re
 state and reads dark (`?`). The bank (what strikes have collected) is separate from
 attention, and there is no third state.
 1. **F = Attend** (Captain) — point a terminal at a qubit; a bubble
-   appears showing its icon-pair. Attending an attended plot is a free no-op. On the Ace, F is Fast-Fwd.
+   appears showing its icon-pair. Attending an attended plot is a free no-op. On the Ace, F plays; at the present, running, it fast-forwards.
 2. **R = Measure (Strike)** (Ace) — Born-sample the qubit; it collapses to one emoji;
    the probability bar shows how rare that outcome was. Closed mode projects
    (purity stays 1). The yield is **banked on the plot** and the plot **stays
@@ -402,7 +403,17 @@ touches ρ or the economy.
   `signature_growth` predicate rises → story flags fire. (On an *empty* plot, Icon-R
   instead injects a new icon into the biome — that is how you compose a biome.)
 
-**Time:** `Reap` fast-forwards biome evolution (coherences build, populations
+**Time:** one session clock counts every simulated second the world has run; it
+never wraps and is saved (`Farm.session_clock_s`). The renderer records what the
+attended registers of the drawn graph read (`FieldHistory`, memory only, never
+saved), and the Ace's Back and Play, or the bar along the top, move a playhead over
+that record. A register nobody attended at that time, or in a graph not being drawn, is dark there. The past is
+read-only: the world holds (`Farm.world_held`), live pages are veiled, and every
+verb but the transport refuses (`Farm.refusal_in_past`). Each story flag leaves one
+full save on a shelf outside the autosave ring, listed on the Save page and marked
+on the bar.
+
+**Seasons:** `Reap` fast-forwards biome evolution (coherences build, populations
 shift) and mass-measures for a seasonal payout. Story counters advance on real
 harvests, not on Reap.
 

@@ -52,7 +52,7 @@ needs a fresh keypress per action.
 | Key block | Axis | Role |
 |---|---|---|
 | Q / R     | depth (z)              | screw out / screw in (right-hand rule). REMAPPED by sub-mode 1/2/3. |
-| E / F     | time (t)               | pause+inspect / play+flatten. INVARIANT across sub-modes. |
+| E / F     | time (t)               | inspect (Ace: pause) / play+flatten. INVARIANT across sub-modes. |
 | W / S     | ring-selection         | rotate cursor outwards/inwards across the cylinder rings. Wraps. |
 | A / D     | position-on-ring       | step prev/next around the active ring. |
 | 1 / 2 / 3 | axis-selector for Q/R  | which axis the depth verbs operate along inside the active hat. |
@@ -161,16 +161,14 @@ Right-hand rule. Curl the fingers of your right hand around a screw.
 
 **Ace is the player-character vantage** (see *Hats and frames*). It is the
 one hat that works in every mode, because it uses the only operation all
-modes share: **measurement**. **F = Attend** on an unattended plot mounts
-the expedition (costs 🍞 — breaking bread opens doors; the bind is what
-makes the register strikeable); on an attended plot F keeps its other
-meaning, play/fast-forward (double down and let H spin the odds; **E**
-pauses to read them). **R = Strike** collapses the attended register to
-one classical outcome (the irreversible act, a social encounter that
-costs 👥), and **Q = Gather** cashes out the realized reward for 🧺
-(surprisal `−kT·log p` — a rare collapse pays more; a certain one pays
-the floor). Selection stays a free, transient cursor move that renders
-the live bubble straight from the QC — looking costs nothing, acting does.
+modes share: **measurement**. **R = Strike** collapses the attended register
+to one classical outcome (the irreversible act, a social encounter that costs
+👥) and banks what it pays. Its other three verbs are time: **Q = Back** plays
+the record backward, **E = Pause** freezes to read the odds, **F = Play** plays
+forward (with time running it is the paid Fast-Fwd: let H spin the odds).
+Attend and Gather are the Captain's. Selection stays a free, transient cursor
+move that renders the live bubble straight from the QC — looking costs
+nothing, acting does.
 
 > **Regimes (openness is a place).** On closed ground measure/strike is a
 > **full projective collapse** — measurement is the only irreversible act,
@@ -180,8 +178,8 @@ the live bubble straight from the QC — looking costs nothing, acting does.
 > refuse per-plot wherever the target biome's regime runs closed, and run
 > live wherever it leaks (the wet landmarks boot open before the endgame
 > door). **Plant** (the population drive) is gone from Ace entirely — it
-> lives only on Spark; Ace is the measurement vantage (Attend-Fast-Fwd / Gather /
-> Pause / Strike). See `docs/CLOSED_SYSTEM.md`.
+> lives only on Spark; Ace is the measurement vantage (Back / Pause / Strike /
+> Play). See `docs/CLOSED_SYSTEM.md`.
 
 #### The session is the axis, not the target
 
@@ -220,28 +218,21 @@ directly. List-stepping on Q/R remains forbidden everywhere.
 E and F are exact opposites. Wherever E **opens** something, F **closes**
 it. Same gesture, flipped.
 
-**E — pause / inspect / expand / broker.** E is wired at PlayerShell:
-any E press pauses the live simulation. That's a global truth, not
-something each tool re-implements. Holding E shows hovertext / detail.
-The simulation stays paused until F unpauses it.
-
-E in a tool can mean *both* the verb the tool defines AND the global
-pause. Hadamard a qubit on Druid → world freezes so you can read the
-new state. Measure a register on Ace → time stops on the outcome.
+**E — pause / inspect / expand / broker.** Stopping time is a verb, not a
+side-effect of the key: the Ace's E (**Pause**) stops it and, pressed again,
+plays on. On other hats E is that hat's own verb and the clock keeps running
+(Hadamard on Druid, Up on the Captain).
 
 In menus, E **expands** the focused item — opens a detail panel,
-surfaces hovertext, drills one level in. Pause is the side-effect; the
-expansion is the primary verb.
+surfaces hovertext, drills one level in.
 
-A surface may legitimately leave E **empty** ("just pause, no
-expansion"). An empty E slot is honest.
+A surface may legitimately leave E **empty**. An empty E slot is honest.
 
 **F — play / forward / flatten / page.**
 
-- **Sim is paused** → F resumes normal-speed evolution.
-- **Sim is running** → F is a no-op at the shell level. A specific
-  surface may bind F to "pulse / fast-forward / advance one phrame" as
-  a view-level action.
+- **Ace F, sim paused** → resumes normal-speed evolution, free.
+- **Ace F, sim running** → the paid Fast-Fwd.
+- **Ace F, playhead in the past** → plays forward through the record.
 - **Text or dialogue overlay is open** → F pages forward. ("Press F to
   continue.") Per-overlay binding, not a shell primitive.
 - **E has opened a detail panel in a menu** → F **flattens** it
@@ -303,7 +294,7 @@ still exists and the row still has four slots. Source of truth:
 | 5  | Icon      | inject 📖 / mirror 🪞    | (none) · Release | Loops 🔍 · Compare 🪞 | Incorporate 🧬 · Stay Home ⌂ | Track ⌖ · (disabled) |
 | 6  | Merchant  | thermal / dephase / damp | Export 📤     | Order book !          | Import 📥 (dephase: refused) | Settle ✔  |
 | 7  | Captain   | tending / shaping         | Gather · Cull | Up · Up               | Chart · Grow  | Attend           |
-| 8  | Ace       | probe (single)           | Gather        | Pause ⏸               | Strike !      | Attend 🧭 / Fast-Fwd ⏩ |
+| 8  | Ace       | probe (single)           | Back ◀        | Pause ⏸               | Strike !      | Play ▶ (Fast-Fwd ⏩ at the present) |
 | 9  | Operator  | gate )( / compass 🧭     | Break gate · Comb 🪮 | Inspect · Loops 🔍 | Build gate · Turn 🧭 | (global F) · Shake 🎲 |
 | 0  | Druid     | X / Y / Z                | rot−          | Hadamard              | rot+          | (global F)       |
 
@@ -316,13 +307,11 @@ spanning tree flat, F scrambles every convention (red-team). All compass verbs
 are FREE: bookkeeping isn't physics, and pricing it would teach the opposite.
 
 🔒 = open-quantum DLC only; renders disabled (greyed + 🔒) in the closed (default) build.
-Ace's **E = Pause** and **F = Fast-Fwd** are the time-scrub pair (E freezes to read the
-odds, F advances so H spins them); on an UNATTENDED plot **F = Attend** (🍞) binds the
-register first; **R = Strike** (👥) is the collapse, **Q = Gather** the 🧺 cash-out.
+Ace's **Q = Back**, **E = Pause** and **F = Play** are the transport (the rows the
+past allows); **R = Strike** (👥) is the collapse, at the present only.
 
-F is handled globally by PlayerShell — frames don't define a per-mode F
-verb. The only way a per-frame F appears is if a frame has a verb that
-genuinely wants to ride the play-axis, which is rare by design.
+PlayerShell takes F first only to flatten an open surface or to follow a toast that
+offers a page; otherwise F is the worn hat's verb.
 
 ### Ripeness cue (Icon hat: Track → incorporate)
 
@@ -392,7 +381,7 @@ confirm.** The split is deliberate: making *every* Q-verb ask "are you
 sure?" trains the player to mash F reflexively, which defeats the guard
 on the verbs that actually matter.
 
-- **Safe / reversible** (Ace **Gather** — it only cashes out an
+- **Safe / reversible** (Captain **Gather** — it only cashes out an
   already-collapsed register; load/save slot menus; most navigation) →
   **fire on the first press**, no confirm.
 - **Destructive / irreversible** (Cull an icon, Break gate, and
@@ -470,8 +459,8 @@ After the flatten sweep, input routing has a single owner per concern:
   ring source); QII, the overlays, and Surface read it rather than each
   re-hardcoding a row map.
 
-**Unpause discipline:** strict — only F unpauses. Other keys (Q, R,
-numbers, Tab, navigation) do not auto-unpause. Predictable; the
+**Unpause discipline:** strict — only the Ace's Pause (again) and Play unpause.
+Other keys (numbers, Tab, navigation) do not auto-unpause. Predictable; the
 alternative ("any non-E unpauses") creates surprises when pressing 1
 to switch sub-mode resumes the sim. Ship strict; relax later if
 playtesters get stuck.
@@ -539,8 +528,8 @@ unthreads you from the simulation; R threads you in. This is why "quit"
 lives on Q and "save and resume" lives on R: they are the screw-out
 and screw-in of the whole session.
 
-**E and F are genuinely symmetric.** E opens the world (snapshot,
-freeze, expand). F closes it (flatten, resume, page). The time axis
+**E and F are genuinely symmetric.** E opens (snapshot, freeze, expand).
+F closes (flatten, resume, page). The time axis
 is a toggle. You don't need to remember a separate "close detail"
 binding — F is already there.
 
@@ -553,7 +542,7 @@ forces the player to reach to execute the dangerous path. No explicit
 **Empty slots are honest.** The simulator is intentionally sparse —
 most plots are doing little or nothing at any given moment. The control
 scheme matches: empty Q / R / E slots are not bugs, they're
-communication. An empty E slot still pauses. An empty F slot means
+communication. An empty F slot means
 "there is nothing to flatten and nothing to page."
 
 ---
@@ -584,16 +573,12 @@ Until then, **a binding change must still update this file + the help text**
 
 ## Open questions
 
-1. **F pulse / fast-forward as a view-level action.** PlayerShell F is
-   classical (clear pause). "Pulse / fast-forward / advance one phrame"
-   is left for a specific view to wire — shape (tap vs hold, ramp vs
-   snap) decides at that point.
-2. **Hold-E hovertext window.** Hovertext appears after some hold
+1. **Hold-E hovertext window.** Hovertext appears after some hold
    duration — what threshold? Probably ~150ms.
-3. **F in dialogue vs F in sim.** When dialogue is open during a running
+2. **F in dialogue vs F in sim.** When dialogue is open during a running
    sim, does F page the text AND clear the pause, or only page? Lean
    toward page-only — text takes priority, sim pause is implicit while
    dialogue is up.
-4. **QF chord discoverability.** The force-quit path only appears as a
+3. **QF chord discoverability.** The force-quit path only appears as a
    verb chip in the quit-confirm screen. This is correct (it should be
    hard to find accidentally), but may need a one-time tutorial note.

@@ -13,7 +13,7 @@ const UIProgression = preload("res://UI/Core/UIProgression.gd")
 ##            so the off-screen action bar is never load-bearing)
 ##   Q ←   = less / retreat / screw-out — leaving goes left (quit, load, −value)
 ##   R →   = more / advance / screw-in  — entering goes right (resume, save, +value)
-##   E ↓   = inspect / open detail on focused item (also pauses sim globally)
+##   E ↓   = inspect / open detail on focused item
 ##   F ↑   = flatten: collapses whatever E opened. In quit-confirm: QF = quit
 ##            without saving (two deliberate keys, safer than a single confirm).
 ##            F is never "back" and never navigation — those belong to ESC / [ ].

@@ -330,6 +330,12 @@ static func next_step() -> Dictionary:
 	steps_run += 1
 	trace = []
 	shortage = ""
+	# A playhead that is back refuses every verb but the transport, so the way out
+	# comes before any other step.
+	var farm = UIP._active_farm()
+	if farm != null and farm.has_method("is_past") and farm.is_past():
+		return _chord(_close_first() + _wear_for("play_forward")
+				+ [["back to now", _verb_key_of("play_forward")]], {}, "now")
 	if UIP.current_tutorial_step() != UIP.NO_TUTORIAL_SENTINEL:
 		return _afford(_tutorial_step(), {})
 	var ranked := ranked_beats()
@@ -2347,7 +2353,7 @@ static func _reap(biome: String, q: Dictionary) -> Dictionary:
 	var farm = UIP._active_farm()
 	if farm != null and ProbeActions._get_active_biomes_for_reap(farm).is_empty():
 		if UIP._sim_paused():
-			return _chord(_close_first() + [["resume", "E"]], q, "resume")
+			return _chord(_close_first() + [_wear("pause"), ["resume", _verb_key_of("pause")]], q, "resume")
 		var col := _first_live_col(biome)
 		if col >= 0:
 			return _reveal(col, q)

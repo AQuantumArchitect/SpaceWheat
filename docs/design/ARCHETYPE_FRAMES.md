@@ -48,7 +48,7 @@ right. Spark and Druid bookend the set.
 | `5` | Icon      | (Self, Q, F)   | Signature growth: F-track a qubit's Berry phase → ripen → R-incorporate into your signature (empty plot: R injects) |
 | `6` | Merchant  | (Self, C, F)   | Standing Bath contracts: thermal / dephase / damp     |
 | `7` | Captain   | (World, C, F)  | Biome lifecycle (discover / cull)          |
-| `8` | Ace       | (Self, C, P)   | Player vantage (gather / pause / strike / fast-fwd) |
+| `8` | Ace       | (Self, C, P)   | Player vantage (back / pause / strike / play) |
 | `9` | Operator  | (World, Q, F)  | Gate building (build / inspect / break)    |
 | `0` | Druid     | (World, Q, P)  | Unitary (X/Y/Z rotations, Hadamard)        |
 
@@ -70,7 +70,7 @@ right. Spark and Druid bookend the set.
 | Icon      | inject 📖 / mirror 🪞    | Trim icon · Release | Inspect qubit · **Compare** 🪞 (Δγ + spinor sign vs reference) | Add icon / **Incorporate** (tracked+ripe) · **Stay Home** ⌂ | **Track** ⌖ (Berry phase) · — |
 | Merchant  | thermal ~ / dephase . / damp \| | Export 📤 | Order book !             | Import 📥 (dephase: refused) | Settle ✔ |
 | Captain   | biomes                   | Cull           | Compass (discover peek)   | Add Biome · **Chart** (open story door, 5📜) | —                  |
-| Ace       | probe                    | Gather         | Pause ⏸                   | Strike !      | Fast-Fwd ⏩        |
+| Ace       | probe                    | Back ◀         | Pause ⏸                   | Strike !      | Play ▶ (Fast-Fwd ⏩ at the present) |
 | Operator  | gate )( / compass 🧭     | Break gate · **Comb** 🪮 (tree gauge-fix) | Inspect · **Loops** 🔍 (β₁, Wilson) | Build gate · **Turn** 🧭 (gauge flip) | — · **Shake** 🎲 (scramble) |
 | Druid     | X / Y / Z                | rot−           | Hadamard                  | rot+          | —                  |
 
@@ -81,7 +81,7 @@ right. Spark and Druid bookend the set.
 
 - **Spark** handles the one-shot jolt (wet country) and Majorana bridges.
 - **Icon** is the signature-growth loop. **F** toggles Berry-phase tracking on
-  the focused qubit (and resumes play); under the live Hamiltonian an excited
+  the focused qubit; under the live Hamiltonian an excited
   qubit traces solid angle until it ripens (phase → 2π). **R** on a tracked+ripe
   qubit *incorporates* its icon into the player's signature (grows `known_icons`,
   the source story flags gate on) — this is harvesting an already-realized
@@ -93,7 +93,8 @@ right. Spark and Druid bookend the set.
   (pure phase damping — export only; no contract sells phase back), damp
   (one-way, pins and pays). F settles; E reads the real order book.
 - **Captain** handles biome lifecycle.
-- **Ace** is the player vantage: gather / pause / strike / fast-forward.
+- **Ace** is the player vantage: back / pause / strike / play (the transport over
+  the recorded past; with time running, play is Fast-Fwd).
 - **Operator** handles gate building.
 - **Druid** handles unitary gates.
 

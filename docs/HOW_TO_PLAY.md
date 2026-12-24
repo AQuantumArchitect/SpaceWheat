@@ -32,7 +32,8 @@ you a chain of small asks on the quest board.
    and the plot goes back to fog. Attend it again before the next strike.
    (Tapping the selected struck bubble does the same.)
 5. On the Ace, **E** pauses time (and on menu surfaces, E is "tell me more"); **F**
-   plays time on and fast-forwards: let the odds spin.
+   plays a paused world on, and with time running it fast-forwards (1🍞): let the
+   odds spin. **Q** plays back what you saw, free.
 6. **C** opens the quest board: market offers to accept, and your active
    commitments. Early tutorial steps appear among the offers — each teaches
    one mechanic and its progress bar fills as the live state approaches the
@@ -45,7 +46,7 @@ That's the core loop. Everything else in the game is a deepening of it.
 Four verbs, same directions on every surface:
 
 - **Q** — screw out: less, remove, retreat, gather, fuse.
-- **E** — pause + inspect: read the state or open detail.
+- **E** — inspect: read the state or open detail (on the Ace it pauses time).
   **E is the universal "tell me more"** — press it on plots, offers,
   factions, bridges, anything.
 - **R** — screw in: more, add, advance, strike, span.
@@ -53,7 +54,7 @@ Four verbs, same directions on every surface:
   **F attends** a plot (1🍞) and **Shift+F attends every unattended plot in the
   country**; **hold Shift+Q to reap the season** — every plot settles and pays at
   once, the state is spent, and the round ends (costs 🍼). On the Ace, **F**
-  fast-forwards.
+  plays: with time running it fast-forwards.
 
 ## The seven hats (number row 4–0)
 
@@ -63,7 +64,7 @@ Four verbs, same directions on every surface:
 | 5 | **Icon** | The vocabulary hat — **the story runs on it** (see Berries below). Mode **1** is inject: **F tracks** a plot's walk (⌖), **R incorporates** it when ripe. Mode **2** is the mirror 🪞 (see What Turns). Growing and culling icons is the Captain's shaping mode. |
 | 6 | **Merchant** | Channels with the Bath (wet country only), issued by the biome's native faction. 1/2/3 picks the kind — thermal / dephase / damp. Q exports, E reads the order book (the C board's price), R imports, **F settles**. Held channels show on the C board's Commitments. |
 | 7 | **Captain** | The default hat. Mode **1** tends: **F** attends (1🍞), **Q** gathers the bank (🧺; an attended plot is let go, a probe the chart holds is paid and stays), **E** goes up a graph, **R** charts the icon under the cursor (opens the graph inside it); Shift+Q gathers all marked, Shift+F attends every unattended plot, hold Shift+Q reaps the season. Mode **2** shapes the world: **Q** culls the icon under the cursor and everything inside it (the Trim price), **E** goes up, **R** grows an icon (the Add Icon price), **F** attends. |
-| 8 | **Ace** | Time and strike: **E** pauses (again to play on), **R** strikes (banks; strike again when it spreads; Shift+R strikes all marked), **F** fast-forwards (1🍞). |
+| 8 | **Ace** | Time and strike: **Q** plays back what you saw (free), **E** pauses (again to play on), **R** strikes (banks; strike again when it spreads; Shift+R strikes all marked), **F** plays — with time running it fast-forwards (1🍞). |
 | 9 | **Operator** | Gate building: Bell, CNOT, CZ, SWAP, GHZ. Mode **2** is the compass 🧭 (see What Turns). |
 | 0 | **Druid** | Rotations + Hadamard (E); 1/2/3 pick the X/Y/Z axis. |
 
@@ -112,7 +113,7 @@ then **F**), which is free.
 
 Act 1 (*The Village*) teaches incorporation in *First Breath*. Pick a plot
 (`G H J K L ;`), put on the Icon hat (`5`), and press **F** to track its walk
-(⌖). Let time run. On the Ace, F fast-forwards. When the loop **ripens**, press
+(⌖). Let time run. On the Ace, F fast-forwards a running world. When the loop **ripens**, press
 the Icon-hat **R** chip, *Incorporate*, to consume the berry and add its word
 to your vocabulary.
 
@@ -122,11 +123,22 @@ highlighted plot that only shares an emoji pays **×2**. The Arc tab
 (**X → I**) shows which biomes and berry counts the story asks for.
 
 Three things the impatient learn the hard way: loops only ripen while **time
-flows** (E pauses the world; F plays it on — the ⏸/▶ toast tells you which);
+flows** (on the Ace, E pauses the world and F plays it on — the ⏸/▶ toast tells you which);
 you can track **several plots at once** — they ripen together, then R
 harvests them one after another; and **`=` doubles the active biome's clock**
 (up to 256×, `-` slows it back) — a farmer who speeds the clock ripens a loop
 in a few beats instead of a season.
+
+## Looking back
+
+The Ace's **Q** plays the record backward and **F** plays it forward again;
+press the same one again to go faster, and **E** holds. The bar along the top
+is the same record: drag it. The marks on it are story beats and your strikes.
+
+While you are back the world holds still and nothing can be changed. A plot you
+had not attended at that moment, and a place you were not looking at, are dark. **F** plays forward until you are
+at the present again, or drag the bar to its right end. The record is not saved:
+after a load it starts again.
 
 ## The surfaces (letter row)
 
@@ -140,7 +152,8 @@ in a few beats instead of a season.
   alignment axes — where *you* sit among them, read back as physics.
 - **X** — the Guide: an in-game version of all of this, plus the glossary
   (twenty canonical terms) and a list of experiments to try.
-- **Z / ESC** — system menu: save, load, new run.
+- **Z / ESC** — system menu: save, load, new run. The Save page also lists a
+  story save for each story beat of this run; load one to go back to it.
 - **F12** — postcard: captures the view with the physics watermark in the
   pixels and a certificate JSON beside it. The toast names the real folder path.
 

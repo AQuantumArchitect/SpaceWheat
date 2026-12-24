@@ -94,6 +94,9 @@ def test_the_ace_moves_through_the_record_and_nothing_else_acts(rig_boot, start_
     assert still["rate"] == 0.0 and still["past"] and still["session_clock_s"] == held_clock, still
     assert held_clock - still["playhead_s"] > 3.0, "the playhead went back: %r" % still
 
+    out = lane.run("guide_step")["step"]
+    assert out["why"] == "now" and "back to now" in out["text"], out
+    assert out["keys"][-1] == hats.keys(hats.carrier("play_forward"), "play_forward")["verb_key"], out
     was = lane.world()
     hats.wear(hats.carrier("play_back"))
     _refused_once(lane, "Ace Strike", lambda: lane.ace("measure"))
@@ -123,6 +126,7 @@ def test_the_ace_moves_through_the_record_and_nothing_else_acts(rig_boot, start_
         assert time.monotonic() < deadline, lane.clock()
         time.sleep(0.2)
     live = lane.clock()
+    assert lane.run("guide_step")["step"].get("why") != "now", "the way back is said at the present"
     assert live["paused"] is start_paused and live["held"] is start_paused, live
     assert lane.world()[0] == was[0], "playing forward cost something"
     if start_paused:
