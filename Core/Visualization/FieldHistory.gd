@@ -44,6 +44,19 @@ func due(graph: String, t: float) -> bool:
 	return list.is_empty() or t - float(list.back().t) >= PhysicsConfig.PHRAME_SIM_DT - EPS
 
 
+## Registers of one graph may hold the same pair of poles. Stamps each of `pairs` ({north,
+## south}, EVERY register of the graph in register order, attended or not) with `twin`, its
+## place among those holding its pair, and `twins`, how many hold it.
+static func stamp_twins(pairs: Array) -> void:
+	var held := {}
+	for p in pairs:
+		var pair := [str(p.north), str(p.south)]
+		p.twin = int(held.get(pair, 0))
+		held[pair] = p.twin + 1
+	for p in pairs:
+		p.twins = held[[str(p.north), str(p.south)]]
+
+
 ## `rows`: register id (String) -> the reading of one attended register. `join` says the run
 ## since the graph's previous frame is unbroken, so that frame holds until this one.
 func record(graph: String, t: float, rows: Dictionary) -> void:

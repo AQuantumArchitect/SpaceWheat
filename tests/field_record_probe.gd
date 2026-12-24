@@ -117,6 +117,36 @@ func _run() -> void:
 	var village: Array = await _recorded("Village", left_at + 5 * PhysicsConfig.PHRAME_SIM_DT)
 	_check(not village.is_empty() and not bool(village[0].join), "the other graph is recorded on its own")
 	_check(history.frames[root_name].size() >= kept.size(), "leaving a graph keeps its frames")
+
+	# A second register takes an attended one's pair without being attended: it still counts.
+	# The Village has registers to spare.
+	var there := -1
+	for r in range(farm.grid.get_biome("Village").quantum_computer.register_map.num_qubits):
+		if farm.terminal_pool.get_terminal_for_register(r, "Village") == null:
+			there = r
+			break
+	att = inst.action_attend("Village", Vector2i(there, int(farm.get_biome_row("Village"))))
+	village = await _recorded("Village", farm.session_clock_s + 3 * PhysicsConfig.PHRAME_SIM_DT)
+	var mine: Dictionary = {}
+	var other: Dictionary = {}
+	for b in field._bubbles:
+		if int(b.reg) == there:
+			mine = b
+		elif farm.terminal_pool.get_terminal_for_register(int(b.reg), "Village") == null:
+			other = b
+	var alone: Dictionary = village.back().rows.get(str(there), {}) if not village.is_empty() else {}
+	_check(alone.get("twin") == 0 and alone.get("twins") == 1 and not mine.is_empty() and not other.is_empty(),
+		"a pair held once is not a twin", "%s %s" % [str(att), str(alone)])
+	if not mine.is_empty() and not other.is_empty():
+		var was := [other.north_e, other.south_e]
+		other.north_e = mine.north_e
+		other.south_e = mine.south_e
+		village = await _recorded("Village", float(village.back().t))
+		var twinned: Dictionary = village.back().rows.get(str(there), {}) if not village.is_empty() else {}
+		_check(twinned.get("twins") == 2 and twinned.get("twin") == (1 if int(other.reg) < there else 0)
+			and not village.back().rows.has(str(other.reg)), "an unattended twin is counted", str(twinned))
+		other.north_e = was[0]
+		other.south_e = was[1]
 	var back_at: float = farm.session_clock_s
 	biomes.set_active_biome(root_name)
 	list = await _recorded(root_name, back_at)

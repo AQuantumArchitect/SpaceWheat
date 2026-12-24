@@ -22,6 +22,7 @@ func _process(_delta: float) -> bool:
 	_strikes(h1)
 	_point()
 	_packed_rows()
+	_twin_rows()
 	_many_forced_keeps()
 	var times := _long_sessions()
 	_no_shimmer()
@@ -329,6 +330,86 @@ func _packed_rows() -> void:
 			and d.get("lit") == true and d.get("from", [-1])[0] == 15.0,
 			"each head bridges from its own pair's last point", str(wf.head_log))
 	wf.free(); pivot.free(); cam.free()
+
+
+## Two registers hold N/S (x = 0 and 5), one P/Q (x = 9). The first twin is unattended from
+## 1.00 to 1.50; at 2.54 (off the draw grid) it is culled and the others pack down.
+func _twin_rows() -> void:
+	var stamped := func(names: Array) -> Array:
+		var pairs: Array = names.map(func(n): return {"north": n[0], "south": n[1]})
+		FieldHistory.stamp_twins(pairs)
+		return pairs
+	var three: Array = stamped.call(["NS", "NS", "PQ"])
+	var two: Array = stamped.call(["NS", "PQ"])
+	_check(three.map(func(p): return [p.twin, p.twins]) == [[0, 2], [1, 2], [0, 1]]
+			and two[0].twins == 1, "twins are counted in register order", str(three))
+	var row := func(pair: Dictionary, x: float) -> Dictionary:
+		var out := {"lx": x, "ly": 0.0, "lz": 0.0, "p0": 0.5, "x": 0.0, "y": 0.6, "z": 0.0,
+				"lit": true}
+		out.merge(pair)
+		return out
+	var history := FieldHistory.new()
+	for i in range(101):
+		history.record("G", i * STEP, {"0": row.call(three[0], 0.0), "1": row.call(three[1], 5.0),
+				"2": row.call(three[2], 9.0)})
+	var steady: Dictionary = W.build(history.frames["G"], [], "G", 2.0)
+	var v: PackedVector3Array = steady.arrays[Mesh.ARRAY_VERTEX]
+	var first: String = W.row_key("N", "S", 0, 2)
+	var second: String = W.row_key("N", "S", 1, 2)
+	_check(steady.report.dark.is_empty() and steady.report.registers.size() == 3
+			and steady.report.last.size() == 3, "twins are two rows, neither ever dark",
+			str(steady.report.dark))
+	for pair in [[first, 0.0], [second, 5.0]]:
+		var lit := _spans(steady.report, "lit", pair[0])
+		var own: bool = lit.size() == 1 and _near(lit[0].t0, 0.0) and _near(lit[0].t1, 2.0)
+		if own:
+			for i in range(lit[0].first_vertex, lit[0].first_vertex + lit[0].vertex_count):
+				own = own and v[i].x == pair[1]
+		_check(own, "%s is one unbroken vine at its own place" % pair[0], str(lit))
+	_identities(steady.report, "twins")
+
+	var pivot := Node3D.new()
+	var cam := Camera3D.new()
+	var wf = W.new()
+	root.add_child(pivot)
+	root.add_child(cam)
+	root.add_child(wf)
+	history.drawn_graph = "G"
+	var heads: Array = [three[0].merged({"pos": Vector3(0, 1, 0), "lit": true}),
+			three[1].merged({"pos": Vector3(5, 1, 0), "lit": true})]
+	wf.update(history, 2.0, pivot, cam, heads)
+	var a := _logged(wf, first)
+	var b := _logged(wf, second)
+	_check(a.get("lit") == true and a.get("from", [-1])[0] == 0.0
+			and b.get("lit") == true and b.get("from", [-1])[0] == 5.0,
+			"each twin's head bridges from its own place", str(wf.head_log))
+	wf.free(); pivot.free(); cam.free()
+
+	history = FieldHistory.new()
+	for i in range(151):
+		var rows := {"1": row.call(three[1], 5.0), "2": row.call(three[2], 9.0)}
+		if i < 50 or i > 75:
+			rows["0"] = row.call(three[0], 0.0)
+		if i >= 127:
+			rows = {"0": row.call(two[0], 5.0), "1": row.call(two[1], 9.0)}
+		history.record("G", i * STEP, rows)
+	var built: Dictionary = W.build(history.frames["G"], [], "G", 3.0)
+	var report: Dictionary = built.report
+	v = built.arrays[Mesh.ARRAY_VERTEX]
+	var places := {first: 0.0, second: 5.0, W.row_key("N", "S"): 5.0, W.row_key("P", "Q"): 9.0}
+	var true_places := true
+	for s in report.spans:
+		for i in range(s.first_vertex, s.first_vertex + s.vertex_count):
+			true_places = true_places and v[i].x == places[s.reg]
+	_check(true_places, "no segment or strand joins two twins", str(report.spans))
+	_check(int(report.registers[second].dark_segments) == 1
+			and _has_dark(report, second, "tail", 2.52, 3.0)
+			and _spans(report, "lit", second).size() == 1,
+			"a twin keeps its own vine while the other is unattended", str(report.dark))
+	_check(_has_dark(report, first, "gap", 0.98, 1.52) and _has_dark(report, first, "tail", 2.52, 3.0)
+			and _has_dark(report, W.row_key("N", "S"), "lead", 0.0, 2.54),
+			"a Cull among twins ends their vines and leads a new one from dark", str(report.dark))
+	_identities(report, "twins culled")
 
 
 ## More forced keeps than the cap (a brief dark every third frame, 600 times) and then long

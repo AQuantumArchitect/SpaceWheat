@@ -1542,8 +1542,13 @@ func _record_field(history: FieldHistory) -> void:
 	var now: float = farm_ref.session_clock_s
 	if not history.due(_last_biome, now):
 		return
+	# Twins are counted over every register: attending one must not rename another.
+	var pairs: Array = _bubbles.map(func(b):
+		return {"north": str(b.get("north_e", "")), "south": str(b.get("south_e", ""))})
+	FieldHistory.stamp_twins(pairs)
 	var rows := {}
-	for b in _bubbles:
+	for i in range(_bubbles.size()):
+		var b: Dictionary = _bubbles[i]
 		var rec: Dictionary = b.get("reading", {})
 		if rec.is_empty() or not _is_plot_attended(b.grid_pos):
 			continue
@@ -1553,7 +1558,8 @@ func _record_field(history: FieldHistory) -> void:
 			"lx": pos.x, "ly": pos.y, "lz": pos.z,
 			"p0": float(rec.get("p0", 0.5)),
 			"x": bloch.x, "y": bloch.y, "z": bloch.z,
-			"north": str(b.get("north_e", "")), "south": str(b.get("south_e", "")),
+			"north": pairs[i].north, "south": pairs[i].south,
+			"twin": pairs[i].twin, "twins": pairs[i].twins,
 			"lit": _lit_in_reading(b),
 		}
 	history.record(_last_biome, now, rows)

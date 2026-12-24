@@ -11,6 +11,8 @@ extends MeshInstance3D
 ##
 ## A row is its pair of poles, not its register id: a Cull packs the register list and a
 ## seating relabels a register, so vines, heads and strikes are all joined by `row_key`.
+## Registers holding one pair are told apart by their order among themselves. When their number
+## changes the record does not say which is which, so every one of them starts a new vine.
 ##
 ## Vertex attributes: VERTEX = recorded position, UV.x = t - t_base, UV.y = half-width along
 ## the camera's right, UV2.x = half-height along its up (diamonds only), COLOR = ink.
@@ -142,8 +144,16 @@ static func tier_spacing(age: float) -> float:
 
 
 ## The one name of a row: what its vine, its head and its report entries are keyed by.
-static func row_key(north: String, south: String) -> String:
-	return "%s/%s" % [north, south]
+## `twin` of `twins` as `FieldHistory.stamp_twins` counts them; a pair held once is just itself.
+static func row_key(north: String, south: String, twin := 0, twins := 1) -> String:
+	var pair := "%s/%s" % [north, south]
+	return pair if twins == 1 else "%s#%d/%d" % [pair, twin, twins]
+
+
+## The key of a recorded row or of a head.
+static func _key_of(row: Dictionary) -> String:
+	return row_key(str(row.north), str(row.south), int(row.get("twin", 0)),
+			int(row.get("twins", 1)))
 
 
 ## The drawn frame indices, oldest first: both ends of the record and of every run, every frame
@@ -181,7 +191,9 @@ static func _same_rows(a: Dictionary, b: Dictionary) -> bool:
 	if a.size() != b.size():
 		return false
 	for reg in a:
-		if not b.has(reg) or a[reg].north != b[reg].north or a[reg].south != b[reg].south:
+		if not b.has(reg) or a[reg].north != b[reg].north or a[reg].south != b[reg].south \
+				or a[reg].get("twin", 0) != b[reg].get("twin", 0) \
+				or a[reg].get("twins", 1) != b[reg].get("twins", 1):
 			return false
 	return true
 
@@ -223,7 +235,7 @@ static func build(frames: Array, marks: Array, graph: String, now: float) -> Dic
 		var vines := {}   # row key -> [[index into picked, row]], in order of first appearance
 		for k in range(picked.size()):
 			for row in frames[picked[k]].rows.values():
-				var key := row_key(str(row.north), str(row.south))
+				var key := _key_of(row)
 				if not vines.has(key):
 					vines[key] = []
 				vines[key].append([k, row])
@@ -355,7 +367,7 @@ static func _build_strikes(mesh_data: Buffers, out: Dictionary, frames: Array, m
 		elif str(mark.label) == str(row.south):
 			pole = "south"
 			color = SOUTH_INK
-		var key := row_key(str(row.north), str(row.south))
+		var key := _key_of(row)
 		var first: int = mesh_data.v.size()
 		_diamond(mesh_data, Vector3(row.lx, row.ly, row.lz), t - now, MARK_HALF, color)
 		out.strikes.append({"reg": key, "t": t, "pole": pole, "depth": depth_of_age(now - t)})
@@ -416,8 +428,8 @@ static func _xyz(v: Vector3) -> Array:
 	return [v.x, v.y, v.z]
 
 
-## Once per rendered frame. `heads` is [{north, south, pos, lit}], one per live node of the
-## drawn graph.
+## Once per rendered frame. `heads` is [{north, south, twin, twins, pos, lit}], one per live
+## node of the drawn graph, its twins stamped by `FieldHistory.stamp_twins`.
 ## An orbit only moves `transform`; in the past only the depth moves.
 func update(history: FieldHistory, now: float, pivot: Node3D, cam: Camera3D, heads: Array) -> void:
 	transform = pivot.transform
@@ -504,7 +516,7 @@ func _head_lines(heads: Array) -> Array:
 	if int(report.get("frames", 0)) == 0:
 		return lines
 	for head in heads:
-		var key := row_key(str(head.north), str(head.south))
+		var key := _key_of(head)
 		var to: Vector3 = head.pos
 		var line := {"key": key, "kind": "unrecorded", "from": to, "to": to,
 				"t0": float(report.oldest_t), "lit": false, "hw": W_DARK, "color": DARK_INK}
