@@ -21,6 +21,8 @@ func _process(_delta: float) -> bool:
 	_vines(h1)
 	_strikes(h1)
 	_point()
+	_packed_rows()
+	_many_forced_keeps()
 	var times := _long_sessions()
 	_no_shimmer()
 	_in_a_scene(h1)
@@ -67,6 +69,11 @@ func _tiers() -> void:
 func _row(t: float, reg: int, p0: float) -> Dictionary:
 	return {"lx": t + reg, "ly": sin(t), "lz": 0.0, "p0": p0, "x": 0.0, "y": 0.6, "z": 0.0,
 			"north": "N%d" % reg, "south": "S%d" % reg, "lit": true}
+
+
+## The key of the row the probe calls `reg` (its poles are N<reg> and S<reg>).
+func _k(reg) -> String:
+	return W.row_key("N%s" % reg, "S%s" % reg)
 
 
 ## 0.00 to 3.00 every 0.02, the run cut before 2.50. "0" is dark between 1.00 and 2.02, "1" is
@@ -133,14 +140,14 @@ func _vines(history: FieldHistory) -> void:
 			"the report counts the arrays")
 
 	_check(report.dark.size() == 5, "five dark stretches", str(report.dark))
-	_check(_has_dark(report, "0", "gap", 1.00, 2.02), "0 is dark while unattended")
-	_check(_has_dark(report, "0", "gap", 2.48, 2.50), "a cut darkens 0")
-	_check(_has_dark(report, "1", "gap", 2.48, 2.50), "a cut darkens 1")
-	_check(_has_dark(report, "2", "lead", 0.00, 0.50), "2 leads in dark")
-	_check(_has_dark(report, "2", "tail", 1.50, 3.00), "2 trails off dark")
+	_check(_has_dark(report, _k(0), "gap", 1.00, 2.02), "0 is dark while unattended")
+	_check(_has_dark(report, _k(0), "gap", 2.48, 2.50), "a cut darkens 0")
+	_check(_has_dark(report, _k(1), "gap", 2.48, 2.50), "a cut darkens 1")
+	_check(_has_dark(report, _k(2), "lead", 0.00, 0.50), "2 leads in dark")
+	_check(_has_dark(report, _k(2), "tail", 1.50, 3.00), "2 trails off dark")
 
 	var ends := {"lead": 0.50, "tail": 1.50}
-	for s in _spans(report, "dark", "2"):
+	for s in _spans(report, "dark", _k(2)):
 		var kind: String = "lead" if _near(s.t0, 0.0) else "tail"
 		var at: float = ends[kind]
 		var want := Vector3(at + 2.0, sin(at), 0.0)
@@ -148,16 +155,16 @@ func _vines(history: FieldHistory) -> void:
 		for i in range(s.first_vertex, s.first_vertex + 4):
 			straight = straight and v[i].is_equal_approx(want)
 		_check(straight, "the %s runs straight along time at the recorded place" % kind)
-	var last2: Dictionary = report.last["2"]
+	var last2: Dictionary = report.last[_k(2)]
 	_check(_near(last2.t, 3.0) and not last2.lit_at_newest
 			and Vector3(last2.pos[0], last2.pos[1], last2.pos[2]).is_equal_approx(
 					Vector3(3.5, sin(1.5), 0.0)), "2's last point is its tail's end", str(last2))
-	_check(report.last["0"].lit_at_newest, "0 is lit at the newest frame")
+	_check(report.last[_k(0)].lit_at_newest, "0 is lit at the newest frame")
 
 	var runs := {"0": [[0.0, 1.0], [2.02, 2.48], [2.50, 3.0]], "1": [[0.0, 2.48], [2.50, 3.0]],
 			"2": [[0.50, 1.50]]}
 	for reg in runs:
-		var lit := _spans(report, "lit", reg)
+		var lit := _spans(report, "lit", _k(reg))
 		var edges_true: bool = lit.size() == runs[reg].size()
 		var close := true
 		for j in range(lit.size()):
@@ -175,7 +182,8 @@ func _vines(history: FieldHistory) -> void:
 	var half_ok := true
 	var placed_ok := true
 	var dark_stays_dark := true
-	var p0 := {"0": 0.2, "1": 0.9, "2": 0.5}
+	var p0 := {_k(0): 0.2, _k(1): 0.9, _k(2): 0.5}
+	var reg_of := {_k(0): 0, _k(1): 1, _k(2): 2}
 	var w_dark := Vector2(0, W.W_DARK).y
 	for s in report.spans:
 		for i in range(s.first_vertex, s.first_vertex + s.vertex_count):
@@ -186,15 +194,15 @@ func _vines(history: FieldHistory) -> void:
 				continue
 			lit_not_dark = lit_not_dark and c[i] != W.DARK_INK
 			var t: float = uv[i].x + report.t_base
-			var reg := int(s.reg)
+			var reg: int = reg_of[s.reg]
 			half_ok = half_ok and _near(absf(uv[i].y),
 					W.W_MIN + (W.W_MAX - W.W_MIN) * float(p0[s.reg]))
 			var frame_t: float = frames[roundi(t / STEP)].t
 			placed_ok = placed_ok and _near(t, frame_t, 1e-5) \
 					and v[i].is_equal_approx(Vector3(frame_t + reg, sin(frame_t), 0.0))
-			if s.reg == "0" and ((t > 1.0 + 1e-5 and t < 2.02 - 1e-5) or (t > 2.48 + 1e-5 and t < 2.50 - 1e-5)):
+			if s.reg == _k(0) and ((t > 1.0 + 1e-5 and t < 2.02 - 1e-5) or (t > 2.48 + 1e-5 and t < 2.50 - 1e-5)):
 				dark_stays_dark = false
-			if s.reg == "2" and (t < 0.50 - 1e-5 or t > 1.50 + 1e-5):
+			if s.reg == _k(2) and (t < 0.50 - 1e-5 or t > 1.50 + 1e-5):
 				dark_stays_dark = false
 	_check(dark_ok, "dark strands are DARK_INK at W_DARK")
 	_check(lit_not_dark, "no lit vertex is DARK_INK")
@@ -205,7 +213,7 @@ func _vines(history: FieldHistory) -> void:
 	for reg in ["0", "1", "2"]:
 		var covered: Array = []
 		for s in report.spans:
-			if s.reg == reg and s.kind != "strike":
+			if s.reg == _k(reg) and s.kind != "strike":
 				covered.append([s.t0, s.t1])
 		covered.sort_custom(func(a, b): return a[0] < b[0])
 		var reach := 0.0
@@ -226,9 +234,9 @@ func _strikes(history: FieldHistory) -> void:
 	var want := [["0", 0.50, "north", W.NORTH_INK], ["1", 2.60, "south", W.SOUTH_INK]]
 	for j in range(mini(2, report.strikes.size())):
 		var s: Dictionary = report.strikes[j]
-		_check(s.reg == want[j][0] and _near(s.t, want[j][1]) and s.pole == want[j][2]
+		_check(s.reg == _k(want[j][0]) and _near(s.t, want[j][1]) and s.pole == want[j][2]
 				and _near(s.depth, W.depth_of_age(3.0 - want[j][1])), "strike %d" % j, str(s))
-		var span: Array = _spans(report, "strike", want[j][0])
+		var span: Array = _spans(report, "strike", _k(want[j][0]))
 		var inked := span.size() == 1 and int(span[0].vertex_count) == 4
 		if inked:
 			for i in range(span[0].first_vertex, span[0].first_vertex + 4):
@@ -240,12 +248,17 @@ func _strikes(history: FieldHistory) -> void:
 	_check(W.build(frames, elsewhere, "G", 3.0).report.vertices == report.vertices,
 			"a strike on another graph adds nothing")
 	# Dark at the strike and at the next frame: counted, not drawn. Held only by the next frame:
-	# drawn there. A label that names neither pole: the plain strike ink.
+	# drawn there when the label is its pole, else not (nothing says it is the same row). A label
+	# that names neither pole, on a register read at the strike: the plain strike ink.
 	var odd: Array = [{"t": 2.0, "label": "N2", "graph": "G", "reg": 2},
-			{"t": 0.49, "label": "?", "graph": "G", "reg": 2}]
+			{"t": 0.49, "label": "N2", "graph": "G", "reg": 2},
+			{"t": 0.49, "label": "?", "graph": "G", "reg": 2},
+			{"t": 0.60, "label": "?", "graph": "G", "reg": 2}]
 	var other: Dictionary = W.build(frames, odd, "G", 3.0).report
-	_check(other.strikes_unplaced == 1 and other.strikes.size() == 1
-			and other.strikes[0].pole == "other", "unplaced and unnamed strikes", str(other.strikes))
+	_check(other.strikes_unplaced == 2 and other.strikes.size() == 2
+			and other.strikes[0].pole == "north" and other.strikes[0].reg == _k(2)
+			and other.strikes[1].pole == "other" and _near(other.strikes[1].t, 0.60),
+			"unplaced, next-frame and unnamed strikes", str(other))
 
 
 func _point() -> void:
@@ -256,12 +269,93 @@ func _point() -> void:
 			rows["0"] = _row(i * STEP, 0, 0.5)
 		frames.append({"t": i * STEP, "join": i > 0, "rows": rows})
 	var report: Dictionary = W.build(frames, [], "G", 2 * STEP).report
-	var points := _spans(report, "point", "0")
+	var points := _spans(report, "point", _k(0))
 	_check(points.size() == 1 and int(points[0].vertex_count) == 4, "one sample is one diamond")
-	_check(int(report.registers["0"].lit_segments) == 0, "a lone sample has no lit segment")
-	_check(_has_dark(report, "0", "lead", 0.0, STEP) and _has_dark(report, "0", "tail", STEP, 2 * STEP),
+	_check(int(report.registers[_k(0)].lit_segments) == 0, "a lone sample has no lit segment")
+	_check(_has_dark(report, _k(0), "lead", 0.0, STEP) and _has_dark(report, _k(0), "tail", STEP, 2 * STEP),
 			"dark leads to the point and trails from it", str(report.dark))
 	_identities(report, "point")
+
+
+## A, B, C at x = 0, 5, 10. At 1.04 B is culled and C packs from register 2 to 1; at 1.54
+## register 0 is relabelled from A to D (x = 15). Both times are off the draw grid.
+func _packed_rows() -> void:
+	var places := {"A": 0.0, "B": 5.0, "C": 10.0, "D": 15.0}
+	var row := func(name: String) -> Dictionary:
+		return {"lx": places[name], "ly": 0.0, "lz": 0.0, "p0": 0.5, "x": 0.0, "y": 0.6, "z": 0.0,
+				"north": "N" + name, "south": "S" + name, "lit": true}
+	var history := FieldHistory.new()
+	for i in range(101):
+		var rows := {"0": row.call("A"), "1": row.call("B"), "2": row.call("C")}
+		if i >= 52:
+			rows = {"0": row.call("A" if i < 77 else "D"), "1": row.call("C")}
+		history.record("G", i * STEP, rows)
+	# The last frame at these strikes is the one before the Cull, where register 1 is still B.
+	history.add_strike(1.03, "NC", "G", 1)
+	history.add_strike(1.03, "SB", "G", 1)
+	var built: Dictionary = W.build(history.frames["G"], history.marks, "G", 2.0)
+	var report: Dictionary = built.report
+	var v: PackedVector3Array = built.arrays[Mesh.ARRAY_VERTEX]
+	var own := true
+	for s in report.spans:
+		for i in range(s.first_vertex, s.first_vertex + s.vertex_count):
+			own = own and v[i].x == places[s.reg.substr(1, 1)]
+	_check(own, "no segment, strand or strike joins two different pairs", str(report.spans))
+	var lit_c := _spans(report, "lit", _k("C"))
+	_check(lit_c.size() == 1 and _near(lit_c[0].t0, 0.0) and _near(lit_c[0].t1, 2.0)
+			and int(report.registers[_k("C")].dark_segments) == 0,
+			"a row the Cull moved keeps one lit vine", str(lit_c))
+	_check(report.dark.size() == 3 and _has_dark(report, _k("B"), "tail", 1.02, 2.0)
+			and _has_dark(report, _k("A"), "tail", 1.52, 2.0)
+			and _has_dark(report, _k("D"), "lead", 0.0, 1.54),
+			"the culled and relabelled rows end in dark, the new one leads from it", str(report.dark))
+	_check(report.strikes.size() == 2 and report.strikes[0].reg == _k("C")
+			and report.strikes[1].reg == _k("B") and report.strikes_unplaced == 0,
+			"a strike follows its outcome, not the register id", str(report.strikes))
+	_identities(report, "packed rows")
+
+	var pivot := Node3D.new()
+	var cam := Camera3D.new()
+	var wf = W.new()
+	root.add_child(pivot)
+	root.add_child(cam)
+	root.add_child(wf)
+	history.drawn_graph = "G"
+	wf.update(history, 2.0, pivot, cam, [_head("C", Vector3(10, 1, 0), true),
+			_head("D", Vector3(15, 1, 0), true)])
+	var c := _logged(wf, _k("C"))
+	var d := _logged(wf, _k("D"))
+	_check(c.get("lit") == true and c.get("from", [-1])[0] == 10.0
+			and d.get("lit") == true and d.get("from", [-1])[0] == 15.0,
+			"each head bridges from its own pair's last point", str(wf.head_log))
+	wf.free(); pivot.free(); cam.free()
+
+
+## More forced keeps than the cap (a brief dark every third frame, 600 times) and then long
+## unbroken runs: the grid keeps its stride and the long runs keep their samples.
+func _many_forced_keeps() -> void:
+	var frames: Array = []
+	for i in range(6000):
+		var frame := _frame(i * 20.0)
+		if i < 1800 and i % 3 == 1:
+			frame.rows.erase("0")
+		frames.append(frame)
+	var report: Dictionary = W.build(frames, [], "G", 6000 * 20.0).report
+	_check(report.every == W.DRAW_EVERY, "forced keeps do not coarsen the grid", str(report.every))
+	var widest := 0.0
+	var samples := 0
+	var forced := 0
+	var v: Array = W.pick_frames(frames, 6000 * 20.0, report.every)
+	for k in range(1, v.size()):
+		if v[k] < 1800:
+			forced += 1
+		else:
+			widest = maxf(widest, frames[v[k]].t - frames[v[k - 1]].t)
+			samples += 1
+	_check(forced == 1799 and report.drawn == v.size() and report.drawn > W.MAX_DRAW_FRAMES,
+			"every forced keep is drawn, past the cap", "%d %d" % [forced, report.drawn])
+	_check(samples >= 4200 / W.DRAW_EVERY and widest <= W.DRAW_EVERY * 20.0 + 1e-6,
+			"the long runs still draw grid samples", "%d %f" % [samples, widest])
 
 
 func _frame(t: float) -> Dictionary:
@@ -313,7 +407,7 @@ func _oldest_is_drawn(report: Dictionary) -> bool:
 	if report.oldest_t != 0.0:
 		return false
 	for reg in range(6):
-		var lit := _spans(report, "lit", str(reg))
+		var lit := _spans(report, "lit", _k(reg))
 		if lit.is_empty() or lit[0].t0 != 0.0:
 			return false
 	return true
@@ -337,6 +431,8 @@ func _long_sessions() -> Dictionary:
 	_check(_near(full.depth_total, W.depth_of_age(49400.0)) and _near(full.depth_total, 24.0, 0.1),
 			"at the cap: about 24 units", str(full.depth_total))
 	_check(full.drawn <= W.MAX_DRAW_FRAMES + 8, "at the cap: inside the drawn cap", str(full.drawn))
+	_check(full.vertices <= W.MAX_DRAW_FRAMES * 12, "at the cap: inside the vertex ceiling")
+	_identities(full, "at the cap")
 
 	# Past the drawn cap the grid coarsens; frames that must be kept are never dropped, and a
 	# record made only of them still finishes.
@@ -351,8 +447,9 @@ func _long_sessions() -> Dictionary:
 		var frame := _frame(i * STEP)
 		frame.join = false
 		broken.append(frame)
-	_check(W.build(broken, [], "G", broken.size() * STEP).report.drawn == broken.size(),
-			"every run's frame is kept, cap or not")
+	var every_run: Dictionary = W.build(broken, [], "G", broken.size() * STEP).report
+	_check(every_run.drawn == broken.size() and every_run.every == W.DRAW_EVERY,
+			"every run's frame is kept, cap or not", "%d %d" % [every_run.drawn, every_run.every])
 	return {"build_us_2h": _build_us(two, 7200.0), "build_us_cap": _build_us(cap, 49400.0)}
 
 
@@ -377,8 +474,8 @@ func _no_shimmer() -> void:
 			"%d %d" % [before.size(), after.size()])
 
 
-func _head(key: String, pos: Vector3, lit: bool) -> Dictionary:
-	return {"key": key, "pos": pos, "lit": lit}
+func _head(reg: String, pos: Vector3, lit: bool) -> Dictionary:
+	return {"north": "N" + reg, "south": "S" + reg, "pos": pos, "lit": lit}
 
 
 func _logged(wf, key: String) -> Dictionary:
@@ -445,11 +542,11 @@ func _in_a_scene(history: FieldHistory) -> void:
 	var lines: ImmediateMesh = wf.get_child(0).mesh
 	_check(wf.head_log.size() == 3 and lines.get_surface_count() == 1, "three heads, one surface",
 			str(wf.head_log))
-	var h0 := _logged(wf, "0")
-	var h1 := _logged(wf, "1")
-	var h9 := _logged(wf, "9")
+	var h0 := _logged(wf, _k(0))
+	var h1 := _logged(wf, _k(1))
+	var h9 := _logged(wf, _k(9))
 	_check(h0.get("kind") == "bridge" and h0.get("lit") == true and h0.to == [at0.x, at0.y, at0.z]
-			and h0.from == wf.report.last["0"].pos, "a lit bridge from the last point to the orb")
+			and h0.from == wf.report.last[_k(0)].pos, "a lit bridge from the last point to the orb")
 	_check(h1.get("kind") == "bridge" and h1.get("lit") == false, "an unlit orb trails a dark bridge")
 	_check(h9.get("kind") == "unrecorded" and h9.get("lit") == false
 			and h9.from == [at9.x, at9.y, at9.z] and h9.to == h9.from,

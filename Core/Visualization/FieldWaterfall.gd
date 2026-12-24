@@ -1,7 +1,7 @@
 class_name FieldWaterfall
 extends MeshInstance3D
 
-## The record extruded behind the graph: one vine per register along one fixed time axis, a
+## The record extruded behind the graph: one vine per row along one fixed time axis, a
 ## second reader of FieldHistory's `frames` and `marks`. A vine is the node's path through the
 ## force layout, half-width from its north population, brightness from its purity, a diamond
 ## where it was struck (coloured by the pole), and a thin dark strand wherever it was not
@@ -9,12 +9,15 @@ extends MeshInstance3D
 ## the time offset and the ribbon width in world space, so orbiting turns the graph and never
 ## time. `build` is pure; `update` is the per-tick entry.
 ##
+## A row is its pair of poles, not its register id: a Cull packs the register list and a
+## seating relabels a register, so vines, heads and strikes are all joined by `row_key`.
+##
 ## Vertex attributes: VERTEX = recorded position, UV.x = t - t_base, UV.y = half-width along
 ## the camera's right, UV2.x = half-height along its up (diamonds only), COLOR = ink.
 
 const SAMPLE_DEPTH := 0.006        # world units between kept frames, in every tier
 const DRAW_EVERY := 5              # draw one kept frame in five, on a t-aligned grid per tier
-const MAX_DRAW_FRAMES := 1024      # drawn-frame cap per graph (DRAW_EVERY doubles past it)
+const MAX_DRAW_FRAMES := 1024      # cap on grid-picked frames per graph (DRAW_EVERY doubles past it)
 const REBUILD_FRAMES := 12         # live: rebuild the vine mesh at most every N rendered frames
 const W_MIN := 0.012               # half-width of a lit vine at p0 = 0
 const W_MAX := 0.06                # half-width of a lit vine at p0 = 1
@@ -78,7 +81,7 @@ var build_us_max := 0
 var _mat: ShaderMaterial
 var _vines: ArrayMesh
 var _heads: MeshInstance3D         # child, ImmediateMesh, same material
-var _ink: Dictionary = {}          # key -> {hw, color} of the register's last lit sample
+var _ink: Dictionary = {}          # row key -> {hw, color} of the row's last lit sample
 var _built_graph := ""
 var _built_revision := -1
 var _t_base := 0.0                 # session clock at the last build; UV.x = t - _t_base
@@ -138,18 +141,26 @@ static func tier_spacing(age: float) -> float:
 	return float(FieldHistory.THIN_TIERS.back()[1])
 
 
+## The one name of a row: what its vine, its head and its report entries are keyed by.
+static func row_key(north: String, south: String) -> String:
+	return "%s/%s" % [north, south]
+
+
 ## The drawn frame indices, oldest first: both ends of the record and of every run, every frame
-## where a register turns dark or lit, and one per cell of a grid of `every` tier spacings laid
-## on absolute time, so the drawn set does not shimmer as the clock advances.
-static func pick_frames(frames: Array, now: float, every: int) -> PackedInt32Array:
+## where a row turns dark or lit or changes register, and one per cell of a grid of `every` tier
+## spacings laid on absolute time, so the drawn set does not shimmer as the clock advances.
+## `tally.grid` counts the picks the grid alone asked for, the only ones `every` can thin.
+static func pick_frames(frames: Array, now: float, every: int,
+		tally: Dictionary = {}) -> PackedInt32Array:
+	tally.grid = 0
 	var out := PackedInt32Array()
 	var n := frames.size()
 	var last_t := 0.0
-	var held_before := false   # this frame holds the registers the one before it held
+	var held_before := false   # this frame holds the rows the one before it held
 	for i in range(n):
 		var frame: Dictionary = frames[i]
 		var t := float(frame.t)
-		var held_after := i + 1 < n and _same_keys(frame.rows, frames[i + 1].rows)
+		var held_after := i + 1 < n and _same_rows(frame.rows, frames[i + 1].rows)
 		var keep := i == 0 or i == n - 1 or not bool(frame.join) or not bool(frames[i + 1].join) \
 				or not held_before or not held_after
 		held_before = held_after
@@ -157,14 +168,22 @@ static func pick_frames(frames: Array, now: float, every: int) -> PackedInt32Arr
 			# EPS: the clock is a sum of steps, and a stamp on a cell edge must not flicker.
 			var cell := float(every) * tier_spacing(now - t)
 			keep = floori((t + FieldHistory.EPS) / cell) != floori((last_t + FieldHistory.EPS) / cell)
+			if keep:
+				tally.grid += 1
 		if keep:
 			out.append(i)
 			last_t = t
 	return out
 
 
-static func _same_keys(a: Dictionary, b: Dictionary) -> bool:
-	return a.size() == b.size() and a.has_all(b.keys())
+## The same rows in the same registers.
+static func _same_rows(a: Dictionary, b: Dictionary) -> bool:
+	if a.size() != b.size():
+		return false
+	for reg in a:
+		if not b.has(reg) or a[reg].north != b[reg].north or a[reg].south != b[reg].south:
+			return false
+	return true
 
 
 ## The mesh being built. Members, so that an append is in place.
@@ -177,17 +196,17 @@ class Buffers:
 
 
 ## The graph's whole record as triangles, and what was drawn:
-## {arrays: Mesh.ARRAY_MAX slots, report, ink: key -> the last lit sample's {hw, color}}.
+## {arrays: Mesh.ARRAY_MAX slots, report, ink: row key -> the last lit sample's {hw, color}}.
+## Every `reg` and `registers`/`last` key in the report is a `row_key`.
 ## Pure: reads no node, camera or clock.
 static func build(frames: Array, marks: Array, graph: String, now: float) -> Dictionary:
 	var every := DRAW_EVERY
-	var picked := pick_frames(frames, now, every)
-	# The forced keeps are never dropped: once a cell is longer than the whole clock, the grid
-	# has nothing left to give.
-	while picked.size() > MAX_DRAW_FRAMES \
-			and float(every) * float(FieldHistory.THIN_TIERS[0][1]) <= now:
+	var tally := {}
+	var picked := pick_frames(frames, now, every, tally)
+	# Only the grid's own picks can be thinned; the forced keeps are never dropped.
+	while int(tally.grid) > MAX_DRAW_FRAMES:
 		every *= 2
-		picked = pick_frames(frames, now, every)
+		picked = pick_frames(frames, now, every, tally)
 
 	var mesh_data := Buffers.new()
 	var out := {
@@ -201,12 +220,15 @@ static func build(frames: Array, marks: Array, graph: String, now: float) -> Dic
 	if not frames.is_empty():
 		out.oldest_t = float(frames[0].t)
 		out.depth_total = depth_of_age(now - float(frames[0].t))
-		var keys := {}   # in order of first appearance
-		for i in picked:
-			for key in frames[i].rows:
-				keys[key] = true
-		for key in keys:
-			_build_vine(mesh_data, out, ink, frames, picked, str(key), now)
+		var vines := {}   # row key -> [[index into picked, row]], in order of first appearance
+		for k in range(picked.size()):
+			for row in frames[picked[k]].rows.values():
+				var key := row_key(str(row.north), str(row.south))
+				if not vines.has(key):
+					vines[key] = []
+				vines[key].append([k, row])
+		for key in vines:
+			_build_vine(mesh_data, out, ink, frames, picked, key, vines[key], now)
 		_build_strikes(mesh_data, out, frames, marks, graph, now)
 
 	var arrays: Array = []
@@ -221,23 +243,22 @@ static func build(frames: Array, marks: Array, graph: String, now: float) -> Dic
 	return {"arrays": arrays, "report": out, "ink": ink}
 
 
-## One register over the drawn frames. Every frame where its presence or a run changes is drawn,
-## so two neighbouring drawn frames that both hold it, the later one joined, held it throughout.
+## One row over the drawn frames that hold it (`held`). Every frame where a row's presence,
+## register or run changes is drawn, so two neighbouring drawn frames that both hold it, the
+## later one joined, held it throughout.
 static func _build_vine(mesh_data: Buffers, out: Dictionary, ink: Dictionary, frames: Array,
-		picked: PackedInt32Array, key: String, now: float) -> void:
+		picked: PackedInt32Array, key: String, held: Array, now: float) -> void:
 	var tally := {"samples": 0, "lit_segments": 0, "dark_segments": 0, "points": 0}
 	out.registers[key] = tally
 	var run: Array = []        # [{t, pos, hw, color}] of the open lit run
 	var last: Dictionary = {}  # the latest lit sample
-	var previous_held := false
-	for k in range(picked.size()):
+	var previous := -2         # index into picked of the sample before
+	for entry in held:
+		var k: int = entry[0]
 		var i := picked[k]
 		var frame: Dictionary = frames[i]
-		if not frame.rows.has(key):
-			previous_held = false
-			continue
-		var sample := _sample(float(frame.t), frame.rows[key])
-		if not (previous_held and bool(frame.join)):
+		var sample := _sample(float(frame.t), entry[1])
+		if not (previous == k - 1 and bool(frame.join)):
 			_flush_run(mesh_data, out, tally, run, key, now)
 			run = []
 			if not last.is_empty():
@@ -248,11 +269,11 @@ static func _build_vine(mesh_data: Buffers, out: Dictionary, ink: Dictionary, fr
 		run.append(sample)
 		tally.samples += 1
 		last = sample
-		previous_held = true
+		previous = k
 	_flush_run(mesh_data, out, tally, run, key, now)
 
 	var newest := float(frames.back().t)
-	var lit_at_newest: bool = frames.back().rows.has(key)
+	var lit_at_newest := previous == picked.size() - 1   # the newest frame is always drawn
 	if not lit_at_newest:
 		_dark(mesh_data, out, tally, key, "tail", last.t, last.pos, newest, last.pos, now)
 	var at: Vector3 = last.pos
@@ -305,8 +326,8 @@ static func _dark(mesh_data: Buffers, out: Dictionary, tally: Dictionary, key: S
 	_span(out, "dark", key, first, mesh_data, t0, t1)
 
 
-## A diamond where each strike of this graph fell, on the register's recorded place: the latest
-## frame at the strike, or the one after it.
+## A diamond where each strike of this graph fell, on the struck row's recorded place (see
+## `_struck_row`).
 static func _build_strikes(mesh_data: Buffers, out: Dictionary, frames: Array, marks: Array,
 		graph: String, now: float) -> void:
 	var eps := FieldHistory.EPS
@@ -322,12 +343,7 @@ static func _build_strikes(mesh_data: Buffers, out: Dictionary, frames: Array, m
 				lo = mid + 1
 			else:
 				hi = mid
-		var key := str(mark.reg)
-		var row: Dictionary = {}
-		for i in [lo - 1, lo]:
-			if i >= 0 and i < frames.size() and frames[i].rows.has(key):
-				row = frames[i].rows[key]
-				break
+		var row := _struck_row(frames, lo, str(mark.reg), str(mark.label))
 		if row.is_empty():
 			out.strikes_unplaced += 1
 			continue
@@ -339,10 +355,30 @@ static func _build_strikes(mesh_data: Buffers, out: Dictionary, frames: Array, m
 		elif str(mark.label) == str(row.south):
 			pole = "south"
 			color = SOUTH_INK
+		var key := row_key(str(row.north), str(row.south))
 		var first: int = mesh_data.v.size()
 		_diamond(mesh_data, Vector3(row.lx, row.ly, row.lz), t - now, MARK_HALF, color)
 		out.strikes.append({"reg": key, "t": t, "pole": pole, "depth": depth_of_age(now - t)})
 		_span(out, "strike", key, first, mesh_data, t, t)
+
+
+## The row a strike fell on, from the latest frame at the strike (`after` - 1) and the one
+## after it. The mark names a register id, which a Cull or a seating may have handed to another
+## row, so the outcome emoji decides: the row that has it as a pole. A label that is no pole of
+## either frame is drawn only on what the register held at the strike, never on a later row.
+static func _struck_row(frames: Array, after: int, reg: String, label: String) -> Dictionary:
+	for i in [after - 1, after]:
+		if i < 0 or i >= frames.size():
+			continue
+		var rows: Dictionary = frames[i].rows
+		if rows.has(reg) and (label == str(rows[reg].north) or label == str(rows[reg].south)):
+			return rows[reg]
+		for row in rows.values():
+			if label == str(row.north) or label == str(row.south):
+				return row
+	if after > 0 and frames[after - 1].rows.has(reg):
+		return frames[after - 1].rows[reg]
+	return {}
 
 
 static func _vertex(mesh_data: Buffers, pos: Vector3, rel_t: float, side: float, up: float,
@@ -380,7 +416,8 @@ static func _xyz(v: Vector3) -> Array:
 	return [v.x, v.y, v.z]
 
 
-## Once per rendered frame. `heads` is [{key, pos, lit}], one per live node of the drawn graph.
+## Once per rendered frame. `heads` is [{north, south, pos, lit}], one per live node of the
+## drawn graph.
 ## An orbit only moves `transform`; in the past only the depth moves.
 func update(history: FieldHistory, now: float, pivot: Node3D, cam: Camera3D, heads: Array) -> void:
 	transform = pivot.transform
@@ -467,7 +504,7 @@ func _head_lines(heads: Array) -> Array:
 	if int(report.get("frames", 0)) == 0:
 		return lines
 	for head in heads:
-		var key := str(head.key)
+		var key := row_key(str(head.north), str(head.south))
 		var to: Vector3 = head.pos
 		var line := {"key": key, "kind": "unrecorded", "from": to, "to": to,
 				"t0": float(report.oldest_t), "lit": false, "hw": W_DARK, "color": DARK_INK}
