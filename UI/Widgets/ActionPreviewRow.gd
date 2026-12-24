@@ -11,12 +11,18 @@ const GlyphLine = preload("res://UI/Widgets/GlyphLine.gd")
 const VerbGlyph = preload("res://Core/Story/VerbGlyph.gd")
 
 const ACTION_KEYS = ["Q", "E", "R", "F"]
+## The hat's reading takes this share of the dock beside the four chips (one each). A line
+## wider than its share is drawn smaller, to fit: nothing of it is cut off.
+const READING_STRETCH := 1.4
 
 # Action buttons - now stores container references with .texture and .label children
 var action_buttons: Dictionary = {}  # "Q", "E", "R", "F" -> {container, texture, label, disabled}
 var current_tool: int = 3
 var current_submenu: String = ""
 var current_projection: Dictionary = {}
+## One glyph line: what the worn hat cares about (Core/UI/HatReadings.gd).
+var _reading_slot: Control = null
+var _reading_line = null
 
 # Styling - colors applied via modulate on the TextureRect (matches ToolSelectionRow)
 var button_color: Color = Color(1.0, 1.0, 1.0)  # Normal state (texture's natural color)
@@ -90,6 +96,8 @@ func _ready():
 	# (ResourcePanel idiom).
 	resized.connect(queue_redraw)
 
+	_create_reading_line()
+
 	# Create Q, E, R, F action buttons (matches 1234 button style)
 	for action_key in ACTION_KEYS:
 		var btn_data = _create_action_button(action_key)
@@ -128,6 +136,41 @@ func render_projection(projection: Dictionary) -> void:
 	for action_key in ACTION_KEYS:
 		var action_info: Dictionary = actions.get(action_key, {})
 		_apply_button_projection(action_key, action_info)
+	_set_reading(str(current_projection.get("reading", "")))
+
+
+func _create_reading_line() -> void:
+	_reading_slot = Control.new()
+	_reading_slot.name = "HatReading"
+	_reading_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_reading_slot.clip_contents = true
+	_reading_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_reading_slot.size_flags_stretch_ratio = READING_STRETCH
+	_reading_line = GlyphLine.new()
+	_reading_line.name = "Line"
+	_reading_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_reading_line.font_size_override = int(GLYPH_FONT_PX)
+	_reading_slot.add_child(_reading_line)
+	_reading_slot.resized.connect(_fit_reading)
+	add_child(_reading_slot)
+
+
+func _set_reading(line: String) -> void:
+	if _reading_line == null:
+		return
+	_reading_slot.visible = line != ""
+	if _reading_line.text() != line:
+		_reading_line.set_line(line)
+	_fit_reading()
+
+
+func _fit_reading() -> void:
+	var want: Vector2 = _reading_line.get_combined_minimum_size()
+	_reading_slot.custom_minimum_size.y = want.y
+	_reading_line.size = want
+	var k := minf(1.0, _reading_slot.size.x / want.x) if want.x > 0.0 and _reading_slot.size.x > 0.0 else 1.0
+	_reading_line.scale = Vector2(k, k)
+	_reading_line.position = (_reading_slot.size - want * k) * 0.5
 
 
 func set_layout_manager(mgr) -> void:
@@ -164,7 +207,8 @@ func get_snapshot() -> Dictionary:
 			continue
 		var btn = action_buttons[key]
 		actions[key] = {"label": btn.label.text, "disabled": btn.disabled, "glyph": str(btn.get("glyph_text", ""))}
-	return {"current_tool": current_tool, "submenu": current_submenu, "actions": actions}
+	return {"current_tool": current_tool, "submenu": current_submenu, "actions": actions,
+			"reading": str(_reading_line.text()) if _reading_line != null else ""}
 
 
 func debug_layout() -> String:

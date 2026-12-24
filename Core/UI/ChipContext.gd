@@ -12,6 +12,11 @@ var farm = null               # economy/affinity source for cost annotation (may
 
 var cost_target: Dictionary = {}
 
+## What the bottom strip reads besides the focus (HatReadings): the marked registers of the
+## graph stood in, [{register_id, attended}] in mark order, and who holds the deals.
+var marked: Array = []
+var quest_manager = null
+
 
 func _init(qc = null, qid: int = -1, bound: bool = false, farm_ref = null) -> void:
 	quantum_computer = qc

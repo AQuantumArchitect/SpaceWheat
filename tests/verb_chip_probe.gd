@@ -9,6 +9,7 @@ extends SceneTree
 const VerbGlyph := preload("res://Core/Story/VerbGlyph.gd")
 const GlyphLine := preload("res://UI/Widgets/GlyphLine.gd")
 const ToolConfig := preload("res://Core/GameState/ToolConfig.gd")
+const HatReadings := preload("res://Core/UI/HatReadings.gd")
 
 var _out: Array = []
 
@@ -199,7 +200,10 @@ func _chip(controller, row, frame: String, key: String, mode_idx: int = -1) -> D
 		ToolConfig.set_frame_mode(frame, mode_idx)
 	await process_frame
 	var actions: Dictionary = controller._build_frame_actions(frame)
-	row.render_projection({"context": "frame", "frame": frame, "submenu_name": "", "actions": actions})
+	# The hat's reading takes its share of the row, so the chips are measured beside it.
+	row.render_projection({"context": "frame", "frame": frame, "submenu_name": "", "actions": actions,
+		"reading": HatReadings.line(str(ToolConfig.get_frame(frame).get("reading", "")),
+			controller._build_chip_context())})
 	var info: Dictionary = actions.get(key, {})
 	var btn: Dictionary = row.action_buttons[key]
 	var action := str(info.get("action", ""))

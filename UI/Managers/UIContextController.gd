@@ -9,6 +9,7 @@ extends Node
 
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const UIProgression = preload("res://UI/Core/UIProgression.gd")
+const HatReadings = preload("res://Core/UI/HatReadings.gd")
 
 var action_bar_manager = null
 var overlay_stack = null
@@ -353,7 +354,10 @@ func _build_action_projection() -> Dictionary:
 		"context": "frame",
 		"frame": current_frame,
 		"submenu_name": "",
-		"actions": {}
+		"actions": {},
+		# The strip's one line: what the worn hat cares about.
+		"reading": HatReadings.line(
+				str(ToolConfig.get_frame(current_frame).get("reading", "")), _build_chip_context())
 	}
 
 	var top_overlay = overlay_stack.get_top() if overlay_stack else null

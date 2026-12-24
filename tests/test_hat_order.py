@@ -37,3 +37,10 @@ def test_the_demos_has_no_verb():
     assert modes, "The Demos has no mode at all"
     actions = block.split('"actions":', 1)[1]
     assert re.sub(r"\s", "", actions).rstrip(",") == "{%s}" % ",".join('"%s":{}' % m for m in modes)
+
+
+def test_every_frame_has_a_reading():
+    """What the bottom strip says for a hat is data on the hat."""
+    for name, hat in _names().items():
+        block = _source().split("\t%s: {" % name, 1)[1].split("\n\t},", 1)[0]
+        assert re.search(r'"reading": "[a-z]+"', block), hat

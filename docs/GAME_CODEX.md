@@ -266,6 +266,13 @@ rest. Verbs unlock separately (`verb_unlocks`, by action id): Chart and Up are a
   playhead is in the past it holds or plays the playhead.
 Meaning is contextual: the active **hat** and **surface** decide what Q/E/R/F do.
 
+Beside the chips the bottom strip reads one line of the glyph language: what the
+worn hat cares about (`Core/UI/HatReadings.gd`, named per hat in ToolConfig as
+`reading`). Captain, Ace, Druid and Spark read the focused register of the graph
+you stand in; the Operator its marked registers, at most six; the Icon the words
+you know; the Merchant the deals and channels you hold; The Demos the story beats
+remembered. An unattended register is dark (`👥🍞?`), never a number.
+
 **Shift or MULTI** shows the full price at the current state of the field.
 Five checked, measurable plots cost 5👥 to strike. If one of them is dark,
 the same press costs 4👥. Gathering releases an empty bank for free. With

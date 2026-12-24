@@ -1001,17 +1001,12 @@ func build_chip_context() -> ChipContext:
 	var positions = _get_selected_positions()
 	var ctx_pos: Vector2i = positions[0] if not positions.is_empty() else GridSentinel.INVALID_POSITION
 	var qid := ctx_pos.x
-	var bound := false
-	if farm and farm.grid and ctx_pos != GridSentinel.INVALID_POSITION:
-		var ctx_plot = farm.grid.get_plot(ctx_pos)
-		var term = ctx_plot.terminal if ctx_plot else null
-		if term == null and farm.terminal_pool \
-				and farm.terminal_pool.has_method("get_terminal_at_grid_pos"):
-			term = farm.terminal_pool.get_terminal_at_grid_pos(ctx_pos)
-		# Attended = a probe is bound. A struck plot stays attended, so Ace F
-		# stays Fast-Fwd on it.
-		bound = term != null and bool(term.is_bound)
-	var ctx := ChipContext.new(qc, qid, bound, farm)
+	var ctx := ChipContext.new(qc, qid, _is_attended(ctx_pos), farm)
+	ctx.quest_manager = InstrumentLocator.resolve_quest_manager(self, farm)
+	var here := _get_current_biome_name()
+	for pos in get_checked_plots():
+		if farm and farm.get_biome_for_row(pos.y) == here:
+			ctx.marked.append({"register_id": pos.x, "attended": _is_attended(pos)})
 	ctx.cost_target = {
 		"target_position": ctx_pos,
 		"cursor_position": _get_grid_position() if _instrument else GridSentinel.INVALID_POSITION,
@@ -1019,6 +1014,18 @@ func build_chip_context() -> ChipContext:
 		"channel_kind": _merchant_channel_kind(),
 	}
 	return ctx
+
+
+## Attended = a probe is bound. A struck plot stays attended, so Ace F stays Fast-Fwd on it.
+func _is_attended(pos: Vector2i) -> bool:
+	if farm == null or farm.grid == null or pos == GridSentinel.INVALID_POSITION:
+		return false
+	var plot = farm.grid.get_plot(pos)
+	var term = plot.terminal if plot else null
+	if term == null and farm.terminal_pool \
+			and farm.terminal_pool.has_method("get_terminal_at_grid_pos"):
+		term = farm.terminal_pool.get_terminal_at_grid_pos(pos)
+	return term != null and bool(term.is_bound)
 
 
 func _build_chip_context() -> ChipContext:

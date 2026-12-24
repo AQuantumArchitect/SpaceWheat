@@ -238,9 +238,11 @@ def test_no_chip_is_ellipsized_at_1280x720_in_any_hat_or_mode(probe):
 
 
 def test_the_four_chips_fit_the_row_in_every_hat_and_mode(probe, capsys):
-    """Summed minimum width of Q E R F against the width the row really has at 1280x720."""
+    """Summed minimum width of Q E R F against the width the four chips really have at 1280x720,
+    beside the hat's reading."""
     geom = probe["geom"]
-    row_w = geom["rects"]["row"][2] - 3 * 6.0     # the row's own width less its three separations
+    row_w = sum(chip[2] for chip in geom["chips"])
+    assert row_w < geom["rects"]["row"][2] - 250.0, "the hat's reading took no share of the row"
     table = {}
     for c in probe["chips"]:
         if c["state"] == "plot":
