@@ -78,20 +78,26 @@ def test_fresh_boot_plays_the_opening_at_player_parity(rig_boot):
     assert nav <= set(rep["slot_keys"]) | set(rep["hat_keys"]) | set(rep["mode_keys"]), (
         sorted(nav), rep["slot_keys"], rep["hat_keys"], rep["mode_keys"])
     assert nav & set(rep["slot_keys"]), "the drive never stood in a graph by its slot key"
-    # A fresh boot charts the root alone. The Forest and the Village are reached by a free
+    # A fresh boot charts the root alone. The Village and the Forest are reached by a free
     # Captain Chart from the cursor on their register in the Demos: the first walk to each is a
-    # plot key then Chart, and the Forest is the first place the drive charts (the wayfinding lesson).
+    # plot key then Chart. The Village comes first (the contracts lesson delivers there), the
+    # Forest second (the wayfinding lesson), and act 0 charts nothing else.
+    walks = rep["walks"]
     first = {}
-    for w in rep.get("walks", []):
+    for w in walks:
         first.setdefault(w["to"], w)
-    for place in ("StarterForest", "Village"):
-        assert place in first, "the drive never walked to %s (walks: %s)" % (place, rep.get("walks"))
+    for place in ("Village", "StarterForest"):
+        assert place in first, "the drive never walked to %s (walks: %s)" % (place, walks)
         presses = first[place]["presses"]
         assert presses[-2][0] == "plot" and presses[-1] == ["verb", "chart"], (place, presses)
-    walks = rep["walks"]
-    assert walks[0]["to"] == "StarterForest" and walks[0]["act"] == "act0", walks[0]
-    assert sum(1 for w in walks if w["act"] == "act0" and ["verb", "chart"] in w["presses"]) == 1, \
-        "act 0 charts exactly the Forest: %s" % [w for w in walks if w["act"] == "act0"]
+    assert walks[0]["to"] == "Village" and walks[0]["act"] == "act0", walks[0]
+    act0 = [w for w in walks if w["act"] == "act0"]
+    charted = list(dict.fromkeys(w["to"] for w in act0 if w["to"] != "TheDemos"))
+    assert charted == ["Village", "StarterForest"], "act 0 charts the Village, then the Forest: %s" % act0
+    # The root is never charted: the way back to it is Up alone.
+    for w in act0:
+        if w["to"] == "TheDemos":
+            assert w["presses"] == [["verb", "ascend"]], w
 
 
 # ---- the patient purchase (2026-12-12): watch the price, re-deal, wait, report -------------
@@ -490,8 +496,36 @@ def test_a_row_off_the_page_is_looked_for_at_its_arcs_place():
     d.walk_to_row_of({"source_flag": "woodlot_door"})     # its place is not charted yet
     charted.add("Woodlot")
     d.walk_to_row_of({"source_flag": "woodlot_contact"})  # two levels below the root
-    d.walk_to_row_of({"source_flag": ""})                 # a lesson: on every page, no walk
     assert walked == ["StarterForest", "Village", "Woodlot"]
+
+    # A lesson sits in an arc like any beat, so it is looked for at that arc's place.
+    del walked[:]
+    d.walk_to_row_of({"tutorial_teaches": "wayfinding", "source_flag": ""})
+    d.walk_to_row_of({"tutorial_teaches": "contracts", "source_flag": ""})
+    d.walk_to_row_of({"tutorial_teaches": "reap_season", "source_flag": ""})
+    assert walked == ["StarterForest", "Village", "TheDemos"]
+    del walked[:]
+    charted.remove("StarterForest")
+    d.walk_to_row_of({"tutorial_teaches": "wayfinding", "source_flag": ""})
+    assert walked == ["TheDemos"]                         # the Forest uncharted: the root lists it
+    del walked[:]
+    d.walk_to_row_of({"source_flag": ""})                 # in no arc: on every page, no walk
+    assert walked == []
+
+
+def test_the_arc_page_is_opened_once_and_only_after_the_walk():
+    """The walk comes before the page opens, so a row elsewhere costs no second open."""
+    H, d = _bare_drive()
+    did = []
+    d.walk_to_row_of = lambda q: did.append("walk " + q["tutorial_teaches"])
+    d.row_key_for = lambda snippet: "G"
+
+    class _Menu:
+        def __getattr__(self, name):
+            return lambda *a, **k: did.append(name)
+    d.menu = _Menu()
+    assert d.choose_story_row("x", quest={"tutorial_teaches": "wayfinding"})
+    assert did == ["walk wayfinding", "open_arc", "pick_row", "accept_row", "close"]
 
 
 def test_a_page_is_reached_by_counted_step_presses(monkeypatch):

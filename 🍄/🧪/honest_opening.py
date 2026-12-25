@@ -66,11 +66,13 @@ PRESS_CLASSES = ("menu", "farm", "nav")
 ACTS = ("setup", "act0", "act1", "act2")
 
 
-def arc_places(flag):
-    """The names from the place of the arc holding beat `flag` up to the root, as the
-    compiled campaign has them; [] when the beat sits in no arc."""
+def arc_places(quest):
+    """The names from the place of the arc holding `quest` up to the root, as the compiled
+    campaign has them: its lesson's arc, else its beat's (as ArcPage reads them); [] when it
+    sits in no arc."""
     data = json.loads(_RUNTIME.read_text(encoding="utf-8"))
-    held = data["beat_arcs"].get(flag)
+    held = (data["lesson_arcs"].get(str(quest.get("tutorial_teaches", "")))
+            or data["beat_arcs"].get(str(quest.get("source_flag", ""))))
     if held is None:
         return []
     at = next(a["at"] for a in data["arcs"] if a["id"] == held["arc"])
@@ -323,25 +325,20 @@ class HonestDrive:
         return {}
 
     def walk_to_row_of(self, quest):
-        """Go where the Arc page lists `quest`, as the Guide sends a player: to the place
-        of its arc, or, while that place is not charted, to the graph holding it (the page
-        lists places directly under you)."""
-        places = arc_places(str(quest.get("source_flag", "")))
-        for name in places:
+        """Stand where the Arc page lists `quest`: the place of its arc, or, while that
+        place is not charted, the graph holding it (the page lists places directly under
+        you). Standing there already presses nothing."""
+        for name in arc_places(quest):
             if self.is_charted(name):
                 self.to_biome(name)
                 return
 
     def choose_story_row(self, snippet, *, quest=None):
+        # The page shows the graph you stand in and the places under it: walk to
+        # where this row is listed, then open the page once.
+        self.walk_to_row_of(quest or self.story_quest(snippet))
         self.menu.open_arc()
         row = self.row_key_for(snippet)
-        if row is None:
-            # The page shows the graph you stand in and the places under it:
-            # walk to where this row is listed and look again.
-            self.menu.close()
-            self.walk_to_row_of(quest or self.story_quest(snippet))
-            self.menu.open_arc()
-            row = self.row_key_for(snippet)
         if row is not None:
             self.menu.pick_row(row.lower())
             self.menu.accept_row(12)
