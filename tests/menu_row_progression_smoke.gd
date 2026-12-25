@@ -85,10 +85,11 @@ func _run() -> void:
 	_check(om.page_beside(1) != "quests/deals", "the right arrow skips it", om.page_beside(1))
 	om.close_all_overlays()
 
-	# The mill is in the lane: step 1 auto-accepts into active_quests.
-	qm.active_quests = {7: {"category": "TUTORIAL", "tutorial_step": 1}}
-	_check(UIProgressionScript.current_tutorial_step() == 1,
-		"step 1 reads from active_quests (the mill is auto-accepted)")
+	qm.active_quests = {7: {"category": "TUTORIAL", "tutorial_step": 3}}
+	_check("quests/deals" not in om.step_list(), "Deals is still locked one step before contracts",
+		str(om.step_list()))
+	qm.active_quests = {7: {"category": "TUTORIAL", "tutorial_step": 4}}
+	_check(UIProgressionScript.current_tutorial_step() == 4, "step 4 reads from active_quests")
 	_check("quests/deals" in om.step_list(), "Deals joins at the contracts step", str(om.step_list()))
 	om.show_page("controls/arc")
 	row.refresh_progression()

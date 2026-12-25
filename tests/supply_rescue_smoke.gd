@@ -145,7 +145,7 @@ func _run() -> void:
 	# The contracts step opens Deals; the walk then names the step keys, and they land there.
 	for q in qm.active_quests.values() + qm.story_offers.values():
 		if q is Dictionary and str(q.get("category", "")) == "TUTORIAL":
-			q["tutorial_step"] = 1
+			q["tutorial_step"] = 4
 	_out["walk_village"] = UIProgression._basket_pay_line()
 	var keys: Array = []
 	for found in RegEx.create_from_string("\\[(.)\\]").search_all(str(_out["walk_village"])):

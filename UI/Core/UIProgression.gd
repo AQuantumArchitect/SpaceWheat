@@ -41,8 +41,8 @@ static func viz_unlock_flags() -> Dictionary:
 
 
 ## Menu id → minimum tutorial_step at which it surfaces (checked ALONGSIDE the
-## flag table). Only Quest Board carries an entry: step 1 ("contracts") is
-## literally where it's taught.
+## flag table). Only Quest Board carries an entry: the step of the "contracts"
+## lesson, which is literally where it's taught.
 static func menu_unlock_step() -> Dictionary:
 	return CampaignRuntime.menu_steps()
 
@@ -916,20 +916,21 @@ static func objective_target() -> Dictionary:
 		return {"key": _page_key(MenuRegistry.PAGE_DEALS), "biome": ""}
 	if str(best.get("category", "")) == "TUTORIAL":
 		var step := int(best.get("tutorial_step", -1))
+		var gate := _lesson_gate(best)
 		# tutorial_arc.json's own "biome" field names where the step's mechanic
 		# actually happens (from_tutorial_def copies it onto the quest dict
 		# verbatim) -- dropping it here left the spotlight pulsing the verb
 		# chip alone, on whatever biome the player already stood on. A player
 		# who never learns to switch biomes first hits a real dead end with no
-		# visual cue to leave (mouse-only campaign wave 4; now step 3
+		# visual cue to leave (mouse-only campaign wave 4; now
 		# "wayfinding" makes the crossing itself the taught beat).
 		var step_biome := str(best.get("biome", ""))
 		# Pulse the VERB chip, carrying the hat so spotlight can switch first.
 		# Returning the hat key as `key` left superposition pulsing 0 forever
 		# (never E) — mash E on Ace paused the sim instead of Hadamarding.
-		if step == 3:
+		if gate == "hadamard":
 			return {"key": _verb_key_of("hadamard"), "hat": _hat_key_carrying("hadamard"), "biome": step_biome}
-		if step == 4:
+		if gate == "bell":
 			# Bell is a walk, not a skip. Pulse the hat, then the mark, then
 			# Gate, then Bell-on-Q. Never pulse R (Gate) while they still
 			# need two checks — that was the dual-[R] Weave lie.
@@ -940,7 +941,7 @@ static func objective_target() -> Dictionary:
 			elif n >= 2:
 				bell["key"] = _verb_key_of("build_gate")
 			return bell
-		if step == 5:
+		if gate == "reap":
 			return {"key": _verb_key_of("reap", ToolConfig.CHORD_SHIFT_HOLD), "hat": _hat_key_carrying("reap"), "biome": step_biome}
 		var unlocks := verb_unlocks()
 		for unlocked_action in unlocks:
@@ -948,8 +949,8 @@ static func objective_target() -> Dictionary:
 				var hat_key := _hat_key_carrying(str(unlocked_action))
 				if hat_key != "":
 					return {"key": hat_key, "biome": step_biome}
-		# No verb entry for this step (reap/contracts ride step-0 Ace verbs;
-		# wayfinding is travel-only): the biome IS the target. The spotlight
+		# No verb entry for this step (core_loop and contracts unlock none of their
+		# own): the biome IS the target. The spotlight
 		# pulses the biome tab while the player stands elsewhere and goes
 		# honestly dark once they arrive — never a guessed key.
 		if step_biome != "":
@@ -1119,6 +1120,14 @@ static func _travel_line(q: Dictionary) -> String:
 	return "▸ [%s] crosses to %s" % [key, want]
 
 
+## What a lesson asks for: the gate of its first gate_sequence_contains predicate.
+static func _lesson_gate(q: Dictionary) -> String:
+	for pred in q.get("state_predicates", []):
+		if pred is Dictionary and str(pred.get("type", "")) == "gate_sequence_contains":
+			return str(pred.get("gate", ""))
+	return ""
+
+
 ## Once the player stands in the step's biome, the banner must name the
 ## next key the same way travel names the rail key.
 ##
@@ -1136,8 +1145,8 @@ static func _travel_line(q: Dictionary) -> String:
 static func _verb_line(q: Dictionary) -> String:
 	if str(q.get("category", "")) != "TUTORIAL":
 		return ""
-	var step := int(q.get("tutorial_step", -1))
-	if step != 3 and step != 4 and step != 5:
+	var gate := _lesson_gate(q)
+	if gate not in ["hadamard", "bell", "reap"]:
 		return ""
 	var tgt := objective_target()
 	var key := str(tgt.get("key", "")).strip_edges().to_upper()
@@ -1152,10 +1161,10 @@ static func _verb_line(q: Dictionary) -> String:
 	if need_frame != "" and wearing != need_frame:
 		return "▸ [%s] %s" % [hat.to_upper(), need_frame.capitalize()]
 	# Reap is a held Shift+Q on the hat that carries it — never remapped onto a plain key, never a hat swap.
-	if step == 5:
+	if gate == "reap":
 		return "▸ %s %s" % [VerbGrammar.reap_chord(), ask]
 	# Bell pair: Operator R opens Gate. Bell sits on Q once two plots are marked.
-	if step == 4:
+	if gate == "bell":
 		var n := _checked_count()
 		if _in_gate_submenu() and n >= 2:
 			return "▸ [Q] Bell"

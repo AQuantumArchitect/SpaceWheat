@@ -5,10 +5,11 @@ drive (🍄/🧪/honest_opening.py) may only send key presses plus the read verb
 a sighted player's eyes stand in for — no fire_flag, grant_standing,
 time_skip, accept_quest or claim seams (it refuses them itself).
 
-Core Loop starts active. The drive accepts Contracts, Wayfinding,
-Superposition, Entanglement and Reap the Season on the Arc, then claims
-each on Charge after doing its work. Wayfinding reveals the Starter Forest
-and uses the orbit grace period, Mass Strike and Mass Gather.
+Wayfinding is offered first: the drive accepts it on the Arc and Charts the
+Starter Forest from the Demos, then uses the orbit grace period, Mass Strike
+and Mass Gather. Core Loop signs itself. Superposition, Entanglement,
+Contracts and Reap the Season are accepted on the Arc too, and each signed
+lesson is claimed on Charge after its work.
 The test requires progress through new_voices and prints the drive report
 with the first stage that could not be reached and its reason.
 
@@ -28,8 +29,8 @@ LONG = pytest.mark.skipif(os.environ.get("SW_SKIP_LONG") == "1",
                           reason="SW_SKIP_LONG=1 — honest opening drive skipped")
 
 REQUIRED = [
-    "act0:core_loop", "act0:contracts", "act0:wayfinding",
-    "act0:superposition", "act0:entanglement", "act0:reap_season",
+    "act0:wayfinding", "act0:core_loop", "act0:superposition",
+    "act0:entanglement", "act0:contracts", "act0:reap_season",
     "first_harvest", "arc_handover:offered", "arc_handover:accepted",
     "village_stirs:offered", "village_stirs:accepted",
     "village_stirs:ready", "village_stirs:claimed",

@@ -54,6 +54,10 @@ def test_arc_teaching_offer_reborn_on_load_and_claimed_pair_stays_claimed(rig_bo
         claimed = step("complete_or_claim", quest_id=quest_id)
         assert claimed.get("completed_or_claimed", False), claimed
 
+    # The first lesson is signed: take it, so the lane holds it across the loads.
+    lesson = next(o for o in offers() if o.get("tutorial_teaches") == "wayfinding")
+    assert step("accept_quest", quest_id=int(lesson.get("id", -1))).get("accepted", False)
+
     # Fire two TEACHING flags through the real firing path.
     for flag_id in ("village_stirs", "spring_connects"):
         fired = step("fire_flag", id=flag_id)

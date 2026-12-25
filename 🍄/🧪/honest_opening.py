@@ -11,7 +11,7 @@ off the screen.
 
 Stages, in order (the drive stops at the first that does not happen, and says
 why):
-  act0:<step>         Core Loop advances; five lessons are signed and claimed
+  act0:<step>         Core Loop signs itself; five lessons are signed and claimed
   first_harvest       fired from the capstone reap
   arc_handover        offered on the Arc tab, then accepted there (handshake:
                       Accept IS the beat)
@@ -46,7 +46,7 @@ import tree_walk  # noqa: E402
 _RUNNER_ROOT = Path(__file__).resolve().parents[1] / "\U0001F39B️"  # 🍄/🎛️
 _RUNTIME = Path(__file__).resolve().parents[2] / "Core" / "Quests" / "data" / "campaign_runtime.json"
 SEL_KEYS = ["g", "h", "j", "k", "l", ";"]
-ACT0 = ["core_loop", "contracts", "wayfinding", "superposition", "entanglement", "reap_season"]
+ACT0 = ["wayfinding", "core_loop", "superposition", "entanglement", "contracts", "reap_season"]
 
 # Verbs this drive is allowed to send. Everything else would be a seam a
 # player does not have.
@@ -450,7 +450,10 @@ class HonestDrive:
         return [p["key"] for p in self.field_plots(biome) if not p.get("attended")]
 
     def wayfinding(self):
-        self.to_biome("StarterForest")
+        # The lesson begins at home: Chart the Forest from the Demos.
+        why = tree_walk.chart_here(self, "StarterForest")
+        if why:
+            return why
         plots = self.field_plots("StarterForest")
         if len(plots) < 2:
             return "StarterForest has fewer than two selectable plots"
@@ -476,6 +479,7 @@ class HonestDrive:
         dk, fk = "TheDemos", "StarterForest"
 
         def core_loop(rnd):
+            tree_walk.walk_to(self, dk)
             self.strike_gather(dk, SEL_KEYS[rnd % len(SEL_KEYS)])
 
         def contracts(rnd):
@@ -515,9 +519,11 @@ class HonestDrive:
                         return f"{biome} plots still dark before the reap: {dark}"
                 self.reap_season(settle=12)
 
-        for lesson, work in zip(ACT0, (core_loop, contracts, wayfinding,
-                                       superposition, entanglement, reap_season)):
-            why = self.run_lesson(lesson, work)
+        works = {"wayfinding": wayfinding, "core_loop": core_loop,
+                 "superposition": superposition, "entanglement": entanglement,
+                 "contracts": contracts, "reap_season": reap_season}
+        for lesson in ACT0:
+            why = self.run_lesson(lesson, works[lesson])
             if why:
                 return why
             self.reached("act0:" + lesson)

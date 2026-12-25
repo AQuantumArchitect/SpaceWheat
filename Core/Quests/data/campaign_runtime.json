@@ -279,7 +279,7 @@
     }
   },
   "menu_steps": {
-    "quests": 1
+    "quests": 4
   },
   "verb_unlocks": {
     "attend": {
@@ -304,13 +304,13 @@
       ]
     },
     "hadamard": {
-      "step": 3
+      "step": 2
     },
     "build_gate": {
-      "step": 4
+      "step": 3
     },
     "gauge_flip": {
-      "step": 4
+      "step": 3
     },
     "rotate_down": {
       "step": 6

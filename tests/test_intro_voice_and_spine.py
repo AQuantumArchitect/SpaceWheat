@@ -158,8 +158,8 @@ def test_reap_formula_is_a_structural_count_not_a_soft_gate_at_zero():
 
 def test_tutorial_step0_and_first_harvest_are_different_doors():
     steps = json.loads(TUTORIAL.read_text(encoding="utf-8"))["steps"]
-    assert steps[0]["tutorial_teaches"] == "core_loop"
-    assert steps[0]["state_predicates"][0]["gate"] == "measure"
+    loop = next(s for s in steps if s["tutorial_teaches"] == "core_loop")
+    assert loop["state_predicates"][0]["gate"] == "measure"
     assert steps[-1]["tutorial_teaches"] == "reap_season"
     flags = json.loads(FLAGS.read_text(encoding="utf-8"))
     if isinstance(flags, dict):
@@ -169,7 +169,7 @@ def test_tutorial_step0_and_first_harvest_are_different_doors():
                 break
     harvest = next(f for f in flags if f.get("id") == "first_harvest")
     assert harvest["predicates"][0]["gate"] == "reap"
-    assert "The Demos sleeps" in steps[0]["body"]
+    assert "The Demos sleeps" in loop["body"]
     assert "attend, strike, gather, reap" in harvest["arc_beat"]
 
 

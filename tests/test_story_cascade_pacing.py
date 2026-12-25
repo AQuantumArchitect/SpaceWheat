@@ -177,7 +177,7 @@ def test_empty_arc_copy_is_player_voice():
 
 def test_superposition_spotlight_is_e_not_the_druid_hat():
     target = src(PROG).split("static func objective_target()")[1].split("static func _hat_key_for_frame")[0]
-    assert 'step == 3' in target
+    assert 'gate == "hadamard"' in target
     assert '_verb_key_of("hadamard")' in target  # E, read from the hat table (never the pause key)
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     assert "_maybe_wear_live_hat" not in qii
@@ -278,7 +278,7 @@ def test_catalog_with_woodlot_offer_does_not_peek_the_mill():
 
 def test_reap_spotlight_is_the_f_chip_not_the_ace_hat():
     target = src(PROG).split("static func objective_target()")[1].split("static func _hat_key_for_frame")[0]
-    assert 'step == 5' in target
+    assert 'gate == "reap"' in target
     assert '"F"' in target
     assert '"hat"' in target
 

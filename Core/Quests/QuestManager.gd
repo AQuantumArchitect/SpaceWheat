@@ -345,13 +345,12 @@ func _refresh_unfired_flags(farm) -> void:
 			_unfired_flags.append(flag)
 
 
-## Load the Act-0 onboarding chain and link each step to unlock the next (linear chain via
-## chain_unlocks; dicts are references, so the nesting is built in one pass).
 ## Act at which an un-satisfied Act-0 tutorial step stops being a commitment
 ## (owner ruling 2026-08-10). Two acts of grace, then it retires itself.
 const TUTORIAL_RETIRE_ACT := 2
 
 
+## Load the Act-0 lessons. Their order is the `tutorial_step` number (_next_lesson).
 func _load_tutorial_arc() -> void:
 	var path := "res://Core/Quests/data/tutorial_arc.json"
 	# One JSON-load authority (slop knot #7); a missing file keeps the old
@@ -370,17 +369,38 @@ func _load_tutorial_arc() -> void:
 		steps = parsed["steps"]
 	elif parsed is Array:
 		steps = parsed
-	for i in steps.size():
-		steps[i]["chain_unlocks"] = [steps[i + 1]] if i + 1 < steps.size() else []
 	_tutorial_steps = steps
 
 
+## The lesson to teach next: the lowest `tutorial_step` whose lesson is in no completed,
+## live or offered TUTORIAL quest. {} when there is none.
+func _next_lesson() -> Dictionary:
+	var taken := {}
+	for pool in [completed_quests, active_quests.values(), story_offers.values()]:
+		for q in pool:
+			if q is Dictionary and str(q.get("category", "")) == "TUTORIAL":
+				taken[str(q.get("tutorial_teaches", ""))] = true
+	var next: Dictionary = {}
+	for step in _tutorial_steps:
+		if not (step is Dictionary) or taken.has(str(step.get("tutorial_teaches", ""))):
+			continue
+		if next.is_empty() or int(step.get("tutorial_step", 0)) < int(next.get("tutorial_step", 0)):
+			next = step
+	return next
+
+
+func _offer_next_lesson() -> void:
+	var step := _next_lesson()
+	if not step.is_empty():
+		offer_tutorial_quest(step)
+
+
 ## Load heal (2026-11-09 soft-lock): offers are session state, so a save made
-## while a SIGNED tutorial step waited on the Arc for Accept [R] (The Loom,
-## the Millwright contract) came back with no active step and no offer —
+## while a SIGNED lesson waited on the Arc for Accept [R] (The Loom,
+## the Millwright contract) came back with no live lesson and no offer —
 ## tutorial_seen blocks maybe_start_tutorial, so the lane was dead for the
-## rest of the run. Re-offer the step after the highest completed one when
-## the lane holds nothing live. No-op on a fresh game or a mid-step save.
+## rest of the run. Offer the next lesson when the lane holds nothing live
+## or offered. No-op on a fresh game or a mid-lesson save.
 func _heal_tutorial_lane(farm) -> void:
 	if farm == null or _tutorial_steps.is_empty() or not ("story_flags_fired" in farm):
 		return
@@ -392,23 +412,12 @@ func _heal_tutorial_lane(farm) -> void:
 	for q in story_offers.values():
 		if q is Dictionary and str(q.get("category", "")) == "TUTORIAL":
 			return
-	var done := {}
-	var top := -1
-	for q in completed_quests:
-		if q is Dictionary and str(q.get("category", "")) == "TUTORIAL":
-			done[str(q.get("tutorial_teaches", ""))] = true
-			top = maxi(top, int(q.get("tutorial_step", -1)))
-	if top < 0:
-		return
-	for step in _tutorial_steps:
-		if step is Dictionary and int(step.get("tutorial_step", -99)) == top + 1 				and not done.has(str(step.get("tutorial_teaches", ""))):
-			offer_tutorial_quest(step)
-			return
+	_offer_next_lesson()
 
 
 ## Offer the first Act-0 quest on a fresh game. Gated by a persisted marker in story_flags_fired
-## ("tutorial_seen") so it never re-offers on a loaded save. Completing each step unlocks the next
-## via _process_chain_unlocks. New games start with this empty; the marker survives save/load.
+## ("tutorial_seen") so it never re-offers on a loaded save. Completing a lesson offers the next
+## one (_offer_next_lesson). New games start with this empty; the marker survives save/load.
 func maybe_start_tutorial(farm) -> void:
 	if farm == null or _tutorial_steps.is_empty():
 		return
@@ -1184,7 +1193,7 @@ func offer_story_quest(quest_def: Dictionary, source_flag: String) -> int:
 
 
 ## Offer a tutorial-chain quest (Act-0 onboarding). Parallel to offer_story_quest; routes through
-## the pipeline's tutorial source. Used by _process_chain_unlocks for linear tutorial progression.
+## the pipeline's tutorial source. Used by _offer_next_lesson.
 func offer_tutorial_quest(quest_def: Dictionary) -> int:
 	if quest_def.is_empty():
 		return -1
@@ -1938,18 +1947,19 @@ func _finalize_quest_completion(quest_id: int, quest: Dictionary, reward, grante
 	completed_quests.append(quest)
 	quest_completed.emit(quest_id, _build_reward_payload(reward, granted_resources))
 	active_quests_changed.emit()
-	# Break #2 — hand the story spine off FROM the tutorial before unlocking the next step, so
-	# the hat/menu the next step teaches is already surfaced (load-bearing: step 3 fires
-	# forest_listener → the Operator hat, before the entanglement step needs it).
+	# Break #2 — hand the story spine off FROM the tutorial before offering the next lesson, so
+	# the hat/menu the next lesson teaches is already surfaced (load-bearing: superposition fires
+	# loom_opens → the Operator hat, before the entanglement lesson needs it).
 	_fire_tutorial_unlock_flags(quest)
-	_process_chain_unlocks(quest)
+	if str(quest.get("category", "")) == "TUTORIAL":
+		_offer_next_lesson()
 	_process_chain_branch(quest)
 
 
 ## Break #2 — tutorial ↔ story-spine handoff. A completed tutorial step FIRES the spine flags it
 ## hands off to (its authored `unlock_flags`), so the spine advances FROM the tutorial instead of
-## racing it on a separate clock. The load-bearing case: step 3 fires `forest_listener`, which
-## unlocks the Operator hat (campaign spec: loom_opens on_open.unlock) that the entanglement step (4) then
+## racing it on a separate clock. The load-bearing case: superposition fires `loom_opens`, which
+## unlocks the Operator hat (campaign spec: loom_opens on_open.unlock) that the entanglement lesson then
 ## tells the player to use — without this, a player with progressive-disclosure enforcement ON
 ## hits a locked hat the tutorial is pointing them at. Idempotent: _fire_story_flag no-ops a flag
 ## the spine already fired from the tutorial's own mechanics (first_breath from signature growth,
@@ -1974,18 +1984,6 @@ func _story_flag_by_id(flag_id: String) -> Dictionary:
 		if f is Dictionary and str(f.get("id", "")) == flag_id:
 			return f
 	return {}
-
-
-## On completion, offer any quests this one unlocks (linear tutorial chains, arc continuations).
-## chain_unlocks is an Array of quest spec dicts; each spec's "source" routes it (tutorial default).
-func _process_chain_unlocks(quest: Dictionary) -> void:
-	var unlocks = quest.get("chain_unlocks", [])
-	if not (unlocks is Array):
-		return
-	for spec in unlocks:
-		if not (spec is Dictionary) or spec.is_empty():
-			continue
-		_offer_chain_spec(spec, quest)
 
 
 ## Faction-siding branch: pick the branch whose condition scores HIGHEST (soft continuous
@@ -2777,14 +2775,19 @@ func restore_from_save_dict(data: Dictionary) -> void:
 	var saved_failed = data.get("failed", [])
 	failed_quests = saved_failed.duplicate(true) if saved_failed is Array else []
 	# Tutorial re-sync (2026-08-17 reorder): a saved TUTORIAL quest embeds its
-	# authored fields verbatim — tutorial_step index, predicates, and the whole
-	# welded remaining chain (chain_unlocks) — from whatever tutorial_arc.json
-	# shipped when the save was written. UIProgression's verb/menu tables key on
-	# the CURRENT indices, so a stale save can point the funnel at the wrong
-	# step, or at one that no longer exists (vocabulary/vocab_escape moved to
-	# the act-3 chapter). Re-key each restored step by its tutorial_teaches name
-	# against the loaded _tutorial_steps; a step with no current counterpart
-	# RETIRES (the same third terminal the act-2 sweep uses — never a fail).
+	# authored fields verbatim — tutorial_step index and predicates — from
+	# whatever tutorial_arc.json shipped when the save was written.
+	# UIProgression's verb/menu tables key on the CURRENT indices, so a stale
+	# save can point the funnel at the wrong step, or at one that no longer
+	# exists (vocabulary/vocab_escape moved to the act-3 chapter). Re-key each
+	# restored step by its tutorial_teaches name against the loaded
+	# _tutorial_steps; a step with no current counterpart RETIRES (the same
+	# third terminal the act-2 sweep uses — never a fail). Saves written while
+	# lessons were welded into a chain carry `chain_unlocks`; nothing reads it.
+	for pool in [active_quests.values(), completed_quests, failed_quests]:
+		for rq0 in pool:
+			if rq0 is Dictionary:
+				rq0.erase("chain_unlocks")
 	var _stale_tutorial_ids: Array = []
 	for rqid in active_quests:
 		var rq: Dictionary = active_quests[rqid]
@@ -2799,7 +2802,7 @@ func restore_from_save_dict(data: Dictionary) -> void:
 		if cur.is_empty():
 			_stale_tutorial_ids.append(rqid)
 			continue
-		for field in ["tutorial_step", "state_predicates", "chain_unlocks",
+		for field in ["tutorial_step", "state_predicates",
 				"body", "tutorial_hint", "math_note", "biome", "unlock_flags"]:
 			if cur.has(field):
 				var v = cur[field]
@@ -2808,20 +2811,16 @@ func restore_from_save_dict(data: Dictionary) -> void:
 				rq.erase(field)
 	for rqid in _stale_tutorial_ids:
 		retire_quest(rqid, "step left the tutorial (campaign reorder)")
-	# Reorder healing: a re-keyed step may now sit at a LATER index than when the
-	# save was written (reap moved from step 1 to the capstone), which silently
-	# skips the steps in between — and any spine flag those steps hand off
-	# (loom_opens → Operator hat) would never fire, deadlocking the run. Fire
-	# every earlier current step's unlock_flags; _fire_story_flag no-ops flags
-	# the save already carries, so the happy path is untouched.
-	for rqid in active_quests:
-		var rq2: Dictionary = active_quests[rqid]
-		if str(rq2.get("category", "")) != "TUTORIAL":
-			continue
-		var restored_idx := int(rq2.get("tutorial_step", 0))
-		for step in _tutorial_steps:
-			if step is Dictionary and int(step.get("tutorial_step", 99)) < restored_idx:
-				_fire_tutorial_unlock_flags(step)
+	# Reorder healing: a COMPLETED lesson's hand-offs (unlock_flags) have fired, so
+	# fire any the save is missing; a lesson not yet done hands off nothing.
+	# _fire_story_flag no-ops flags the save already carries.
+	var done_lessons := {}
+	for cq in completed_quests:
+		if cq is Dictionary and str(cq.get("category", "")) == "TUTORIAL":
+			done_lessons[str(cq.get("tutorial_teaches", ""))] = true
+	for step in _tutorial_steps:
+		if step is Dictionary and done_lessons.has(str(step.get("tutorial_teaches", ""))):
+			_fire_tutorial_unlock_flags(step)
 	# Reorder healing: an ARC quest restored from a save can outlive its author —
 	# if the flag it came from no longer spawns an arc_quest (first_harvest's
 	# duplicate reap quest was deleted), the banked copy is asking for something

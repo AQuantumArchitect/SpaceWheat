@@ -6,9 +6,14 @@ named below or an exact after-string pinned in the three tables here.
 """
 import copy
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+import spec as S  # noqa: E402
+
+HAT = S.hat_keys()  # the compiled text carries the table's keys
 DATA = ROOT / "Core" / "Quests" / "data"
 BEFORE = ROOT / "tests" / "fixtures" / "stage7_before"
 
@@ -17,6 +22,12 @@ FLAG_TEXT: dict = {}
 # {(tutorial_teaches, field): after} for the lesson text a step changes.
 LESSON_TEXT: dict = {
     ("contracts", "tutorial_hint"): "Check the Arc. In the Village, Deals: keep a Millwright contract.",
+    ("core_loop", "body"): "The Demos sleeps — wheat and people, waiting. Go Up to it with the Captain's Up. "
+        "On the Captain [" + HAT["captain"] + "], press F to attend a plot. Wear the Ace [" + HAT["ace"] + "] and press R to strike "
+        "its qubit and collapse it. The Ace also holds the clock: E pauses the world, F runs it on, Q plays it back. "
+        "Return to the Captain [" + HAT["captain"] + "] and press Q to gather what the collapse leaves behind. With a mouse, "
+        "tap a plot to attend it, tap again to strike it, and hold it to gather.",
+    ("core_loop", "tutorial_hint"): "Up to the Demos. Captain F attends, Ace R strikes, Captain Q gathers.",
 }
 # {json_pointer: after} for named runtime values.
 RUNTIME_EDITS: dict = {}
@@ -103,7 +114,10 @@ def test_every_verb_lock_keeps_its_lesson():
     for action, old in old_v.items():
         new = new_v[action]
         assert set(new) == set(old), f"{action}: the kind of lock changed"
-        if "step" in old:
+        if old.get("step") == 0:
+            # Live from the first lesson, whichever lesson is first.
+            assert new["step"] == 0, f"{action} left the first lesson"
+        elif "step" in old:
             assert _lesson_at(new_t, new["step"]) == _lesson_at(old_t, old["step"]), \
                 f"{action} waits on another lesson"
         assert new.get("flags") == old.get("flags"), f"{action}: flags moved"

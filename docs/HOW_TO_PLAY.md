@@ -11,7 +11,7 @@ reference in [docs/design/ARCHETYPE_FRAMES.md](design/ARCHETYPE_FRAMES.md).
 
 You wake in **The Demos** — your own people, wheat and folk — wearing the **Captain** hat (the default —
 that's the `0` key). A toast names the doors; the Hearth Keepers have left
-you a chain of small asks on the quest board.
+you a chain of small asks; the first is to Chart the Forest from home.
 
 1. Pick a plot: `G H J K L ;` (left to right) — or just tap it. **With a mouse or
    touch, the first tap on a plot only selects it; tapping the selected plot again

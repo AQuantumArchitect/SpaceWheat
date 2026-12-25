@@ -121,22 +121,22 @@ def test_unlock_keys_match_the_grammar() -> None:
     assert "VERB_UNLOCK_STEP" not in prog
     runtime = json.loads(src("Core/Quests/data/campaign_runtime.json"))["verb_unlocks"]
     assert runtime["reap"] == {"step": 5}
-    assert runtime["hadamard"] == {"step": 3}
-    assert runtime["build_gate"] == {"step": 4}
+    assert runtime["hadamard"] == {"step": 2}
+    assert runtime["build_gate"] == {"step": 3}
     qii = src("UI/Core/QuantumInstrumentInput.gd")
     reap = qii.split("func _perform_hold_key_action(", 1)[1].split("\nfunc ", 1)[0]
     assert reap.index("is_verb_active(") < reap.index("_run_action(")
     config = src("Core/Quests/data/tutorial_arc.json")
     lessons = [lesson["tutorial_teaches"] for lesson in json.loads(config)["steps"]]
-    assert lessons[3:6] == ["superposition", "entanglement", "reap_season"]
+    assert lessons == ["wayfinding", "core_loop", "superposition", "entanglement", "contracts", "reap_season"]
     guide = src("Core/Campaign/Guide.gd")
     season = guide.split("static func _reap(", 1)[1].split("\nstatic func ", 1)[0]
     assert 'parts.append(["Reap the season", "hold+shift+" + ToolConfig.verb_key(_carrier("reap"), "reap", ToolConfig.CHORD_SHIFT_HOLD)])' in season
     assert 'return _chord(parts, q, "reap")' in season
     verb = prog.split("static func _verb_line(", 1)[1].split("\nstatic func ", 1)[0]
-    assert 'if step == 5:\n\t\treturn "▸ %s %s" % [VerbGrammar.reap_chord(), ask]' in verb
+    assert 'if gate == "reap":\n\t\treturn "▸ %s %s" % [VerbGrammar.reap_chord(), ask]' in verb
     target = prog.split("static func objective_target(", 1)[1].split("\nstatic func ", 1)[0]
-    assert 'if step == 5:\n\t\t\treturn {"key": _verb_key_of("reap", ToolConfig.CHORD_SHIFT_HOLD), "hat": _hat_key_carrying("reap")' in target
+    assert 'if gate == "reap":\n\t\t\treturn {"key": _verb_key_of("reap", ToolConfig.CHORD_SHIFT_HOLD), "hat": _hat_key_carrying("reap")' in target
 
 
 def test_player_copy_uses_attend_for_the_plot_verb() -> None:

@@ -345,9 +345,12 @@ func _locked_pages_and_step_list(gsm, qm) -> void:
 	_check(shell.hints.size() == 1 and "🔒" in str(shell.hints[0]), "with one lock line", str(shell.hints))
 	_check(om.step_list() == ["play", "controls/arc", "controls/guide"], "the Captain at step 0",
 			str(om.step_list()))
-	qm.active_quests = {0: {"category": "TUTORIAL", "tutorial_step": 1}}
+	qm.active_quests = {0: {"category": "TUTORIAL", "tutorial_step": 3}}
+	_check(om.step_list() == ["play", "controls/arc", "controls/guide"], "no Deals at step 3",
+			str(om.step_list()))
+	qm.active_quests = {0: {"category": "TUTORIAL", "tutorial_step": 4}}
 	_check(om.step_list() == ["play", "controls/arc", "quests/deals", "controls/guide"],
-			"Deals joins at step 1", str(om.step_list()))
+			"Deals joins at step 4", str(om.step_list()))
 
 # ---------------------------------------------------------------- the step keys, on the shell
 

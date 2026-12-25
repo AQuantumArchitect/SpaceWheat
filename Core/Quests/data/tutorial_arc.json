@@ -1,59 +1,9 @@
 {
   "_generated": "from Core/Campaign/campaign.json by tools/campaign/build.py — do not edit",
-  "_doc": "Act-0 onboarding chain. A linear sequence of lessons; the loader links each step to unlock the next (chain_unlocks). Each step teaches ONE mechanic and the player does it: lessons are `signed` — accepted on the Arc, held on the Arc page, claimed there when the gate holds (QuestManager.is_charge_hold). Step 0 (core_loop) is the one exception: it is live from the first frame so the first banner is a verb, not a menu. Hints ARE the ask (≤70 chars, first sentence stands alone); the how lives in the world (banner + spotlight), inspect is physics, Guide is the book. display_name is the Arc row title and the banner's name for the lesson. Act 0 teaches the farm verbs: loop, contracts, travel, superposition, entanglement, reap last. Vocabulary is mid-game (act-3); early words come from faction teachings on the road (story_flags.json).",
+  "_doc": "Act-0 onboarding chain. A sequence of lessons; completing one offers the lowest one not yet done (QuestManager._next_lesson). Each step teaches ONE mechanic and the player does it: lessons are `signed` — accepted on the Arc, held on the Arc page, claimed there when the gate holds (QuestManager.is_charge_hold). core_loop is the one exception: it is not signed, so it is live as soon as it is offered. Hints ARE the ask (≤70 chars, first sentence stands alone); the how lives in the world (banner + spotlight), inspect is physics, Guide is the book. display_name is the Arc row title and the banner's name for the lesson. Act 0 teaches: exploring (Chart the Forest from home), the loop, superposition, entanglement, contracts in the Village, reap last. Vocabulary is mid-game (act-3); early words come from faction teachings on the road (story_flags.json).",
   "steps": [
     {
       "tutorial_step": 0,
-      "tutorial_teaches": "core_loop",
-      "hat": "ace",
-      "faction": "Hearth Keepers",
-      "body": "The Demos sleeps — wheat and people, waiting. On the Captain [0], press F to attend a plot. Wear the Ace [9] and press R to strike its qubit and collapse it. Return to the Captain [0] and press Q to gather what the collapse leaves behind. With a mouse, tap a plot to attend it, tap again to strike it, and hold it to gather.",
-      "tutorial_hint": "Captain F attends, Ace R strikes, Captain Q gathers.",
-      "math_note": "Fires once the gate ledger records 1 measure gate (an R-strike, which banks its harvest on the plot) and 1 pop (the Q gather that pays the bank and returns the plot to fog) — structural counts, not soft gates.",
-      "state_predicates": [
-        {
-          "type": "gate_sequence_contains",
-          "gate": "measure",
-          "count": 1
-        },
-        {
-          "type": "gate_sequence_contains",
-          "gate": "pop",
-          "count": 1
-        }
-      ],
-      "display_name": "The Demos Sleeps",
-      "biome": "TheDemos"
-    },
-    {
-      "tutorial_step": 1,
-      "tutorial_teaches": "contracts",
-      "hat": "merchant",
-      "faction": "Millwright's Union",
-      "body": "The Millwright's Union is buying wheat. Accept here, take one of their contracts on the Deals page, deliver it there, then claim the lesson on the Arc. Kept contracts are how a small country eats — and how factions learn your name.",
-      "tutorial_hint": "Check the Arc. In the Village, Deals: keep a Millwright contract.",
-      "math_note": "Signed lesson (not auto-accepted, not auto-claimed): Accept on the Arc keeps it on the Arc page, lit. contracts_kept_gte counts market contracts kept for the faction; one Millwright 🌾 contract is guaranteed on the board while the lesson is open (lesson_offer: a standing deal on the lesson's own board, 2🌾 for 3🍞, held from Accept until the lesson closes). Claim on the Arc.",
-      "signed": true,
-      "lesson_offer": {
-        "faction": "Millwright's Union",
-        "give": {
-          "🌾": 2
-        },
-        "emoji": "🍞",
-        "get": 3
-      },
-      "state_predicates": [
-        {
-          "type": "contracts_kept_gte",
-          "faction": "Millwright's Union",
-          "value": 1
-        }
-      ],
-      "display_name": "A Kept Contract",
-      "biome": "Village"
-    },
-    {
-      "tutorial_step": 2,
       "signed": true,
       "tutorial_teaches": "wayfinding",
       "hat": "captain",
@@ -94,7 +44,30 @@
       "biome": "StarterForest"
     },
     {
-      "tutorial_step": 3,
+      "tutorial_step": 1,
+      "tutorial_teaches": "core_loop",
+      "hat": "ace",
+      "faction": "Hearth Keepers",
+      "body": "The Demos sleeps — wheat and people, waiting. Go Up to it with the Captain's Up. On the Captain [0], press F to attend a plot. Wear the Ace [9] and press R to strike its qubit and collapse it. The Ace also holds the clock: E pauses the world, F runs it on, Q plays it back. Return to the Captain [0] and press Q to gather what the collapse leaves behind. With a mouse, tap a plot to attend it, tap again to strike it, and hold it to gather.",
+      "tutorial_hint": "Up to the Demos. Captain F attends, Ace R strikes, Captain Q gathers.",
+      "math_note": "Fires once the gate ledger records 1 measure gate (an R-strike, which banks its harvest on the plot) and 1 pop (the Q gather that pays the bank and returns the plot to fog) — structural counts, not soft gates.",
+      "state_predicates": [
+        {
+          "type": "gate_sequence_contains",
+          "gate": "measure",
+          "count": 1
+        },
+        {
+          "type": "gate_sequence_contains",
+          "gate": "pop",
+          "count": 1
+        }
+      ],
+      "display_name": "The Demos Sleeps",
+      "biome": "TheDemos"
+    },
+    {
+      "tutorial_step": 2,
       "signed": true,
       "tutorial_teaches": "superposition",
       "hat": "druid",
@@ -117,7 +90,7 @@
       "biome": "StarterForest"
     },
     {
-      "tutorial_step": 4,
+      "tutorial_step": 3,
       "signed": true,
       "tutorial_teaches": "entanglement",
       "hat": "operator",
@@ -137,6 +110,33 @@
       },
       "display_name": "The Loom",
       "biome": "StarterForest"
+    },
+    {
+      "tutorial_step": 4,
+      "tutorial_teaches": "contracts",
+      "hat": "merchant",
+      "faction": "Millwright's Union",
+      "body": "The Millwright's Union is buying wheat. Accept here, take one of their contracts on the Deals page, deliver it there, then claim the lesson on the Arc. Kept contracts are how a small country eats — and how factions learn your name.",
+      "tutorial_hint": "Check the Arc. In the Village, Deals: keep a Millwright contract.",
+      "math_note": "Signed lesson (not auto-accepted, not auto-claimed): Accept on the Arc keeps it on the Arc page, lit. contracts_kept_gte counts market contracts kept for the faction; one Millwright 🌾 contract is guaranteed on the board while the lesson is open (lesson_offer: a standing deal on the lesson's own board, 2🌾 for 3🍞, held from Accept until the lesson closes). Claim on the Arc.",
+      "signed": true,
+      "lesson_offer": {
+        "faction": "Millwright's Union",
+        "give": {
+          "🌾": 2
+        },
+        "emoji": "🍞",
+        "get": 3
+      },
+      "state_predicates": [
+        {
+          "type": "contracts_kept_gte",
+          "faction": "Millwright's Union",
+          "value": 1
+        }
+      ],
+      "display_name": "A Kept Contract",
+      "biome": "Village"
     },
     {
       "tutorial_step": 5,

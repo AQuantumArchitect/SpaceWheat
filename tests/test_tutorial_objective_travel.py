@@ -90,9 +90,8 @@ def test_superpose_and_bell_name_the_verb_key() -> None:
         "after travel, the banner must name Superpose/Bell"
     )
     body = src.split("static func _verb_line(")[1].split("\nstatic func ")[0]
-    assert "tutorial_step" in body
-    assert "step != 3" in body and "step != 4" in body
-    assert "step != 5" in body or "Shift+F" in body
+    assert "_lesson_gate(q)" in body
+    assert 'gate not in ["hadamard", "bell", "reap"]' in body
     assert "get_current_frame" in body, (
         "must read the worn hat — naming [E] on Ace collides with Pause"
     )
@@ -103,11 +102,11 @@ def test_superpose_and_bell_name_the_verb_key() -> None:
     assert "Shift+G then Shift+H" in body, "name the mark before Gate"
     assert "[R] Weave" not in body
     hints = {int(s["tutorial_step"]): s.get("tutorial_hint", "") for s in steps()}
-    superposition = hints[3].lower()
+    superposition = hints[2].lower()
     assert superposition.index("attend") < superposition.index("druid hat") < superposition.index("superpose")
-    assert "[E]" not in hints[3] and "[%s]" % HK["druid"] not in hints[3]
-    assert "Bell pair" in hints[4]
-    assert "[R]" not in hints[4]
+    assert "[E]" not in hints[2] and "[%s]" % HK["druid"] not in hints[2]
+    assert "Bell pair" in hints[3]
+    assert "[R]" not in hints[3]
 
 
 def test_ace_never_does_druid_things() -> None:

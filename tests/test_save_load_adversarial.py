@@ -22,6 +22,8 @@ from pathlib import Path
 
 import pytest
 
+from conftest import godot_or_fail
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -216,3 +218,20 @@ def test_save_floor_smoke(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stdout
     assert "SCRIPT ERROR" not in result.stdout and "Parse Error" not in result.stdout, result.stdout
     assert "second scenario has pristine quest state" in result.stdout, result.stdout
+
+
+def test_an_old_lesson_order_restores_into_the_new_one(tmp_path: Path) -> None:
+    """Contracts live with core_loop done: the next offer is wayfinding, then
+    superposition, and only a completed lesson hands off its flag."""
+    godot_or_fail()
+    env = {**os.environ, "APPDATA": str(tmp_path), "XDG_DATA_HOME": str(tmp_path),
+           "XDG_CONFIG_HOME": str(tmp_path)}
+    result = subprocess.run(
+        [shutil.which("godot"), "--headless", "--audio-driver", "Dummy",
+         "--script", "tests/lessons_restore_smoke.gd"],
+        cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, encoding="utf-8", errors="replace", timeout=120,
+    )
+    assert result.returncode == 0, result.stdout
+    assert "SCRIPT ERROR" not in result.stdout and "Parse Error" not in result.stdout, result.stdout
+    assert "FAIL" not in result.stdout and "PASS  the heal offers core_loop" in result.stdout, result.stdout

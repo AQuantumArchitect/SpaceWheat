@@ -72,11 +72,17 @@ RENAMED = {"remove_biome": "cull"}
 SAME_STEP = {"fast_forward": "play_forward"}
 RETIRED = {"remove_icon"}
 NEW_ROWS = {"incorporate_icon": "inject_icon"}
+# Stage 7b.2 reordered the lessons: superposition moved from step 3 to 2 and entanglement from 4
+# to 3, so the verbs that waited on those lessons wait on the same lessons at their new numbers.
+RENUMBERED = {"hadamard": (3, 2), "build_gate": (4, 3), "gauge_flip": (4, 3)}
 
 
 def test_every_verb_unlocks_where_the_old_table_did(probe):
     walked = {row["action"]: row for row in probe["unlock"]}
     old = {SAME_STEP.get(action, action): step for action, step in ORACLE["min_step"].items()}
+    for action, (was, now) in RENUMBERED.items():
+        assert old[action] == was, action
+        old[action] = now
     # Every verb the old table could name is still in the walk, except the two ruled changes;
     # the new verbs are Pause and the two the ruled changes became.
     assert set(old) - set(walked) == set(RULED_CHANGES) | set(RENAMED) | RETIRED, sorted(set(old) - set(walked))
@@ -125,7 +131,7 @@ def test_reap_waits_on_the_capstone_step_and_the_rest_of_the_table_is_data(probe
     # "after_tutorial" compiles to one past the last tutorial step.
     last = max(int(s["tutorial_step"]) for s in S.tutorial_steps(sp))
     assert runtime["verb_unlocks"]["rotate_up"] == {"step": last + 1}
-    assert runtime["verb_unlocks"]["hadamard"] == {"step": 3}
+    assert runtime["verb_unlocks"]["hadamard"] == {"step": 2}
     assert build.compile_verb_unlocks(sp) == runtime["verb_unlocks"]
 
 

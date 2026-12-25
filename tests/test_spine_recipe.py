@@ -178,8 +178,8 @@ def test_mermaid_names_the_village_band():
     assert "village_stirs --> first_breath" in text
     assert "first_breath --> new_voices" in text
     assert "new_voices --> woodlot_door" in text
-    assert "T2 --> druid_opens" in text
-    assert "T3 --> loom_opens" in text
+    assert "T0 --> druid_opens" in text
+    assert "T2 --> loom_opens" in text
     assert "T4 --> T5" in text
     assert "first_harvest --> arc_handover" in text
     assert "loom_opens --> arc_handover" in text

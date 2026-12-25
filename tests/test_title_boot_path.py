@@ -47,7 +47,7 @@ def test_title_menu_restart_path_reaches_arc_handover(rig_boot) -> None:
         driver.hats.wear("captain", force=True)  # a hat key dismisses the welcome
         welcome = driver.t("overlay_text", under="WelcomeOverlay")
         assert not welcome.get("lines"), welcome
-    assert driver.step_live("core_loop")[0] == "active"
+    assert driver.step_live("wayfinding")[0] == "offer"
     campaign_fired = set(driver.flags()) - {"tutorial_seen"}
     assert not campaign_fired, f"campaign flags fired before field work: {campaign_fired}"
 

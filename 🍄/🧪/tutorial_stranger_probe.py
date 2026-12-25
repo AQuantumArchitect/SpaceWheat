@@ -14,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
 from hat_keys import hats_from  # noqa: E402
+from tree_walk import Walker, chart_here, walk_to  # noqa: E402
 
 _t = [0]
 
@@ -65,16 +66,10 @@ def main():
             print("FINDING:", s)
             findings.append(s)
 
-        def biome_key(name):
-            for s in t("biome_slots").get("parent_ring", []):
-                if s.get("charted") and s.get("name") == name:
-                    return str(s.get("key")).lower()
-            return ""
-
         # 2026-08-17 capstone order: reap moved LAST (once-affordable early,
         # funnel-locked until its step; the entanglement claim pays it).
-        _ORDER = ["core_loop", "contracts", "wayfinding",
-                  "superposition", "entanglement", "reap_season"]
+        _ORDER = ["wayfinding", "core_loop", "superposition",
+                  "entanglement", "contracts", "reap_season"]
 
         def chain_advanced_past(teach):
             # The Act-0 chain is strictly linear (each claim unlocks the next), so a LATER
@@ -118,12 +113,17 @@ def main():
         print("boot wallet:", json.dumps(wallet(), ensure_ascii=False))
         print("offers at boot:", [str(o.get("tutorial_teaches", o.get("body", "")))[:40] for o in offers()])
 
-        dk = biome_key("TheDemos")
-        fk = biome_key("StarterForest")
+        walker = Walker(t, press, hats)
 
-        # STEP 0 core_loop — hint: G (or tap), F attends, R strikes, Q extracts.
+        # STEP 0 wayfinding — from the Demos, Chart the Forest; arrival is the
+        # gate (active_biome_is). This shortcut probe does no more of the lesson.
+        def drive3(_rnd):
+            chart_here(walker, "StarterForest")
+        run_step("wayfinding", drive3)
+
+        # STEP 1 core_loop — hint: G (or tap), F attends, R strikes, Q extracts.
         def drive0(_rnd):
-            press(dk, settle=6)
+            walk_to(walker, "TheDemos")
             hats.wear("ace")
             press("g", settle=6)
             press("f", settle=10)
@@ -131,37 +131,17 @@ def main():
             press("q", settle=10)
         run_step("core_loop", drive0)
 
-        # STEP 1 contracts — hint: C board, accept, deliver 2x🌾. (The 2026-08-17
-        # reorder moved the ceremony up: it now rides the same Ace verbs step 0
-        # taught, and the granary usually holds the grain already.)
-        def drive2(_rnd):
-            if float(wallet().get("🌾", 0)) < 2:
-                press(dk, settle=6)
-                hats.wear("ace")
-                press("g", settle=4)
-                press("f", settle=8)
-                press("r", settle=10)
-                press("q", settle=8)
-        run_step("contracts", drive2, rounds=8)
-
-        # STEP 2 wayfinding — hint: the biome tabs; arrival IS the gate
-        # (active_biome_is). The berry ritual that used to wall both personas
-        # here is mid-game content now (act-3 first_breath).
-        def drive3(_rnd):
-            press(fk, settle=10)
-        run_step("wayfinding", drive3)
-
-        # STEP 3 superposition — hint: the Druid hat, E Hadamard, coherence>=0.3.
+        # STEP 2 superposition — hint: the Druid hat, E Hadamard, coherence>=0.3.
         def drive4(rnd):
-            press(fk, settle=8)
+            walk_to(walker, "StarterForest")
             hats.wear("druid")
             press("ghjkl;"[rnd % 6], settle=4)
             press("e", settle=8)
         run_step("superposition", drive4)
 
-        # STEP 4 entanglement — hint: the Operator, Shift-check two plots, R, pick Bell (Q).
+        # STEP 3 entanglement — hint: the Operator, Shift-check two plots, R, pick Bell (Q).
         def drive5(_rnd):
-            press(fk, settle=8)
+            walk_to(walker, "StarterForest")
             hats.wear("operator")
             # Stray checks accumulate from plain re-presses (re-press on the
             # current plot toggles its checkbox) — clear before checking the
@@ -177,13 +157,25 @@ def main():
             t("time_skip", phrames=300)
         run_step("entanglement", drive5, rounds=8)
 
+        # STEP 4 contracts — hint: C board, accept, deliver 2x🌾. It rides the
+        # Ace verbs core_loop taught; the granary usually holds the grain.
+        def drive2(_rnd):
+            if float(wallet().get("🌾", 0)) < 2:
+                walk_to(walker, "TheDemos")
+                hats.wear("ace")
+                press("g", settle=4)
+                press("f", settle=8)
+                press("r", settle=10)
+                press("q", settle=8)
+        run_step("contracts", drive2, rounds=8)
+
         # STEP 5 reap_season — the CAPSTONE: come home, put the field in play
         # (reap only has material when attended plots are still in the season),
         # then the Ace hat, Shift+F. Locked by the funnel until this step is
         # live; the entanglement claim's 🍼 pays its cost, so a refusal here
         # is a real finding.
         def drive_reap(rnd):
-            press(dk, settle=8)
+            walk_to(walker, "TheDemos")
             hats.wear("ace")
             press("ghjkl;"[rnd % 6], settle=4)
             press("f", settle=8)           # attend — puts the plot in play

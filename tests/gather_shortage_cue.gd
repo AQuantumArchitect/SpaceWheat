@@ -79,6 +79,15 @@ func _run() -> void:
 	var econ = farm.economy
 	var om = shell.overlay_manager
 	var abm = root.get_node_or_null("/root/ActiveBiomeManager")
+	# The playtest's lesson is the loop: take and finish the first lesson (a
+	# signed one waits on the Arc), and the loop lesson signs itself.
+	for offer in shell.quest_manager.story_offers.values():
+		if str(offer.get("tutorial_teaches", "")) == "wayfinding":
+			shell.quest_manager.accept_quest(offer)
+			var id := int(offer.get("id", -1))
+			shell.quest_manager._finalize_quest_completion(id, shell.quest_manager.active_quests[id], null, {})
+			break
+	await _frames(30)
 	_out["tutorial_step"] = UIProgression.current_tutorial_step()
 	var home := str(abm.get_active_biome()) if abm != null else ""
 
@@ -108,21 +117,21 @@ func _run() -> void:
 	if abm != null:
 		abm.set_active_biome("Village")
 	await _frames(5)
-	# Deals opens from tutorial step 1. Before it, the supply door is locked like every
+	# Deals opens from the contracts lesson, tutorial step 4. Before it, the supply door is locked like every
 	# other door to that page.
-	if int(_out["tutorial_step"]) != 0:
-		_fail("the probe did not start at tutorial step 0: %s" % str(_out["tutorial_step"]))
+	if int(_out["tutorial_step"]) != 1:
+		_fail("the probe did not start at the loop lesson, tutorial step 1: %s" % str(_out["tutorial_step"]))
 	om.open_board_on_supply("🧺")
 	await _frames(5)
 	if om.page_id() != MenuRegistry.FARM:
 		_fail("the supply door opened a locked page: %s" % om.page_id())
 	for q in shell.quest_manager.active_quests.values() + shell.quest_manager.story_offers.values():
 		if str(q.get("category", "")) == "TUTORIAL":
-			q["tutorial_step"] = 1
+			q["tutorial_step"] = 4
 	om.open_board_on_supply("🧺")
 	await _frames(5)
 	if om.page_id() != MenuRegistry.PAGE_DEALS:
-		_fail("the supply door did not open Deals at step 1: %s" % om.page_id())
+		_fail("the supply door did not open Deals at step 4: %s" % om.page_id())
 	var g2 := _cue("on_market")
 	if Guide.shortage != "🧺":
 		_fail("on the Market the cue lost the basket walk: %s" % str(g2.get("text", "")))
