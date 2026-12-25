@@ -486,7 +486,8 @@ class HonestDrive:
                 # Attend to the Arc page before leaving for the lesson's Market.
                 self.menu.open_arc()
                 self.menu.close()
-                return self.millwright_delivery(pays="🍞", biome="TheDemos")
+                self.to_biome("Village")
+                return self.millwright_delivery(pays="🍞", biome="Village")
 
         def wayfinding(rnd):
             if rnd == 0:

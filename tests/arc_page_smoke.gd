@@ -83,6 +83,8 @@ func _run() -> void:
 	var compiled := CampaignRuntime.arc(str(arc["arc"]))
 	_check(str(sec["note"]) == GlyphLanguage.path(compiled["at"]) + "  " + "%d/%d" % [int(arc["step"]) + 1, compiled["steps"].size()],
 			"the note is the arc's place as a path, then n/N", str(sec["note"]))
+	_check(str(sec["arc"]) == "breath" and str(sec["note"]) == GlyphLanguage.path(["👥/🌾", "🦅/🐇"]) + "  1/2",
+			"first_breath is the first of breath's two steps, on the Forest", str(sec["note"]))
 	print("ARC_PAGE_NOTE ", str(sec["note"]).split("  ")[0])
 	_check(int(sec["indent"]) == 1, "a place one below where you stand is one deep", str(sec["indent"]))
 	var it: Dictionary = page["charges"][0]
@@ -156,19 +158,26 @@ func _run() -> void:
 	for sec3 in page3["sections"]:
 		print("ARC_PAGE_LINE ", sec3["header"])
 
-	# 3c. the page is the graph you stand in and the places directly under it
+	# 3c. the page is the graph you stand in and the places directly under it; a lesson
+	# is a charge like any other, on the place of its arc
 	var lesson: Dictionary = qm.active_quests[1]
 	lesson["signed"] = true
-	qm.active_quests = {1: lesson}
+	var walking := {"id": 2, "category": "TUTORIAL", "tutorial_teaches": "wayfinding", "status": "active",
+		"body": "Walk to the forest.", "display_name": "Wayfinding",
+		"state_predicates": [{"type": "active_biome_is", "biome": "StarterForest"}]}
+	qm.active_quests = {1: lesson, 2: walking}
 	qm.story_offers = {7: BREATH.duplicate(true)}
 	var shell := ShellStub.new()
 	shell.quest_manager = qm
 	shell.add_to_group("player_shell")
 	root.add_child(shell)
 	_check(int(UIProgression.waiting_arc_offer().get("id", -1)) == 7, "the banner sees the waiting offer")
+	_check(ArcPage.row_of(qm, walking, farm) >= 0, "the Forest's lesson is on the page from the root")
+	_check(ArcPage.row_of(qm, lesson, farm) >= 0, "the root's lesson is on the page from the root")
 	farm.stand_in("Village")
 	_check(ArcPage.row_of(qm, BREATH, farm) == -1, "from the Village the Forest's offer is not on the page")
-	_check(ArcPage.row_of(qm, lesson, farm) >= 0, "a lesson is on the page from the Village")
+	_check(ArcPage.row_of(qm, walking, farm) == -1, "from the Village the Forest's lesson is not on the page")
+	_check(ArcPage.row_of(qm, lesson, farm) == -1, "a lesson on the root is above the Village, not on its page")
 	_check(UIProgression._waiting_arc_row_key() == "", "no row letter is named for an offer that is off the page")
 	farm.stand_in("StarterForest")
 	var here := ArcPage.build(qm, farm)
@@ -177,11 +186,24 @@ func _run() -> void:
 	for sec4 in here["sections"]:
 		if str(sec4["arc"]) == str(arc["arc"]):
 			_check(int(sec4["indent"]) == 0, "the graph you stand in is not indented", str(sec4["indent"]))
-	_check(ArcPage.row_of(qm, lesson, farm) >= 0, "a lesson is on the page from the Forest")
+	_check(ArcPage.row_of(qm, walking, farm) >= 0, "the Forest's lesson is on the page from the Forest")
 	_check(UIProgression._waiting_arc_row_key() == ["G", "H", "J", "K", "L", ";", "'"][at_row],
 			"the named row letter is the offer's row on the page", UIProgression._waiting_arc_row_key())
 	shell.queue_free()
 	farm.stand_in("TheDemos")
+
+	# 3d. the arc holding a held lesson comes first, ahead of authored order
+	var handover := {"id": 9, "category": "ARC", "source_flag": "arc_handover", "display_name": "The Wheel",
+		"body": "Yours.", "status": "story", "state_predicates": []}
+	var mill := {"id": 3, "category": "TUTORIAL", "tutorial_teaches": "contracts", "status": "active",
+		"body": "Keep one.", "display_name": "A Kept Contract", "state_predicates": []}
+	qm.story_offers = {9: handover}
+	qm.active_quests = {}
+	_check(str(ArcPage.structure(qm, farm)["sections"][0]["arc"]) == "season", "the offer's arc is season")
+	qm.active_quests = {3: mill}
+	var both: Array = ArcPage.structure(qm, farm)["sections"]
+	_check(str(both[0]["arc"]) == "mill" and str(both[1]["arc"]) == "season",
+			"the arc with the held lesson is first", str(both.map(func(s): return s["arc"])))
 
 	# 4. tabs: one Arc tab, no Charge tab
 	var names: Array = []

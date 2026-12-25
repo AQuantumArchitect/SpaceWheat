@@ -528,7 +528,6 @@
          "tutorial_teaches": "core_loop",
          "hat": "ace",
          "faction": "Hearth Keepers",
-         "biome": "TheDemos",
          "body": "The Demos sleeps — wheat and people, waiting. On the Captain [{$hat.captain}], press F to attend a plot. Wear the Ace [{$hat.ace}] and press R to strike its qubit and collapse it. Return to the Captain [{$hat.captain}] and press Q to gather what the collapse leaves behind. With a mouse, tap a plot to attend it, tap again to strike it, and hold it to gather.",
          "tutorial_hint": "Captain F attends, Ace R strikes, Captain Q gathers.",
          "math_note": "Fires once the gate ledger records 1 measure gate (an R-strike, which banks its harvest on the plot) and 1 pop (the Q gather that pays the bank and returns the plot to fog) — structural counts, not soft gates.",
@@ -551,9 +550,8 @@
          "tutorial_teaches": "contracts",
          "hat": "merchant",
          "faction": "Millwright's Union",
-         "biome": "TheDemos",
          "body": "The Millwright's Union is buying wheat. Accept here, take one of their contracts on the Deals page, deliver it there, then claim the lesson on the Arc. Kept contracts are how a small country eats — and how factions learn your name.",
-         "tutorial_hint": "Check the Arc. Then Deals: keep a Millwright contract.",
+         "tutorial_hint": "Check the Arc. In the Village, Deals: keep a Millwright contract.",
          "math_note": "Signed lesson (not auto-accepted, not auto-claimed): Accept on the Arc keeps it on the Arc page, lit. contracts_kept_gte counts market contracts kept for the faction; one Millwright 🌾 contract is guaranteed on the board while the lesson is open (lesson_offer: a standing deal on the lesson's own board, 2🌾 for 3🍞, held from Accept until the lesson closes). Claim on the Arc.",
          "signed": true,
          "lesson_offer": {
@@ -579,7 +577,6 @@
          "tutorial_teaches": "wayfinding",
          "hat": "captain",
          "faction": "Hearth Keepers",
-         "biome": "StarterForest",
          "body": "The Demos is one country on a wider island. Past the hedge, the Starter Forest keeps older words in fog. In the Demos, put the cursor on 🦅/🐇 and press Captain [{$hat.captain}] [R] Chart, which costs nothing. That opens the forest: stand under its canopy. Attend every bubble by hand: tap one to select it, tap again to open it (on the Captain, F does the same; on the Ace, R strikes; on the Captain, Q gathers). Then drag the empty dark to turn the graph and see it from every side. Last, hold Shift and tap bubbles to select many, then on the Ace Shift+R strikes them all, and on the Captain Shift+Q gathers what they banked and lets those plots go. Then back to the Arc: claim it there, and take the next door.",
          "tutorial_hint": "Cursor on 🦅/🐇, Captain [{$hat.captain}] [R] Chart. Then attend the Starter Forest.",
          "math_note": "Five structural predicates (smooth_and), met in order of play. active_biome_is scores 1.0 the instant StarterForest is under your feet; biome_explored scores 1.0 once every plot of the forest is out of the fog (select each plot, then tap again or press F). The 'orbit' gate is recorded by the first meaningful click-drag on the 3D graph (QuantumField3D) — or, after QuestManager.ORBIT_GRACE_SEC with the field attended, by the lesson itself, so a keyboard-only player is never stuck. The .batch_strike. gate is recorded by one Mass Strike (Shift+R over two or more marked plots); the .batch_gather. gate is recorded by one Mass Gather (Shift+Q) after it. Mass Attend (Shift+F) is not taught here. The Mass Gather lets the probes go and returns the forest to fog, so biome_explored may end false at completion. Step ids and indices are unchanged: this stays the one wayfinding step.",
@@ -620,7 +617,6 @@
          "tutorial_teaches": "superposition",
          "hat": "druid",
          "faction": "Hearth Keepers",
-         "biome": "StarterForest",
          "body": "A qubit need not pick a side. Attend a qubit with the Captain hat (F) so you can see its poles. Then wear the Druid hat and superpose that qubit to spread it across both poles.",
          "tutorial_hint": "Attend a qubit first, then wear the Druid hat and superpose it.",
          "math_note": "Fires the instant the gate ledger records 1 hadamard (a single Druid E) — a structural count, not a soft gate. The forest's resting coherence used to auto-claim this step on arrival, skipping the lesson and handing the Operator hat before the player had superposed.",
@@ -643,7 +639,6 @@
          "tutorial_teaches": "entanglement",
          "hat": "operator",
          "faction": "Hearth Keepers",
-         "biome": "StarterForest",
          "body": "A qubit alone is a wheel. Two qubits woven together are a loom — touch one and the other answers, however far apart they drift. Claim the weave and it leaves you a 🍼: an age of effort, ensouled — the only thing that can turn a season.",
          "tutorial_hint": "Mark two plots in the same biome, then weave them into a Bell pair.",
          "math_note": "Fires the instant the gate ledger records 1 bell gate (a single Bell weave) — a structural count, not a soft gate. Completing this weave hands you 1 🍼 — the reap capstone's cost, paid forward.",
@@ -665,7 +660,6 @@
          "tutorial_teaches": "reap_season",
          "hat": "captain",
          "faction": "Hearth Keepers",
-         "biome": "TheDemos",
          "body": "Attend, strike, gather — three verbs. The fourth turns time itself: reap the season. This is the end of the season. Everything that's attended pays out on its whole state, so the more you attend, the more you reap — one of the best ways to earn 🦅 eagles, which you will need later. This first time, attend every bubble before you reap. Anything you have struck but not gathered is gathered for you. It costs the 🍼 the loom left you. Wear the Captain [{$hat.captain}] and hold Shift+Q. With a mouse, hold Shift and hold the Q chip. Every country ahead runs on these four verbs.",
          "tutorial_hint": "Captain: hold Shift+Q reaps the season.",
          "math_note": "Fires on 1 recorded reap gate — a structural count over the durable gate ledger (survives save/load; a refused reap does not count). Reap only has material when attended plots are still in play (a gathered plot left the season). Reap costs follow the sequence 1,1,2,3,5,8,…🍼; the entanglement step's claim paid your first.",
@@ -2181,56 +2175,56 @@
    ],
    "arcs": [
     {
-     "id": "first_harvest",
-     "title": "First Harvest",
+     "id": "demos",
+     "title": "The Demos",
      "at": [
       "👥/🌾"
      ],
      "steps": [
+      [
+       {
+        "arc": "season"
+       },
+       {
+        "arc": "milk"
+       },
+       {
+        "arc": "voice"
+       },
+       {
+        "arc": "forest"
+       },
+       {
+        "arc": "village"
+       },
+       {
+        "arc": "ledger"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "season",
+     "title": "First Fruits",
+     "at": [
+      "👥/🌾"
+     ],
+     "steps": [
+      [
+       {
+        "lesson": "core_loop"
+       }
+      ],
+      [
+       {
+        "lesson": "reap_season"
+       }
+      ],
       [
        {
         "beat": "first_harvest"
        }
-      ]
-     ]
-    },
-    {
-     "id": "loom_opens",
-     "title": "The Loom Opens",
-     "at": [
-      "👥/🌾",
-      "🦅/🐇"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "loom_opens"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "druid_opens",
-     "title": "The Druid Answers",
-     "at": [
-      "👥/🌾",
-      "🦅/🐇"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "druid_opens"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "arc_handover",
-     "title": "The Wheel Is Yours",
-     "at": [
-      "👥/🌾"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "arc_handover"
@@ -2239,22 +2233,99 @@
      ]
     },
     {
-     "id": "village_stirs",
-     "title": "The Village Stirs",
+     "id": "milk",
+     "title": "The Milk Runs Out",
      "at": [
-      "👥/🌾",
-      "💰/⚙"
+      "👥/🌾"
      ],
      "steps": [
       [
        {
-        "beat": "village_stirs"
+        "beat": "milk_runs_out"
+       }
+      ],
+      [
+       {
+        "beat": "find_the_milk"
+       }
+      ],
+      [
+       {
+        "beat": "milk_at_home"
        }
       ]
      ]
     },
     {
-     "id": "first_breath",
+     "id": "voice",
+     "title": "New Voices",
+     "at": [
+      "👥/🌾"
+     ],
+     "steps": [
+      [
+       {
+        "beat": "new_voices"
+       }
+      ],
+      [
+       {
+        "beat": "island_stops_asking"
+       },
+       {
+        "beat": "edge_of_the_enclave"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "forest",
+     "title": "The Forest Listens",
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
+     "steps": [
+      [
+       {
+        "lesson": "wayfinding"
+       }
+      ],
+      [
+       {
+        "beat": "druid_opens"
+       }
+      ],
+      [
+       {
+        "lesson": "superposition"
+       }
+      ],
+      [
+       {
+        "beat": "loom_opens"
+       }
+      ],
+      [
+       {
+        "lesson": "entanglement"
+       }
+      ],
+      [
+       {
+        "arc": "breath"
+       },
+       {
+        "arc": "druids_loop"
+       },
+       {
+        "beat": "serfs_ledger"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "breath",
      "title": "First Breath",
      "at": [
       "👥/🌾",
@@ -2265,17 +2336,7 @@
        {
         "beat": "first_breath"
        }
-      ]
-     ]
-    },
-    {
-     "id": "spiral_breaks",
-     "title": "The Spiral Breaks",
-     "at": [
-      "👥/🌾",
-      "🦅/🐇"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "spiral_breaks"
@@ -2284,64 +2345,156 @@
      ]
     },
     {
-     "id": "milk_runs_out",
-     "title": "The Milk Runs Out",
+     "id": "druids_loop",
+     "title": "The Druid's Loop",
      "at": [
-      "👥/🌾"
+      "👥/🌾",
+      "🦅/🐇"
      ],
      "steps": [
       [
        {
-        "beat": "milk_runs_out"
+        "beat": "forest_evolving"
+       }
+      ],
+      [
+       {
+        "beat": "forest_listener"
+       }
+      ],
+      [
+       {
+        "beat": "forest_communion"
+       }
+      ],
+      [
+       {
+        "beat": "loop_remembers"
        }
       ]
      ]
     },
     {
-     "id": "find_the_milk",
-     "title": "Find the Milk",
+     "id": "village",
+     "title": "The Village",
      "at": [
-      "👥/🌾"
+      "👥/🌾",
+      "💰/⚙"
      ],
      "steps": [
       [
        {
-        "beat": "find_the_milk"
+        "arc": "mill"
+       },
+       {
+        "arc": "paths"
+       },
+       {
+        "arc": "character"
+       },
+       {
+        "arc": "timber"
+       },
+       {
+        "arc": "spring"
+       },
+       {
+        "beat": "two_tables"
        }
       ]
      ]
     },
     {
-     "id": "milk_at_home",
-     "title": "Milk at Home",
+     "id": "mill",
+     "title": "Apprentice to the Mill",
      "at": [
-      "👥/🌾"
+      "👥/🌾",
+      "💰/⚙"
      ],
      "steps": [
       [
        {
-        "beat": "milk_at_home"
+        "lesson": "contracts"
+       }
+      ],
+      [
+       {
+        "beat": "village_stirs"
+       }
+      ],
+      [
+       {
+        "beat": "mill_wakes"
+       }
+      ],
+      [
+       {
+        "beat": "mill_master"
        }
       ]
      ]
     },
     {
-     "id": "new_voices",
-     "title": "New Voices",
+     "id": "paths",
+     "title": "The Village Chooses",
      "at": [
-      "👥/🌾"
+      "👥/🌾",
+      "💰/⚙"
      ],
      "steps": [
       [
        {
-        "beat": "new_voices"
+        "beat": "five_doors"
+       },
+       {
+        "beat": "village_path_commons"
+       },
+       {
+        "beat": "village_path_industrial"
+       },
+       {
+        "beat": "village_path_artisan"
+       },
+       {
+        "beat": "village_path_watched"
+       },
+       {
+        "beat": "village_path_cemetery"
        }
       ]
      ]
     },
     {
-     "id": "woodlot_door",
-     "title": "Timber Country — The Door",
+     "id": "character",
+     "title": "The Island Wakes",
+     "at": [
+      "👥/🌾",
+      "💰/⚙"
+     ],
+     "steps": [
+      [
+       {
+        "beat": "island_lives"
+       }
+      ],
+      [
+       {
+        "beat": "village_identity"
+       }
+      ],
+      [
+       {
+        "beat": "eagle_overhead"
+       },
+       {
+        "beat": "island_free"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "timber",
+     "title": "Timber Country",
      "at": [
       "👥/🌾",
       "💰/⚙",
@@ -2352,66 +2505,22 @@
        {
         "beat": "woodlot_door"
        }
-      ]
-     ]
-    },
-    {
-     "id": "woodlot_contact",
-     "title": "Timber Country — First Contact",
-     "at": [
-      "👥/🌾",
-      "💰/⚙",
-      "👥/🍞"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "woodlot_contact"
        }
-      ]
-     ]
-    },
-    {
-     "id": "lumber_flows",
-     "title": "Timber Country — The Teaching",
-     "at": [
-      "👥/🌾",
-      "💰/⚙",
-      "👥/🍞"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "lumber_flows"
        }
-      ]
-     ]
-    },
-    {
-     "id": "woodlot_wakes",
-     "title": "Timber Country — The Woodlot Wakes",
-     "at": [
-      "👥/🌾",
-      "💰/⚙",
-      "👥/🍞"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "woodlot_wakes"
        }
-      ]
-     ]
-    },
-    {
-     "id": "timber_rhythm",
-     "title": "Timber Country — The Timber Rhythm",
-     "at": [
-      "👥/🌾",
-      "💰/⚙",
-      "👥/🍞"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "timber_rhythm"
@@ -2420,8 +2529,8 @@
      ]
     },
     {
-     "id": "spring_door",
-     "title": "Spring Country — The Door",
+     "id": "spring",
+     "title": "Spring Country",
      "at": [
       "👥/🌾",
       "💰/⚙",
@@ -2432,82 +2541,27 @@
        {
         "beat": "spring_door"
        }
-      ]
-     ]
-    },
-    {
-     "id": "spring_contact",
-     "title": "Spring Country — First Contact",
-     "at": [
-      "👥/🌾",
-      "💰/⚙",
-      "🔥/❄"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "spring_contact"
        }
-      ]
-     ]
-    },
-    {
-     "id": "spring_connects",
-     "title": "Spring Country — The Teaching",
-     "at": [
-      "👥/🌾",
-      "💰/⚙",
-      "🔥/❄"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "spring_connects"
        }
-      ]
-     ]
-    },
-    {
-     "id": "spring_wakes",
-     "title": "Spring Country — The Mill Pond",
-     "at": [
-      "👥/🌾",
-      "💰/⚙",
-      "🔥/❄"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "spring_wakes"
        }
-      ]
-     ]
-    },
-    {
-     "id": "pond_depths",
-     "title": "What Survives — The Pond Holds Its Depths",
-     "at": [
-      "👥/🌾",
-      "💰/⚙",
-      "🔥/❄"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "pond_depths"
        }
-      ]
-     ]
-    },
-    {
-     "id": "pond_breathes",
-     "title": "What Survives — Make It Breathe",
-     "at": [
-      "👥/🌾",
-      "💰/⚙",
-      "🔥/❄"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "pond_breathes"
@@ -2516,277 +2570,8 @@
      ]
     },
     {
-     "id": "two_tables",
-     "title": "Two Tables",
-     "at": [
-      "👥/🌾",
-      "💰/⚙"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "two_tables"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "forest_evolving",
-     "title": "The Forest Stirs",
-     "at": [
-      "👥/🌾",
-      "🦅/🐇"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "forest_evolving"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "forest_listener",
-     "title": "The Forest Listens Back",
-     "at": [
-      "👥/🌾",
-      "🦅/🐇"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "forest_listener"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "forest_communion",
-     "title": "The Druid's Loop",
-     "at": [
-      "👥/🌾",
-      "🦅/🐇"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "forest_communion"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "loop_remembers",
-     "title": "What Survives — The Loop Remembers",
-     "at": [
-      "👥/🌾",
-      "🦅/🐇"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "loop_remembers"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "mill_wakes",
-     "title": "The Mill Runs",
-     "at": [
-      "👥/🌾",
-      "💰/⚙"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "mill_wakes"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "mill_master",
-     "title": "Master of the Mill",
-     "at": [
-      "👥/🌾",
-      "💰/⚙"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "mill_master"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "island_lives",
-     "title": "Your Village — The Island Wakes",
-     "at": [
-      "👥/🌾",
-      "💰/⚙"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "island_lives"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "village_identity",
-     "title": "Your Village — A Character",
-     "at": [
-      "👥/🌾",
-      "💰/⚙"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "village_identity"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "five_doors",
-     "title": "Your Village — Five Keys",
-     "at": [
-      "👥/🌾",
-      "💰/⚙"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "five_doors"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "eagle_overhead",
-     "title": "The Eagle Overhead",
-     "at": [
-      "👥/🌾",
-      "💰/⚙"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "eagle_overhead"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "serfs_ledger",
-     "title": "The Serfs' Ledger",
-     "at": [
-      "👥/🌾",
-      "🦅/🐇"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "serfs_ledger"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "island_stops_asking",
-     "title": "The Island Stops Asking",
-     "at": [
-      "👥/🌾"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "island_stops_asking"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "village_path_commons",
-     "title": "Village Path — The Blessed Commons",
-     "at": [
-      "👥/🌾",
-      "💰/⚙"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "village_path_commons"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "village_path_industrial",
-     "title": "Village Path — The Manufactory",
-     "at": [
-      "👥/🌾",
-      "💰/⚙"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "village_path_industrial"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "village_path_artisan",
-     "title": "Village Path — The Artisan Guild",
-     "at": [
-      "👥/🌾",
-      "💰/⚙"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "village_path_artisan"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "village_path_watched",
-     "title": "Village Path — The Eagle's Gaze",
-     "at": [
-      "👥/🌾",
-      "💰/⚙"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "village_path_watched"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "village_path_cemetery",
-     "title": "Village Path — The Cemetery",
-     "at": [
-      "👥/🌾",
-      "💰/⚙"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "village_path_cemetery"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "ledger_opens",
-     "title": "The Ledger Opens",
+     "id": "ledger",
+     "title": "The Blood Ledger",
      "at": [
       "👥/🌾",
       "🦅/🩸"
@@ -2796,49 +2581,10 @@
        {
         "beat": "ledger_opens"
        }
-      ]
-     ]
-    },
-    {
-     "id": "edge_of_the_enclave",
-     "title": "The Edge of the Enclave",
-     "at": [
-      "👥/🌾"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "edge_of_the_enclave"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "empire_imposes",
-     "title": "The Ledger Imposes One Shape",
-     "at": [
-      "👥/🌾",
-      "🦅/🩸"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "empire_imposes"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "island_free",
-     "title": "The Demos — Free",
-     "at": [
-      "👥/🌾",
-      "💰/⚙"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "island_free"
        }
       ]
      ]

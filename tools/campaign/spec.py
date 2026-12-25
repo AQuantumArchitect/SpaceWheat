@@ -228,7 +228,9 @@ def start_biomes(spec: dict) -> list:
 # `acts`: an `arcs` list. An arc is an ordered list of STEPS; a step is a list
 # of 1 to 6 CHARGES open together; a charge is {"beat": id}, {"arc": id},
 # {"lesson": id} or {"branch": group}. An offered beat takes one Charge slot, a
-# milestone (a beat with no `offer`) takes none, a nested arc takes its peak.
+# milestone (a beat with no `offer`) takes none, and neither does a nested arc:
+# arcs nest as places nest, so its charges are counted on its own place. An arc's
+# peak is its own widest step.
 
 CHARGE_ALLOTMENT = 6
 STEP_WIDTH_MAX = 6
@@ -259,31 +261,26 @@ def _is_offered(beat: dict) -> bool:
     return beat.get("offer") is not None
 
 
-def charge_slots(spec: dict, charge: dict, _beats=None, _arcs=None, _stack=()) -> int:
-    """Charge slots the charge needs while open (a nested arc: its peak)."""
+def charge_slots(spec: dict, charge: dict, _beats=None) -> int:
+    """Charge slots the charge takes in its own arc's step (a nested arc: none)."""
     beats = _beats if _beats is not None else beats_by_id(spec)
-    arcs = _arcs if _arcs is not None else arcs_by_id(spec)
     kind = charge_kind(charge)
     if kind == "beat":
         entry = beats.get(charge["beat"])
         return 1 if entry and _is_offered(entry[3]) else 0
     if kind in ("lesson", "branch"):
         return 1
-    aid = charge["arc"]
-    if aid not in arcs or aid in _stack:
-        return 0
-    return arc_peak(spec, arcs[aid][1], beats, arcs, _stack + (aid,))
+    return 0
 
 
-def step_slots(spec: dict, step: list, _beats=None, _arcs=None, _stack=()) -> int:
-    return sum(charge_slots(spec, c, _beats, _arcs, _stack) for c in step)
+def step_slots(spec: dict, step: list, _beats=None) -> int:
+    return sum(charge_slots(spec, c, _beats) for c in step)
 
 
-def arc_peak(spec: dict, arc: dict, _beats=None, _arcs=None, _stack=()) -> int:
-    """The most slots the arc can need at once: the widest of its steps."""
+def arc_peak(spec: dict, arc: dict, _beats=None) -> int:
+    """The widest of the arc's own steps, in slots."""
     beats = _beats if _beats is not None else beats_by_id(spec)
-    arcs = _arcs if _arcs is not None else arcs_by_id(spec)
-    return max((step_slots(spec, s, beats, arcs, _stack + (arc["id"],)) for s in arc["steps"]), default=0)
+    return max((step_slots(spec, s, beats) for s in arc["steps"]), default=0)
 
 
 def arc_depth(spec: dict, arc: dict, _arcs=None, _stack=()) -> int:
@@ -370,15 +367,33 @@ def arc_of(spec: dict, beat_id: str):
     return beat_arc_index(spec).get(beat_id)
 
 
+def lesson_arc_index(spec: dict) -> dict:
+    """lesson (tutorial_teaches) -> {"arc": id, "step": index}: beat_arc_index's twin."""
+    out: dict = {}
+    for _c, a in iter_arcs(spec):
+        for k, step in enumerate(a["steps"]):
+            for ch in step:
+                if "lesson" in ch:
+                    out.setdefault(ch["lesson"], {"arc": a["id"], "step": k})
+    return out
+
+
+def place_of_beats(spec: dict) -> dict:
+    """beat id -> the `at` of its innermost arc."""
+    arcs = arcs_by_id(spec)
+    return {bid: arcs[v["arc"]][1]["at"] for bid, v in beat_arc_index(spec).items()}
+
+
 def fold_arc_order(spec: dict) -> dict:
     """Deep copy of the spec whose `requires` also carry the step order: every
     offered beat of step k+1 gains every beat of step k (nested arcs flattened,
     and a nested arc's beats inherit the wait of the charge that holds them).
-    Milestones never wait for a step. With one step per arc, nothing is added,
-    so the real campaign folds to itself."""
+    Milestones never wait for a step. It adds only waits not already implied by
+    `requires`, so an arc order the graph already holds moves nothing."""
     out = copy.deepcopy(spec)
     arcs = arcs_by_id(out)
     index = {b["id"]: b for _c, _a, _ch, b in iter_beats(out, resolved=False)}
+    original = beats_by_id(spec)
     extra: dict = {}
 
     def walk(arc: dict, inherited: list, stack: tuple):
@@ -401,6 +416,10 @@ def fold_arc_order(spec: dict) -> dict:
         if a["id"] not in top:
             walk(a, [], (a["id"],))
     for bid, add in extra.items():
+        implied = set(ancestors(spec, bid, original))
+        add = [x for x in add if x not in implied]
+        if not add:
+            continue
         req = index[bid].setdefault("requires", [])
         for x in add:
             if x != bid and x not in req:

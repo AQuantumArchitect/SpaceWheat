@@ -9,7 +9,8 @@ Generated (do not hand-edit — tests/test_campaign_spec.py fails if they drift)
   Core/Quests/data/tutorial_arc.json    the Act-0 lesson chain
   Core/Quests/data/campaign_runtime.json  campaign/act/chapter titles, UI unlock
                                          tables, chartable story biomes, resources,
-                                         the arcs layer (`arcs`, `beat_arcs`)
+                                         the arcs layer (`arcs`, `beat_arcs`,
+                                         `lesson_arcs`)
 """
 from __future__ import annotations
 
@@ -110,11 +111,12 @@ def compile_arcs(spec: dict) -> dict:
             "act": S.arc_act(spec, a),
             "parent": parent.get(a["id"], ""),
             "steps": a["steps"],
-            "peak": S.arc_peak(spec, a, beats, arcs_idx),
+            "peak": S.arc_peak(spec, a, beats),
             "depth": S.arc_depth(spec, a, arcs_idx),
             "beats": S.arc_beats(spec, a, arcs_idx),
         })
-    return {"arcs": arcs, "beat_arcs": S.beat_arc_index(spec)}
+    return {"arcs": arcs, "beat_arcs": S.beat_arc_index(spec),
+            "lesson_arcs": S.lesson_arc_index(spec)}
 
 
 def compile_verb_unlocks(spec: dict) -> dict:
@@ -177,6 +179,20 @@ def compile_runtime(spec: dict) -> dict:
     }
 
 
+def compile_lessons(spec: dict) -> list:
+    """The tutorial steps, each with its `biome`: the place of the arc that holds
+    the lesson (the arc's `at` is the one source)."""
+    steps = S.resolve(S.tutorial_chapter(spec).get("steps", []), spec.get("params", {}))
+    held = S.lesson_arc_index(spec)
+    arcs = S.arcs_by_id(spec)
+    for step in steps:
+        teaches = step.get("tutorial_teaches")
+        if teaches not in held:
+            raise S.SpecError(f"lesson {teaches} sits in no arc; its place comes from its arc")
+        step["biome"] = S.place_name(spec, arcs[held[teaches]["arc"]][1]["at"])
+    return steps
+
+
 def compile_all(spec: dict) -> dict:
     # Step order folds into `requires` (a no-op while every arc is one step).
     flags = [compile_flag(c, a, ch, b) for c, a, ch, b in S.iter_beats(S.fold_arc_order(spec))]
@@ -185,7 +201,7 @@ def compile_all(spec: dict) -> dict:
     tch = S.tutorial_chapter(spec)
     tutorial = {"_generated": "from Core/Campaign/campaign.json by tools/campaign/build.py — do not edit",
                 "_doc": tch.get("_doc", ""),
-                "steps": S.resolve(tch.get("steps", []), spec.get("params", {}))}
+                "steps": compile_lessons(spec)}
     return {
         OUT_FLAGS: flags,
         OUT_TUTORIAL: tutorial,

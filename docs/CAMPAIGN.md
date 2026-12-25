@@ -118,55 +118,57 @@ resource it gives:
 
 ## Arcs (the grouping layer)
 
-*Built: the data, the compiler and the validator, plus a read-only accessor.
-Nothing a player sees uses it yet. Design and the build order:
-[design/ARC_CHARGE_STRUCTURE.md](design/ARC_CHARGE_STRUCTURE.md).*
+*Design history: [design/ARC_CHARGE_STRUCTURE.md](design/ARC_CHARGE_STRUCTURE.md).
+The Arc page (`Core/Story/ArcPage.gd`) reads the compiled arcs.*
 
 An **arc** is an ordered list of **steps**; a step is a list of 1 to 6
 **charges** open together; a charge is `{"beat": id}`, `{"arc": id}` (a nested
-arc), `{"lesson": id}` or `{"branch": group}`. An offered beat takes one Charge
-slot, a milestone none, a nested arc its peak. The allotment is 6 slots, steps
-are at most 6 charges wide, arcs nest at most 3 deep.
+arc), `{"lesson": id}` or `{"branch": group}`. Arcs nest as places nest, at most
+3 deep. An offered beat or a lesson takes one slot of its own arc's step, a
+milestone none, and a nested arc none: its charges are counted on its own place.
 
-Each campaign carries an `arcs` list next to `acts`:
+Each campaign carries an `arcs` list next to `acts`, and the table lives there,
+in `campaign.json`:
 
 ```json
-{ "id": "a1_wheel", "title": "The Wheel and the Mill", "at": ["👥/🌾"],
-  "steps": [ [ {"beat": "arc_handover"} ], [ {"beat": "village_stirs"} ] ] }
+{ "id": "mill", "title": "Apprentice to the Mill", "at": ["👥/🌾", "💰/⚙"],
+  "steps": [ [ {"lesson": "contracts"} ], [ {"beat": "village_stirs"} ],
+             [ {"beat": "mill_wakes"} ], [ {"beat": "mill_master"} ] ] }
 ```
 
-`at` is the arc's place: the `path` of a `world_tree` row. Its act is not
-authored: it is the least act of the beats it holds (a lesson counts as 0).
-Every beat and lesson also carries `hat`, the frame id of the hat that moves it.
-
-Today every beat, milestones included, is its own one-step arc with the beat's
-id. That changes nothing: the compiled flags, requires and opening order are
-identical to the spec without arcs (`tests/test_campaign_arcs.py` pins it). Act
-0's six lessons are not beats and are in no arc yet.
+`at` is the arc's place: the `path` of a `world_tree` row. A lesson's place is
+its arc's place (`build.py` writes it as the compiled step's `biome`). An arc's
+act is not authored: it is the least act of the beats it holds (a lesson counts
+as 0). Every beat and lesson also carries `hat`, the frame id of the hat that
+moves it.
 
 **Editing.** Regroup by editing `arcs` in `campaign.json` (never the compiled
 files), then `python3 tools/campaign/build.py` and `validate.py`. Rules:
 
-- Every offered beat is in exactly one arc, a milestone in at most one. One
-  campaign and one act per arc.
+- Every offered beat and every lesson is in exactly one arc, a milestone in at
+  most one. One campaign per arc.
 - An arc sits on an authored place; a nested arc sits on its parent's place or
   directly under it; a door beat sits on its door's place.
 - A `hat` is a frame id, one of the hats the objective needs; `demos` only where
   it needs none.
-- Arc order may be stricter than `requires`, never looser. `build.py` folds the
-  step order into each offered beat's `requires` (a step waits for the one
-  before; milestones never wait), so the runtime needs no new rule. A
-  `requires` edge that points at the same step or a later one is an error.
-- `validate.py` also warns above 3 arcs on offer at once, and prints (as
-  information) every point where more than 6 offered charges would be open at
-  once, plus any beat that opens more than 6. That is the worklist for the
-  regroup PRs.
+- An arc's peak is its own widest step (at most 6). At every open point at most
+  6 charges are open on one place.
+- Arc order may be stricter than `requires`, never looser. A `requires` edge
+  that points at a later step is an error, and so is one inside a step unless
+  either end is a charge of a nested arc (places side by side are not one
+  moment).
+- `build.py` folds the step order into each offered beat's `requires` (a step
+  waits for the one before; milestones never wait), adding only waits that
+  `requires` does not already imply, so the runtime needs no new rule.
+- `validate.py` also warns above 3 innermost arcs on offer at once, and prints
+  (as information) every point where more than 6 offered charges would be open
+  at once, plus any beat that opens more than 6.
 
 Compiled into `campaign_runtime.json`: `arcs` (at, act, steps, peak, depth, member
-beats, parent) and `beat_arcs` (beat id to its innermost arc and step).
-`CampaignRuntime.arc_of(beat)`, `arc(id)` and `arcs_open(state)` read them; the
-open step is derived from fired flags and the quest ledger, so no save field
-exists.
+beats, parent), `beat_arcs` (beat id to its innermost arc and step) and
+`lesson_arcs` (the same for lessons). `CampaignRuntime.arc_of(beat)`,
+`lesson_arc(teaches)`, `arc(id)` and `arcs_open(state)` read them; the open step
+is derived from fired flags and the quest ledger, so no save field exists.
 
 ## What the validator proves
 
@@ -198,6 +200,26 @@ It fails when any of these is true:
 walls.
 
 ## Current structure
+
+The Demos' arcs, on their places (each line is an arc; indented arcs are its
+nested charges; the steps are in `campaign.json`):
+
+```
+The Demos 👥🌾
+  First Fruits 👥🌾
+  The Milk Runs Out 👥🌾
+  New Voices 👥🌾
+  The Forest Listens 👥🌾›🦅🐇
+    First Breath 👥🌾›🦅🐇
+    The Druid's Loop 👥🌾›🦅🐇
+  The Village 👥🌾›💰⚙
+    Apprentice to the Mill 👥🌾›💰⚙
+    The Village Chooses 👥🌾›💰⚙
+    The Island Wakes 👥🌾›💰⚙
+    Timber Country 👥🌾›💰⚙›👥🍞
+    Spring Country 👥🌾›💰⚙›🔥❄
+  The Blood Ledger 👥🌾›🦅🩸
+```
 
 ### The Demos — ending: `island_free`
 

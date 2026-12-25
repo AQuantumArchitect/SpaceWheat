@@ -8,11 +8,11 @@ extends RefCounted
 ##   offered   a story offer waiting for Accept (Core/Quests QuestManager.story_offers)
 ##   held      an accepted story beat or signed lesson (QuestManager.charge_quests)
 ## The page shows the graph you stand in: the charges whose arc sits on that place or on
-## a place directly under it, and every charge that is in no arc.
-## A charge is one quest. An arc is a section; a section is indented one `›` for each
+## a place directly under it.
+## A charge is one quest, a story beat or a lesson. An arc is a section; a section is indented one `›` for each
 ## place below the graph you stand in; the note is the arc's place, written as a path, and
 ## its step position `n/N` (the step the charges listed belong to, over the arc's steps).
-## Charges with no arc (the Act 0 lessons) sit in one section of their own.
+## The section holding a held lesson comes first; the rest follow authored order.
 ##
 ## One ordering, shared with the Guide: row r of the page is `charges()[r]`, so the key
 ## the Guide names for a charge is the key on the page, whether the charge is offered
@@ -21,10 +21,6 @@ extends RefCounted
 const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 const ChargeGlyph := preload("res://Core/Story/ChargeGlyph.gd")
 const IntroVoice := preload("res://Core/Story/IntroVoice.gd")
-
-const LESSONS_ID := "lessons"
-const LESSONS_TITLE := "The Lessons"
-
 
 ## The sections and charges, cheap: no predicate is read. A section is
 ## {arc, title, step, steps, indent, charges: [{q, held, step, ...}]}; `charges` on the
@@ -49,15 +45,19 @@ static func structure(qm, farm = null) -> Dictionary:
 		var q: Dictionary = it["q"]
 		if not _shown(q, here):
 			continue
-		var at := CampaignRuntime.arc_of(str(q.get("source_flag", ""))) if str(q.get("source_flag", "")) != "" else {}
-		var arc_id := str(at.get("arc", LESSONS_ID)) if not at.is_empty() else LESSONS_ID
-		it["step"] = int(at.get("step", 0)) if not at.is_empty() else 0
+		var at := _arc_entry(q)
+		var arc_id := str(at.get("arc", ""))
+		it["step"] = int(at.get("step", 0))
 		it["pos"] = _position(arc_id, q)
 		if not by_arc.has(arc_id):
 			by_arc[arc_id] = []
 		by_arc[arc_id].append(it)
 	var ids: Array = by_arc.keys()
-	ids.sort_custom(func(a, b): return int(order.get(str(a), 99999)) < int(order.get(str(b), 99999)))
+	var rank := {}
+	for id in ids:
+		var live: bool = by_arc[id].any(func(i): return bool(i["held"]) and str(i["q"].get("category", "")) == "TUTORIAL")
+		rank[id] = [0 if live else 1, int(order.get(str(id), 99999))]
+	ids.sort_custom(func(a, b): return rank[a] < rank[b])
 	for arc_id in ids:
 		var list: Array = by_arc[arc_id]
 		list.sort_custom(func(a, b):
@@ -71,7 +71,7 @@ static func structure(qm, farm = null) -> Dictionary:
 		var steps := int(arc.get("steps", []).size())
 		var sec := {
 			"arc": str(arc_id),
-			"title": str(arc.get("title", LESSONS_TITLE)) if str(arc_id) != LESSONS_ID else LESSONS_TITLE,
+			"title": str(arc.get("title", "")),
 			"step": step, "steps": steps,
 			"indent": _indent(str(arc_id), here),
 			"charges": list,
@@ -102,20 +102,19 @@ static func _append_doors_ahead(out: Dictionary, qm, here: Array) -> void:
 		if not (q is Dictionary) or q.is_empty() or have.has(int(q.get("id", -1))) or not _shown(q, here):
 			continue
 		have[int(q.get("id", -1))] = true
-		var flag := str(q.get("source_flag", ""))
-		var at := CampaignRuntime.arc_of(flag) if flag != "" else {}
-		var arc_id := str(at.get("arc", LESSONS_ID)) if not at.is_empty() else LESSONS_ID
+		var at := _arc_entry(q)
+		var arc_id := str(at.get("arc", ""))
 		if not by_arc.has(arc_id):
 			by_arc[arc_id] = []
 			order.append(arc_id)
 		by_arc[arc_id].append({"q": q, "held": false, "dark": true,
-				"step": int(at.get("step", 0)) if not at.is_empty() else 0, "pos": _position(arc_id, q)})
+				"step": int(at.get("step", 0)), "pos": _position(arc_id, q)})
 	for arc_id in order:
 		var list: Array = by_arc[arc_id]
 		var arc: Dictionary = CampaignRuntime.arc(str(arc_id))
 		out["sections"].append({
 			"arc": str(arc_id), "dark": true,
-			"title": str(arc.get("title", LESSONS_TITLE)) if str(arc_id) != LESSONS_ID else LESSONS_TITLE,
+			"title": str(arc.get("title", "")),
 			"step": int(list[0]["step"]), "steps": int(arc.get("steps", []).size()),
 			"indent": _indent(str(arc_id), here), "charges": list})
 		for it in list:
@@ -179,7 +178,7 @@ static func _scope_name(title: String) -> String:
 
 
 static func _arc_order() -> Dictionary:
-	var order := {LESSONS_ID: -1}
+	var order := {}
 	var i := 0
 	for a in CampaignRuntime.arcs():
 		order[str(a.get("id", ""))] = i
@@ -187,10 +186,27 @@ static func _arc_order() -> Dictionary:
 	return order
 
 
-## Where a quest sits among the beats of its arc (authored order); 0 for a lesson.
+## The compiled {arc, step} holding `q`: the lesson's charge, else the beat's; {} when neither.
+static func _arc_entry(q: Dictionary) -> Dictionary:
+	var lesson := CampaignRuntime.lesson_arc(str(q.get("tutorial_teaches", "")))
+	if not lesson.is_empty():
+		return lesson
+	var flag := str(q.get("source_flag", ""))
+	return CampaignRuntime.arc_of(flag) if flag != "" else {}
+
+
+## Where a quest sits among the charges of its arc (authored order): a lesson by its
+## charge in the arc's steps flattened, a beat among the arc's beats.
 static func _position(arc_id: String, q: Dictionary) -> int:
-	if arc_id == LESSONS_ID:
-		return int(q.get("tutorial_step", 0))
+	var teaches := str(q.get("tutorial_teaches", ""))
+	if teaches != "":
+		var n := 0
+		for step in CampaignRuntime.arc(arc_id).get("steps", []):
+			for charge in step:
+				if str(charge.get("lesson", "")) == teaches:
+					return n
+				n += 1
+		return 9999
 	var beats: Array = CampaignRuntime.arc(arc_id).get("beats", [])
 	var at := beats.find(str(q.get("source_flag", "")))
 	return at if at >= 0 else 9999
@@ -207,9 +223,7 @@ static func _here(farm) -> Array:
 
 ## The place of the arc that holds `q`; [] when it is in no arc.
 static func place_of(q: Dictionary) -> Array:
-	var flag := str(q.get("source_flag", ""))
-	var held_in := CampaignRuntime.arc_of(flag) if flag != "" else {}
-	return CampaignRuntime.arc(str(held_in.get("arc", ""))).get("at", [])
+	return CampaignRuntime.arc(str(_arc_entry(q).get("arc", ""))).get("at", [])
 
 
 ## On the page from `here`: in no arc, on this place, or on a place directly under it.

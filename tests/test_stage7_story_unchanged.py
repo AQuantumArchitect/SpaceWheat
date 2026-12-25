@@ -15,7 +15,9 @@ BEFORE = ROOT / "tests" / "fixtures" / "stage7_before"
 # {(beat_id, field): after} for the arc_quest text a step changes.
 FLAG_TEXT: dict = {}
 # {(tutorial_teaches, field): after} for the lesson text a step changes.
-LESSON_TEXT: dict = {}
+LESSON_TEXT: dict = {
+    ("contracts", "tutorial_hint"): "Check the Arc. In the Village, Deals: keep a Millwright contract.",
+}
 # {json_pointer: after} for named runtime values.
 RUNTIME_EDITS: dict = {}
 

@@ -55,7 +55,7 @@ def test_the_page_groups_by_compiled_arc():
     forest = [r for r in runtime["world_tree"]["nodes"] if r["name"] == "StarterForest"]
     assert holder["at"] == forest[0]["path"]
     src = read_source("Core/Story/ArcPage.gd")
-    for call in ("CampaignRuntime.arc_of(", "CampaignRuntime.arc(", "pairs_to("):
+    for call in ("CampaignRuntime.lesson_arc(", "CampaignRuntime.arc_of(", "CampaignRuntime.arc(", "pairs_to("):
         assert call in src, call
 
 

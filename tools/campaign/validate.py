@@ -26,10 +26,12 @@ registries, the spec's teachings, plants, charts, grants and unlocks):
               ladders ask for at least one and at most `max_deliveries` kept
               deliveries beyond what the story already grants
   one ask     an offered beat's objective is not a copy of its own trigger
-  arcs        every offered beat in exactly one arc; step width 1 to 6, peak
-              at most 6, depth at most 3; arc order never contradicts
-              `requires`; warns above 3 arcs on offer at once; prints, as
-              information, every point with more than 6 charges open
+  arcs        every offered beat and every lesson in exactly one arc; step
+              width 1 to 6, peak (the arc's own widest step) at most 6, depth
+              at most 3; at most 6 charges open at once on one place; arc order
+              never contradicts `requires` (a charge may wait on a nested arc
+              of its own step); warns above 3 arcs on offer at once; prints,
+              as information, every point with more than 6 charges open
   arc places  every arc sits on an authored place (`at`); a nested arc sits on
               its parent's place or directly under it; a door beat sits on its
               door's place
@@ -776,6 +778,7 @@ def check_arcs(spec: dict, R: "Report") -> None:
 
     parents: dict = {}
     owners: dict = {}
+    taught: dict = {}
     structural = len(R.errors)
     for camp, a in all_arcs:
         aid = a["id"]
@@ -798,23 +801,23 @@ def check_arcs(spec: dict, R: "Report") -> None:
                         R.err(aid, f"charge names unknown beat {bid!r}")
                         continue
                     owners.setdefault(bid, []).append(aid)
-                    bc, ba = beats[bid][0], beats[bid][1]
+                    bc = beats[bid][0]
                     if bc["id"] != camp["id"]:
                         R.err(aid, f"beat {bid} belongs to campaign {bc['id']}, not {camp['id']}")
-                    elif int(ba["act"]) != S.arc_act(spec, a):
-                        R.err(aid, f"beat {bid} is in act {ba['act']}, the arc is act {S.arc_act(spec, a)}")
                 elif kind == "arc":
                     nid = ch["arc"]
                     if nid not in arcs:
                         R.err(aid, f"nested arc {nid!r} does not exist")
                         continue
                     parents.setdefault(nid, []).append(aid)
-                    nc, na = arcs[nid]
-                    if nc["id"] != camp["id"] or S.arc_act(spec, na) != S.arc_act(spec, a):
-                        R.err(aid, f"nested arc {nid} is not in the same campaign and act")
+                    nc = arcs[nid][0]
+                    if nc["id"] != camp["id"]:
+                        R.err(aid, f"nested arc {nid} is not in the same campaign")
                 elif kind == "lesson":
                     if ch["lesson"] not in lessons:
                         R.err(aid, f"charge names unknown lesson {ch['lesson']!r}")
+                        continue
+                    taught.setdefault(ch["lesson"], []).append(aid)
                 elif kind == "branch":
                     if ch["branch"] not in groups:
                         R.err(aid, f"charge names unknown branch_group {ch['branch']!r}")
@@ -828,6 +831,10 @@ def check_arcs(spec: dict, R: "Report") -> None:
             R.err(bid, f"offered beat is in {n_own} arcs (must be exactly 1)")
         elif b.get("offer") is None and n_own > 1:
             R.err(bid, f"milestone is in {n_own} arcs (at most 1)")
+    for teaches in sorted(lessons):
+        n_own = len(taught.get(teaches, []))
+        if n_own != 1:
+            R.err(teaches, f"lesson is in {n_own} arcs (must be exactly 1)")
     # arc cycle, then widths and depth (a cycle would not terminate sensibly)
     state: dict = {}
     cyclic = False
@@ -851,28 +858,33 @@ def check_arcs(spec: dict, R: "Report") -> None:
     if cyclic or any("unknown" in e or "does not exist" in e for e in R.errors[structural:]):
         return
     for camp, a in all_arcs:
-        peak = S.arc_peak(spec, a, beats, arcs)
+        peak = S.arc_peak(spec, a, beats)
         if peak > S.CHARGE_ALLOTMENT:
             R.err(a["id"], f"peak {peak} charge slots is over the allotment of {S.CHARGE_ALLOTMENT}")
         for k, step in enumerate(a["steps"]):
-            w = S.step_slots(spec, step, beats, arcs)
+            w = S.step_slots(spec, step, beats)
             if w > S.CHARGE_ALLOTMENT:
                 R.err(a["id"], f"step {k + 1} needs {w} charge slots (over {S.CHARGE_ALLOTMENT})")
         depth = S.arc_depth(spec, a, arcs)
         if a["id"] not in parents and depth > S.ARC_DEPTH_MAX:
             R.err(a["id"], f"nests {depth} deep (limit {S.ARC_DEPTH_MAX})")
-    # arc order never contradicts requires: no edge from a charge to one in its
-    # own step or a later one (checked per arc, between its direct charges)
+    # arc order never contradicts requires: no edge from a charge to one in a
+    # later step, nor to one in its own step unless either end is a nested arc
+    # (places side by side, not one moment). Checked per arc, between its direct
+    # charges.
     for camp, a in all_arcs:
         where = {}
         for k, step in enumerate(a["steps"]):
             for j, ch in enumerate(step):
                 for bid in S.charge_beats(spec, ch, arcs):
-                    where.setdefault(bid, (k, j))
-        for bid, (k, j) in where.items():
+                    where.setdefault(bid, (k, j, "arc" in ch))
+        for bid, (k, j, nested) in where.items():
             for r in beats[bid][3].get("requires", []):
-                if r in where and where[r] != (k, j) and where[r][0] >= k:
-                    R.err(bid, f"arc {a['id']} puts it in step {k + 1} but it requires {r} from step {where[r][0] + 1}")
+                if r not in where or where[r][:2] == (k, j):
+                    continue
+                rk, _rj, r_nested = where[r]
+                if rk > k or (rk == k and not (nested or r_nested)):
+                    R.err(bid, f"arc {a['id']} puts it in step {k + 1} but it requires {r} from step {rk + 1}")
     # playable: the folded requires must still be acyclic
     folded = S.fold_arc_order(spec)
     findex = S.beats_by_id(folded)
@@ -893,7 +905,23 @@ def check_arcs(spec: dict, R: "Report") -> None:
     for bid in findex:
         if not fdfs(bid, []):
             return
+    check_place_width(spec, folded, R)
     report_open_points(spec, folded, R)
+
+
+def check_place_width(spec: dict, folded: dict, R: "Report") -> None:
+    """At every open point, at most the allotment of charges open on one place."""
+    place = S.place_of_beats(spec)
+    for label, opened in open_sets(folded):
+        here: dict = {}
+        for bid in opened:
+            if isinstance(place.get(bid), list):   # a bad `at` is check_arc_places' error
+                path = "›".join(p.replace("/", "") for p in place[bid])
+                here.setdefault(path, []).append(bid)
+        for path, ids in here.items():
+            if len(ids) > S.CHARGE_ALLOTMENT:
+                R.err("arcs", f"{len(ids)} charges open at once on {path} at [{label}] "
+                              f"(over {S.CHARGE_ALLOTMENT})")
 
 
 def check_arc_places(spec: dict, R: "Report") -> None:
@@ -993,21 +1021,10 @@ def open_sets(spec: dict) -> list:
 
 
 def report_open_points(spec: dict, folded: dict, R: "Report") -> None:
-    """Information for the regroup PRs: where more than the allotment of
-    charges would be open at once, and where more than 3 arcs are on offer."""
+    """Information: where more than the allotment of charges would be open at
+    once, and where more than 3 innermost arcs are on offer."""
     sets = open_sets(folded)
     owner = {bid: v["arc"] for bid, v in S.beat_arc_index(spec).items()}
-    top_of: dict = {}
-    parent = {}
-    for _c, a in S.iter_arcs(spec):
-        for st in a["steps"]:
-            for ch in st:
-                if "arc" in ch:
-                    parent[ch["arc"]] = a["id"]
-    for bid, aid in owner.items():
-        while aid in parent:
-            aid = parent[aid]
-        top_of[bid] = aid
     over = sorted(((lab, s) for lab, s in sets if len(s) > S.CHARGE_ALLOTMENT),
                   key=lambda x: -len(x[1]))
     maximal = [(lab, s) for lab, s in over if not any(set(s) < set(o) for _l, o in over)]
@@ -1026,7 +1043,7 @@ def report_open_points(spec: dict, folded: dict, R: "Report") -> None:
             R.note(f"{r} opens {len(ks)} offered beats at once: {', '.join(ks)}")
     wide = []
     for lab, s in sets:
-        n_arcs = len({top_of.get(b, b) for b in s})
+        n_arcs = len({owner.get(b, b) for b in s})
         if n_arcs > S.ARCS_ON_OFFER_WARN:
             wide.append((n_arcs, lab))
     if wide:

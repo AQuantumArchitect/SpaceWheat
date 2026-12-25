@@ -28,6 +28,7 @@ def _steps() -> list:
 def test_contracts_lesson_is_signed_and_guarantees_its_contract():
     step = next(s for s in _steps() if s.get("tutorial_teaches") == "contracts")
     assert step.get("signed") is True
+    assert step["biome"] == "Village", "the lesson's place is its arc's place"
     lo = step["lesson_offer"]
     assert lo["faction"] == "Millwright's Union" and lo["give"] == {"🌾": 2}
     assert step["state_predicates"][0]["type"] == "contracts_kept_gte"

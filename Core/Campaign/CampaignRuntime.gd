@@ -276,8 +276,9 @@ static func act_title(campaign_id: String, campaign_act: int) -> String:
 
 
 # ── The arcs layer (docs/design/ARC_CHARGE_STRUCTURE.md). Read-only: arcs are
-# derived from the compiled `arcs` / `beat_arcs` and from fired flags and the
-# quest ledger, so nothing here is saved. No UI reads it yet. ──
+# derived from the compiled `arcs` / `beat_arcs` / `lesson_arcs` and from fired
+# flags and the quest ledger, so nothing here is saved. ArcPage reads it (arc,
+# arc_of, lesson_arc). ──
 
 ## Every arc, authored order: {id, title, campaign, at, act, parent, steps, peak,
 ## depth, beats}. `at` is the arc's place, as pole pairs from the root; `act` is
@@ -305,7 +306,15 @@ static func arc_of(beat_id: String) -> Dictionary:
 	return {}
 
 
-## Top-level arcs (the Arc room lists only these), authored order.
+## {arc: id, step: index} for the arc that holds the lesson charge; {} when none.
+static func lesson_arc(lesson: String) -> Dictionary:
+	var m = data().get("lesson_arcs", {})
+	if m is Dictionary and m.get(lesson) is Dictionary:
+		return m[lesson]
+	return {}
+
+
+## Chapter arcs and standalone arcs, in authored order.
 static func top_arcs() -> Array:
 	var out: Array = []
 	for a in arcs():
@@ -314,51 +323,68 @@ static func top_arcs() -> Array:
 	return out
 
 
-static func _charge_beats(charge: Dictionary) -> Array:
-	if charge.has("beat"):
-		return [str(charge["beat"])]
-	if charge.has("arc"):
-		return arc(str(charge["arc"])).get("beats", [])
-	return []
+## Lessons share the transient ledger with beats under a separate key.
+static func _charge_key(charge: Dictionary) -> String:
+	if charge.has("lesson"):
+		return "lesson:" + str(charge["lesson"])
+	return str(charge.get("beat", ""))
 
 
-## The open step of `arc_id` given `state`, or -1 when the arc is complete.
-## state = {"fired": {beat_id: true}, "resolved": {beat_id: true}}: a beat is
-## complete when it fired and its door is resolved (claimed, dismissed, or a
-## milestone). A step closes when every charge is complete; arcs have no state
-## of their own.
+## Traversing child steps also handles lesson-only arcs, whose flattened
+## list of story beats is empty. An unfired charge still holds its step.
 static func open_step(arc_id: String, state: Dictionary) -> int:
 	var steps: Array = arc(arc_id).get("steps", [])
 	var resolved: Dictionary = state.get("resolved", {})
 	for k in steps.size():
 		for charge in steps[k]:
-			for bid in _charge_beats(charge):
-				if not resolved.has(bid):
+			if charge.has("arc"):
+				if open_step(str(charge["arc"]), state) >= 0:
+					return k
+			else:
+				var key := _charge_key(charge)
+				if key != "" and not resolved.has(key):
 					return k
 	return -1
 
 
-## Top-level arcs with something open, derived from `state` (see open_step):
-## [{arc, step, width, beats}] where `step` is the open step index, `width` the
-## slots Accept would reserve (the arc's peak) and `beats` the fired,
-## unresolved beats of that step. Complete arcs and arcs none of whose open
-## step has fired are left out.
-static func arcs_open(state: Dictionary) -> Array:
-	var out: Array = []
+## Each parallel local arc advances at its own pace. Return only live
+## charges on its current step, with separate lists for flags and lessons.
+static func _collect_live(a: Dictionary, k: int, state: Dictionary, entry: Dictionary) -> void:
 	var fired: Dictionary = state.get("fired", {})
 	var resolved: Dictionary = state.get("resolved", {})
+	for charge in a["steps"][k]:
+		if charge.has("arc"):
+			var child := str(charge["arc"])
+			var step := open_step(child, state)
+			if step >= 0:
+				_collect_live(arc(child), step, state, entry)
+			continue
+		var key := _charge_key(charge)
+		if not fired.has(key) or resolved.has(key):
+			continue
+		if charge.has("lesson"):
+			entry["lessons"].append(charge["lesson"])
+		else:
+			entry["beats"].append(key)
+		entry["locals"][a["id"]] = k
+
+
+## Top-level arcs with a live charge, derived from `state` (see open_step):
+## [{arc, step, width, beats, lessons, locals}] where `step` is the top arc's
+## open step index, `width` its own peak, `beats` / `lessons` the fired,
+## unresolved charges under it, and `locals` {arc id: its open step} for the arcs
+## that hold them. Complete arcs and arcs with nothing fired are left out.
+static func arcs_open(state: Dictionary) -> Array:
+	var out: Array = []
 	for a in top_arcs():
 		var k := open_step(str(a["id"]), state)
 		if k < 0:
 			continue
-		var live: Array = []
-		for charge in a["steps"][k]:
-			for bid in _charge_beats(charge):
-				if fired.has(bid) and not resolved.has(bid):
-					live.append(bid)
-		if live.is_empty():
-			continue
-		out.append({"arc": str(a["id"]), "step": k, "width": int(a.get("peak", 0)), "beats": live})
+		var entry := {"arc": a["id"], "step": k, "width": int(a.get("peak", 0)),
+				"beats": [], "lessons": [], "locals": {}}
+		_collect_live(a, k, state, entry)
+		if not entry["locals"].is_empty():
+			out.append(entry)
 	return out
 
 
@@ -374,4 +400,20 @@ static func state_from(qm, farm) -> Dictionary:
 		for k in fired:
 			if qm.flag_door_is_resolved(k):
 				resolved[k] = true
+	# Read the ledgers directly. get_story_offers() can sweep spent offers.
+	if qm != null:
+		for field in ["completed_quests", "active_quests", "story_offers"]:
+			if not (field in qm):
+				continue
+			var quests = qm.get(field)
+			if quests is Dictionary:
+				quests = quests.values()
+			if not (quests is Array):
+				continue
+			for q in quests:
+				if q is Dictionary and str(q.get("tutorial_teaches", "")) != "":
+					var key := "lesson:" + str(q["tutorial_teaches"])
+					fired[key] = true
+					if field == "completed_quests":
+						resolved[key] = true
 	return {"fired": fired, "resolved": resolved}
