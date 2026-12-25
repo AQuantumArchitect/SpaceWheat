@@ -81,7 +81,7 @@ void fragment() {
 
 var time_axis := Vector3.FORWARD   # set once by the field
 var camera_depth := 0.0
-var head_log: Array = []           # last _draw_heads: [{key, kind, from, to, lit}]
+var head_log: Array = []           # last _draw_heads: [{key, kind, from, to, lit, grid_pos}]
 var builds := 0                    # block meshes built, sealed and tail
 var build_us_last := 0
 var build_us_max := 0
@@ -723,8 +723,9 @@ static func _xyz(v: Vector3) -> Array:
 	return [v.x, v.y, v.z]
 
 
-## Once per rendered frame. `heads` is [{north, south, twin, twins, pos, lit}], one per live
-## node of the drawn graph, its twins stamped by `FieldHistory.stamp_twins`.
+## Once per rendered frame. `heads` is [{north, south, twin, twins, pos, lit, grid_pos}], one per
+## live node of the drawn graph, its twins stamped by `FieldHistory.stamp_twins`. Nodes of one
+## register share a key and so a vine; each still has its own head, place and light.
 ## An orbit only moves `transform`; in the past only the depth moves. New frames rebuild the
 ## open tail; a frame that does not is free to rebuild one stale sealed block.
 func update(history: FieldHistory, now: float, pivot: Node3D, cam: Camera3D, heads: Array) -> void:
@@ -848,11 +849,11 @@ func _draw_heads(heads: Array, now: float) -> void:
 			out.surface_set_uv2(Vector2.ZERO)
 			out.surface_add_vertex(end[0])
 		head_log.append({"key": line.key, "kind": line.kind, "from": _xyz(line.from),
-				"to": _xyz(line.to), "lit": line.lit})
+				"to": _xyz(line.to), "lit": line.lit, "grid_pos": line.grid_pos})
 	out.surface_end()
 
 
-## [{key, kind, from, to, t0, lit, hw, color}] for the heads, against the last build.
+## [{key, kind, from, to, t0, lit, hw, color, grid_pos}] for the heads, against the last build.
 func _head_lines(heads: Array) -> Array:
 	var lines: Array = []
 	if _cut == null or _cut.frame_count == 0:
@@ -861,7 +862,8 @@ func _head_lines(heads: Array) -> Array:
 		var key := key_of(head)
 		var to: Vector3 = head.pos
 		var line := {"key": key, "kind": "unrecorded", "from": to, "to": to,
-				"t0": _cut.oldest_t, "lit": false, "hw": W_DARK, "color": DARK_INK}
+				"t0": _cut.oldest_t, "lit": false, "hw": W_DARK, "color": DARK_INK,
+				"grid_pos": head.get("grid_pos", Vector2i(-1, -1))}
 		var sample := _cut.last(key)
 		if not sample.is_empty():
 			var at_newest: bool = _cut.tail.lit.has(key)

@@ -1588,7 +1588,8 @@ func _stamped_pairs() -> Array:
 			by_reg[b.reg] = {"north": str(b.get("north_e", "")), "south": str(b.get("south_e", ""))}
 		pairs.append(by_reg[b.reg])
 	FieldHistory.stamp_twins(by_reg.values())
-	return pairs
+	# one dictionary per node: a caller writes a node's place and light into its own entry
+	return pairs.map(func(pair: Dictionary) -> Dictionary: return pair.duplicate())
 
 
 ## The past behind the present: one reader of the farm's FieldHistory. Every tick, live or past,
@@ -1601,6 +1602,7 @@ func _update_waterfall() -> void:
 	for i in range(heads.size()):
 		heads[i]["pos"] = _bubbles[i].pos
 		heads[i]["lit"] = _is_plot_attended(_bubbles[i].grid_pos)
+		heads[i]["grid_pos"] = _bubbles[i].grid_pos
 	_waterfall.update(_wf_history, float(farm_ref.session_clock_s), _pivot, _cam, heads)
 	var used := Time.get_ticks_usec() - began
 	_cost_us["waterfall"] += used
@@ -3184,16 +3186,16 @@ func rig_waterfall_state() -> Dictionary:
 		return {}
 	var past := _wf_history.is_past()
 	var follows := _waterfall.transform.is_equal_approx(_pivot.transform)
-	var pairs := _stamped_pairs()
-	var orbs := {}
-	for i in range(pairs.size()):
-		var b: Dictionary = _bubbles[i]
-		var key := FieldWaterfall.key_of(pairs[i])
-		orbs[key] = {"orb": [b.pos.x, b.pos.y, b.pos.z], "grid_pos": [b.grid_pos.x, b.grid_pos.y]}
+	var orbs := {}   # plot -> the node on it; two nodes may hold one row
+	for b in _bubbles:
+		orbs[b.grid_pos] = [b.pos.x, b.pos.y, b.pos.z]
 	var heads: Array = []
 	for line in _waterfall.head_log:
 		var head: Dictionary = (line as Dictionary).duplicate()
-		head.merge(orbs.get(head.key, {}))
+		var plot: Vector2i = head.grid_pos
+		head.grid_pos = [plot.x, plot.y]
+		if orbs.has(plot):
+			head["orb"] = orbs[plot]
 		heads.append(head)
 	var axis: Vector3 = _waterfall.time_axis
 	return {
