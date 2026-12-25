@@ -756,8 +756,10 @@ static func _door_accept(q: Dictionary) -> Dictionary:
 	# Not on the Arc: never name a bare "Accept [R]" — it accepts whatever row
 	# is selected. Strict from zero (45 flags) looped "Arc [Y] → Accept [R]" and
 	# signed doors nobody chose (night 2, sfz6).
+	# The page shows only the graph you stand in and the places under it, so walk
+	# to the offer's place first.
 	if idx < 0:
-		return {}
+		return _travel(_arc_place_name(q), q)
 	var row: Array = _page_to(idx) + _row(_title(q), idx)
 	return _chord(_go(MenuRegistry.PAGE_ARC) + row + [["Accept", _verb("accept")]], q, "accept")
 
@@ -769,6 +771,9 @@ static func _door_claim(q: Dictionary) -> Dictionary:
 	var signed: bool = qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q))
 	var node := MenuRegistry.PAGE_ARC if signed else MenuRegistry.PAGE_DEALS
 	var idx := _arc_row_index(q) if signed else _commitment_index(q)
+	# A held beat off the page: walk to it, never name a bare Claim.
+	if signed and idx < 0:
+		return _travel(_arc_place_name(q), q)
 	var row: Array = []
 	if idx >= 0:
 		row = _page_to(idx) + _row(_title(q), idx)
@@ -803,7 +808,17 @@ static func _board_row_chord(surface: String, idx: int, label: String, verb_labe
 
 ## The row of `q` on the Arc page (offered or held), absolute; -1 when it is not on it.
 static func _arc_row_index(q: Dictionary) -> int:
-	return ArcPage.row_of(UIP._quest_manager(), q)
+	return ArcPage.row_of(UIP._quest_manager(), q, UIP._active_farm())
+
+
+## The name of the place whose arc holds `q`; "" when there is none to walk to.
+static func _arc_place_name(q: Dictionary) -> String:
+	var farm = UIP._active_farm()
+	var tree = farm.world_tree if farm != null and farm.get("world_tree") != null else null
+	if tree == null:
+		return ""
+	var id: String = tree.node_for_path(ArcPage.place_of(q))
+	return str(tree.nodes[id].get("name", "")) if id != "" else ""
 
 
 static func _title(q: Dictionary) -> String:

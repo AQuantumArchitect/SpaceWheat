@@ -1954,7 +1954,11 @@ func _build_arc_page() -> void:
 		qm.note_charge_attended(farm)
 	_body_box.add_child(_make_arc_chapter_header())
 	if charges.is_empty():
-		_body_box.add_child(_make_muted_label("the next door hasn't opened", 12))
+		# Charges on places the page does not show from here are not "not opened".
+		var elsewhere: bool = qm != null and qm.has_method("get_story_offers") \
+				and not (qm.get_story_offers() + qm.charge_quests()).is_empty()
+		_body_box.add_child(_make_muted_label(
+				"no door open here" if elsewhere else "the next door hasn't opened", 12))
 		_body_box.add_child(_make_spacer(6))
 		_body_box.add_child(_make_arc_footer())
 		return
@@ -1967,7 +1971,9 @@ func _build_arc_page() -> void:
 		for it in sec["charges"]:
 			lines.append(_arc_row_tokens(it))
 			dim.append(not bool(it.get("held", false)))
-			caps.append(str(it.get("title", "")))
+			var title := str(it.get("title", ""))
+			var hat := str(it.get("hat", ""))
+			caps.append("%s  %s" % [title, ToolConfig.get_frame_name_label(hat)] if hat != "" else title)
 		sections.append({"header": sec["header"], "note": sec["note"], "indent": sec["indent"],
 				"lines": lines, "dim": dim, "captions": caps})
 	var pg = GlyphPage.new()

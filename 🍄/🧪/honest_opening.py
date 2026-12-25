@@ -305,6 +305,14 @@ class HonestDrive:
     def choose_story_row(self, snippet):
         self.menu.open_arc()
         row = self.row_key_for(snippet)
+        if row is None:
+            # The page shows the graph you stand in and the places under it:
+            # go home and look again.
+            self.menu.close()
+            rep = self.t("biome_slots")
+            tree_walk.walk_to(self, tree_walk._chain(rep["parents"], rep["active"])[-1])
+            self.menu.open_arc()
+            row = self.row_key_for(snippet)
         if row is not None:
             self.menu.pick_row(row.lower())
             self.menu.accept_row(12)

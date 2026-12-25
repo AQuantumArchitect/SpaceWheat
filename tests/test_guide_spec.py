@@ -101,3 +101,13 @@ def test_ranking_follows_the_story_not_the_ask_kind():
     assert "_critical_path(" in rank
     assert "_is_plant_ask" not in GUIDE and "lantern_teaching" not in GUIDE, \
         "no ask-kind ladders or beat ids in the resolver"
+
+
+def test_an_offer_off_the_page_is_walked_to_its_place():
+    guide = (ROOT / "Core/Campaign/Guide.gd").read_text(encoding="utf-8")
+    accept = guide.split("static func _door_accept(")[1].split("\nstatic func ")[0]
+    off_page = accept.split("if idx < 0:")[1].split("var row")[0]
+    assert "return _travel(_arc_place_name(q), q)" in off_page
+    assert '"Accept"' not in off_page
+    claim = guide.split("static func _door_claim(")[1].split("\nstatic func ")[0]
+    assert "return _travel(_arc_place_name(q), q)" in claim.split("if signed and idx < 0:")[1].split("var row")[0]

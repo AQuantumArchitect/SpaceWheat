@@ -7,9 +7,12 @@ extends RefCounted
 ## The page is a list of charges grouped by arc:
 ##   offered   a story offer waiting for Accept (Core/Quests QuestManager.story_offers)
 ##   held      an accepted story beat or signed lesson (QuestManager.charge_quests)
-## A charge is one quest. An arc is a section; a nested arc is a section indented one
-## `›` further. A step position is `n/N` (the step the charges listed belong to, over the
-## arc's steps). Charges with no arc (the Act 0 lessons) sit in one section of their own.
+## The page shows the graph you stand in: the charges whose arc sits on that place or on
+## a place directly under it, and every charge that is in no arc.
+## A charge is one quest. An arc is a section; a section is indented one `›` for each
+## place below the graph you stand in; the note is the arc's place, written as a path, and
+## its step position `n/N` (the step the charges listed belong to, over the arc's steps).
+## Charges with no arc (the Act 0 lessons) sit in one section of their own.
 ##
 ## One ordering, shared with the Guide: row r of the page is `charges()[r]`, so the key
 ## the Guide names for a charge is the key on the page, whether the charge is offered
@@ -26,7 +29,8 @@ const LESSONS_TITLE := "The Lessons"
 ## The sections and charges, cheap: no predicate is read. A section is
 ## {arc, title, step, steps, indent, charges: [{q, held, step, ...}]}; `charges` on the
 ## result is every charge in page order.
-static func structure(qm) -> Dictionary:
+static func structure(qm, farm = null) -> Dictionary:
+	var here := _here(farm)
 	var out := {"sections": [], "charges": []}
 	if qm == null:
 		return out
@@ -43,6 +47,8 @@ static func structure(qm) -> Dictionary:
 	var by_arc := {}
 	for it in items:
 		var q: Dictionary = it["q"]
+		if not _shown(q, here):
+			continue
 		var at := CampaignRuntime.arc_of(str(q.get("source_flag", ""))) if str(q.get("source_flag", "")) != "" else {}
 		var arc_id := str(at.get("arc", LESSONS_ID)) if not at.is_empty() else LESSONS_ID
 		it["step"] = int(at.get("step", 0)) if not at.is_empty() else 0
@@ -67,7 +73,7 @@ static func structure(qm) -> Dictionary:
 			"arc": str(arc_id),
 			"title": str(arc.get("title", LESSONS_TITLE)) if str(arc_id) != LESSONS_ID else LESSONS_TITLE,
 			"step": step, "steps": steps,
-			"indent": _indent(str(arc_id)),
+			"indent": _indent(str(arc_id), here),
 			"charges": list,
 		}
 		out["sections"].append(sec)
@@ -75,7 +81,7 @@ static func structure(qm) -> Dictionary:
 			it["row"] = out["charges"].size()
 			it["arc"] = str(arc_id)
 			out["charges"].append(it)
-	_append_doors_ahead(out, qm)
+	_append_doors_ahead(out, qm, here)
 	return out
 
 
@@ -83,7 +89,7 @@ static func structure(qm) -> Dictionary:
 ## page as an offered or held charge: the live lesson you have not signed. In the language's
 ## own terms they are DARK: a section after the lit ones, its charges read with no
 ## measurement (`?`), no light lit, nothing to accept.
-static func _append_doors_ahead(out: Dictionary, qm) -> void:
+static func _append_doors_ahead(out: Dictionary, qm, here: Array) -> void:
 	if qm == null or not qm.has_method("get_story_offers") or not ("active_quests" in qm):
 		return
 	var have := {}
@@ -93,7 +99,7 @@ static func _append_doors_ahead(out: Dictionary, qm) -> void:
 	var order: Array = []
 	for row in IntroVoice.doors_ahead(6, qm):
 		var q = row.get("data", {})
-		if not (q is Dictionary) or q.is_empty() or have.has(int(q.get("id", -1))):
+		if not (q is Dictionary) or q.is_empty() or have.has(int(q.get("id", -1))) or not _shown(q, here):
 			continue
 		have[int(q.get("id", -1))] = true
 		var flag := str(q.get("source_flag", ""))
@@ -111,7 +117,7 @@ static func _append_doors_ahead(out: Dictionary, qm) -> void:
 			"arc": str(arc_id), "dark": true,
 			"title": str(arc.get("title", LESSONS_TITLE)) if str(arc_id) != LESSONS_ID else LESSONS_TITLE,
 			"step": int(list[0]["step"]), "steps": int(arc.get("steps", []).size()),
-			"indent": _indent(str(arc_id)), "charges": list})
+			"indent": _indent(str(arc_id), here), "charges": list})
 		for it in list:
 			it["row"] = out["charges"].size()
 			it["arc"] = str(arc_id)
@@ -121,7 +127,7 @@ static func _append_doors_ahead(out: Dictionary, qm) -> void:
 ## The page, live: structure plus each charge's lines (ChargeGlyph), its lead line and
 ## its row line. `farm` may be null (every reading is then dark).
 static func build(qm, farm) -> Dictionary:
-	var page := structure(qm)
+	var page := structure(qm, farm)
 	for it in page["charges"]:
 		var q: Dictionary = it["q"]
 		# A door ahead is read with no measurement: every number is dark.
@@ -130,6 +136,7 @@ static func build(qm, farm) -> Dictionary:
 		it["lines"] = lines
 		it["ready"] = str(q.get("status", "")) == "ready"
 		it["title"] = IntroVoice.quest_title(q)
+		it["hat"] = str(q.get("hat", ""))
 		it["row_line"] = row_line(it, lines)
 	for sec in page["sections"]:
 		var fields: Array = []
@@ -139,7 +146,9 @@ static func build(qm, farm) -> Dictionary:
 				if c != "" and c not in fields:
 					fields.append(c)
 		sec["header"] = GlyphLanguage.ledger_scope(_scope_name(str(sec["title"])), fields)
-		sec["note"] = ("%d/%d" % [int(sec["step"]) + 1, int(sec["steps"])]) if int(sec["steps"]) > 0 else ""
+		var place: Array = CampaignRuntime.arc(str(sec["arc"])).get("at", [])
+		sec["note"] = ("%s  %d/%d" % [GlyphLanguage.path(place), int(sec["step"]) + 1, int(sec["steps"])]) \
+				if int(sec["steps"]) > 0 else ""
 	return page
 
 
@@ -187,21 +196,38 @@ static func _position(arc_id: String, q: Dictionary) -> int:
 	return at if at >= 0 else 9999
 
 
-## How many `›` a nested arc is indented: its parents.
-static func _indent(arc_id: String) -> int:
-	var n := 0
-	var cur: Dictionary = CampaignRuntime.arc(arc_id)
-	while not cur.is_empty() and str(cur.get("parent", "")) != "" and n < 8:
-		n += 1
-		cur = CampaignRuntime.arc(str(cur.get("parent", "")))
-	return n
+## The place the player stands in, as pole pairs from the root. A page with no farm
+## reads as standing at home.
+static func _here(farm) -> Array:
+	var tree = farm.get("world_tree") if farm != null else null
+	if tree != null:
+		return tree.pairs_to(tree.current())
+	return CampaignRuntime.tree_rows()[0]["path"]
+
+
+## The place of the arc that holds `q`; [] when it is in no arc.
+static func place_of(q: Dictionary) -> Array:
+	var flag := str(q.get("source_flag", ""))
+	var held_in := CampaignRuntime.arc_of(flag) if flag != "" else {}
+	return CampaignRuntime.arc(str(held_in.get("arc", ""))).get("at", [])
+
+
+## On the page from `here`: in no arc, on this place, or on a place directly under it.
+static func _shown(q: Dictionary, here: Array) -> bool:
+	var at := place_of(q)
+	return at.is_empty() or at == here or at.slice(0, at.size() - 1) == here
+
+
+## How many `›` a section is indented: the places below `here`.
+static func _indent(arc_id: String, here: Array) -> int:
+	return maxi(0, CampaignRuntime.arc(arc_id).get("at", []).size() - here.size())
 
 
 ## The row a quest has on the page (-1 when it is not on it). The Guide asks this to
 ## name the key that selects it.
-static func row_of(qm, q: Dictionary) -> int:
+static func row_of(qm, q: Dictionary, farm = null) -> int:
 	var qid := int(q.get("id", -2))
-	for it in structure(qm)["charges"]:
+	for it in structure(qm, farm)["charges"]:
 		if int(it["q"].get("id", -1)) == qid:
 			return int(it["row"])
 	return -1

@@ -79,10 +79,10 @@ const SURFACES := {
 		"marks": [
 			{"name": "arc scope", "field": "",
 				"source": "the arc's title and the glyphs its charges name (CampaignRuntime.arc), as a ledger scope line",
-				"note": "ArcPage.build: the section header; indented with a bracket for each parent arc"},
+				"note": "ArcPage.build: the section header; indented one › for each place below the graph you stand in"},
 			{"name": "step position", "field": "",
 				"source": "the open step over the arc's steps (CampaignRuntime.arc_of / arc), written n/N",
-				"note": "ArcPage.build: the note beside the section header"},
+				"note": "ArcPage.build: the note beside the section header: the arc's place as a path, then n/N"},
 			{"name": "predicate bra", "field": "ask",
 				"note": "ChargeGlyph.line: the threshold a quantum predicate asks of a biome, as a bra clause"},
 			{"name": "predicate reading", "field": "p",

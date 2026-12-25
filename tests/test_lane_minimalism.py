@@ -129,9 +129,9 @@ def test_unpayable_fill_does_not_mill_abandon():
     assert "row_item_cue" in waiting
     assert "func _waiting_arc_row_key" in src(PROG)
     row_key = src(PROG).split("static func _waiting_arc_row_key")[1].split("static func ")[0]
-    assert "doors_ahead" in row_key
-    assert "source_flag" in row_key
-    assert "body" in row_key
+    assert "_waiting_arc_row(q)" in row_key
+    page_row = src(PROG).split("static func _waiting_arc_row(")[1].split("static func ")[0]
+    assert "ArcPage.gd" in page_row and ".row_of(" in page_row
     intro = src(INTRO)
     ahead = intro.split("static func doors_ahead")[1].split("static func remembered_count")[0]
     assert "_catalog_rank" in ahead

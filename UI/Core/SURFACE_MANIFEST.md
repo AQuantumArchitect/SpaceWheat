@@ -29,7 +29,7 @@ object_focus, visible_data, available_actions, transitions}`.
 
 - The system menu is the surface around the player: run ("Now"), save/load,
   new game, the live Balance board and dev tools. It is not a page.
-- The Arc page is the story spine, offered and held teachings grouped by arc.
+- The Arc page is the story spine: the offered and held teachings of the graph you stand in and the places under it, grouped by arc.
   Guide is how to play; Self is this playthrough's identity; Story is the
   world's chatter.
 - Deals is the contract board. It consumes the Network page's handoff when present and

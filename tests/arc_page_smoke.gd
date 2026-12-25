@@ -7,6 +7,10 @@ extends "res://tests/smoke_test_base.gd"
 
 
 const ArcPage = preload("res://Core/Story/ArcPage.gd")
+const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
+const GlyphLanguage = preload("res://Core/Story/GlyphLanguage.gd")
+const WorldTree = preload("res://Core/Instrumentation/WorldTree.gd")
+const UIProgression = preload("res://UI/Core/UIProgression.gd")
 
 
 class QMStub:
@@ -32,11 +36,21 @@ class FarmStub:
 	var terminal_pool = null
 	var grid = null
 	var faction_density = null
+	var world_tree = WorldTree.from_campaign(CampaignRuntime.tree_rows())
+
+	func stand_in(name: String) -> void:
+		world_tree.path = world_tree.path_to("world:campaign:" + name)
+
+
+## The shell the banner reads its quest manager from (group "player_shell").
+class ShellStub:
+	extends Node
+	var quest_manager: Node = null
 
 
 const BREATH := {
 	"id": 7, "category": "ARC", "source_flag": "first_breath", "faction": "The Demos",
-	"display_name": "First Breath", "status": "story",
+	"display_name": "First Breath", "status": "story", "hat": "icon",
 	"body": "First Breath — track one loop, and keep what it traced.",
 	"state_predicates": [
 		{"type": "icon_incorporated", "biome": "StarterForest", "north": "🦅", "south": "🐇"},
@@ -66,8 +80,11 @@ func _run() -> void:
 	var sec: Dictionary = page["sections"][0]
 	var arc := CampaignRuntime.arc_of("first_breath")
 	_check(str(sec["arc"]) == str(arc["arc"]), "the section is the compiled arc of the beat", str(sec["arc"]))
-	_check(str(sec["note"]) == "%d/%d" % [int(arc["step"]) + 1, CampaignRuntime.arc(str(arc["arc"]))["steps"].size()],
-			"the note is the step position n/N", str(sec["note"]))
+	var compiled := CampaignRuntime.arc(str(arc["arc"]))
+	_check(str(sec["note"]) == GlyphLanguage.path(compiled["at"]) + "  " + "%d/%d" % [int(arc["step"]) + 1, compiled["steps"].size()],
+			"the note is the arc's place as a path, then n/N", str(sec["note"]))
+	print("ARC_PAGE_NOTE ", str(sec["note"]).split("  ")[0])
+	_check(int(sec["indent"]) == 1, "a place one below where you stand is one deep", str(sec["indent"]))
 	var it: Dictionary = page["charges"][0]
 	_check(not bool(it["held"]), "an offer is not held")
 	var line := str(it["row_line"]["sentence"])
@@ -90,6 +107,12 @@ func _run() -> void:
 		print("ARC_PAGE_LINE ", t)
 	var body_lbl = overlay._body_box.find_child("ArcBody", true, false)
 	_check(body_lbl != null and str(body_lbl.text).contains("track one loop"), "an offered charge shows its prose body")
+
+	var captions: Array = []
+	for n2 in pg.find_children("*", "Label", true, false):
+		captions.append(str(n2.text))
+	_check(captions.has("First Breath  " + ToolConfig.get_frame_name_label("icon")),
+			"the row says which hat moves it on", str(captions))
 
 	# 3. held: accepted (same dict), lit, and the body is still shown (issue 195)
 	var held: Dictionary = BREATH.duplicate(true)
@@ -132,6 +155,33 @@ func _run() -> void:
 		_check(int(dark_rows[0]["row"]) == page3["charges"].size() - 1, "doors ahead come after the offered and held arcs")
 	for sec3 in page3["sections"]:
 		print("ARC_PAGE_LINE ", sec3["header"])
+
+	# 3c. the page is the graph you stand in and the places directly under it
+	var lesson: Dictionary = qm.active_quests[1]
+	lesson["signed"] = true
+	qm.active_quests = {1: lesson}
+	qm.story_offers = {7: BREATH.duplicate(true)}
+	var shell := ShellStub.new()
+	shell.quest_manager = qm
+	shell.add_to_group("player_shell")
+	root.add_child(shell)
+	_check(int(UIProgression.waiting_arc_offer().get("id", -1)) == 7, "the banner sees the waiting offer")
+	farm.stand_in("Village")
+	_check(ArcPage.row_of(qm, BREATH, farm) == -1, "from the Village the Forest's offer is not on the page")
+	_check(ArcPage.row_of(qm, lesson, farm) >= 0, "a lesson is on the page from the Village")
+	_check(UIProgression._waiting_arc_row_key() == "", "no row letter is named for an offer that is off the page")
+	farm.stand_in("StarterForest")
+	var here := ArcPage.build(qm, farm)
+	var at_row := ArcPage.row_of(qm, BREATH, farm)
+	_check(at_row >= 0, "standing in the Forest, its offer is on the page")
+	for sec4 in here["sections"]:
+		if str(sec4["arc"]) == str(arc["arc"]):
+			_check(int(sec4["indent"]) == 0, "the graph you stand in is not indented", str(sec4["indent"]))
+	_check(ArcPage.row_of(qm, lesson, farm) >= 0, "a lesson is on the page from the Forest")
+	_check(UIProgression._waiting_arc_row_key() == ["G", "H", "J", "K", "L", ";", "'"][at_row],
+			"the named row letter is the offer's row on the page", UIProgression._waiting_arc_row_key())
+	shell.queue_free()
+	farm.stand_in("TheDemos")
 
 	# 4. tabs: one Arc tab, no Charge tab
 	var names: Array = []

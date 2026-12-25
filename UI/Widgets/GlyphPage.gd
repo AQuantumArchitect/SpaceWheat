@@ -25,7 +25,7 @@ extends VBoxContainer
 ##
 ## A section: `header` or `scope` (the header's glyph sentence; a section with neither draws
 ## no header line), `note` (a plain run after it, `1/3`), `indent` (a count of `›` before
-## it, a nested arc), `lines`, and optional per-line arrays that run parallel to `lines`:
+## it: how many places below the graph you stand in), `lines`, and optional per-line arrays that run parallel to `lines`:
 ##   marks[i]     "lit" (held, drawn warm), "locked" (a frozen quote, drawn cool) or ""
 ##   dim[i]       true draws line i faded (offered, not held)
 ##   captions[i]  a muted word set right of line i

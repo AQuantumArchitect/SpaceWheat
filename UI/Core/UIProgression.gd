@@ -766,6 +766,10 @@ static func _waiting_arc_line() -> String:
 	var q := waiting_arc_offer()
 	if q.is_empty():
 		return ""
+	# Off the page from here: the walk to its place, not an Accept on a row that
+	# is not shown.
+	if _waiting_arc_row(q) < 0:
+		return str(_guide()._door_accept(q).get("text", ""))
 	var om = _overlay_manager()
 	if om != null and om.has_method("is_event_home_open") and bool(om.is_event_home_open(MenuRegistry.PAGE_ARC)):
 		# Name the waiting leftover's GHJKL; row. Blind [R] Accept plus
@@ -785,32 +789,20 @@ static func _waiting_arc_line() -> String:
 	return "📜 " + title + tail
 
 
-## Arc GHJKL; letter for waiting_arc_offer(). Same catalog as
-## ControlsOverlay._arc_rows() (IntroVoice.doors_ahead). Empty when the
-## waiting leftover is not in the six-row window.
+## The offer's row on the Arc page from where the player stands; -1 when off it.
+static func _waiting_arc_row(q: Dictionary) -> int:
+	return load("res://Core/Story/ArcPage.gd").row_of(_quest_manager(), q, _active_farm())
+
+
+## Arc GHJKL; letter for waiting_arc_offer(), by its row on the page. Empty when
+## the offer is not on the page's first window.
 static func _waiting_arc_row_key() -> String:
 	var q := waiting_arc_offer()
 	if q.is_empty():
 		return ""
-	var rows := IntroVoice.doors_ahead(6, _quest_manager(), _active_farm())
-	var want_id := int(q.get("id", -1))
-	var want_src := str(q.get("source_flag", "")).strip_edges()
 	var keys := ["G", "H", "J", "K", "L", ";", "'"]
-	for i in range(mini(rows.size(), keys.size())):
-		var entry = rows[i]
-		if not (entry is Dictionary):
-			continue
-		var data = entry.get("data", {})
-		if not (data is Dictionary):
-			data = {}
-		if want_id >= 0 and int(data.get("id", -2)) == want_id:
-			return str(keys[i])
-		if want_src != "" and str(data.get("source_flag", "")) == want_src:
-			return str(keys[i])
-		var want_body := str(q.get("body", "")).strip_edges()
-		if want_body != "" and str(data.get("body", "")).strip_edges() == want_body:
-			return str(keys[i])
-	return ""
+	var row := _waiting_arc_row(q)
+	return str(keys[row]) if row >= 0 and row < keys.size() else ""
 
 
 ## The key a step names first: its first literal key, without a Shift+ prefix, upper-cased when it is one letter.
@@ -907,7 +899,8 @@ static func objective_target() -> Dictionary:
 	if best.is_empty() or str(best.get("status", "")) == Quest.STATUS_STORY:
 		# The story waits on an Arc offer (objective_text names it): pulse the
 		# book key that opens the Arc, nothing else.
-		if not waiting_arc_offer().is_empty():
+		var offer := waiting_arc_offer()
+		if not offer.is_empty() and _waiting_arc_row(offer) >= 0:
 			var om = _overlay_manager()
 			if om != null and om.has_method("is_event_home_open") and bool(om.is_event_home_open(MenuRegistry.PAGE_ARC)):
 				var row := _waiting_arc_row_key()
