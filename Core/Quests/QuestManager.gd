@@ -2804,7 +2804,7 @@ func restore_from_save_dict(data: Dictionary) -> void:
 			_stale_tutorial_ids.append(rqid)
 			continue
 		for field in ["tutorial_step", "state_predicates",
-				"body", "tutorial_hint", "math_note", "biome", "unlock_flags"]:
+				"body", "tutorial_hint", "math_note", "biome", "unlock_flags", "hat"]:
 			if cur.has(field):
 				var v = cur[field]
 				rq[field] = v.duplicate(true) if (v is Dictionary or v is Array) else v
@@ -2858,7 +2858,7 @@ func restore_from_save_dict(data: Dictionary) -> void:
 		var cur4 = _story_flag_by_id(src4).get("arc_quest")
 		if not (cur4 is Dictionary) or (cur4 as Dictionary).is_empty():
 			continue
-		for field in ["state_predicates", "hint", "body", "math_note"]:
+		for field in ["state_predicates", "hint", "body", "math_note", "hat"]:
 			if (cur4 as Dictionary).has(field):
 				var v4 = cur4[field]
 				rq4[field] = v4.duplicate(true) if (v4 is Dictionary or v4 is Array) else v4

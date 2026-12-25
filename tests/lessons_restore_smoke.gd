@@ -96,6 +96,26 @@ func _run() -> void:
 	_check(_active(qm2) == ["core_loop"] and _offered(qm2).is_empty(),
 		"the heal offers core_loop after wayfinding", str(_offered(qm2)) + str(_active(qm2)))
 
+	# (c) a save written before quests carried `hat`: the lesson and the story charge
+	# both take it from what the campaign authors now.
+	var farm3 := FarmStub.new()
+	root.add_child(farm3)
+	var qm3 = _manager(farm3)
+	var old_lesson := _saved(qm3, "contracts", 1, 1, "active")
+	old_lesson.erase("hat")
+	var flag: Dictionary = qm3._story_flag_by_id("first_breath")
+	var old_arc: Dictionary = (flag.get("arc_quest", {}) as Dictionary).duplicate(true)
+	old_arc.merge({"id": 2, "category": "ARC", "status": "active", "source_flag": "first_breath"}, true)
+	old_arc.erase("hat")
+	qm3.restore_from_save_dict({"active": {1: old_lesson, 2: old_arc}, "completed": [], "next_id": 5})
+	var want_lesson := str(_lesson(qm3, "contracts").get("hat", ""))
+	var want_arc := str((flag.get("arc_quest", {}) as Dictionary).get("hat", ""))
+	_check(want_lesson != "" and str(qm3.active_quests.get(1, {}).get("hat", "")) == want_lesson,
+		"a restored lesson takes its hat", str(qm3.active_quests.get(1, {}).get("hat")))
+	_check(want_arc != "" and str(qm3.active_quests.get(2, {}).get("hat", "")) == want_arc,
+		"a restored story charge takes its hat", str(qm3.active_quests.get(2, {}).get("hat")))
+	qm3.queue_free()
+
 	_gsm.active_farm = prev
 	_finish("Lessons restore smoke")
 
