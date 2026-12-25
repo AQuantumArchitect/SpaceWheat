@@ -65,6 +65,10 @@ var panel_border_color: Color = Color(0.3, 0.4, 0.5, 0.8)
 var show_dimmer: bool = false
 var dimmer_color: Color = Color(0, 0, 0, 0.7)
 
+## A see-through page (data on the page table) thins its panel so the field shows behind it.
+const SEE_THROUGH_ALPHA := 0.3
+var see_through: bool = false
+
 # Content configuration
 var use_scroll_container: bool = true
 var content_spacing: int = 8
@@ -263,6 +267,19 @@ func _stop_listening_for_biome_icons() -> void:
 func _on_biome_icons_changed(_biome_name: String) -> void:
 	# Override to redraw. Runs only while the overlay is open.
 	pass
+
+
+## Thin the panel and drop the dimmer, or put them back.
+func set_see_through(on: bool) -> void:
+	if on == see_through or _panel == null:
+		return
+	see_through = on
+	var bg := UIStyleFactory.COLOR_PANEL_BG
+	if on:
+		bg.a = SEE_THROUGH_ALPHA
+	_panel.add_theme_stylebox_override("panel", UIStyleFactory.create_panel_style(bg, panel_border_color))
+	if _dimmer:
+		_dimmer.visible = not on
 
 
 ## Select one page of this overlay. A single-page overlay has nothing to select.

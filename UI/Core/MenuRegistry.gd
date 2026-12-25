@@ -57,7 +57,8 @@ const PAGE_DEALS := "quests/deals"
 const PAGE_GUIDE := "controls/guide"
 const PAGE_TIME := "time"
 
-## Every page: id -> {label, glyph, transparent?}.
+## Every page: id -> {label, glyph, transparent?, see_through?}. A transparent page is a lens
+## for keys (field keys pass through it); a see-through page is one the field shows behind.
 const PAGES := {
 	"controls/arc": {"label": "Arc", "glyph": "📜"},
 	"quests/deals": {"label": "Deals", "glyph": "🤝"},
@@ -85,7 +86,7 @@ const PAGES := {
 	"map_meta/atlas": {"label": "Map atlas", "glyph": "🗺"},
 	"map_meta/graph": {"label": "Map graph", "glyph": "🕸"},
 	"neighborhood_graph": {"label": "Neighborhood graph", "glyph": "🕸"},
-	"time": {"label": "Time", "glyph": "⏳"},
+	"time": {"label": "Time", "glyph": "⏳", "see_through": true},
 }
 
 ## The pages every hat lists, ahead of its own.
@@ -154,6 +155,10 @@ static func is_page_overlay(registry_name: String) -> bool:
 
 static func is_transparent(page: String) -> bool:
 	return bool(PAGES.get(page, {}).get("transparent", false))
+
+
+static func is_see_through(page: String) -> bool:
+	return bool(PAGES.get(page, {}).get("see_through", false))
 
 
 ## A route is a page id, or a door that lands on one: "commitments[:<qid>]",

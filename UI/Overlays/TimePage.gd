@@ -2,13 +2,17 @@ class_name TimePage
 extends "res://UI/Core/OverlayBase.gd"
 
 ## The Ace's time page: the story and strike marks as rows, newest first. It is a second
-## view of the list the time bar draws (Farm.time_marks) and keeps no list of its own.
+## view of the list the time bar draws (Farm.time_marks) and keeps no list of its own. The
+## field, with its waterfall, shows behind it (the page table's `see_through`). A row whose
+## moment the record does not hold is dark.
 ## G H J K L ; pick a row, A/D page, R puts the playhead on the row, F returns to now.
 
 const GlyphLine = preload("res://UI/Widgets/GlyphLine.gd")
 
 const PAGE_ROWS := 6
 const EMPTY_LINE := "no marks yet"
+const DARK_SIGN := "?"  # unmeasured, as the time bar says it
+const DARK_ROW := Color(0.38, 0.40, 0.48)
 
 var farm: Node = null
 var _page: int = 0
@@ -50,7 +54,8 @@ func _record_state() -> Array:
 		return []
 	var marks: Array = farm.time_marks()
 	var newest := float(marks.back().t) if not marks.is_empty() else -1.0
-	return [marks.size(), newest, farm.is_past()]
+	var dark: Array = marks.map(is_dark)
+	return [marks.size(), newest, farm.is_past(), dark]
 
 
 ## The marks, newest first.
@@ -60,6 +65,15 @@ func rows() -> Array:
 	var out: Array = farm.time_marks().duplicate()
 	out.reverse()
 	return out
+
+
+## A strike is its own measurement. A story mark is measured when the record of the graph
+## on screen holds a reading at its moment.
+func is_dark(mark: Dictionary) -> bool:
+	if str(mark.get("kind", "")) == "strike":
+		return false
+	var history: FieldHistory = farm.time_history
+	return history.rows_at(history.drawn_graph, float(mark.get("t", 0.0))).is_empty()
 
 
 static func row_line(mark: Dictionary) -> String:
@@ -81,8 +95,13 @@ func _render() -> void:
 	var first := _page * PAGE_ROWS
 	for i in range(first, mini(first + PAGE_ROWS, marks.size())):
 		var line := GlyphLine.new()
-		line.set_line("%s %s" % ["▸" if i == _cursor else " ", row_line(marks[i])])
-		line.modulate = Color.WHITE if i == _cursor else Color(0.7, 0.75, 0.82)
+		var dark := is_dark(marks[i])
+		line.set_line("%s %s%s" % ["▸" if i == _cursor else " ", row_line(marks[i]),
+				"  " + DARK_SIGN if dark else ""])
+		if dark:
+			line.modulate = DARK_ROW
+		else:
+			line.modulate = Color.WHITE if i == _cursor else Color(0.7, 0.75, 0.82)
 		ClickWire.attach(line, _select.bind(i))
 		_rows_box.add_child(line)
 	if marks.is_empty():

@@ -38,6 +38,7 @@ class TimeFarmStub:
 	var past := false
 	var seeks: Array = []
 	var nows := 0
+	var time_history := FieldHistory.new()
 	func time_marks() -> Array:
 		return [{"t": 5.0, "kind": "story", "label": "older mark"},
 				{"t": 75.0, "kind": "strike", "label": "newer mark"}]
@@ -260,9 +261,34 @@ func _network_r_opens_scoped_deals() -> void:
 	om.close_all_overlays()
 
 
+## The alpha of the thickest ground a page paints over what is behind it.
+func _ground_alpha(node: Node) -> float:
+	var alpha := 0.0
+	if node is CanvasItem and not node.visible:
+		return alpha
+	if node is ColorRect:
+		alpha = node.color.a
+	elif node is PanelContainer or node is Panel:
+		var style = node.get_theme_stylebox("panel")
+		if style is StyleBoxFlat:
+			alpha = style.bg_color.a
+	for child in node.get_children():
+		alpha = maxf(alpha, _ground_alpha(child))
+	return alpha
+
+
 func _time_page() -> void:
 	var farm := TimeFarmStub.new()
 	root.add_child(farm)
+	# The drawn graph was attended from 70 s to 76 s; the story mark at 5 s is unmeasured.
+	farm.time_history.drawn_graph = "G"
+	for t in [70.0, 70.02]:
+		farm.time_history.record("G", t, {"0": {"north": "🌾"}})
+	farm.time_history.record("Other", 5.0, {"0": {"north": "🌾"}})
+	_check(MenuRegistryScript.pages_for_hat("ace").has("time"), "the Ace lists the time page")
+	for hat in ToolConfigScript.FRAME_IDS:
+		if hat != "ace":
+			_check(not MenuRegistryScript.pages_for_hat(hat).has("time"), "%s does not" % hat)
 	om.farm = farm
 	ToolConfigScript.current_frame = "ace"
 	_check(om.show_page("time"), "the time page opens")
@@ -270,10 +296,24 @@ func _time_page() -> void:
 	var page = om.overlays["time"]
 	_check(_title_of("time") == "Ace · Time", "titled for the Ace", _title_of("time"))
 	_check(page.reads_live_state == false, "the past does not veil it")
+	_check(_ground_alpha(page) <= 0.4, "the field shows behind it", str(_ground_alpha(page)))
+	_check(not page.is_transparent_overlay if "is_transparent_overlay" in page else true,
+			"it keeps its own keys")
 	var lines: Array = page._rows_box.get_children()
 	_check(lines.size() == 2, "one row per mark", "%d" % lines.size())
 	_check(lines.size() == 2 and "newer mark" in lines[0].text() and "older mark" in lines[1].text()
 			and "1:15" in lines[0].text(), "newest first, with its clock")
+	# the strike at 75 s is past the last frame: a strike is measured all the same
+	_check(lines.size() == 2 and not lines[0].text().ends_with("?")
+			and lines[0].modulate != TimePage.DARK_ROW, "the strike row is lit", lines[0].text())
+	_check(lines.size() == 2 and lines[1].text().ends_with("?") and lines[1].modulate == TimePage.DARK_ROW,
+			"an unmeasured story mark is a dark row", lines[1].text())
+	# a reading on the graph on screen lights it, without reopening the page
+	farm.time_history.frames["G"].push_front({"t": 5.0, "join": false, "rows": {"0": {}}})
+	page._process(0.0)
+	lines = page._rows_box.get_children()
+	_check(not lines[1].text().ends_with("?") and lines[1].modulate != TimePage.DARK_ROW,
+			"the record lights the row", lines[1].text())
 	_check(page.get_action_labels().get("F") == "—", "F has nothing to do in the present")
 	page.handle_action("R")
 	_check(farm.seeks == [75.0], "R seeks the selected mark", str(farm.seeks))
@@ -286,6 +326,9 @@ func _time_page() -> void:
 	_check(farm.seeks == [75.0, 5.0], "H picks the second row", str(farm.seeks))
 	page.handle_action("F")
 	_check(farm.nows == 1 and not farm.past, "F returns to now")
+	om.show_page("controls/guide")
+	_check(_ground_alpha(om.overlays["controls"]) >= 0.9, "another page still covers the field",
+			str(_ground_alpha(om.overlays["controls"])))
 	om.close_all_overlays()
 	ToolConfigScript.current_frame = "captain"
 

@@ -339,7 +339,10 @@ override, e.g. Icon-R "Add" vs "Incorporate") → `_run_action` →
   between, after its last; a register never recorded is one dark line at its orb).
   Depth per second follows FieldHistory's thinning tiers, so the whole session
   fits. Orbit turns the graph, never the axis. In the past the view travels down
-  the vines to the playhead; live, the vines end on the orbs.
+  the vines to the playhead; live, the vines end on the orbs. The Ace's time page
+  lists the story and strike marks over the field, see-through, so the vines show
+  behind the list; a story mark at a moment the graph on screen was not recorded
+  is a dark row (`?`).
 - **The Witness organ** (`Core/Witness/WitnessOrgan.gd`, autoload) is an
   advisory belief field: one small density-matrix cluster per discovered biome
   plus a self cluster, relaxing toward uncertainty and moved only by weak

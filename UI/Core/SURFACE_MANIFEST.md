@@ -23,7 +23,7 @@ object_focus, visible_data, available_actions, transitions}`.
 | biome_detail | `UI/Overlays/BiomeInspectorOverlay.gd`         | supports (transparent: field keys pass through) |
 | inspector    | `UI/Overlays/InspectorOverlay.gd`              | network / bridges / map / live / whole / matrix |
 | map_meta     | `UI/Overlays/MapMetaOverlay.gd`                | vectors / eigen / drift / bits / atlas / graph |
-| neighborhood_graph, time | the neighborhood graph; the Ace's time page | one page each |
+| neighborhood_graph, time | the neighborhood graph; the Ace's time page (see-through: the field shows behind it) | one page each |
 
 ## Page Notes
 

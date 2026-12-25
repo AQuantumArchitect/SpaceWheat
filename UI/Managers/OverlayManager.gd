@@ -639,11 +639,13 @@ func refresh_page() -> void:
 	page_changed.emit()
 
 
-## "<hat> · <page> <badge>" on the page on screen.
+## "<hat> · <page> <badge>" on the page on screen, and the page's face over the field. Every
+## door to a page passes here.
 func _refresh_page_title(overlay) -> void:
 	var page := page_id()
 	if page == MenuRegistry.FARM or page == "" or overlays.get(MenuRegistry.page_overlay(page)) != overlay:
 		return
+	overlay.set_see_through(MenuRegistry.is_see_through(page))
 	var title := MenuRegistry.page_label(page)
 	var hat := ToolConfig.get_current_frame()
 	if hat != "":

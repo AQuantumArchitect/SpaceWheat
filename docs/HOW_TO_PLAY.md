@@ -144,6 +144,8 @@ after a load it starts again.
 Behind each orb runs its vine: where it has been, thick when it leaned north,
 dark where nobody watched, marked where you struck. Back (**Q**) and the time bar
 carry you down the vines; Play (**F**) brings you back to now.
+The Ace's time page lists the story and strike marks over the field, so the vines
+show behind the list.
 
 ## The pages
 
