@@ -7,6 +7,10 @@ extends RefCounted
 ## supplies the samples. A register with no row at a time was not attended: it is dark there.
 ## Nothing interpolates between frames.
 
+## What was recorded between `t0` and `t1` changed: frames were dropped (`thinned`: by age, the
+## front still moving) or a strike came or went. New frames are not announced; `revision` counts.
+signal span_changed(graph: String, t0: float, t1: float, thinned: bool)
+
 ## [max age in sim-s, min spacing in sim-s], youngest first.
 const THIN_TIERS := [
 	[10.0, PhysicsConfig.PHRAME_SIM_DT],
@@ -84,8 +88,10 @@ func cut() -> void:
 
 func add_strike(t: float, label: String, graph: String, reg: int) -> void:
 	marks.append({"t": t, "label": label, "graph": graph, "reg": reg})
+	span_changed.emit(graph, t, t, false)
 	if marks.size() > MAX_STRIKE_MARKS:
-		marks.pop_front()
+		var gone: Dictionary = marks.pop_front()
+		span_changed.emit(str(gone.graph), float(gone.t), float(gone.t), false)
 	revision += 1
 
 
@@ -172,17 +178,33 @@ func _thin(graph: String, now: float) -> void:
 		var older_than := now - float(THIN_TIERS[tier][0]) - EPS
 		var spacing := float(THIN_TIERS[tier + 1][1]) - EPS
 		var i := maxi(_first_from(list, float(done[tier])), 1)
+		var from := INF
+		var to := -INF
 		while i < list.size() and float(list[i].t) < older_than:
 			if float(list[i].t) - float(list[i - 1].t) >= spacing:
 				i += 1
 				continue
 			if i + 1 < list.size():
 				list[i + 1].join = bool(list[i + 1].join) and bool(list[i].join)
+			from = minf(from, float(list[i].t))
 			list.remove_at(i)
+			# up to the frame that took over its `join`
+			to = float(list[mini(i, list.size() - 1)].t)
 		done[tier] = older_than
+		if from <= to:
+			span_changed.emit(graph, from, to, true)
 	while list.size() > MAX_FRAMES_PER_GRAPH:
-		list.pop_front()
+		var gone: Dictionary = list.pop_front()
 		list[0].join = false
+		span_changed.emit(graph, float(gone.t), float(list[0].t), false)
+
+
+## Whether an age tier's thinning still stands inside (t0, t1]: more of it is about to go.
+func thinning_inside(graph: String, t0: float, t1: float) -> bool:
+	for front in _thinned.get(graph, []):
+		if float(front) > t0 and float(front) <= t1:
+			return true
+	return false
 
 
 ## Index of the first frame at or after `t` (the list is in time order).

@@ -74,7 +74,7 @@ def test_the_vines_end_on_the_orbs_and_time_runs_back_along_them(rig_boot, tmp_p
     state = waterfall(settle=20)
     assert state["graph"] == fld["rendering"]
     assert state["locked"] is True and state["camera_depth"] == 0.0 and state["past"] is False
-    assert state["surfaces"] == 1
+    assert state["surfaces"] == state["report"]["blocks"] >= 1
     assert len(state["heads"]) == len(bubbles)
     assert sorted(tuple(h["grid_pos"]) for h in state["heads"]) == sorted(tuple(b["pos"]) for b in bubbles)
     assert_heads_on_orbs(state)

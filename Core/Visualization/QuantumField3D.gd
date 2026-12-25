@@ -1579,11 +1579,15 @@ func _record_field(history: FieldHistory) -> void:
 
 
 ## Every live node as its pair of poles, in `_bubbles` order. Twins are counted over every
-## register: attending one must not rename another.
+## register: attending one must not rename another, and two nodes of one register are one.
 func _stamped_pairs() -> Array:
-	var pairs: Array = _bubbles.map(func(b):
-		return {"north": str(b.get("north_e", "")), "south": str(b.get("south_e", ""))})
-	FieldHistory.stamp_twins(pairs)
+	var by_reg := {}   # register id -> its pair
+	var pairs: Array = []
+	for b in _bubbles:
+		if not by_reg.has(b.reg):
+			by_reg[b.reg] = {"north": str(b.get("north_e", "")), "south": str(b.get("south_e", ""))}
+		pairs.append(by_reg[b.reg])
+	FieldHistory.stamp_twins(by_reg.values())
 	return pairs
 
 
@@ -1622,14 +1626,16 @@ func _show_past_face(history: FieldHistory) -> void:
 	_live.visible = false
 	var rows := history.rows_at(_last_biome, history.playhead_s)
 	_face.clear()
-	var unplaced := {}   # [north, south] -> the recorded register id
+	var unplaced := {}   # row key -> the recorded register id
 	for key in rows:
-		unplaced[[str(rows[key].north), str(rows[key].south)]] = key
-	for b in _bubbles:
-		var pair := [str(b.get("north_e", "")), str(b.get("south_e", ""))]
-		if unplaced.has(pair):
-			_face.append(_face_entry(unplaced[pair], rows[unplaced[pair]], b.grid_pos))
-			unplaced.erase(pair)
+		unplaced[FieldWaterfall.key_of(rows[key])] = key
+	var pairs := _stamped_pairs()
+	for i in range(_bubbles.size()):
+		var b: Dictionary = _bubbles[i]
+		var row_key := FieldWaterfall.key_of(pairs[i])
+		if unplaced.has(row_key):
+			_face.append(_face_entry(unplaced[row_key], rows[unplaced[row_key]], b.grid_pos))
+			unplaced.erase(row_key)
 		else:
 			_face.append({"reg": int(b.reg), "grid_pos": b.grid_pos, "row": {}, "at": b.pos})
 	for key in unplaced.values():
@@ -3182,7 +3188,7 @@ func rig_waterfall_state() -> Dictionary:
 	var orbs := {}
 	for i in range(pairs.size()):
 		var b: Dictionary = _bubbles[i]
-		var key := FieldWaterfall.row_key(pairs[i].north, pairs[i].south, pairs[i].twin, pairs[i].twins)
+		var key := FieldWaterfall.key_of(pairs[i])
 		orbs[key] = {"orb": [b.pos.x, b.pos.y, b.pos.z], "grid_pos": [b.grid_pos.x, b.grid_pos.y]}
 	var heads: Array = []
 	for line in _waterfall.head_log:
@@ -3200,7 +3206,7 @@ func rig_waterfall_state() -> Dictionary:
 		"time_axis": [axis.x, axis.y, axis.z],
 		"transform_is_pivot": follows,
 		"live_visible": _live.visible,
-		"surfaces": _waterfall.mesh.get_surface_count(),
+		"surfaces": _waterfall.surface_count(),
 		"heads": heads,
 		"builds": _waterfall.builds,
 		"build_us_last": _waterfall.build_us_last,

@@ -26,6 +26,13 @@ func _process(_delta: float) -> bool:
 	_many_forced_keeps()
 	var times := _long_sessions()
 	_no_shimmer()
+	_seams()
+	_twin_seams()
+	_time_passing()
+	_thinned_blocks()
+	_walk_bound()
+	_coarsening()
+	_past_face_twins()
 	_in_a_scene(h1)
 	print(JSON.stringify(times))
 	print("PASS" if failed == 0 else "FAIL")
@@ -578,7 +585,7 @@ func _in_a_scene(history: FieldHistory) -> void:
 	cam.position = Vector3(0, 1.5, 7.1)
 	cam.look_at(Vector3(0, -0.45, 0), Vector3.UP)
 	wf.time_axis = (Vector3(0, -0.45, 0) - Vector3(0, 1.5, 7.1)).normalized()
-	var param := func(name: String): return wf.material_override.get_shader_parameter(name)
+	var param := func(name: String): return wf.get_child(0).material_override.get_shader_parameter(name)
 
 	# The camera's depth, and the lock at the present.
 	history.enter_past(3.0)
@@ -600,7 +607,7 @@ func _in_a_scene(history: FieldHistory) -> void:
 	wf.update(history, 3.0, pivot, cam, [])
 	_check(wf.camera_depth == 0.0 and wf.transform == pivot.transform and not history.is_past(),
 			"live locks the vines to the present face")
-	_check(wf.mesh.get_surface_count() == 1, "one surface holds the vines")
+	_check(wf.surface_count() == 1, "one block, one surface")
 	_check(param.call("time_axis") == wf.time_axis
 			and param.call("side_axis") == cam.global_transform.basis.x
 			and param.call("up_axis") == cam.global_transform.basis.y
@@ -678,8 +685,410 @@ func _in_a_scene(history: FieldHistory) -> void:
 	_check(wf.builds == 2 and wf.report.frames == 152, "then it rebuilds")
 	history.drawn_graph = "nothing recorded"
 	wf.update(history, 3.02, pivot, cam, heads)
-	_check(wf.builds == 3 and wf.mesh.get_surface_count() == 0 and lines.get_surface_count() == 0,
+	_check(wf.builds == 2 and wf.surface_count() == 0 and lines.get_surface_count() == 0,
 			"a graph with no record draws nothing")
 	wf.reset()
 	_check(wf.report.is_empty() and wf.builds == 0 and wf.camera_depth == 0.0, "reset empties it")
+	wf.free(); pivot.free(); cam.free()
+
+
+## A row at x = its register: a segment between two places would join two rows.
+func _lane(t: float, reg: int) -> Dictionary:
+	var row := _row(t, reg, 0.5)
+	row.lx = float(reg)
+	row.ly = t
+	return row
+
+
+## 16 s of record, long enough for several blocks. "0" is dark over more than a whole block,
+## "1" always there, "2" flickers on an uneven beat (runs of one, runs that start and end on
+## seams), "3" only late.
+func _seamed(count: int) -> FieldHistory:
+	var history := FieldHistory.new()
+	for i in range(count):
+		var t := i * STEP
+		var rows := {"1": _lane(t, 1)}
+		if i < 100 or i > 700:
+			rows["0"] = _lane(t, 0)
+		if (i * 7) % 23 < 9:
+			rows["2"] = _lane(t, 2)
+		if i > 600:
+			rows["3"] = _lane(t, 3)
+		# Assigned directly: no thinning, so what is drawn can be worked out by hand.
+		if not history.frames.has("G"):
+			history.frames["G"] = []
+		history.frames["G"].append({"t": t, "join": i > 0 and i != 640, "rows": rows})
+	history.drawn_graph = "G"
+	history.revision = count
+	return history
+
+
+## What the drawn frames say is lit, linked, alone and dark, worked out with no blocks.
+func _oracle(frames: Array, picked: Array) -> Dictionary:
+	var out := {"lit": {}, "dark": [], "points": {}}
+	var last := {}
+	for j in range(picked.size()):
+		var frame: Dictionary = frames[picked[j]]
+		for row in frame.rows.values():
+			var key: String = W.key_of(row)
+			var t := float(frame.t)
+			var from_before: bool = bool(frame.join) and j > 0 \
+					and _holds(frames[picked[j - 1]], key)
+			var into_next: bool = j + 1 < picked.size() and bool(frames[picked[j + 1]].join) \
+					and _holds(frames[picked[j + 1]], key)
+			if from_before:
+				out.lit["%s %.2f %.2f" % [key, last[key], t]] = true
+			else:
+				if last.has(key):
+					out.dark.append("%s gap %.2f %.2f" % [key, last[key], t])
+				elif t > float(frames[0].t):
+					out.dark.append("%s lead %.2f %.2f" % [key, float(frames[0].t), t])
+				if not into_next:
+					out.points["%s %.2f" % [key, t]] = true
+			last[key] = t
+	for key in last:
+		if not _holds(frames.back(), key):
+			out.dark.append("%s tail %.2f %.2f" % [key, last[key], float(frames.back().t)])
+	out.dark.sort()
+	return out
+
+
+func _holds(frame: Dictionary, key: String) -> bool:
+	for row in frame.rows.values():
+		if W.key_of(row) == key:
+			return true
+	return false
+
+
+## The lit segments and points the triangles really draw.
+func _drawn(built: Dictionary) -> Dictionary:
+	var out := {"lit": {}, "dark": [], "points": {}, "one_place": true}
+	var report: Dictionary = built.report
+	var v: PackedVector3Array = built.arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = built.arrays[Mesh.ARRAY_TEX_UV]
+	for span in report.spans:
+		for i in range(span.first_vertex, span.first_vertex + span.vertex_count):
+			out.one_place = out.one_place and v[i].x == v[span.first_vertex].x
+		if span.kind == "lit":
+			for i in range(span.first_vertex + 2, span.first_vertex + span.vertex_count, 2):
+				out.lit["%s %.2f %.2f" % [span.reg, uv[i - 2].x + report.t_base,
+						uv[i].x + report.t_base]] = true
+		elif span.kind == "point":
+			out.points["%s %.2f" % [span.reg, span.t0]] = true
+	for d in report.dark:
+		out.dark.append("%s %s %.2f %.2f" % [d.reg, d.kind, d.t0, d.t1])
+	out.dark.sort()
+	return out
+
+
+func _against_oracle(history: FieldHistory, label: String, blocks := 2) -> Dictionary:
+	var frames: Array = history.frames["G"]
+	var now := float(frames.back().t)
+	var built: Dictionary = W.build(frames, [], "G", now)
+	var picked: Array = Array(W.pick_frames(frames, now, built.report.every))
+	var want := _oracle(frames, picked)
+	var got := _drawn(built)
+	_check(built.report.sealed >= blocks and built.report.drawn == picked.size(),
+			"%s: several blocks, every drawn frame once" % label,
+			"%d %d" % [built.report.sealed, built.report.drawn])
+	_check(got.lit == want.lit, "%s: a vine is continuous across a seam, and no further" % label,
+			"%d %d" % [got.lit.size(), want.lit.size()])
+	_check(got.dark == want.dark, "%s: dark stays dark across a seam" % label,
+			str(got.dark.size()) + " " + str(want.dark.size()))
+	_check(got.points == want.points, "%s: a seam makes no point of a running vine" % label,
+			str(got.points.keys()) + " " + str(want.points.keys()))
+	_check(got.one_place, "%s: no link joins two different rows" % label)
+	_identities(built.report, label)
+	var samples := {}
+	for i in picked:
+		for row in frames[i].rows.values():
+			samples[W.key_of(row)] = int(samples.get(W.key_of(row), 0)) + 1
+	var same := true
+	for key in samples:
+		same = same and int(built.report.registers[key].samples) == samples[key]
+	_check(same, "%s: each sample is counted once" % label)
+	return built
+
+
+func _seams() -> void:
+	var history := _seamed(801)
+	var built := _against_oracle(history, "seams")
+	var whole_blocks := 0
+	for d in built.report.dark:
+		if d.reg == _k(0) and d.kind == "gap":
+			whole_blocks = int((d.t1 - d.t0) / (W.BLOCK_FRAMES * STEP))
+	_check(whole_blocks >= 1, "one dark stretch outlasts a whole block", str(whole_blocks))
+	# Strikes land in the block whose span holds them, seams included, each once.
+	var frames: Array = history.frames["G"]
+	var marks: Array = []
+	for block in built.cut.sealed:
+		marks.append({"t": float(block.end.t), "label": "N1", "graph": "G", "reg": 1})
+	marks.append({"t": 0.0, "label": "N1", "graph": "G", "reg": 1})
+	marks.append({"t": 16.0, "label": "N1", "graph": "G", "reg": 1})
+	var struck: Dictionary = W.build(frames, marks, "G", 16.0).report
+	_check(struck.strikes.size() == marks.size() and struck.strikes_unplaced == 0,
+			"a strike on a seam is drawn once", "%d %d" % [struck.strikes.size(), marks.size()])
+	# Fed a few frames at a time, the blocks draw the same record.
+	var pivot := Node3D.new()
+	var cam := Camera3D.new()
+	var wf = W.new()
+	root.add_child(pivot)
+	root.add_child(cam)
+	root.add_child(wf)
+	var growing := FieldHistory.new()
+	growing.drawn_graph = "G"
+	growing.frames["G"] = []
+	for i in range(801):
+		growing.frames["G"].append(frames[i])
+		if i % 7 == 0 or i == 800:
+			growing.revision += 1
+			for k in range(W.REBUILD_FRAMES):
+				wf.update(growing, float(frames[i].t), pivot, cam, [])
+	var live: Dictionary = wf.report
+	_check(live.sealed == built.report.sealed and live.drawn == built.report.drawn
+			and live.dark.size() == built.report.dark.size()
+			and live.vertices == built.report.vertices and live.indices == built.report.indices,
+			"built a few frames at a time, it is the same drawing",
+			"%d/%d %d/%d" % [live.vertices, built.report.vertices, live.sealed, built.report.sealed])
+	_check(wf.surface_count() == live.blocks and live.blocks == live.sealed + 1,
+			"one surface a block", "%d %d" % [wf.surface_count(), live.blocks])
+	wf.free(); pivot.free(); cam.free()
+
+
+## Two registers hold one pair, over several blocks: they stay apart at every seam.
+func _twin_seams() -> void:
+	var history := FieldHistory.new()
+	history.frames["G"] = []
+	for i in range(801):
+		var rows := {}
+		for reg in [0, 1]:
+			if reg == 1 or i < 300 or i > 500:
+				var row := _lane(i * STEP, reg)
+				row.north = "N"
+				row.south = "S"
+				row["twin"] = reg
+				row["twins"] = 2
+				rows[str(reg)] = row
+		history.frames["G"].append({"t": i * STEP, "join": i > 0, "rows": rows})
+	_against_oracle(history, "twin seams", 1)
+
+
+func _mesh_of(block: Dictionary) -> Array:
+	var mesh: ArrayMesh = block.instance.mesh
+	return mesh.surface_get_arrays(0) if mesh.get_surface_count() > 0 else []
+
+
+## Time passing and a new frame leave every sealed mesh as it was: only the uniform moves.
+func _time_passing() -> void:
+	var history := _seamed(801)
+	var pivot := Node3D.new()
+	var cam := Camera3D.new()
+	var wf = W.new()
+	root.add_child(pivot)
+	root.add_child(cam)
+	root.add_child(wf)
+	wf.update(history, 16.0, pivot, cam, [])
+	var before: Array = wf._cut.sealed.map(_mesh_of)
+	var builds: int = wf.builds
+	var base: float = wf.report.t_base
+	history.frames["G"].append({"t": 16.02, "join": true, "rows": {"1": _lane(16.02, 1)}})
+	history.revision += 1
+	for i in range(W.REBUILD_FRAMES * 3):
+		wf.update(history, 900.0, pivot, cam, [])
+	_check(wf.builds == builds + 1, "a new frame rebuilds the tail alone", "%d %d" % [wf.builds, builds])
+	_check(wf._cut.sealed.map(_mesh_of) == before and wf.report.t_base == base,
+			"time passing rewrites no sealed vertex")
+	_check(_near(wf.get_child(0).material_override.get_shader_parameter("now_rel"), 900.0 - base),
+			"one uniform carries the clock over a fixed base")
+	# A strike inside a sealed span rebuilds that block, one block for one mark.
+	builds = wf.builds
+	var mark_t := float(wf._cut.sealed[0].end.t) - 0.2
+	history.add_strike(mark_t, "N1", "G", 1)
+	for i in range(W.REBUILD_FRAMES * 3):
+		var had: int = wf.builds
+		wf.update(history, 900.0, pivot, cam, [])
+		_check_one(wf.builds - had)
+	_check(wf.report.strikes.size() == 1 and wf.report.stale == 0 and wf.builds == builds + 2,
+			"a strike in a sealed span rebuilds its block and the tail",
+			"%d %d" % [wf.builds, builds])
+	wf.free(); pivot.free(); cam.free()
+
+
+var _over_budget := 0
+
+
+func _check_one(built: int) -> void:
+	if built > 1:
+		_over_budget += 1
+
+
+## The record thins as it ages: the blocks it touched are rebuilt, at most one a frame, and the
+## vine stays whole.
+func _thinned_blocks() -> void:
+	var history := FieldHistory.new()
+	history.drawn_graph = "G"
+	var pivot := Node3D.new()
+	var cam := Camera3D.new()
+	var wf = W.new()
+	root.add_child(pivot)
+	root.add_child(cam)
+	root.add_child(wf)
+	var told: Array = []
+	history.span_changed.connect(func(g, t0, t1, thinned): told.append([g, t0, t1, thinned]))
+	_over_budget = 0
+	var t := 0.0
+	var peak := 0
+	for i in range(3000):
+		t = i * STEP
+		var rows := {"1": _lane(t, 1)}
+		if i < 200 or i > 1000:
+			rows["0"] = _lane(t, 0)
+		history.record("G", t, rows)
+		var revision := history.revision
+		var had: int = wf.builds
+		wf.update(history, t, pivot, cam, [])
+		# a tail rebuild may seal blocks; a frame without one rebuilds at most one
+		if wf._frames_since_build != 0 and revision == history.revision:
+			_check_one(wf.builds - had)
+		if i % 100 == 99:
+			peak = maxi(peak, wf.report.blocks)
+	for i in range(200):
+		var had: int = wf.builds
+		wf.update(history, t, pivot, cam, [])
+		_check_one(wf.builds - had)
+	_check(not told.is_empty() and told[0][0] == "G" and told[0][3] and told[0][1] <= told[0][2],
+			"the record says which span it thinned", str(told.slice(0, 1)))
+	_check(_over_budget == 0, "at most one stale block a frame", str(_over_budget))
+	var report: Dictionary = wf.report
+	# What is still stale is where the thinning front still stands.
+	var waiting := true
+	for k in range(wf._cut.sealed.size()):
+		var block: Dictionary = wf._cut.sealed[k]
+		if block.stale != "":
+			waiting = waiting and block.stale == "thin" \
+					and history.thinning_inside("G", wf._cut._lo(k), float(block.end.t))
+	_check(waiting, "every block the thinning has passed is rebuilt")
+	# Blocks thinned small are taken together, so their number follows what is drawn.
+	_check(report.blocks <= report.drawn / (W.BLOCK_FRAMES / 2) + 3, "the blocks stay few",
+			"%d for %d drawn, peak %d" % [report.blocks, report.drawn, peak])
+	var reach := 0.0
+	var whole := true
+	var spans: Array = report.spans.filter(func(s): return s.reg == _k(1))
+	spans.sort_custom(func(a, b): return a.t0 < b.t0)
+	for s in spans:
+		whole = whole and s.kind == "lit" and s.t0 <= reach + 1e-6
+		reach = maxf(reach, s.t1)
+	_check(whole and _near(reach, t, 0.25), "the thinned vine is still one vine",
+			"%f %f %d" % [reach, t, spans.size()])
+	var gaps: Array = report.dark.filter(func(d): return d.reg == _k(0))
+	_check(gaps.size() == 1 and gaps[0].kind == "gap" and gaps[0].t0 < 4.0 and gaps[0].t1 > 19.9,
+			"its dark stretch is still one dark stretch", str(gaps))
+	_identities(report, "thinned")
+	wf.free(); pivot.free(); cam.free()
+
+
+## A tail rebuild walks the tail's frames and no more, however long the record is.
+func _walk_bound() -> void:
+	var bound: int = (W.BLOCK_FRAMES + 1) * W.DRAW_EVERY + 3 + 1
+	var walked := {}
+	for count in [200, 4000]:
+		var history := FieldHistory.new()
+		history.drawn_graph = "G"
+		history.frames["G"] = []
+		for i in range(count):
+			history.frames["G"].append(_frame(i * 20.0))
+		var pivot := Node3D.new()
+		var cam := Camera3D.new()
+		var wf = W.new()
+		root.add_child(pivot)
+		root.add_child(cam)
+		root.add_child(wf)
+		wf.update(history, count * 20.0, pivot, cam, [])
+		var first: int = wf.report.walked_frames
+		history.frames["G"].append(_frame(count * 20.0))
+		history.revision += 1
+		for i in range(W.REBUILD_FRAMES):
+			wf.update(history, (count + 1) * 20.0, pivot, cam, [])
+		var report: Dictionary = wf.report
+		walked[count] = [report.walked_frames, report.walked_rows]
+		_check(first == count and report.frames == count + 1 and report.walked_frames > 0
+				and report.walked_frames <= bound and report.walked_rows <= bound * 6,
+				"%d frames: the tail walk is bounded" % count,
+				"%d %d %d" % [first, report.walked_frames, report.walked_rows])
+		wf.free(); pivot.free(); cam.free()
+	print("WALKED ", JSON.stringify(walked), " bound ", bound)
+
+
+## The past face paints a recorded row on the node with its key, both of two that hold one pair.
+func _past_face_twins() -> void:
+	var field = load("res://Core/Visualization/QuantumField3D.gd").new()
+	field._live = Node3D.new()
+	field._last_biome = "G"
+	for reg in 3:
+		field._bubbles.append({"reg": reg, "grid_pos": Vector2i(reg, 0), "pos": Vector3.ZERO,
+				"north_e": "N" if reg < 2 else "P", "south_e": "S" if reg < 2 else "Q"})
+	var rows := {}
+	for reg in 3:
+		var row := _lane(1.0, reg)
+		row.north = "N" if reg < 2 else "P"
+		row.south = "S" if reg < 2 else "Q"
+		row["twin"] = reg if reg < 2 else 0
+		row["twins"] = 2 if reg < 2 else 1
+		rows[str(reg)] = row
+	var history := FieldHistory.new()
+	history.record("G", 1.0, rows)
+	history.enter_past(2.0)
+	history.seek(1.0, 2.0)
+	field._show_past_face(history)
+	var face: Array = field.past_face()
+	var painted := face.size() == 3
+	for entry in face:
+		painted = painted and not entry.row.is_empty() and entry.grid_pos.x == entry.reg \
+				and entry.at.x == float(entry.reg)
+	_check(painted, "of two registers holding one pair both are painted, each with its own row",
+			str(face.map(func(e): return [e.reg, e.grid_pos])))
+	# A second node of one register is that register, not its twin.
+	field._bubbles.append({"reg": 2, "grid_pos": Vector2i(3, 0), "pos": Vector3.ZERO,
+			"north_e": "P", "south_e": "Q"})
+	field._show_past_face(history)
+	_check(field.past_face().any(func(e): return e.grid_pos == Vector2i(2, 0) and not e.row.is_empty()),
+			"a register on two nodes still paints its row")
+	field._live.free()
+	field.free()
+
+
+## Over the draw cap the grid coarsens: the sealed blocks go stale and are rebuilt, one a frame.
+func _coarsening() -> void:
+	var history := FieldHistory.new()
+	history.drawn_graph = "G"
+	history.frames["G"] = []
+	for i in range(4600):
+		history.frames["G"].append(_frame(i * 20.0))
+	var pivot := Node3D.new()
+	var cam := Camera3D.new()
+	var wf = W.new()
+	root.add_child(pivot)
+	root.add_child(cam)
+	root.add_child(wf)
+	wf.update(history, 92000.0, pivot, cam, [])
+	_check(wf.report.every == W.DRAW_EVERY and wf.report.coarsened == 0, "under the cap")
+	var blocks: int = wf.report.blocks
+	for i in range(4600, 5400):
+		history.frames["G"].append(_frame(i * 20.0))
+	history.revision += 1
+	for i in range(W.REBUILD_FRAMES):
+		wf.update(history, 108000.0, pivot, cam, [])
+	var stale: int = wf.report.stale
+	_check(wf.report.every == 2 * W.DRAW_EVERY and wf.report.coarsened == 1 and stale > 1,
+			"over the cap the sealed blocks go stale", "%d %d" % [wf.report.every, stale])
+	_over_budget = 0
+	for i in range(100):
+		var had: int = wf.builds
+		wf.update(history, 108000.0, pivot, cam, [])
+		_check_one(wf.builds - had)
+	var report: Dictionary = wf.report
+	_check(_over_budget == 0 and report.stale == 0 and report.coarsened == 1
+			and report.drawn <= W.MAX_DRAW_FRAMES and report.blocks <= report.drawn / (W.BLOCK_FRAMES / 2) + 2,
+			"and are rebuilt one a frame, coarser and no more of them",
+			"%d %d %d was %d" % [report.stale, report.blocks, report.drawn, blocks])
 	wf.free(); pivot.free(); cam.free()
