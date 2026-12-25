@@ -33,6 +33,9 @@ func _process(_delta: float) -> bool:
 	_walk_bound()
 	_coarsening()
 	_past_face_twins()
+	_struck_vine()
+	_thinned_seam_over_a_cut()
+	_head_over_a_jump()
 	_in_a_scene(h1)
 	print(JSON.stringify(times))
 	print("PASS" if failed == 0 else "FAIL")
@@ -98,8 +101,10 @@ func _h1() -> FieldHistory:
 		if i >= 25 and i <= 75:
 			rows["2"] = _row(t, 2, 0.5)
 		history.record("G", t, rows)
-	history.add_strike(0.50, "N0", "G", 0)
-	history.add_strike(2.60, "S1", "G", 1)
+		if i == 25:
+			history.add_strike(t, "N0", "G", 0)
+		if i == 130:
+			history.add_strike(t, "S1", "G", 1)
 	history.drawn_graph = "G"
 	return history
 
@@ -255,18 +260,27 @@ func _strikes(history: FieldHistory) -> void:
 	elsewhere.append({"t": 1.0, "label": "N1", "graph": "H", "reg": 1})
 	_check(W.build(frames, elsewhere, "G", 3.0).report.vertices == report.vertices,
 			"a strike on another graph adds nothing")
-	# Dark at the strike and at the next frame: counted, not drawn. Held only by the next frame:
-	# drawn there when the label is its pole, else not (nothing says it is the same row). A label
-	# that names neither pole, on a register read at the strike: the plain strike ink.
-	var odd: Array = [{"t": 2.0, "label": "N2", "graph": "G", "reg": 2},
-			{"t": 0.49, "label": "N2", "graph": "G", "reg": 2},
-			{"t": 0.49, "label": "?", "graph": "G", "reg": 2},
-			{"t": 0.60, "label": "?", "graph": "G", "reg": 2}]
-	var other: Dictionary = W.build(frames, odd, "G", 3.0).report
+	# Dark at the strike and at the next reading: counted, not drawn. Held only by the next
+	# reading: drawn there when the label is its pole, else not (nothing says it is the same
+	# row). A label that names neither pole, on a register read at the strike: the plain ink.
+	var told := FieldHistory.new()
+	for i in range(151):
+		var rows := {"1": _row(i * STEP, 1, 0.9)}
+		if i >= 25 and i <= 75:
+			rows["2"] = _row(i * STEP, 2, 0.5)
+		told.record("G", i * STEP, rows)
+		if i == 24:
+			told.add_strike(i * STEP, "N2", "G", 2)
+			told.add_strike(i * STEP, "?", "G", 2)
+		if i == 30:
+			told.add_strike(i * STEP, "?", "G", 2)
+		if i == 100:
+			told.add_strike(i * STEP, "N2", "G", 2)
+	var other: Dictionary = W.build(told.frames["G"], told.marks, "G", 3.0).report
 	_check(other.strikes_unplaced == 2 and other.strikes.size() == 2
 			and other.strikes[0].pole == "north" and other.strikes[0].reg == _k(2)
 			and other.strikes[1].pole == "other" and _near(other.strikes[1].t, 0.60),
-			"unplaced, next-frame and unnamed strikes", str(other))
+			"unplaced, next-reading and unnamed strikes", str(other))
 
 
 func _point() -> void:
@@ -298,9 +312,10 @@ func _packed_rows() -> void:
 		if i >= 52:
 			rows = {"0": row.call("A" if i < 77 else "D"), "1": row.call("C")}
 		history.record("G", i * STEP, rows)
-	# The last frame at these strikes is the one before the Cull, where register 1 is still B.
-	history.add_strike(1.03, "NC", "G", 1)
-	history.add_strike(1.03, "SB", "G", 1)
+		# The last frame at these strikes is the one before the Cull, where register 1 is still B.
+		if i == 51:
+			history.add_strike(1.03, "NC", "G", 1)
+			history.add_strike(1.03, "SB", "G", 1)
 	var built: Dictionary = W.build(history.frames["G"], history.marks, "G", 2.0)
 	var report: Dictionary = built.report
 	var v: PackedVector3Array = built.arrays[Mesh.ARRAY_VERTEX]
@@ -822,9 +837,10 @@ func _seams() -> void:
 	var frames: Array = history.frames["G"]
 	var marks: Array = []
 	for block in built.cut.sealed:
-		marks.append({"t": float(block.end.t), "label": "N1", "graph": "G", "reg": 1})
-	marks.append({"t": 0.0, "label": "N1", "graph": "G", "reg": 1})
-	marks.append({"t": 16.0, "label": "N1", "graph": "G", "reg": 1})
+		marks.append({"t": float(block.end.t), "label": "N1", "graph": "G", "reg": 1,
+				"row": _lane(float(block.end.t), 1)})
+	marks.append({"t": 0.0, "label": "N1", "graph": "G", "reg": 1, "row": _lane(0.0, 1)})
+	marks.append({"t": 16.0, "label": "N1", "graph": "G", "reg": 1, "row": _lane(16.0, 1)})
 	var struck: Dictionary = W.build(frames, marks, "G", 16.0).report
 	_check(struck.strikes.size() == marks.size() and struck.strikes_unplaced == 0,
 			"a strike on a seam is drawn once", "%d %d" % [struck.strikes.size(), marks.size()])
@@ -1091,4 +1107,128 @@ func _coarsening() -> void:
 			and report.drawn <= W.MAX_DRAW_FRAMES and report.blocks <= report.drawn / (W.BLOCK_FRAMES / 2) + 2,
 			"and are rebuilt one a frame, coarser and no more of them",
 			"%d %d %d was %d" % [report.stale, report.blocks, report.drawn, blocks])
+	wf.free(); pivot.free(); cam.free()
+
+
+## Attend, strike, gather, and let the record age until thinning has taken the frames near the
+## strike: the diamond stays on the struck row's own place, never on a twin or a pair that
+## shares a pole, whether the plot stayed attended or not.
+func _struck_vine() -> void:
+	for twins in [true, false]:
+		for gathered in [false, true]:
+			var history := FieldHistory.new()
+			for i in range(16000):
+				var t := i * 0.1
+				var first := _lane(t, 0)
+				first.ly = 0.0
+				first.merge({"north": "A", "south": "B", "twin": 0, "twins": 2 if twins else 1}, true)
+				var rows := {"0": first}
+				if i >= 250 and (not gathered or i < 350):
+					var second := _lane(t, 1)
+					second.ly = 0.0
+					second.merge({"north": "A", "south": "B" if twins else "C",
+							"twin": 1 if twins else 0, "twins": 2 if twins else 1}, true)
+					rows["1"] = second
+				history.record("G", t, rows)
+				if i == 300:
+					history.add_strike(t, "A", "G", 1)
+			var want: String = W.row_key("A", "B", 1, 2) if twins else W.row_key("A", "C")
+			var built: Dictionary = W.build(history.frames["G"], history.marks, "G", 1599.9)
+			var strikes: Array = built.report.strikes
+			var spans := _spans(built.report, "strike", want)
+			var at := Vector3.INF
+			if spans.size() == 1:
+				at = built.arrays[Mesh.ARRAY_VERTEX][spans[0].first_vertex]
+			_check(strikes.size() == 1 and strikes[0].reg == want and at.x == 1.0,
+					"an old strike stays on its own row (twins %s, gathered %s)" % [twins, gathered],
+					"%s %s" % [str(strikes), str(at)])
+
+
+## Jumps nobody recorded, all through a record that then ages: no lit link, in any block, may
+## span one, whether the seam frame or the frames round it have been thinned away.
+func _thinned_seam_over_a_cut() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var history := FieldHistory.new()
+	history.drawn_graph = "G"
+	var pivot := Node3D.new()
+	var cam := Camera3D.new()
+	var wf = W.new()
+	root.add_child(pivot)
+	root.add_child(cam)
+	root.add_child(wf)
+	var jumps: Array = []
+	var t := 0.0
+	for i in range(40000):
+		t += 0.04
+		if rng.randf() < 0.004:
+			var gap := rng.randf_range(0.5, 18.0)
+			jumps.append([t, t + gap])
+			t += gap
+			history.cut()
+		history.record("G", t, {"0": _lane(t, 0)})
+		wf.update(history, t, pivot, cam, [])
+	for i in range(300):
+		wf.update(history, t, pivot, cam, [])
+	var report: Dictionary = wf.report
+	var uv: PackedVector2Array = wf._cut.arrays()[Mesh.ARRAY_TEX_UV]
+	var over: Array = []
+	var links := 0
+	for span in report.spans:
+		if span.kind != "lit":
+			continue
+		for i in range(span.first_vertex + 2, span.first_vertex + span.vertex_count, 2):
+			var from: float = uv[i - 2].x + report.t_base
+			var to: float = uv[i].x + report.t_base
+			links += 1
+			for jump in jumps:
+				if jump[0] >= from - 0.03 and jump[1] <= to + 0.03:
+					over.append([from, to, jump])
+	_check(links > 100 and report.sealed > 1, "a long vine in several blocks",
+			"%d %d" % [links, report.sealed])
+	_check(over.is_empty(), "no lit link spans an unrecorded jump",
+			"%d, first %s" % [over.size(), str(over.slice(0, 2))])
+	wf.free(); pivot.free(); cam.free()
+
+
+## A skip or a reap between two tail rebuilds: the head is never lit back over the jump, before
+## the record samples again or after, and the next reading rebuilds at once.
+func _head_over_a_jump() -> void:
+	var history := FieldHistory.new()
+	history.drawn_graph = "G"
+	var pivot := Node3D.new()
+	var cam := Camera3D.new()
+	var wf = W.new()
+	root.add_child(pivot)
+	root.add_child(cam)
+	root.add_child(wf)
+	var heads := [{"north": "N0", "south": "S0", "pos": Vector3.ZERO, "lit": true,
+			"grid_pos": Vector2i.ZERO}]
+	var t := 0.0
+	for i in range(100):
+		t = i * STEP
+		history.record("G", t, {"0": _lane(t, 0)})
+		wf.update(history, t, pivot, cam, heads)
+	var before := t
+	t += 60.0
+	history.cut()
+	wf.update(history, t, pivot, cam, heads)
+	_check(wf.head_log.size() == 1 and not wf.head_log[0].lit, "no lit head over a jump not yet sampled",
+			str(wf.head_log))
+	var lit_over := 0
+	var lit := 0
+	for i in range(W.REBUILD_FRAMES * 2):
+		history.record("G", t, {"0": _lane(t, 0)})
+		wf.update(history, t, pivot, cam, heads)
+		var line: Dictionary = wf._head_lines(heads)[0]
+		lit += 1 if line.lit else 0
+		lit_over += 1 if line.lit and float(line.t0) <= before + 1e-6 else 0
+		if i == 0:
+			# The gap starts at the last frame the record still has from before the jump.
+			var gap: Array = wf.report.dark.filter(func(d): return d.kind == "gap")
+			_check(gap.size() == 1 and gap[0].t0 <= before and _near(gap[0].t1, t),
+					"the reading after a jump rebuilds at once", str(wf.report.dark))
+		t += STEP
+	_check(lit_over == 0 and lit == W.REBUILD_FRAMES * 2,
+			"the head is lit again from the new run only", "%d %d" % [lit_over, lit])
 	wf.free(); pivot.free(); cam.free()

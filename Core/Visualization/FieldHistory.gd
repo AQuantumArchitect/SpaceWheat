@@ -24,7 +24,7 @@ const PLAY_RATES := [1.0, 8.0, 64.0]   # a second tap in the same direction step
 const EPS := 0.000001
 
 var frames: Dictionary = {}    # graph name -> Array of {t: float, join: bool, rows: Dictionary}
-var marks: Array = []          # strike marks only: {t, label, graph, reg}
+var marks: Array = []          # strike marks only: {t, label, graph, reg, row once it is read}
 var drawn_graph: String = ""   # the graph the renderer draws; written only by QuantumField3D
 var playhead_s: float = -1.0   # -1 = live (no past is shown)
 var rate: float = 0.0          # signed playhead sim-s per sim-s of wall; 0 = held
@@ -33,6 +33,7 @@ var _rate_index: int = 0
 var _cut: bool = true
 var _last_graph: String = ""
 var _thinned: Dictionary = {}   # graph name -> the age cutoff each thinning tier has reached
+var _unread: Array = []        # strike marks waiting for the next reading of their graph
 
 
 func is_past() -> bool:
@@ -77,6 +78,7 @@ func record(graph: String, t: float, rows: Dictionary) -> void:
 	list.append({"t": t, "join": join, "rows": _freeze(rows)})
 	_cut = false
 	_last_graph = graph
+	_read_strikes(graph, list.back().rows)
 	_thin(graph, t)
 	revision += 1
 
@@ -86,13 +88,53 @@ func cut() -> void:
 	_cut = true
 
 
+## The mark keeps the reading of the row it struck, so thinning, a Cull or a gather after it
+## never moves it: what the register held at the newest reading, when the outcome is a pole of
+## it, else what the graph's next reading holds there with that pole, else (the outcome names
+## neither) what was held. A register read at neither has no place.
 func add_strike(t: float, label: String, graph: String, reg: int) -> void:
-	marks.append({"t": t, "label": label, "graph": graph, "reg": reg})
+	var mark := {"t": t, "label": label, "graph": graph, "reg": reg}
+	var list: Array = frames.get(graph, [])
+	var held: Dictionary = {} if list.is_empty() else list.back().rows.get(str(reg), {})
+	if not held.is_empty():
+		mark["row"] = held
+	if not _has_pole(held, label):
+		_unread.append(mark)
+	marks.append(mark)
 	span_changed.emit(graph, t, t, false)
 	if marks.size() > MAX_STRIKE_MARKS:
 		var gone: Dictionary = marks.pop_front()
 		span_changed.emit(str(gone.graph), float(gone.t), float(gone.t), false)
 	revision += 1
+
+
+func _read_strikes(graph: String, rows: Dictionary) -> void:
+	for i in range(_unread.size() - 1, -1, -1):
+		var mark: Dictionary = _unread[i]
+		if mark.graph != graph:
+			continue
+		_unread.remove_at(i)
+		var row: Dictionary = rows.get(str(mark.reg), {})
+		if _has_pole(row, mark.label):
+			mark["row"] = row
+			span_changed.emit(graph, mark.t, mark.t, false)
+
+
+static func _has_pole(row: Dictionary, label: String) -> bool:
+	return not row.is_empty() and (label == str(row.north) or label == str(row.south))
+
+
+## Whether the record has run on without a jump since the frame stamped `t`.
+func unbroken_since(graph: String, t: float) -> bool:
+	if _cut:
+		return false
+	var list: Array = frames.get(graph, [])
+	var i := list.size() - 1
+	while i >= 0 and float(list[i].t) > t + EPS:
+		if not bool(list[i].join):
+			return false
+		i -= 1
+	return true
 
 
 ## The rows the graph showed at `t`, or {} (dark): a frame holds only up to a frame that

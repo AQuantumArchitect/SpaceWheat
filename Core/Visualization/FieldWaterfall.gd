@@ -322,6 +322,10 @@ class Cut:
 			return built + sync(frames, marks, at)
 		return built
 
+	## The stamp of the newest frame the tail was built from.
+	func newest() -> float:
+		return float(tail.get("newest", now))
+
 	## The record changed between `t0` and `t1`: a sealed block whose span it touches is stale.
 	## The tail is rebuilt from the record anyway.
 	func changed(t0: float, t1: float, thinned: bool) -> void:
@@ -373,6 +377,7 @@ class Cut:
 				best -= 1
 				picked = both
 				tally = whole
+		seam = picked.back()
 		var after := FieldHistory._first_from(frames, float(seam.t) + FieldHistory.EPS)
 		var next: Dictionary = frames[after] if after < frames.size() else {}
 		var grid := int(tally.grid)
@@ -404,7 +409,9 @@ class Cut:
 	func _lo(k: int) -> float:
 		return -1.0 if k == 0 else float(sealed[k - 1].end.t)
 
-	## The drawn frames of a sealed block, taken again from the record, the seam last.
+	## The drawn frames of a sealed block, taken again from the record, the seam last. A seam
+	## the record has thinned away no longer hears of a break before it: the break is on the
+	## frame after it, and the link into the seam is dark, as a fresh build would leave it.
 	func _repick(frames: Array, k: int, seam: Dictionary, tally: Dictionary) -> Array:
 		var lo := _lo(k)
 		var start := FieldHistory._first_from(frames, lo + FieldHistory.EPS)
@@ -412,6 +419,9 @@ class Cut:
 		var out: Array = []
 		for i in FieldWaterfall.pick_frames(frames, now, every, tally, start, maxf(lo, 0.0), stop):
 			out.append(frames[i])
+		if stop < frames.size() and float(frames[stop].t) > float(seam.t) + FieldHistory.EPS \
+				and not bool(frames[stop].join):
+			seam = {"t": seam.t, "join": false, "rows": seam.rows}
 		out.append(seam)
 		return out
 
@@ -632,8 +642,8 @@ static func _dark(mesh_data: Buffers, out: Dictionary, tally: Dictionary, key: S
 	_span(out, "dark", key, first, mesh_data, t0, t1)
 
 
-## A diamond where each strike of this graph fell in (lo, hi], on the struck row's recorded
-## place (see `_struck_row`).
+## A diamond where each strike of this graph fell in (lo, hi], on the place of the row the
+## mark read (`FieldHistory.add_strike`).
 static func _build_strikes(mesh_data: Buffers, out: Dictionary, frames: Array, marks: Array,
 		graph: String, lo_t: float, hi_t: float, base: float) -> void:
 	var eps := FieldHistory.EPS
@@ -642,18 +652,10 @@ static func _build_strikes(mesh_data: Buffers, out: Dictionary, frames: Array, m
 		if str(mark.graph) != graph or t < float(frames[0].t) - eps or t <= lo_t + eps \
 				or t > hi_t + eps:
 			continue
-		var lo := 0
-		var hi := frames.size()
-		while lo < hi:
-			var mid := (lo + hi) >> 1
-			if float(frames[mid].t) <= t + eps:
-				lo = mid + 1
-			else:
-				hi = mid
-		var row := _struck_row(frames, lo, str(mark.reg), str(mark.label))
-		if row.is_empty():
+		if not mark.has("row"):
 			out.strikes_unplaced += 1
 			continue
+		var row: Dictionary = mark.row
 		var pole := "other"
 		var color := STRIKE_INK
 		if str(mark.label) == str(row.north):
@@ -667,25 +669,6 @@ static func _build_strikes(mesh_data: Buffers, out: Dictionary, frames: Array, m
 		_diamond(mesh_data, Vector3(row.lx, row.ly, row.lz), t - base, MARK_HALF, color)
 		out.strikes.append({"reg": key, "t": t, "pole": pole})
 		_span(out, "strike", key, first, mesh_data, t, t)
-
-
-## The row a strike fell on, from the latest frame at the strike (`after` - 1) and the one
-## after it. The mark names a register id, which a Cull or a seating may have handed to another
-## row, so the outcome emoji decides: the row that has it as a pole. A label that is no pole of
-## either frame is drawn only on what the register held at the strike, never on a later row.
-static func _struck_row(frames: Array, after: int, reg: String, label: String) -> Dictionary:
-	for i in [after - 1, after]:
-		if i < 0 or i >= frames.size():
-			continue
-		var rows: Dictionary = frames[i].rows
-		if rows.has(reg) and (label == str(rows[reg].north) or label == str(rows[reg].south)):
-			return rows[reg]
-		for row in rows.values():
-			if label == str(row.north) or label == str(row.south):
-				return row
-	if after > 0 and frames[after - 1].rows.has(reg):
-		return frames[after - 1].rows[reg]
-	return {}
 
 
 static func _vertex(mesh_data: Buffers, pos: Vector3, rel_t: float, side: float, up: float,
@@ -743,7 +726,10 @@ func update(history: FieldHistory, now: float, pivot: Node3D, cam: Camera3D, hea
 	if switched:
 		_drop_cut()
 		_cut = Cut.new(graph, now)
-	if switched or ((history.revision != _built_revision or _cut.tail_dirty)
+	# A jump in the record does not wait for the throttle.
+	var jumped := not switched and history.revision != _built_revision \
+			and not history.unbroken_since(graph, _cut.newest())
+	if switched or jumped or ((history.revision != _built_revision or _cut.tail_dirty)
 			and (_frames_since_build >= REBUILD_FRAMES or history.is_past())):
 		built = _cut.sync(history.frames.get(graph, []), history.marks, now)
 		_built_revision = history.revision
@@ -831,7 +817,8 @@ func _set_uniforms(now: float, cam: Camera3D) -> void:
 
 
 ## Every live node has a line to its orb: a bridge from its last drawn point, or, when the record
-## never held it, a dark strand down the whole record at the orb.
+## never held it, a dark strand down the whole record at the orb. A bridge is lit only while the
+## record has run unbroken since the tail was built.
 func _draw_heads(heads: Array, now: float) -> void:
 	var lines := _head_lines(heads)
 	var out := _heads.mesh as ImmediateMesh
@@ -869,8 +856,8 @@ func _head_lines(heads: Array) -> Array:
 			var at_newest: bool = _cut.tail.lit.has(key)
 			line.kind = "bridge"
 			line.from = sample.pos
-			line.t0 = float(sample.t) if at_newest else float(_cut.tail.newest)
-			if at_newest and bool(head.lit):
+			line.t0 = float(sample.t) if at_newest else _cut.newest()
+			if at_newest and bool(head.lit) and _history.unbroken_since(_cut.graph, _cut.newest()):
 				line.lit = true
 				line.hw = float(sample.hw)
 				line.color = sample.color
