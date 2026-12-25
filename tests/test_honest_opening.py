@@ -477,6 +477,23 @@ def test_millwright_delivery_tries_every_pick_it_finds_and_names_the_one_it_last
     assert "7👥" not in out and "35🍞" not in out
 
 
+def test_a_row_off_the_page_is_looked_for_at_its_arcs_place():
+    """The Arc page lists the graph you stand in and the places under it, so the drive walks to
+    the place of the arc holding the beat, or, while that place is not charted, to the graph
+    holding it. No rig: the walk is recorded."""
+    H, d = _bare_drive()
+    walked = []
+    d.to_biome = lambda name: walked.append(name)
+    charted = {"TheDemos", "StarterForest", "Village"}
+    d.is_charted = lambda name: name in charted
+    d.walk_to_row_of({"source_flag": "first_breath"})     # on the Forest
+    d.walk_to_row_of({"source_flag": "woodlot_door"})     # its place is not charted yet
+    charted.add("Woodlot")
+    d.walk_to_row_of({"source_flag": "woodlot_contact"})  # two levels below the root
+    d.walk_to_row_of({"source_flag": ""})                 # a lesson: on every page, no walk
+    assert walked == ["StarterForest", "Village", "Woodlot"]
+
+
 def test_a_page_is_reached_by_counted_step_presses(monkeypatch):
     import honest_opening as H
     rig = _CountingRig()

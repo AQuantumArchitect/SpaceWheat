@@ -44,6 +44,7 @@ from hat_keys import Hats, MenuKeys  # noqa: E402
 import tree_walk  # noqa: E402
 
 _RUNNER_ROOT = Path(__file__).resolve().parents[1] / "\U0001F39B️"  # 🍄/🎛️
+_RUNTIME = Path(__file__).resolve().parents[2] / "Core" / "Quests" / "data" / "campaign_runtime.json"
 SEL_KEYS = ["g", "h", "j", "k", "l", ";"]
 ACT0 = ["core_loop", "contracts", "wayfinding", "superposition", "entanglement", "reap_season"]
 
@@ -63,6 +64,18 @@ INPUT_VERBS = {"press_key"}
 #   nav   hat changes and biome changes (moving the instrument, not working it)
 PRESS_CLASSES = ("menu", "farm", "nav")
 ACTS = ("setup", "act0", "act1", "act2")
+
+
+def arc_places(flag):
+    """The names from the place of the arc holding beat `flag` up to the root, as the
+    compiled campaign has them; [] when the beat sits in no arc."""
+    data = json.loads(_RUNTIME.read_text(encoding="utf-8"))
+    held = data["beat_arcs"].get(flag)
+    if held is None:
+        return []
+    at = next(a["at"] for a in data["arcs"] if a["id"] == held["arc"])
+    nodes = data["world_tree"]["nodes"]
+    return [next(n["name"] for n in nodes if n["path"] == at[:depth]) for depth in range(len(at), 0, -1)]
 
 
 class HonestDrive:
@@ -296,21 +309,37 @@ class HonestDrive:
                     bs.get("deal_page"), json.dumps(self.lines(), ensure_ascii=False)))
         return rows
 
-    def accept_on_arc(self, snippet):
-        return self.choose_story_row(snippet)
+    def accept_on_arc(self, snippet, *, quest=None):
+        return self.choose_story_row(snippet, quest=quest)
 
     def claim_on_charge(self, quest):
-        return self.choose_story_row(self.snippet(quest))
+        return self.choose_story_row(self.snippet(quest), quest=quest)
 
-    def choose_story_row(self, snippet):
+    def story_quest(self, snippet):
+        """The offered or held story quest a row snippet names; {} when none does."""
+        for q in self.offers() + self.actives():
+            if snippet == self.snippet(q) or snippet in str(q.get("body", "")):
+                return q
+        return {}
+
+    def walk_to_row_of(self, quest):
+        """Go where the Arc page lists `quest`, as the Guide sends a player: to the place
+        of its arc, or, while that place is not charted, to the graph holding it (the page
+        lists places directly under you)."""
+        places = arc_places(str(quest.get("source_flag", "")))
+        for name in places:
+            if self.is_charted(name):
+                self.to_biome(name)
+                return
+
+    def choose_story_row(self, snippet, *, quest=None):
         self.menu.open_arc()
         row = self.row_key_for(snippet)
         if row is None:
             # The page shows the graph you stand in and the places under it:
-            # go home and look again.
+            # walk to where this row is listed and look again.
             self.menu.close()
-            rep = self.t("biome_slots")
-            tree_walk.walk_to(self, tree_walk._chain(rep["parents"], rep["active"])[-1])
+            self.walk_to_row_of(quest or self.story_quest(snippet))
             self.menu.open_arc()
             row = self.row_key_for(snippet)
         if row is not None:
@@ -382,7 +411,7 @@ class HonestDrive:
         if not where and self.past(teach):
             return None
         if where == "offer":
-            self.accept_on_arc(self.snippet(quest))
+            self.accept_on_arc(self.snippet(quest), quest=quest)
             where, quest = self.step_live(teach)
         if where != "active":
             return f"{teach} did not become active ({where or 'missing'})"
@@ -533,7 +562,7 @@ class HonestDrive:
                 return True
             before = {str(o.get("source_flag", "")) for o in self.offers()}
             title = self.snippet(q)
-            self.accept_on_arc(title)
+            self.accept_on_arc(title, quest=q)
             after = {str(o.get("source_flag", "")) for o in self.offers()}
             if fid not in after:
                 return True
