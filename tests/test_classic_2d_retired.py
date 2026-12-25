@@ -19,6 +19,8 @@ RETIRED_FILES = (
     "\U0001F344/\U0001F9EA/perf_stage_probe.py",
     "tests/sun_qubit_renderer_smoke.gd",
     "tests/test_headed_boot_attend.gd",
+    "\U0001F344/\U0001F9EA/station_layout_probe.py",
+    "\U0001F344/\U0001F9EA/biome_carousel_probe.py",
 )
 
 BANNED = re.compile(
@@ -63,7 +65,8 @@ def test_the_classic_closure_is_deleted():
         assert not path.exists(), path
         assert not path.with_name(path.name + ".uid").exists(), str(path) + ".uid"
     names = ("func set_biome_center", "func get_biome_oval", "BACKGROUND_LAYER",
-             "biome_transition_requested", "set_transitioning", "_transitioning")
+             "biome_transition_requested", "set_transitioning", "_transitioning",
+             "drag_started", "drag_moved", "drag_ended")
     hits = [(str(path.relative_to(ROOT)), name)
             for path in _files(("Core", "UI", "scenes", "\U0001F344", "tools"), (".gd",))
             for name in names if name in _text(path)]
