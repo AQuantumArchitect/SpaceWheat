@@ -48,7 +48,7 @@ var _story_flags: Array = []    # All flag definitions loaded from story_flags.j
 var _unfired_flags: Array = []  # Subset not yet in farm.story_flags_fired
 var _signature_baseline: int = -1  # Seeded signature size snapshot (-1 = not captured)
 var _baseline_farm_id: int = 0     # Farm instance the baseline was captured from (restart ⇒ recapture)
-var _tutorial_steps: Array = [] # Act-0 onboarding chain (tutorial_arc.json), linked into a chain
+var _tutorial_steps: Array = [] # Act-0 lessons (tutorial_arc.json), offered in tutorial_step order
 var guidance_dismissed: Dictionary = {}  # flag_id -> true; player chose not to resume this teacher
 
 # =============================================================================

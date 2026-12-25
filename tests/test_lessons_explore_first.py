@@ -32,6 +32,41 @@ def test_no_welded_chain_is_left():
         == ['rq0.erase("chain_unlocks")']
 
 
+def test_the_drive_reports_a_chart_pressed_from_home():
+    """The first lesson's Chart goes through tree_walk, not the drive's own walk; it is in
+    the drive's report all the same."""
+    import tree_walk
+
+    class _Home:
+        charted = False
+        recorded = []
+
+        def t(self, action, **kw):
+            if action == "world_tree":
+                nodes = {"r": {"name": "TheDemos", "charted": True, "parent": "", "register": -1},
+                         "f": {"name": "StarterForest", "charted": self.charted, "parent": "r", "register": 0}}
+                return {"world_tree": {"nodes": nodes, "path": ["r", "f"] if self.charted else ["r"]}}
+            if action == "plot_glance":
+                return {"plots": [{"biome": "TheDemos", "pos": [0, 0], "key": "G"}]}
+            return {"active": "StarterForest" if self.charted else "TheDemos"}
+
+        def select_plot(self, key, settle=4):
+            pass
+
+        def record_walk(self, name, presses):
+            self.recorded.append((name, presses))
+
+    home = _Home()
+
+    class _Hats:
+        def verb(self, hat, verb, settle=8):
+            home.charted = True
+
+    home.hats = _Hats()
+    assert tree_walk.chart_here(home, "StarterForest") is None
+    assert home.recorded == [("StarterForest", [("plot", "g"), ("verb", "chart")])]
+
+
 def test_a_fresh_game_offers_wayfinding_and_chart_is_live(rig_boot):
     from honest_opening import HonestDrive
     import tree_walk

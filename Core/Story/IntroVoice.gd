@@ -191,7 +191,7 @@ static func quest_postcard(quest: Dictionary) -> Dictionary:
 
 ## The live-ask token the attention model and the spine lint share.
 ## One word the banner, toast, and Arc featured door must agree on
-## during Act-0 step 0: "strike" (the first irreversible tap).
+## during the core_loop lesson: "strike" (the first irreversible tap).
 static func live_ask_token(quest: Dictionary) -> String:
 	var teaches := str(quest.get("tutorial_teaches", "")).strip_edges()
 	match teaches:

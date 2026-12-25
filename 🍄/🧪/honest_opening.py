@@ -208,15 +208,15 @@ class HonestDrive:
     def to_biome(self, name, settle=10):
         """Stand in `name` by the presses a player makes (tree_walk.walk_to reads the
         report, presses through the hat table and the ring keys, re-reads after each).
-        The presses are printed in the log."""
-        presses = tree_walk.walk_to(self, name)
-        if presses:
-            self.report.setdefault("walks", []).append(
-                {"act": getattr(self, "act", ""), "to": name, "presses": [list(p) for p in presses]})
+        The presses are reported through record_walk."""
+        return tree_walk.walk_to(self, name)
+
+    def record_walk(self, name, presses):
+        """Every walk and Chart tree_walk presses for this drive, in the report and the log."""
+        self.report.setdefault("walks", []).append(
+            {"act": getattr(self, "act", ""), "to": name, "presses": [list(p) for p in presses]})
         self._ring_keys.update(str(v).lower() for k, v in presses if k == "ring")
-        if presses:
-            self.log("  walk to %s: %s" % (name, " ".join("%s:%s" % (k, v) for k, v in presses)))
-        return presses
+        self.log("  walk to %s: %s" % (name, " ".join("%s:%s" % (k, v) for k, v in presses)))
 
     def reached(self, stage):
         self.log("  ✓ %s" % stage)
@@ -523,7 +523,10 @@ class HonestDrive:
                  "superposition": superposition, "entanglement": entanglement,
                  "contracts": contracts, "reap_season": reap_season}
         for lesson in ACT0:
+            before = self.sent
             why = self.run_lesson(lesson, works[lesson])
+            # A lesson already met when it is offered takes no press: the report says which.
+            self.report.setdefault("lesson_presses", {})[lesson] = self.sent - before
             if why:
                 return why
             self.reached("act0:" + lesson)

@@ -13,7 +13,8 @@ key from the hat table (`Hats.verb("captain", "chart")`).
     go_up(drive)                              # Captain Up, one graph toward the root
 
 `drive` is anything with `.t(action, **kw)` (a rig verb), `.press(key, ...)`,
-`.hats` (a Hats) and, optionally, `.go_biome(key)` / `.select_plot(key)`.
+`.hats` (a Hats) and, optionally, `.go_biome(key)` / `.select_plot(key)` and
+`.record_walk(name, presses)`, which is told every walk and every Chart pressed here.
 """
 from __future__ import annotations
 
@@ -41,6 +42,13 @@ def _plot_key(drive, holder: str, register: int) -> Optional[str]:
         if p.get("biome") == holder and int(p.get("pos", [-1, -1])[0]) == register:
             return str(p.get("key", "")).lower()
     return None
+
+
+def _record(drive, name: str, presses: list) -> None:
+    """Tell a drive that keeps a report what was pressed to reach `name`."""
+    record = getattr(drive, "record_walk", None)
+    if record is not None and presses:
+        record(name, presses)
 
 
 class WalkError(RuntimeError):
@@ -75,6 +83,7 @@ def walk_to(drive, name: str, max_presses: int = 24) -> list:
         rep = _report(drive)
         here = rep.get("active", "")
         if here == name:
+            _record(drive, name, presses)
             return presses
         charted = rep.get("charted", [])
         if name not in charted and name not in rep.get("seated", []):
@@ -140,6 +149,7 @@ def chart_here(drive, name: str, settle: int = 30) -> Optional[str]:
     if standing != name or not path or path[-1] != again.get("id"):
         return "Chart opened %s but the active graph is %s (path ends at %s), not the inside" % (
             name, standing or "none", path[-1] if path else "nothing")
+    _record(drive, name, [("plot", key), ("verb", "chart")])
     return None
 
 

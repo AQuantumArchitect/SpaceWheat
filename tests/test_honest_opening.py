@@ -79,26 +79,30 @@ def test_fresh_boot_plays_the_opening_at_player_parity(rig_boot):
     assert nav <= set(rep["slot_keys"]) | set(rep["hat_keys"]) | set(rep["mode_keys"]), (
         sorted(nav), rep["slot_keys"], rep["hat_keys"], rep["mode_keys"])
     assert nav & set(rep["slot_keys"]), "the drive never stood in a graph by its slot key"
-    # A fresh boot charts the root alone. The Village and the Forest are reached by a free
-    # Captain Chart from the cursor on their register in the Demos: the first walk to each is a
-    # plot key then Chart. The Village comes first (the contracts lesson delivers there), the
-    # Forest second (the wayfinding lesson), and act 0 charts nothing else.
+    # A fresh boot charts the root alone. The Forest and the Village are reached by a free
+    # Captain Chart from the cursor on their register in the Demos: the first walk to each ends
+    # in a plot key then Chart. The Forest comes first, charted from home by those two presses
+    # alone (the wayfinding lesson), the Village second (the contracts lesson delivers there),
+    # and act 0 charts nothing else.
     walks = rep["walks"]
     first = {}
     for w in walks:
         first.setdefault(w["to"], w)
-    for place in ("Village", "StarterForest"):
+    for place in ("StarterForest", "Village"):
         assert place in first, "the drive never walked to %s (walks: %s)" % (place, walks)
         presses = first[place]["presses"]
         assert presses[-2][0] == "plot" and presses[-1] == ["verb", "chart"], (place, presses)
-    assert walks[0]["to"] == "Village" and walks[0]["act"] == "act0", walks[0]
+    assert walks[0]["to"] == "StarterForest" and walks[0]["act"] == "act0", walks[0]
+    assert [p[0] for p in walks[0]["presses"]] == ["plot", "verb"], walks[0]
     act0 = [w for w in walks if w["act"] == "act0"]
     charted = list(dict.fromkeys(w["to"] for w in act0 if w["to"] != "TheDemos"))
-    assert charted == ["Village", "StarterForest"], "act 0 charts the Village, then the Forest: %s" % act0
+    assert charted == ["StarterForest", "Village"], "act 0 charts the Forest, then the Village: %s" % act0
     # The root is never charted: the way back to it is Up alone.
     for w in act0:
         if w["to"] == "TheDemos":
             assert w["presses"] == [["verb", "ascend"]], w
+    # Each lesson's presses are counted; one that was met when offered reads 0.
+    assert set(rep["lesson_presses"]) == set(H.ACT0), rep["lesson_presses"]
 
 
 # ---- the patient purchase (2026-12-12): watch the price, re-deal, wait, report -------------
