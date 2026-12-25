@@ -154,7 +154,7 @@ back; the farm is one stop on the walk, and the arrows **‹ ›** on the bottom
 and on each page do the same. Arc, Deals and Guide are on every hat; wearing
 another hat adds its own.
 
-- **Deals** — offers, contracts, the tutorial chain. Press **E** on any offer to
+- **Deals** — offers and contracts. Press **E** on any offer to
   read the faction's *resonance* with this biome — which axiom sings, which
   grates, and how they sit with who *you* are becoming.
 - **Icon hat** — the vocabulary atlas: the icons you know, and the ones you've seen.
