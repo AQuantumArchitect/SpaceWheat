@@ -125,7 +125,8 @@ func _run() -> void:
 	_check(not qm.is_guidance_dismissed("first_breath"), "a dismissal of a beat that signs itself no longer counts")
 	_check(qm.is_guidance_dismissed("village_path_commons"), "a dismissal of a branch offer still counts")
 
-	# --- a save made with a ready charge comes back paid ---
+	# --- a restore alone pays nothing: the wallet and the story engine are not wired yet ---
+	# (the paid-on-load half runs through real loads in ready_charge_load_probe.gd)
 	qm.story_offers = {}
 	qm.completed_quests = []
 	var ready_id := int(qm.active_quests.keys()[0])
@@ -133,8 +134,9 @@ func _run() -> void:
 	var ready_save: Dictionary = qm.to_save_dict().duplicate(true)
 	qm.active_quests = {}
 	qm.restore_from_save_dict(ready_save)
-	_check(not qm.active_quests.has(ready_id), "a restored ready charge is not left waiting")
-	_check(qm.has_completed_flag("first_breath"), "a restored ready charge was claimed")
+	_check(str(qm.active_quests.get(ready_id, {}).get("status", "")) == "ready",
+		"the restore leaves a ready charge ready, not completed with its reward dropped")
+	_check(not qm.has_completed_flag("first_breath"), "the restore does not record it as done")
 	qm.queue_free()
 
 	_finish("Gate ledger smoke")

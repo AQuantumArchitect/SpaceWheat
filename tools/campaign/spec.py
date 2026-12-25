@@ -6,8 +6,9 @@ story. Model: Campaign > Act > Chapter > Beat.
   * A beat OPENS when every beat in `requires` is complete (and its optional
     `trigger` predicates hold — used only for player choices such as which
     village path to take).
-  * An offered beat (`offer`) waits on the Arc tab for Accept, then completes
-    when its `objective` holds and the player claims it.
+  * An offered beat (`offer`) is taken as it is offered and completes by itself
+    when its `objective` holds. A beat with a `branch_group` waits on the Arc
+    for Accept first.
   * A beat with no `offer` completes the moment it opens and its objective
     holds (milestones such as First Harvest).
   * `on_open` effects (standing grants, unlocks, world changes) apply when the

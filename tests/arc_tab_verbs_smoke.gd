@@ -54,6 +54,23 @@ class ArcQMStub:
 		return preds is Array and not preds.is_empty()
 
 
+## Records where the page sends the player for a held charge.
+class OverlayManagerStub:
+	extends Node
+	var went: Array = []
+
+	func scoot_toward(biome: String) -> void:
+		went.append(biome)
+
+
+class SpyOverlay:
+	extends ControlsOverlay
+	var om: Node = null
+
+	func _arc_overlay_manager():
+		return om
+
+
 class FarmStub:
 	extends Node
 	var story_flags_fired: Dictionary = {}
@@ -149,10 +166,30 @@ func _run() -> void:
 	overlay._select_item_in_tab(0)
 	await process_frame
 	_check(overlay._selected_arc_kind() == "held", "a held charge is a held row")
-	_check(str(overlay.get_action_info("R").get("label", "")) == "—", "held row has no R verb")
+	_check(str(overlay.get_action_info("R").get("label", "")) == "Go there", "held row declares R = go to the work")
 	_check(str(overlay.get_action_info("Q").get("label", "")) == "—", "held row has no Dismiss")
 	_check(overlay._body_box.find_child("ArcFooterAccept", true, false) == null,
 		"held row renders no Accept footer")
+
+	# R on the held row goes to the work, through the same door a key or a tap uses.
+	overlay.queue_free()
+	await process_frame
+	var om := OverlayManagerStub.new()
+	root.add_child(om)
+	qm.active_quests[22]["biome"] = "Village"
+	overlay = SpyOverlay.new()
+	overlay.om = om
+	root.add_child(overlay)
+	await process_frame
+	overlay.activate()
+	overlay._show_tab(ControlsOverlay.Tab.ARC)
+	await process_frame
+	overlay._select_item_in_tab(0)
+	await process_frame
+	var accepted_before := qm.accepted.size()
+	overlay.handle_action("R")
+	_check(om.went == ["Village"], "R on a held row goes to the work", str(om.went))
+	_check(qm.accepted.size() == accepted_before and qm.claimed.is_empty(), "going there accepts and claims nothing")
 
 	qm.story_offers = {3: {"id": 3, "category": "ARC", "faction": "Hearth Keepers",
 		"body": "an offer", "state_predicates": []}}

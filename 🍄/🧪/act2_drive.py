@@ -10,14 +10,14 @@ B) Village: incorporate + the village_stirs apprentice arc → new_voices fires 
 C) Captain-hat discover Woodlot (story-pressured by the door's beats; costs 📜).
 D) Millwright contracts at Village: door grant + ~2 deliveries × access 0.02 clears
    woodlot_contact (0.02 w.008) then the teaching gate on lumber_flows (0.05 w.01).
-E) CLAIM the timber teaching (🪵/🪓) on the Arc tab — the claim IS the teaching.
+E) earn the timber teaching (🪵/🪓) — its charge pays itself, and that IS the teaching.
 F) plant 🪵/🪓 into Woodlot, then into Village (woodlot_wakes + its DELIVER).
-G) Woodlot berries ≥2 → timber_rhythm (the deepening; ⚙/🏭 waits on its claim).
+G) Woodlot berries ≥2 → timber_rhythm (the deepening; ⚙/🏭 waits on its payment).
 H) spring chapter (Hearth Keepers — their gate channel is TRUST, banked ~0.30
    from act 1): spring_door fires off lumber_flows → discover FreshwaterSpring
    (story pressure ranks it #1 now — the stagger) → Hearth deliveries ×2-3
    (trust +0.05 each) clear spring_contact (0.35 w.02) then the teaching gate
-   (0.42 w.02) → CLAIM the water teaching (💧/🌊; readiness = StarterForest
+   (0.42 w.02) → earn the water teaching (💧/🌊; readiness = StarterForest
    berries ≥8) → plant 💧 into the spring, then the Village (the mill pond
    DELIVER) → Spring berries ≥2 → pond_depths (pond_breathes chains).
 
@@ -161,11 +161,9 @@ def main():
         return None
 
     def claim_teaching(north, south, work_biome, accept_snippet):
-        """Learn a faction word via a story ARC claim (contracts never teach).
-        Accept ONLY the teaching's row on the Arc tab (X → I) — a blind accept-all
-        buries the claim past the COMMITMENTS tab's 6-row render cap (idx=8 was
-        READY but unclaimable). Then work berries in `work_biome` until READY and
-        claim the arc's EXACT commitments row (by its reward pair)."""
+        """Learn a faction word from a story ARC charge (contracts never teach).
+        The charge signs itself and pays itself; work berries in `work_biome`
+        until the word is known."""
         wb_key = biome_key(work_biome)
 
         def arc_commitment():

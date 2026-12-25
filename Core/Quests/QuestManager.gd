@@ -183,6 +183,21 @@ func connect_to_farm(farm: Node) -> void:
 	var story_engine = get_node_or_null("/root/StoryEngine")
 	if story_engine != null and story_engine.has_method("connect_to_farm_and_quests"):
 		story_engine.connect_to_farm_and_quests(farm, self)
+	_pay_ready_charges()
+
+
+## A save made with a ready charge comes back paid. It is claimed here, not in
+## the restore: the reward and the `done` beat need the loaded farm's wallet and
+## a started story engine, and both come after the restore. A path load binds the
+## farm once before its story engine is restarted; that call pays nothing.
+func _pay_ready_charges() -> void:
+	var story_engine = get_node_or_null("/root/StoryEngine")
+	if economy == null or (story_engine != null and story_engine.get("graph") == null):
+		return
+	for qid in active_quests.keys():
+		var q: Dictionary = active_quests.get(qid, {})
+		if str(q.get("status", "")) == "ready" and _pays_itself(q):
+			claim_quest(int(qid))
 
 
 # =============================================================================
@@ -2868,11 +2883,6 @@ func restore_from_save_dict(data: Dictionary) -> void:
 			if str(q.get("source_flag", "")) == sf:
 				story_offers.erase(oid)
 				break
-	# A save made with a ready charge comes back paid.
-	for rqid in active_quests.keys():
-		var rq5: Dictionary = active_quests[rqid]
-		if str(rq5.get("status", "")) == "ready" and _pays_itself(rq5):
-			claim_quest(int(rqid))
 	active_quests_changed.emit()
 
 

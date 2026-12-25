@@ -217,8 +217,7 @@ static func _overlay_manager():
 # ---------------------------------------------------------------- ranking
 
 ## THE live beat: the one campaign quest (offer or accepted) the player should
-## work on now. A ready claim first (cheap, and it opens doors), then the
-## critical path — beats some campaign ENDING requires, transitively — then the
+## work on now: the critical path — beats some campaign ENDING requires, transitively — then the
 ## earliest act; an accepted quest beats an unsigned one of the same rank.
 ## Optional branches (the pond, the forest's deeper verses) wait their turn.
 static func live_beat(qm = null) -> Dictionary:

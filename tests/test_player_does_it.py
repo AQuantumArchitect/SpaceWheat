@@ -1,8 +1,8 @@
 """The game teaches by having the player do the thing, not by doing it for them.
 
 Playtest 2026-10-23:
-  * the Millwright lesson is the whole board loop: Accept on the Arc, take a
-    contract on the Market (one is guaranteed), deliver it, claim on Charge
+  * the Millwright lesson is the whole board loop: take a contract on the Market
+    (one is guaranteed) and deliver it; the lesson signs and pays itself
   * story beats with an objective are never claimed on Accept
   * the forest lesson attends the whole field first (Shift+F), then the
     Druid and the Operator act on what the player can see

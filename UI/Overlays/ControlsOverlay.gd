@@ -253,6 +253,11 @@ func _declare_tab_actions() -> void:
 					"E": {"label": "Flatten" if _arc_inspect_open else "Inspect"},
 					"R": {"label": "Accept"},
 				}
+			elif arc_kind == "held":
+				infos = {
+					"E": {"label": "Flatten" if _arc_inspect_open else "Inspect"},
+					"R": {"label": "Go there"},
+				}
 			else:
 				infos = {
 					"E": {"label": "Flatten" if _arc_inspect_open else "Inspect"},
@@ -1860,8 +1865,8 @@ func _story_apply_verb(verb: String) -> void:
 
 # =============================================================================
 # BODY: ARC — one page of glyph lines, grouped by arc (X → Y).
-# Offers (what you may Accept) and held charges (what you carry, Claim when
-# ready) used to be two rooms, Arc and Charge. They are one page now: each arc
+# Offers (a branch beat you may Accept) and held charges (what you carry; each
+# pays itself when its bar fills) share one page: each arc
 # on offer or held is a section whose header is the arc's scope line; under it,
 # its open step's charges, one line each (Core/Story/ArcPage.gd,
 # Core/Story/ChargeGlyph.gd). Held lines are lit, offered ones are faded.
@@ -2478,7 +2483,7 @@ func _select_item_in_tab(slot: int) -> void:
 	match _current_tab:
 		Tab.ARC:
 			# GHJKL; picks a row of the CURRENT page (A/D pages). Picking shows its
-			# detail; only R accepts or claims.
+			# detail; only R accepts an offer or goes to the work.
 			if _arc_page_node != null and is_instance_valid(_arc_page_node) and slot < MAX_VISIBLE_ITEMS \
 					and slot < int(_arc_page_node.rows_on_page()):
 				_arc_page_node.select_row(int(_arc_page_node.first_row_of_page()) + slot)

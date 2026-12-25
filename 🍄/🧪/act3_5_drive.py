@@ -8,15 +8,15 @@ Country Chapter order for Act 2 (the Millwright/Woodlot reweave):
   Act 2  woodlot_door  : fires off new_voices; grants Millwright access; its arc
                          points the discovery compass at Woodlot.
          woodlot_contact → lumber_flows : Millwright contracts ×3 at Village
-                         (access 0.02 → 0.05 with authored widths), then CLAIM the
-                         timber teaching (🪵/🪓) on the Arc tab.
+                         (access 0.02 → 0.05 with authored widths), then earn the
+                         timber teaching (🪵/🪓).
          woodlot_wakes : plant 🪵/🪓 into Woodlot, then into Village (the DELIVER).
-         timber_rhythm : Woodlot berries ≥2; claim the gear-bench word (🏭/⚙).
+         timber_rhythm : Woodlot berries ≥2; earn the gear-bench word (🏭/⚙).
          spring chapter (Hearth Keepers — gate channel TRUST, banked ~0.30 from
          act 1): spring_door fires off lumber_flows → discover FreshwaterSpring
          (pressured #1 — the stagger) → Hearth deliveries ×2-3 clear
          spring_contact (trust 0.35 w.02) + the teaching gate (0.42 w.02) →
-         claim the water teaching (💧/🌊) → plant the spring, then the Village
+         earn the water teaching (💧/🌊) → plant the spring, then the Village
          (the mill pond DELIVER) → Spring berries ≥2 → pond_depths/pond_breathes.
 
 then pushes into:
@@ -28,7 +28,7 @@ then pushes into:
          market opens nowhere early): lantern_door fires off mill_wakes → discover
          Lanternfall → berry ×1 + stand the watch → chain_ends (grants trust 0.08,
          which clears the teaching gate 0.07 w.01) → hold the beacon 🪔 ≥ 55% to
-         ready the claim → claim the bridge word (🌉/🪔) → plant it INTO LANTERNFALL
+         fill the bar → it pays the bridge word (🌉/🪔) → plant it INTO LANTERNFALL
          (no Village coupling — the chain is complete in itself) → lantern_wakes →
          chain_flipped (deepening: the horn drains, the bridge holds).
   Act 4  island_lives : fires by construction (the three chapter plants put 🪵 in the
@@ -36,7 +36,7 @@ then pushes into:
          village_identity : A Character — the re-priced hub gate (atoms 12 / diversity
                         banked / signature 14): ONE more deliberate incorporation.
          five_doors + eagle_overhead + serfs_ledger : the naming beat and the two dark
-                        teachers cascade; claim the Throne's word (🩸/🦅), Cull the
+                        teachers cascade; earn the Throne's word (🩸/🦅), Cull the
                         mill register (Captain shaping Q — flags latch), Grow the eagle's
                         key → village_path_watched fires (first time in QA history).
   Act 5  ledger_opens : discover BloodLedger (pressure-biased once village_identity fires)
@@ -384,8 +384,8 @@ def main():
         return ok
 
     def faction_grind(faction, target_fid, max_cycles=16, at_biome="Village"):
-        """Play the faction's beats in order as the opening plays a beat: accept its Arc
-        offer, keep Deals contracts until its bar is ready, claim it on the Arc page."""
+        """Play the faction's beats in order as the opening plays a beat: accept a branch
+        offer, then keep Deals contracts until the beat's bar fills and it pays itself."""
         h = hd()
         for fid in BEAT_CHAIN.get(target_fid, [target_fid]):
             for _ in range(20):
@@ -412,8 +412,8 @@ def main():
         return target_fid in flags()
 
     def play_beat(fid, work=None, rounds=10, parents=()):
-        """An Arc beat played as a player plays it: wait for its offer, accept it on the Arc page,
-        do `work(round)` until the beat reads ready, claim it on the Arc page. True when it fired."""
+        """An Arc beat played as a player plays it: wait for it (accepting a branch offer on the Arc),
+        do `work(round)` until the beat pays itself. True when it fired."""
         h = hd()
         for par in parents:   # a door stays shut while its parent's offer is still unsigned or unclaimed
             if h.offer_for(par) or h.active_for(par):
@@ -465,7 +465,7 @@ def main():
         return None
 
     def claim_teaching(north, south, work_biome, accept_snippet, work=None):
-        """Learn a faction word via a story ARC claim (the ONLY teacher of vocabulary —
+        """Learn a faction word from a story ARC charge (the ONLY teacher of vocabulary —
         contracts never teach). Gotchas, all probe-confirmed on the mill apprenticeship:
           (1) the arc flips "ready" via berries in `work_biome`; ONLY incorporation
               grows berry, time_skip does not. Needs current_biome=work_biome (press
@@ -508,8 +508,11 @@ def main():
             go("time_skip", phrames=150)           # current_biome=work_biome → flip ready
             idx, st, qid = arc_commitment()
             print(f"  [claim {north}/{south} #{attempt}] arc idx={idx} status={st} berry={berry(work_biome)}")
-            if work is not None and not word_known(north, south):
-                work()          # chapter-specific readiness ritual (e.g. the lamp hold)
+            if not word_known(north, south):
+                if work is not None:
+                    work()          # chapter-specific readiness ritual (e.g. the lamp hold)
+                else:
+                    incorporate(bn=work_biome)
         ok = word_known(north, south)
         print(f"  {north}/{south} learned: {ok}")
         return ok

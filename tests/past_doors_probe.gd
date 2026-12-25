@@ -10,6 +10,8 @@ extends "res://tests/smoke_test_base.gd"
 
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const ActFilamentScript = preload("res://UI/Widgets/ActFilament.gd")
+const BRANCH := "village_path_commons"
+const ROW_KEYS := [KEY_G, KEY_H, KEY_J, KEY_K, KEY_L, KEY_SEMICOLON]
 
 var app
 var gsm
@@ -166,16 +168,19 @@ func _ledger() -> String:
 
 func _check_playthrough_page() -> void:
 	var qm = shell.quest_manager
-	for id in qm.active_quests.keys():
-		qm.mark_quest_ready(int(id), "probe")
-	_check(not qm.active_quests.is_empty() or not qm.story_offers.is_empty(), "a charge or an offer stands",
-			_ledger())
+	# A branch beat is the one story offer that waits for Accept.
+	qm.offer_story_quest(qm._story_flag_by_id(BRANCH).get("arc_quest", {}).duplicate(true), BRANCH)
+	_check(_offered(), "a branch offer stands", _ledger())
+	await _key(KEY_PERIOD)
+	var row := _offer_row(shell.overlay_manager.get_overlay("controls"))
+	_check(row >= 0 and row < ROW_KEYS.size(), "the offer is a row on the page", str(row))
+	await _key(KEY_ESCAPE)
 	await _enter_past()
 	var before := _ledger()
 	await _key(KEY_PERIOD)   # one step from the farm is the Arc
 	var page = shell.overlay_manager.get_overlay("controls")
 	_check(shell.overlay_stack.get_top() == page and _veil_up(), "the playthrough page opens veiled")
-	for code in [KEY_G, KEY_R, KEY_Q]:
+	for code in [ROW_KEYS[row], KEY_R, KEY_Q]:
 		await _key(code)
 	shell._route_action_key("R")
 	_check(_ledger() == before, "no claim, accept or dismiss in the past")
@@ -184,10 +189,23 @@ func _check_playthrough_page() -> void:
 	farm.transport_now()
 	await _frames(3)
 	await _key(KEY_PERIOD)
-	for code in [KEY_G, KEY_R]:
+	for code in [ROW_KEYS[row], KEY_R]:
 		await _key(code)
-	_check(_ledger() != before, "the same keys accept or claim at now")
+	_check(not _offered() and qm.active_quests.values().any(
+			func(q): return q.get("source_flag", "") == BRANCH), "the same keys accept the offer at now", _ledger())
 	await _key(KEY_ESCAPE)
+
+
+func _offered() -> bool:
+	return shell.quest_manager.story_offers.values().any(func(q): return q.get("source_flag", "") == BRANCH)
+
+
+func _offer_row(page) -> int:
+	var rows: Array = page._arc_charges()
+	for i in range(rows.size()):
+		if str(rows[i].get("q", {}).get("source_flag", "")) == BRANCH:
+			return i
+	return -1
 
 
 func _past_lines() -> int:

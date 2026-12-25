@@ -1,7 +1,7 @@
 """Drive title and welcome, then share the signed Act 0 keyboard sequence.
 
-Core Loop starts active. Sign the remaining lessons on the Arc, do their
-work, and claim them on Charge through Reap the Season and the Arc handover.
+The first lesson starts active. Each lesson signs and pays itself; do its
+work through Reap the Season and the Arc handover.
 Headless boot starts Core Loop directly. Set RIG_DISPLAY_MODE=headed to
 exercise the title card and welcome before the same lesson sequence.
 """

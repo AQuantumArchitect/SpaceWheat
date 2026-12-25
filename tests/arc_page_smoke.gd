@@ -166,6 +166,12 @@ func _run() -> void:
 		print("ARC_PAGE_LINE ", dl)
 		_check(dl.contains("  ?") and dl.ends_with("🚦"), "a door ahead is a dark form: ? and a bare light", dl)
 		_check(int(dark_rows[0]["row"]) == page3["charges"].size() - 1, "doors ahead come after the offered and held arcs")
+		overlay._show_tab(ControlsOverlay.Tab.ARC)
+		await process_frame
+		overlay._select_item_in_tab(int(dark_rows[0]["row"]))
+		await process_frame
+		_check(overlay._selected_arc_kind() == "ahead"
+				and str(overlay.get_action_info("R").get("label", "")) == "—", "a door ahead has no R verb")
 	for sec3 in page3["sections"]:
 		print("ARC_PAGE_LINE ", sec3["header"])
 

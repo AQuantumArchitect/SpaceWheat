@@ -315,9 +315,9 @@ static func banner_home() -> String:
 
 
 ## Where a catalog click-through should land. Arc is a directory, not a
-## verb — a row tap never accepts. Empty = stay (unsigned optional: Accept
-## [R] is the sign-on). "commitments" = the contract's stall (fill/claim on
-## C). "field" = close the menu and stand on the puzzle (pick the tool,
+## verb — a row tap never accepts. Empty = stay (a branch offer: Accept [R]
+## is the sign-on). "commitments" = the market contract's stall (fill/claim on
+## Deals). "field" = close the menu and stand on the puzzle (pick the tool,
 ## apply it — often a tap). Same shape for Arc rows, C shortfalls, chips.
 static func puzzle_home(q: Dictionary) -> String:
 	if q.is_empty():
