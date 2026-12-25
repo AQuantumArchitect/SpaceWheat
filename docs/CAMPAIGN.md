@@ -131,9 +131,13 @@ are at most 6 charges wide, arcs nest at most 3 deep.
 Each campaign carries an `arcs` list next to `acts`:
 
 ```json
-{ "id": "a1_wheel", "title": "The Wheel and the Mill", "act": 1,
+{ "id": "a1_wheel", "title": "The Wheel and the Mill", "at": ["👥/🌾"],
   "steps": [ [ {"beat": "arc_handover"} ], [ {"beat": "village_stirs"} ] ] }
 ```
+
+`at` is the arc's place: the `path` of a `world_tree` row. Its act is not
+authored: it is the least act of the beats it holds (a lesson counts as 0).
+Every beat and lesson also carries `hat`, the frame id of the hat that moves it.
 
 Today every beat, milestones included, is its own one-step arc with the beat's
 id. That changes nothing: the compiled flags, requires and opening order are
@@ -145,6 +149,10 @@ files), then `python3 tools/campaign/build.py` and `validate.py`. Rules:
 
 - Every offered beat is in exactly one arc, a milestone in at most one. One
   campaign and one act per arc.
+- An arc sits on an authored place; a nested arc sits on its parent's place or
+  directly under it; a door beat sits on its door's place.
+- A `hat` is a frame id, one of the hats the objective needs; `demos` only where
+  it needs none.
 - Arc order may be stricter than `requires`, never looser. `build.py` folds the
   step order into each offered beat's `requires` (a step waits for the one
   before; milestones never wait), so the runtime needs no new rule. A
@@ -154,7 +162,7 @@ files), then `python3 tools/campaign/build.py` and `validate.py`. Rules:
   once, plus any beat that opens more than 6. That is the worklist for the
   regroup PRs.
 
-Compiled into `campaign_runtime.json`: `arcs` (steps, peak, depth, member
+Compiled into `campaign_runtime.json`: `arcs` (at, act, steps, peak, depth, member
 beats, parent) and `beat_arcs` (beat id to its innermost arc and step).
 `CampaignRuntime.arc_of(beat)`, `arc(id)` and `arcs_open(state)` read them; the
 open step is derived from fired flags and the quest ledger, so no save field
