@@ -62,6 +62,11 @@ def hat_keys() -> dict:
     return {names[f]: k for k, f in re.findall(r'"([0-9\x60])"\s*:\s*(FRAME_[A-Z]+)', body)}
 
 
+def frame_ids() -> set:
+    """The frame ids a beat or lesson may name as its `hat`."""
+    return set(hat_keys())
+
+
 def load(path: Path | None = None) -> dict:
     """The spec, with `params.hat` filled from ToolConfig.gd so text can say
     {$hat.<id>}. campaign.json never stores a hat key."""
@@ -177,6 +182,17 @@ def ancestors(spec: dict, beat_id: str, index: dict | None = None) -> list:
 def tree_rows(spec: dict) -> list:
     """The rows of the world tree, in authored order (the first is the root)."""
     return list(spec.get("world_tree", {}).get("nodes", []))
+
+
+def node_for_path(spec: dict, pairs: list) -> dict | None:
+    """The row whose path is `pairs` (icon pairs from the root), or None."""
+    return next((r for r in tree_rows(spec) if list(r["path"]) == list(pairs)), None)
+
+
+def place_name(spec: dict, pairs: list) -> str:
+    """The name of the place at that path, "" when no row sits there."""
+    row = node_for_path(spec, pairs)
+    return row["name"] if row else ""
 
 
 def parent_row(spec: dict, row: dict):

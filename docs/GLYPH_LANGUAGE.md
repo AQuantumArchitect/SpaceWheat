@@ -69,10 +69,12 @@ Chatter is not evidence: drawing a line collapses nothing, only a strike does.
 
 ## 4. Nesting is conditioning: fractal worlds are descent
 
-`🌲›🦅›🩸` means: given 🌲, given 🦅 (a register in 🌲's child world), the 🩸 pole.
-Injecting an icon pair can open a fractal child world under a register
-(`FractalWorldService.on_inject`). That child biome is the child scope, and stepping into
-it is `›` (the verb ⤵). The game doesn't write `›` lines yet.
+`›` writes a place: the registers from the root down to a graph, each written as its pole pair,
+joined by `›` with no spaces. `👥🌾›💰⚙›👥🍞` is the Woodlot: the root graph 👥🌾, the inside of
+its 💰⚙ register, the inside of that graph's 👥🍞 register. Stepping into a register's inside is
+one `›` further (the Captain's Chart); going Up removes the last pair. An arc of the story names
+its place this way, and the Arc page indents a section one `›` for each step below the graph you
+stand in.
 
 ## 5. Normalisation
 
@@ -556,6 +558,8 @@ gate      := "⟨" glyph "|" ( " ≥ " | " ≤ " ) "[" num [ "~" ] "]"
 now       := "now " ( "[" num [ "~" ] "]" | glyph "?" )   follows its gate; a gate is followed by it
 compare   := count ( " ≥ " | " ≤ " ) count               ledger scope only
 light     := "🚦" [ "✅" | "❌" ]                         last, at most once
+path      := pair { "›" pair }                           a place: registers from the root, no spaces
+pair      := glyph glyph                                 a register, pole_0 first
 ```
 
 **A count parses uniquely.** A count is a run of digits (then an optional `~`), or a lone `?`,

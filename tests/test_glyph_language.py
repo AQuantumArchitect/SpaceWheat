@@ -190,6 +190,7 @@ def check_line(sentence: str) -> dict:
 #   now       := "now " ( "[" num ["~"] "]" | glyph "?" )               follows its gate
 #   compare   := count (" ≥ " | " ≤ ") count                            ledger scope only
 #   light     := "🚦" [ "✅" | "❌" ]                                   last, at most once
+#   path := pair { "›" pair }     pair := glyph glyph   (a register, pole_0 first; no "/", no spaces)
 GL = r"[^\x00-\x7f⟨⟩⊗⌢›≥≤×▲▼](?:[\ufe0f\ufe0e\u20e3\U0001F3FB-\U0001F3FF])*(?:\u200d[^\x00-\x7f][\ufe0f\ufe0e]*)*"
 CNT = rf"(?:[0-9]+~?|\?)(?:{GL})"
 TREND = r"[▲▼]"
@@ -206,6 +207,7 @@ COMPARE_RE = re.compile(rf"^({CNT}) ([≥≤]) ({CNT})$")
 LIGHT_RE = re.compile(r"^🚦(✅|❌)?$")
 SCOPE3_RE = re.compile(r"^(spacewheat|faction|ledger)/([^@]+)@([0-9a-f]{4})$")
 GLYPH_ONE = re.compile(GL)
+PATH_RE = re.compile(rf"^(?:{GL}){{2}}(?:›(?:{GL}){{2}})*$")
 
 
 def glyphs_of(s: str) -> list:
@@ -218,6 +220,31 @@ def glyphs_of(s: str) -> list:
         out.append(m.group(0))
         pos = m.end()
     return out
+
+
+def parse_path(s: str) -> list:
+    """A written place back to its "N/S" pairs, root first."""
+    if NOT_CANONICAL.search(s):
+        raise ValueError("non-canonical glyph (variation selector or skin tone)")
+    if not PATH_RE.match(s):
+        raise ValueError(f"not a path: {s!r}")
+    pairs = []
+    for part in s.split("›"):
+        poles = glyphs_of(part)
+        if len(poles) != 2:
+            raise ValueError(f"a path step is one pair of poles: {part!r}")
+        pairs.append(f"{poles[0]}/{poles[1]}")
+    return pairs
+
+
+def render_path(pairs: list) -> str:
+    return "›".join("".join(NOT_CANONICAL.sub("", pole) for pole in pair.split("/")) for pair in pairs)
+
+
+def check_path(s: str) -> list:
+    pairs = parse_path(s)
+    assert render_path(pairs) == s, "round trip changed the path"
+    return pairs
 
 
 def _items(text: str):
@@ -776,3 +803,22 @@ def test_every_faction_is_written_with_its_naming_pair_south_then_north():
         assert p["south"] == f["name_icon"]["pole_1"], f["name"]
         assert p["north"] == f["name_icon"]["pole_0"], f["name"]
     assert by_name["orphaned_icons"] == "orphaned_icons"
+
+
+def _authored_rows() -> list:
+    return json.loads(read_source("Core/Campaign/campaign.json"))["world_tree"]["nodes"]
+
+
+def test_every_authored_place_writes_a_path_that_round_trips():
+    rows = _authored_rows()
+    assert rows
+    for row in rows:
+        canonical = [NOT_CANONICAL.sub("", pair) for pair in row["path"]]
+        assert parse_path(render_path(row["path"])) == canonical, row["name"]
+        assert check_path(render_path(row["path"])) == canonical, row["name"]
+
+
+@pytest.mark.parametrize("bad", ["👥", "👥/🌾", "👥🌾 › 💰⚙", "👥🌾›"])
+def test_a_path_refuses_a_lone_pole_a_slash_and_a_space(bad):
+    with pytest.raises(ValueError):
+        parse_path(bad)

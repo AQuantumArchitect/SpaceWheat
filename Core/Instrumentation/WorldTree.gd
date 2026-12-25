@@ -132,6 +132,29 @@ func path_to(node_id: String) -> Array:
 	return out
 
 
+## Each node's hanging pair on the way down to it, root first.
+func pairs_to(node_id: String) -> Array:
+	return path_to(node_id).map(func(id): return str(nodes[id].get("pair", "")))
+
+
+## The stored node a path of pairs names, walking from the root, "" when the tree
+## holds none. It reads only: no node is minted.
+func node_for_path(pairs: Array) -> String:
+	if pairs.is_empty() or not nodes.has(root) or str(nodes[root].get("pair", "")) != str(pairs[0]):
+		return ""
+	var at := root
+	for i in range(1, pairs.size()):
+		var next := ""
+		for id in nodes:
+			if str(nodes[id].get("parent", "")) == at and str(nodes[id].get("pair", "")) == str(pairs[i]):
+				next = str(id)
+				break
+		if next == "":
+			return ""
+		at = next
+	return at
+
+
 func root_name() -> String:
 	return str(nodes.get(root, {}).get("name", ""))
 
