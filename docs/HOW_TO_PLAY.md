@@ -141,6 +141,10 @@ had not attended at that moment, and a place you were not looking at, are dark. 
 at the present again, or drag the bar to its right end. The record is not saved:
 after a load it starts again.
 
+Behind each orb runs its vine: where it has been, thick when it leaned north,
+dark where nobody watched, marked where you struck. Back (**Q**) and the time bar
+carry you down the vines; Play (**F**) brings you back to now.
+
 ## The pages
 
 **`.`** steps forward through the pages of the hat you wear and **`,`** steps

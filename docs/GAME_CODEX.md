@@ -330,6 +330,16 @@ override, e.g. Icon-R "Add" vs "Incorporate") → `_run_action` →
   MULTI can toggle a check in one tap. Moving focus by key or switching biomes
   disarms the second tap.
   Authority: `UI/Core/QuantumInstrumentInput.gd`, `_tap_armed_pos`.
+- **The waterfall.** `Core/Visualization/FieldWaterfall.gd` draws the graph you
+  stand in with its past extruded along one fixed axis (the camera's home view
+  direction). Each register, known by its pair of poles, is a vine through its
+  recorded layout positions: half-width from its north population, brightness from
+  its purity, a diamond where it was struck (coloured by the pole), and a thin dark
+  strand wherever it was unattended or unrecorded (before its first attendance,
+  between, after its last; a register never recorded is one dark line at its orb).
+  Depth per second follows FieldHistory's thinning tiers, so the whole session
+  fits. Orbit turns the graph, never the axis. In the past the view travels down
+  the vines to the playhead; live, the vines end on the orbs.
 - **The Witness organ** (`Core/Witness/WitnessOrgan.gd`, autoload) is an
   advisory belief field: one small density-matrix cluster per discovered biome
   plus a self cluster, relaxing toward uncertainty and moved only by weak
@@ -421,7 +431,8 @@ touches ρ or the economy.
 never wraps and is saved (`Farm.session_clock_s`). The renderer records what the
 attended registers of the drawn graph read (`FieldHistory`, memory only, never
 saved), and the Ace's Back and Play, or the bar along the top, move a playhead over
-that record. A register nobody attended at that time, or in a graph not being drawn, is dark there. The past is
+that record. A register nobody attended at that time, or in a graph not being drawn, is dark there. The
+field shows the record as the waterfall (§5.6). The past is
 read-only: the world holds (`Farm.world_held`), live pages are veiled, and every
 verb but the transport refuses (`Farm.refusal_in_past`). Each story flag leaves one
 full save on a shelf outside the autosave ring, listed on the Save page and marked
