@@ -279,8 +279,9 @@ static func act_title(campaign_id: String, campaign_act: int) -> String:
 # derived from the compiled `arcs` / `beat_arcs` and from fired flags and the
 # quest ledger, so nothing here is saved. No UI reads it yet. ──
 
-## Every arc, authored order: {id, title, campaign, act, parent, steps, peak,
-## depth, beats}. `steps` is Array[Array[charge]], a charge being {"beat": id},
+## Every arc, authored order: {id, title, campaign, at, act, parent, steps, peak,
+## depth, beats}. `at` is the arc's place, as pole pairs from the root; `act` is
+## derived from the beats. `steps` is Array[Array[charge]], a charge being {"beat": id},
 ## {"arc": id}, {"lesson": id} or {"branch": group}.
 static func arcs() -> Array:
 	var a = data().get("arcs", [])

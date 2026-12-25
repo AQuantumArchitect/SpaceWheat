@@ -62,13 +62,14 @@ def compile_flag(camp: dict, act: dict, ch: dict, b: dict) -> dict:
             n, s = teaches
             aq.update({"reward_north": n, "reward_south": s,
                        "reward_icon_north": n, "reward_icon_south": s})
+        aq["hat"] = b["hat"]
         flag["arc_quest"] = aq
     else:
         flag["arc_quest"] = None
     for k in ("regime_changes", "physics_changes"):
         if k in on_open:
             flag[k] = on_open[k]
-    for k in ("branch_group", "ending", "win"):
+    for k in ("hat", "branch_group", "ending", "win"):
         if k in b:
             flag[k] = b[k]
     if "fired_by" in b:
@@ -105,7 +106,8 @@ def compile_arcs(spec: dict) -> dict:
             "id": a["id"],
             "title": a.get("title", a["id"]),
             "campaign": camp["id"],
-            "act": int(a["act"]),
+            "at": a["at"],
+            "act": S.arc_act(spec, a),
             "parent": parent.get(a["id"], ""),
             "steps": a["steps"],
             "peak": S.arc_peak(spec, a, beats, arcs_idx),

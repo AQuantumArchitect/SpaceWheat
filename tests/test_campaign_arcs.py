@@ -7,12 +7,11 @@ and the runtime accessor are exercised on synthetic arcs.
 """
 import copy
 import json
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-import pytest
+from conftest import godot_or_fail
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "campaign"))
@@ -32,6 +31,20 @@ def _stripped(sp):
 
 def _arcs(sp, camp="demos"):
     return next(c for c in sp["campaigns"] if c["id"] == camp)["arcs"]
+
+
+ROOT_AT = ["👥/🌾"]
+FOREST_AT = ROOT_AT + ["🦅/🐇"]
+VILLAGE_AT = ROOT_AT + ["💰/⚙"]
+WOODLOT_AT = VILLAGE_AT + ["👥/🍞"]
+
+
+def _arc(aid, steps, at=ROOT_AT):
+    return {"id": aid, "title": aid, "at": list(at), "steps": steps}
+
+
+def _named(sp, aid, camp="demos"):
+    return next(a for a in _arcs(sp, camp) if a["id"] == aid)
 
 
 def _set_arcs(sp, arcs, camp="demos"):
@@ -88,6 +101,14 @@ def test_runtime_file_carries_arcs_peak_and_beat_index():
     assert by["first_harvest"]["peak"] == 0
     assert rt["beat_arcs"]["milk_at_home"] == {"arc": "milk_at_home", "step": 0}
     assert len(rt["beat_arcs"]) == 71
+    # each arc carries its place and its derived act, each beat its hat
+    assert by["first_breath"]["at"] == FOREST_AT and by["first_breath"]["act"] == 1
+    assert by["woodlot_door"]["at"] == WOODLOT_AT and by["woodlot_door"]["act"] == 2
+    flags = {f["id"]: f for f in json.loads((DATA / "story_flags.json").read_text(encoding="utf-8"))}
+    assert flags["first_breath"]["hat"] == flags["first_breath"]["arc_quest"]["hat"] == "icon"
+    assert flags["first_harvest"]["hat"] == "captain" and flags["first_harvest"]["arc_quest"] is None
+    steps = json.loads((DATA / "tutorial_arc.json").read_text(encoding="utf-8"))["steps"]
+    assert {s["tutorial_teaches"]: s["hat"] for s in steps}["superposition"] == "druid"
 
 
 # ------------------------------------------------------------ the validator
@@ -118,8 +139,7 @@ def test_rule_beat_in_no_arc_or_two_arcs():
 
 def test_rule_milestone_in_at_most_one_arc():
     sp = S.load()
-    dup = {"id": "dup", "title": "d", "act": 0, "steps": [[_beat("first_harvest")]]}
-    _arcs(sp).append(dup)
+    _arcs(sp).append(_arc("dup", [[_beat("first_harvest")]]))
     assert any("milestone is in 2 arcs" in e for e in _errors(sp))
 
 
@@ -127,7 +147,7 @@ def test_rule_step_width_one_to_six():
     sp = S.load()
     ids = _act2_beats(sp)[:7]
     arcs = [a for a in _arcs(sp) if a["id"] not in ids]
-    arcs.append({"id": "wide", "title": "w", "act": 2, "steps": [[_beat(i) for i in ids]]})
+    arcs.append(_arc("wide", [[_beat(i) for i in ids]]))
     _set_arcs(sp, arcs)
     errs = _errors(sp)
     assert any("step 1 holds 7 charges" in e for e in errs), errs
@@ -136,9 +156,9 @@ def test_rule_step_width_one_to_six():
     assert any("holds 0 charges" in e for e in _errors(sp))
 
 
-def _merge(sp, ids, new_id, act, steps):
+def _merge(sp, ids, new_id, at, steps):
     arcs = [a for a in _arcs(sp) if a["id"] not in ids]
-    arcs.append({"id": new_id, "title": new_id, "act": act, "steps": steps})
+    arcs.append(_arc(new_id, steps, at))
     _set_arcs(sp, arcs)
 
 
@@ -146,9 +166,9 @@ def test_rule_peak_at_most_six_through_nesting():
     sp = S.load()
     ids = _act2_beats(sp)[:8]
     arcs = [a for a in _arcs(sp) if a["id"] not in ids]
-    arcs.append({"id": "left", "title": "l", "act": 2, "steps": [[_beat(i) for i in ids[:4]]]})
-    arcs.append({"id": "right", "title": "r", "act": 2, "steps": [[_beat(i) for i in ids[4:]]]})
-    arcs.append({"id": "both", "title": "b", "act": 2, "steps": [[{"arc": "left"}, {"arc": "right"}]]})
+    arcs.append(_arc("left", [[_beat(i) for i in ids[:4]]]))
+    arcs.append(_arc("right", [[_beat(i) for i in ids[4:]]]))
+    arcs.append(_arc("both", [[{"arc": "left"}, {"arc": "right"}]]))
     _set_arcs(sp, arcs)
     errs = _errors(sp)
     assert any("both" in e and "over the allotment" in e for e in errs), errs
@@ -158,11 +178,11 @@ def test_rule_depth_at_most_three():
     sp = S.load()
     ids = _act2_beats(sp)[:4]
     arcs = [a for a in _arcs(sp) if a["id"] not in ids]
-    arcs += [{"id": "d1", "title": "1", "act": 2, "steps": [[_beat(ids[0])]]},
-             {"id": "d2", "title": "2", "act": 2, "steps": [[{"arc": "d1"}]]},
-             {"id": "d3", "title": "3", "act": 2, "steps": [[{"arc": "d2"}]]},
-             {"id": "d4", "title": "4", "act": 2, "steps": [[{"arc": "d3"}]]}]
-    arcs += [{"id": i, "title": i, "act": 2, "steps": [[_beat(i)]]} for i in ids[1:]]
+    arcs += [_arc("d1", [[_beat(ids[0])]]),
+             _arc("d2", [[{"arc": "d1"}]]),
+             _arc("d3", [[{"arc": "d2"}]]),
+             _arc("d4", [[{"arc": "d3"}]])]
+    arcs += [_arc(i, [[_beat(i)]]) for i in ids[1:]]
     _set_arcs(sp, arcs)
     errs = _errors(sp)
     assert any("d4" in e and "nests 4 deep" in e for e in errs), errs
@@ -174,11 +194,11 @@ def test_rule_depth_at_most_three():
 
 def test_rule_arc_cycle_and_unknown_nested_arc():
     sp = S.load()
-    _arcs(sp).append({"id": "ca", "title": "a", "act": 2, "steps": [[{"arc": "cb"}]]})
-    _arcs(sp).append({"id": "cb", "title": "b", "act": 2, "steps": [[{"arc": "ca"}]]})
+    _arcs(sp).append(_arc("ca", [[{"arc": "cb"}]]))
+    _arcs(sp).append(_arc("cb", [[{"arc": "ca"}]]))
     assert any("arc cycle" in e for e in _errors(sp))
     sp = S.load()
-    _arcs(sp).append({"id": "lost", "title": "x", "act": 2, "steps": [[{"arc": "nowhere"}]]})
+    _arcs(sp).append(_arc("lost", [[{"arc": "nowhere"}]]))
     assert any("does not exist" in e for e in _errors(sp))
 
 
@@ -186,38 +206,94 @@ def test_rule_a_nested_arc_has_one_parent():
     sp = S.load()
     ids = _act2_beats(sp)[:3]
     arcs = [a for a in _arcs(sp) if a["id"] not in ids]
-    arcs += [{"id": ids[0], "title": "k", "act": 2, "steps": [[_beat(ids[0])]]},
-             {"id": "p1", "title": "1", "act": 2, "steps": [[{"arc": ids[0]}]]},
-             {"id": "p2", "title": "2", "act": 2, "steps": [[{"arc": ids[0]}]]}]
-    arcs += [{"id": i, "title": i, "act": 2, "steps": [[_beat(i)]]} for i in ids[1:]]
+    arcs += [_arc(ids[0], [[_beat(ids[0])]]),
+             _arc("p1", [[{"arc": ids[0]}]]),
+             _arc("p2", [[{"arc": ids[0]}]])]
+    arcs += [_arc(i, [[_beat(i)]]) for i in ids[1:]]
     _set_arcs(sp, arcs)
     assert any("2 parents" in e for e in _errors(sp))
 
 
-def test_rule_one_campaign_and_act_per_arc():
+def test_rule_one_campaign_per_arc_and_act_is_derived():
     sp = S.load()
-    a = next(a for a in _arcs(sp) if a["id"] == "first_breath")
-    a["act"] = 3
-    assert any("is in act 1, the arc is act 3" in e for e in _errors(sp))
-    sp = S.load()
-    _arcs(sp, "loom").append({"id": "stray", "title": "s", "act": 1, "steps": [[_beat("first_harvest")]]})
+    _arcs(sp, "loom").append(_arc("stray", [[_beat("first_harvest")]], FOREST_AT))
     assert any("belongs to campaign demos" in e for e in _errors(sp))
+    # a beat of act 2 beside one of act 1: the arc is act 1, the other beat is off it
+    sp = S.load()
+    later = _act2_beats(sp)[0]
+    _merge(sp, ["new_voices", later], "mixed", ROOT_AT, [[_beat("new_voices")], [_beat(later)]])
+    errs = _errors(sp)
+    assert any(f"beat {later} is in act 2, the arc is act 1" in e for e in errs), errs
+    # ... and the same through nesting: a child of another act than its parent
+    sp = S.load()
+    arcs = [a for a in _arcs(sp) if a["id"] not in ("new_voices", later)]
+    arcs += [_arc("late", [[_beat(later)]]), _arc("early", [[_beat("new_voices")], [{"arc": "late"}]])]
+    _set_arcs(sp, arcs)
+    errs = _errors(sp)
+    assert any("nested arc late is not in the same campaign and act" in e for e in errs), errs
+    sp = S.load()
+    _named(sp, "first_breath")["act"] = 1
+    assert any("first_breath" in e and "arc act is derived" in e for e in _errors(sp))
+    by = {a["id"]: a for a in build.compile_arcs(S.load())["arcs"]}
+    assert by["first_breath"]["act"] == 1
+    # campaign-local: a lanternfall arc carries its own campaign's act, not the global 7
+    assert by["lantern_door"]["act"] == 1
+
+
+def test_a_lesson_counts_as_act_zero():
+    sp = S.load()
+    inner = _arc("inner", [[{"lesson": "core_loop"}]])
+    outer = _arc("outer", [[_beat("first_breath")], [{"arc": "inner"}]])
+    _set_arcs(sp, _arcs(sp) + [inner, outer])
+    assert S.arc_act(sp, outer) == 0 and S.arc_act(sp, _named(sp, "first_breath")) == 1
+
+
+def test_rule_an_arc_sits_on_an_authored_place():
+    for bad in (["👥/🌾", "🐇/🦅"], ["🦅/🐇"], [], None, "👥/🌾"):
+        sp = S.load()
+        _named(sp, "first_breath")["at"] = bad
+        errs = _errors(sp)
+        assert any("first_breath" in e and "no authored place" in e for e in errs), (bad, errs)
+
+
+def test_rule_arcs_nest_as_places_nest():
+    for parent_at, ok in ((FOREST_AT, False), (ROOT_AT, False), (VILLAGE_AT, True), (WOODLOT_AT, True)):
+        sp = S.load()
+        arcs = [a for a in _arcs(sp) if a["id"] != "woodlot_door"]
+        arcs += [_arc("woodlot_door", [[_beat("woodlot_door")]], WOODLOT_AT),
+                 _arc("over", [[{"arc": "woodlot_door"}]], parent_at)]
+        _set_arcs(sp, arcs)
+        nest = [e for e in _errors(sp) if "nest as places nest" in e]
+        assert bool(nest) is not ok, (parent_at, nest)
+
+
+def test_rule_a_door_beat_sits_on_its_door_and_its_parent_is_charted_first():
+    sp = S.load()
+    _named(sp, "woodlot_door")["at"] = list(VILLAGE_AT)
+    errs = _errors(sp)
+    assert any("woodlot_door" in e and "not on its door" in e for e in errs), errs
+    # Gilded Rot hangs from Lanternfall: a door beat that does not wait for
+    # either of Lanternfall's doors would open a child before its parent
+    sp = S.load()
+    next(b for *_, b in S.iter_beats(sp, resolved=False) if b["id"] == "the_crossing")["requires"] = ["island_free"]
+    errs = _errors(sp)
+    assert any("GildedRot" in e and "parent not charted before the_crossing" in e for e in errs), errs
 
 
 def test_rule_arc_order_never_contradicts_requires():
     # first_breath requires village_stirs: putting it in an earlier step is a contradiction
     sp = S.load()
-    _merge(sp, ["village_stirs", "first_breath"], "back", 1,
+    _merge(sp, ["village_stirs", "first_breath"], "back", FOREST_AT,
            [[_beat("first_breath")], [_beat("village_stirs")]])
     errs = _errors(sp)
     assert any("first_breath" in e and "requires village_stirs" in e for e in errs), errs
     # parallel in one step but one requires the other
     sp = S.load()
-    _merge(sp, ["village_stirs", "first_breath"], "flat", 1, [[_beat("village_stirs"), _beat("first_breath")]])
+    _merge(sp, ["village_stirs", "first_breath"], "flat", FOREST_AT, [[_beat("village_stirs"), _beat("first_breath")]])
     assert any("requires village_stirs from step 1" in e for e in _errors(sp))
     # stricter than requires is fine: the straight order village_stirs then first_breath
     sp = S.load()
-    _merge(sp, ["village_stirs", "first_breath"], "ok", 1, [[_beat("village_stirs")], [_beat("first_breath")]])
+    _merge(sp, ["village_stirs", "first_breath"], "ok", FOREST_AT, [[_beat("village_stirs")], [_beat("first_breath")]])
     assert not _errors(sp)
 
 
@@ -225,20 +301,20 @@ def test_a_folded_cycle_is_an_error():
     # two beats in two arcs cannot loop through arcs alone; a cross-arc cycle needs
     # an arc order against requires, which the contradiction rule already reports.
     sp = S.load()
-    _merge(sp, ["arc_handover", "village_stirs", "first_breath"], "loop", 1,
+    _merge(sp, ["arc_handover", "village_stirs", "first_breath"], "loop", FOREST_AT,
            [[_beat("first_breath")], [_beat("arc_handover")], [_beat("village_stirs")]])
     assert _errors(sp)
 
 
 def test_unknown_beat_lesson_and_branch_group():
     sp = S.load()
-    _arcs(sp).append({"id": "x1", "title": "x", "act": 1, "steps": [[_beat("ghost")]]})
+    _arcs(sp).append(_arc("x1", [[_beat("ghost")]]))
     assert any("unknown beat" in e for e in _errors(sp))
     sp = S.load()
-    _arcs(sp).append({"id": "x2", "title": "x", "act": 1, "steps": [[{"lesson": "ghost"}]]})
+    _arcs(sp).append(_arc("x2", [[{"lesson": "ghost"}]]))
     assert any("unknown lesson" in e for e in _errors(sp))
     sp = S.load()
-    _arcs(sp).append({"id": "x3", "title": "x", "act": 1, "steps": [[{"branch": "ghost"}]]})
+    _arcs(sp).append(_arc("x3", [[{"branch": "ghost"}]]))
     assert any("unknown branch_group" in e for e in _errors(sp))
 
 
@@ -261,12 +337,12 @@ def test_fold_adds_step_order_on_synthetic_multi_step_arcs_with_a_nested_arc():
            "find_the_milk", "new_voices", "milk_at_home"]
     arcs = [a for a in _arcs(sp) if a["id"] not in ids]
     arcs += [
-        {"id": "wheel", "title": "w", "act": 1, "steps": [[_beat("arc_handover")], [_beat("village_stirs")]]},
-        {"id": "breath", "title": "b", "act": 1, "steps": [
+        _arc("wheel", [[_beat("arc_handover")], [_beat("village_stirs")]]),
+        _arc("breath", [
             [_beat("first_breath"), _beat("milk_runs_out")],
             [_beat("spiral_breaks"), _beat("find_the_milk"), _beat("new_voices")],
-            [_beat("milk_at_home")]]},
-        {"id": "village", "title": "v", "act": 1, "steps": [[{"arc": "wheel"}], [{"arc": "breath"}]]},
+            [_beat("milk_at_home")]]),
+        _arc("village", [[{"arc": "wheel"}], [{"arc": "breath"}]]),
     ]
     _set_arcs(sp, arcs)
     folded = S.fold_arc_order(sp)
@@ -297,8 +373,8 @@ def test_fold_adds_step_order_on_synthetic_multi_step_arcs_with_a_nested_arc():
 def test_compile_arcs_for_a_synthetic_tree():
     sp = S.load()
     arcs = [a for a in _arcs(sp) if a["id"] not in ("arc_handover", "village_stirs")]
-    arcs += [{"id": "wheel", "title": "w", "act": 1, "steps": [[_beat("arc_handover")], [_beat("village_stirs")]]},
-             {"id": "outer", "title": "o", "act": 1, "steps": [[{"arc": "wheel"}]]}]
+    arcs += [_arc("wheel", [[_beat("arc_handover")], [_beat("village_stirs")]]),
+             _arc("outer", [[{"arc": "wheel"}]])]
     _set_arcs(sp, arcs)
     rt = build.compile_runtime(sp)
     by = {a["id"]: a for a in rt["arcs"]}
@@ -310,8 +386,7 @@ def test_compile_arcs_for_a_synthetic_tree():
 # ------------------------------------------------------------ runtime (Godot)
 
 def test_arcs_runtime_smoke():
-    if shutil.which("godot") is None:
-        pytest.skip("godot not available on PATH")
+    godot_or_fail()
     r = subprocess.run(["godot", "--headless", "--script", "tests/arcs_runtime_smoke.gd"],
                        cwd=ROOT, capture_output=True, text=True, timeout=300)
     tail = (r.stdout + r.stderr)[-3000:]

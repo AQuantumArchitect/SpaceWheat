@@ -526,6 +526,7 @@
         {
          "tutorial_step": 0,
          "tutorial_teaches": "core_loop",
+         "hat": "ace",
          "faction": "Hearth Keepers",
          "biome": "TheDemos",
          "body": "The Demos sleeps — wheat and people, waiting. On the Captain [{$hat.captain}], press F to attend a plot. Wear the Ace [{$hat.ace}] and press R to strike its qubit and collapse it. Return to the Captain [{$hat.captain}] and press Q to gather what the collapse leaves behind. With a mouse, tap a plot to attend it, tap again to strike it, and hold it to gather.",
@@ -548,6 +549,7 @@
         {
          "tutorial_step": 1,
          "tutorial_teaches": "contracts",
+         "hat": "merchant",
          "faction": "Millwright's Union",
          "biome": "TheDemos",
          "body": "The Millwright's Union is buying wheat. Accept here, take one of their contracts on the Deals page, deliver it there, then claim the lesson on the Arc. Kept contracts are how a small country eats — and how factions learn your name.",
@@ -575,6 +577,7 @@
          "tutorial_step": 2,
          "signed": true,
          "tutorial_teaches": "wayfinding",
+         "hat": "captain",
          "faction": "Hearth Keepers",
          "biome": "StarterForest",
          "body": "The Demos is one country on a wider island. Past the hedge, the Starter Forest keeps older words in fog. In the Demos, put the cursor on 🦅/🐇 and press Captain [{$hat.captain}] [R] Chart, which costs nothing. That opens the forest: stand under its canopy. Attend every bubble by hand: tap one to select it, tap again to open it (on the Captain, F does the same; on the Ace, R strikes; on the Captain, Q gathers). Then drag the empty dark to turn the graph and see it from every side. Last, hold Shift and tap bubbles to select many, then on the Ace Shift+R strikes them all, and on the Captain Shift+Q gathers what they banked and lets those plots go. Then back to the Arc: claim it there, and take the next door.",
@@ -615,6 +618,7 @@
          "tutorial_step": 3,
          "signed": true,
          "tutorial_teaches": "superposition",
+         "hat": "druid",
          "faction": "Hearth Keepers",
          "biome": "StarterForest",
          "body": "A qubit need not pick a side. Attend a qubit with the Captain hat (F) so you can see its poles. Then wear the Druid hat and superpose that qubit to spread it across both poles.",
@@ -637,6 +641,7 @@
          "tutorial_step": 4,
          "signed": true,
          "tutorial_teaches": "entanglement",
+         "hat": "operator",
          "faction": "Hearth Keepers",
          "biome": "StarterForest",
          "body": "A qubit alone is a wheel. Two qubits woven together are a loom — touch one and the other answers, however far apart they drift. Claim the weave and it leaves you a 🍼: an age of effort, ensouled — the only thing that can turn a season.",
@@ -658,6 +663,7 @@
          "tutorial_step": 5,
          "signed": true,
          "tutorial_teaches": "reap_season",
+         "hat": "captain",
          "faction": "Hearth Keepers",
          "biome": "TheDemos",
          "body": "Attend, strike, gather — three verbs. The fourth turns time itself: reap the season. This is the end of the season. Everything that's attended pays out on its whole state, so the more you attend, the more you reap — one of the best ways to earn 🦅 eagles, which you will need later. This first time, attend every bubble before you reap. Anything you have struck but not gathered is gathered for you. It costs the 🍼 the loom left you. Wear the Captain [{$hat.captain}] and hold Shift+Q. With a mouse, hold Shift and hold the Q chip. Every country ahead runs on these four verbs.",
@@ -680,6 +686,7 @@
        "beats": [
         {
          "id": "first_harvest",
+         "hat": "captain",
          "display_name": "First Harvest",
          "beat": "You turned time forward and the whole country answered — every plot settled, every yield landed at once. The Demos has eaten from its own ground by its own hand, and the shape of the meal is worth remembering: attend, strike, gather, reap.",
          "requires": [],
@@ -706,6 +713,7 @@
         },
         {
          "id": "loom_opens",
+         "hat": "demos",
          "display_name": "The Loom Opens",
          "beat": "You spread one qubit across both its poles and the forest shimmered — neither sun nor moon, but the chord between them. A thing that can be two answers at once can be woven to another. The Operators call the weave a loom, and the loom is now yours to work.",
          "requires": [],
@@ -730,6 +738,7 @@
         },
         {
          "id": "druid_opens",
+         "hat": "demos",
          "display_name": "The Druid Answers",
          "beat": "You crossed the hedge and opened the whole forest. A qubit there need not pick a side: the Druid spreads it across both poles.",
          "requires": [],
@@ -764,6 +773,7 @@
        "beats": [
         {
          "id": "arc_handover",
+         "hat": "demos",
          "display_name": "The Wheel Is Yours",
          "beat": "Six lessons and the banner goes quiet. From here the island does not queue its asks one at a time — the Arc keeps every open quest on one page, and the wheel passes to you. Check it the way a millwright checks the wind: often, and before committing the grain.",
          "requires": [
@@ -785,6 +795,7 @@
        "beats": [
         {
          "id": "village_stirs",
+         "hat": "merchant",
          "display_name": "The Village Stirs",
          "beat": "Fire and water are in permanent contest at the hearth. The mill gears are idle. Labor turns flour into bread, but the village has two ways to run and only one of them is turning. Something upstream is missing, and the village knows it. The Millwright's Union knows it too — and they have started counting which deliveries arrive with your name on them.",
          "requires": [
@@ -838,6 +849,7 @@
        "beats": [
         {
          "id": "first_breath",
+         "hat": "icon",
          "display_name": "First Breath",
          "beat": "The forest keeps more than fog. Take the eagle and the rabbit for a walk: track their qubit, let the Hamiltonian carry it around its sphere, and when it comes back to where it began, keep the shape of the walk. Every word you hold so far was taught to you. This one you will take from the land itself, and no faction owns it. 🦅 and 🐇 are the hunter and the hunted, the two ends of everything you will strike and gather. A word you take is yours in every land: each plot that carries it will glow, and a strike on a glowing plot pays ×4. A plot that only shares one of your emojis wears a faint highlight and pays ×2.",
          "requires": [
@@ -865,6 +877,7 @@
         },
         {
          "id": "spiral_breaks",
+         "hat": "icon",
          "display_name": "The Spiral Breaks",
          "beat": "Contracts fed you; teachings armed you. There is a third economy, and it is nobody's to grant. The word you just took glows wherever it stands: strike one of those plots and read the receipt twice. Then take a second word from the land.",
          "requires": [
@@ -892,6 +905,7 @@
         },
         {
          "id": "milk_runs_out",
+         "hat": "demos",
          "display_name": "The Milk Runs Out",
          "beat": "The season would not turn. Reaping costs 🍼, and the loom's gift is spent. The Demos has no milk of its own, and no Village stall sells it.",
          "requires": [
@@ -908,6 +922,7 @@
         },
         {
          "id": "find_the_milk",
+         "hat": "icon",
          "display_name": "Find the Milk",
          "beat": "🍼 is a word of the deep web, held by the Reality Midwives and grazed in the Pastoral Commons, far past the lands you can chart from here. Nothing in the Demos makes it. Someone has to go and find it.",
          "requires": [
@@ -931,6 +946,7 @@
         },
         {
          "id": "milk_at_home",
+         "hat": "captain",
          "display_name": "Milk at Home",
          "beat": "Birth is your word now. A word you know is a word you can plant. Plant it at home, in the Forest or the Village, and the season will never wait on 🍼 again.",
          "requires": [
@@ -953,6 +969,7 @@
        "beats": [
         {
          "id": "new_voices",
+         "hat": "captain",
          "display_name": "New Voices",
          "beat": "Every word taught to you wants ground. Give a word you know a seat in a biome whose signature lacks it. A planted word is a new qubit, and a new qubit is new law: the Hamiltonian you farm is the one you author. Every act ahead asks for more words than the enclave seeded you — your signature is your reach.",
          "requires": [
@@ -990,6 +1007,7 @@
        "beats": [
         {
          "id": "woodlot_door",
+         "hat": "captain",
          "display_name": "Timber Country — The Door",
          "beat": "A new word took root in the village and the Millwright's Union heard it land. Their ledgers all lean the same way: upstream, where axes ring against trunks. They have opened their board to you — and past the forest's edge, timber country is waiting to be found.",
          "requires": [
@@ -1018,6 +1036,7 @@
         },
         {
          "id": "woodlot_contact",
+         "hat": "merchant",
          "display_name": "Timber Country — First Contact",
          "beat": "You stood in the woodlot and the woodlot noticed; a Millwright quartermaster chalked your name on the board. Small deliveries first. Keep your word and the word grows.",
          "requires": [
@@ -1049,6 +1068,7 @@
         },
         {
          "id": "lumber_flows",
+         "hat": "merchant",
          "display_name": "Timber Country — The Teaching",
          "beat": "Three deliveries kept, and the quartermaster stops weighing your sacks twice. The Union keeps one word it will not sell — the timber axis its whole trade turns on. Words are never bought here: show them you know the village their lumber feeds, and they will say it slowly enough to keep.",
          "requires": [
@@ -1085,6 +1105,7 @@
         },
         {
          "id": "woodlot_wakes",
+         "hat": "captain",
          "display_name": "Timber Country — The Woodlot Wakes",
          "beat": "Timber lives in the woodlot's ring and now it lives in your mouth. Two countries, one word between them — and the beat wants to line up. The village is the register still missing it: no 🪵 in its Hamiltonian, so the two rhythms keep separate time.",
          "requires": [
@@ -1115,6 +1136,7 @@
         },
         {
          "id": "timber_rhythm",
+         "hat": "merchant",
          "display_name": "Timber Country — The Timber Rhythm",
          "beat": "Woodlot and village keep one time now, and the Union's ledgers show it — timber moving on your word, season after season. At the gear-bench the elders say your name and the word 'factory' in the same breath.",
          "requires": [
@@ -1162,6 +1184,7 @@
        "beats": [
         {
          "id": "spring_door",
+         "hat": "captain",
          "display_name": "Spring Country — The Door",
          "beat": "A new voice took root in the village, and the Hearth Keepers heard it from their kitchens — they hear everything the water carries. They keep no ledgers, only kettles, and every kettle on the island fills from one cold thread upstream. They have watched you tend what you touch, and to tenders they extend the table. Follow the water up.",
          "requires": [
@@ -1189,6 +1212,7 @@
         },
         {
          "id": "spring_contact",
+         "hat": "merchant",
          "display_name": "Spring Country — First Contact",
          "beat": "You stood where the meltwater rises and the Hearth Keepers set another place at their table. No chalk, no quartermaster — they simply remember who carried water. Small promises first. Keep them, and the kitchen keeps you.",
          "requires": [
@@ -1219,6 +1243,7 @@
         },
         {
          "id": "spring_connects",
+         "hat": "merchant",
          "display_name": "Spring Country — The Teaching",
          "beat": "Ice and meltwater trade place in deep stone, a cycle that never runs down. The Hearth Keepers keep one word closer than any recipe — the water axis their whole table turns on. It is not for trade; it never was. Carry water one more season, and they will say it slowly enough to keep.",
          "requires": [
@@ -1255,6 +1280,7 @@
         },
         {
          "id": "spring_wakes",
+         "hat": "captain",
          "display_name": "Spring Country — The Mill Pond",
          "beat": "Water lives in the spring's stone and now it lives in your mouth. Downstream the village hearth still fights fire with nothing — no 💧 in its Hamiltonian, so the contest never resolves and the mill pond stays a rumor. Two countries, one word between them; the village is the register still missing it.",
          "requires": [
@@ -1285,6 +1311,7 @@
         },
         {
          "id": "pond_depths",
+         "hat": "druid",
          "display_name": "What Survives — The Pond Holds Its Depths",
          "beat": "The spring never stops moving — ice welling, foam breaking, water finding water. But open the compass 🧭 and read what is under the churn: the depths. The eigenvalues of the spring's density matrix. Watch them while the surface storms, and watch them not move. Every coupling, every rotation, every Hamiltonian hour stirs the surface and leaves the depths exactly as they were — that is the enclave's deepest conservation. The spectrum is an invariant — one of four you will meet. Exactly one thing in this world reaches it: you, looking.",
          "requires": [
@@ -1316,6 +1343,7 @@
         },
         {
          "id": "pond_breathes",
+         "hat": "druid",
          "display_name": "What Survives — Make It Breathe",
          "beat": "You stilled it; now wake it — without touching the depths. Superpose two energies and the surface acquires a pulse at exactly their difference: a breath whose rhythm the spectrum chose, not you. It can breathe forever; nothing in the enclave damps it. And listen for what is missing. The pond can sit still, it can breathe, it can storm on many rhythms at once — but it can never fall into a rhythm and be *held* there. No basins. No settling. No true chaos. That kind of motion needs a world that leaks, and someday, past the horizon, you will farm one.",
          "requires": [
@@ -1345,6 +1373,7 @@
        "beats": [
         {
          "id": "two_tables",
+         "hat": "demos",
          "display_name": "Two Tables",
          "beat": "The quartermaster chalks your deliveries; the kitchen remembers your water. Two tables now keep a place for you, and each watches what you carry to the other. The windmill grinds what the kettle pours — one village, one Hamiltonian, two dreams for it. Nobody asks you to choose. Everybody counts.",
          "requires": [
@@ -1377,6 +1406,7 @@
        "beats": [
         {
          "id": "forest_evolving",
+         "hat": "icon",
          "display_name": "The Forest Stirs",
          "beat": "Sunlight reached the canopy. The forest is oscillating now — trees, rabbits, and wolves trading amplitude back and forth in a coherent rhythm that never runs down. The forest has spoken to you twice. Listen once more.",
          "requires": [
@@ -1405,6 +1435,7 @@
         },
         {
          "id": "forest_listener",
+         "hat": "icon",
          "display_name": "The Forest Listens Back",
          "beat": "Three words from the forest, and already the noise has edges. Listen for one more and the patterns will start to repeat — qubits returning to where they started, some loops coherent, some scribble.",
          "requires": [
@@ -1433,6 +1464,7 @@
         },
         {
          "id": "forest_communion",
+         "hat": "icon",
          "display_name": "The Druid's Loop",
          "beat": "Not every loop is worth keeping. A long, coherent orbit adds to the signed angle you bank; jittery scribble cancels itself. Choose what you incorporate — five forest words, and two full hemispheres of deliberate angle.",
          "requires": [
@@ -1467,6 +1499,7 @@
         },
         {
          "id": "loop_remembers",
+         "hat": "icon",
          "display_name": "What Survives — The Loop Remembers",
          "beat": "Ask what you actually harvested from those loops. Not sunlight. Not moonlight. The qubit came back to the exact state it left — every population restored, every coherence rewound — and still it paid you. What it paid was the area of the walk itself: the solid angle the loop enclosed on its sphere. Two roads from the same door to the same door carry different sky, and walk a loop backward and the world subtracts what it gave. The old texts have a name for a number that forgets everything about a journey except its shape: an invariant. It is one of four. The enclave forbids decay; it cannot forbid shape.",
          "requires": [
@@ -1500,6 +1533,7 @@
        "beats": [
         {
          "id": "mill_wakes",
+         "hat": "icon",
          "display_name": "The Mill Runs",
          "beat": "The village has two ways to run and you have seen only one. Baskets, coin, wind, gear: put wind in the village's mouth, learn two of its words, and the second way starts to turn.",
          "requires": [
@@ -1547,6 +1581,7 @@
         },
         {
          "id": "mill_master",
+         "hat": "icon",
          "display_name": "Master of the Mill",
          "beat": "You know what the village is. Now push it where you want it to go: eight of its words, eight hemispheres of deliberate angle.",
          "requires": [
@@ -1593,6 +1628,7 @@
        "beats": [
         {
          "id": "island_lives",
+         "hat": "demos",
          "display_name": "Your Village — The Island Wakes",
          "beat": "The Starter Forest feeds the Woodlot, the Woodlot feeds the village hearth, the Freshwater Spring feeds the mill pond. Three upstream countries are now physically driving the village's two key outputs. The island is not a set of isolated experiments — it is an ecosystem. You built this.",
          "requires": [
@@ -1617,6 +1653,7 @@
         },
         {
          "id": "village_identity",
+         "hat": "captain",
          "display_name": "Your Village — A Character",
          "beat": "Fill the village ring — every seat spoken for — and let the island around it carry more kinds of atom than any one country could hold alone. What remains is you. A character here is a lexicon: the words you hold are the orbits you can fly. Take one more word for your signature — one you chose, not one the road handed you.",
          "conditional_beat": [
@@ -1667,6 +1704,7 @@
         },
         {
          "id": "five_doors",
+         "hat": "captain",
          "display_name": "Your Village — Five Keys",
          "beat": "The island has read your character; now it reads your intent. Five words can be seated in the village ring, and each one wakes a path the island will walk with you. 💧 the Commons — the Hearth Keepers taught it with the spring. 🔨 the Artisan — the Millwrights' own windmill word. 🏭 the Manufactory — the gear-bench's deep word. 🦅 the Eagle — the empire's word, if you dare learn it. 💀 the Cemetery — the Serfs' word for what the ledger buries. Every key you have seated has already opened its path; the rest open as you learn and plant them. Take them in any order, or all at once.",
          "requires": [
@@ -1697,6 +1735,7 @@
        "beats": [
         {
          "id": "eagle_overhead",
+         "hat": "icon",
          "display_name": "The Eagle Overhead",
          "beat": "Something upstream noticed an island composing itself. A shadow crosses the ring at noon — the Carrion Throne's own axis, blood under the eagle, one heavy mode that rules every ledger it enters. The Throne does not trade and does not ask; its word can only be taken. Take it, and you will hold the empire's word without the empire holding you — that is the only safe order of those two events.",
          "requires": [
@@ -1730,6 +1769,7 @@
         },
         {
          "id": "serfs_ledger",
+         "hat": "icon",
          "display_name": "The Serfs' Ledger",
          "beat": "The Void Serfs keep the other book — not who owns, but who owes. A village with a character is a village worth indebting, and their tally-men already walk your forest rows, counting what the living owe the ground. Their axis is debt over the dead: learn it, and the cemetery door has a key.",
          "requires": [
@@ -1763,6 +1803,7 @@
         },
         {
          "id": "island_stops_asking",
+         "hat": "icon",
          "display_name": "The Island Stops Asking",
          "beat": "Every faction on the island keeps a picture of you — a smear of guesses about whose side you are on. So far the guesses disagree, and the smear is the truth. Take words from one faction and the picture sharpens; Tr(ρ²) reads a life being lived on purpose. But know the law: identity here is not a possession, it is an orbit you keep re-flying. Stand still five minutes and the fog files its claim.",
          "requires": [
@@ -1794,6 +1835,7 @@
        "beats": [
         {
          "id": "village_path_commons",
+         "hat": "icon",
          "display_name": "Village Path — The Blessed Commons",
          "beat": "Spring and grain in every hearth — you built 💧 into the village, gentle vocabulary that keeps its spectrum dense and many-voiced. This is the Blessed Commons — the most plural shape the island can hold, and the hardest for the monolith upstream to ever collapse into a single answer. The Hearth Keepers tend it alongside you.",
          "requires": [
@@ -1831,6 +1873,7 @@
         },
         {
          "id": "village_path_industrial",
+         "hat": "icon",
          "display_name": "Village Path — The Manufactory",
          "beat": "Factory and chains both. The mill became a manufactory; automation displaced the labor that fed it, and bondage captured the displaced. Output climbs while the people who make it own less of it each season. This is the Industrial path — the darkest the island offers, and the Void Serfs are already counting heads.",
          "requires": [
@@ -1873,6 +1916,7 @@
         },
         {
          "id": "village_path_artisan",
+         "hat": "icon",
          "display_name": "Village Path — The Artisan Guild",
          "beat": "Craft and seedlings. The blacksmith works iron the village can actually use, and the Granary Guilds put coin behind growth instead of extraction. Nothing here is automated away; nothing here is owned by anyone upstream. This is the Artisan Guild path — slower than the factory, and it keeps its people.",
          "requires": [
@@ -1913,6 +1957,7 @@
         },
         {
          "id": "village_path_watched",
+         "hat": "icon",
          "display_name": "Village Path — The Eagle's Gaze",
          "beat": "The eagle is perched on the mill — you built 🦅 into the village itself. That is the empire's own vocabulary: a single heavy mode that widens your village's gap and pulls its many voices toward one imposed shape. The Carrion Throne does not reach for you; its rigidity is simply in you now, and a village carrying it drifts toward the empire's one answer.",
          "requires": [
@@ -1950,6 +1995,7 @@
         },
         {
          "id": "village_path_cemetery",
+         "hat": "icon",
          "display_name": "Village Path — The Cemetery",
          "beat": "The village has a cemetery now. Death and labor share an axis — the worked and the buried counted in the same ledger. The Void Serfs have a foothold: where the dead pile up, debt and bondage are never far behind. Tend this village carefully, or it will tend itself into the ground.",
          "requires": [
@@ -1994,6 +2040,7 @@
        "beats": [
         {
          "id": "ledger_opens",
+         "hat": "icon",
          "display_name": "The Ledger Opens",
          "beat": "The empire was always here. You were feeding it. The cross-biome flow from the Village to the Blood Ledger — coin and people — has been running since you first built commerce. The empire does not announce itself; it is already present in the physics. Find the Ledger and read its qubits directly. One more thing: the edge of the enclave will not show itself to a narrow vocabulary — {$hub.enclave_signature} icons in your signature before the boundary becomes a place you can stand. Your lexicon keeps the count.",
          "requires": [
@@ -2031,6 +2078,7 @@
         },
         {
          "id": "edge_of_the_enclave",
+         "hat": "icon",
          "display_name": "The Edge of the Enclave",
          "beat": "You have turned every wheel on the island, and every wheel turned back. That is the enclave's law: nothing decays, nothing leaks, nothing is lost — every rotation can be unwound except the ones you chose to keep by looking. The old texts call this a closed system, and they say it is not the only kind. Somewhere past the horizon the world runs open: things fade there, things forget, color drains from things that stand still too long. The Bath is patient. One day you will farm it.",
          "requires": [
@@ -2068,6 +2116,7 @@
        "beats": [
         {
          "id": "empire_imposes",
+         "hat": "ace",
          "display_name": "The Ledger Imposes One Shape",
          "beat": "Now see it whole. Put the microscope on the Blood Ledger and read its spectrum: a single dominant mode behind a wide gap — one configuration the system is forced into and cannot leave. The Carrion Throne is not a ruler you can argue with, and not a chaos you can outlast; it is one answer, imposed on everything it touches, for as long as it exists.",
          "requires": [
@@ -2096,6 +2145,7 @@
         },
         {
          "id": "island_free",
+         "hat": "captain",
          "display_name": "The Demos — Free",
          "beat": "There is only whether your island stays many — or collapses into one. Hold the Village loose, the island varied, your signature wide, while the empire upstream holds its one shape. Many is measurable. Measure it.",
          "requires": [
@@ -2133,7 +2183,9 @@
     {
      "id": "first_harvest",
      "title": "First Harvest",
-     "act": 0,
+     "at": [
+      "👥/🌾"
+     ],
      "steps": [
       [
        {
@@ -2145,7 +2197,10 @@
     {
      "id": "loom_opens",
      "title": "The Loom Opens",
-     "act": 0,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -2157,7 +2212,10 @@
     {
      "id": "druid_opens",
      "title": "The Druid Answers",
-     "act": 0,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -2169,7 +2227,9 @@
     {
      "id": "arc_handover",
      "title": "The Wheel Is Yours",
-     "act": 1,
+     "at": [
+      "👥/🌾"
+     ],
      "steps": [
       [
        {
@@ -2181,7 +2241,10 @@
     {
      "id": "village_stirs",
      "title": "The Village Stirs",
-     "act": 1,
+     "at": [
+      "👥/🌾",
+      "💰/⚙"
+     ],
      "steps": [
       [
        {
@@ -2193,7 +2256,10 @@
     {
      "id": "first_breath",
      "title": "First Breath",
-     "act": 1,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -2205,7 +2271,10 @@
     {
      "id": "spiral_breaks",
      "title": "The Spiral Breaks",
-     "act": 1,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -2217,7 +2286,9 @@
     {
      "id": "milk_runs_out",
      "title": "The Milk Runs Out",
-     "act": 1,
+     "at": [
+      "👥/🌾"
+     ],
      "steps": [
       [
        {
@@ -2229,7 +2300,9 @@
     {
      "id": "find_the_milk",
      "title": "Find the Milk",
-     "act": 1,
+     "at": [
+      "👥/🌾"
+     ],
      "steps": [
       [
        {
@@ -2241,7 +2314,9 @@
     {
      "id": "milk_at_home",
      "title": "Milk at Home",
-     "act": 1,
+     "at": [
+      "👥/🌾"
+     ],
      "steps": [
       [
        {
@@ -2253,7 +2328,9 @@
     {
      "id": "new_voices",
      "title": "New Voices",
-     "act": 1,
+     "at": [
+      "👥/🌾"
+     ],
      "steps": [
       [
        {
@@ -2265,7 +2342,11 @@
     {
      "id": "woodlot_door",
      "title": "Timber Country — The Door",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "👥/🍞"
+     ],
      "steps": [
       [
        {
@@ -2277,7 +2358,11 @@
     {
      "id": "woodlot_contact",
      "title": "Timber Country — First Contact",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "👥/🍞"
+     ],
      "steps": [
       [
        {
@@ -2289,7 +2374,11 @@
     {
      "id": "lumber_flows",
      "title": "Timber Country — The Teaching",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "👥/🍞"
+     ],
      "steps": [
       [
        {
@@ -2301,7 +2390,11 @@
     {
      "id": "woodlot_wakes",
      "title": "Timber Country — The Woodlot Wakes",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "👥/🍞"
+     ],
      "steps": [
       [
        {
@@ -2313,7 +2406,11 @@
     {
      "id": "timber_rhythm",
      "title": "Timber Country — The Timber Rhythm",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "👥/🍞"
+     ],
      "steps": [
       [
        {
@@ -2325,7 +2422,11 @@
     {
      "id": "spring_door",
      "title": "Spring Country — The Door",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🔥/❄"
+     ],
      "steps": [
       [
        {
@@ -2337,7 +2438,11 @@
     {
      "id": "spring_contact",
      "title": "Spring Country — First Contact",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🔥/❄"
+     ],
      "steps": [
       [
        {
@@ -2349,7 +2454,11 @@
     {
      "id": "spring_connects",
      "title": "Spring Country — The Teaching",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🔥/❄"
+     ],
      "steps": [
       [
        {
@@ -2361,7 +2470,11 @@
     {
      "id": "spring_wakes",
      "title": "Spring Country — The Mill Pond",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🔥/❄"
+     ],
      "steps": [
       [
        {
@@ -2373,7 +2486,11 @@
     {
      "id": "pond_depths",
      "title": "What Survives — The Pond Holds Its Depths",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🔥/❄"
+     ],
      "steps": [
       [
        {
@@ -2385,7 +2502,11 @@
     {
      "id": "pond_breathes",
      "title": "What Survives — Make It Breathe",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🔥/❄"
+     ],
      "steps": [
       [
        {
@@ -2397,7 +2518,10 @@
     {
      "id": "two_tables",
      "title": "Two Tables",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "💰/⚙"
+     ],
      "steps": [
       [
        {
@@ -2409,7 +2533,10 @@
     {
      "id": "forest_evolving",
      "title": "The Forest Stirs",
-     "act": 3,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -2421,7 +2548,10 @@
     {
      "id": "forest_listener",
      "title": "The Forest Listens Back",
-     "act": 3,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -2433,7 +2563,10 @@
     {
      "id": "forest_communion",
      "title": "The Druid's Loop",
-     "act": 3,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -2445,7 +2578,10 @@
     {
      "id": "loop_remembers",
      "title": "What Survives — The Loop Remembers",
-     "act": 3,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -2457,7 +2593,10 @@
     {
      "id": "mill_wakes",
      "title": "The Mill Runs",
-     "act": 3,
+     "at": [
+      "👥/🌾",
+      "💰/⚙"
+     ],
      "steps": [
       [
        {
@@ -2469,7 +2608,10 @@
     {
      "id": "mill_master",
      "title": "Master of the Mill",
-     "act": 3,
+     "at": [
+      "👥/🌾",
+      "💰/⚙"
+     ],
      "steps": [
       [
        {
@@ -2481,7 +2623,10 @@
     {
      "id": "island_lives",
      "title": "Your Village — The Island Wakes",
-     "act": 4,
+     "at": [
+      "👥/🌾",
+      "💰/⚙"
+     ],
      "steps": [
       [
        {
@@ -2493,7 +2638,10 @@
     {
      "id": "village_identity",
      "title": "Your Village — A Character",
-     "act": 4,
+     "at": [
+      "👥/🌾",
+      "💰/⚙"
+     ],
      "steps": [
       [
        {
@@ -2505,7 +2653,10 @@
     {
      "id": "five_doors",
      "title": "Your Village — Five Keys",
-     "act": 4,
+     "at": [
+      "👥/🌾",
+      "💰/⚙"
+     ],
      "steps": [
       [
        {
@@ -2517,7 +2668,10 @@
     {
      "id": "eagle_overhead",
      "title": "The Eagle Overhead",
-     "act": 4,
+     "at": [
+      "👥/🌾",
+      "💰/⚙"
+     ],
      "steps": [
       [
        {
@@ -2529,7 +2683,10 @@
     {
      "id": "serfs_ledger",
      "title": "The Serfs' Ledger",
-     "act": 4,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -2541,7 +2698,9 @@
     {
      "id": "island_stops_asking",
      "title": "The Island Stops Asking",
-     "act": 4,
+     "at": [
+      "👥/🌾"
+     ],
      "steps": [
       [
        {
@@ -2553,7 +2712,10 @@
     {
      "id": "village_path_commons",
      "title": "Village Path — The Blessed Commons",
-     "act": 5,
+     "at": [
+      "👥/🌾",
+      "💰/⚙"
+     ],
      "steps": [
       [
        {
@@ -2565,7 +2727,10 @@
     {
      "id": "village_path_industrial",
      "title": "Village Path — The Manufactory",
-     "act": 5,
+     "at": [
+      "👥/🌾",
+      "💰/⚙"
+     ],
      "steps": [
       [
        {
@@ -2577,7 +2742,10 @@
     {
      "id": "village_path_artisan",
      "title": "Village Path — The Artisan Guild",
-     "act": 5,
+     "at": [
+      "👥/🌾",
+      "💰/⚙"
+     ],
      "steps": [
       [
        {
@@ -2589,7 +2757,10 @@
     {
      "id": "village_path_watched",
      "title": "Village Path — The Eagle's Gaze",
-     "act": 5,
+     "at": [
+      "👥/🌾",
+      "💰/⚙"
+     ],
      "steps": [
       [
        {
@@ -2601,7 +2772,10 @@
     {
      "id": "village_path_cemetery",
      "title": "Village Path — The Cemetery",
-     "act": 5,
+     "at": [
+      "👥/🌾",
+      "💰/⚙"
+     ],
      "steps": [
       [
        {
@@ -2613,7 +2787,10 @@
     {
      "id": "ledger_opens",
      "title": "The Ledger Opens",
-     "act": 5,
+     "at": [
+      "👥/🌾",
+      "🦅/🩸"
+     ],
      "steps": [
       [
        {
@@ -2625,7 +2802,9 @@
     {
      "id": "edge_of_the_enclave",
      "title": "The Edge of the Enclave",
-     "act": 5,
+     "at": [
+      "👥/🌾"
+     ],
      "steps": [
       [
        {
@@ -2637,7 +2816,10 @@
     {
      "id": "empire_imposes",
      "title": "The Ledger Imposes One Shape",
-     "act": 6,
+     "at": [
+      "👥/🌾",
+      "🦅/🩸"
+     ],
      "steps": [
       [
        {
@@ -2649,7 +2831,10 @@
     {
      "id": "island_free",
      "title": "The Demos — Free",
-     "act": 6,
+     "at": [
+      "👥/🌾",
+      "💰/⚙"
+     ],
      "steps": [
       [
        {
@@ -2678,6 +2863,7 @@
        "beats": [
         {
          "id": "lantern_door",
+         "hat": "captain",
          "display_name": "Lantern Country — The Door",
          "beat": "The mill turns through the night now, and on the coast the Lamplighters mark who keeps a flame burning past dark. Five lights in a row, close-far-close-far, and no market stall anywhere under them — they sell nothing, sign nothing, and open their door only to those who stand where the light falls. The Village already holds a place for the shore.",
          "requires": [
@@ -2704,6 +2890,7 @@
         },
         {
          "id": "chain_ends",
+         "hat": "druid",
          "display_name": "What Survives — The Chain Protects Its Ends",
          "beat": "You walked through the door they left in the dark, and the coast took your measure. Five stations, spaced in the Lamplighters' alternating rhythm: close-far-close-far. Because the bonds alternate, the pattern wants to pin a zero-energy mode at the bridge — but look again: the bridge lamp 🌉 stands unlit, its word missing from the chain. Count the pattern, not the lamps: how many weak-strong walls stand between the bridge and the open water is an integer, and integers cannot change smoothly. That is what protection means here — the third invariant of the four — and the Lamplighters are running their chain around a hole shaped exactly like its own protected mode.",
          "requires": [
@@ -2732,6 +2919,7 @@
         },
         {
          "id": "lantern_teaching",
+         "hat": "druid",
          "display_name": "Lantern Country — The Teaching",
          "beat": "They watched you hold the light with nothing to gain by it, and that is the whole of their ledger. The Lamplighters keep one word closer than any signal code — the bridge, the crossing their chain is built to protect and has never once owned. Hold the lamp once more, deliberately, and they will say it slowly enough to keep.",
          "requires": [
@@ -2767,6 +2955,7 @@
         },
         {
          "id": "lantern_wakes",
+         "hat": "captain",
          "display_name": "Lantern Country — The Bridge Lights",
          "beat": "The bridge word is yours, and the chain has a gap shaped exactly like it. Plant it and the pattern closes: five lamps, alternating bonds, and at last a place for the protected mode to live. This chain is complete in itself — nothing here needs carrying to the village. Some countries couple; this one closes.",
          "requires": [
@@ -2797,6 +2986,7 @@
         },
         {
          "id": "chain_flipped",
+         "hat": "druid",
          "display_name": "What Survives — The Middle Cannot Hold",
          "beat": "Now try the horn. Pour the same care into 📯, mid-chain, and watch the chain refuse: whatever you park there walks off down the bonds within the hour. No zero mode lives in the bulk — the horn is on the wrong side of every weak-strong wall. Sit with what that means: same lamps, same oil, same light; only position in the pattern decides what survives. The protection was never in the atoms. It lives in the space between them.",
          "requires": [
@@ -2842,6 +3032,7 @@
        "beats": [
         {
          "id": "the_crossing",
+         "hat": "captain",
          "display_name": "What Fades — The Crossing",
          "beat": "Past the horizon there is a country where the party never ends, and that is precisely what is wrong with it. The Gilded Rot: wine, masks, roses in impossible colors — the aristocracy dancing above the grinding machine. Stand anywhere on that gilded floor and feel what the island never let you feel: the floor drinks. This is wet country. The Bath is not a monster and it is not a wall; it is the patient fact that everything here couples to everything it touches, and what couples, leaks. Notice who dances here anyway: the Carrion Throne keeps a house in the fading country. The empire of perfect order has always known where the exit was.",
          "requires": [
@@ -2871,6 +3062,7 @@
         },
         {
          "id": "the_gray",
+         "hat": "icon",
          "display_name": "What Fades I — The Gray",
          "beat": "Now watch what the wet country does to bright things. The populations do not move. The bubbles hang exactly where you left them. And the color drains anyway — coherence bleeding out through channels no population can see, the radius shrinking, the world going gray while nothing happens. This is dephasing: the Bath eats phase first (T₂), long before it touches substance (T₁). You have had a sense organ for this your whole life — purity as size, coherence as color — and the enclave never once let it fire. Grief is just the name for information leaving. The roses know: they wilt in season here, and their wilting accelerates their wilting.",
          "requires": [
@@ -2906,6 +3098,7 @@
         },
         {
          "id": "watching_keeps",
+         "hat": "ace",
          "display_name": "What Fades II — Watching Keeps",
          "beat": "On the coast of the wet country the Lamplighters keep one more station: a single lamp and a horn, bound by the guild's tightest link — and the horn is dying. Every breath it holds leaks to the open air, fast. The guild's remedy is not oil and it is not repair. It is attention. Measure the horn and it pins where your glance left it; measure it again before the Bath finishes its sip and it pins again. Watched unceasingly, it cannot die at all — the Zeno latch, the guild's oldest secret. Understand what has happened to your oldest verb: in the enclave, looking was the only way to spend. Out here, looking is the only way to keep.",
          "requires": [
@@ -2954,6 +3147,7 @@
        "beats": [
         {
          "id": "the_verbs_come_home",
+         "hat": "spark",
          "display_name": "What Fades — The Verbs Come Home",
          "beat": "You kept the horn alive with nothing but attention, and the country noticed. The toolmakers' hats wake in your hands — not by decree, but by geography: the Spark's jolt and the Merchant's contracts were never sealed, only homeless, because a pump needs somewhere for the flow to GO. The enclave has no outside; the wet country is all outside. Stand on ground that leaks and the jolt fires — a one-shot kick of the very dissipation the Bath uses against you, turned to your hand. It can do the one thing no rotation can: make a faded thing pure again. Light grows; rain renews.",
          "requires": [
@@ -2980,6 +3174,7 @@
         },
         {
          "id": "the_first_contract",
+         "hat": "merchant",
          "display_name": "What Fades — The First Contract",
          "beat": "The jolt is a hand on the wheel; a contract is a millrace. The Merchant's three channels are the Bath's own grammar, priced and signed: thermal contact leaves the field warm and the entropy bank breathing; pure dephasing sells your shimmer for heat — nothing lands in the wallet, but kT climbs and the season's rite pays the difference; amplitude damping pins the pole and pays hard, and cools the country toward purity as it does. The counterparty on every page is the environment itself — the one partner that cannot default, and cannot stop. The brokers of the fading country sign with a warning they give free of charge: a channel runs until you close it.",
          "requires": [
@@ -3011,6 +3206,7 @@
         },
         {
          "id": "the_basin",
+         "hat": "druid",
          "display_name": "What Fades III — The Basin",
          "beat": "The pond's promise comes due. In the enclave nothing could settle — no basins, no rest, motion forever. Here at the Shrine of Ashes the dead flow in and only memory flows out, and the urn remembers: push it past its threshold and it fills ITSELF, ash calling to ash, the latch closing behind you. This is what an attractor is when it is not a metaphor — a basin the world falls into and defends. The compass you learned on the spring is literal in wet country: the needle points where the biome is GOING, and it will get there without your permission. The Village kept three faces; the moth garden runs its wheel; the brittle dawn slows as it nears its edge. The wet country is not formless. It is a landscape of holes.",
          "requires": [
@@ -3042,6 +3238,7 @@
         },
         {
          "id": "the_chain_tested",
+         "hat": "captain",
          "display_name": "What Fades III — The Chain, Tested",
          "beat": "The Bath has reached the coast. Lanternfall's fog channels — shut through the whole closed age — are open, and the chain the Lamplighters built is finally standing in the weather it was designed for. Watch the bulk lanterns gray like everything else in wet country. Then look at the bridge. The zero mode holds. Topological patience was never a parlor trick for a sealed world: the pattern's protection is protection FROM something, and the something has arrived. What the pattern holds, it holds even now.",
          "requires": [
@@ -3081,6 +3278,7 @@
         },
         {
          "id": "hiding_in_the_light",
+         "hat": "operator",
          "display_name": "What Fades IV — Hiding in the Light",
          "beat": "The Bath cannot eat what does not couple to it. In the Nulling Chamber the stargazers' telescope leaks — every lens loses photons to the void — and yet the Cartographers keep a signal alive in it indefinitely. Their trick is not shielding. It is interference: two couplings arriving with phases arranged so the paths into the drain cancel, and the light stands in a DARK STATE the drain cannot see. Hold that thought against everything the braid taught you: order, phase, engineered superposition — the loom's skills, turned to shelter. In wet country, the safest place to stand is a shape the Bath's eyes pass through. Elsewhere the same trick runs in reverse: the laser glint is a mode the Bath FEEDS, and the Wheel of Hours tells time by a current that never stops. Dissipation is not only an appetite. Managed, it is a garden.",
          "requires": [
@@ -3124,6 +3322,7 @@
        "beats": [
         {
          "id": "the_rite",
+         "hat": "captain",
          "display_name": "What Fades V — The Rite",
          "beat": "Now the harvest festival the island never held. In the enclave, reap was a volley of glances — mass measurement, surprisal paid per collapse, the only economy a closed world can run. Out here the word recovers its old meaning. A season of wet-country farming accumulates dissipation: populations drained to sinks, order surrendered to the Bath, entropy pooling in every register like rain in a cistern. The rite opens the cistern. You are paid kT·ΔS — temperature times the disorder consumed — in the exact units the physics keeps its books. Understand what you have become, because the Throne understood it first: an entropy source in a world of perfect order was a curiosity. An entropy FARMER in a world that leaks is an industry. Maxwell's demon has stopped freelancing and opened a bank. One thing remains before the door: a signature of {$hub.door_signature} icons — a vocabulary wide enough to speak with every country the webways touch. Your lexicon keeps the count (X, the SELF card).",
          "requires": [
@@ -3158,6 +3357,7 @@
         },
         {
          "id": "the_door_stays_open",
+         "hat": "icon",
          "display_name": "What Fades — The Door Stays Open",
          "beat": "There is no seal anymore. The webways wake in every country that authored them — sixty-four biomes of pumps and drains and food-web flow, running the physics they were written for. The rest never authored a leak; they stay coherent by their own nature, enclaves born, not built. And the island — the island stays closed forever. Not because it must. Because it is home, and home is the thing the open world taught you to miss. The two irreversibilities are yours now: the scar you choose (measurement) and the fading you manage (the Bath). The invariants survive; everything else is negotiable. Farm accordingly.",
          "requires": [
@@ -3189,7 +3389,11 @@
     {
      "id": "lantern_door",
      "title": "Lantern Country — The Door",
-     "act": 1,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼"
+     ],
      "steps": [
       [
        {
@@ -3201,7 +3405,11 @@
     {
      "id": "chain_ends",
      "title": "What Survives — The Chain Protects Its Ends",
-     "act": 1,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼"
+     ],
      "steps": [
       [
        {
@@ -3213,7 +3421,11 @@
     {
      "id": "lantern_teaching",
      "title": "Lantern Country — The Teaching",
-     "act": 1,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼"
+     ],
      "steps": [
       [
        {
@@ -3225,7 +3437,11 @@
     {
      "id": "lantern_wakes",
      "title": "Lantern Country — The Bridge Lights",
-     "act": 1,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼"
+     ],
      "steps": [
       [
        {
@@ -3237,7 +3453,11 @@
     {
      "id": "chain_flipped",
      "title": "What Survives — The Middle Cannot Hold",
-     "act": 1,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼"
+     ],
      "steps": [
       [
        {
@@ -3249,7 +3469,12 @@
     {
      "id": "the_crossing",
      "title": "What Fades — The Crossing",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼",
+      "🌹/🥀"
+     ],
      "steps": [
       [
        {
@@ -3261,7 +3486,12 @@
     {
      "id": "the_gray",
      "title": "What Fades I — The Gray",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼",
+      "🌹/🥀"
+     ],
      "steps": [
       [
        {
@@ -3273,7 +3503,13 @@
     {
      "id": "watching_keeps",
      "title": "What Fades II — Watching Keeps",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼",
+      "🌹/🥀",
+      "🪔/📯"
+     ],
      "steps": [
       [
        {
@@ -3285,7 +3521,11 @@
     {
      "id": "the_verbs_come_home",
      "title": "What Fades — The Verbs Come Home",
-     "act": 3,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼"
+     ],
      "steps": [
       [
        {
@@ -3297,7 +3537,11 @@
     {
      "id": "the_first_contract",
      "title": "What Fades — The First Contract",
-     "act": 3,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼"
+     ],
      "steps": [
       [
        {
@@ -3309,7 +3553,14 @@
     {
      "id": "the_basin",
      "title": "What Fades III — The Basin",
-     "act": 3,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼",
+      "🌹/🥀",
+      "🪔/📯",
+      "💀/⚱"
+     ],
      "steps": [
       [
        {
@@ -3321,7 +3572,11 @@
     {
      "id": "the_chain_tested",
      "title": "What Fades III — The Chain, Tested",
-     "act": 3,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼"
+     ],
      "steps": [
       [
        {
@@ -3333,7 +3588,12 @@
     {
      "id": "hiding_in_the_light",
      "title": "What Fades IV — Hiding in the Light",
-     "act": 3,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼",
+      "🔭/📍"
+     ],
      "steps": [
       [
        {
@@ -3345,7 +3605,12 @@
     {
      "id": "the_rite",
      "title": "What Fades V — The Rite",
-     "act": 4,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼",
+      "🌹/🥀"
+     ],
      "steps": [
       [
        {
@@ -3357,7 +3622,11 @@
     {
      "id": "the_door_stays_open",
      "title": "What Fades — The Door Stays Open",
-     "act": 4,
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼"
+     ],
      "steps": [
       [
        {
@@ -3386,6 +3655,7 @@
        "beats": [
         {
          "id": "braid_order",
+         "hat": "operator",
          "display_name": "What Survives IV — The Braid Cares About Order",
          "beat": "The Scythe Provosts drill their recruits on two chores. Superpose, then couple — Hadamard, then CNOT — and you get the loom's thread: two qubits sharing one fate, more correlation than either holds alone. Run the same two chores backward and you get nothing shared at all. Same work, same tools, opposite worlds. A list of chores is a set; a drill is a word — and the enclave's operations do not commute. Order is the fourth invariant: it survives when everything it touched has been rotated away.",
          "requires": [
@@ -3418,6 +3688,7 @@
         },
         {
          "id": "braid_word",
+         "hat": "operator",
          "display_name": "What Survives IV — The Long Braid",
          "beat": "One more drill — the Provosts' favorite. SWAP, then CNOT, then SWAP: three moves that spell a fourth. What you built is the same CNOT with its roles braided — control become target, target become control — a gate that is not on your keyboard, conjured by wrapping one you had inside two you had. Every program the enclave will ever run is a braid word like this one. And the words do not commute; that is precisely why they can compute.",
          "requires": [
@@ -3451,6 +3722,7 @@
         },
         {
          "id": "second_loop",
+         "hat": "icon",
          "display_name": "What Connects I — The Second Loop",
          "beat": "The forest's loops always paid you and always vanished — ripeness spent, walk forgotten. No longer. Watch the record: a tracked qubit that walks a closed path and comes home now files the path itself, not just its area. The Hearth Keepers call it the record; their geometers call it a loop class. One entry is a memory. Two entries are a QUESTION — because two closed walks on the same sphere can be arranged so that neither can be pulled free of the other without tearing. Close a second loop and the question becomes askable.",
          "requires": [
@@ -3477,6 +3749,7 @@
         },
         {
          "id": "the_knot",
+         "hat": "druid",
          "display_name": "What Connects II — The Knot",
          "beat": "Here is the trap in the obvious thought: two loops on a sphere can never link — the sphere hasn't the room; anything drawn on it can slide off anything else. And yet the record says LINKED. The resolution is the oldest secret in the enclave: the sphere you see is a shadow. The qubit's full state lives one floor up, carrying the phase the shadow forgets, and on THAT floor loops truly link. Your Berry meter was always the accountant of the upper floor — ripeness was the shadow of a knot all along. Any two answers a qubit can give are linked circles up there. That is the geometric reason you can never hold both.",
          "requires": [
@@ -3503,6 +3776,7 @@
         },
         {
          "id": "loop_came_home",
+         "hat": "icon",
          "display_name": "What Turns I — The Loop Came Home",
          "beat": "A ripe loop came home. Same plot, same point on the sphere, same odds for every question you know how to ask — and the Hearth Keepers' geometers swear something returned different. They are right. The sphere you watch is a shadow; one floor up, the walk turned the state's hidden dial exactly half the solid angle it enclosed, and a full hemisphere's worth turns it to MINUS. The crop is home and it is not the same crop. No reading taken here alone will ever show you a minus sign. Hold a second qubit at home, one that never walked, and read the two together: what is invisible alone is plain in company. Phase is not a property. Phase is a relationship.",
          "requires": [
@@ -3541,6 +3815,7 @@
        "beats": [
         {
          "id": "the_span",
+         "hat": "spark",
          "display_name": "What Connects III — The Span",
          "beat": "Whatever the world can touch, it can take. Now build the first thing nothing local can touch. Split one fermion between two shores — an anchor here, an anchor on a far shore — and the bit you store is their JOINT parity: readable at neither end alone, held by the pair. The Bath is patient, not omnipotent; it drinks only where it has a local handle, and a nonlocal parity offers none. Anchor one shore at home, where nothing leaks, and the span is immortal. The island the door could not open has become the strongest foundation in the open world. Home matters mechanically now, and forever.",
          "requires": [
@@ -3566,6 +3841,7 @@
         },
         {
          "id": "turned_compass",
+         "hat": "operator",
          "display_name": "What Turns II — Turn the Compass",
          "beat": "Your loops came home and kept their shape. Before you learn what holds, learn what was never a thing at all. Every plot keeps a clock face — a local zero for its phase, a convention, a habit of bookkeeping. Turn one. The Operator's compass swings the whole dial: displayed phases jump, colors swing, half the ledger rewrites itself. And every prediction — every probability, every ripening, every deal — holds exactly. What a turn of convention can change was never physics. What no turn can change is what the world actually keeps. The Scythe Provosts approve: an auditor's first duty is knowing which entries in the books are real.",
          "requires": [
@@ -3610,6 +3886,7 @@
        "beats": [
         {
          "id": "braid_alphabet",
+         "hat": "spark",
          "display_name": "What Connects IV — The Braid Alphabet",
          "beat": "The Provosts' drill returns with teeth. The span accepts no gates — no Hadamard, no rotation, nothing from your keyboard. Braiding its end-modes is the ONLY writing it understands, and braiding speaks exactly two letters: S on this shore, √X on the far one. The letters do not commute — you proved that with SWAP and CNOT long ago — so the braid WORD is the program, and some words can never be spelled at all. The scholars call the reachable ones Clifford; the Provosts call it an honest alphabet: small enough to drill, strong enough to matter, and protected by the same nonlocality that hides the bit.",
          "requires": [
@@ -3636,6 +3913,7 @@
         },
         {
          "id": "the_fusion",
+         "hat": "spark",
          "display_name": "What Connects V — The Fusion",
          "beat": "Now collect. Fusion brings the two end-modes together and asks the only question the span can answer: even or odd. Born decides, surprisal pays — across BOTH shores at once, the one harvest whose crop was never in any field — and the bridge is gone, because reading it was localizing it, and localizing it handed the Bath the address. Every law of this world in one gesture: looking is paying, knowledge is extraction, and the demon's newest instrument obeys the demon's oldest rule. The Carrion Throne, which learned last season what an entropy farmer is worth, is now learning what UNREACHABLE STORAGE is worth. It will want the bridges. It cannot reach them. Neither fact will change.",
          "requires": [
@@ -3664,6 +3942,7 @@
         },
         {
          "id": "fence_remembers",
+         "hat": "operator",
          "display_name": "What Turns III — The Fence Remembers",
          "beat": "So if every plot's convention is free to turn, where does anything live that the turning cannot reach? Walk the fences. Every fence between two plots carries a sign, and a turn at either post flips it — but a turn touches every fence at that post AT ONCE, two by two around any closed circuit. The product around a closed fence-line never hears the turning. That product is the first number you have met that belongs to the loop and to no post on it. And count the places such numbers can live: comb a treelike corner of the ledger and it goes entirely flat — a tree keeps no books. Only the cycles remember. The Millwrights knew it in their bones: a ring of gears holds a truth no single gear owns.",
          "requires": [
@@ -3689,6 +3968,7 @@
         },
         {
          "id": "the_number_lied",
+         "hat": "icon",
          "display_name": "What Turns IV — The Number That Lied",
          "beat": "The knot card told you LINKED, and the word did honest work — but the Carrion Throne would like you to notice what the number under it actually promises. Mutual winding counts turns about the PARTNER'S axis, and the axis is the partner's to swing. An integer, yes. Unable to drift, yes — it can only jump. But a number a legal move can jump is not an invariant; it is a diagnostic wearing an invariant's coat. There is one way to know which you hold: attack it. Change it without cutting anything, and it confesses. An invariant is not something a card declares. It is something that survives every attack the rules allow.",
          "requires": [
@@ -3730,6 +4010,7 @@
        "beats": [
         {
          "id": "close_it_upstairs",
+         "hat": "icon",
          "display_name": "What Turns V — Close It Upstairs",
          "beat": "One loose end remains, and it is literal. You learned in the mirror that a ripe loop comes home with its sign turned — which means that one floor up, where the phase lives, the walk did NOT close. Its lift hangs open, loose ends split by exactly the holonomy the walk earned. The record has been refusing a question all this time on precisely these grounds: two curves can only link if both actually close, and yours do not. So close them. Walk the same loop again — the loose ends swing toward each other as the dial turns — and when a walk banks two full hemispheres, the ends meet. The lift is a true circle at last, and the record will finally accept the question you have wanted to ask since the second loop froze: do they link?",
          "requires": [
@@ -3769,7 +4050,10 @@
     {
      "id": "braid_order",
      "title": "What Survives IV — The Braid Cares About Order",
-     "act": 1,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -3781,7 +4065,10 @@
     {
      "id": "braid_word",
      "title": "What Survives IV — The Long Braid",
-     "act": 1,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -3793,7 +4080,10 @@
     {
      "id": "second_loop",
      "title": "What Connects I — The Second Loop",
-     "act": 1,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -3805,7 +4095,10 @@
     {
      "id": "the_knot",
      "title": "What Connects II — The Knot",
-     "act": 1,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -3817,7 +4110,10 @@
     {
      "id": "loop_came_home",
      "title": "What Turns I — The Loop Came Home",
-     "act": 1,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -3829,7 +4125,10 @@
     {
      "id": "the_span",
      "title": "What Connects III — The Span",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -3841,7 +4140,10 @@
     {
      "id": "turned_compass",
      "title": "What Turns II — Turn the Compass",
-     "act": 2,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -3853,7 +4155,10 @@
     {
      "id": "braid_alphabet",
      "title": "What Connects IV — The Braid Alphabet",
-     "act": 3,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -3865,7 +4170,10 @@
     {
      "id": "the_fusion",
      "title": "What Connects V — The Fusion",
-     "act": 3,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -3877,7 +4185,10 @@
     {
      "id": "fence_remembers",
      "title": "What Turns III — The Fence Remembers",
-     "act": 3,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -3889,7 +4200,10 @@
     {
      "id": "the_number_lied",
      "title": "What Turns IV — The Number That Lied",
-     "act": 3,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {
@@ -3901,7 +4215,10 @@
     {
      "id": "close_it_upstairs",
      "title": "What Turns V — Close It Upstairs",
-     "act": 4,
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
      "steps": [
       [
        {

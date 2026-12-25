@@ -329,6 +329,30 @@ def nested_arc_ids(spec: dict) -> set:
     return {ch["arc"] for _c, a in iter_arcs(spec) for st in a["steps"] for ch in st if "arc" in ch}
 
 
+def arc_act(spec: dict, arc: dict) -> int:
+    """The arc's act, derived: the least campaign-local act of the beats it
+    holds (nested arcs included); a lesson counts as act 0."""
+    act_of = {b["id"]: int(a["act"]) for _c, a, _ch, b in iter_beats(spec, resolved=False)}
+    arcs = arcs_by_id(spec)
+    acts: list = []
+
+    def walk(a: dict, stack: tuple):
+        for step in a["steps"]:
+            for ch in step:
+                kind = charge_kind(ch)
+                if kind == "lesson":
+                    acts.append(0)
+                elif kind == "arc":
+                    nid = ch["arc"]
+                    if nid in arcs and nid not in stack:
+                        walk(arcs[nid][1], stack + (nid,))
+                else:
+                    acts.extend(act_of[b] for b in charge_beats(spec, ch, arcs) if b in act_of)
+
+    walk(arc, (arc["id"],))
+    return min(acts, default=0)
+
+
 def beat_arc_index(spec: dict) -> dict:
     """beat id -> {"arc": innermost arc id, "step": step index in that arc}."""
     out: dict = {}

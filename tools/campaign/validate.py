@@ -30,6 +30,11 @@ registries, the spec's teachings, plants, charts, grants and unlocks):
               at most 6, depth at most 3; arc order never contradicts
               `requires`; warns above 3 arcs on offer at once; prints, as
               information, every point with more than 6 charges open
+  arc places  every arc sits on an authored place (`at`); a nested arc sits on
+              its parent's place or directly under it; a door beat sits on its
+              door's place
+  hats        every beat and lesson names a `hat`; one whose objective needs a
+              hat names one of those; The Demos only where no hat is needed
 """
 from __future__ import annotations
 
@@ -604,6 +609,8 @@ def validate(spec: dict, report_table: bool = False) -> Report:
     check_hint_keys(spec, R)
     check_hat_keys(spec, R)
     check_arcs(spec, R)
+    check_arc_places(spec, R)
+    check_hats(spec, R)
 
     if report_table:
         print(f"{'act':>3} {'campaign':<11} {'beat':<24} sig atoms hats / biomes")
@@ -772,6 +779,8 @@ def check_arcs(spec: dict, R: "Report") -> None:
     structural = len(R.errors)
     for camp, a in all_arcs:
         aid = a["id"]
+        if "act" in a:
+            R.err(aid, "arc act is derived; remove it")
         if not a.get("steps"):
             R.err(aid, "arc has no steps")
         for k, step in enumerate(a.get("steps", [])):
@@ -792,8 +801,8 @@ def check_arcs(spec: dict, R: "Report") -> None:
                     bc, ba = beats[bid][0], beats[bid][1]
                     if bc["id"] != camp["id"]:
                         R.err(aid, f"beat {bid} belongs to campaign {bc['id']}, not {camp['id']}")
-                    elif int(ba["act"]) != int(a["act"]):
-                        R.err(aid, f"beat {bid} is in act {ba['act']}, the arc is act {a['act']}")
+                    elif int(ba["act"]) != S.arc_act(spec, a):
+                        R.err(aid, f"beat {bid} is in act {ba['act']}, the arc is act {S.arc_act(spec, a)}")
                 elif kind == "arc":
                     nid = ch["arc"]
                     if nid not in arcs:
@@ -801,7 +810,7 @@ def check_arcs(spec: dict, R: "Report") -> None:
                         continue
                     parents.setdefault(nid, []).append(aid)
                     nc, na = arcs[nid]
-                    if nc["id"] != camp["id"] or int(na["act"]) != int(a["act"]):
+                    if nc["id"] != camp["id"] or S.arc_act(spec, na) != S.arc_act(spec, a):
                         R.err(aid, f"nested arc {nid} is not in the same campaign and act")
                 elif kind == "lesson":
                     if ch["lesson"] not in lessons:
@@ -885,6 +894,58 @@ def check_arcs(spec: dict, R: "Report") -> None:
         if not fdfs(bid, []):
             return
     report_open_points(spec, folded, R)
+
+
+def check_arc_places(spec: dict, R: "Report") -> None:
+    """Every arc sits on a place of the world tree, arcs nest as places nest, and
+    a door beat sits on its door. (check_world_tree holds the door's parent to
+    being charted first.)"""
+    arcs = S.arcs_by_id(spec)
+    at: dict = {}
+    for _c, a in S.iter_arcs(spec):
+        here = a.get("at")
+        if not (isinstance(here, list) and here and all(isinstance(p, str) and "/" in p for p in here)
+                and S.node_for_path(spec, here)):
+            R.err(a["id"], f"arc {a['id']} sits at {here}, which is no authored place")
+            continue
+        at[a["id"]] = here
+    for _c, a in S.iter_arcs(spec):
+        for step in a["steps"]:
+            for ch in step:
+                child = ch.get("arc")
+                if a["id"] in at and child in at and at[a["id"]] not in (at[child], at[child][:-1]):
+                    R.err(child, f"arcs nest as places nest: {child} at {at[child]} "
+                                 f"is under {a['id']} at {at[a['id']]}")
+    doors = S.door_charts(spec)
+    owner = S.beat_arc_index(spec)
+    for bid, name in doors.items():
+        row = next(r for r in S.tree_rows(spec) if r["name"] == name)
+        arc_id = owner.get(bid, {}).get("arc")
+        if arc_id not in arcs:
+            R.err(bid, f"a door beat sits in no arc; it opens {name}")
+        elif arc_id in at and at[arc_id] != list(row["path"]):
+            R.err(bid, f"door beat of {name} sits at {at[arc_id]}, not on its door")
+
+
+def check_hats(spec: dict, R: "Report") -> None:
+    """Every beat and lesson names the hat that moves it on."""
+    _start, gate_hat, predicate_hat = hat_gates(spec)
+    ids = S.frame_ids()
+    rows = [(b["id"], b.get("hat"), b.get("objective", []) + b.get("trigger", []))
+            for _c, _a, _ch, b in S.iter_beats(spec)]
+    rows += [(str(st.get("tutorial_teaches", "lesson")), st.get("hat"), st.get("state_predicates", []))
+             for st in S.tutorial_steps(spec)]
+    for where, hat, preds in rows:
+        if hat not in ids:
+            R.err(where, f"{where} has no hat, or names one that is no frame id: {hat!r}")
+            continue
+        need: set = set()
+        for p in preds:
+            need |= hats_needed(p, gate_hat, predicate_hat)
+        if need and hat not in need:
+            R.err(where, f"{where} names hat {hat}; its objective is done by {', '.join(sorted(need))}")
+        if hat == "demos" and need:
+            R.err(where, f"{where} names The Demos, which carries no verb")
 
 
 def open_points(spec: dict) -> list:

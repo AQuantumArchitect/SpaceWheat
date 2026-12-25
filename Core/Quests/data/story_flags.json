@@ -21,7 +21,8 @@
         "trust": 0.03
       }
     },
-    "arc_quest": null
+    "arc_quest": null,
+    "hat": "captain"
   },
   {
     "id": "loom_opens",
@@ -40,6 +41,7 @@
       }
     },
     "arc_quest": null,
+    "hat": "demos",
     "fired_by": "tutorial"
   },
   {
@@ -59,6 +61,7 @@
       }
     },
     "arc_quest": null,
+    "hat": "demos",
     "fired_by": "tutorial"
   },
   {
@@ -86,8 +89,10 @@
       "body": "The Wheel Is Yours — open the Arc and read the island's open doors.",
       "hint": "Open the Arc. Tap a row; Accept [R] takes a quest.",
       "math_note": "Handshake, not a second reap. The old state_predicates asked for gate_sequence_contains reap×1 — the same durable ledger count first_harvest and the tutorial capstone already spent. Accepting on the Arc IS the beat; the quest auto-claims. Parallel-dev leftover: a ready stall on C for work the player had just finished.",
-      "state_predicates": []
-    }
+      "state_predicates": [],
+      "hat": "demos"
+    },
+    "hat": "demos"
   },
   {
     "id": "village_stirs",
@@ -129,8 +134,10 @@
       "reward_north": "💨",
       "reward_south": "🔨",
       "reward_icon_north": "💨",
-      "reward_icon_south": "🔨"
-    }
+      "reward_icon_south": "🔨",
+      "hat": "merchant"
+    },
+    "hat": "merchant"
   },
   {
     "id": "first_breath",
@@ -166,8 +173,10 @@
           "value": 1
         }
       ],
-      "done_beat": "You did something. A qubit you tracked came back to where it started, and you incorporated the shape of its walk — the signed solid angle the loop enclosed. And notice what did NOT happen: nothing leaked, nothing faded, nothing was forgotten. The enclave holds. Here, only measurement leaves a scar — and the scar is yours. Look at the field: every plot carrying the word you kept now glows, here and in every land you reach. That glow is your own vocabulary, seen in the ground."
-    }
+      "done_beat": "You did something. A qubit you tracked came back to where it started, and you incorporated the shape of its walk — the signed solid angle the loop enclosed. And notice what did NOT happen: nothing leaked, nothing faded, nothing was forgotten. The enclave holds. Here, only measurement leaves a scar — and the scar is yours. Look at the field: every plot carrying the word you kept now glows, here and in every land you reach. That glow is your own vocabulary, seen in the ground.",
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "spiral_breaks",
@@ -203,8 +212,10 @@
           "value": 2
         }
       ],
-      "done_beat": "Because you KNOW it — because you walked its loop and kept the shape — every harvest of that word pays more than the strike cost. Four times more. The spiral of spending to look breaks here. Incorporated words pay; taught words plant."
-    }
+      "done_beat": "Because you KNOW it — because you walked its loop and kept the shape — every harvest of that word pays more than the strike cost. Four times more. The spiral of spending to look breaks here. Incorporated words pay; taught words plant.",
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "milk_runs_out",
@@ -228,7 +239,8 @@
       }
     ],
     "standing_grants": {},
-    "arc_quest": null
+    "arc_quest": null,
+    "hat": "demos"
   },
   {
     "id": "find_the_milk",
@@ -262,8 +274,10 @@
           "north": "🍼",
           "south": "✨"
         }
-      ]
-    }
+      ],
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "milk_at_home",
@@ -287,6 +301,7 @@
     ],
     "standing_grants": {},
     "arc_quest": null,
+    "hat": "captain",
     "win": true
   },
   {
@@ -317,8 +332,10 @@
           "gate": "inject_icon",
           "count": 1
         }
-      ]
-    }
+      ],
+      "hat": "captain"
+    },
+    "hat": "captain"
   },
   {
     "id": "woodlot_door",
@@ -352,8 +369,10 @@
           "type": "biome_evolving",
           "biome": "Woodlot"
         }
-      ]
-    }
+      ],
+      "hat": "captain"
+    },
+    "hat": "captain"
   },
   {
     "id": "woodlot_contact",
@@ -390,8 +409,10 @@
           "value": 0.16,
           "width": 0.01
         }
-      ]
-    }
+      ],
+      "hat": "merchant"
+    },
+    "hat": "merchant"
   },
   {
     "id": "lumber_flows",
@@ -433,8 +454,10 @@
       "reward_north": "🪵",
       "reward_south": "🪓",
       "reward_icon_north": "🪵",
-      "reward_icon_south": "🪓"
-    }
+      "reward_icon_south": "🪓",
+      "hat": "merchant"
+    },
+    "hat": "merchant"
   },
   {
     "id": "woodlot_wakes",
@@ -470,8 +493,10 @@
           "biome": "Village",
           "atom": "🪵"
         }
-      ]
-    }
+      ],
+      "hat": "captain"
+    },
+    "hat": "captain"
   },
   {
     "id": "timber_rhythm",
@@ -514,8 +539,10 @@
       "reward_north": "🏭",
       "reward_south": "⚙",
       "reward_icon_north": "🏭",
-      "reward_icon_south": "⚙"
-    }
+      "reward_icon_south": "⚙",
+      "hat": "merchant"
+    },
+    "hat": "merchant"
   },
   {
     "id": "spring_door",
@@ -548,8 +575,10 @@
           "type": "biome_evolving",
           "biome": "FreshwaterSpring"
         }
-      ]
-    }
+      ],
+      "hat": "captain"
+    },
+    "hat": "captain"
   },
   {
     "id": "spring_contact",
@@ -585,8 +614,10 @@
           "value": 0.45,
           "width": 0.02
         }
-      ]
-    }
+      ],
+      "hat": "merchant"
+    },
+    "hat": "merchant"
   },
   {
     "id": "spring_connects",
@@ -628,8 +659,10 @@
       "reward_north": "💧",
       "reward_south": "🌊",
       "reward_icon_north": "💧",
-      "reward_icon_south": "🌊"
-    }
+      "reward_icon_south": "🌊",
+      "hat": "merchant"
+    },
+    "hat": "merchant"
   },
   {
     "id": "spring_wakes",
@@ -665,8 +698,10 @@
           "biome": "Village",
           "atom": "💧"
         }
-      ]
-    }
+      ],
+      "hat": "captain"
+    },
+    "hat": "captain"
   },
   {
     "id": "pond_depths",
@@ -703,8 +738,10 @@
           "from": 0.3,
           "to": 0.55
         }
-      ]
-    }
+      ],
+      "hat": "druid"
+    },
+    "hat": "druid"
   },
   {
     "id": "pond_breathes",
@@ -736,8 +773,10 @@
           "type": "coherence_at_least",
           "value": 0.35
         }
-      ]
-    }
+      ],
+      "hat": "druid"
+    },
+    "hat": "druid"
   },
   {
     "id": "two_tables",
@@ -767,7 +806,8 @@
         "attention": 0.02
       }
     },
-    "arc_quest": null
+    "arc_quest": null,
+    "hat": "demos"
   },
   {
     "id": "forest_evolving",
@@ -804,8 +844,10 @@
           "biome": "StarterForest",
           "value": 3
         }
-      ]
-    }
+      ],
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "forest_listener",
@@ -839,8 +881,10 @@
           "value": 4
         }
       ],
-      "done_beat": "Four words from the same forest. The forest is no longer noise: patterns repeat, and you can feel which loops are coherent and which are scribble. The Hearth Keepers have noticed someone is paying attention."
-    }
+      "done_beat": "Four words from the same forest. The forest is no longer noise: patterns repeat, and you can feel which loops are coherent and which are scribble. The Hearth Keepers have noticed someone is paying attention.",
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "forest_communion",
@@ -880,8 +924,10 @@
           "value": 12.566
         }
       ],
-      "done_beat": "Five signatures, and the angle you have harvested from this forest exceeds two full hemispheres. The chaotic cancellations are gone — every trace is deliberate. You are not just incorporating, you are choosing. The forest answers in kind."
-    }
+      "done_beat": "Five signatures, and the angle you have harvested from this forest exceeds two full hemispheres. The chaotic cancellations are gone — every trace is deliberate. You are not just incorporating, you are choosing. The forest answers in kind.",
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "loop_remembers",
@@ -914,8 +960,10 @@
           "biome": "StarterForest",
           "value": 18.85
         }
-      ]
-    }
+      ],
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "mill_wakes",
@@ -971,8 +1019,10 @@
           "value": 0.4
         }
       ],
-      "done_beat": "The village flipped into its second way of running. Baskets emptied; coin began circulating; wind picked up and the gear began turning. Two stable modes, and you found the other one. You also know enough of the village's qubits to name what is happening."
-    }
+      "done_beat": "The village flipped into its second way of running. Baskets emptied; coin began circulating; wind picked up and the gear began turning. Two stable modes, and you found the other one. You also know enough of the village's qubits to name what is happening.",
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "mill_master",
@@ -1012,8 +1062,10 @@
           "value": 50.27
         }
       ],
-      "done_beat": "Eight signatures from the village, eight hemispheres of signed angle. You are no longer learning what the village is — you are steering it. The Millwright's Union calls you by name now."
-    }
+      "done_beat": "Eight signatures from the village, eight hemispheres of signed angle. You are no longer learning what the village is — you are steering it. The Millwright's Union calls you by name now.",
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "island_lives",
@@ -1050,7 +1102,8 @@
         "trust": 0.12
       }
     },
-    "arc_quest": null
+    "arc_quest": null,
+    "hat": "demos"
   },
   {
     "id": "village_identity",
@@ -1109,8 +1162,10 @@
           "value": 12
         }
       ],
-      "done_beat": "The ring is full, the island is varied, and your signature is one word deeper by your own choosing. The island has started reading you back."
-    }
+      "done_beat": "The ring is full, the island is varied, and your signature is one word deeper by your own choosing. The island has started reading you back.",
+      "hat": "captain"
+    },
+    "hat": "captain"
   },
   {
     "id": "five_doors",
@@ -1143,8 +1198,10 @@
             "village_path_cemetery"
           ]
         }
-      ]
-    }
+      ],
+      "hat": "captain"
+    },
+    "hat": "captain"
   },
   {
     "id": "eagle_overhead",
@@ -1183,8 +1240,10 @@
       "reward_north": "🩸",
       "reward_south": "🦅",
       "reward_icon_north": "🩸",
-      "reward_icon_south": "🦅"
-    }
+      "reward_icon_south": "🦅",
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "serfs_ledger",
@@ -1223,8 +1282,10 @@
       "reward_north": "💸",
       "reward_south": "💀",
       "reward_icon_north": "💸",
-      "reward_icon_south": "💀"
-    }
+      "reward_icon_south": "💀",
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "island_stops_asking",
@@ -1252,8 +1313,10 @@
           "value": 0.55
         }
       ],
-      "done_beat": "Your alignment has climbed out of the mixed fog and stayed out. The island has stopped asking who you are. It has started asking what you will do."
-    }
+      "done_beat": "Your alignment has climbed out of the mixed fog and stayed out. The island has stopped asking who you are. It has started asking what you will do.",
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "village_path_commons",
@@ -1293,8 +1356,10 @@
           "biome": "Village",
           "value": 5
         }
-      ]
+      ],
+      "hat": "icon"
     },
+    "hat": "icon",
     "branch_group": "village_door"
   },
   {
@@ -1343,8 +1408,10 @@
           "biome": "Village",
           "value": 5
         }
-      ]
+      ],
+      "hat": "icon"
     },
+    "hat": "icon",
     "branch_group": "village_door"
   },
   {
@@ -1388,8 +1455,10 @@
           "biome": "Village",
           "value": 5
         }
-      ]
+      ],
+      "hat": "icon"
     },
+    "hat": "icon",
     "branch_group": "village_door"
   },
   {
@@ -1433,8 +1502,10 @@
           "biome": "Village",
           "value": 5
         }
-      ]
+      ],
+      "hat": "icon"
     },
+    "hat": "icon",
     "branch_group": "village_door"
   },
   {
@@ -1479,8 +1550,10 @@
           "biome": "Village",
           "value": 5
         }
-      ]
+      ],
+      "hat": "icon"
     },
+    "hat": "icon",
     "branch_group": "village_door"
   },
   {
@@ -1524,8 +1597,10 @@
       "reward_north": "📜",
       "reward_south": "🏰",
       "reward_icon_north": "📜",
-      "reward_icon_south": "🏰"
-    }
+      "reward_icon_south": "🏰",
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "edge_of_the_enclave",
@@ -1552,8 +1627,10 @@
           "type": "signature_size_gte",
           "value": 14
         }
-      ]
-    }
+      ],
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "empire_imposes",
@@ -1587,8 +1664,10 @@
           "value": 0.6
         }
       ],
-      "done_beat": "There is nothing to negotiate here. One answer, imposed on everything it touches, for as long as it exists. The only question left is whether your island stays many."
-    }
+      "done_beat": "There is nothing to negotiate here. One answer, imposed on everything it touches, for as long as it exists. The only question left is whether your island stays many.",
+      "hat": "ace"
+    },
+    "hat": "ace"
   },
   {
     "id": "island_free",
@@ -1629,8 +1708,10 @@
           "value": 12
         }
       ],
-      "done_beat": "Your island never collapsed. Where the empire holds one shape, the Village holds many — a dense spectrum of modes that coexist, none able to rule the others, all of them in motion at once. Because nothing here dissipates, that plurality never decays into a single answer; the island stays many, and stays moving, forever. The empire still imposes its one shape upstream; it always will. But the island is not one shape. It is a people — many voices the ground holds at once, and no throne can collapse them to a single configuration. This is ours. The Demos are free."
+      "done_beat": "Your island never collapsed. Where the empire holds one shape, the Village holds many — a dense spectrum of modes that coexist, none able to rule the others, all of them in motion at once. Because nothing here dissipates, that plurality never decays into a single answer; the island stays many, and stays moving, forever. The empire still imposes its one shape upstream; it always will. But the island is not one shape. It is a people — many voices the ground holds at once, and no throne can collapse them to a single configuration. This is ours. The Demos are free.",
+      "hat": "captain"
     },
+    "hat": "captain",
     "ending": true
   },
   {
@@ -1663,8 +1744,10 @@
           "type": "biome_evolving",
           "biome": "Lanternfall"
         }
-      ]
-    }
+      ],
+      "hat": "captain"
+    },
+    "hat": "captain"
   },
   {
     "id": "chain_ends",
@@ -1698,8 +1781,10 @@
           "atom": "🪔",
           "value": 0.52
         }
-      ]
-    }
+      ],
+      "hat": "druid"
+    },
+    "hat": "druid"
   },
   {
     "id": "lantern_teaching",
@@ -1740,8 +1825,10 @@
       "reward_north": "🌉",
       "reward_south": "🪔",
       "reward_icon_north": "🌉",
-      "reward_icon_south": "🪔"
-    }
+      "reward_icon_south": "🪔",
+      "hat": "druid"
+    },
+    "hat": "druid"
   },
   {
     "id": "lantern_wakes",
@@ -1777,8 +1864,10 @@
           "north": "🌉",
           "south": "🪔"
         }
-      ]
-    }
+      ],
+      "hat": "captain"
+    },
+    "hat": "captain"
   },
   {
     "id": "chain_flipped",
@@ -1817,8 +1906,10 @@
           "atom": "🌉",
           "value": 0.35
         }
-      ]
-    }
+      ],
+      "hat": "druid"
+    },
+    "hat": "druid"
   },
   {
     "id": "braid_order",
@@ -1856,8 +1947,10 @@
           "type": "mutual_information_at_least",
           "value": 1.0
         }
-      ]
-    }
+      ],
+      "hat": "operator"
+    },
+    "hat": "operator"
   },
   {
     "id": "braid_word",
@@ -1896,8 +1989,10 @@
           "type": "mutual_information_at_least",
           "value": 1.0
         }
-      ]
-    }
+      ],
+      "hat": "operator"
+    },
+    "hat": "operator"
   },
   {
     "id": "second_loop",
@@ -1929,8 +2024,10 @@
           "biome": "StarterForest",
           "count": 2
         }
-      ]
-    }
+      ],
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "the_knot",
@@ -1962,8 +2059,10 @@
           "biome": "StarterForest",
           "value": 2
         }
-      ]
-    }
+      ],
+      "hat": "druid"
+    },
+    "hat": "druid"
   },
   {
     "id": "loop_came_home",
@@ -1995,8 +2094,10 @@
           "type": "spinor_read",
           "value": -1
         }
-      ]
-    }
+      ],
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "the_crossing",
@@ -2031,8 +2132,10 @@
           "type": "coherence_at_least",
           "value": 0.3
         }
-      ]
-    }
+      ],
+      "hat": "captain"
+    },
+    "hat": "captain"
   },
   {
     "id": "the_gray",
@@ -2073,8 +2176,10 @@
           "type": "purity_at_most",
           "value": 0.85
         }
-      ]
-    }
+      ],
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "watching_keeps",
@@ -2116,8 +2221,10 @@
           "atom": "📯",
           "value": 0.35
         }
-      ]
-    }
+      ],
+      "hat": "ace"
+    },
+    "hat": "ace"
   },
   {
     "id": "the_span",
@@ -2148,8 +2255,10 @@
           "type": "bridge_braids_gte",
           "value": 3
         }
-      ]
-    }
+      ],
+      "hat": "spark"
+    },
+    "hat": "spark"
   },
   {
     "id": "turned_compass",
@@ -2182,8 +2291,10 @@
           "gate": "gauge_flip",
           "count": 3
         }
-      ]
-    }
+      ],
+      "hat": "operator"
+    },
+    "hat": "operator"
   },
   {
     "id": "the_verbs_come_home",
@@ -2215,8 +2326,10 @@
           "gate": "spark",
           "count": 1
         }
-      ]
-    }
+      ],
+      "hat": "spark"
+    },
+    "hat": "spark"
   },
   {
     "id": "the_first_contract",
@@ -2253,8 +2366,10 @@
           "gate": "settle",
           "count": 1
         }
-      ]
-    }
+      ],
+      "hat": "merchant"
+    },
+    "hat": "merchant"
   },
   {
     "id": "the_basin",
@@ -2291,8 +2406,10 @@
           "atom": "⚱",
           "value": 0.5
         }
-      ]
-    }
+      ],
+      "hat": "druid"
+    },
+    "hat": "druid"
   },
   {
     "id": "the_chain_tested",
@@ -2337,11 +2454,13 @@
           "type": "purity_at_most",
           "value": 0.9
         }
-      ]
+      ],
+      "hat": "captain"
     },
     "regime_changes": {
       "Lanternfall": "open"
-    }
+    },
+    "hat": "captain"
   },
   {
     "id": "hiding_in_the_light",
@@ -2378,8 +2497,10 @@
           "atom": "🔭",
           "value": 0.45
         }
-      ]
-    }
+      ],
+      "hat": "operator"
+    },
+    "hat": "operator"
   },
   {
     "id": "braid_alphabet",
@@ -2414,8 +2535,10 @@
           "type": "bridge_braids_gte",
           "value": 4
         }
-      ]
-    }
+      ],
+      "hat": "spark"
+    },
+    "hat": "spark"
   },
   {
     "id": "the_fusion",
@@ -2449,8 +2572,10 @@
           "type": "bridge_fused_gte",
           "value": 1
         }
-      ]
-    }
+      ],
+      "hat": "spark"
+    },
+    "hat": "spark"
   },
   {
     "id": "fence_remembers",
@@ -2481,8 +2606,10 @@
         {
           "type": "wilson_survived_flip"
         }
-      ]
-    }
+      ],
+      "hat": "operator"
+    },
+    "hat": "operator"
   },
   {
     "id": "the_number_lied",
@@ -2520,8 +2647,10 @@
         {
           "type": "winding_changed_uncut"
         }
-      ]
-    }
+      ],
+      "hat": "icon"
+    },
+    "hat": "icon"
   },
   {
     "id": "the_rite",
@@ -2561,8 +2690,10 @@
           "gate": "reap",
           "count": 2
         }
-      ]
-    }
+      ],
+      "hat": "captain"
+    },
+    "hat": "captain"
   },
   {
     "id": "the_door_stays_open",
@@ -2589,11 +2720,13 @@
           "type": "signature_size_gte",
           "value": 18
         }
-      ]
+      ],
+      "hat": "icon"
     },
     "physics_changes": {
       "dissipative_dynamics": true
     },
+    "hat": "icon",
     "ending": true
   },
   {
@@ -2634,8 +2767,10 @@
           "type": "biome_linking_valid",
           "biome": "StarterForest"
         }
-      ]
+      ],
+      "hat": "icon"
     },
+    "hat": "icon",
     "ending": true
   }
 ]
