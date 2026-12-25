@@ -43,7 +43,7 @@ class ArcQMStub:
 		accepted.append(q)
 		return true
 
-	func tutorial_auto_advances(quest: Dictionary) -> bool:
+	func pays_itself(quest: Dictionary) -> bool:
 		if str(quest.get("category", "")) != "TUTORIAL":
 			return false
 		var preds = quest.get("state_predicates", [])

@@ -11,7 +11,9 @@ const PredicateGloss = preload("res://Core/Quests/PredicateGloss.gd")
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 
 
-const UNSIGNED_KEYS := [MenuRegistry.STEP_NEXT_KEY, "R", "G"]
+const UNSIGNED_KEYS := [MenuRegistry.STEP_NEXT_KEY, "R", "G"]   # a branch offer: page, row, Accept
+const ARC_KEYS := [MenuRegistry.STEP_NEXT_KEY, "G"]             # a held charge is read there
+const FLAGS_PATH := "res://Core/Quests/data/story_flags.json"
 const MARKET_KEYS := [MenuRegistry.STEP_NEXT_KEY, "R", "G"]
 const PLOT_KEYS := ["G", "H", "J", "K", "L", ";"]
 const STRICT_IDS := [
@@ -63,13 +65,31 @@ static func is_delivery(quest: Dictionary) -> bool:
 	return int(t) == QuestTypes.Type.DELIVERY and str(quest.get("resource", "")) != ""
 
 
+static func _is_story_charge(quest: Dictionary) -> bool:
+	if int(quest.get("market_offer_id", -1)) >= 0:
+		return false
+	var cat := str(quest.get("category", ""))
+	return cat == "TUTORIAL" or cat == "ARC" or str(quest.get("source", "")) == Quest.SOURCE_STORY
+
+
+## A beat that is one branch of a choice waits for the player's Accept.
+static func _is_branch_beat(flag_id: String) -> bool:
+	if flag_id == "":
+		return false
+	var flags = JSON.parse_string(FileAccess.get_file_as_string(FLAGS_PATH))
+	if flags is Array:
+		for f in flags:
+			if f is Dictionary and str(f.get("id", "")) == flag_id:
+				return str(f.get("branch_group", "")) != ""
+	return false
+
+
 static func auto_accept_of(quest: Dictionary) -> bool:
 	if quest.get("auto_accept") is bool:
 		return bool(quest.get("auto_accept"))
 	if is_delivery(quest):
 		return false
-	return str(quest.get("source", "")) == Quest.SOURCE_TUTORIAL \
-			or str(quest.get("category", "")) == "TUTORIAL"
+	return _is_story_charge(quest) and not _is_branch_beat(str(quest.get("source_flag", "")))
 
 
 static func auto_claim_of(quest: Dictionary) -> bool:
@@ -78,9 +98,7 @@ static func auto_claim_of(quest: Dictionary) -> bool:
 	if is_delivery(quest):
 		return false
 	var preds = quest.get("state_predicates", [])
-	if str(quest.get("category", "")) == "TUTORIAL":
-		return preds is Array and not preds.is_empty()
-	return false
+	return _is_story_charge(quest) and preds is Array and not preds.is_empty()
 
 
 static func kind(quest: Dictionary) -> String:
@@ -153,8 +171,8 @@ static func work_keys(quest: Dictionary, ctx: Dictionary = {}) -> PackedStringAr
 		_append_all(keys, MARKET_KEYS)
 		_append_all(keys, farm_keys())
 		_append_all(keys, PLOT_KEYS)
-	if not auto_accept_of(quest) and not is_delivery(quest):
-		_append_all(keys, UNSIGNED_KEYS)
+	if not is_delivery(quest):
+		_append_all(keys, ARC_KEYS if auto_accept_of(quest) else UNSIGNED_KEYS)
 	var preds: Array = quest.get("state_predicates", []) if quest.get("state_predicates") is Array else []
 	for p in preds:
 		if not (p is Dictionary):
@@ -190,6 +208,8 @@ static func _append_pred_keys(keys: PackedStringArray, pred: Dictionary, charted
 				_append(keys, key_of("pop"))
 			elif g == "hadamard":
 				_append(keys, key_of("hadamard"))
+			elif g == "inject_icon":
+				_append(keys, key_of("inject_icon"))
 			elif g == "reap":
 				_append(keys, hat_of("reap"))
 			_append_all(keys, farm_keys() if g in ["attend", "measure", "pop", "reap", "batch_attend", "bell_collapse"] else PackedStringArray())

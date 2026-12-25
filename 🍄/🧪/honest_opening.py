@@ -3,7 +3,7 @@
 
 PLAYER PARITY: RIG_UNLOCK_ALL=0 (locked hats/menus redirect), resource
 injection OFF, no fire_flag / grant_standing / time_skip / accept_quest /
-complete_or_claim. Every accept, claim, delivery and mechanic is a KEY PRESS;
+complete_or_claim. Every accept, delivery and mechanic is a KEY PRESS;
 waiting is real time passing (frames settling, or a short sleep). Reads
 (story_flags, story_offers, active_quests, resource_snapshot, overlay_text,
 biome_slots, board_state) are orientation only — what a sighted player reads
@@ -11,20 +11,17 @@ off the screen.
 
 Stages, in order (the drive stops at the first that does not happen, and says
 why):
-  act0:<step>         Core Loop signs itself; five lessons are signed and claimed
+  act0:<step>         each lesson signs itself, is done, and pays itself
   first_harvest       fired from the capstone reap
-  arc_handover        offered on the Arc tab, then accepted there (handshake:
-                      Accept IS the beat)
-  village_stirs       offered (its door rule: arc_handover claimed)
-  village_stirs:accepted   accepted on the Arc tab
+  arc_handover        signs and pays itself when it fires
+  village_stirs       signs itself when it opens
   millwright:+N       kept Millwright deliveries via the Village board's market
-  village_stirs:ready  access ≥ 0.06 — the teaching's bar fills
-  village_stirs:claimed claimed on the Arc page (teaches 💨/🔨)
+  village_stirs:claimed   its bar filled and it paid itself (teaches 💨/🔨)
   first_breath … new_voices   the Icon hat: berry ritual, then plant a known word
   woodlot_door + spring_door  Captain R (Chart) until both biomes stand
   woodlot_contact, lumber_flows   kept Millwright deliveries (standing ladder)
   spring_contact, spring_connects kept Hearth Keepers deliveries
-  forest_evolving     the forest's third berry; ends at forest_listener offered
+  forest_evolving     the forest's third berry; ends at forest_listener open
 Gathering spends 🧺; when the baskets run dry the drive keeps the Hearth
 Keepers' standing 👥→🧺 Village trade (the spec's rescue), as a player would.
 
@@ -314,9 +311,6 @@ class HonestDrive:
     def accept_on_arc(self, snippet, *, quest=None):
         return self.choose_story_row(snippet, quest=quest)
 
-    def claim_on_charge(self, quest):
-        return self.choose_story_row(self.snippet(quest), quest=quest)
-
     def story_quest(self, snippet):
         """The offered or held story quest a row snippet names; {} when none does."""
         for q in self.offers() + self.actives():
@@ -403,24 +397,22 @@ class HonestDrive:
 
     # ---- act 0 ------------------------------------------------------------
     def run_lesson(self, teach, work):
-        """Sign an offered lesson, do its work, and claim it once ready."""
-        where, quest = self.step_live(teach)
+        """Wait for the lesson to sign itself, then do its work until it is paid."""
+        for _ in range(10):
+            where, quest = self.step_live(teach)
+            if where == "active" or (not where and self.past(teach)):
+                break
+            self.wait(0.5)
         if not where and self.past(teach):
             return None
-        if where == "offer":
-            self.accept_on_arc(self.snippet(quest), quest=quest)
-            where, quest = self.step_live(teach)
         if where != "active":
-            return f"{teach} did not become active ({where or 'missing'})"
+            return f"{teach} did not sign itself ({where or 'missing'})"
+        self.reached("act0:" + teach + ":signed")
 
         for rnd in range(12):
-            if quest.get("status") == "ready":
-                if not self.claim_on_charge(quest):
-                    return f"{teach} row missing on the Arc page"
-            else:
-                why = work(rnd)
-                if why:
-                    return why
+            why = work(rnd)
+            if why:
+                return why
             self.wait(0.5)
             where, quest = self.step_live(teach)
             if not where and self.past(teach):
@@ -484,9 +476,6 @@ class HonestDrive:
 
         def contracts(rnd):
             if rnd == 0:
-                # Attend to the Arc page before leaving for the lesson's Market.
-                self.menu.open_arc()
-                self.menu.close()
                 self.to_biome("Village")
                 return self.millwright_delivery(pays="🍞", biome="Village")
 
@@ -897,40 +886,32 @@ class HonestDrive:
         self.reached("first_harvest")
         if not self.wait_flag("arc_handover"):
             return self.stop("arc_handover", "did not fire (first_harvest ∧ loom_opens)")
-        if not self.offer_for("arc_handover"):
-            return self.stop("arc_handover", "fired but no offer on the Arc tab")
-        self.reached("arc_handover:offered")
-        if not self.accept_beat("arc_handover"):
-            return self.stop("arc_handover:accepted", "Arc tab row not found / R did not accept")
-        self.reached("arc_handover:accepted")
+        if not self.wait_done("arc_handover"):
+            return self.stop("arc_handover:claimed", "did not sign and pay itself when it fired")
+        self.reached("arc_handover:claimed")
         if not self.wait_flag("village_stirs"):
-            return self.stop("village_stirs", "did not open after the handover was accepted")
-        if not (self.offer_for("village_stirs") or self.active_for("village_stirs")):
-            return self.stop("village_stirs", "fired but not offered")
-        self.reached("village_stirs:offered")
-        if not self.accept_beat("village_stirs"):
-            return self.stop("village_stirs:accepted", "Arc tab row not found / R did not accept")
-        self.reached("village_stirs:accepted")
+            return self.stop("village_stirs", "did not open after the handover")
+        if not self.wait_signed("village_stirs"):
+            return self.stop("village_stirs:signed", "fired but not held")
+        self.reached("village_stirs:signed")
         for _ in range(deliveries):
-            q = self.active_for("village_stirs")
-            if q.get("status") == "ready":
+            if self.done("village_stirs"):
                 break
             why = self.millwright_delivery()
             if why:
                 return self.stop("millwright:+%d" % (self.report["deliveries"] + 1), why)
             self.reached("millwright:+%d" % self.report["deliveries"])
             self.wait(0.5)
-        q = self.active_for("village_stirs")
-        if q.get("status") != "ready":
-            return self.stop("village_stirs:ready", "bar not full after %d deliveries (progress %.2f)"
+        if not self.wait_done("village_stirs"):
+            q = self.active_for("village_stirs")
+            return self.stop("village_stirs:claimed", "bar not full after %d deliveries (progress %.2f)"
                              % (self.report["deliveries"], float(q.get("progress", 0) or 0)))
-        self.reached("village_stirs:ready")
-        if not self.claim_on_charge(q) or self.active_for("village_stirs"):
-            return self.stop("village_stirs:claimed", "claim on the Arc page did not land")
         self.reached("village_stirs:claimed")
         if not self.wait_flag("first_breath"):
-            return self.stop("first_breath", "did not open after the mill teaching was claimed")
-        self.reached("first_breath:offered")
+            return self.stop("first_breath", "did not open after the mill teaching was paid")
+        if not self.wait_signed("first_breath"):
+            return self.stop("first_breath:signed", "fired but not held")
+        self.reached("first_breath:signed")
         return None
 
     # ---- act 1 (the first taste) and act 2's doors -------------------------
@@ -1003,8 +984,24 @@ class HonestDrive:
         return int(self.t("berry_state", biome=biome).get("consumed_count", 0)) >= target
 
     def done(self, fid):
-        """Fired, and its door no longer open (claimed — nothing left on the board)."""
+        """Fired, and its door no longer open (paid — nothing left on the board)."""
         return fid in self.flags() and not self.offer_for(fid) and not self.active_for(fid)
+
+    def wait_done(self, fid, tries=10):
+        """A story charge pays itself: wait until nothing of it is left."""
+        for _ in range(tries):
+            if self.done(fid):
+                return True
+            self.wait(0.5)
+        return self.done(fid)
+
+    def wait_signed(self, fid, tries=10):
+        """A story charge takes itself on: wait until it is held, or already paid."""
+        for _ in range(tries):
+            if self.active_for(fid) or self.done(fid):
+                return True
+            self.wait(0.5)
+        return bool(self.active_for(fid)) or self.done(fid)
 
     def take_beat(self, fid, work, label=None):
         label = label or fid
@@ -1012,6 +1009,8 @@ class HonestDrive:
             return self.stop(label, "never opened")
         if self.offer_for(fid) and not self.accept_beat(fid):
             return self.stop(label + ":accepted", "Arc tab row not found / R did not accept")
+        if self.active_for(fid):
+            self.reached(label + ":signed")
         why = work() if work else None
         if why:
             return self.stop(label, why)
@@ -1020,8 +1019,6 @@ class HonestDrive:
             self.log("  wait %s: %s" % (fid, json.dumps(q, ensure_ascii=False)[:600]))
             if not q:
                 break
-            if q.get("status") == "ready":
-                self.claim_on_charge(q)
             self.wait(0.5)
         if not self.done(fid):
             q = self.active_for(fid)
@@ -1128,13 +1125,13 @@ class HonestDrive:
         for fid in ("woodlot_contact", "spring_contact"):
             if not self.wait_flag(fid):
                 return self.stop(fid, "never opened after its door")
-            self.reached(fid + ":offered")
+            self.reached(fid + ":open")
         # The standing ladder: each gate is a few kept deliveries on the Village board.
         def deliveries(fid, faction, cap=5):
             def work():
                 for _ in range(cap):
                     q = self.active_for(fid)
-                    if not q or q.get("status") == "ready":
+                    if not q:
                         return None
                     why = self.millwright_delivery(faction)
                     if why:
@@ -1149,30 +1146,30 @@ class HonestDrive:
         for fid in ("lumber_flows",):
             if not self.wait_flag(fid):
                 return self.stop(fid, "never opened after woodlot_contact")
-            self.reached(fid + ":offered")
+            self.reached(fid + ":open")
         if self.take_beat("lumber_flows", deliveries("lumber_flows", "Millwright's Union")):
             return self.report
         if not self.wait_flag("woodlot_wakes"):
             return self.stop("woodlot_wakes", "never opened after lumber_flows")
-        self.reached("woodlot_wakes:offered")
+        self.reached("woodlot_wakes:open")
         if self.take_beat("spring_contact", deliveries("spring_contact", "Hearth Keepers")):
             return self.report
         if not self.wait_flag("spring_connects"):
             return self.stop("spring_connects", "never opened after spring_contact")
-        self.reached("spring_connects:offered")
+        self.reached("spring_connects:open")
         # spring_connects: Hearth Keepers trust 0.65, teaches 💧/🌊.
         if self.take_beat("spring_connects", deliveries("spring_connects", "Hearth Keepers", cap=8)):
             return self.report
         # Act 3 opens on lumber_flows ∧ spring_connects: the forest chapter.
         if not self.wait_flag("forest_evolving"):
             return self.stop("forest_evolving", "never opened after lumber_flows and spring_connects")
-        self.reached("forest_evolving:offered")
+        self.reached("forest_evolving:open")
         if self.take_beat("forest_evolving", lambda: None if self.berry_ritual("StarterForest", 3)
                           else "third forest berry never ripened"):
             return self.report
         if not self.wait_flag("forest_listener"):
             return self.stop("forest_listener", "never opened after forest_evolving")
-        self.reached("forest_listener:offered")
+        self.reached("forest_listener:open")
         return self.report
 
     def drive(self, through="act2"):

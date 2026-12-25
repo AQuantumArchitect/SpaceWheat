@@ -36,7 +36,8 @@ STEP_PREV = re.search(r'STEP_PREV_KEY := "(.)"', MENU_REGISTRY.read_text(encodin
 STEP_KEYS = (STEP_KEY, STEP_PREV)
 # One page step as a banner spells it: "Deals [.]".
 STEP_RE = re.compile(r"([A-Za-z]+) \[[%s]\]" % re.escape("".join(STEP_KEYS)))
-UNSIGNED_KEYS = (STEP_KEY, "R", "G")
+UNSIGNED_KEYS = (STEP_KEY, "R", "G")   # a branch offer: the page, its row, Accept
+ARC_KEYS = (STEP_KEY, "G")             # a held charge is read there: the page, its row
 MARKET_KEYS = (STEP_KEY, "R", "G")
 
 
@@ -190,14 +191,25 @@ def is_delivery(quest: dict) -> bool:
     return False
 
 
+# The beats that are one branch of a choice: they wait for the player's Accept.
+BRANCH_BEATS = frozenset(
+    str(f.get("id")) for f in json.loads(FLAGS.read_text(encoding="utf-8")) if f.get("branch_group"))
+
+
+def _is_story_charge(quest: dict) -> bool:
+    if int(quest.get("market_offer_id", -1)) >= 0:
+        return False
+    return quest.get("category") in ("TUTORIAL", "ARC") or quest.get("source") == "story"
+
+
 def auto_accept_of(quest: dict) -> bool:
-    return quest.get("category") == "TUTORIAL" and not quest.get("signed", False)
+    return _is_story_charge(quest) and str(quest.get("source_flag") or "") not in BRANCH_BEATS
 
 
 def auto_claim_of(quest: dict) -> bool:
     preds = quest.get("state_predicates") or []
-    if auto_accept_of(quest):
-        return isinstance(preds, list) and bool(preds)
+    if _is_story_charge(quest) and isinstance(preds, list) and preds:
+        return True
     return (
         (quest.get("source") == "story" or quest.get("category") == "ARC")
         and not str(quest.get("resource") or "").strip()
@@ -290,6 +302,8 @@ def pred_keys(pred: dict, charted: tuple[str, ...] = CHARTED_AT_BOOT) -> list[st
             keys.append(key_of("pop"))
         if g == "hadamard":
             keys.append(key_of("hadamard"))
+        if g == "inject_icon":
+            keys.append(key_of("inject_icon"))
         if g in ("attend", "measure", "pop", "reap", "batch_attend", "bell_collapse"):
             keys.extend(FARM_KEYS)
     if t in ("atom_in_biome", "atom_count_gte"):
@@ -325,8 +339,11 @@ def allowed_keys(quest: dict, charted: tuple[str, ...] = CHARTED_AT_BOOT) -> lis
         keys.extend(MARKET_KEYS)
         keys.extend(FARM_KEYS)
         keys.extend(PLOT_KEYS)
-    if not auto_accept_of(quest) and not is_delivery(quest):
-        keys.extend(UNSIGNED_KEYS)
+    if not is_delivery(quest):
+        if auto_accept_of(quest):
+            keys.extend(ARC_KEYS)
+        else:
+            keys.extend(UNSIGNED_KEYS)
     for p in quest.get("state_predicates") or []:
         if isinstance(p, dict):
             keys.extend(pred_keys(p, charted))
@@ -351,7 +368,7 @@ def compile_quest(quest: dict, **ctx) -> dict:
 
 def compile_flag(flag: dict, **ctx) -> dict:
     aq = flag.get("arc_quest") if isinstance(flag.get("arc_quest"), dict) else {}
-    rec = compile_quest({**aq, "source": "story"} if aq else {}, **ctx)
+    rec = compile_quest({**aq, "source": "story", "source_flag": str(flag.get("id") or "")} if aq else {}, **ctx)
     rec["id"] = str(flag.get("id") or "")
     rec["display_name"] = str(flag.get("display_name") or rec["id"])
     rec["act"] = int(flag.get("act") or 0)
@@ -446,8 +463,6 @@ def _frontier_rec(flag: dict, poles: set[str], ctx: dict) -> dict:
     rec["clock"] = (
         "unsigned_or_language" if pair and not set(pair).issubset(poles) else "work"
     )
-    if rec["clock"] == "unsigned_or_language":
-        rec["keys"] = _uniq(list(UNSIGNED_KEYS) + rec["keys"])
     return rec
 
 

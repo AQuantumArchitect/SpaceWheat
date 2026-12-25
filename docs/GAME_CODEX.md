@@ -513,8 +513,10 @@ Predicate families (`QuestManager.gd`):
 ### 7.2 The arc (The Demos playthrough)
 
 [CAMPAIGN.md](CAMPAIGN.md) lists the current acts, chapters and beats from
-`Core/Campaign/campaign.json`. Act 0 (*The Loop*) teaches the farm verbs and
-contracts. Act 1 (*The Village*) teaches Berry tracking and incorporation in
+`Core/Campaign/campaign.json`. Act 0 (*The Loop*) starts with exploring (Chart the Forest from home), then teaches
+the farm verbs, superposition, entanglement, contracts in the Village and the reap.
+Its lessons are charges in the arcs of the places they happen; story charges sign and
+pay themselves, while deals and the village paths stay a choice. Act 1 (*The Village*) teaches Berry tracking and incorporation in
 *First Breath* (`first_breath`). The next beat, `spiral_breaks`, asks for a
 strike on a glowing word and a second incorporation. The vocabulary payout is
 **×4** for a known word and **×2** for a shared emoji, as described in §6.

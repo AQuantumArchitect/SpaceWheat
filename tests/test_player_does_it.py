@@ -25,9 +25,9 @@ def _steps() -> list:
     return d.get("steps", d) if isinstance(d, dict) else d
 
 
-def test_contracts_lesson_is_signed_and_guarantees_its_contract():
+def test_contracts_lesson_pays_itself_and_guarantees_its_contract():
     step = next(s for s in _steps() if s.get("tutorial_teaches") == "contracts")
-    assert step.get("signed") is True
+    assert not [s for s in _steps() if "signed" in s], "no lesson is signed by hand"
     assert step["biome"] == "Village", "the lesson's place is its arc's place"
     lo = step["lesson_offer"]
     assert lo["faction"] == "Millwright's Union" and lo["give"] == {"🌾": 2}

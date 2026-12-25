@@ -47,7 +47,7 @@ class ArcQMStub:
 		accepted.append(q)
 		return true
 
-	func tutorial_auto_advances(quest: Dictionary) -> bool:
+	func pays_itself(quest: Dictionary) -> bool:
 		if str(quest.get("category", "")) != "TUTORIAL":
 			return false
 		var preds = quest.get("state_predicates", [])
@@ -137,22 +137,22 @@ func _run() -> void:
 	overlay._accept_selected_arc()
 	_check(qm.accepted.size() == 1, "Accept [R] is the only door that commits")
 
-	# A held, ready charge: R claims it, Q has nothing to dismiss.
+	# A held charge: no Claim, nothing to dismiss; it pays itself.
 	qm.story_offers.clear()
 	qm.active_quests = {22: {
 		"id": 22, "category": "TUTORIAL", "tutorial_teaches": "core_loop",
-		"status": "ready", "body": "strike", "source_flag": "",
+		"status": "active", "body": "strike", "source_flag": "",
 		"state_predicates": [{"type": "gate_sequence_contains", "gate": "measure", "count": 1}],
 	}}
 	overlay._show_tab(ControlsOverlay.Tab.ARC)
 	await process_frame
 	overlay._select_item_in_tab(0)
 	await process_frame
-	_check(overlay._selected_arc_kind() == "ready", "a ready held charge is a ready row")
-	_check(str(overlay.get_action_info("R").get("label", "")) == "Claim", "ready row declares R = Claim")
+	_check(overlay._selected_arc_kind() == "held", "a held charge is a held row")
+	_check(str(overlay.get_action_info("R").get("label", "")) == "—", "held row has no R verb")
 	_check(str(overlay.get_action_info("Q").get("label", "")) == "—", "held row has no Dismiss")
-	overlay._claim_selected_charge()
-	_check(qm.claimed == [22], "R on the ready row claims it")
+	_check(overlay._body_box.find_child("ArcFooterAccept", true, false) == null,
+		"held row renders no Accept footer")
 
 	qm.story_offers = {3: {"id": 3, "category": "ARC", "faction": "Hearth Keepers",
 		"body": "an offer", "state_predicates": []}}

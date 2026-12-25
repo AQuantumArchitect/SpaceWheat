@@ -81,14 +81,14 @@ def test_dev_jump_starts_a_fresh_run_at_the_picked_beat(rig_boot):
         press("r", 12)
 
     deadline = time.time() + 120
-    fired, offers = {}, []
+    fired, held = {}, []
     while time.time() < deadline:
         time.sleep(1.0)
         fired = t("story_flags").get("flags_fired", {}) or {}
         if beat in fired:
-            offers = t("story_offers").get("story_offers", []) or []
-            if any(o.get("source_flag") == beat for o in offers):
+            held = t("active_quests", full=True).get("quests", []) or []
+            if any(q.get("source_flag") == beat for q in held):
                 break
     assert beat in fired, "dev jump never opened %s (fired: %s)" % (beat, sorted(fired))
-    assert any(o.get("source_flag") == beat for o in offers), offers
+    assert any(q.get("source_flag") == beat for q in held), "%s did not sign itself: %s" % (beat, held)
     assert "arc_handover" in fired and "first_harvest" in fired

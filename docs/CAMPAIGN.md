@@ -41,17 +41,18 @@ A **beat** is one story step:
 - It **opens** when every beat in `requires` is complete. Choice beats, such as
   the five village paths, also carry a `trigger`: the world condition that picks
   that path.
-- An **offered** beat (one with `offer`) appears on the Arc tab and waits for the
-  player to **Accept** it; it completes when its **`objective`** holds and is
-  claimed. Accepting stays manual so alternative routes can be added later.
+- An **offered** beat (one with `offer`) appears on the Arc page in the arc of its
+  place and signs itself; it completes when its **`objective`** holds and pays
+  itself. A beat with a `branch_group` (the five village paths) is one branch of a
+  choice: it waits on the Arc for the player's **Accept**, then pays itself.
 - A beat with no `offer` is a milestone. It completes the moment it opens and its
   objective holds.
 - **`on_open`** effects apply when the beat opens: `standing` grants, `unlock`
   (`hats`, `menus`, `viz`), `regime_changes`, `physics_changes`.
-- `offer.teaches: [north, south]` is the word the claim teaches.
+- `offer.teaches: [north, south]` is the word the beat teaches when it pays.
 - **`beat`** is read when the beat opens, so it sets the scene and poses the
   ask; it must not describe the deed as already done. The optional **`done`**
-  is read when the player claims (compiled to `arc_quest.done_beat`; the Story
+  is read when the beat pays (compiled to `arc_quest.done_beat`; the Story
   tab logs it as `<id>:done` and a 📜 toast carries its first sentence). Write
   the payoff there.
 - A **door** is a beat named in a `world_tree` row's `door` list (a beat carries no

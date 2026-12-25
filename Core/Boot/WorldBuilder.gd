@@ -210,7 +210,7 @@ func stage_start_simulation(farm: Node) -> void:
 	# The Gallery: postcards — F12 captures the view with a physics watermark
 	# strip in the pixels + a sidecar certificate (user://postcards/).
 	PostcardCapture.maybe_attach(farm)
-	# No boot keymap toast. The 1D lane auto-accepts onto the banner; optional
+	# No boot keymap toast. Lessons sign themselves onto the banner; optional
 	# doors wait on the Arc. A chip-legend signpost here was leftover chrome
 	# from before that law, and it doubled the first-minute cards.
 

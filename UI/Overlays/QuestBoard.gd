@@ -1236,7 +1236,7 @@ func _deal_entries() -> Array:
 		return seq
 	# Insertion (dict) order of the held list is a CONTRACT: the arc claim flow
 	# re-selects index 0 after a list shift, and reordering broke the campaign.
-	# commitment_quests() filters out auto-advancing tutorial steps (contract
+	# commitment_quests() filters out self-paying story charges (contract
 	# purity); the fallback keeps test mocks and older stubs working unfiltered.
 	if quest_manager and quest_manager.has_method("commitment_quests"):
 		for q in quest_manager.commitment_quests():
@@ -2329,7 +2329,7 @@ func _supply_offers() -> Array:
 		if not _rescue_open(str(offer.get("supply_emoji", ""))):
 			continue
 		out.append(offer)
-	# A signed lesson that teaches the board loop guarantees its own contract:
+	# A held lesson that teaches the board loop guarantees its own contract:
 	# while it is held, its lesson_offer stands on the lesson's board.
 	for lo in _lesson_offers(bname):
 		if quest_manager and "active_quests" in quest_manager \

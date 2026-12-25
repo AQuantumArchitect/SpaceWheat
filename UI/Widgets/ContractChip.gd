@@ -101,7 +101,7 @@ func _refresh() -> void:
 		child.queue_free()
 
 	# Same list, same order, as the COMMITMENTS board: commitment_quests()
-	# filters out auto-advancing tutorial steps (contract purity), which was
+	# filters out self-paying story charges (contract purity), which was
 	# the real cause of the old "oldest quest pinned here forever" problem —
 	# the reverse() that papered over it made the chip's "quest two" a
 	# DIFFERENT row than the board's row H. One list, one order, shared

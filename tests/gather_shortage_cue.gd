@@ -79,12 +79,10 @@ func _run() -> void:
 	var econ = farm.economy
 	var om = shell.overlay_manager
 	var abm = root.get_node_or_null("/root/ActiveBiomeManager")
-	# The playtest's lesson is the loop: take and finish the first lesson (a
-	# signed one waits on the Arc), and the loop lesson signs itself.
-	for offer in shell.quest_manager.story_offers.values():
-		if str(offer.get("tutorial_teaches", "")) == "wayfinding":
-			shell.quest_manager.accept_quest(offer)
-			var id := int(offer.get("id", -1))
+	# The playtest's lesson is the loop: finish the first lesson (it signed itself),
+	# and the loop lesson signs itself.
+	for id in shell.quest_manager.active_quests.keys():
+		if str(shell.quest_manager.active_quests[id].get("tutorial_teaches", "")) == "wayfinding":
 			shell.quest_manager._finalize_quest_completion(id, shell.quest_manager.active_quests[id], null, {})
 			break
 	await _frames(30)

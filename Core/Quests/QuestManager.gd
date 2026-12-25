@@ -586,7 +586,7 @@ func _quest_predicate_score(pred: Dictionary, farm) -> float:
 ## penalty is docked. Outgrowing an Act-0 tutorial step is not a broken promise.
 ##
 ## Both pools are swept. active_quests is the one that actually reaches act 8 —
-## offer_tutorial_quest auto-accepts the whole Act-0 lane, so a step whose
+## offer_tutorial_quest signs every Act-0 lesson, so a step whose
 ## predicate the player never satisfies sits in the ledger forever, survives
 ## save/load, and (via UIProgression._objective_rank, where any TUTORIAL entry
 ## outranks every arc quest) hijacks the objective banner and the spotlight for
@@ -1189,6 +1189,9 @@ func offer_story_quest(quest_def: Dictionary, source_flag: String) -> int:
 	if not _announced_offers.has(quest_id):
 		_announced_offers[quest_id] = true
 		quest_offered.emit(q)
+	# A story charge is taken as it is offered; only a branch beat waits.
+	if _signs_itself(q):
+		accept_quest(q)
 	return quest_id
 
 
@@ -1204,52 +1207,50 @@ func offer_tutorial_quest(quest_def: Dictionary) -> int:
 	if not _announced_offers.has(quest_id):
 		_announced_offers[quest_id] = true
 		quest_offered.emit(q)
-	# The 1D lane auto-accepts EVERY tutorial step, mill included. Optional
-	# work (story-flag offers, later arcs) waits on the Arc for Accept [R].
-	# Predicate steps also auto-claim (the bar is the teacher). The mill is
-	# a real DELIVERY: it is accepted for you, then filled on Commitments.
-	if _tutorial_auto_accepts(q):
+	# A lesson is a charge like any story beat: it signs itself.
+	if _signs_itself(q):
 		accept_quest(q)
 	return quest_id
 
 
-## The one-dimensional lane. Every TUTORIAL step is taken for the player so
-## the banner is already the live ask. Story offers never match.
-func _tutorial_auto_accepts(quest: Dictionary) -> bool:
-	# A "signed" lesson teaches the handshake itself (Arc → Charge → claim):
-	# the player accepts it and claims it. Nothing is done for them.
-	return str(quest.get("category", "")) == "TUTORIAL" and not bool(quest.get("signed", false))
+## Story charges (lessons, arc quests, story beats) sign themselves. A market
+## deal waits for the player, and so does a beat that is one branch of a choice:
+## the difference is data on the beat (`branch_group`).
+func _signs_itself(quest: Dictionary) -> bool:
+	return _is_story_charge(quest) \
+			and str(_story_flag_by_id(str(quest.get("source_flag", ""))).get("branch_group", "")) == ""
 
 
-func tutorial_auto_accepts(quest: Dictionary) -> bool:
-	return _tutorial_auto_accepts(quest)
-
-
-## Auto-claim = the bar is the teacher. Predicate-driven tutorial steps
-## claim themselves. The mill (a DELIVERY, no predicates) is held on
-## Commitments and filled on purpose. Optional arcs never match.
-func _tutorial_auto_advances(quest: Dictionary) -> bool:
-	if not _tutorial_auto_accepts(quest):
+## Story charges pay themselves when their predicates fill the bar. A branch
+## beat pays itself too once taken: claiming was never the choice.
+func _pays_itself(quest: Dictionary) -> bool:
+	if not _is_story_charge(quest):
 		return false
 	var preds = quest.get("state_predicates", [])
 	return preds is Array and not preds.is_empty()
 
 
-## Public face of auto-claim. PlayerEventBridge keeps "ready to claim"
-## advice off steps that claim themselves; commitment_quests() excludes
-## them. One home; no drift-prone duplicates.
-func tutorial_auto_advances(quest: Dictionary) -> bool:
-	return _tutorial_auto_advances(quest)
+func _is_story_charge(quest: Dictionary) -> bool:
+	if int(quest.get("market_offer_id", -1)) >= 0:
+		return false
+	var cat := str(quest.get("category", ""))
+	return cat == "TUTORIAL" or cat == "ARC" or str(quest.get("source", "")) == Quest.SOURCE_STORY
 
 
-func tutorial_auto_claims(quest: Dictionary) -> bool:
-	return _tutorial_auto_advances(quest)
+func signs_itself(quest: Dictionary) -> bool:
+	return _signs_itself(quest)
+
+
+## Public face of self-payment. PlayerEventBridge keeps "ready to claim" advice
+## off charges that claim themselves; commitment_quests() excludes them.
+func pays_itself(quest: Dictionary) -> bool:
+	return _pays_itself(quest)
 
 
 ## Ready toasts and the C board stay quiet for anything that claims itself:
 ## the 1D lane's predicate steps, and handshake arcs (Accept is the beat).
 func silent_auto_claims(quest: Dictionary) -> bool:
-	return _tutorial_auto_advances(quest) or _handshake_auto_claims(quest)
+	return _pays_itself(quest) or _handshake_auto_claims(quest)
 
 
 ## Pair-less story/arc with no delivery ask whose predicates are empty or
@@ -1309,41 +1310,24 @@ func _leftover_still_field_work(quest: Dictionary) -> bool:
 
 
 ## The quests that belong on the C board's Commitments tab (and the HUD
-## ContractChip): everything the player holds to FILL — market contracts,
-## arc quests, and the mill DELIVERY. Verb-lesson tutorial steps are
-## excluded (they accept and claim themselves; a panel titled CONTRACTS
-## is not "press this key"). Insertion order is preserved.
+## ContractChip): the market contracts the player holds to FILL. Story charges
+## are held on the Arc and pay themselves. Insertion order is preserved.
 func commitment_quests() -> Array:
 	var out: Array = []
 	for q in active_quests.values():
-		if q is Dictionary and not _tutorial_auto_advances(q) and is_market_hold(q):
+		if q is Dictionary and not _pays_itself(q) and is_market_hold(q):
 			out.append(q)
 	return out
 
 
 ## Held work splits by where it came from (UI/Core/SurfaceRooms.gd): a market
 ## hold is a contract taken on a board (C → Commitments); a charge hold is a
-## signed story beat (X → Charge). Act 0 lessons stay with the board — they
-## teach the board.
+## story charge, lessons included (X → Charge).
 func is_charge_hold(q: Dictionary) -> bool:
 	if str(q.get("category", "")) == "TUTORIAL":
-		return bool(q.get("signed", false))
+		return true
 	return str(q.get("category", "")) == "ARC" or str(q.get("source", "")) == "story" \
 			or str(q.get("source_flag", "")) != ""
-
-
-## The player has opened Charge at least once (X → U). Act 0 asks them to
-## attend to it right after the first Accept; the Guide reads this flag.
-const CHARGE_ATTENDED_FLAG := "charge_attended"
-
-
-func note_charge_attended(farm) -> void:
-	if farm != null and "story_flags_fired" in farm and not farm.story_flags_fired.has(CHARGE_ATTENDED_FLAG):
-		farm.story_flags_fired[CHARGE_ATTENDED_FLAG] = Engine.get_physics_frames()
-
-
-func charge_attended(farm) -> bool:
-	return farm != null and "story_flags_fired" in farm and farm.story_flags_fired.has(CHARGE_ATTENDED_FLAG)
 
 
 func is_market_hold(q: Dictionary) -> bool:
@@ -2257,9 +2241,8 @@ func mark_quest_ready(quest_id: int, completion_reason: String = "conditions_met
 	quest_ready_to_claim.emit(quest_id)
 	active_quests_changed.emit()
 
-	# Predicate tutorial steps auto-claim when the bar fills. Handshake
-	# arcs (Accept is the beat) claim here too. The mill is a DELIVERY —
-	# it completes via complete_quest on Commitments, not here.
+	# Story charges pay themselves when the bar fills; handshake arcs (Accept is
+	# the beat) claim here too. A market deal is claimed by the player.
 	if silent_auto_claims(quest):
 		claim_quest(quest_id)
 
@@ -2608,8 +2591,11 @@ func has_completed_flag(flag_id: String) -> bool:
 
 func is_guidance_dismissed(flag_id: String) -> bool:
 	# A dismissal recorded for a beat on the road no longer counts (saves made
-	# before the road was protected heal on load).
+	# before the road was protected heal on load). Only a beat that waits for
+	# a choice can be dismissed: any other signs itself.
 	if _flag_is_on_the_road(flag_id):
+		return false
+	if str(_story_flag_by_id(flag_id).get("branch_group", "")) == "":
 		return false
 	return bool(guidance_dismissed.get(flag_id, false))
 
@@ -2882,6 +2868,11 @@ func restore_from_save_dict(data: Dictionary) -> void:
 			if str(q.get("source_flag", "")) == sf:
 				story_offers.erase(oid)
 				break
+	# A save made with a ready charge comes back paid.
+	for rqid in active_quests.keys():
+		var rq5: Dictionary = active_quests[rqid]
+		if str(rq5.get("status", "")) == "ready" and _pays_itself(rq5):
+			claim_quest(int(rqid))
 	active_quests_changed.emit()
 
 

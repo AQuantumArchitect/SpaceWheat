@@ -9,7 +9,7 @@ disagreeing (docs/design/GUIDANCE_FROM_THE_SPEC.md, "The surface graph"):
   * Guide.gd builds no menu path by hand: it asks SurfaceGraph
   * toasts carry no key paths at their source, and a toast that names keys
     collapses when the player moves to another surface
-  * offered and signed story beats share the Arc page, market contracts are held on Deals
+  * offered branch beats and held story charges share the Arc page (a charge pays itself), market contracts are held on Deals
   * the Druid, Operator and Icon steps attend their qubit first
 """
 import re
@@ -32,7 +32,8 @@ def test_guide_builds_no_menu_path_by_hand():
     for needle in ("_board_open()", 'get("frame_id")', "is_event_home_open"):
         assert needle not in guide, needle
     claim = guide.split("static func _door_claim(")[1].split("\nstatic func ")[0]
-    assert "MenuRegistry.PAGE_ARC" in claim and "MenuRegistry.PAGE_DEALS" in claim and "is_charge_hold" in claim
+    assert "MenuRegistry.PAGE_DEALS" in claim
+    assert "MenuRegistry.PAGE_ARC" not in claim and "is_charge_hold" not in claim
     accept = guide.split("static func _door_accept(")[1].split("\nstatic func ")[0]
     assert '_go(MenuRegistry.PAGE_ARC)' in accept
 
@@ -67,7 +68,6 @@ def test_commitments_hold_contracts_and_arc_holds_signed_beats():
     assert "is_charge_hold(q)" in qm.split("func charge_quests")[1].split("\nfunc ")[0]
     overlay = src("UI/Overlays/ControlsOverlay.gd")
     assert "func _build_arc_page" in overlay and "func _build_charge_body" not in overlay
-    assert "complete_or_claim" in _func(overlay, "_claim_selected_charge")
     intro = src("Core/Story/IntroVoice.gd")
     assert "_is_signed_story(" in intro.split("static func doors_ahead(")[1].split("\nstatic func ")[0]
 

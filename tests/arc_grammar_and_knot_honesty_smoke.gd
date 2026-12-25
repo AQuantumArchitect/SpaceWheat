@@ -220,10 +220,6 @@ func _knot_accept() -> void:
 	if offer.is_empty():
 		return
 	qm.offer_story_quest(offer.duplicate(true), "the_knot")
-	var offers := qm.get_story_offers()
-	_check(offers.size() == 1, "Wind Twice is available to accept")
-	if offers.size() != 1:
-		return
-	_check(qm.accept_quest(offers[0]), "Wind Twice can be accepted")
-	_check(not qm.has_completed_flag("the_knot"), "accept does not complete Wind Twice")
+	_check(qm.get_story_offers().is_empty(), "Wind Twice signs itself: nothing waits for Accept")
+	_check(not qm.has_completed_flag("the_knot"), "signing does not complete Wind Twice")
 	_check(qm.charge_quests().size() == 1, "Wind Twice becomes held work")

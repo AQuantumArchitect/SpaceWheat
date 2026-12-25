@@ -131,7 +131,7 @@ func _run() -> void:
 	_out["locked_step"] = UIProgression.current_tutorial_step()
 	_out["walk_locked"] = UIProgression._basket_pay_line()
 	_out["claim_locked"] = UIProgression._claim_walk_line({})
-	_out["route_claim_locked"] = UIProgression.route_claim({})
+	_out["route_claim_locked"] = UIProgression.route_claim()
 	if int(_out["locked_step"]) != 0 or "quests/deals" in om.step_list():
 		_fail("the fresh game does not start with Deals locked: step %d" % int(_out["locked_step"]))
 	if not str(_out["walk_locked"]).begins_with("▸ Deals is not open yet — the 🧺 trade") \

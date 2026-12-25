@@ -110,4 +110,4 @@ def test_an_offer_off_the_page_is_walked_to_its_place():
     assert "return _travel(_arc_place_name(q), q)" in off_page
     assert '"Accept"' not in off_page
     claim = guide.split("static func _door_claim(")[1].split("\nstatic func ")[0]
-    assert "return _travel(_arc_place_name(q), q)" in claim.split("if signed and idx < 0:")[1].split("var row")[0]
+    assert "PAGE_ARC" not in claim, "a story charge is never claimed"

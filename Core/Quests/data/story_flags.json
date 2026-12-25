@@ -87,8 +87,8 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "The Wheel Is Yours — open the Arc and read the island's open doors.",
-      "hint": "Open the Arc. Tap a row; Accept [R] takes a quest.",
-      "math_note": "Handshake, not a second reap. The old state_predicates asked for gate_sequence_contains reap×1 — the same durable ledger count first_harvest and the tutorial capstone already spent. Accepting on the Arc IS the beat; the quest auto-claims. Parallel-dev leftover: a ready stall on C for work the player had just finished.",
+      "hint": "Open the Arc. Tap a row to read it.",
+      "math_note": "Handshake, not a second reap. The old state_predicates asked for gate_sequence_contains reap×1 — the same durable ledger count first_harvest and the tutorial capstone already spent. The beat signs and pays itself when it fires. Parallel-dev leftover: a ready stall on C for work the player had just finished.",
       "state_predicates": [],
       "hat": "demos"
     },
@@ -398,7 +398,7 @@
     },
     "arc_quest": {
       "body": "Prove Reliable — keep Millwright deliveries until the Union counts you reliable.",
-      "hint": "On Deals, accept a Millwright row, deliver, claim on the Arc.",
+      "hint": "On Deals, accept a Millwright row, deliver.",
       "faction": "Millwright's Union",
       "math_note": "Soft gate on Millwright's Union access standing, center 0.05, width 0.01 — fires at access ≈0.059 (a hair past 0.05).",
       "state_predicates": [
@@ -437,7 +437,7 @@
     },
     "arc_quest": {
       "body": "The Timber Teaching — keep the Union's timber contracts moving and they will teach you timber itself (🪵/🪓).",
-      "hint": "On the Arc, [R] accept. Then on Deals, keep deliveries.",
+      "hint": "On Deals, keep deliveries.",
       "faction": "Millwright's Union",
       "type": 1,
       "category": "ARC",
@@ -522,7 +522,7 @@
     },
     "arc_quest": {
       "body": "The Gear-Bench — keep timber country's contracts turning and the Union will teach you its deep word: the factory axis (🏭/⚙).",
-      "hint": "On the Arc, [R] accept. Then keep Millwright deliveries until READY; claim on the Arc row.",
+      "hint": "Keep Millwright deliveries.",
       "faction": "Millwright's Union",
       "type": 1,
       "category": "ARC",
@@ -603,7 +603,7 @@
     },
     "arc_quest": {
       "body": "Carry Water — keep Hearth Keeper deliveries until the kitchen trusts you.",
-      "hint": "On Deals, accept a Hearth Keeper row, deliver, claim on the Arc.",
+      "hint": "On Deals, accept a Hearth Keeper row, deliver.",
       "faction": "Hearth Keepers",
       "math_note": "Soft gate on Hearth Keepers trust standing, center 0.42, width 0.02 — fires at trust ≈0.437.",
       "state_predicates": [
@@ -642,7 +642,7 @@
     },
     "arc_quest": {
       "body": "The Water Teaching — keep carrying water for the Hearth Keepers, and they will teach you water itself (💧/🌊).",
-      "hint": "On the Arc, [R] accept. Then keep Hearth Keeper deliveries until READY; claim on the Arc row.",
+      "hint": "Keep Hearth Keeper deliveries.",
       "faction": "Hearth Keepers",
       "type": 1,
       "category": "ARC",
@@ -1226,7 +1226,7 @@
     },
     "arc_quest": {
       "body": "The Eagle's Word — watch your own village long enough and the Throne's axis resolves: blood under the eagle (🩸/🦅).",
-      "hint": "On the Arc, [R] accept. Then one more Village word: Icon [4], track, ripen, [R]. Claim when READY.",
+      "hint": "One more Village word: Icon [4], track, ripen, [R].",
       "faction": "Carrion Throne",
       "type": 1,
       "category": "ARC",
@@ -1268,7 +1268,7 @@
     },
     "arc_quest": {
       "body": "The Serfs' Word — walk the shared forest one more season and the tally resolves: debt over the dead (💸/💀).",
-      "hint": "On the Arc, [R] accept. Then one more Starter Forest word: Icon [4], track, ripen, [R]. Claim when READY.",
+      "hint": "One more Starter Forest word: Icon [4], track, ripen, [R].",
       "faction": "Void Serfs",
       "type": 1,
       "category": "ARC",
@@ -1621,7 +1621,7 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "14 Words — the enclave's vocabulary runs out; what the island cannot grow, the countries teach.",
-      "hint": "Icon [4] where a word still grows: track, ripen, [R]. When the ground refuses, claim a teaching on the Arc when its row reads READY.",
+      "hint": "Icon [4] where a word still grows: track, ripen, [R]. When the ground refuses, finish a teaching on the Arc.",
       "state_predicates": [
         {
           "type": "signature_size_gte",
@@ -1809,7 +1809,7 @@
     },
     "arc_quest": {
       "body": "The Bridge Teaching — hold the beacon once more, deliberately, and the Lamplighters will teach you the bridge (🌉/🪔).",
-      "hint": "Accept on Arc. Lanternfall, Druid [6]: [E] excites 🪔. Claim on Arc.",
+      "hint": "Lanternfall, Druid [6]: [E] excites 🪔.",
       "faction": "Lamplighters",
       "type": 1,
       "category": "ARC",
@@ -2714,7 +2714,7 @@
     "standing_grants": {},
     "arc_quest": {
       "body": "18 Words — walk through the door carrying every word the whole world taught you.",
-      "hint": "The island grew most of them; the far countries carry the rest. Claim what the teachers still owe you — the eagle's (🩸/🦅), the serfs' (💸/💀), the Ledger's (📜/🏰) — and harvest the words the wet country grows in its own registers: Icon hat (4), F tracks a loop, time ripens it, R incorporates, in any land where a word lives. 18 is the door's ask.",
+      "hint": "The island grew most of them; the far countries carry the rest. Finish what the teachers still owe you — the eagle's (🩸/🦅), the serfs' (💸/💀), the Ledger's (📜/🏰) — and harvest the words the wet country grows in its own registers: Icon hat (4), F tracks a loop, time ripens it, R incorporates, in any land where a word lives. 18 is the door's ask.",
       "state_predicates": [
         {
           "type": "signature_size_gte",

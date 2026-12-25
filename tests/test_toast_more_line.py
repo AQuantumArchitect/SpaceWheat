@@ -48,29 +48,19 @@ def test_more_path_never_accepts():
             fn), fn
 
 
-def test_held_lesson_line_reads_y_then_e_after_arc_attended():
+def test_the_dim_line_is_one_wording():
     hint = _func(PROG, "objective_more_hint")
-    assert "_way_to(MenuRegistry.PAGE_ARC)" in hint and '"%s for more" % _pause_key_words()' in hint
-    assert "page_walk(page)" in _func(PROG, "_way_to")
     assert '"%s more about this" % _pause_key_words()' in hint
     # the detail rides the verb `pause`: the line names the hat that carries it
     words = _func(PROG, "_pause_key_words")
     assert '_verb_key_of("pause")' in words and '_wearing_carrier("pause")' in words
     assert '_hat_key_carrying("pause")' in words
-    assert "charge_attended" in hint and "is_charge_hold" in hint
-    assert '!= "ready"' in hint  # a claimable lesson keeps the plain line
+    assert "charge_attended" not in hint and "is_charge_hold" not in hint
     assert "objective_more_hint()" in BANNER and "_more_label.text = hint" in BANNER
 
 
-def test_claim_on_charge_always_shows_the_line():
-    more = _func(PROG, "objective_more")
-    assert "_is_charge_ready(best)" in more and "_charge_route(best)" in more
-    assert '"ready"' in _func(PROG, "_is_charge_ready")
-    assert "route_claim(q)" in _func(PROG, "_charge_route")
-
-
 def test_hint_never_accepts():
-    for fn in (_func(PROG, "objective_more_hint"), _func(PROG, "_is_charge_ready")):
+    for fn in (_func(PROG, "objective_more_hint"),):
         assert not re.search(r"accept|submit", fn, re.I), fn
 
 

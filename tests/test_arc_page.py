@@ -81,6 +81,7 @@ def test_the_footer_and_key_hints_come_from_the_keymap():
     overlay = read_source(OVERLAY)
     footer = overlay.split("func _make_arc_footer")[1].split("\nfunc ")[0]
     assert "_verb_cue(" in footer
+    assert "ArcFooterAccept" in footer and "ArcFooterClaim" not in footer, "a story charge has no Claim"
     assert not re.search(r'text = "\[[A-Z]\]', footer), "a footer label spells its key by hand"
     assert "tabs" not in overlay.split("_close_hint.text = ")[1].split("\n")[0], "the footer names a tab key"
     verbs = json.loads(read_source("Core/Campaign/campaign.json"))["guide"]["keymap"]["verbs"]

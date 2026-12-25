@@ -50,9 +50,6 @@ def test_commitments_are_market_holds_arc_holds_the_story() -> None:
     charge = qm.split("func charge_quests")[1].split("func ")[0]
     assert "is_charge_hold" in charge
     assert "_furthest_fired_story_act" in charge
-    arc = src("UI/Overlays/ControlsOverlay.gd")
-    claim = arc.split("func _claim_selected_charge")[1].split("func ")[0]
-    assert "claim_quest" in claim
 
 
 def test_arc_and_charge_walk_cues_match_action_bar() -> None:
@@ -60,15 +57,15 @@ def test_arc_and_charge_walk_cues_match_action_bar() -> None:
     accept = guide.split("static func _door_accept")[1].split("static func ")[0]
     claim = guide.split("static func _door_claim")[1].split("static func ")[0]
     assert '_go(MenuRegistry.PAGE_ARC)' in accept and '[["Accept", _verb("accept")]]' in accept
-    assert 'MenuRegistry.PAGE_ARC if signed' in claim and '[["Claim", _verb("claim")]]' in claim
+    assert '_go(MenuRegistry.PAGE_DEALS)' in claim and '[["Claim", _verb("claim")]]' in claim
+    assert 'MenuRegistry.PAGE_ARC' not in claim
 
     arc = src("UI/Overlays/ControlsOverlay.gd")
     actions = arc.split("func _declare_tab_actions")[1].split("\nfunc ")[0]
     assert 'if arc_kind == "offered":' in actions
     verbs = json.loads(src("Core/Quests/data/campaign_runtime.json"))["guide"]["keymap"]["verbs"]
     assert '"%s": {"label": "Accept"}' % verbs["accept"] in actions
-    assert 'elif arc_kind == "ready":' in actions
-    assert '"%s": {"label": "Claim"}' % verbs["claim"] in actions
+    assert '"ready"' not in actions and '"Claim"' not in actions
     assert "push_action_infos(infos)" in actions
     context = src("UI/Managers/UIContextController.gd")
     assert "overlay.get_action_info(action_key)" in context

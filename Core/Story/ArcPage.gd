@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## The page is a list of charges grouped by arc:
 ##   offered   a story offer waiting for Accept (Core/Quests QuestManager.story_offers)
-##   held      an accepted story beat or signed lesson (QuestManager.charge_quests)
+##   held      a held story beat or lesson (QuestManager.charge_quests)
 ## The page shows the graph you stand in: the charges whose arc sits on that place or on
 ## a place directly under it.
 ## A charge is one quest, a story beat or a lesson. An arc is a section; a section is indented one `›` for each
@@ -85,8 +85,8 @@ static func structure(qm, farm = null) -> Dictionary:
 	return out
 
 
-## The doors ahead: what the old Arc room listed (IntroVoice.doors_ahead) that is not on the
-## page as an offered or held charge: the live lesson you have not signed. In the language's
+## The doors ahead: what IntroVoice.doors_ahead names that is not on the page as an
+## offered or held charge. In the language's
 ## own terms they are DARK: a section after the lit ones, its charges read with no
 ## measurement (`?`), no light lit, nothing to accept.
 static func _append_doors_ahead(out: Dictionary, qm, here: Array) -> void:
@@ -133,7 +133,6 @@ static func build(qm, farm) -> Dictionary:
 		var lines := ChargeGlyph.lines_for(q.get("state_predicates", []),
 				null if bool(it.get("dark", false)) else qm, null if bool(it.get("dark", false)) else farm)
 		it["lines"] = lines
-		it["ready"] = str(q.get("status", "")) == "ready"
 		it["title"] = IntroVoice.quest_title(q)
 		it["hat"] = str(q.get("hat", ""))
 		it["row_line"] = row_line(it, lines)
@@ -158,11 +157,8 @@ static func row_line(it: Dictionary, lines: Array) -> Dictionary:
 	var lead := ChargeGlyph.lead(lines)
 	if not lead.is_empty() and lead.get("form", "") == ChargeGlyph.FORM_GLYPH:
 		return lead
-	var met = null
-	if bool(it.get("held", false)):
-		met = bool(it.get("ready", false))
-	elif bool(it.get("ready", false)):
-		met = true
+	# A held charge is not yet met: it pays itself the moment it is.
+	var met = false if bool(it.get("held", false)) else null
 	var name := _scope_name(IntroVoice.quest_title(it["q"], true))
 	var scope := GlyphLanguage.ledger_scope(name, [])
 	return {"form": ChargeGlyph.FORM_GLYPH, "type": "", "scope": scope, "glyphs": [],

@@ -103,6 +103,7 @@ def test_biome_change_reaches_quests_after_a_load():
 def test_satisfied_but_unready_quest_waits_instead_of_naming_claim():
     beat = src("Core/Campaign/Guide.gd").split("static func _beat_step(")[1].split("\nstatic func ")[0]
     assert "is settling" in beat
+    assert "_door_claim" not in beat
 
 
 def test_lane_files_unlink_with_retry_on_windows():

@@ -139,8 +139,8 @@ def test_literalist_text_fixes():
     assert '"%s %d of %d held"' in _read("UI/Overlays/QuestBoard.gd")
     assert "the next door hasn't opened" in _read("UI/Overlays/ControlsOverlay.gd")   # the Charge room is gone; an empty Arc says so
     spec = _read("Core/Campaign/campaign.json")
-    assert "Claim the weave and it leaves you a 🍼" in spec
-    assert "Accept here, take one of their contracts on the Deals page" in spec
+    assert "The weave leaves you a 🍼" in spec
+    assert "In the Village, take one of their contracts on the Deals page" in spec
 
 
 def test_loom_post_game_soft_locks():

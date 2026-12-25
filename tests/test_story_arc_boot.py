@@ -55,13 +55,13 @@ def test_story_flags_fire_from_action_not_boot(rig_boot) -> None:
     pre = rig.run_turn(51, "story_flags", timeout_s=30.0).get("flags_fired", {})
     assert "forest_listener" not in pre, "forest_listener fired without the berries"
 
-    # The action: accept the forest's offer, incorporate berries until its
-    # count gate (3 in StarterForest) fills, claim — and forest_listener (the
-    # next beat, door rule) fires from that claim, not from anything at boot.
+    # The forest's beat signed itself. The action: incorporate berries until its
+    # count gate (3 in StarterForest) fills. It pays itself — and forest_listener
+    # (the next beat, door rule) fires from that, not from anything at boot.
     offers = rig.run_turn(52, "story_offers", timeout_s=30.0).get("story_offers", [])
-    q = next(o for o in offers if o.get("source_flag") == "forest_evolving")
-    acc = rig.run_turn(53, "accept_quest", quest_id=int(q["id"]), timeout_s=30.0)
-    assert acc.get("accepted", False), acc
+    assert not any(o.get("source_flag") == "forest_evolving" for o in offers), offers
+    held = rig.run_turn(53, "active_quests", full=True, timeout_s=30.0).get("quests", [])
+    assert any(a.get("source_flag") == "forest_evolving" for a in held), held
     berry_row = rig.run_turn(
         99,
         "consume_berry",
@@ -77,11 +77,10 @@ def test_story_flags_fire_from_action_not_boot(rig_boot) -> None:
         qs = rig.run_turn(turn, "active_quests", full=True, timeout_s=30.0).get("quests", [])
         mine = [a for a in qs if a.get("source_flag") == "forest_evolving"]
         if not mine:
-            break  # claimed already
-        if mine[0].get("status") == "ready":
-            rig.run_turn(turn + 1, "claim_quest", quest_id=int(mine[0]["id"]), timeout_s=30.0)
+            break  # paid
         turn += 2
         time.sleep(0.25)
+    assert not mine, "the charge never paid itself: %s" % mine
     story_row = _wait_for_story_flag(rig, "forest_listener", timeout_s=20.0)
     flags_fired = story_row.get("flags_fired", {})
     assert "forest_listener" in flags_fired, story_row

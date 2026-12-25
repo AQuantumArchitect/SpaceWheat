@@ -268,8 +268,6 @@ static func ranked_beats(qm = null) -> Array:
 				rank += 1000
 			if unsigned:
 				rank += 1
-			if _is_ready(q):
-				rank -= 2000
 			scored.append({"rank": rank, "i": scored.size(), "q": q})
 	# Ties keep pool order (the sort is not stable), as the single-best scan did.
 	scored.sort_custom(func(a, b):
@@ -313,10 +311,6 @@ static func _critical_path(requires: Dictionary, fired: Dictionary) -> Dictionar
 		for r in requires.get(fid, []):
 			stack.append(r)
 	return out
-
-
-static func _is_ready(q: Dictionary) -> bool:
-	return str(q.get("status", "")).to_lower() == "ready"
 
 
 # ---------------------------------------------------------------- resolver
@@ -485,14 +479,10 @@ static func _clock_stalled(q: Dictionary) -> Dictionary:
 static func _beat_step(q: Dictionary) -> Dictionary:
 	if str(q.get("status", "")) == Quest.STATUS_STORY:
 		return _door_accept(q)
-	if _is_ready(q):
-		return _door_claim(q)
 	var open := _open_predicates(q)
 	if open.is_empty():
-		# Satisfied, but the quest flips to ready on its own tick. Naming
-		# "Claim [R]" before then made R a refusal ("not ready yet") a strict
-		# follower pressed ten times (Find Lanternfall, after Chart; wave 16).
-		return _wait("%s is settling — wait a moment, then claim" % _title(q), q, "settle")
+		# Satisfied: the charge pays itself on its own tick. No verb to name.
+		return _wait("%s is settling — wait a moment" % _title(q), q, "settle")
 	return _across(open, q)
 
 
@@ -609,13 +599,6 @@ static func _tutorial_step() -> Dictionary:
 				q = t
 	if q.is_empty():
 		return {}
-	# A signed lesson runs the whole handshake: Accept on the Arc, do the work,
-	# Claim on the Arc page — the same door every story beat uses.
-	if bool(q.get("signed", false)):
-		if str(q.get("status", "")) == Quest.STATUS_STORY:
-			return _door_accept(q)
-		if _is_ready(q):
-			return _door_claim(q)
 	var walk = _walks().get("lesson:" + str(q.get("tutorial_teaches", "")), null)
 	if not (walk is Array):
 		return {}
@@ -680,8 +663,6 @@ static func _step(step: String, pred: Dictionary, q: Dictionary) -> Dictionary:
 				col = 0
 			if live_cols > 0 and not _is_revealed(biome, col):
 				return _reveal(col, q)
-		"attend_charge":
-			return _attend_charge(q)
 		"attend_each":
 			return _attend_each(pred, q)
 		"mass_strike":
@@ -764,21 +745,15 @@ static func _door_accept(q: Dictionary) -> Dictionary:
 	return _chord(_go(MenuRegistry.PAGE_ARC) + row + [["Accept", _verb("accept")]], q, "accept")
 
 
-## Claimed where it is held: a signed story beat on X's Arc tab, a
-## contract (Act 0's lesson included) on C's Deals page.
+## A held contract is claimed on C's Deals page. A story charge is never
+## claimed: it pays itself.
 static func _door_claim(q: Dictionary) -> Dictionary:
-	var qm = UIP._quest_manager()
-	var signed: bool = qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q))
-	var node := MenuRegistry.PAGE_ARC if signed else MenuRegistry.PAGE_DEALS
-	var idx := _arc_row_index(q) if signed else _commitment_index(q)
-	# A held beat off the page: walk to it, never name a bare Claim.
-	if signed and idx < 0:
-		return _travel(_arc_place_name(q), q)
+	var idx := _commitment_index(q)
 	var row: Array = []
 	if idx >= 0:
 		row = _page_to(idx) + _row(_title(q), idx)
-	var view: Array = [] if signed else _active_view_first()
-	return _chord(_go(node) + view + row + [["Claim", _verb("claim")]], q, "claim")
+	return _chord(_go(MenuRegistry.PAGE_DEALS) + _active_view_first() + row
+			+ [["Claim", _verb("claim")]], q, "claim")
 
 
 ## The Deals page can be left on its History view; its rows then are the
@@ -1813,21 +1788,6 @@ static func known_word_col(farm, rm, cols: int) -> Dictionary:
 
 
 ## A lesson that is a delivery (resource × quantity): gather it, then claim.
-## Right after the first Accept the lesson sits on the Arc page, and nothing has
-## yet sent the player there. Guidance, not a gate: once the Arc has been opened
-## (or the lesson is claimable, which skips this step) the walk moves on.
-static func _attend_charge(q: Dictionary) -> Dictionary:
-	var qm = UIP._quest_manager()
-	if qm == null or not qm.has_method("charge_attended") or bool(qm.charge_attended(UIP._active_farm())):
-		return {}
-	var keys: Array = _go(MenuRegistry.PAGE_ARC)
-	if keys.is_empty():
-		return {}
-	var c := _chord(keys, q, "attend charge")
-	c["text"] = "%s ❔ look at what you hold" % c["text"]
-	return c
-
-
 static func _deliver_lesson(q: Dictionary) -> Dictionary:
 	var res := str(q.get("resource", ""))
 	var need := int(q.get("quantity", 0))

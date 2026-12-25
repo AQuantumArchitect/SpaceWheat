@@ -76,7 +76,7 @@ def test_a_fresh_game_offers_wayfinding_and_chart_is_live(rig_boot):
                           listener_stdout="null", rig_log_profile="quiet",
                           extra_env={"RIG_UNLOCK_ALL": "0"})
     driver = HonestDrive(rig)
-    assert driver.step_live("wayfinding")[0] == "offer"
+    assert driver.step_live("wayfinding")[0] == "active", "the first lesson signs itself"
     assert driver.step_live("core_loop")[0] == ""
     # No lock on Chart: the Captain's press opens the Forest from home.
     assert tree_walk.chart_here(driver, "StarterForest") is None

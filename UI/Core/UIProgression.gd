@@ -159,7 +159,7 @@ static func is_escape_tab_active(tab_id: String) -> bool:
 ## unlocked" — NOT 0, which would mean "only step-0 verbs are live."
 const NO_TUTORIAL_SENTINEL := 999
 
-## Which Act-0 tutorial step is currently live. The lane auto-accepts into
+## Which Act-0 tutorial step is currently live. A lesson signs itself into
 ## active_quests; story_offers is still scanned so a stray unsigned tutorial
 ## cannot look like "Act 0 is over." Returns NO_TUTORIAL_SENTINEL only when
 ## no TUTORIAL quest is live in either pool.
@@ -262,11 +262,8 @@ static func route_accept() -> String:
 	return "tap " + _way_lead(MenuRegistry.PAGE_ARC) + "its row, then Accept [R]"
 
 
-## Signed story beats are claimed on the Arc; market contracts on Deals.
-static func route_claim(q: Dictionary = {}) -> String:
-	var qm = _quest_manager()
-	if not q.is_empty() and qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q)):
-		return "tap " + _way_lead(MenuRegistry.PAGE_ARC) + "its row, then Claim [R]"
+## Market contracts are claimed on Deals; story charges pay themselves.
+static func route_claim() -> String:
 	if not load("res://Core/Campaign/SurfaceGraph.gd").reaches(MenuRegistry.PAGE_DEALS):
 		return _way_to(MenuRegistry.PAGE_DEALS)
 	return "tap " + _way_lead(MenuRegistry.PAGE_DEALS) + "its row for details, then Claim [R]"
@@ -330,7 +327,7 @@ static func puzzle_home(q: Dictionary) -> String:
 	var qm = _quest_manager()
 	var signed: bool = qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q))
 	if str(q.get("status", "")) == "ready":
-		return MenuRegistry.PAGE_ARC if signed else "commitments"
+		return "commitments"
 	if _is_board_ask(q) and not signed:
 		return "commitments"
 	return "field"
@@ -384,35 +381,11 @@ static func objective_more() -> String:
 	var how := objective_detail()
 	if how != "" and how != body:
 		parts.append(how)
-	# Claiming on the Arc always has something to say: where the held lesson
-	# is claimed. The dim line shows there too, never an empty card.
-	if parts.is_empty() and _is_charge_ready(best):
-		parts.append(_charge_route(best))
 	return "\n\n".join(parts)
 
 
-static func _is_charge_ready(q: Dictionary) -> bool:
-	var qm = _quest_manager()
-	return qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q)) \
-			and str(q.get("status", "")) == "ready"
-
-
-static func _charge_route(q: Dictionary) -> String:
-	return route_claim(q)
-
-
-## The dim under-line's wording. Once the player has attended to the Arc it is
-## optional, so a held (accepted, not yet claimable) lesson reads
-## "[Y] then [E] for more": go to the Arc, then E for the held lesson's detail.
-## Otherwise the plain "[E] more about this". Info only either way.
+## The dim under-line's wording. Info only.
 static func objective_more_hint() -> String:
-	var best := _banner_quest()
-	var qm = _quest_manager()
-	if not best.is_empty() and qm != null and qm.has_method("is_charge_hold") \
-			and bool(qm.is_charge_hold(best)) and str(best.get("status", "")) != "ready" \
-			and qm.has_method("charge_attended") and bool(qm.charge_attended(_active_farm())):
-		var way := _way_to(MenuRegistry.PAGE_ARC)
-		return ("%s then " % way if way != "" else "") + "%s for more" % _pause_key_words()
 	return "%s more about this" % _pause_key_words()
 
 
@@ -1050,7 +1023,7 @@ static func _decorate_objective(q: Dictionary) -> String:
 		var claim := _claim_walk_line(q)
 		if claim != "":
 			return claim
-		return "▸ to claim: " + route_claim(q)
+		return "▸ to claim: " + route_claim()
 	var travel := _travel_line(q)
 	if travel != "":
 		return travel
@@ -3290,14 +3263,12 @@ static func _discover_walk_line() -> String:
 
 static func _teaching_walk_line() -> String:
 	# lantern_teaching: one next key. Unsigned Arc accept; rail; the Druid hat;
-	# [E] Superpose until 🪔 55%; then claim. Do not dump the paragraph.
+	# [E] Superpose until 🪔 55%. Do not dump the paragraph.
 	var q := _banner_quest()
 	if str(q.get("status", "")) == Quest.STATUS_STORY:
 		if _menu_open():
 			return "▸ [R] Accept"
 		return _guide().page_walk(MenuRegistry.PAGE_ARC)
-	if str(q.get("status", "")) == "ready":
-		return _claim_walk_line(q)
 	if _in_icon_submenu() or _menu_open():
 		return "▸ ESC closes"
 	var cross := _cross_to("Lanternfall")
@@ -3323,8 +3294,6 @@ static func _teaching_target() -> Dictionary:
 		if _menu_open():
 			return {"key": "R", "hat": druid, "biome": ""}
 		return {"key": _page_key(MenuRegistry.PAGE_ARC), "hat": druid, "biome": ""}
-	if str(q.get("status", "")) == "ready":
-		return {"key": _page_key(MenuRegistry.PAGE_DEALS), "hat": druid, "biome": coast}
 	if _in_icon_submenu() or _menu_open():
 		return {"key": "", "hat": druid, "biome": coast}
 	var abm := _active_biome_manager()
@@ -3347,8 +3316,6 @@ static func teaching_wrong_hat_refusal() -> String:
 	if q.is_empty() or not _is_teaching_ask(q):
 		return ""
 	if str(q.get("status", "")) == Quest.STATUS_STORY:
-		return ""
-	if str(q.get("status", "")) == "ready":
 		return ""
 	if str(ToolConfig.get_current_frame()) == ToolConfig.FRAME_DRUID:
 		return ""
@@ -3705,9 +3672,7 @@ static func redirect_locked(what: String = "") -> void:
 	if status == Quest.STATUS_STORY:
 		route = MenuRegistry.PAGE_ARC
 	elif status == "ready":
-		var qm_r = _quest_manager()
-		var best_r := _best_objective()
-		route = MenuRegistry.PAGE_ARC if qm_r != null and qm_r.has_method("is_charge_hold") and bool(qm_r.is_charge_hold(best_r)) else "commitments"
+		route = "commitments"
 	# Wave 20 distractible: the Spark hat still said "further down Act 0" in Act 4.
 	var when := "further down Act 0" if current_tutorial_step() != NO_TUTORIAL_SENTINEL else "later in the story"
 	var line := ("🔒 %s unlocks %s — now: %s" % [what, when, obj]) if what != "" \

@@ -117,7 +117,7 @@ def test_arc_face_is_a_postcard_not_a_ledger():
     assert 'PredicateGloss.formula' not in row, "formula leaked onto the Arc face"
     assert '"act %d"' not in row and "act %d ·" not in row, "internal act numbers on the face"
     assert "0.00 / 0.85" not in row and "%.2f / 0.85" not in row
-    assert '"READY"' in row and '"OPEN"' in row, "the selected row wears its state"
+    assert '"OPEN"' in row and '"READY"' not in row, "the selected row wears its state"
 
 
 def test_arc_inspect_keeps_the_formula_for_the_literalist():

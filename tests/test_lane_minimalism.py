@@ -26,14 +26,19 @@ def src(p: Path) -> str:
     return p.read_text(encoding="utf-8")
 
 
-def test_lane_auto_accepts_all_tutorial_including_the_mill():
+def test_story_charges_sign_and_pay_themselves():
     text = src(QM)
-    accepts = text.split("func _tutorial_auto_accepts")[1].split("\nfunc ")[0]
-    assert '== "TUTORIAL"' in accepts
-    claims = text.split("func _tutorial_auto_advances")[1].split("\nfunc ")[0]
-    assert "state_predicates" in claims
-    offer = text.split("func offer_tutorial_quest")[1].split("func _tutorial_auto_accepts")[0]
-    assert "_tutorial_auto_accepts(q)" in offer
+    charge = text.split("func _is_story_charge")[1].split("\nfunc ")[0]
+    assert '"TUTORIAL"' in charge and '"ARC"' in charge and "Quest.SOURCE_STORY" in charge
+    assert "market_offer_id" in charge
+    signs = text.split("func _signs_itself")[1].split("\nfunc ")[0]
+    assert "_is_story_charge(quest)" in signs and "branch_group" in signs
+    pays = text.split("func _pays_itself")[1].split("\nfunc ")[0]
+    assert "_is_story_charge(quest)" in pays and "state_predicates" in pays
+    assert "branch_group" not in pays
+    for fn in ("offer_tutorial_quest", "offer_story_quest"):
+        offer = text.split("func %s(" % fn)[1].split("\nfunc ")[0]
+        assert "_signs_itself(q)" in offer and "accept_quest(q)" in offer, fn
 
 
 def test_auto_tutorial_has_no_toast():
@@ -91,7 +96,7 @@ def test_act0_hints_are_the_ask_not_a_keymap():
     steps = json.loads(TUTORIAL.read_text(encoding="utf-8"))["steps"]
     by_teach = {s["tutorial_teaches"]: s for s in steps}
     assert "gather" in by_teach["core_loop"]["tutorial_hint"]
-    assert "Deals" in by_teach["contracts"]["tutorial_hint"] and "Arc" in by_teach["contracts"]["tutorial_hint"]
+    assert "Deals" in by_teach["contracts"]["tutorial_hint"] and "Village" in by_teach["contracts"]["tutorial_hint"]
     assert "Starter Forest" in by_teach["wayfinding"]["tutorial_hint"]
     for s in steps:
         hint = s["tutorial_hint"]
@@ -675,7 +680,7 @@ def test_after_strike_the_plot_stays_attended_and_f_does_not_attend():
 def test_lantern_teaching_names_one_next_key():
     """lantern_teaching: toast R-holds-reference / E-compares vs action bar
     Track-first / Loops, Ace [8] vs Icon [5]. Origin ask_line dumped the
-    paragraph. One next key: Arc accept, rail, the Druid, [E], then [C].
+    paragraph. One next key: Arc accept, rail, the Druid, [E].
     Do not dump the paragraph. Do not mill leftover first_breath."""
     prog = src(PROG)
     assert "func _is_teaching_ask" in prog
@@ -695,13 +700,13 @@ def test_lantern_teaching_names_one_next_key():
     assert "Lanternfall" in walk
     assert "_hat_cue(ToolConfig.FRAME_DRUID)" in walk
     assert "[E] Superpose" in walk
-    assert "_claim_walk_line" in walk
+    assert "_claim_walk_line" not in walk, "a teaching pays itself: there is nothing to claim"
     assert "ask_line" not in walk
     target = prog.split("static func _teaching_target()")[1].split("\nstatic func ")[0]
     assert "_page_key(MenuRegistry.PAGE_ARC)" in target
     assert "_hat_key_for_frame(\"druid\")" in target
     assert '"E"' in target
-    assert "_page_key(MenuRegistry.PAGE_DEALS)" in target
+    assert "PAGE_DEALS" not in target
     assert "Lanternfall" in target
     text_fn = prog.split("static func objective_text()")[1].split("static func ")[0]
     assert "_is_teaching_ask(best)" in text_fn
@@ -731,7 +736,7 @@ def test_lantern_teaching_names_one_next_key():
     assert "[%s]" % HK["druid"] in hint
     assert "[E]" in hint
     assert "🪔" in hint
-    assert "on Arc" in hint
+    assert "accept" not in hint.lower() and "claim" not in hint.lower()
     assert "Druid" in hint
     assert len(hint) <= 70
     assert "Icon hat (%s)" % HK["icon"] not in hint
@@ -1093,7 +1098,7 @@ def test_plant_short_does_not_advertise_c_or_icon_first():
     assert len(chint) <= 70
     teach = next(f for f in flags if f.get("id") == "lumber_flows")
     thint = str(teach.get("arc_quest", {}).get("hint", ""))
-    assert "Deals" in thint and "Arc" in thint
+    assert "Deals" in thint and "accept" not in thint.lower(), "the teaching signs itself"
     assert len(thint) <= 70
     obj = prog.split("static func objective_text()")[1].split("static func ")[0]
     assert "if _is_plant_ask(best):" in obj

@@ -54,19 +54,17 @@ def test_targets_parse_matches_gloss_kinds():
     assert sr.GATE_FRAMES["bell"] == "operator"
 
 
-def test_tutorial_clocks_follow_signed_lessons():
+def test_every_lesson_signs_and_pays_itself():
     recipes = {
         name: sr.compile_quest({**step, "category": "TUTORIAL"})
         for name, step in _tutorial().items()
     }
-    loop = recipes.pop("core_loop")
-    assert loop["auto_accept"] is True and loop["auto_claim"] is True
+    for name, recipe in recipes.items():
+        assert recipe["auto_accept"] is True and recipe["auto_claim"] is True, name
+        assert set(recipe["keys"]) >= {STEP, "G"}, name
+    loop = recipes["core_loop"]
     assert loop["kind"] == "gate"
     assert set(loop["keys"]) >= {ATTEND, GATHER, STRIKE, CAPTAIN_LOOP, ACE}
-    for name, recipe in recipes.items():
-        assert recipe["auto_accept"] is False, name
-        assert recipe["auto_claim"] is False, name
-        assert set(recipe["keys"]) >= {STEP, "R"}, name
     contracts = recipes["contracts"]
     assert contracts["kind"] == "contracts_kept_gte"
     assert set(contracts["keys"]) >= {STEP, "R"}
@@ -79,7 +77,7 @@ def test_village_to_mill_kinds():
     wheel = sr.compile_flag(flags["arc_handover"])
     assert wheel["kind"] == "handshake"
     assert wheel["auto_claim"] is True
-    assert set(wheel["keys"]) >= {STEP, "R"}
+    assert set(wheel["keys"]) >= {STEP, "G"} and "R" not in wheel["keys"], "nothing to accept"
     stirs = sr.compile_flag(flags["village_stirs"])
     assert stirs["kind"] == "standing"
     assert STEP in stirs["keys"] and "💨" in stirs["teaches"]
@@ -199,3 +197,10 @@ def test_walks_to_reads_the_last_page_step_of_a_line():
     assert sr.walks_to(through, "Deals") and not sr.walks_to(through, "Arc")
     assert sr.walks_to(f"📜 toast | ▸ Deals [{step}] — the 🧺 trade", "DEALS")
     assert not sr.walks_to("▸ [R] Claim", "Deals")
+
+
+def test_a_branch_beat_waits_for_accept():
+    flags = _flags()
+    path = sr.compile_flag(flags["village_path_commons"])
+    assert path["auto_accept"] is False and path["auto_claim"] is True
+    assert set(path["keys"]) >= {STEP, "R", "G"}

@@ -401,11 +401,6 @@ def main():
                 q = h.active_for(fid)
                 if not q:
                     break
-                if q.get("status") == "ready":
-                    h.claim_on_charge(q)
-                    go("time_skip", phrames=40)
-                    print(f"    [{fid}] claimed -> fired={fid in flags()} held={bool(h.active_for(fid))}")
-                    continue
                 if fid.endswith("_door"):
                     go("time_skip", phrames=60)     # the door's work is the chart, already done
                 else:
@@ -433,11 +428,6 @@ def main():
             q = h.active_for(fid)
             if not q:
                 break
-            if q.get("status") == "ready":
-                h.claim_on_charge(q)
-                go("time_skip", phrames=40)
-                print(f"    [{fid}] claimed -> fired={fid in flags()}")
-                continue
             if work:
                 work(rnd)
             else:
@@ -518,23 +508,8 @@ def main():
             go("time_skip", phrames=150)           # current_biome=work_biome → flip ready
             idx, st, qid = arc_commitment()
             print(f"  [claim {north}/{south} #{attempt}] arc idx={idx} status={st} berry={berry(work_biome)}")
-            if st == "ready":
-                hd().choose_story_row("y", accept_snippet)         # claim on the Arc page
-                if not word_known(north, south):
-                    hd().claim_on_commitments(qid)                 # or on the held Deals row
-                if not word_known(north, south) and qid >= 0:
-                    # Row beyond the 6-row cap — claim through the SAME
-                    # QuestManager seam by id. NOTE: a claim that "succeeds"
-                    # without teaching means the signature REFUSED the pair
-                    # (Farm.discover_icon: north must be new) — a data problem,
-                    # not a driver problem.
-                    r = go("complete_or_claim", quest_id=qid)
-                    print(f"    (claim by id: {bool(r.get('completed_or_claimed'))})")
-            else:
-                if work is not None:
-                    work()          # chapter-specific readiness ritual (e.g. the lamp hold)
-                else:
-                    incorporate(bn=work_biome)
+            if work is not None and not word_known(north, south):
+                work()          # chapter-specific readiness ritual (e.g. the lamp hold)
         ok = word_known(north, south)
         print(f"  {north}/{south} learned: {ok}")
         return ok

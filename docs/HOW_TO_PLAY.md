@@ -35,9 +35,9 @@ you a chain of small asks; the first is to Chart the Forest from home.
    plays a paused world on, and with time running it fast-forwards (1🍞): let the
    odds spin. **Q** plays back what you saw, free.
 6. The **Deals** page (step to it with `.`) is the quest board: market offers to
-   accept, and your active commitments. Early tutorial steps appear among the offers — each teaches
-   one mechanic and its progress bar fills as the live state approaches the
-   ask. The bar is the teacher.
+   accept, and your active commitments. The lessons sit on the Arc page with the story, each
+   in the place it happens; each takes itself on, teaches one mechanic, and its
+   bar fills as the live state approaches the ask. The bar is the teacher.
 
 That's the core loop. Everything else in the game is a deepening of it.
 
@@ -92,7 +92,7 @@ The early acts advance on **kept contracts**: accept a delivery on the board
 (step to the **Deals** page), gather fresh, claim it on the same page.
 Every kept contract raises that faction's standing — and standing is the
 early game's whole ladder: factions **teach** you their words when they
-count you reliable (the claim of a teaching quest IS the lesson), taught
+count you reliable (finishing a teaching quest IS the lesson), taught
 words **plant** (Icon-hat R on an empty plot authors the biome's
 Hamiltonian), and a faction that trusts you **pays better** (the ⭐ bonus on
 its board rows). The objective portal (top-right) always names the one live

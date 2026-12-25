@@ -5,11 +5,11 @@ drive (🍄/🧪/honest_opening.py) may only send key presses plus the read verb
 a sighted player's eyes stand in for — no fire_flag, grant_standing,
 time_skip, accept_quest or claim seams (it refuses them itself).
 
-Wayfinding is offered first: the drive accepts it on the Arc and Charts the
-Starter Forest from the Demos, then uses the orbit grace period, Mass Strike
-and Mass Gather. Core Loop signs itself. Superposition, Entanglement,
-Contracts and Reap the Season are accepted on the Arc too, and each signed
-lesson is claimed on Charge after its work.
+No lesson is taken by hand: each signs itself when offered and pays itself when
+its gate holds, and so does every story beat. The only offer the drive accepts on
+the Arc is one branch of a choice (a village path). Wayfinding is first: the drive
+Charts the Starter Forest from the Demos, then uses the orbit grace period, Mass
+Strike and Mass Gather.
 The test requires progress through new_voices and prints the drive report
 with the first stage that could not be reached and its reason.
 
@@ -31,10 +31,9 @@ LONG = pytest.mark.skipif(os.environ.get("SW_SKIP_LONG") == "1",
 REQUIRED = [
     "act0:wayfinding", "act0:core_loop", "act0:superposition",
     "act0:entanglement", "act0:contracts", "act0:reap_season",
-    "first_harvest", "arc_handover:offered", "arc_handover:accepted",
-    "village_stirs:offered", "village_stirs:accepted",
-    "village_stirs:ready", "village_stirs:claimed",
-    "first_breath:offered", "first_breath:claimed",
+    "first_harvest", "arc_handover:claimed",
+    "village_stirs:signed", "village_stirs:claimed",
+    "first_breath:signed", "first_breath:claimed",
     "spiral_breaks:claimed", "new_voices:claimed",
 ]
 

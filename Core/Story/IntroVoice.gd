@@ -28,7 +28,7 @@ static func welcome_title() -> String:
 
 
 static func welcome_fiction() -> PackedStringArray:
-	# Identity only. The how lives on Guide. The 1D lane auto-accepts
+	# Identity only. The how lives on Guide. The first lesson signs itself
 	# onto the gold banner after dismiss — welcome does not send you
 	# to Arc for a door you already hold. Optional offers wait on Arc.
 	return PackedStringArray([
@@ -66,12 +66,14 @@ static func welcome_footer() -> String:
 	return "Tap anywhere (or press F) to begin."
 
 
-## True when this is the 1D lane — already accepted for the player.
+## True for a lesson, which is already taken for the player.
 ## Banner is the tracker; a toast here is a second gold card.
 static func is_auto_tutorial(quest: Dictionary, qm = null) -> bool:
-	if qm != null and qm.has_method("tutorial_auto_accepts"):
-		return bool(qm.tutorial_auto_accepts(quest))
-	return str(quest.get("category", "")) == "TUTORIAL"
+	if str(quest.get("category", "")) != "TUTORIAL":
+		return false
+	if qm != null and qm.has_method("signs_itself"):
+		return bool(qm.signs_itself(quest))
+	return true
 
 
 ## `bare` keeps a faction fallback as the English name, for scope strings and lookups;
@@ -541,8 +543,6 @@ static func beat_from_quest(quest: Dictionary, tense: String) -> Dictionary:
 	var cat := str(quest.get("category", ""))
 	var status := str(quest.get("status", "")).strip_edges()
 	var kind := "live_tutorial" if cat == "TUTORIAL" and tense == "live" else "arc_quest"
-	if cat == "TUTORIAL" and status == "story":
-		kind = "arc_quest"
 	# READY / accepted live work is NOW. Arc G must not paint OPEN+[R] Accept
 	# on a quest accept_quest already holds (timber_rhythm handshake).
 	if tense == "live" and status != "" and status != "story":
@@ -764,7 +764,7 @@ static func _best_unsigned_offer(qm) -> Dictionary:
 		if not (q is Dictionary):
 			continue
 		var cat := str(q.get("category", ""))
-		if cat not in ["ARC", "TUTORIAL"]:
+		if cat != "ARC":
 			continue
 		var src := str(q.get("source_flag", ""))
 		if not _unsigned_still_open(q, qm):
@@ -775,12 +775,6 @@ static func _best_unsigned_offer(qm) -> Dictionary:
 			if qm.has_method("flag_door_is_resolved") \
 					and bool(qm.flag_door_is_resolved(src)):
 				continue
-		if cat == "TUTORIAL":
-			var trank := int(q.get("tutorial_step", 0))
-			if trank < best_rank:
-				best_rank = trank
-				best = q
-			continue
 		var rank := _catalog_rank(q, tables)
 		if rank < best_rank:
 			best_rank = rank

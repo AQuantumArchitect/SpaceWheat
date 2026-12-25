@@ -397,6 +397,10 @@ func _run() -> void:
 	# The lock: Reap not yet unlocked (a tutorial quest before its step, enforcement
 	# on), so the entry has no hold: Shift+Q fires Mass Gather on press, held or not.
 	var qm = shell.quest_manager
+	# The boot's own first lesson signs itself; only the probe's lesson may name the step.
+	for id in qm.active_quests.keys():
+		if str(qm.active_quests[id].get("category", "")) == "TUTORIAL":
+			qm.active_quests.erase(id)
 	qm.active_quests["probe_tutorial"] = {"category": "TUTORIAL", "tutorial_step": 1}
 	OS.set_environment("RIG_UNLOCK_ALL", "0")
 	rules["reap_live_when_locked"] = UIProgression.is_verb_active("reap")

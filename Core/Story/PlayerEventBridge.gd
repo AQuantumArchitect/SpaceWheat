@@ -193,7 +193,7 @@ func _on_quest_completed(qid: int, rewards: Dictionary) -> void:
 
 
 func _on_quest_ready_to_claim(qid: int) -> void:
-	# An auto-advancing tutorial step claims ITSELF one line after this signal
+	# A self-paying charge claims ITSELF one line after this signal
 	# (mark_quest_ready → claim_quest) — a gold "C then U, then R" toast for it
 	# is advice for an action the player cannot take by the time they read it
 	# (anti-gating: false-help). The signal fires while the quest is still in
@@ -205,8 +205,8 @@ func _on_quest_ready_to_claim(qid: int) -> void:
 			var silent := false
 			if _quest_manager.has_method("silent_auto_claims"):
 				silent = bool(_quest_manager.silent_auto_claims(q))
-			elif _quest_manager.has_method("tutorial_auto_advances"):
-				silent = bool(_quest_manager.tutorial_auto_advances(q))
+			elif _quest_manager.has_method("pays_itself"):
+				silent = bool(_quest_manager.pays_itself(q))
 			# Banner already tracks the live ask (mill DELIVERY included).
 			# A gold 🏆 on top of "Deliver 2× 🌾" was a second card.
 			if not silent:

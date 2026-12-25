@@ -18,19 +18,33 @@ DATA = ROOT / "Core" / "Quests" / "data"
 BEFORE = ROOT / "tests" / "fixtures" / "stage7_before"
 
 # {(beat_id, field): after} for the arc_quest text a step changes.
-FLAG_TEXT: dict = {}
+FLAG_TEXT: dict = {
+    ("arc_handover", "hint"): "Open the Arc. Tap a row to read it.",
+    ("arc_handover", "math_note"): "Handshake, not a second reap. The old state_predicates asked for gate_sequence_contains reap×1 — the same durable ledger count first_harvest and the tutorial capstone already spent. The beat signs and pays itself when it fires. Parallel-dev leftover: a ready stall on C for work the player had just finished.",
+    ("woodlot_contact", "hint"): "On Deals, accept a Millwright row, deliver.",
+    ("lumber_flows", "hint"): "On Deals, keep deliveries.",
+    ("timber_rhythm", "hint"): "Keep Millwright deliveries.",
+    ("spring_contact", "hint"): "On Deals, accept a Hearth Keeper row, deliver.",
+    ("spring_connects", "hint"): "Keep Hearth Keeper deliveries.",
+    ("eagle_overhead", "hint"): "One more Village word: Icon [" + HAT["icon"] + "], track, ripen, [R].",
+    ("serfs_ledger", "hint"): "One more Starter Forest word: Icon [" + HAT["icon"] + "], track, ripen, [R].",
+    ("edge_of_the_enclave", "hint"): "Icon [" + HAT["icon"] + "] where a word still grows: track, ripen, [R]. When the ground refuses, finish a teaching on the Arc.",
+    ("lantern_teaching", "hint"): "Lanternfall, Druid [" + HAT["druid"] + "]: [E] excites 🪔.",
+    ("the_door_stays_open", "hint"): "The island grew most of them; the far countries carry the rest. Finish what the teachers still owe you — the eagle's (🩸/🦅), the serfs' (💸/💀), the Ledger's (📜/🏰) — and harvest the words the wet country grows in its own registers: Icon hat (" + HAT["icon"] + "), F tracks a loop, time ripens it, R incorporates, in any land where a word lives. 18 is the door's ask.",
+}
 # {(tutorial_teaches, field): after} for the lesson text a step changes.
 LESSON_TEXT: dict = {
-    ("contracts", "tutorial_hint"): "Check the Arc. In the Village, Deals: keep a Millwright contract.",
-    ("core_loop", "body"): "The Demos sleeps — wheat and people, waiting. Go Up to it with the Captain's Up. "
-        "On the Captain [" + HAT["captain"] + "], press F to attend a plot. Wear the Ace [" + HAT["ace"] + "] and press R to strike "
-        "its qubit and collapse it. The Ace also holds the clock: E pauses the world, F runs it on, Q plays it back. "
-        "Return to the Captain [" + HAT["captain"] + "] and press Q to gather what the collapse leaves behind. With a mouse, "
-        "tap a plot to attend it, tap again to strike it, and hold it to gather.",
+    ("wayfinding", "body"): "The Demos is one country on a wider island. Past the hedge, the Starter Forest keeps older words in fog. In the Demos, put the cursor on 🦅/🐇 and press Captain [" + HAT["captain"] + "] [R] Chart, which costs nothing. That opens the forest: stand under its canopy. Attend every bubble by hand: tap one to select it, tap again to open it (on the Captain, F does the same; on the Ace, R strikes; on the Captain, Q gathers). Then drag the empty dark to turn the graph and see it from every side. Last, hold Shift and tap bubbles to select many, then on the Ace Shift+R strikes them all, and on the Captain Shift+Q gathers what they banked and lets those plots go.",
+    ("core_loop", "body"): "The Demos sleeps — wheat and people, waiting. Go Up to it with the Captain's Up. On the Captain [" + HAT["captain"] + "], press F to attend a plot. Wear the Ace [" + HAT["ace"] + "] and press R to strike its qubit and collapse it. The Ace also holds the clock: E pauses the world, F runs it on, Q plays it back. Return to the Captain [" + HAT["captain"] + "] and press Q to gather what the collapse leaves behind. With a mouse, tap a plot to attend it, tap again to strike it, and hold it to gather.",
     ("core_loop", "tutorial_hint"): "Up to the Demos. Captain F attends, Ace R strikes, Captain Q gathers.",
+    ("entanglement", "body"): "A qubit alone is a wheel. Two qubits woven together are a loom — touch one and the other answers, however far apart they drift. The weave leaves you a 🍼: an age of effort, ensouled — the only thing that can turn a season.",
+    ("contracts", "body"): "The Millwright's Union is buying wheat. In the Village, take one of their contracts on the Deals page and deliver it there. Kept contracts are how a small country eats — and how factions learn your name.",
+    ("contracts", "tutorial_hint"): "In the Village, Deals: keep a Millwright contract.",
+    ("contracts", "math_note"): "contracts_kept_gte counts market contracts kept for the faction; one Millwright 🌾 contract is guaranteed on the board while the lesson is open (lesson_offer: a standing deal on the lesson's own board, 2🌾 for 3🍞, held from Accept until the lesson closes).",
+    ("reap_season", "math_note"): "Fires on 1 recorded reap gate — a structural count over the durable gate ledger (survives save/load; a refused reap does not count). Reap only has material when attended plots are still in play (a gathered plot left the season). Reap costs follow the sequence 1,1,2,3,5,8,…🍼; the entanglement step paid your first.",
 }
 # {json_pointer: after} for named runtime values.
-RUNTIME_EDITS: dict = {}
+RUNTIME_EDITS: dict = {"/guide/walks/lesson:contracts": ["deliver_to"]}
 
 # Runtime keys the regroup owns. The unlock tables are compared by lesson below.
 REGROUPED = ("arcs", "beat_arcs", "lesson_arcs", "verb_unlocks", "menu_steps")
@@ -98,11 +112,12 @@ def test_no_lesson_rule_moved():
     assert {t for t, _ in LESSON_TEXT} <= set(before), "a pinned lesson that does not exist"
     for teaches, old in before.items():
         new = now[teaches]
+        # `signed` retired: every lesson signs itself.
         skip = ["tutorial_step", "signed", "hat"]
         # The contracts lesson moves to the place its arc sits on, and nowhere else.
         if teaches == "contracts" and new.get("biome") == "Village" and old["biome"] == "TheDemos":
             skip.append("biome")
-        assert "signed" not in new or new["signed"] == old.get("signed"), f"{teaches}.signed moved"
+        assert "signed" not in new, f"{teaches} is still signed by hand"
         _fields_equal(teaches, old, new, LESSON_TEXT, teaches, skip=skip)
 
 

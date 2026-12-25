@@ -226,7 +226,7 @@ static func _tutorial_quest(qm) -> Dictionary:
 
 ## Play out the tutorial chain through the real ready → claim path: each
 ## claim applies the step's rewards, fires its unlock_flags (loom_opens) and
-## chain-offers the next step (auto-accepted by the lane).
+## chain-offers the next step (which signs itself).
 static func _complete_tutorial(farm, qm, report: Dictionary) -> void:
 	if not farm.story_flags_fired.has("tutorial_seen") and qm.has_method("maybe_start_tutorial"):
 		qm.maybe_start_tutorial(farm)
@@ -288,6 +288,7 @@ static func _replay_ancestor(farm, qm, index: Dictionary, aid: String, anc: Arra
 	var flag: Dictionary = qm._story_flag_by_id(aid) if qm.has_method("_story_flag_by_id") else index[aid]
 	if flag.is_empty():
 		flag = index[aid]
+	var done_before: bool = qm.has_completed_flag(aid)
 	if not farm.story_flags_fired.has(aid):
 		qm._fire_story_flag(flag, farm)
 		report["fired"].append(aid)
@@ -298,12 +299,18 @@ static func _replay_ancestor(farm, qm, index: Dictionary, aid: String, anc: Arra
 	if aq.is_empty():
 		return
 	if qm.has_completed_flag(aid):
+		if not done_before:
+			report["doors"].append(aid)
 		return
 	var q := _find_arc_quest(qm, aid)
 	if q.is_empty():
 		# StoryEngine absent (bare harness): offer it the way StoryEngine does.
 		var qid_new: int = qm.offer_story_quest(aq.duplicate(true), aid)
 		q = qm.get_quest_by_id(qid_new)
+		# A beat with nothing to fill signs and pays itself as it is offered.
+		if qm.has_completed_flag(aid):
+			report["doors"].append(aid)
+			return
 	if q.is_empty():
 		report["notes"].append("no arc quest for %s" % aid)
 		return

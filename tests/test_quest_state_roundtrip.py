@@ -4,7 +4,7 @@ def test_quest_ledger_survives_save_load_roundtrip(rig_boot) -> None:
     # "no past contracts yet", the in-progress contract ceased to exist; only
     # wallet payouts survived. Save v6 persists the quest ledger
     # (QuestManager.to_save_dict → GameState.quest_state), so this test pins:
-    #   1. an ACCEPTED-but-unclaimed commitment survives the roundtrip with
+    #   1. a HELD-but-unpaid commitment survives the roundtrip with
     #      its id, status, and accepted_at intact — and does NOT also come
     #      back as a duplicate story offer for the same flag;
     #   2. a COMPLETED contract survives into History;
@@ -44,29 +44,29 @@ def test_quest_ledger_survives_save_load_roundtrip(rig_boot) -> None:
         assert row.get("ok", False), row
         return {(i.get("north", ""), i.get("south", "")) for i in row.get("icons", [])}
 
-    # Two teaching flags through the real firing path → two arc offers.
+    def held_by_flag():
+        row = step("active_quests", full=True)
+        return {str(q.get("source_flag", "")): q for q in row.get("quests", [])}
+
+    # Two teaching flags through the real firing path → two charges, signed as offered.
     for flag_id in ("village_stirs", "spring_connects"):
         fired = step("fire_flag", id=flag_id)
         assert fired.get("ok", False) and fired.get("fired", False), fired
+    held = held_by_flag()
+    assert "village_stirs" in held and "spring_connects" in held, held
     by_flag = offers_by_flag()
-    assert "village_stirs" in by_flag and "spring_connects" in by_flag, by_flag
+    assert "village_stirs" not in by_flag and "spring_connects" not in by_flag, by_flag
 
-    # COMPLETE village_stirs: accept → work (Millwright's Union access, the
-    # 2026-08-17 reorder's teachings-first road — berry_consumed_count_gte
-    # was replaced by standing_gte on the arc_quest's own state_predicates)
-    # → claim. grant_standing sets the channel directly rather than grinding
-    # the real delivery loop, same role consume_berry played before.
-    vs_id = int(by_flag["village_stirs"].get("id", -1))
-    assert step("accept_quest", quest_id=vs_id).get("accepted", False)
+    # COMPLETE village_stirs: work it (Millwright's Union access, the 2026-08-17
+    # reorder's teachings-first road) and it pays itself. grant_standing sets the
+    # channel directly rather than grinding the real delivery loop.
+    vs_id = int(held["village_stirs"].get("id", -1))
     assert step("grant_standing", faction="Millwright's Union",
                 deltas={"access": 0.2}).get("ok", True)
     step("press_key", key="ESCAPE", settle_frames=30)  # readiness polls per physics frame
-    assert step("complete_or_claim", quest_id=vs_id).get("completed_or_claimed", False)
 
-    # ACCEPT spring_connects and leave it in-progress (the QA repro's
-    # vanishing commitment).
-    sc_id = int(by_flag["spring_connects"].get("id", -1))
-    assert step("accept_quest", quest_id=sc_id).get("accepted", False)
+    # spring_connects stays in progress (the QA repro's vanishing commitment).
+    sc_id = int(held["spring_connects"].get("id", -1))
 
     pre = ledger()
     pre_active = {int(q["id"]): q for q in pre["active"]}
@@ -105,7 +105,7 @@ def test_quest_ledger_survives_save_load_roundtrip(rig_boot) -> None:
     assert step("grant_standing", faction="Hearth Keepers",
                 deltas={"trust": 0.8}).get("ok", True)
     step("press_key", key="ESCAPE", settle_frames=30)
-    assert step("complete_or_claim", quest_id=sc_id).get("completed_or_claimed", False)
+    step("press_key", key="ESCAPE", settle_frames=30)
     assert ("💧", "🌊") in signature_icons()
 
     # And a second roundtrip carries the grown history: both contracts in

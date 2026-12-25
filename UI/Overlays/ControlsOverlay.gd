@@ -206,8 +206,8 @@ func _build_content(container: Control) -> void:
 # activation, or the badge is invisible exactly where it matters most:
 # the first open.
 func _on_activated() -> void:
-	# Reopening a menu shows the state as it is NOW: a beat that turned ready
-	# while the menu was shut must read ready, with its Claim chip live.
+	# Reopening a menu shows the state as it is NOW: a charge that was paid
+	# while the menu was shut is gone from the page.
 	_render_all()
 
 ## The Demos (Self tab) lists the biome's icons; the other tabs do not.
@@ -240,7 +240,7 @@ func _declare_tab_actions() -> void:
 				"F": {"label": "▶ Play"},
 			}
 		Tab.ARC:
-			# Row-kind honesty: Q (dismiss) and R (accept, claim) only act on the rows
+			# Row-kind honesty: Q (dismiss) and R (accept) only act on the rows
 			# they mean — a held charge took the keypress and silently refused while
 			# the chips promised Accept/Dismiss for the whole tab.
 			# Blank labels here make OverlayBase render "—" chips AND speak
@@ -252,11 +252,6 @@ func _declare_tab_actions() -> void:
 					"Q": {"label": "Dismiss"},
 					"E": {"label": "Flatten" if _arc_inspect_open else "Inspect"},
 					"R": {"label": "Accept"},
-				}
-			elif arc_kind == "ready":
-				infos = {
-					"E": {"label": "Flatten" if _arc_inspect_open else "Inspect"},
-					"R": {"label": "Claim"},
 				}
 			else:
 				infos = {
@@ -1189,9 +1184,8 @@ func _process(delta: float) -> void:
 		else:
 			_refresh_story_live()
 
-## The page is live: a beat turns ready while the tab is open, a reading moves, an
-## offer arrives. The lines, the light and the Claim chip must follow, or the banner
-## says Claim while R is gated off as "nothing on R here".
+## The page is live: a charge is paid while the tab is open, a reading moves, an
+## offer arrives. The lines and the light must follow.
 var _charge_live_accum: float = 0.0
 var _charge_live_sig: String = ""
 
@@ -1820,7 +1814,7 @@ func _on_action_e() -> void:
 func _on_action_r() -> void:
 	match _current_tab:
 		Tab.STORY:   _story_apply_verb("E")  # R label "Express" → engine E (strong commit / mass shift)
-		Tab.ARC:     _act_selected_arc()  # R = accept the offer, or claim the ready charge
+		Tab.ARC:     _act_selected_arc()  # R = accept the offer, or go to the held work
 		Tab.SELF:
 			# R = screw in = commit: assign cursor's icon to the selected icon slot.
 			var farm = InstrumentLocator.resolve_active_farm(self)
@@ -1918,7 +1912,7 @@ func _selected_arc_charge() -> Dictionary:
 	return charges[_arc_selected_idx]
 
 
-## What R, Q and the footer mean for the selected row: "offered", "ready", "held" or "".
+## What R, Q and the footer mean for the selected row: "offered", "held", "ahead" or "".
 func _selected_arc_kind() -> String:
 	var it := _selected_arc_charge()
 	if it.is_empty():
@@ -1927,17 +1921,7 @@ func _selected_arc_kind() -> String:
 		return "ahead"   # a door not open yet: dark, nothing to accept
 	if not bool(it.get("held", false)):
 		return "offered"
-	return "ready" if bool(it.get("ready", false)) else "held"
-
-
-func _arc_ready_count() -> int:
-	var n := 0
-	var qm = _arc_quest_manager()
-	if qm != null and qm.has_method("charge_quests"):
-		for q in qm.charge_quests():
-			if q is Dictionary and str(q.get("status", "")) == "ready":
-				n += 1
-	return n
+	return "held"
 
 
 func _build_arc_page() -> void:
@@ -1947,11 +1931,6 @@ func _build_arc_page() -> void:
 	_arc_page_node = null
 	_arc_detail_box = null
 	var charges: Array = _arc_charges()
-	var any_held := false
-	for it in charges:
-		any_held = any_held or bool(it.get("held", false))
-	if any_held and qm != null and qm.has_method("note_charge_attended"):
-		qm.note_charge_attended(farm)
 	_body_box.add_child(_make_arc_chapter_header())
 	if charges.is_empty():
 		# Charges on places the page does not show from here are not "not opened".
@@ -2018,7 +1997,7 @@ func _register_arc_rows() -> void:
 
 
 ## One row's tokens: its line as the glyph language wrote it, with its light made a
-## target. A click on the light does what the row's key does (accept, claim, or go to
+## target. A click on the light does what the row's key does (accept, or go to
 ## the work); a click elsewhere on the row only selects it.
 func _arc_row_tokens(it: Dictionary) -> Array:
 	var toks: Array = GlyphLine.tokens_from_text(str(it["row_line"].get("sentence", "")))
@@ -2052,8 +2031,6 @@ func _act_on_row(row: int) -> void:
 	match _selected_arc_kind():
 		"offered":
 			_accept_selected_arc()
-		"ready":
-			_claim_selected_charge()
 		"held":
 			_go_to_the_work()
 
@@ -2075,9 +2052,9 @@ func _fill_arc_detail() -> void:
 	head.add_theme_constant_override("separation", 10)
 	var badge := Label.new()
 	badge.name = "ArcBadge"
-	badge.text = {"offered": "OPEN", "ahead": "AHEAD", "ready": "READY", "held": "%d%%" % int(round(_charge_progress(q) * 100.0))}.get(kind, "")
+	badge.text = {"offered": "OPEN", "ahead": "AHEAD", "held": "%d%%" % int(round(_charge_progress(q) * 100.0))}.get(kind, "")
 	badge.add_theme_font_size_override("font_size", 11)
-	badge.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD if kind == "ready" else Color(0.5, 0.9, 0.55, 0.95))
+	badge.add_theme_color_override("font_color", Color(0.5, 0.9, 0.55, 0.95))
 	badge.custom_minimum_size = Vector2(52, 0)
 	head.add_child(badge)
 	var title := Label.new()
@@ -2165,10 +2142,9 @@ func _arc_inspect_text(it: Dictionary) -> String:
 			continue
 		lines.append("· %s" % PredicateGloss.summary(p, qm))
 		lines.append("    %s" % PredicateGloss.formula(p, qm))
-		if not bool(it.get("ready", false)):
-			var now_str := PredicateGloss.live(p, qm)
-			if now_str != "":
-				lines.append("    • " + now_str)
+		var now_str := PredicateGloss.live(p, qm)
+		if now_str != "":
+			lines.append("    • " + now_str)
 	return "\n".join(lines)
 
 
@@ -2196,15 +2172,6 @@ func _make_arc_footer() -> Control:
 		dismiss_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
 		ClickWire.attach(dismiss_lbl, func() -> void: handle_action(_verb_key("dismiss")))
 		box.add_child(dismiss_lbl)
-	elif kind == "ready":
-		var claim_lbl := Label.new()
-		claim_lbl.name = "ArcFooterClaim"
-		claim_lbl.text = _verb_cue("claim", "Claim")
-		claim_lbl.add_theme_font_size_override("font_size", 13)
-		claim_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD)
-		ClickWire.attach(claim_lbl, func() -> void: handle_action(_verb_key("claim")))
-		box.add_child(claim_lbl)
-		call_deferred("_start_hint_pulse", claim_lbl)
 	elif kind == "held":
 		box.add_child(_make_muted_label("the work is on the field  ·  tap the light to go there", 11))
 	elif kind == "ahead":
@@ -2235,7 +2202,7 @@ func _arc_overlay_manager():
 	return null
 
 
-## A held charge that is not ready: the work is elsewhere. A market-shaped ask goes to
+## A held charge: the work is elsewhere. A market-shaped ask goes to
 ## Commitments, anything else to the biome it names.
 func _go_to_the_work() -> void:
 	var it := _selected_arc_charge()
@@ -2273,14 +2240,13 @@ func _start_hint_pulse(node: Control) -> void:
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
-## R on the selected row: Accept an offer, Claim a ready charge. A held charge that is
-## not ready has no R; the chip says so and a direct call speaks.
+## R on the selected row: Accept an offer, or go to the work of a held charge.
 func _act_selected_arc() -> void:
 	match _selected_arc_kind():
 		"offered":
 			_accept_selected_arc()
-		"ready", "held":
-			_claim_selected_charge()
+		"held":
+			_go_to_the_work()
 		_:
 			RefusalVoice.note("pick a charge first — G H J K L ; selects a row, then %s" % _verb_cue("accept", "Accept"))
 
@@ -2299,7 +2265,7 @@ func _accept_selected_arc() -> void:
 		RefusalVoice.note("not open yet — a door ahead has nothing to accept")
 		return
 	if bool(it.get("held", false)):
-		RefusalVoice.note("already yours — nothing to accept; Claim [R] works on a ready charge")
+		RefusalVoice.note("already yours — nothing to accept")
 		return
 	var data: Dictionary = it["q"]
 	if qm.has_method("accept_quest") and qm.accept_quest(data):
@@ -2334,32 +2300,8 @@ func _acknowledge_selected_arc() -> void:
 	_declare_tab_actions()
 
 
-func _claim_selected_charge() -> void:
-	var it := _selected_arc_charge()
-	if it.is_empty():
-		return
-	var q: Dictionary = it["q"]
-	var qm = _arc_quest_manager()
-	if qm == null:
-		return
-	if str(q.get("status", "")) != "ready":
-		RefusalVoice.note("not ready yet — %s" % str(IntroVoice.quest_postcard(q).get("title", "this beat")))
-		return
-	var ok := false
-	if qm.has_method("complete_or_claim"):
-		ok = bool(qm.complete_or_claim(int(q.get("id", -1))))
-	elif qm.has_method("claim_quest"):
-		ok = bool(qm.claim_quest(int(q.get("id", -1))))
-	if ok:
-		_arc_selected_idx = -1
-		_arc_inspect_open = false
-	_render_all()
-
-
-## Mean predicate score of a signed beat (0..1); 1.0 once ready.
+## Mean predicate score of a signed beat (0..1).
 func _charge_progress(q: Dictionary) -> float:
-	if str(q.get("status", "")) == "ready":
-		return 1.0
 	var qm = _arc_quest_manager()
 	var preds = q.get("state_predicates", [])
 	if qm == null or not qm.has_method("evaluate_predicate_score") or not (preds is Array) or preds.is_empty():
@@ -2416,18 +2358,14 @@ func show_page(frame: String) -> void:
 		_show_tab(t)
 
 
-## The Arc's waiting offers and ready charges, so its door looks like a door.
+## The Arc's waiting offers, so its door looks like a door.
 func page_badge(frame: String) -> String:
 	if frame != FRAME_ARC:
 		return ""
-	var marks := PackedStringArray()
 	var qm = _arc_quest_manager()
 	if qm != null and "story_offers" in qm and qm.story_offers is Dictionary and qm.story_offers.size() > 0:
-		marks.append("📜%d" % qm.story_offers.size())
-	var ready_n := _arc_ready_count()
-	if ready_n > 0:
-		marks.append("✓%d" % ready_n)
-	return " ".join(marks)
+		return "📜%d" % qm.story_offers.size()
+	return ""
 
 
 ## Frame name ("arc", "guide", ...) -> Tab, or -1.

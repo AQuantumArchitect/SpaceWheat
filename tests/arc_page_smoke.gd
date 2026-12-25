@@ -18,12 +18,14 @@ class QMStub:
 	var story_offers: Dictionary = {}
 	var active_quests: Dictionary = {}
 
+	var unheld: Array = []
+
 	func get_story_offers() -> Array:
 		return story_offers.values()
 
 	func charge_quests() -> Array:
-		# the real manager holds only signed quests; an unsigned live lesson is not held
-		return active_quests.values().filter(func(q): return bool(q.get("signed", true)))
+		# every active charge is held; `unheld` names the ones this stub leaves out
+		return active_quests.values().filter(func(q): return not unheld.has(int(q.get("id", -1))))
 
 	func evaluate_predicate_score(_p) -> float:
 		return 0.0
@@ -127,7 +129,7 @@ func _run() -> void:
 	await process_frame
 	var page2 := ArcPage.build(qm, farm)
 	_check(bool(page2["charges"][0]["held"]), "an accepted charge is held")
-	_check(overlay._selected_arc_kind() == "held", "a held charge that is not ready is a held row")
+	_check(overlay._selected_arc_kind() == "held", "a held charge is a held row")
 	var body2 = overlay._body_box.find_child("ArcBody", true, false)
 	_check(body2 != null and str(body2.text).contains("track one loop"),
 			"a held charge shows its prose body, as an offered one does")
@@ -138,18 +140,27 @@ func _run() -> void:
 	_check(asks == 2, "every predicate the charge asks is a line under the page", str(asks))
 	_check(overlay._arc_page_node.dim_of(0) == false, "a held row is lit")
 
-	# 3b. a door ahead (the live lesson, not signed): dark lines, after the lit arcs, no accept
+	# 3b. the live lesson is a held, lit charge: it signed itself
 	qm.story_offers = {7: BREATH.duplicate(true)}
 	qm.active_quests = {1: {
-		"id": 1, "category": "TUTORIAL", "tutorial_teaches": "core_loop", "status": "active", "signed": false,
+		"id": 1, "category": "TUTORIAL", "tutorial_teaches": "core_loop", "status": "active",
 		"body": "The Demos sleeps.", "display_name": "Core Loop",
 		"state_predicates": [{"type": "gate_sequence_contains", "gate": "measure", "count": 1}]}}
+	var lit := ArcPage.build(qm, farm)
+	var lit_lesson: Array = lit["charges"].filter(func(it): return int(it["q"].get("id", -1)) == 1)
+	_check(lit_lesson.size() == 1 and bool(lit_lesson[0]["held"]) and not bool(lit_lesson[0].get("dark", false)),
+			"the live lesson is a held, lit charge", str(lit_lesson.size()))
+
+	# 3b'. a door ahead (a row IntroVoice.doors_ahead names that is not held): dark, last
+	qm.unheld = [1]
+	_check(IntroVoice.doors_ahead(6, qm).any(func(r): return int(r["data"].get("id", -1)) == 1),
+			"doors_ahead names the live quest")
 	var page3 := ArcPage.build(qm, farm)
 	var dark_rows: Array = []
 	for it3 in page3["charges"]:
 		if bool(it3.get("dark", false)):
 			dark_rows.append(it3)
-	_check(dark_rows.size() == 1, "the live lesson is a door ahead on the page", str(page3["charges"].size()))
+	_check(dark_rows.size() == 1, "the unheld row is a door ahead on the page", str(page3["charges"].size()))
 	if dark_rows.size() == 1:
 		var dl := str(dark_rows[0]["row_line"]["sentence"])
 		print("ARC_PAGE_LINE ", dl)
@@ -161,7 +172,7 @@ func _run() -> void:
 	# 3c. the page is the graph you stand in and the places directly under it; a lesson
 	# is a charge like any other, on the place of its arc
 	var lesson: Dictionary = qm.active_quests[1]
-	lesson["signed"] = true
+	qm.unheld = []
 	var walking := {"id": 2, "category": "TUTORIAL", "tutorial_teaches": "wayfinding", "status": "active",
 		"body": "Walk to the forest.", "display_name": "Wayfinding",
 		"state_predicates": [{"type": "active_biome_is", "biome": "StarterForest"}]}

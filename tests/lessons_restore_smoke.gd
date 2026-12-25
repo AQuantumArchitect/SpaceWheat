@@ -71,11 +71,10 @@ func _run() -> void:
 	_check(not farm.story_flags_fired.has("druid_opens") and not farm.story_flags_fired.has("loom_opens"),
 		"lessons not yet done hand off nothing", str(farm.story_flags_fired.keys()))
 	_complete(qm, 1)
-	_check(_offered(qm) == ["wayfinding"], "after contracts, the lowest lesson not done", str(_offered(qm)))
-	var way: Dictionary = qm.story_offers.values()[0]
-	qm.accept_quest(way)
-	_complete(qm, int(way["id"]))
-	_check(_offered(qm) == ["superposition"], "then superposition (core_loop is done)", str(_offered(qm)))
+	_check(_active(qm) == ["wayfinding"] and _offered(qm).is_empty(),
+		"after contracts, the lowest lesson not done, already signed", str(_active(qm)))
+	_complete(qm, int(qm.active_quests.keys()[0]))
+	_check(_active(qm) == ["superposition"], "then superposition (core_loop is done)", str(_active(qm)))
 	_check(farm.story_flags_fired.has("druid_opens"), "completing wayfinding opens the Druid")
 	qm.queue_free()
 
@@ -94,7 +93,7 @@ func _run() -> void:
 	# The load heal: a lane holding nothing offers the lowest lesson not done.
 	farm2.story_flags_fired["tutorial_seen"] = 1
 	qm2._heal_tutorial_lane(farm2)
-	_check(_offered(qm2) == ["core_loop"] or _active(qm2) == ["core_loop"],
+	_check(_active(qm2) == ["core_loop"] and _offered(qm2).is_empty(),
 		"the heal offers core_loop after wayfinding", str(_offered(qm2)) + str(_active(qm2)))
 
 	_gsm.active_farm = prev
