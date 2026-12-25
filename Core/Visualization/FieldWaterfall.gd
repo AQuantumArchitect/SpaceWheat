@@ -19,6 +19,11 @@ extends MeshInstance3D
 ## a uniform moves). Only the open tail after the last sealed block is rebuilt on new frames. A
 ## sealed block is rebuilt when FieldHistory says its span changed, at most one a frame.
 ##
+## A block that is dropped is a stale block: on entering a graph the record behind the tail is
+## cut into unbuilt blocks and filled under the same budget, so entry costs a tail and a block.
+## Until the record behind it is built, a row's lead starts where the unbuilt record ends.
+## Nothing older than the record's oldest frame is drawn: the shader discards it.
+##
 ## Vertex attributes: VERTEX = recorded position, UV.x = t - t_base, UV.y = half-width along
 ## the camera's right, UV2.x = half-height along its up (diamonds only), COLOR = ink.
 
@@ -54,7 +59,9 @@ uniform vec4 tier_rate;      // world units per sim-second in tiers 0..3
 uniform float fade_far;
 uniform float fade_near;
 uniform float min_alpha;
+uniform float oldest_rel;    // the record's oldest stamp - t_base
 varying float v_depth;
+varying float v_time;
 
 float depth_of_age(float age) {
 	float d = 0.0;
@@ -67,11 +74,15 @@ float depth_of_age(float age) {
 }
 
 void vertex() {
+	v_time = UV.x;
 	v_depth = depth_of_age(max(now_rel - UV.x, 0.0)) - camera_depth;
 	VERTEX += time_axis * v_depth + side_axis * UV.y + up_axis * UV2.x;
 }
 
 void fragment() {
+	if (v_time < oldest_rel - 0.001) {
+		discard;
+	}
 	float far_fade = 1.0 - clamp(v_depth / fade_far, 0.0, 1.0);
 	float near_fade = clamp(1.0 + v_depth / fade_near, 0.0, 1.0);
 	ALBEDO = COLOR.rgb;
@@ -180,12 +191,12 @@ static func pick_frames(frames: Array, now: float, every: int, tally: Dictionary
 	var end := n if stop < 0 else stop
 	# this frame holds the rows the one before it held
 	var held_before := start > 0 and start < end \
-			and _same_rows(frames[start - 1].rows, frames[start].rows)
+			and FieldHistory.same_rows(frames[start - 1].rows, frames[start].rows)
 	for i in range(start, end):
 		var frame: Dictionary = frames[i]
 		var t := float(frame.t)
 		walked_rows += frame.rows.size()
-		var held_after := i + 1 < n and _same_rows(frame.rows, frames[i + 1].rows)
+		var held_after := i + 1 < n and FieldHistory.same_rows(frame.rows, frames[i + 1].rows)
 		var keep := i == 0 or i == n - 1 or not bool(frame.join) or not bool(frames[i + 1].join) \
 				or not held_before or not held_after
 		held_before = held_after
@@ -205,18 +216,6 @@ static func pick_frames(frames: Array, now: float, every: int, tally: Dictionary
 	tally.walked_frames = maxi(end - start, 0)
 	tally.walked_rows = walked_rows
 	return out
-
-
-## The same rows in the same registers.
-static func _same_rows(a: Dictionary, b: Dictionary) -> bool:
-	if a.size() != b.size():
-		return false
-	for reg in a:
-		if not b.has(reg) or a[reg].north != b[reg].north or a[reg].south != b[reg].south \
-				or a[reg].get("twin", 0) != b[reg].get("twin", 0) \
-				or a[reg].get("twins", 1) != b[reg].get("twins", 1):
-			return false
-	return true
 
 
 ## The mesh being built. Members, so that an append is in place.
@@ -239,7 +238,8 @@ class Buffers:
 
 
 ## One graph's record as blocks: the sealed ones and the open tail. No node, camera or clock
-## is read. A block is {buffers, part, carry, end, drawn, grid, every, stale, instance}:
+## is read. A block is {buffers, part, carry, end, drawn, grid, every, stale, instance}, plus
+## `unbuilt` (span known, not yet drawn) or `blind` (built while an older one was unbuilt):
 ## `end` is its last drawn frame (the seam, kept even when the record later thins it away),
 ## `carry` the latest lit sample of every row up to there, `part` its share of the report.
 ## Its span is (the block before's end, its own end]. A link between two drawn frames belongs
@@ -265,8 +265,10 @@ class Cut:
 		now = base
 		oldest_t = base
 
-	## Build the open tail from the record as it is, sealing every block that has filled.
-	func sync(frames: Array, marks: Array, at: float) -> int:
+	## Build the open tail from the record as it is, sealing every block that has filled. When
+	## `budgeted`, a first build cuts all but the newest frames into unbuilt blocks, by count of
+	## record frames so nothing is walked, and `rebuild_stale` fills them one at a time.
+	func sync(frames: Array, marks: Array, at: float, budgeted := false) -> int:
 		var fresh := sealed.is_empty() and tail.is_empty()
 		var built := 0
 		now = at
@@ -276,12 +278,13 @@ class Cut:
 			clear()
 			oldest_t = at
 			return 0
-		oldest_t = float(frames[0].t)
-		# The record's cap took a whole block's span.
-		while not sealed.is_empty() and float(sealed[0].end.t) < oldest_t - FieldHistory.EPS:
-			_drop(0)
-			if not sealed.is_empty():
-				sealed[0].stale = "now"
+		trim(float(frames[0].t))
+		if fresh and budgeted:
+			var chunk := BLOCK_FRAMES * every
+			var cut_at := 0
+			while frames.size() - cut_at > chunk + 2:
+				sealed.append(_unbuilt(frames[cut_at + chunk - 1]))
+				cut_at += chunk
 		var lo := _lo(sealed.size())
 		var start := FieldHistory._first_from(frames, lo + FieldHistory.EPS)
 		var tally := {}
@@ -303,6 +306,7 @@ class Cut:
 		open.instance = tail.get("instance")
 		open.lit = _by_key(frames.back())
 		open.newest = float(frames.back().t)
+		open.newest_rows = frames.back().rows
 		tail = open
 		built += 1
 		# Only the grid's own picks can be thinned; the forced keeps are never dropped.
@@ -313,18 +317,48 @@ class Cut:
 			level = level and int(block.every) == every
 		if grid > MAX_DRAW_FRAMES and level:
 			every *= 2
-			if fresh:
+			if fresh and not budgeted:
 				clear()
 			else:
 				coarsened += 1
 				for block in sealed:
 					block.stale = "now"
-			return built + sync(frames, marks, at)
+					if block.get("unbuilt", false):
+						block.every = every
+			return built + sync(frames, marks, at, budgeted)
 		return built
+
+	## The record now begins at `oldest`: a block wholly older is dropped.
+	func trim(oldest: float) -> void:
+		oldest_t = oldest
+		while not sealed.is_empty() and float(sealed[0].end.t) < oldest - FieldHistory.EPS:
+			_drop(0)
+			if not sealed.is_empty():
+				sealed[0].stale = "now"
+
+	## A block whose span is known and not yet drawn. It hands on the rows of its last frame.
+	func _unbuilt(seam: Dictionary) -> Dictionary:
+		var carry := {}
+		var rows := _by_key(seam)
+		for key in rows:
+			carry[key] = FieldWaterfall._sample(float(seam.t), rows[key])
+		return {"buffers": Buffers.new(), "part": _empty_part(), "carry": carry, "end": seam,
+				"drawn": 0, "grid": 0, "every": every, "stale": "now", "uploaded": true,
+				"instance": null, "unbuilt": true}
+
+	static func _empty_part() -> Dictionary:
+		return {"registers": {}, "dark": [], "strikes": [], "strikes_unplaced": 0, "spans": []}
+
+	func unbuilt_count() -> int:
+		return sealed.filter(func(block): return block.get("unbuilt", false)).size()
 
 	## The stamp of the newest frame the tail was built from.
 	func newest() -> float:
 		return float(tail.get("newest", now))
+
+	## The rows of that frame.
+	func newest_rows() -> Dictionary:
+		return tail.get("newest_rows", {})
 
 	## The record changed between `t0` and `t1`: a sealed block whose span it touches is stale.
 	## The tail is rebuilt from the record anyway.
@@ -368,7 +402,8 @@ class Cut:
 				_drop(best)
 				picked = both
 				tally = whole
-		if best > 0 and picked.size() < BLOCK_FRAMES and not (sealed[best - 1].stale == "thin"
+		if best > 0 and picked.size() < BLOCK_FRAMES and not sealed[best - 1].get("unbuilt", false) \
+				and not (sealed[best - 1].stale == "thin"
 				and history.thinning_inside(graph, _lo(best - 1), float(sealed[best - 1].end.t))):
 			var whole := {}
 			var both := _repick(frames, best - 1, seam, whole)
@@ -386,6 +421,13 @@ class Cut:
 		block.grid = grid
 		block.instance = was.get("instance")
 		sealed[best] = block
+		# The record is whole again: what was drawn without its older part is drawn again.
+		if was.get("unbuilt", false) and unbuilt_count() == 0:
+			for other in sealed:
+				if other.get("blind", false):
+					other.stale = "now"
+			if tail.get("blind", false):
+				tail_dirty = true
 		# Later blocks and the tail draw their dark from what this one hands on.
 		if not _same_carry(was.carry, block.carry):
 			if best + 1 < sealed.size():
@@ -450,7 +492,7 @@ class Cut:
 			for i in picked:
 				drawn.append(frames[i])
 		var mesh_data := Buffers.new()
-		var part := {"registers": {}, "dark": [], "strikes": [], "strikes_unplaced": 0, "spans": []}
+		var part := _empty_part()
 		var carry: Dictionary = {} if k == 0 else (sealed[k - 1].carry as Dictionary).duplicate()
 		var before: Dictionary = {} if k == 0 else sealed[k - 1].end
 		var held: Array = []      # per drawn frame: row key -> row
@@ -464,10 +506,18 @@ class Cut:
 					vines[key] = []
 				vines[key].append(j)
 		var held_next := _by_key(next)
+		# Older record not yet built is not dark: a row's lead starts where it ends.
+		var from_t := oldest_t
+		for j in range(k - 1, -1, -1):
+			if sealed[j].get("unbuilt", false):
+				from_t = float(sealed[j].end.t)
+				break
+		var blind := false
 		for key in vines:
+			blind = blind or (from_t > oldest_t and not carry.has(key))
 			FieldWaterfall._build_vine(mesh_data, part, carry, key, vines[key], drawn, held,
 					held_before.has(key), held_next.has(key) and bool(next.get("join", false)),
-					oldest_t, t_base)
+					from_t, t_base)
 		if open:
 			var newest := float(frames.back().t)
 			var lit := _by_key(frames.back())
@@ -480,7 +530,7 @@ class Cut:
 				_lo(k), now if open else float(seam.t), t_base)
 		return {"buffers": mesh_data, "part": part, "carry": carry, "end": seam,
 				"drawn": drawn.size(), "grid": 0, "every": every, "stale": "", "uploaded": false,
-				"instance": null}
+				"instance": null, "blind": blind}
 
 	static func _by_key(frame: Dictionary) -> Dictionary:
 		var out := {}
@@ -501,6 +551,7 @@ class Cut:
 			"frames": frame_count, "drawn": 0, "every": every,
 			"vertices": 0, "indices": 0, "blocks": 0, "sealed": sealed.size(), "stale": 0,
 			"coarsened": coarsened, "walked_frames": walked_frames, "walked_rows": walked_rows,
+			"unbuilt": unbuilt_count(),
 			"depth_total": FieldWaterfall.depth_of_age(now - oldest_t), "oldest_t": oldest_t,
 			"registers": {}, "dark": [], "strikes": [], "strikes_unplaced": 0,
 			"spans": [], "last": {},
@@ -707,8 +758,7 @@ static func _xyz(v: Vector3) -> Array:
 
 
 ## Once per rendered frame. `heads` is [{north, south, twin, twins, pos, lit, grid_pos}], one per
-## live node of the drawn graph, its twins stamped by `FieldHistory.stamp_twins`. Nodes of one
-## register share a key and so a vine; each still has its own head, place and light.
+## live node of the drawn graph (one a register), its twins stamped by `FieldHistory.stamp_twins`.
 ## An orbit only moves `transform`; in the past only the depth moves. New frames rebuild the
 ## open tail; a frame that does not is free to rebuild one stale sealed block.
 func update(history: FieldHistory, now: float, pivot: Node3D, cam: Camera3D, heads: Array) -> void:
@@ -726,12 +776,16 @@ func update(history: FieldHistory, now: float, pivot: Node3D, cam: Camera3D, hea
 	if switched:
 		_drop_cut()
 		_cut = Cut.new(graph, now)
-	# A jump in the record does not wait for the throttle.
-	var jumped := not switched and history.revision != _built_revision \
-			and not history.unbroken_since(graph, _cut.newest())
-	if switched or jumped or ((history.revision != _built_revision or _cut.tail_dirty)
+	var frames: Array = history.frames.get(graph, [])
+	if not switched and not frames.is_empty():
+		_cut.trim(float(frames[0].t))
+		_free_dropped()
+	# A break in the record (a jump, an attend, a release) does not wait for the throttle.
+	var broke := not switched and history.revision != _built_revision \
+			and not history.unbroken_since(graph, _cut.newest(), _cut.newest_rows())
+	if switched or broke or ((history.revision != _built_revision or _cut.tail_dirty)
 			and (_frames_since_build >= REBUILD_FRAMES or history.is_past())):
-		built = _cut.sync(history.frames.get(graph, []), history.marks, now)
+		built = _cut.sync(frames, history.marks, now, switched)
 		_built_revision = history.revision
 		_frames_since_build = 0
 	elif _cut.rebuild_stale(history, history.playhead_s if history.is_past() else now):
@@ -814,11 +868,12 @@ func _set_uniforms(now: float, cam: Camera3D) -> void:
 	_mat.set_shader_parameter("fade_far", FADE_FAR)
 	_mat.set_shader_parameter("fade_near", FADE_NEAR)
 	_mat.set_shader_parameter("min_alpha", MIN_ALPHA)
+	_mat.set_shader_parameter("oldest_rel", _cut.oldest_t - _cut.t_base)
 
 
 ## Every live node has a line to its orb: a bridge from its last drawn point, or, when the record
 ## never held it, a dark strand down the whole record at the orb. A bridge is lit only while the
-## record has run unbroken since the tail was built.
+## record has run unbroken since the tail was built (`FieldHistory.unbroken_since`).
 func _draw_heads(heads: Array, now: float) -> void:
 	var lines := _head_lines(heads)
 	var out := _heads.mesh as ImmediateMesh
@@ -857,7 +912,8 @@ func _head_lines(heads: Array) -> Array:
 			line.kind = "bridge"
 			line.from = sample.pos
 			line.t0 = float(sample.t) if at_newest else _cut.newest()
-			if at_newest and bool(head.lit) and _history.unbroken_since(_cut.graph, _cut.newest()):
+			if at_newest and bool(head.lit) \
+					and _history.unbroken_since(_cut.graph, _cut.newest(), _cut.newest_rows()):
 				line.lit = true
 				line.hw = float(sample.hw)
 				line.color = sample.color

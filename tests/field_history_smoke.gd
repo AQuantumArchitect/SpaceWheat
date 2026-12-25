@@ -104,12 +104,12 @@ func _test_thinning() -> void:
 			if age <= float(tier[0]):
 				want = float(tier[1])
 				break
-		if gap < want - History.EPS:
+		if gap < want - History.EPS and not History.is_edge(list, i):
 			spacing_ok = false
 		if age < 10.0 - STEP:
 			young += 1
 			young_ok = young_ok and absf(gap - STEP) < History.EPS
-	_check(spacing_ok, "every age tier keeps at least its spacing")
+	_check(spacing_ok, "every age tier keeps at least its spacing, edges of a stretch apart")
 	_check(young_ok and young >= int(10.0 / STEP) - 3, "the newest 10 s are one frame per step", str(young))
 	_check(list.size() < 2000 and list.size() > 1000, "thinned", str(list.size()))
 	_check(h.rows_at("a", (before_gap + after_gap) * 0.5).is_empty()
@@ -118,6 +118,9 @@ func _test_thinning() -> void:
 	for f in list:
 		if not f.join:
 			unjoined += 1
+	_check(list.any(func(f): return absf(float(f.t) - before_gap) < History.EPS)
+		and list.any(func(f): return absf(float(f.t) - after_gap) < History.EPS),
+		"both sides of the jump are kept at any age")
 	_check(unjoined == 2, "only the first frame and the frame after the gap do not join", str(unjoined))
 
 	var capped = History.new()

@@ -311,7 +311,25 @@ func _check_cull_face() -> void:
 	var axis = register_map.axis(culled)
 	for k in EconomyConstants.get_icon_removal_cost(str(axis.north), str(axis.south)):
 		farm.economy.add_resource(str(k), 900, "probe")
+	_check(culled < n - 2, "two columns stand right of the culled one", "%d of %d" % [culled, n])
+	var at_a := Vector2i(n - 2, row)
+	var at_b := Vector2i(n - 1, row)
+	farm.grid.get_plot(at_a).add_entanglement(farm.grid.get_plot(at_b).plot_id, 0.5)
+	farm.grid.get_plot(at_b).add_entanglement(farm.grid.get_plot(at_a).plot_id, 0.5)
+	farm.instrument.set_last_selected_position(at_a)
+	farm.instrument.checked_plots = [at_b] as Array[Vector2i]
+	farm.revealed_plots.erase(at_a)
+	farm.reveal_plot(at_b)
 	var cull: Dictionary = farm.instrument.action_cull(graph, Vector2i(culled, row))
+	var left := Vector2i(1, 0)
+	_check(farm.grid.get_plot(at_a - left).entangled_plots.has(farm.grid.get_plot(at_b - left).plot_id)
+			and not farm.grid.get_plot(at_b).entangled_plots.has(farm.grid.get_plot(at_a).plot_id),
+			"an entanglement record moves with its columns")
+	_check(farm.instrument.last_selected_position == at_a - left
+			and farm.instrument.checked_plots == ([at_b - left] as Array[Vector2i]),
+			"the cursor and the check move with their registers",
+			"%s %s" % [str(farm.instrument.last_selected_position), str(farm.instrument.checked_plots)])
+	_check(farm.is_plot_revealed(at_b - left), "and so does the fog")
 	_check(bool(cull.get("success", false)) and farm.grid.get_biome(graph).quantum_computer.register_map.num_qubits == n - 1,
 			"the inside is culled", str(cull))
 	await _frames(60)
@@ -338,45 +356,21 @@ func _check_cull_face() -> void:
 	_check(misplaced.is_empty(), "a row sits on the plot that holds its register now", str(misplaced))
 	farm.transport_now()
 	await _frames(3)
-	await _check_one_register_on_two_nodes(graph)
+	_check_one_node_a_register(graph)
 
 
-## The Cull leaves two plots on one register. Attend one and let the other go: each node's line
-## ends on its own orb, and only the attended one's is lit.
-func _check_one_register_on_two_nodes(graph: String) -> void:
+## A Cull packs the register list and the plots with it: every register is on one node, the node
+## on the column of its register, and every probe stands on its register's plot.
+func _check_one_node_a_register(graph: String) -> void:
 	var by_reg := {}
 	for b in field._bubbles:
-		by_reg.get_or_add(b.reg, []).append(b)
-	var pair: Array = []
-	for nodes in by_reg.values():
-		if nodes.size() > 1:
-			pair = nodes
-	_check(pair.size() > 1, "one register is on two nodes after the cull", str(by_reg.keys()))
-	if pair.size() < 2:
-		return
-	var kept: Vector2i = pair[0].grid_pos
-	var let_go: Vector2i = pair[1].grid_pos
-	shell._set_global_paused(false)
-	if field._is_plot_attended(let_go):
-		farm.instrument.action_pop(let_go)
-	if not field._is_plot_attended(kept):
-		farm.instrument.action_attend(graph, kept)
-	await _frames(90)
-	_check(field._is_plot_attended(kept) and not field._is_plot_attended(let_go),
-			"one node of the register is attended and the other is not")
-	var places := {}
-	for b in field._bubbles:
-		places[b.grid_pos] = b.pos
-	_check(not (places[kept] as Vector3).is_equal_approx(places[let_go]), "the two nodes are apart", str(places))
-	var heads: Array = field.rig_waterfall_state().get("heads", [])
-	for plot in [kept, let_go]:
-		var found := heads.filter(func(h): return h.grid_pos == [plot.x, plot.y])
-		_check(found.size() == 1, "the node at %s has one line" % str(plot), str(heads))
-		if found.size() != 1:
-			continue
-		var head: Dictionary = found[0]
-		var at: Vector3 = places[plot]
-		_check(Vector3(head.to[0], head.to[1], head.to[2]).is_equal_approx(at),
-				"the line of the node at %s ends on its own orb" % str(plot), "%s, orb %s" % [str(head), str(at)])
-		_check(head.kind == "bridge" and head.lit == (plot == kept),
-				"the line of the node at %s is lit only when that node is attended" % str(plot), str(head))
+		by_reg.get_or_add(b.reg, []).append(b.grid_pos)
+	var doubled: Array = by_reg.keys().filter(func(reg): return by_reg[reg].size() != 1)
+	var n: int = farm.grid.get_biome(graph).quantum_computer.register_map.num_qubits
+	_check(doubled.is_empty() and by_reg.size() == n, "one register, one node after the cull",
+			str(by_reg))
+	var astray: Array = []
+	for terminal in farm.terminal_pool.get_bound_terminals():
+		if terminal.bound_biome_name == graph and terminal.grid_position.x != terminal.bound_register_id:
+			astray.append([terminal.bound_register_id, terminal.grid_position])
+	_check(astray.is_empty(), "every probe stands on its register's plot", str(astray))

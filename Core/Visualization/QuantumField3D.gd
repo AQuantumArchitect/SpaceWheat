@@ -1578,18 +1578,13 @@ func _record_field(history: FieldHistory) -> void:
 	history.record(_last_biome, now, rows)
 
 
-## Every live node as its pair of poles, in `_bubbles` order. Twins are counted over every
-## register: attending one must not rename another, and two nodes of one register are one.
+## Every live node as its pair of poles, in `_bubbles` order (one node a register), with its
+## place among the registers holding that pair: attending one must not rename another.
 func _stamped_pairs() -> Array:
-	var by_reg := {}   # register id -> its pair
-	var pairs: Array = []
-	for b in _bubbles:
-		if not by_reg.has(b.reg):
-			by_reg[b.reg] = {"north": str(b.get("north_e", "")), "south": str(b.get("south_e", ""))}
-		pairs.append(by_reg[b.reg])
-	FieldHistory.stamp_twins(by_reg.values())
-	# one dictionary per node: a caller writes a node's place and light into its own entry
-	return pairs.map(func(pair: Dictionary) -> Dictionary: return pair.duplicate())
+	var pairs: Array = _bubbles.map(func(b):
+		return {"north": str(b.get("north_e", "")), "south": str(b.get("south_e", ""))})
+	FieldHistory.stamp_twins(pairs)
+	return pairs
 
 
 ## The past behind the present: one reader of the farm's FieldHistory. Every tick, live or past,
@@ -3186,7 +3181,7 @@ func rig_waterfall_state() -> Dictionary:
 		return {}
 	var past := _wf_history.is_past()
 	var follows := _waterfall.transform.is_equal_approx(_pivot.transform)
-	var orbs := {}   # plot -> the node on it; two nodes may hold one row
+	var orbs := {}   # plot -> the node on it
 	for b in _bubbles:
 		orbs[b.grid_pos] = [b.pos.x, b.pos.y, b.pos.z]
 	var heads: Array = []

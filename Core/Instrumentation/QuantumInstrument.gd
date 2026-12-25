@@ -963,6 +963,7 @@ func action_cull(biome_name: String, grid_pos: Vector2i) -> Dictionary:
 	var result = _shrink_quantum_system(biome, target_qubit, icon_to_remove)
 	if result.get("success", false):
 		_reindex_bound_terminals(biome, target_qubit)
+		farm.pack_register_columns(biome_name, target_qubit)
 		farm.world_tree.reindex_after_shrink(str(gate.get("graph_id", "")), target_qubit)
 		farm.world_tree_changed.emit()
 		result["node_id"] = node_id

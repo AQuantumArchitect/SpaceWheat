@@ -1856,13 +1856,8 @@ func refresh_grid_for_biomes() -> bool:
 	grid_config = new_config
 
 	# A Cull packs the rows above it up one: what stands on a moved row moves with it.
-	# Every store keyed by a grid position goes through _position_after_rows_moved, here, once:
-	# the probes, the fog, the plots' entanglement records, the biomes' bell-gate records and the
-	# instrument's selection. (Persistent gates ride on registers, not positions.)
-	var moved_probes := _lift_probes_off_moved_rows(old_biomes)
-	var moved_links := _lift_entanglement_off_moved_rows(old_biomes)
-	_follow_fog_to_moved_rows(old_biomes)
-	_follow_bell_gates_and_selection_to_moved_rows(old_biomes)
+	var move := _position_after_rows_moved.bind(old_biomes)
+	var moved := _lift_off_moved_positions(move)
 
 	if resized and grid:
 		if grid.has_method("resize_grid"):
@@ -1879,8 +1874,7 @@ func refresh_grid_for_biomes() -> bool:
 		if terminal_pool:
 			terminal_pool.resize(grid_config.grid_width * grid_config.grid_height)
 
-	_seat_probes_on_moved_rows(moved_probes)
-	_seat_entanglement_on_moved_rows(moved_links)
+	_seat_on_moved_positions(moved)
 
 	# A plot assigned to a biome on a row the biome has left is stale.
 	if grid:
@@ -1907,6 +1901,38 @@ func refresh_grid_for_biomes() -> bool:
 	return resized
 
 
+## A Cull packs the register list, and a plot's column is its register: what stood right of the
+## culled column on its biome's row moves one left, so a register is held on one plot alone. The
+## cursor stays where it is, on the register that slid under it.
+func pack_register_columns(biome_name: String, removed: int) -> void:
+	var move := _position_after_column_removed.bind(get_biome_row(biome_name), removed)
+	_seat_on_moved_positions(_lift_off_moved_positions(move, true))
+
+
+func _position_after_column_removed(pos: Vector2i, row: int, removed: int) -> Vector2i:
+	if pos.y != row or pos.x < removed:
+		return pos
+	if pos.x == removed:
+		return GridSentinel.INVALID_POSITION
+	return Vector2i(pos.x - 1, pos.y)
+
+
+## Every store keyed by a grid position follows `move` (old position -> new, or INVALID_POSITION
+## when its place is gone), here, once: the probes, the plots' entanglement records, the fog, the
+## biomes' bell-gate records and the instrument's selection. (Persistent gates ride on registers,
+## not positions.) What it returns goes back on with _seat_on_moved_positions.
+func _lift_off_moved_positions(move: Callable, cursor_stays := false) -> Dictionary:
+	var lifted := {"probes": _lift_probes(move), "links": _lift_entanglement(move)}
+	_follow_fog(move)
+	_follow_bell_gates_and_selection(move, cursor_stays)
+	return lifted
+
+
+func _seat_on_moved_positions(lifted: Dictionary) -> void:
+	_seat_probes(lifted["probes"])
+	_seat_entanglement(lifted["links"])
+
+
 ## Where a position laid under the old rows stands now: its column, on the row its
 ## biome has today. INVALID_POSITION when the biome is gone, the position itself
 ## when the old rows held no biome there.
@@ -1919,9 +1945,9 @@ func _position_after_rows_moved(pos: Vector2i, old_biomes: Dictionary) -> Vector
 	return Vector2i(pos.x, int(biome_row_map[owner_name]))
 
 
-## Take every probe whose biome changed row off its old plot, before the grid is
+## Take every probe whose place moved off its old plot, before the grid is
 ## resized (the old plots are still addressable). Returns [{terminal, pos}].
-func _lift_probes_off_moved_rows(old_biomes: Dictionary) -> Array:
+func _lift_probes(move: Callable) -> Array:
 	var lifted: Array = []
 	if grid == null or terminal_pool == null:
 		return lifted
@@ -1929,7 +1955,7 @@ func _lift_probes_off_moved_rows(old_biomes: Dictionary) -> Array:
 		var from: Vector2i = terminal.grid_position
 		if from == GridSentinel.INVALID_POSITION:
 			continue
-		var to := _position_after_rows_moved(from, old_biomes)
+		var to: Vector2i = move.call(from)
 		if to == from or to == GridSentinel.INVALID_POSITION:
 			continue
 		var plot = grid.get_plot(from)
@@ -1939,7 +1965,7 @@ func _lift_probes_off_moved_rows(old_biomes: Dictionary) -> Array:
 	return lifted
 
 
-func _seat_probes_on_moved_rows(lifted: Array) -> void:
+func _seat_probes(lifted: Array) -> void:
 	for move in lifted:
 		var terminal = move["terminal"]
 		var to: Vector2i = move["pos"]
@@ -1950,27 +1976,27 @@ func _seat_probes_on_moved_rows(lifted: Array) -> void:
 		terminal.state_changed.emit(terminal)
 
 
-## The fog is cosmetic and keyed by position: it follows its biome's row.
-func _follow_fog_to_moved_rows(old_biomes: Dictionary) -> void:
+## The fog is cosmetic and keyed by position: it follows its plot.
+func _follow_fog(move: Callable) -> void:
 	var followed: Dictionary = {}
 	for pos in revealed_plots:
-		var to := _position_after_rows_moved(pos, old_biomes)
+		var to: Vector2i = move.call(pos)
 		if to != GridSentinel.INVALID_POSITION:
 			followed[to] = true
 	revealed_plots = followed
 
 
 ## The plots' entanglement records, keyed by plot and so by the position the plot stands at. When any
-## row moved: every record is read as a pair of positions, both ends remapped, and cleared off the
-## old plots (returned for _seat_entanglement_on_moved_rows, after the grid is resized).
-func _lift_entanglement_off_moved_rows(old_biomes: Dictionary) -> Array:
+## position moved: every record is read as a pair of positions, both ends remapped, and cleared off
+## the old plots (returned for _seat_entanglement, after the grid is resized).
+func _lift_entanglement(move: Callable) -> Array:
 	var links: Array = []
 	if grid == null:
 		return links
 	var plots: Dictionary = grid.get_all_plots()
 	var any_moved := false
 	for pos in plots:
-		if _position_after_rows_moved(pos, old_biomes) != pos:
+		if move.call(pos) != pos:
 			any_moved = true
 			break
 	if not any_moved:
@@ -1982,19 +2008,19 @@ func _lift_entanglement_off_moved_rows(old_biomes: Dictionary) -> Array:
 		var plot = plots[pos]
 		if plot.entangled_plots.is_empty():
 			continue
-		var from := _position_after_rows_moved(pos, old_biomes)
+		var from: Vector2i = move.call(pos)
 		if from != GridSentinel.INVALID_POSITION:
 			for partner_id in plot.entangled_plots:
 				if not position_of.has(partner_id):
 					continue
-				var to := _position_after_rows_moved(position_of[partner_id], old_biomes)
+				var to: Vector2i = move.call(position_of[partner_id])
 				if to != GridSentinel.INVALID_POSITION:
 					links.append({"from": from, "to": to, "strength": float(plot.entangled_plots[partner_id])})
 		plot.entangled_plots.clear()
 	return links
 
 
-func _seat_entanglement_on_moved_rows(links: Array) -> void:
+func _seat_entanglement(links: Array) -> void:
 	if grid == null:
 		return
 	for link in links:
@@ -2005,9 +2031,9 @@ func _seat_entanglement_on_moved_rows(links: Array) -> void:
 
 
 ## The biomes' bell-gate records are positions, and so is the instrument's selection (the plot it
-## last picked and the plots it has checked): they follow their biome's row; a place that is gone
-## takes its records and its picks with it.
-func _follow_bell_gates_and_selection_to_moved_rows(old_biomes: Dictionary) -> void:
+## last picked and the plots it has checked): they follow their plot; a place that is gone takes
+## its records and its picks with it (the cursor alone stays put when `cursor_stays`).
+func _follow_bell_gates_and_selection(move: Callable, cursor_stays: bool) -> void:
 	if grid != null:
 		for biome in grid.get_all_biomes().values():
 			if not ("bell_gates" in biome):
@@ -2016,7 +2042,7 @@ func _follow_bell_gates_and_selection_to_moved_rows(old_biomes: Dictionary) -> v
 			for gate in biome.bell_gates:
 				var moved_gate: Array = []
 				for pos in gate:
-					var to := _position_after_rows_moved(pos, old_biomes)
+					var to: Vector2i = move.call(pos)
 					if to != GridSentinel.INVALID_POSITION:
 						moved_gate.append(to)
 				if moved_gate.size() == gate.size():
@@ -2026,10 +2052,12 @@ func _follow_bell_gates_and_selection_to_moved_rows(old_biomes: Dictionary) -> v
 		return
 	var selected: Vector2i = instrument.last_selected_position
 	if selected != GridSentinel.INVALID_POSITION:
-		selected = _position_after_rows_moved(selected, old_biomes)
+		var moved_to: Vector2i = move.call(selected)
+		if moved_to != GridSentinel.INVALID_POSITION or not cursor_stays:
+			selected = moved_to
 	var checked: Array[Vector2i] = []
 	for pos in instrument.checked_plots:
-		var to := _position_after_rows_moved(pos, old_biomes)
+		var to: Vector2i = move.call(pos)
 		if to != GridSentinel.INVALID_POSITION:
 			checked.append(to)
 	instrument.follow_moved_rows(selected, checked)

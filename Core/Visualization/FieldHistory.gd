@@ -7,8 +7,8 @@ extends RefCounted
 ## supplies the samples. A register with no row at a time was not attended: it is dark there.
 ## Nothing interpolates between frames.
 
-## What was recorded between `t0` and `t1` changed: frames were dropped (`thinned`: by age, the
-## front still moving) or a strike came or went. New frames are not announced; `revision` counts.
+## What was recorded between `t0` and `t1` changed: frames were dropped (`thinned`: by age or by
+## the cap, the front still moving) or a strike came or went. New frames are not announced; `revision` counts.
 signal span_changed(graph: String, t0: float, t1: float, thinned: bool)
 
 ## [max age in sim-s, min spacing in sim-s], youngest first.
@@ -33,6 +33,7 @@ var _rate_index: int = 0
 var _cut: bool = true
 var _last_graph: String = ""
 var _thinned: Dictionary = {}   # graph name -> the age cutoff each thinning tier has reached
+var _capped: Dictionary = {}    # graph name -> the oldest stamp the cap has left
 var _unread: Array = []        # strike marks waiting for the next reading of their graph
 
 
@@ -78,7 +79,7 @@ func record(graph: String, t: float, rows: Dictionary) -> void:
 	list.append({"t": t, "join": join, "rows": _freeze(rows)})
 	_cut = false
 	_last_graph = graph
-	_read_strikes(graph, list.back().rows)
+	_read_strikes(graph, list.back())
 	_thin(graph, t)
 	revision += 1
 
@@ -98,6 +99,7 @@ func add_strike(t: float, label: String, graph: String, reg: int) -> void:
 	var held: Dictionary = {} if list.is_empty() else list.back().rows.get(str(reg), {})
 	if not held.is_empty():
 		mark["row"] = held
+		mark["frame_t"] = float(list.back().t)
 	if not _has_pole(held, label):
 		_unread.append(mark)
 	marks.append(mark)
@@ -108,15 +110,16 @@ func add_strike(t: float, label: String, graph: String, reg: int) -> void:
 	revision += 1
 
 
-func _read_strikes(graph: String, rows: Dictionary) -> void:
+func _read_strikes(graph: String, frame: Dictionary) -> void:
 	for i in range(_unread.size() - 1, -1, -1):
 		var mark: Dictionary = _unread[i]
 		if mark.graph != graph:
 			continue
 		_unread.remove_at(i)
-		var row: Dictionary = rows.get(str(mark.reg), {})
+		var row: Dictionary = frame.rows.get(str(mark.reg), {})
 		if _has_pole(row, mark.label):
 			mark["row"] = row
+			mark["frame_t"] = float(frame.t)
 			span_changed.emit(graph, mark.t, mark.t, false)
 
 
@@ -124,17 +127,43 @@ static func _has_pole(row: Dictionary, label: String) -> bool:
 	return not row.is_empty() and (label == str(row.north) or label == str(row.south))
 
 
-## Whether the record has run on without a jump since the frame stamped `t`.
-func unbroken_since(graph: String, t: float) -> bool:
+## Whether the record has run on unbroken since the frame stamped `t`, which held `rows`: no
+## jump since, and no change in the set of rows (an attend or a release).
+func unbroken_since(graph: String, t: float, rows: Dictionary) -> bool:
 	if _cut:
 		return false
 	var list: Array = frames.get(graph, [])
 	var i := list.size() - 1
-	while i >= 0 and float(list[i].t) > t + EPS:
-		if not bool(list[i].join):
+	while i >= 0 and float(list[i].t) > t - EPS:
+		if float(list[i].t) > t + EPS and not bool(list[i].join):
+			return false
+		if not same_rows(list[i].rows, rows):
 			return false
 		i -= 1
 	return true
+
+
+## The same rows in the same registers.
+static func same_rows(a: Dictionary, b: Dictionary) -> bool:
+	if a.size() != b.size():
+		return false
+	for reg in a:
+		if not b.has(reg) or a[reg].north != b[reg].north or a[reg].south != b[reg].south \
+				or a[reg].get("twin", 0) != b[reg].get("twin", 0) \
+				or a[reg].get("twins", 1) != b[reg].get("twins", 1):
+			return false
+	return true
+
+
+## An edge of an attended stretch: the record's ends, both sides of a jump, and every frame
+## whose set of rows differs from the frame before it or after it.
+static func is_edge(list: Array, i: int) -> bool:
+	if i == 0 or i == list.size() - 1:
+		return true
+	var frame: Dictionary = list[i]
+	var next: Dictionary = list[i + 1]
+	return not bool(frame.join) or not bool(next.join) \
+			or not same_rows(list[i - 1].rows, frame.rows) or not same_rows(frame.rows, next.rows)
 
 
 ## The rows the graph showed at `t`, or {} (dark): a frame holds only up to a frame that
@@ -204,8 +233,10 @@ func tick(sim_delta: float, now: float) -> void:
 		playhead_s = at
 
 
-## Keep one frame per age tier's spacing. A dropped frame's `join` is ANDed into the next one
-## kept, so thinning never bridges a gap. Only the frames that have grown past a tier's age
+## Keep one frame per age tier's spacing, and every edge of an attended stretch and every frame
+## a strike mark read, whatever their spacing: dark stays dark, and a short visit keeps its vine
+## and its strike. The cap alone drops those, oldest first. A dropped frame's `join` is ANDed into
+## the next one kept, so thinning never bridges a gap. Only the frames that have grown past a tier's age
 ## since the last call are looked at (the rest were thinned then), so a long record costs no
 ## more than a short one. The youngest tier's spacing is `due`'s.
 func _thin(graph: String, now: float) -> void:
@@ -216,6 +247,10 @@ func _thin(graph: String, now: float) -> void:
 		none.fill(-INF)
 		_thinned[graph] = none
 	var done: Array = _thinned[graph]
+	var struck := {}      # stamps the strike marks of this graph read
+	for mark in marks:
+		if mark.graph == graph and mark.has("frame_t"):
+			struck[float(mark.frame_t)] = true
 	for tier in range(THIN_TIERS.size() - 1):
 		var older_than := now - float(THIN_TIERS[tier][0]) - EPS
 		var spacing := float(THIN_TIERS[tier + 1][1]) - EPS
@@ -223,7 +258,8 @@ func _thin(graph: String, now: float) -> void:
 		var from := INF
 		var to := -INF
 		while i < list.size() and float(list[i].t) < older_than:
-			if float(list[i].t) - float(list[i - 1].t) >= spacing:
+			if float(list[i].t) - float(list[i - 1].t) >= spacing \
+					or struck.has(float(list[i].t)) or is_edge(list, i):
 				i += 1
 				continue
 			if i + 1 < list.size():
@@ -238,12 +274,13 @@ func _thin(graph: String, now: float) -> void:
 	while list.size() > MAX_FRAMES_PER_GRAPH:
 		var gone: Dictionary = list.pop_front()
 		list[0].join = false
-		span_changed.emit(graph, float(gone.t), float(list[0].t), false)
+		_capped[graph] = float(list[0].t)
+		span_changed.emit(graph, float(gone.t), float(list[0].t), true)
 
 
-## Whether an age tier's thinning still stands inside (t0, t1]: more of it is about to go.
+## Whether an age tier's thinning, or the cap, still stands inside (t0, t1]: more is about to go.
 func thinning_inside(graph: String, t0: float, t1: float) -> bool:
-	for front in _thinned.get(graph, []):
+	for front in _thinned.get(graph, []) + [_capped.get(graph, -INF)]:
 		if float(front) > t0 and float(front) <= t1:
 			return true
 	return false

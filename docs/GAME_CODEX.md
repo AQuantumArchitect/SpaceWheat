@@ -203,7 +203,8 @@ entry formula), goes no deeper than `depth_cap` (3), and no more than `max_chart
 open at once (Cull one to chart another). Charting a place **holds a probe** on the
 register of its parent that it hangs from, so a charted place and the graph above it keep
 evolving while you are elsewhere; Gather pays a held probe's bank and leaves it held, and
-Cull closes an inside, pays its bank and lets the probe go.
+Cull closes an inside, pays its bank and lets the probe go. A plot's column is its register, so the probes, fog, picks and
+records right of a culled column move one left with their registers.
 
 ---
 
@@ -338,7 +339,11 @@ override, e.g. Icon-R "Add" vs "Incorporate") → `_run_action` →
   strand wherever it was unattended or unrecorded (before its first attendance,
   between, after its last; a register never recorded is one dark line at its orb).
   Depth per second follows FieldHistory's thinning tiers, so the whole session
-  fits. Orbit turns the graph, never the axis. In the past the view travels down
+  fits. Thinning never drops the edges of an attended stretch or the frame a
+  strike was read from, so dark stays dark and a short visit keeps its vine; only
+  the per-graph cap drops frames outright, oldest first. Entering a graph draws
+  its newest stretch at once and the older blocks one a frame. Orbit turns the
+  graph, never the axis. In the past the view travels down
   the vines to the playhead; live, the vines end on the orbs. The Ace's time page
   lists the story and strike marks over the field, see-through, so the vines show
   behind the list; a story mark at a moment the graph on screen was not recorded

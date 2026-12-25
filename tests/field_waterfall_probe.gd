@@ -36,6 +36,10 @@ func _process(_delta: float) -> bool:
 	_struck_vine()
 	_thinned_seam_over_a_cut()
 	_head_over_a_jump()
+	_dark_through_thinning()
+	_cap_drop()
+	_refill_on_entry()
+	_head_over_a_release()
 	_in_a_scene(h1)
 	print(JSON.stringify(times))
 	print("PASS" if failed == 0 else "FAIL")
@@ -691,7 +695,9 @@ func _in_a_scene(history: FieldHistory) -> void:
 	history.seek(3.0, 3.0)
 	wf.reset()
 	wf.update(history, 3.0, pivot, cam, [])
-	history.record("G", 3.02, {"0": _row(3.02, 0, 0.2)})
+	var same_set: Dictionary = history.frames["G"].back().rows.duplicate(true)
+	same_set["0"].p0 = 0.2
+	history.record("G", 3.02, same_set)
 	for i in range(W.REBUILD_FRAMES - 1):
 		wf.update(history, 3.02, pivot, cam, [])
 	_check(wf.builds == 1 and _near(param.call("now_rel"), 0.02, 1e-5),
@@ -904,6 +910,7 @@ func _time_passing() -> void:
 	root.add_child(cam)
 	root.add_child(wf)
 	wf.update(history, 16.0, pivot, cam, [])
+	_check(_filled(wf, history, 16.0, pivot, cam) >= 0, "the record behind the tail is filled")
 	var before: Array = wf._cut.sealed.map(_mesh_of)
 	var builds: int = wf.builds
 	var base: float = wf.report.t_base
@@ -931,6 +938,21 @@ func _time_passing() -> void:
 
 
 var _over_budget := 0
+
+
+## Updates until every block is built and none is stale; the frames it took, -1 if it never did.
+func _filled(wf, history: FieldHistory, now: float, pivot: Node3D, cam: Camera3D,
+		heads: Array = []) -> int:
+	for i in range(400):
+		var report: Dictionary = wf.report
+		if not report.is_empty() and report.unbuilt == 0 and report.stale == 0 \
+				and not wf._cut.tail_dirty:
+			return i
+		var had: int = wf.builds
+		wf.update(history, now, pivot, cam, heads)
+		if i > 0:
+			_check_one(wf.builds - had)
+	return -1
 
 
 func _check_one(built: int) -> void:
@@ -1003,7 +1025,7 @@ func _thinned_blocks() -> void:
 	wf.free(); pivot.free(); cam.free()
 
 
-## A tail rebuild walks the tail's frames and no more, however long the record is.
+## A tail rebuild walks the tail's frames and no more, however long the record is, on entry too.
 func _walk_bound() -> void:
 	var bound: int = (W.BLOCK_FRAMES + 1) * W.DRAW_EVERY + 3 + 1
 	var walked := {}
@@ -1027,7 +1049,7 @@ func _walk_bound() -> void:
 			wf.update(history, (count + 1) * 20.0, pivot, cam, [])
 		var report: Dictionary = wf.report
 		walked[count] = [report.walked_frames, report.walked_rows]
-		_check(first == count and report.frames == count + 1 and report.walked_frames > 0
+		_check(first > 0 and first <= mini(count, bound) and report.frames == count + 1 and report.walked_frames > 0
 				and report.walked_frames <= bound and report.walked_rows <= bound * 6,
 				"%d frames: the tail walk is bounded" % count,
 				"%d %d %d" % [first, report.walked_frames, report.walked_rows])
@@ -1063,12 +1085,6 @@ func _past_face_twins() -> void:
 				and entry.at.x == float(entry.reg)
 	_check(painted, "of two registers holding one pair both are painted, each with its own row",
 			str(face.map(func(e): return [e.reg, e.grid_pos])))
-	# A second node of one register is that register, not its twin.
-	field._bubbles.append({"reg": 2, "grid_pos": Vector2i(3, 0), "pos": Vector3.ZERO,
-			"north_e": "P", "south_e": "Q"})
-	field._show_past_face(history)
-	_check(field.past_face().any(func(e): return e.grid_pos == Vector2i(2, 0) and not e.row.is_empty()),
-			"a register on two nodes still paints its row")
 	field._live.free()
 	field.free()
 
@@ -1087,6 +1103,7 @@ func _coarsening() -> void:
 	root.add_child(cam)
 	root.add_child(wf)
 	wf.update(history, 92000.0, pivot, cam, [])
+	_check(_filled(wf, history, 92000.0, pivot, cam) >= 0, "the record behind the tail is filled")
 	_check(wf.report.every == W.DRAW_EVERY and wf.report.coarsened == 0, "under the cap")
 	var blocks: int = wf.report.blocks
 	for i in range(4600, 5400):
@@ -1231,4 +1248,206 @@ func _head_over_a_jump() -> void:
 		t += STEP
 	_check(lit_over == 0 and lit == W.REBUILD_FRAMES * 2,
 			"the head is lit again from the new run only", "%d %d" % [lit_over, lit])
+	wf.free(); pivot.free(); cam.free()
+
+
+## The lit stretches of a row, merged, as [t0, t1].
+func _lit(report: Dictionary, key: String) -> Array:
+	var spans: Array = report.spans.filter(func(s): return s.reg == key and s.kind == "lit")
+	spans.sort_custom(func(a, b): return a.t0 < b.t0)
+	var out: Array = []
+	for s in spans:
+		if not out.is_empty() and s.t0 <= out.back()[1] + 1e-6:
+			out.back()[1] = maxf(out.back()[1], s.t1)
+		else:
+			out.append([float(s.t0), float(s.t1)])
+	return out
+
+
+## "1" is let go at 4 s and held again at 22 s. "0" is held from 5 s to 21 s, struck at 13 s and
+## gathered. Read at 100 s and at 1600 s, when the record has thinned to one frame in 20 s.
+func _dark_through_thinning() -> void:
+	var history := FieldHistory.new()
+	var i := 0
+	for now in [100.0, 1600.0]:
+		while i <= roundi(now * 10.0):
+			var t := i * 0.1
+			var rows := {}
+			if i < 40 or i >= 220:
+				rows["1"] = _lane(t, 1)
+			if i >= 50 and i < 210:
+				rows["0"] = _lane(t, 0)
+			history.record("G", t, rows)
+			if i == 130:
+				history.add_strike(t, "N0", "G", 0)
+			i += 1
+		var report: Dictionary = W.build(history.frames["G"], history.marks, "G", now).report
+		var vine := _lit(report, _k(0))
+		_check(vine.size() == 1 and _near(vine[0][0], 5.0) and _near(vine[0][1], 20.9)
+				and _has_dark(report, _k(0), "tail", 20.9, now),
+				"at %d s the 16 s vine is all there" % now, str(vine))
+		var at := history.rows_at("G", 13.0)
+		_check(report.strikes.size() == 1 and report.strikes[0].reg == _k(0)
+				and history.frames["G"].any(func(f): return _near(f.t, 13.0)) and at.has("0"),
+				"at %d s the strike is on its vine, and its frame is kept" % now, str(report.strikes))
+		_check(_has_dark(report, _k(1), "gap", 3.9, 22.0),
+				"at %d s the 18 s unattended stretch is still dark" % now, str(report.dark))
+		var over := _lit(report, _k(1)).filter(func(s): return s[0] < 22.0 - 1e-6 and s[1] > 3.9 + 1e-6)
+		_check(over.is_empty(), "at %d s no lit link crosses it" % now, str(over))
+	# A short visit between two absences keeps its vine: the edges of its run are never thinned.
+	var visits := FieldHistory.new()
+	var t := 0.0
+	for n in range(3):
+		visits.cut()
+		t += 5.0
+		for k in range(30):
+			t += 0.1
+			visits.record("G", t, {"0": _lane(t, 0)})
+	for k in range(20000):
+		t += 0.1
+		visits.cut()
+		if k % 200 == 0:
+			visits.record("G", t, {"0": _lane(t, 0)})
+	var old := _lit(W.build(visits.frames["G"], [], "G", t).report, _k(0))
+	_check(old.size() == 3 and old.all(func(s): return _near(s[1] - s[0], 2.9)),
+			"three 3 s visits are three 3 s vines half an hour on", str(old))
+
+
+## At the cap the record drops its oldest frame at every reading: the block over it waits for the
+## cap to pass, nothing older than the record is drawn, and a block the cap has taken is gone.
+func _cap_drop() -> void:
+	var history := FieldHistory.new()
+	history.drawn_graph = "G"
+	var t := 0.0
+	for i in range(FieldHistory.MAX_FRAMES_PER_GRAPH):
+		t += 20.0
+		history.record("G", t, {"0": _lane(t, 0)})
+	var pivot := Node3D.new()
+	var cam := Camera3D.new()
+	var wf = W.new()
+	root.add_child(pivot)
+	root.add_child(cam)
+	root.add_child(wf)
+	wf.update(history, t, pivot, cam, [])
+	_filled(wf, history, t, pivot, cam)
+	var first_end := float(wf._cut.sealed[0].end.t)
+	var told: Array = []
+	history.span_changed.connect(func(_g, t0, t1, thinned): told.append([t0, t1, thinned]))
+	var param := func(name: String): return wf.get_child(0).material_override.get_shader_parameter(name)
+	var builds: int = wf.builds
+	var older := 0
+	var readings := 100
+	for i in range(readings):
+		t += 20.0
+		history.record("G", t, {"0": _lane(t, 0)})
+		wf.update(history, t, pivot, cam, [])
+		var oldest := float(history.frames["G"][0].t)
+		if not _near(param.call("oldest_rel"), oldest - wf._cut.t_base, 1e-3) \
+				or not _near(wf.report.oldest_t, oldest):
+			older += 1
+	_check(wf.report.every == W.DRAW_EVERY and wf.report.coarsened == 0, "the fixture is under the draw cap")
+	_check(told.size() == readings and told.all(func(s): return s[2]),
+			"a cap drop is told like a thinning", str(told.slice(0, 2)))
+	_check(older == 0 and W.SHADER_CODE.contains("v_time < oldest_rel")
+			and W.SHADER_CODE.contains("discard"),
+			"the shader is told the record's oldest frame at once", str(older))
+	_check(wf.builds - builds <= readings / W.REBUILD_FRAMES + 3,
+			"the block the cap is eating is not rebuilt at every drop", str(wf.builds - builds))
+	for i in range(1200):
+		t += 20.0
+		history.record("G", t, {"0": _lane(t, 0)})
+		wf.update(history, t, pivot, cam, [])
+	_filled(wf, history, t, pivot, cam)
+	var oldest := float(history.frames["G"][0].t)
+	var report: Dictionary = wf.report
+	_check(oldest > first_end and wf._cut.sealed.all(func(b): return float(b.end.t) >= oldest),
+			"a block the cap has taken is dropped", "%f %f" % [oldest, first_end])
+	var early: Array = report.spans.filter(func(s): return s.t0 < oldest - 1e-6)
+	# The one block the cap stands inside may still hold older points; the shader discards them.
+	var limit := float(wf._cut.sealed[0].end.t)
+	_check(early.all(func(s): return s.t1 <= limit + 1e-6),
+			"only the block the cap stands in reaches back past the record", str(early.size()))
+	wf.free(); pivot.free(); cam.free()
+
+
+## Entering a graph with a full record: a tail on the first frame, then a block a frame.
+func _refill_on_entry() -> void:
+	var history := FieldHistory.new()
+	history.drawn_graph = "G"
+	var made := _seamed(4000)
+	history.frames["G"] = made.frames["G"]
+	history.revision = 4000
+	var now := float(history.frames["G"].back().t)
+	var whole: Dictionary = W.build(history.frames["G"], [], "G", now).report
+	var pivot := Node3D.new()
+	var cam := Camera3D.new()
+	var wf = W.new()
+	root.add_child(pivot)
+	root.add_child(cam)
+	root.add_child(wf)
+	wf.update(history, now, pivot, cam, [])
+	var entry: Dictionary = wf.report
+	var chunk: int = W.BLOCK_FRAMES * W.DRAW_EVERY
+	_check(entry.walked_rows <= (chunk + 2) * 4 and entry.walked_frames <= chunk + 2
+			and entry.unbuilt >= 10,
+			"the frame of entry walks a tail, not the record",
+			"%d rows, %d unbuilt" % [entry.walked_rows, entry.unbuilt])
+	var blocks: int = entry.sealed + 1
+	_over_budget = 0
+	var frames := _filled(wf, history, now, pivot, cam)
+	var bound: int = 2 * blocks + W.REBUILD_FRAMES
+	_check(frames >= 0 and frames <= bound and _over_budget == 0,
+			"the whole record is drawn within %d frames, one block a frame" % bound,
+			"%d frames, %d over" % [frames, _over_budget])
+	print("REFILL ", JSON.stringify({"frames": frames, "blocks": blocks,
+			"entry_rows": entry.walked_rows}))
+	var report: Dictionary = wf.report
+	var same := true
+	for reg in 4:
+		same = same and _lit(report, _k(reg)) == _lit(whole, _k(reg))
+	_check(same, "filled, it lights what a whole build lights")
+	var dark := func(r: Dictionary) -> Array:
+		var out: Array = r.dark.map(func(d): return "%s %s %.2f %.2f" % [d.reg, d.kind, d.t0, d.t1])
+		out.sort()
+		return out
+	_check(dark.call(report) == dark.call(whole), "and darkens what a whole build darkens",
+			str([dark.call(report), dark.call(whole)]))
+	wf.free(); pivot.free(); cam.free()
+
+
+## A register is gathered and attended again inside one rebuild throttle: no frame may show its
+## head lit back across the time it was not held.
+func _head_over_a_release() -> void:
+	var history := FieldHistory.new()
+	history.drawn_graph = "G"
+	var pivot := Node3D.new()
+	var cam := Camera3D.new()
+	var wf = W.new()
+	root.add_child(pivot)
+	root.add_child(cam)
+	root.add_child(wf)
+	var held := [{"north": "N0", "south": "S0", "pos": Vector3.ZERO, "lit": true,
+			"grid_pos": Vector2i.ZERO}]
+	var let_go := [held[0].merged({"lit": false}, true)]
+	var dark_from := INF
+	var dark_to := INF
+	var across: Array = []
+	var lit_after := 0
+	for i in range(60):
+		var t := i * STEP
+		var gathered := i >= 30 and i < 34
+		var rows := {} if gathered else {"0": _lane(t, 0)}
+		if i == 30:
+			dark_from = t - STEP
+		if i == 34:
+			dark_to = t
+		history.record("G", t, rows)
+		var heads: Array = let_go if gathered else held
+		wf.update(history, t, pivot, cam, heads)
+		var line: Dictionary = wf._head_lines(heads)[0]
+		if line.lit and float(line.t0) < dark_to - 1e-6 and t > dark_from + 1e-6:
+			across.append([float(line.t0), t])
+		lit_after += 1 if line.lit and i >= 34 else 0
+	_check(across.is_empty(), "no frame shows a lit head across the dark stretch", str(across))
+	_check(lit_after == 26, "and the head is lit again from the new run", str(lit_after))
 	wf.free(); pivot.free(); cam.free()
