@@ -323,11 +323,18 @@ def test_a_lesson_counts_as_act_zero():
 
 
 def test_rule_an_arc_sits_on_an_authored_place():
-    for bad in (["👥/🌾", "🐇/🦅"], ["🦅/🐇"], [], None, "👥/🌾"):
+    missing = object()
+    for bad in (["👥/🌾", "🐇/🦅"], ["🦅/🐇"], [], None, "👥/🌾", [1], ["👥/🌾", None], missing):
         sp = _flat(S.load())
-        _named(sp, "first_breath")["at"] = bad
+        if bad is missing:
+            del _named(sp, "first_breath")["at"]
+        else:
+            _named(sp, "first_breath")["at"] = bad
         errs = _errors(sp)
         assert any("first_breath" in e and "no authored place" in e for e in errs), (bad, errs)
+        if not S.is_place_path(bad):   # the compiler names the arc too
+            with pytest.raises(S.SpecError, match="first_breath"):
+                build.compile_all(sp)
 
 
 def test_rule_arcs_nest_as_places_nest():

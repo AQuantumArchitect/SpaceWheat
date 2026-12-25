@@ -915,7 +915,7 @@ def check_place_width(spec: dict, folded: dict, R: "Report") -> None:
     for label, opened in open_sets(folded):
         here: dict = {}
         for bid in opened:
-            if isinstance(place.get(bid), list):   # a bad `at` is check_arc_places' error
+            if bid in place:   # a bad `at` is check_arc_places' error
                 path = "›".join(p.replace("/", "") for p in place[bid])
                 here.setdefault(path, []).append(bid)
         for path, ids in here.items():
@@ -932,8 +932,7 @@ def check_arc_places(spec: dict, R: "Report") -> None:
     at: dict = {}
     for _c, a in S.iter_arcs(spec):
         here = a.get("at")
-        if not (isinstance(here, list) and here and all(isinstance(p, str) and "/" in p for p in here)
-                and S.node_for_path(spec, here)):
+        if not (S.is_place_path(here) and S.node_for_path(spec, here)):
             R.err(a["id"], f"arc {a['id']} sits at {here}, which is no authored place")
             continue
         at[a["id"]] = here

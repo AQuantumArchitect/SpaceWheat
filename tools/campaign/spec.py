@@ -379,10 +379,21 @@ def lesson_arc_index(spec: dict) -> dict:
     return out
 
 
+def is_place_path(at) -> bool:
+    """True when `at` is written as a place: a non-empty list of "N/S" strings."""
+    return isinstance(at, list) and bool(at) and all(isinstance(p, str) and "/" in p for p in at)
+
+
 def place_of_beats(spec: dict) -> dict:
-    """beat id -> the `at` of its innermost arc."""
+    """beat id -> the `at` of its innermost arc. An arc whose `at` is missing or
+    not written as a place gives none (the validator reports the arc)."""
     arcs = arcs_by_id(spec)
-    return {bid: arcs[v["arc"]][1]["at"] for bid, v in beat_arc_index(spec).items()}
+    out = {}
+    for bid, v in beat_arc_index(spec).items():
+        at = arcs[v["arc"]][1].get("at")
+        if is_place_path(at):
+            out[bid] = at
+    return out
 
 
 def fold_arc_order(spec: dict) -> dict:

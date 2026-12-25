@@ -194,6 +194,10 @@ def compile_lessons(spec: dict) -> list:
 
 
 def compile_all(spec: dict) -> dict:
+    # Lessons and arcs both read an arc's place: name the arc that has none.
+    for _c, a in S.iter_arcs(spec):
+        if not S.is_place_path(a.get("at")):
+            raise S.SpecError(f"arc {a['id']}: `at` is {a.get('at')!r}, not a list of \"N/S\" pairs")
     # Step order folds into `requires` (a no-op while every arc is one step).
     flags = [compile_flag(c, a, ch, b) for c, a, ch, b in S.iter_beats(S.fold_arc_order(spec))]
     # File order is the Arc tab's documented tiebreak: act order, stable.
