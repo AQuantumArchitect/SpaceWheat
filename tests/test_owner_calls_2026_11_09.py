@@ -70,7 +70,7 @@ def test_restored_arc_quests_rekey_their_ask():
     qm = src("Core/Quests/QuestManager.gd")
     body = qm.split("func restore_from_save_dict(")[1].split("\nfunc ")[0]
     assert '"ARC"' in body and '== "ready"' in body
-    assert 'for field in ["state_predicates", "hint", "body", "math_note"]' in body
+    assert 'for field in ["state_predicates", "hint", "body", "math_note", "hat"]' in body
 
 
 def test_banner_fades_on_a_no_progress_timer():
