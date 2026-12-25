@@ -154,6 +154,7 @@ def test_broke_player_climbs_out_at_the_village_market(rescue):
 
 
 def test_the_walk_names_one_next_key_at_each_step(rescue):
+    assert rescue["locked_price"] == 0 and rescue["locked_refusal"] == ""
     assert "Village" in rescue["refusal"] and "🧺 trade" in rescue["refusal"]
     # From the field the walk is the route to Deals, its key read off the surface graph.
     step = rescue["step_next_key"]

@@ -43,6 +43,13 @@ func _record_warning(shell: Node, stage: String) -> void:
 	_out[stage] = label.text if label != null and label.is_visible_in_tree() else ""
 
 
+## Stand the live lesson at tutorial step `n` (Deals opens at step 4).
+func _lesson_step(qm: Node, n: int) -> void:
+	for q in qm.active_quests.values() + qm.story_offers.values():
+		if q is Dictionary and str(q.get("category", "")) == "TUTORIAL":
+			q["tutorial_step"] = n
+
+
 func _run() -> void:
 	var main = load("res://scenes/Main.tscn").instantiate()
 	root.add_child(main)
@@ -104,7 +111,14 @@ func _run() -> void:
 
 	_record_warning(shell, "warning_drained")
 
-	# --- refusal + banner name the trade walk -------------------------------
+	# --- while Deals is locked the gather is lent, not refused ----------------
+	_out["locked_price"] = UIProgression.gather_price()
+	_out["locked_refusal"] = UIProgression.supply_refusal("🧺", UIProgression.gather_price(), true)
+	if int(_out["locked_price"]) != 0 or str(_out["locked_refusal"]) != "":
+		_fail("Deals locked, 0🧺: the gather is not lent: %d %s" % [_out["locked_price"], _out["locked_refusal"]])
+
+	# --- Deals open: refusal + banner name the trade walk -------------------
+	_lesson_step(qm, 4)
 	var refusal: String = UIProgression.supply_refusal("🧺", UIProgression.gather_price(), true)
 	_out["refusal"] = refusal
 	if "Village" not in refusal or "🧺 trade" not in refusal:
@@ -118,6 +132,7 @@ func _run() -> void:
 	if abm != null and str(abm.get_active_biome()) != "Village":
 		if "Village" not in walk_far:
 			_fail("away from the Village the walk does not name it: %s" % walk_far)
+	_lesson_step(qm, 0)
 
 	# --- cross to the Village and open the board on Market ------------------
 	_out["starting_biome"] = str(abm.get_active_biome())
@@ -143,9 +158,7 @@ func _run() -> void:
 		_fail("locked Deals: the claim route is wrong: %s" % str(_out["route_claim_locked"]))
 
 	# The contracts step opens Deals; the walk then names the step keys, and they land there.
-	for q in qm.active_quests.values() + qm.story_offers.values():
-		if q is Dictionary and str(q.get("category", "")) == "TUTORIAL":
-			q["tutorial_step"] = 4
+	_lesson_step(qm, 4)
 	_out["walk_village"] = UIProgression._basket_pay_line()
 	var keys: Array = []
 	for found in RegEx.create_from_string("\\[(.)\\]").search_all(str(_out["walk_village"])):

@@ -1,6 +1,8 @@
 class_name StapleRescue
 extends RefCounted
 
+const UIProgression = preload("res://UI/Core/UIProgression.gd")
+
 ## No soft lock in the economy loop (#87).
 ##
 ## Attend spends 🍞, Strike spends 👥 and Gather spends 🧺. Each staple is
@@ -11,7 +13,8 @@ extends RefCounted
 ## that needs a basket.
 ##
 ## A wallet is STRANDED for a staple when it holds less than the verb's fee
-## and no chain of Village rescue trades it can pay reaches the fee. Only in
+## and no chain of Village rescue trades it can pay reaches the fee. The trades
+## stand on the Deals page: while that page is locked none can be paid. Only in
 ## that state the verb's fee is waived (the Hearth Keepers lend it), so a
 ## broke player always has one free move in the loop. As soon as a trade
 ## could buy the staple again, the fee comes back. FarmEconomy.get_action_cost
@@ -146,12 +149,14 @@ static func effective_cost(action: String, cost: Dictionary, economy) -> Diction
 
 
 ## True when `economy` holds under `need` of `emoji` and no chain of Village
-## rescue trades it can pay gets it there.
+## rescue trades it can pay now gets it there.
 static func stranded(emoji: String, need: int, economy) -> bool:
 	if need <= 0 or economy == null or not economy.has_method("get_resource"):
 		return false
 	if int(economy.get_resource(emoji)) >= need:
 		return false
+	if not UIProgression.is_menu_active(MenuRegistry.PAGE_DEALS.get_slice("/", 0)):
+		return true  # no trade can be taken from a locked page
 	var wallet := {}
 	return not _raise(emoji, need, wallet, economy, 0, [0])
 

@@ -87,6 +87,8 @@ def test_the_cue_holds_while_the_shortage_does(cue):
     for tag in ("drained", "on_market", "after_market", "after_market_later"):
         assert cues[tag]["short"] == "🧺", (tag, cues[tag])
     assert cues["full"]["short"] == "" and cues["restored"]["short"] == ""
+    # Deals still locked: nothing to walk to, the fee is lent.
+    assert cues["locked"]["short"] == "" and "free" in cues["locked"]["text"]
 
 
 def test_a_stranded_wallet_gathers_for_free(cue):

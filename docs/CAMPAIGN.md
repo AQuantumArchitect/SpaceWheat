@@ -108,7 +108,9 @@ resource it gives:
   - The market is how south poles are earned: 🪓 at the Woodlot, 🌊 at the
     Spring, 🔨 and 🧺 in the Village.
   - Every resource also has a Village trade that a broke player can afford.
-    That is the rescue: an empty wallet is never a dead end.
+    That is the rescue: an empty wallet is never a dead end. While the Deals
+    page is still locked no trade can be taken, so a verb whose staple you are
+    short of is lent free (`StapleRescue.stranded`).
   - Ordinary market contracts and charting an
     incorporated word's inside and culling it (the Cull pays out its flux and
     mass) are also legitimate sources. The validator
