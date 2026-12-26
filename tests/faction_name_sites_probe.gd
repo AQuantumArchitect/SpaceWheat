@@ -89,13 +89,18 @@ func _init() -> void:
 # ----------------------------------------------------------------- the law
 
 func written(faction_name: String) -> String:
-	var f = _registry.get_by_name(faction_name)
-	return "%s '%s%s'" % [f.name, f.name_icon_south, f.name_icon_north]
+	return "%s %s" % [faction_name, quoted_pair(faction_name)]
 
 
 func quoted_pair(faction_name: String) -> String:
 	var f = _registry.get_by_name(faction_name)
-	return "'%s%s'" % [f.name_icon_south, f.name_icon_north]
+	return "'%s%s'" % [_plain(f.name_icon_south), _plain(f.name_icon_north)]
+
+
+## The written form carries no variation selector (glyph language section 5);
+## the stored pair may.
+func _plain(glyph: String) -> String:
+	return glyph.replace("\uFE0E", "").replace("\uFE0F", "")
 
 
 ## Registered names (longest first) that `text` prints without their own pair. A
@@ -495,6 +500,10 @@ func _eigen_rows(farm, holder: Node) -> void:
 			var span: Vector2i = shaped.get_line_range(i)
 			if pair_at >= span.x and label.text.length() <= span.y:
 				whole = true
+		# and a word joiner stands between its two glyphs, however the row wraps today
+		var pole: String = _plain(_registry.get_by_name(n).name_icon_south)
+		if not label.text.substr(pair_at).begins_with("'" + pole + "\u2060"):
+			whole = false
 		if not whole:
 			split.append(n)
 	print("WIDTH eigen rows that wrap: %d of %d" % [wrapped, labels.size()])

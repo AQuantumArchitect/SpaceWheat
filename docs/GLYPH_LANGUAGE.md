@@ -611,6 +611,10 @@ north first.
 Debt Wardens '⛓💸'        south ⛓ (pole_1), north 💸 (pole_0)
 ```
 
+The poles are written canonical (§5: no variation selector), though the stored pair may
+carry one. A scope and a glyph sentence never hold the quoted name; it stands beside
+them. A label with no room for the name shows the quoted pair alone, `'⛓💸'`.
+
 The quoted name is for display only. The stored key, save data, the scope string
 (`faction/Debt Wardens@xxxx`, §1) and every lookup keep the bare English name.
 `FactionRegistry.display_name(name)` writes the form (a name that is not a registered
@@ -620,7 +624,7 @@ to the player goes through it.
 Grammar, pinned by `tests/test_glyph_language.py` (`parse_faction_name`):
 
 ```
-fname     := Name " '" glyph glyph "'"                 south glyph first, then north glyph
+fname     := Name " '" glyph glyph "'"                 south glyph first, then north glyph, both canonical
 ```
 
 ## Not ported

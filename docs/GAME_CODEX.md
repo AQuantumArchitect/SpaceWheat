@@ -97,7 +97,7 @@ These terms are **locked** — use them exactly. The authority is `Core/Document
 | **signature** | **A set of icons.** The icon side of a faction or neighborhood. This is the player's growing "vocabulary of physics." |
 | **family** | All atoms reachable by (open-system) Lindblad transfers — the weak-coupling graph. |
 | **neighborhood** | A configured `(biome, induced signature)` cluster. **Factions own neighborhoods.** |
-| **faction** | A named agent = a signature (icons) + a cloud (atoms) + alignment couplings + standing. The player is one: **The Demos** (`👥🌾`). |
+| **faction** | A named agent = a signature (icons) + a cloud (atoms) + alignment couplings + standing. The player is one: **The Demos** `'🌾👥'`. A faction is written as its name and its own pair, south then north (`docs/GLYPH_LANGUAGE.md` section 17). |
 | **webway** | See `Core/Documentation/glossary/webway.md` — inter-node coherent edge concept. |
 
 Traps a fresh reviewer will hit:

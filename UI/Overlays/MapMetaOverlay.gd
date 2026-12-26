@@ -19,6 +19,7 @@ const NeighborhoodGraphRef = preload("res://Core/QuantumSubstrate/NeighborhoodGr
 const BroadGraphViewRef = preload("res://UI/Overlays/BroadGraphView.gd")
 const NeighborhoodGraphViewRef = preload("res://UI/Overlays/NeighborhoodGraphView.gd")
 const LoopCardCls = preload("res://UI/Overlays/LoopCard.gd")
+const GlyphLanguage = preload("res://Core/Story/GlyphLanguage.gd")
 
 # =============================================================================
 # FRAMES + KEY GRAMMAR
@@ -916,8 +917,9 @@ func _make_eigen_row(entry: Dictionary, key_str: String, selected: bool) -> Cont
 	# A long name takes a second line inside the same width. Two emoji may break
 	# apart, so a word joiner holds the faction's pair on one of them.
 	if f != null and "name_icon_south" in f:
-		name_lbl.text = name_lbl.text.replace(f.name_icon_south + f.name_icon_north,
-				f.name_icon_south + "\u2060" + f.name_icon_north)
+		var south := GlyphLanguage.canonical(f.name_icon_south)
+		var north := GlyphLanguage.canonical(f.name_icon_north)
+		name_lbl.text = name_lbl.text.replace(south + north, south + "\u2060" + north)
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hbox.add_child(name_lbl)
 

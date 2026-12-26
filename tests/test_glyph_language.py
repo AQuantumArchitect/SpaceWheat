@@ -754,7 +754,8 @@ def test_in_game_chatter_speaks_the_glyph_language(tmp_path):
 
 
 # --- the quoted faction name -------------------------------------------------
-#   fname := Name " '" glyph glyph "'"     south pole first, then north pole
+#   fname := Name " '" glyph glyph "'"     south pole first, then north pole,
+#                                          both canonical (no variation selector)
 # Inside the quotes the order is south then north; every bare pole pair elsewhere
 # stays north first. Name is the faction's stored English name.
 FNAME_RE = re.compile(r"^(.+?) '(.+)'$")
@@ -765,6 +766,8 @@ def parse_faction_name(text: str) -> dict:
     m = FNAME_RE.match(text)
     if not m:
         raise ValueError(f"not a quoted faction name: {text!r}")
+    if NOT_CANONICAL.search(m.group(2)):
+        raise ValueError(f"non-canonical glyph in a naming pair: {text!r}")
     pair = glyphs_of(m.group(2))
     if len(pair) != 2:
         raise ValueError(f"a faction's naming pair is two glyphs, got {len(pair)}: {text!r}")
@@ -779,9 +782,13 @@ def test_the_reference_parser_reads_the_quoted_faction_name():
     p = parse_faction_name("Debt Wardens '\u26d3\U0001F4B8'")
     assert p == {"name": "Debt Wardens", "south": "\u26d3", "north": "\U0001F4B8"}
     assert render_faction_name(p) == "Debt Wardens '\u26d3\U0001F4B8'"
+    apostrophe = "Millwright's Union '\U0001F35E\U0001F465'"
+    assert parse_faction_name(apostrophe) == {
+        "name": "Millwright's Union", "south": "\U0001F35E", "north": "\U0001F465"}
+    assert render_faction_name(parse_faction_name(apostrophe)) == apostrophe
     for bad in ["Debt Wardens", "Debt Wardens ''", "Debt Wardens '\u26d3'",
                 "Debt Wardens '\u26d3\U0001F4B8\U0001F4B8'", "Debt Wardens \u26d3\U0001F4B8",
-                "Debt Wardens 'ab'"]:
+                "Debt Wardens 'ab'", "Debt Wardens '\u26d3\ufe0f\U0001F4B8'"]:
         with pytest.raises(ValueError):
             parse_faction_name(bad)
 
@@ -800,8 +807,8 @@ def test_every_faction_is_written_with_its_naming_pair_south_then_north():
         p = parse_faction_name(written)
         assert render_faction_name(p) == written
         assert p["name"] == f["name"]
-        assert p["south"] == f["name_icon"]["pole_1"], f["name"]
-        assert p["north"] == f["name_icon"]["pole_0"], f["name"]
+        assert p["south"] == NOT_CANONICAL.sub("", f["name_icon"]["pole_1"]), f["name"]
+        assert p["north"] == NOT_CANONICAL.sub("", f["name_icon"]["pole_0"]), f["name"]
     assert by_name["orphaned_icons"] == "orphaned_icons"
 
 

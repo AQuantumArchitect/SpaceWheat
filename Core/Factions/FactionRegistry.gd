@@ -15,6 +15,7 @@ extends RefCounted
 ## should use `get_shared()` so a single JSON parse serves the whole session.
 
 const JSON_PATH = "res://Core/Factions/data/factions.json"
+const GlyphLanguage = preload("res://Core/Story/GlyphLanguage.gd")
 
 # Process-wide shared instance. Engine code should access via `get_shared()`.
 static var _shared = null
@@ -114,6 +115,8 @@ func get_all() -> Array:
 
 ## A faction as the player reads it: its English name, a space, then its naming
 ## pair in single quotes, south pole then north pole: Debt Wardens '⛓💸'.
+## Each pole is written canonical (no variation selector); the stored pair is not
+## changed.
 ## Display only. Keys, saves, scope strings and lookups keep the bare name.
 ## `short` gives the quoted pair alone ('⛓💸'), for a label with no room for the
 ## name: a faction is its icon.
@@ -123,7 +126,8 @@ static func display_name(faction_name: String, short: bool = false) -> String:
 	var f = get_shared().get_by_name(faction_name)
 	if f == null or f.name_icon_north == "" or f.name_icon_south == "":
 		return faction_name
-	var pair := "'%s%s'" % [f.name_icon_south, f.name_icon_north]
+	var pair := "'%s%s'" % [GlyphLanguage.canonical(f.name_icon_south),
+			GlyphLanguage.canonical(f.name_icon_north)]
 	return pair if short else "%s %s" % [faction_name, pair]
 
 

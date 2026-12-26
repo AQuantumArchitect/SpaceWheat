@@ -6,6 +6,8 @@ since: 2026-05-09
 status: canonical
 ---
 
+A faction is written as its name and its own pair, south then north: `Debt Wardens '⛓💸'`.
+
 A faction is the primary authoring entity for physics identity. Each faction:
 
 - **Owns a signature** — a set of icons it can install in biomes. This is the
