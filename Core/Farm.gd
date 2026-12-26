@@ -485,12 +485,6 @@ func finalize_initial_biome_boot() -> bool:
 				push_error("  - %s" % error)
 			return false
 
-	# Persist grid dimensions into GameState (source of truth for saves)
-	var gsm = _get_gsm()
-	if gsm and gsm.current_state:
-		gsm.current_state.grid_width = grid_config.grid_width
-		gsm.current_state.grid_height = grid_config.grid_height
-
 	# PERFORMANCE: Connect grid signals to invalidate mushroom cache
 	terminal_released.connect(func(_pos, _terminal_id, _credits): invalidate_mushroom_cache())
 
@@ -984,15 +978,39 @@ func get_icon_for_emoji(emoji: String) -> Variant:
 	return null
 
 
-func _sync_current_state_signature() -> void:
-	# Mirror canonical farm signature into the active GameState when present.
+## The one rule for writing this farm back into the active GameState: a farm writes
+## only into a state it has taken in (GameStateSerializer.apply_state_to_farm holds it
+## when it is done). A farm still being built or loaded is empty, and writes nothing.
+var _held_state: Resource = null
+
+
+## The active GameState if this farm holds it, else null. Every farm-to-state writer
+## asks here.
+func mirror_state() -> Resource:
 	var gsm = _get_gsm()
-	if gsm and "current_state" in gsm and gsm.current_state:
-		gsm.current_state.known_icons = get_known_icons()
-		if "incorporated_icons" in gsm.current_state:
-			gsm.current_state.incorporated_icons = get_incorporated_icons()
-		normalize_active_icon_slots()
-		gsm.current_state.active_icon_slots = active_icon_slots.duplicate()
+	if gsm and "current_state" in gsm and gsm.current_state and gsm.current_state == _held_state:
+		return gsm.current_state
+	return null
+
+
+## The farm is about to take a state in: nothing is written back until hold_state.
+func release_state() -> void:
+	_held_state = null
+
+
+## The farm now holds `state`, and from here on is its source of truth.
+func hold_state(state: Resource) -> void:
+	_held_state = state
+	_sync_current_state_signature()
+
+
+func _sync_current_state_signature() -> void:
+	normalize_active_icon_slots()
+	var state = mirror_state()
+	if state:
+		state.known_icons = get_known_icons()
+		state.incorporated_icons = get_incorporated_icons()
+		state.active_icon_slots = active_icon_slots.duplicate()
 
 
 ## How many identity qubits the player faction currently wears. The Demos
@@ -1888,12 +1906,6 @@ func refresh_grid_for_biomes() -> bool:
 	if grid and grid.has_method("assign_plot_to_biome"):
 		for pos in grid_config.biome_assignments:
 			grid.assign_plot_to_biome(pos, grid_config.biome_assignments[pos])
-
-	# Persist dimensions into GameState if available
-	var gsm = _get_gsm()
-	if gsm and gsm.current_state:
-		gsm.current_state.grid_width = grid_config.grid_width
-		gsm.current_state.grid_height = grid_config.grid_height
 
 	if resized:
 		grid_resized.emit(grid_config)

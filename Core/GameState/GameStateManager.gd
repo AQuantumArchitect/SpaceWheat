@@ -136,19 +136,6 @@ func _refresh_runtime_bindings() -> void:
 		if farm_surface.has_method("bind_tool_input") and "instrument_input" in shell and shell.instrument_input:
 			farm_surface.bind_tool_input(shell.instrument_input)
 
-	# Re-assert the loaded signature after runtime/UI rebinding. Some bootstrap
-	# helpers still touch farm-facing defaults during mount, so the persisted
-	# signature is written back here as the final authoritative state.
-	if current_state:
-		if farm.has_method("set_known_icons") and current_state.known_icons is Array:
-			farm.set_known_icons(current_state.known_icons)
-		if farm.has_method("set_incorporated_icons") and current_state.incorporated_icons is Array:
-			farm.set_incorporated_icons(current_state.incorporated_icons)
-		if "active_icon_slots" in farm and current_state.active_icon_slots is Array:
-			farm.active_icon_slots = (current_state.active_icon_slots as Array).duplicate()
-			if farm.has_method("normalize_active_icon_slots"):
-				farm.normalize_active_icon_slots()
-
 
 # Capture/apply own a back-reference to the lazy serializer + the FarmView
 # refresh, so they live here rather than on a sub-module.

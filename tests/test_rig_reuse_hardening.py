@@ -53,7 +53,9 @@ def test_loaded_state_refreshes_live_runtime_bindings() -> None:
     assert "func _refresh_runtime_bindings() -> void:" in src
     assert "shell.quantum_instrument.setup(farm)" in src
     assert "snapshot_service.setup(farm, shell)" in src
-    assert "Re-assert the loaded signature after runtime/UI rebinding" in src
+    # The serializer applies the save once; rebinding writes no second copy over the farm
+    # (tests/test_load_ledger.py checks what the loaded farm carries).
+    assert "set_known_icons" not in src and "set_incorporated_icons" not in src
 
 
 def test_farm_boot_prefers_loaded_signature_over_starter_default() -> None:
@@ -69,7 +71,7 @@ def test_path_load_boots_initial_biomes_before_apply() -> None:
     assert "await _gsm.session_lifecycle.await_farm_ready(_gsm.active_farm)" in src
     assert 'boot_mgr.boot_initial_biomes(_gsm.active_farm, state)' in src
     assert 'await _gsm._apply_loaded_state_deferred(state)' in src
-    assert '_gsm.active_farm.set_known_icons(state.known_icons)' in src
+    assert "set_known_icons" not in src and "set_incorporated_icons" not in src
 
 
 def test_farm_physics_skips_non_running_restore_phase() -> None:

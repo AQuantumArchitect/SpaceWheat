@@ -276,13 +276,9 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 			state.save_version, SaveStore.MIN_COMPATIBLE_SAVE_VERSION, GameState.CURRENT_SAVE_VERSION])
 		return
 
-	if farm.grid:
-		if state.grid_width != farm.grid.grid_width or state.grid_height != farm.grid.grid_height:
-			push_warning("Grid size mismatch: save has %dx%d, farm has %dx%d" % [
-				state.grid_width, state.grid_height,
-				farm.grid.grid_width, farm.grid.grid_height
-			])
-			push_warning("Out-of-bounds plots will be skipped")
+	# Until the whole state is in, the farm writes nothing back over it.
+	if farm.has_method("release_state"):
+		farm.release_state()
 
 	_log("info", "save", "🔄", "Applying game state to farm (" + str(state.grid_width) + "x" + str(state.grid_height) + ")...")
 
@@ -423,21 +419,6 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 			restored_incorporated_icons.size(),
 			" (migrated from FX_* biome_states)" if state.save_version <= 6 else ""
 		])
-
-	# Restore active icon slots (one per identity-biome qubit, cap 6).
-	# Old saves stored exactly 3 clones of the starter pair — Farm.normalize
-	# collapses those into unique assignments + empty qubits.
-	if farm and "active_icon_slots" in farm:
-		var slots: Array = []
-		if "active_icon_slots" in state and state.active_icon_slots is Array:
-			for s in state.active_icon_slots:
-				slots.append(int(s))
-		if slots.is_empty():
-			slots = [0]
-		farm.active_icon_slots = slots
-		if farm.has_method("normalize_active_icon_slots"):
-			farm.normalize_active_icon_slots()
-
 
 	# The world tree and the inner worlds it holds come back before the grid
 	# refresh, so their plots have positions to restore into and their ρ has a
@@ -597,6 +578,22 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 			boot_mgr.ensure_instrument_for(farm)
 		farm.seat_due_doors()
 
+	# Restore active icon slots (one per identity-biome qubit, cap 6).
+	# Old saves stored exactly 3 clones of the starter pair — Farm.normalize
+	# collapses those into unique assignments + empty qubits.
+	# Read after the biome states: normalize sizes the list to the identity
+	# biome's qubits, so an unrestored biome would cut the saved slots short.
+	if farm and "active_icon_slots" in farm:
+		var slots: Array = []
+		if "active_icon_slots" in state and state.active_icon_slots is Array:
+			for s in state.active_icon_slots:
+				slots.append(int(s))
+		if slots.is_empty():
+			slots = [0]
+		farm.active_icon_slots = slots
+		if farm.has_method("normalize_active_icon_slots"):
+			farm.normalize_active_icon_slots()
+
 	# Every charted place has its probe held again: the plots above restored the
 	# bindings as bound probes, and a version 11 save never had the holds.
 	if farm.has_method("hold_chart_probes"):
@@ -666,6 +663,9 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 		# gone is dropped.
 		if lat_restore.has_method("sync_channels"):
 			lat_restore.sync_channels()
+
+	if farm.has_method("hold_state"):
+		farm.hold_state(state)
 
 	_log("info", "save", "✓", "State applied to farm successfully - quantum states will regenerate from biome")
 
