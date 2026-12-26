@@ -60,3 +60,26 @@ def test_the_catalogue_entry_is_not_a_faction_and_has_no_name_icon():
     _, data = _factions()
     cat = [f for f in data if f["name"] == CATALOGUE]
     assert len(cat) == 1 and "name_icon" not in cat[0]
+
+
+def _plain(text):
+    return text.replace("\ufe0e", "").replace("\ufe0f", "")
+
+
+def test_a_faction_graph_in_the_tree_hangs_from_that_factions_name_icon():
+    """A biome tagged `neighborhood` with one native faction is that faction's graph."""
+    real, _ = _factions()
+    by_name = {f["name"]: f for f in real}
+    campaign = json.loads((ROOT / "Core/Campaign/campaign.json").read_text(encoding="utf-8"))
+    biomes = json.loads((ROOT / "Core/Biomes/data/biomes.json").read_text(encoding="utf-8"))
+    biomes = {b["name"]: b for b in biomes}
+    checked = 0
+    for row in campaign["world_tree"]["nodes"]:
+        biome = biomes[row["name"]]
+        natives = [n for n in biome.get("native_factions", []) if n != CATALOGUE]
+        if "neighborhood" not in biome.get("tags", []) or len(natives) != 1:
+            continue
+        name_icon = "/".join(_pair(by_name[natives[0]]["name_icon"]))
+        assert _plain(row["path"][-1]) == _plain(name_icon), row["name"]
+        checked += 1
+    assert checked >= 1
