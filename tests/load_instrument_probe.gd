@@ -1,24 +1,16 @@
 extends SceneTree
 
-## grow_cull_probe.gd — Grow and Cull on the Captain (stage 2, step 2d).
+## load_instrument_probe.gd — a path load leaves one instrument and one probe pool.
 ##
-## Boots the real game headless (AppRoot, demos_normal), charts the opening, and reports one
-## tagged JSON line per fact:
+## Boots the real game headless (AppRoot, demos_normal), charts the opening, grows a word in
+## the Village, saves to a path and loads it back, then reports one tagged JSON line per fact:
 ##
-##   GROW    Grow (Captain R) in the root, in an authored inside and in a generated inside at
-##           depth 2 costs the Add Icon cost of that pair (EconomyConstants.get_icon_injection_cost)
-##   CULL    Cull of a charted generated node at depth 1 with a charted depth-2 child closes both:
-##           both biomes gone from the grid and the batcher, the liquidation credited is the sum of
-##           what each inside pays, the Trim price is paid once, the held probes let go
-##   ROWS    a probe in a place charted after the culled ones moves up with its row: the plot, the
-##           assignment and the bank follow it, and a save and load put it back on its biome's row
-##   STORES  the rest of what is keyed by a grid position (an entangled pair's records, the bell-gate record,
-##           a persistent gate, the selection) is set before the Cull, read after it, and read after a save and load
-##   REFUSE  the refusals as data: the root, a node on the path, every kept register, the last icon
+##   LOAD  the loaded farm and the shell share one instrument and one probe pool
+##   CULL  after the load, a Cull before an attended register moves the probe with its column
 ##
-##   godot --headless --script tests/grow_cull_probe.gd
+##   godot --headless --script tests/load_instrument_probe.gd
 ##
-## tests/test_grow_cull.py runs it.
+## tests/test_load_instrument.py runs it.
 
 var farm
 var gsm
