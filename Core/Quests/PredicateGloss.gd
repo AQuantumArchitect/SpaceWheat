@@ -526,12 +526,14 @@ static func _num(x: float) -> String:
 
 ## The "x" side of the formula — the observable/count the predicate reads, named
 ## from whatever identifying fields the predicate dict carries (biome/atom/
-## faction/channel/emoji), falling back to the bare type name.
+## faction/channel/emoji), falling back to the bare type name. It is printed, so a
+## faction is written with its pair.
 static func _formula_subject(pred: Dictionary, t: String) -> String:
 	var parts: Array[String] = [t]
 	for key in ["biome", "atom", "faction", "channel", "emoji", "gate"]:
 		if pred.has(key):
-			parts.append(str(pred[key]))
+			var part := str(pred[key])
+			parts.append(FactionRegistry.display_name(part) if key == "faction" else part)
 	return ".".join(parts)
 
 

@@ -215,6 +215,7 @@ func _run() -> void:
 	await _map_sites(farm, holder)
 	await _toast_sites(holder)
 	await _other_sites(farm, holder)
+	await _arc_detail(holder)
 	_bubble_labels()
 	await _eigen_rows(farm, holder)
 
@@ -439,6 +440,30 @@ func _other_sites(farm, holder: Node) -> void:
 	_check(not quests.complete_quest(7), "the unpriced delivery is refused")
 	_site("delivery refusal", quests.last_complete_error, "Debt Wardens")
 	quests.queue_free()
+	await process_frame
+
+
+## The Arc page's unfolded detail: the gloss and the formula under it both name the
+## faction of a standing gate.
+func _arc_detail(holder: Node) -> void:
+	var page := ControlsOverlay.new()
+	holder.add_child(page)
+	await process_frame
+	var faction_name := "Millwright's Union"
+	var pred := {"type": "standing_gte", "faction": faction_name, "channel": "access", "value": 0.1}
+	page._arc_model = {"charges": [{"q": {"faction": faction_name, "state_predicates": [pred]},
+		"held": true, "lines": []}]}
+	page._arc_selected_idx = 0
+	page._arc_inspect_open = true
+	page._arc_detail_box = VBoxContainer.new()
+	page.add_child(page._arc_detail_box)
+	page._fill_arc_detail()
+	await process_frame
+	var text := _text_of(page._arc_detail_box)
+	_site("Arc detail", text, faction_name)
+	_check(text.contains("standing_gte.%s.access" % written(faction_name)),
+		"Arc detail: the formula names the faction with its pair", text.left(400))
+	page.queue_free()
 	await process_frame
 
 
