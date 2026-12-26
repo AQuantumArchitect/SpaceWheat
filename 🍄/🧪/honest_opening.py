@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """The campaign's first acts, played honestly from a fresh game, one snapshot per act.
 
-HONEST means: player parity (below); resources only from play; places are reached
-by Chart and Up (tree_walk); the only harness act is a RESUME, which loads one
-story-shelf snapshot with load_game_path before the first key. The drive runs
-acts 0-6, to island_free.
+HONEST means: player parity (below); time passes only by Hats.wait_sim (the session
+clock) or the Ace's play verbs pressed through Hats, never by a wall-clock sleep;
+resources only from play; places are reached by Chart and Up (tree_walk); the only
+harness act is a RESUME, which loads one story-shelf snapshot with load_game_path
+before the first key. The drive runs acts 0-6, to island_free.
 
 PLAYER PARITY: RIG_UNLOCK_ALL=0 (locked hats/menus redirect), resource
 injection OFF, no fire_flag / grant_standing / time_skip / accept_quest /
 complete_or_claim. Every accept, delivery and mechanic is a KEY PRESS;
-waiting is real time passing (frames settling, or a short sleep). Reads
-(story_flags, story_offers, active_quests, resource_snapshot, overlay_text,
+waiting is sim time passing (a world with nothing attended runs none, so the
+drive attends a plot or plays on from a pause first, as a player would). Reads
+(clock, story_flags, story_offers, active_quests, resource_snapshot, overlay_text,
 biome_slots, board_state) are orientation only — what a sighted player reads
 off the screen.
 
@@ -50,6 +52,7 @@ import json
 import re
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -68,7 +71,7 @@ READ_VERBS = {"story_flags", "story_offers", "active_quests", "resource_snapshot
               "confirm_state", "ui_unlocks", "berry_state", "plot_glance",
               "submenu_state", "quest_projection", "market_quote", "hint_ledger",
               "hat_keys", "hat_table", "parity_state", "world_tree", "menu_pages",
-              "known_icons", "story_shelf"}
+              "known_icons", "story_shelf", "clock", "quest_pred_scores", "energy_variance"}
 INPUT_VERBS = {"press_key"}
 # The one harness act: a resume loads a banked story-shelf snapshot, once, before the first key.
 RESUME_VERBS = {"load_game_path"}
@@ -205,9 +208,18 @@ class HonestDrive:
     def reap_season(self, settle=12):
         return self._loop_verb("captain", "reap", settle)
 
-    def wait(self, seconds=1.0):
-        # Real time passing — the game runs on while nobody touches it.
-        time.sleep(seconds)
+    def wait(self, sim_s=0.2):
+        """Let `sim_s` seconds of the session clock pass (Hats.wait_sim). A paused or
+        dormant world runs no time, so it is woken first, as a player would; a world
+        that cannot be woken has nothing to wait for, and the report says so."""
+        if any(self.attention_state()) and not self.wake_world(
+                self.t("biome_slots").get("active", "")):
+            self.report["notes"].append("wait: the world stayed still (%s)" % (
+                self._resume_refused or self._attend_refused))
+            return
+        self.hats.wait_sim(sim_s, timeout=self.WAIT_TIMEOUT_S)
+
+    WAIT_TIMEOUT_S = 300.0       # wall-clock backstop of one wait, not a game number
 
     # ---- reads -----------------------------------------------------------
     def offers(self):
@@ -558,6 +570,10 @@ class HonestDrive:
         finally:
             self._rescuing = False
 
+    def overwritten(self, biome, before):
+        """The words of `before` that `biome` no longer seats (a Grow must lose none)."""
+        return list((Counter(before) - Counter(self.words_of(biome))).elements())
+
     def words_of(self, biome):
         """The (north, south) words seated in `biome`, in register order."""
         return [(q.get("north"), q.get("south"))
@@ -581,6 +597,7 @@ class HonestDrive:
                 return "could not stock %s×%d to grow %s/%s: %s" % (emoji, qty, north, south, why)
         self.to_biome(biome)
         self.clear_marks()
+        before = self.words_of(biome)
         self.hats.verb("captain", "inject_icon", settle=10)
         seen = []
         for _page in range(6):
@@ -594,6 +611,10 @@ class HonestDrive:
                 seen.append("%s/%s" % (o.get("north"), o.get("south")))
                 if o.get("north") == north and o.get("south") == south:
                     self.menu.pick_word(slot, settle=12)
+                    lost = self.overwritten(biome, before)
+                    if lost:
+                        return "Grow %s/%s in %s destroyed %s (seated before %s, now %s)" % (
+                            north, south, biome, lost, before, self.words_of(biome))
                     if (north, south) in self.words_of(biome):
                         self.log("  grew %s/%s in %s" % (north, south, biome))
                         return None
@@ -638,7 +659,7 @@ class HonestDrive:
             where, quest = self.step_live(teach)
             if where == "active" or (not where and self.past(teach)):
                 break
-            self.wait(0.5)
+            self.wait(0.1)
         if not where and self.past(teach):
             return None
         if where != "active":
@@ -649,7 +670,7 @@ class HonestDrive:
             why = work(rnd)
             if why:
                 return why
-            self.wait(0.5)
+            self.wait(0.1)
             where, quest = self.step_live(teach)
             if not where and self.past(teach):
                 return None
@@ -690,7 +711,7 @@ class HonestDrive:
             return f"StarterForest plots still dark before orbit grace: {dark}"
 
         # The lesson grants orbit after 25 seconds with the whole forest revealed.
-        self.wait(30)
+        self.wait(6.0)   # QuestManager.ORBIT_GRACE_SEC (25 s) at 0.2 sim-s a second
         self.clear_marks()
         for plot in plots:
             self.select_plot(plot["key"].lower(), settle=6, mark=True)
@@ -733,7 +754,7 @@ class HonestDrive:
             self.select_plot("h", settle=6, mark=True)
             self.hats.verb("operator", "build_gate", settle=10, wear=False)
             self.hats.verb("operator", "remove_gates", settle=12, wear=False)
-            self.wait(1.0)
+            self.wait(0.2)
 
         def reap_season(rnd):
             if rnd == 0:
@@ -762,7 +783,7 @@ class HonestDrive:
         for _ in range(tries):
             if fid in self.flags():
                 return True
-            self.wait(0.5)
+            self.wait(0.1)
         return fid in self.flags()
 
     def offer_for(self, fid):
@@ -909,18 +930,26 @@ class HonestDrive:
         q = self.sim_poll()
         return [(o["resource"], int(o["ask"])) for o in q.get("offers", []) if o.get("faction") == faction]
 
-    def watch_asks(self, faction, seconds):
-        """Watch `faction`'s asks for `seconds` of wall time. True the moment some ask is
-        within NEAR of its resource in the wallet."""
-        end = time.time() + seconds
-        while time.time() < end:
+    WATCH_STEP_S = 0.05          # session sim-s between two looks at the asks
+
+    def watch_asks(self, faction, sim_s):
+        """Watch `faction`'s asks while `sim_s` of the session clock passes. True the moment
+        some ask is within NEAR of its resource in the wallet. A still world is looked at
+        once: nothing on it can move."""
+        start = None
+        while True:
             have = self.wallet()
             asks = self.quotes_of(faction)
             self._series.append((round(getattr(self, "_sim_elapsed", 0.0), 1), ["%d%s" % (a[1], a[0]) for a in asks]))
             if any(ask - float(have.get(res, 0)) <= self.NEAR for res, ask in asks):
                 return True
-            time.sleep(0.25)
-        return False
+            if start is None:
+                if any(self.attention_state()):
+                    return False
+                start = float(self.hats.clock()["session_clock_s"])
+            if float(self.hats.clock()["session_clock_s"]) - start >= sim_s:
+                return False
+            self.hats.wait_sim(self.WATCH_STEP_S, timeout=self.WAIT_TIMEOUT_S)
 
     def attention_state(self):
         """(paused, dormant), read as a player reads the banner and the field: the pause flag,
@@ -929,22 +958,18 @@ class HonestDrive:
         dormant = not any(p.get("attended") for p in self.t("plot_glance").get("plots", []))
         return paused, dormant
 
-    def unstall_clock(self, biome):
-        """The clock did not run. Do what a player who wants the market to move does, decided
-        by reading the world: PAUSED -> the pause verb (looked up on the hat that carries it)
-        plays on; DORMANT -> the Captain's Attend on one plot; neither -> nothing. The board
-        is closed for the keys (hat and plot keys do not reach the field through a menu) and
-        reopened after; the hat worn before is worn again. Returns True if a key was pressed.
-        Each remedy is tried once: a pause that did not clear, or an attend that was refused,
-        is written down and not pressed again, and a world whose only fault is such a remedy
-        already refused is left alone (nothing pressed, False)."""
+    def wake_world(self, biome):
+        """Make a still world run, as a player does, decided by reading it: PAUSED -> the pause
+        verb (looked up on the hat that carries it) plays on; DORMANT -> the Captain's Attend on
+        one plot of `biome`; neither -> nothing. The hat worn before is worn again. Returns True
+        if a key was pressed. Each remedy is tried once: a pause that did not clear, or an attend
+        that was refused, is written down and not pressed again. True when the world runs after."""
         paused, dormant = self.attention_state()
         resume = paused and self._resume_refused is None
         attend = dormant and self._attend_refused is None
         if not (resume or attend):
             return False
         worn = self.hats.worn()
-        self.menu.close()
         if resume:
             self.hats.verb(self.hats.carrier("pause"), "pause", settle=6)
             if self.attention_state()[0]:
@@ -968,10 +993,21 @@ class HonestDrive:
                                                             else "attend refused, no toast")
         if worn and self.hats.worn() != worn:
             self.hats.wear(worn)
+        return not any(self.attention_state())
+
+    def unstall_clock(self, biome):
+        """The clock did not run under an open board: close it (hat and plot keys do not reach
+        the field through a menu), wake the world, reopen it. False, with nothing pressed, when
+        the world is not still or its only remedy was already refused."""
+        paused, dormant = self.attention_state()
+        if not ((paused and self._resume_refused is None) or (dormant and self._attend_refused is None)):
+            return False
+        self.menu.close()
+        self.wake_world(biome)
         self.open_deals(biome)
         return True
 
-    def let_clock_run(self, faction, biome, seconds=6.0):
+    def let_clock_run(self, faction, biome, sim_s=1.2):
         """Let sim time pass at a fast stride and watch `faction`'s asks for a swing into reach.
         Returns True the moment some ask is within NEAR of its resource in the wallet. When the
         simulated clock has not moved, the world is paused or dormant: unstall_clock acts as a
@@ -981,10 +1017,10 @@ class HonestDrive:
                 self.menu.clock_faster(4)   # stride 8: one swing is ~2 s of wall time
             self._fast_clock = True
         sim0 = getattr(self, "_sim_elapsed", 0.0)
-        if self.watch_asks(faction, seconds):
+        if self.watch_asks(faction, sim_s):
             return True
         if getattr(self, "_sim_elapsed", 0.0) - sim0 < 0.5 and self.unstall_clock(biome):
-            return self.watch_asks(faction, seconds)
+            return self.watch_asks(faction, sim_s)
         return False
 
     def patient_pick(self, faction, pays, biome):
@@ -1035,7 +1071,8 @@ class HonestDrive:
             else:
                 redeals = 0
                 self._acts["wait"] = self._acts.get("wait", 0) + 1
-                self.let_clock_run(faction, biome)
+                if not self.let_clock_run(faction, biome) and any(self.attention_state()):
+                    break   # a world that cannot be woken: no price on it will move
                 self.menu.close()
                 self.open_deals(biome)
         self.report["notes"].append("deals page at failure: " + " | ".join(s[:70] for s in self.lines() if s.startswith(("|", "[", "faction")) or "page" in s))
@@ -1150,7 +1187,7 @@ class HonestDrive:
             if why:
                 return self.stop("millwright:+%d" % (self.report["deliveries"] + 1), why)
             self.reached("millwright:+%d" % self.report["deliveries"])
-            self.wait(0.5)
+            self.wait(0.1)
         if not self.wait_done("village_stirs"):
             q = self.active_for("village_stirs")
             return self.stop("village_stirs:claimed", "bar not full after %d deliveries (progress %.2f)"
@@ -1229,7 +1266,7 @@ class HonestDrive:
                     self.reveal_for_track(biome, i)
                     self.select_plot(SEL_KEYS[i])
                     self.hats.verb("icon", "toggle_berry_track", settle=4, wear=False)
-            self.wait(3.0)
+            self.wait(0.6)
         return int(self.t("berry_state", biome=biome).get("consumed_count", 0)) >= target
 
     def done(self, fid):
@@ -1241,7 +1278,7 @@ class HonestDrive:
         for _ in range(tries):
             if self.done(fid):
                 return True
-            self.wait(0.5)
+            self.wait(0.1)
         return self.done(fid)
 
     def wait_signed(self, fid, tries=10):
@@ -1249,7 +1286,7 @@ class HonestDrive:
         for _ in range(tries):
             if self.active_for(fid) or self.done(fid):
                 return True
-            self.wait(0.5)
+            self.wait(0.1)
         return bool(self.active_for(fid)) or self.done(fid)
 
     def take_beat(self, fid, work, label=None):
@@ -1268,7 +1305,7 @@ class HonestDrive:
             self.log("  wait %s: %s" % (fid, json.dumps(q, ensure_ascii=False)[:600]))
             if not q:
                 break
-            self.wait(0.5)
+            self.wait(0.1)
         if not self.done(fid):
             q = self.active_for(fid)
             return self.stop(label + ":claimed", "still open (status %s, progress %.2f)" % (
@@ -1323,7 +1360,11 @@ class HonestDrive:
         if picked != "E" or picked_page:
             self.report["notes"].append("plant: E slot not the pick, took p%d/%s (%s)" % (
                 picked_page, picked, seen))
+        before = self.words_of("Village")
         self.menu.pick_word(picked, settle=12)
+        lost = self.overwritten("Village", before)
+        if lost:
+            return "Grow destroyed %s in the Village (seated before %s)" % (lost, before)
         qp = self.t("quest_projection")
         self.log("  plant: gate_counters %s" % json.dumps(qp.get("gate_counters", {}), ensure_ascii=False))
         return None
@@ -1390,7 +1431,7 @@ class HonestDrive:
                         return why
                     self.reached("%s:+%d" % ("millwright" if faction.startswith("Mill") else "hearth",
                                              self.report["deliveries"]))
-                    self.wait(0.5)
+                    self.wait(0.1)
                 return None
             return work
         if self.take_beat("woodlot_contact", deliveries("woodlot_contact", "Millwright's Union")):
@@ -1430,13 +1471,20 @@ class HonestDrive:
     # and the three the beats ask for by atom.
     NEEDED_WORDS = (("👥", "🍞"), ("🔥", "❄"), ("💨", "🔨"), ("🏭", "⚙"), ("💧", "🌊"))
 
+    def kept_registers(self, biome):
+        """The registers of `biome` an authored place hangs from (the tree's kept ones)."""
+        graph = tree_walk.node_named(self, biome)["id"]
+        return {int(n.get("register", -1)) for n in tree_walk.tree(self).get("nodes", {}).values()
+                if n.get("authored") and n.get("parent") == graph}
+
     def cull_spare(self, biome):
-        """Cull one word nobody needs. Which word sits there varies with what Grow
-        offered at new_voices; a word a place hangs from refuses, so try the next."""
-        spare = [w for w in self.words_of(biome) if w not in self.NEEDED_WORDS]
-        spare.sort(key=lambda w: w == ("🪵", "🪓"))
+        """Cull the last seated word of `biome` that no place hangs from and no beat asks for."""
+        words, kept = self.words_of(biome), self.kept_registers(biome)
         said = []
-        for victim in spare:
+        for register in reversed(range(len(words))):
+            victim = words[register]
+            if register in kept or victim in self.NEEDED_WORDS:
+                continue
             why = self.cull(biome, victim)
             if why is None:
                 self.report["notes"].append("culled %s/%s from %s to make room" % (victim[0], victim[1], biome))
@@ -1444,7 +1492,8 @@ class HonestDrive:
             said.append(why)
             if "refused" not in why:
                 break
-        return "%s holds no word the drive can Cull: %s %s" % (biome, self.words_of(biome), said)
+        return "%s holds no word the drive can Cull (kept registers %s): %s %s" % (
+            biome, sorted(kept), self.words_of(biome), said)
 
     def seat(self, biome, word):
         """Grow `word` into `biome`. A full ring first Culls a word nobody needs."""
@@ -1476,7 +1525,7 @@ class HonestDrive:
                 self.select_plot(key, mark=True)
             self.strike(mass=True)
             self.gather_bank(mass=True)
-            self.wait(1.0)
+            self.wait(0.2)
         return None
 
     def wake_the_spring(self):
@@ -1487,10 +1536,21 @@ class HonestDrive:
             for key in self.spring_plots():
                 self.select_plot(key)
                 self.hats.verb("druid", "hadamard", settle=6)
-                self.wait(0.5)
+                self.wait(0.1)
                 if not self.active_for("pond_breathes"):
                     return None
         return None
+
+    def why_held(self, fid, biome):
+        """What a held charge still wants: each predicate beside its score (1 is met),
+        the berries counted and the words seated in `biome`."""
+        q = self.active_for(fid)
+        scored = self.t("quest_pred_scores", quest_id=int(q.get("id", -1)))
+        preds = [dict(p, score=round(float(row.get("score", -1)), 3))
+                 for p, row in zip(q.get("state_predicates", []), scored.get("scores", []))]
+        return "progress %s, predicates %s, %s holds %s (%s berries consumed)" % (
+            q.get("progress"), json.dumps(preds or scored.get("scores"), ensure_ascii=False),
+            biome, self.words_of(biome), self.t("berry_state", biome=biome).get("consumed_count"))
 
     def ritual_until(self, fid, biome, more=10):
         """Keep incorporating `biome`'s ripe loops until `fid` is no longer held
@@ -1501,11 +1561,10 @@ class HonestDrive:
             have = int(self.t("berry_state", biome=biome).get("consumed_count", 0))
             if not self.berry_ritual(biome, have + 1):
                 return "no berry ripened in %s (%d consumed)" % (biome, have)
-            self.wait(1.0)
+            self.wait(0.2)
         if not self.active_for(fid):
             return None
-        return "%s still held after %d more berries: %s" % (
-            fid, more, json.dumps(self.active_for(fid), ensure_ascii=False)[:400])
+        return "%s still held after %d more berries: %s" % (fid, more, self.why_held(fid, biome))
 
     def act3(self):
         self.act = "act3"
@@ -1539,11 +1598,11 @@ class HonestDrive:
                 have = int(self.t("berry_state", biome=biome).get("consumed_count", 0))
                 if not self.berry_ritual(biome, have + 1, rounds=12):
                     self.log("  no loop ripened in %s" % biome)
-                self.wait(1.0)
+                self.wait(0.2)
         if not self.active_for(fid):
             return None
         return "%s still held after %d passes over every place: %s" % (
-            fid, passes, json.dumps(self.active_for(fid), ensure_ascii=False)[:600])
+            fid, passes, self.why_held(fid, "Village"))
 
     PATH_BEAT = "village_path_commons"
 
@@ -1590,31 +1649,53 @@ class HonestDrive:
         for _ in range(24):
             if not self.active_for("empire_imposes"):
                 return None
-            self.hats.wait_sim(2.0, timeout=120)
+            self.wait(2.0)
         return "the Ledger's gap never passed its bar: %s" % json.dumps(
             self.active_for("empire_imposes"), ensure_ascii=False)[:600]
 
+    def read_gap(self, when):
+        """The Village's live gap (the Microscope page's number) beside the ending's bar,
+        written into the report."""
+        gap = float(self.t("energy_variance", biome="Village").get("h_gap", -1.0))
+        bar = next((float(p["value"]) for q in self.actives() if q.get("source_flag") == "island_free"
+                    for p in q.get("state_predicates", []) if p.get("type") == "biome_spectral_gap_lte"), None)
+        if bar is None:
+            flags = json.loads(_FLAGS.read_text(encoding="utf-8"))
+            flag = next(f for f in flags.get("flags", flags) if f["id"] == "island_free") \
+                if isinstance(flags, dict) else next(f for f in flags if f["id"] == "island_free")
+            bar = next(float(p["value"]) for p in flag["arc_quest"]["state_predicates"]
+                       if p["type"] == "biome_spectral_gap_lte")
+        row = {"when": when, "village_gap": round(gap, 5), "bar": bar,
+               "words": ["%s/%s" % w for w in self.words_of("Village")]}
+        self.report.setdefault("gap", []).append(row)
+        self.log("  gap: " + json.dumps(row, ensure_ascii=False))
+        return gap, bar
+
     def free_the_island(self):
-        """island_free: wait; while the Village's ring stays stiff, Cull the last
-        seated word nobody stands on and wait again."""
+        """island_free: wait. While the gap reads above its bar, Cull the last seated
+        word no place hangs from and wait again; a gap under the bar Culls nothing."""
         self.to_biome("Village")
         for _ in range(4):
             for _ in range(12):
                 if not self.active_for("island_free"):
                     return None
-                self.hats.wait_sim(2.0, timeout=120)
+                self.wait(2.0)
+            gap, bar = self.read_gap("held")
+            if gap <= bar:
+                break
             why = self.cull_spare("Village")
             if why:
                 return why
-        return "island_free still held: %s; Village %s" % (
-            json.dumps(self.active_for("island_free"), ensure_ascii=False)[:600], self.words_of("Village"))
+        return "island_free still held: %s" % self.why_held("island_free", "Village")
 
     def act6(self):
         self.act = "act6"
         if self.take_beat("empire_imposes", self.let_the_ledger_stand):
             return self.report
+        self.read_gap("before island_free")
         if self.take_beat("island_free", self.free_the_island):
             return self.report
+        self.read_gap("island_free claimed")
         return None
 
     def carried_work(self):
@@ -1664,7 +1745,7 @@ class HonestDrive:
         res = self.rig.run_turn(self.n, "load_game_path", timeout_s=240, path=path)
         if not res.get("loaded", res.get("ok")):
             return self.stop(act + ":resume", "the snapshot did not load: %s" % res)
-        self.wait(3.0)
+        self.wait(0.6)
         self.report["resumed_from"] = {"act": act, "path": path}
         return None
 

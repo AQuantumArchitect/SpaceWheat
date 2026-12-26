@@ -289,10 +289,18 @@ Three tiers, none of which tops up resources or forces unlocks:
    - Save a fixture as a `.tres`: `tools/campaign/mint_fixture_save.py`.
    - `tests/test_campaign_fixtures.py` opens one beat per chapter across all
      three campaigns.
-3. **Honest drive** (`🍄/🧪/honest_opening.py`, run by
-   `tests/test_honest_opening.py`): fresh boot, `RIG_UNLOCK_ALL=0`, no resource
-   injection, keys and screen reads only. It plays from Act 0 into Act 3
-   (`forest_listener` offered). Skip it with `SW_SKIP_LONG=1`.
+3. **Honest drive** (`🍄/🧪/honest_opening.py`): fresh boot,
+   `RIG_UNLOCK_ALL=0`, no resource injection, keys and screen reads only, time
+   passing only on the session clock. It plays Act 0 to `island_free` and banks
+   one story-shelf snapshot per act.
+   - `python 🍄/🧪/honest_opening.py --through island_free` is the one
+     end-to-end run, with no resume.
+   - `tests/test_honest_opening.py` plays the opening;
+     `tests/test_honest_campaign.py` plays the rest act by act from the shelf.
+     Skip both with `SW_SKIP_LONG=1`.
+   - Not on its road: the milk arc, four of the five village paths, and
+     `island_stops_asking` (its purity bar is 0.55; the drive's runs read
+     below 0.08).
 
 **Dev jump:** Escape menu (Z) → Dev → "start at beat…" → campaign → act →
 beat. It starts a fresh `demos_normal` game at that beat. The rig verb is

@@ -148,6 +148,7 @@ class _ScriptedRig:
 
     def __init__(self, cheap_after=None, paused=False, attended=True, refuse_attend=False):
         self.sim, self.keys, self.escapes, self.cheap_after = 0.0, [], 0, cheap_after
+        self.session = 0.0     # the session clock: it moves only while the world runs
         self.wall = 0.0
         self.paused, self.attended, self.refuse_attend = paused, attended, refuse_attend
         self.worn = "captain"
@@ -186,6 +187,10 @@ class _ScriptedRig:
         if action == "menu_pages":
             return {"hat": self.worn, "pages": PAGES, "page": self.page,
                     "next_key": ".", "prev_key": ",", "close_key": "ESC"}
+        if action == "clock":
+            if not self.paused and self.attended:
+                self.session += 0.5
+            return {"session_clock_s": self.session}
         if action == "market_quote":
             if not self.paused and self.attended:
                 self.sim = (self.sim + 3.0) % 20.0
@@ -401,6 +406,48 @@ class _CountingRig:
             return {"ok": True, "verb_key": key, "mode_index": 0, "mode_key": "1", "chord": chord,
                     "presses": [{"mode_index": 0, "mode_key": "1", "key": key, "chord": chord}]}
         raise AssertionError(action)
+
+
+def test_the_drive_lets_time_pass_only_on_the_session_clock(monkeypatch):
+    """A wait is Hats.wait_sim on a running world. A dormant one is woken first by the
+    Captain's Attend; one that cannot be woken is not waited on, and the report says so."""
+    import inspect
+    import honest_opening as H
+    assert "time.sleep" not in inspect.getsource(H)
+
+    rig = _ScriptedRig(attended=False)
+    d = _drive(monkeypatch, rig)
+    d.wait(2.0)
+    assert rig.attended and rig.session >= 2.0 and rig.worn == "captain"
+    assert [p for p in rig.presses if p[0].lower() == "f"] == [("f", "captain")]
+
+    rig = _ScriptedRig(attended=False, refuse_attend=True)
+    d = _drive(monkeypatch, rig)
+    d.wait(2.0)
+    assert rig.session == 0.0
+    assert any("the world stayed still" in n for n in d.report["notes"]), d.report["notes"]
+
+
+def test_a_grow_that_destroys_a_seated_word_stops_the_drive():
+    H, d = _bare_drive()
+    before = [("a", "b"), ("c", "d"), ("a", "b")]
+    d.words_of = lambda biome: [("a", "b"), ("c", "d"), ("a", "b"), ("e", "f")]
+    assert d.overwritten("Village", before) == []
+    d.words_of = lambda biome: [("a", "b"), ("e", "f"), ("a", "b")]
+    assert d.overwritten("Village", before) == [("c", "d")]
+    d.words_of = lambda biome: [("a", "b"), ("c", "d")]
+    assert d.overwritten("Village", before) == [("a", "b")]     # one of two twins lost
+
+
+def test_cull_spare_takes_the_last_seated_word_no_place_or_beat_holds():
+    H, d = _bare_drive()
+    words = [("k", "k"), ("x", "y"), ("m", "n"), ("\U0001F4A8", "\U0001F528")]
+    d.words_of = lambda biome: list(words)
+    d.kept_registers = lambda biome: {2}
+    culled = []
+    d.cull = lambda biome, word: culled.append(word)
+    assert d.cull_spare("Village") is None
+    assert culled == [("x", "y")]          # not the needed last word, not the kept one
 
 
 def test_presses_are_counted_by_class_and_act_and_add_up_to_the_total_sent():

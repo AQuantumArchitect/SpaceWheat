@@ -20,8 +20,9 @@ LONG = pytest.mark.skipif(os.environ.get("SW_SKIP_LONG") == "1",
 # case -> the act whose snapshot it resumes from, and the acts it plays.
 CASES = {"act3": (None, ("act0", "act1", "act2", "act3")), "act4": ("act3", ("act4",)),
          "act5": ("act4", ("act5",)), "act6": ("act5", ("act6",))}
-# Beats that are not on the road to the ending: the milk side arc, the purity
-# reading of act 4, and the four village paths the drive does not take.
+# Beats that are not on the road to the ending: the milk side arc, the four
+# village paths the drive does not take, and act 4's purity reading
+# (island_stops_asking: Tr(rho^2) 0.55 asked, under 0.08 read on a played save).
 SIDE_BEATS = {"milk_runs_out", "find_the_milk", "milk_at_home", "island_stops_asking",
               "village_path_industrial", "village_path_artisan", "village_path_watched",
               "village_path_cemetery"}

@@ -100,12 +100,12 @@ Closed 2026-12-07. The unused executor API was removed (knot #27), and
   `endrun_act7/act8/ending` saves are deleted. Late-game states now come from
   spec-built `start_at_beat` fixtures (`Core/Campaign/CampaignFixture.gd`,
   `tests/test_campaign_fixtures.py`, `tests/test_campaign_checkpoints.py`),
-  and the honest, player-parity drive of the opening
-  (`🍄/🧪/honest_opening.py`, `tests/test_honest_opening.py`) records exactly
-  how far the real economy carries a fresh run: on 2026-10-17 it played
-  Act 0, Act 1 and Act 2's contact/teaching beats by keys alone and stopped
-  by design at `forest_listener` offered (Act 3), with `woodlot_wakes` not
-  attempted. No end-to-end playthrough at player parity exists yet.
+  and the honest, player-parity drive
+  (`🍄/🧪/honest_opening.py`, `tests/test_honest_opening.py`,
+  `tests/test_honest_campaign.py`), which plays a fresh game by keys alone to
+  `island_free`. It does not cover the milk arc, four of the five village
+  paths, or postgame. `island_stops_asking` is not met on its road: purity
+  asked 0.55, at most 0.08 read on 2026-12-26.
   ~~**Fixed 2026-08-16**: (a) happened. `🍄/🧪/act3_5_drive.py`'s `ACT35_ENDGAME=1`
   block drives a real headless campaign from a fresh boot through
   `the_door_stays_open`; two bugs blocked it from ever reaching Act 8 before
