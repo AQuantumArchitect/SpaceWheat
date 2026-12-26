@@ -41,7 +41,7 @@ def _run(tmp, mode, fixture):
     report = {"LOAD": {}}
     for line in out.splitlines():
         tag, _, payload = line.partition(" ")
-        if tag in ("SOURCE", "FIXTURE", "SETTLED"):
+        if tag in ("SOURCE", "FIXTURE", "SETTLED", "PROGRESS"):
             report[tag] = json.loads(payload)
         elif tag == "LOAD":
             row = json.loads(payload)
@@ -71,6 +71,21 @@ def test_a_load_keeps_what_the_save_carries(reports, entry):
     for field in FIELDS:
         assert row["after"][field] == source[field], field
     assert row["farm_ledger"] == source["incorporated_icons"], row["farm_ledger"]
+
+
+def test_learning_a_word_writes_only_into_a_state_the_farm_holds(reports):
+    """PlayerProgress has no writeback of its own: the farm's one rule covers learn and forget."""
+    progress = reports["headless"]["PROGRESS"]
+    pair = {"north": "🧲", "south": "🧿"}
+    for name in ("released", "held"):
+        row = progress[name]
+        assert row["learned"] and row["forgot"], (name, row)
+        assert pair in row["farm_after_learn"] and pair not in row["farm_after_forget"], (name, row)
+    released, held = progress["released"], progress["held"]
+    assert released["after_learn"] == released["before"], released
+    assert released["after_forget"] == released["before"], released
+    assert held["after_learn"] == held["farm_after_learn"], held
+    assert held["after_forget"] == held["farm_after_forget"], held
 
 
 def test_a_version_11_round_trip_drops_only_the_retired_chain(tmp_path):

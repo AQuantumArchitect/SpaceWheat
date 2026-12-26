@@ -113,6 +113,27 @@ func _report(entry: String, loaded: bool) -> void:
 	print("LOAD %s" % JSON.stringify(d))
 
 
+## The other farm-side writer: PlayerProgress learns and forgets a word through the farm.
+## While the farm does not hold the state the state is left alone; once it does, it follows.
+func _report_progress() -> void:
+	var farm = gsm.active_farm
+	var d := {}
+	for held in [false, true]:
+		if held:
+			farm.hold_state(gsm.current_state)
+		else:
+			farm.release_state()
+		var row := {"before": gsm.current_state.known_icons.duplicate(true)}
+		row["learned"] = gsm.player_progress.discover_icon("🧲", "🧿")
+		row["after_learn"] = gsm.current_state.known_icons.duplicate(true)
+		row["farm_after_learn"] = farm.get_known_icons()
+		row["forgot"] = gsm.player_progress.discorporate_icon("🧲", "🧿")
+		row["after_forget"] = gsm.current_state.known_icons.duplicate(true)
+		row["farm_after_forget"] = farm.get_known_icons()
+		d["held" if held else "released"] = row
+	print("PROGRESS %s" % JSON.stringify(d))
+
+
 func _boot_game() -> void:
 	app_root = load("res://scenes/AppRoot.gd").new()
 	app_root.name = "AppRoot"
@@ -179,6 +200,7 @@ func _run() -> void:
 		await _report("headless_path_over_farm", await gsm.save_load.load_and_apply_path(src_path))
 		SaveStore.save_state(source, 0)
 		await _report("headless_slot", await gsm.save_load.load_and_apply(0))
+		_report_progress()
 	quit(0)
 
 

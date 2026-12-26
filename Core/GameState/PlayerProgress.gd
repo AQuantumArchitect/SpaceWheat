@@ -48,9 +48,6 @@ func discover_icon(north: String, south: String) -> bool:
 		var icon_count = get_signature_icons().size()
 		_verbose.info("quest", "📖", "Discovered icon: %s/%s (signature: %d icons)" % [north, south, icon_count])
 
-	if _gsm.current_state:
-		_gsm.current_state.known_icons = get_signature_icons()
-
 	var new_emojis = get_signature_emojis()
 	for emoji in [north, south]:
 		if emoji not in old_emojis:
@@ -85,8 +82,6 @@ func discorporate_icon(north: String, south: String) -> bool:
 					break
 	if not removed:
 		return false
-	if _gsm.current_state:
-		_gsm.current_state.known_icons = get_signature_icons()
 	if _verbose:
 		_verbose.info("quest", "📖", "Discorporated icon: %s/%s (signature: %d icons)" % [north, south, get_signature_icons().size()])
 	if _gsm.has_signal("icon_forgotten"):
