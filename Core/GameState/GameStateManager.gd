@@ -78,6 +78,7 @@ func _apply_loaded_state_deferred(state: GameState) -> void:
 	if not active_farm or not state:
 		return
 	await session_lifecycle.await_farm_ready(active_farm)
+	_adopt_shell_instrument(active_farm)
 	await apply_state_to_game(state)
 	# Announce the new farm exactly like the boot lane (complete_session_boot
 	# emits AFTER state application). Without this, every farm_ready listener
@@ -86,6 +87,17 @@ func _apply_loaded_state_deferred(state: GameState) -> void:
 	session_baseline = session_lifecycle._capture_session_baseline(active_farm)
 	farm_ready.emit(active_farm, state)
 	_refresh_runtime_bindings()
+
+
+## This lane swaps the Farm under a live shell, and no boot runs to hand the new
+## farm an instrument. The shell's instrument takes it on here, before the state is
+## applied, so the save's probes bind into the one pool the player's verbs read.
+func _adopt_shell_instrument(farm: Node) -> void:
+	var shell = InstrumentLocator.resolve_player_shell(self)
+	if not shell or not ("quantum_instrument" in shell) or not shell.quantum_instrument:
+		return
+	shell.quantum_instrument.setup(farm)
+	farm.set_instrument(shell.quantum_instrument)
 
 
 func _refresh_runtime_bindings() -> void:
