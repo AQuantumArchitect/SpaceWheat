@@ -77,9 +77,18 @@ def test_one_tab_replaces_arc_and_charge():
     assert pages == ["controls/arc", "controls/guide", "controls/self", "controls/story"], pages
 
 
+def test_the_arc_tabs_verbs_and_footer_follow_the_selected_row():
+    godot_or_fail("cannot boot the real game")
+    r = subprocess.run(["godot", "--headless", "--script", "tests/arc_tab_verbs_smoke.gd"], cwd=ROOT,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+    tail = (r.stdout + r.stderr)[-3000:]
+    assert r.returncode == 0, tail
+    assert " 0 failed" in r.stdout and "SCRIPT ERROR" not in r.stdout + r.stderr, tail
+
+
 def test_the_footer_and_key_hints_come_from_the_keymap():
     overlay = read_source(OVERLAY)
-    footer = overlay.split("func _make_arc_footer")[1].split("\nfunc ")[0]
+    footer = overlay.split("func _fill_arc_footer")[1].split("\nfunc ")[0]
     assert "_verb_cue(" in footer
     assert "ArcFooterAccept" in footer and "ArcFooterClaim" not in footer, "a story charge has no Claim"
     assert not re.search(r'text = "\[[A-Z]\]', footer), "a footer label spells its key by hand"

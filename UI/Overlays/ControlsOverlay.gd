@@ -149,6 +149,7 @@ var _arc_signal_connected: bool = false
 var _arc_model: Dictionary = {}       # ArcPage.build: sections and charges, in page order
 var _arc_page_node = null             # the GlyphPage on screen
 var _arc_detail_box: VBoxContainer = null
+var _arc_footer: HBoxContainer = null
 
 # UI refs.
 var _status_line: Label = null
@@ -1939,6 +1940,7 @@ func _build_arc_page() -> void:
 	_arc_model = ArcPage.build(qm, farm)
 	_arc_page_node = null
 	_arc_detail_box = null
+	_arc_footer = null
 	var charges: Array = _arc_charges()
 	_body_box.add_child(_make_arc_chapter_header())
 	if charges.is_empty():
@@ -2044,7 +2046,10 @@ func _act_on_row(row: int) -> void:
 			_go_to_the_work()
 
 
+## The selected row's detail and the footer under it: every change of selection
+## comes through here, so both follow the row the chips name.
 func _fill_arc_detail() -> void:
+	_fill_arc_footer()
 	if _arc_detail_box == null or not is_instance_valid(_arc_detail_box):
 		return
 	for c in _arc_detail_box.get_children():
@@ -2160,10 +2165,21 @@ func _arc_inspect_text(it: Dictionary) -> String:
 ## The footer: the verbs the selected row has, labelled with the keymap's keys, each a
 ## target; with nothing selected, where the rest of the story is.
 func _make_arc_footer() -> Control:
-	var box := HBoxContainer.new()
-	box.name = "ArcFooter"
-	box.add_theme_constant_override("separation", 12)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_arc_footer = HBoxContainer.new()
+	_arc_footer.name = "ArcFooter"
+	_arc_footer.add_theme_constant_override("separation", 12)
+	_arc_footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	_fill_arc_footer()
+	return _arc_footer
+
+
+func _fill_arc_footer() -> void:
+	if _arc_footer == null or not is_instance_valid(_arc_footer):
+		return
+	var box := _arc_footer
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()
 	var kind := _selected_arc_kind()
 	if kind == "offered":
 		var accept_lbl := Label.new()
@@ -2196,7 +2212,6 @@ func _make_arc_footer() -> Control:
 		var n := IntroVoice.remembered_count()
 		var remembered := ("%d beats remembered — on %s" % [n, SurfaceRooms.NAME_STORY]) if n > 0 else "pick a row"
 		box.add_child(_make_muted_label(remembered, 13))
-	return box
 
 
 func _make_arc_chapter_header() -> Control:
@@ -2244,7 +2259,8 @@ func _charge_biome(q: Dictionary) -> String:
 
 
 func _start_hint_pulse(node: Control) -> void:
-	if node == null or not is_instance_valid(node):
+	# A footer label replaced before this deferred call is already out of the tree.
+	if node == null or not is_instance_valid(node) or not node.is_inside_tree():
 		return
 	if node.size != Vector2.ZERO:
 		node.pivot_offset = node.size / 2.0

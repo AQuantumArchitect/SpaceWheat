@@ -38,8 +38,8 @@ def test_arc_now_row_does_not_ask_accept():
 
 def _make_arc_row_body() -> str:
     text = src(ARC)
-    start = text.find("func _make_arc_footer(")
-    assert start != -1, "_make_arc_footer vanished"
+    start = text.find("func _fill_arc_footer(")
+    assert start != -1, "_fill_arc_footer vanished"
     nxt = text.find("\nfunc ", start + 1)
     return text[start:nxt]
 
@@ -142,7 +142,7 @@ def test_arc_inspects_in_the_menu_not_a_toast():
     assert "_arc_inspect_open" in select
     assert "_go_to_the_work" in arc.split("func _act_on_row")[1].split("\nfunc ")[0]
     assert 'accept_lbl.text = _verb_cue("accept", ARC_VERB_WORDS["accept"])' in arc
-    assert "COLOR_ACCENT_GOLD" in arc.split("func _make_arc_footer")[1].split("\nfunc ")[0]
+    assert "COLOR_ACCENT_GOLD" in arc.split("func _fill_arc_footer")[1].split("\nfunc ")[0]
 
 
 def test_reap_formula_is_a_structural_count_not_a_soft_gate_at_zero():
