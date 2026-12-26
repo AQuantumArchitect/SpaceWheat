@@ -2060,7 +2060,7 @@ func _follow_bell_gates_and_selection(move: Callable, cursor_stays: bool) -> voi
 		var to: Vector2i = move.call(pos)
 		if to != GridSentinel.INVALID_POSITION:
 			checked.append(to)
-	instrument.follow_moved_rows(selected, checked)
+	instrument.follow_moved_positions(selected, checked)
 
 
 func get_biome_row(biome_name: String) -> int:

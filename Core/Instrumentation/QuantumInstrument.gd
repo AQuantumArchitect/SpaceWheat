@@ -158,9 +158,9 @@ func get_checked_plots() -> Array[Vector2i]:
 	return checked_plots.duplicate()
 
 
-## The rows moved under the selection: the picks follow, and say so, so every view keyed by
+## The plots moved under the selection: the picks follow, and say so, so every view keyed by
 ## position (the rack's checkboxes and ring, the field's marks) follows too.
-func follow_moved_rows(selected: Vector2i, checked: Array) -> void:
+func follow_moved_positions(selected: Vector2i, checked: Array) -> void:
 	clear_checked_plots()
 	set_checked_plots(checked)
 	if selected != last_selected_position:

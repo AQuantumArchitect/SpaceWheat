@@ -5,6 +5,9 @@ extends RefCounted
 ## GameStateSerializer - capture/apply GameState to a live Farm.
 ## Keeps GameStateManager focused on orchestration.
 
+## The load in hand: `_probe_columns` of the state being applied.
+var _saved_columns: Dictionary = {}
+
 
 func _log(level: String, category: String, icon: String, msg: String) -> void:
 	# Routes through the one VerboseHelper authority like every other class
@@ -453,6 +456,10 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 		farm.refresh_grid_for_biomes()
 		grid = farm.grid
 
+	# Every saved position is read through _restored_position (the bell gates' through
+	# _restored_column): the rows the biomes have now, each probe on its register's column.
+	_saved_columns = _probe_columns(state)
+
 	# The revealed set is keyed by position too: move it onto the rows the biomes have now.
 	if "revealed_plots" in farm and not state.revealed_plots.is_empty():
 		farm.revealed_plots = {}
@@ -474,7 +481,10 @@ func apply_state_to_farm(state: GameState, farm: Node) -> void:
 
 	var oob_count = 0
 	var oob_first_pos = null
-	for plot_data in state.plots:
+	# Planted plots last: where one moves onto an empty plot's place, its records stand.
+	var saved_plots: Array = state.plots.filter(func(p): return not p.get("is_planted", false)) \
+			+ state.plots.filter(func(p): return p.get("is_planted", false))
+	for plot_data in saved_plots:
 		# A plot restores onto the row its biome has now, not the row it had when
 		# it was saved: the rows follow the live order, the probe follows its biome.
 		var pos = _restored_position(farm, state, plot_data["position"], plot_data)
@@ -1066,7 +1076,30 @@ func _partner_positions(grid, plot) -> Array:
 	return out
 
 
-## Where a saved plot sits now: its column, on the row its biome has today.
+## Per biome, {saved column: register} for every saved probe that stands off its register's
+## column. A plot's column is its register; a save written after a Cull that packed the register
+## list and left the columns holds such probes, and every position-keyed store follows them.
+func _probe_columns(state: GameState) -> Dictionary:
+	var out: Dictionary = {}
+	for plot_data in state.plots:
+		var register := int(plot_data.get("register_id", -1))
+		var biome_name := str(plot_data.get("biome_name", ""))
+		if not plot_data.get("is_planted", false) or register < 0 or biome_name == "":
+			continue
+		var saved_pos: Vector2i = plot_data["position"]
+		if saved_pos.x == register:
+			continue
+		if not out.has(biome_name):
+			out[biome_name] = {}
+		out[biome_name][saved_pos.x] = register
+	return out
+
+
+func _restored_column(biome_name: String, saved_x: int) -> int:
+	return int(_saved_columns.get(biome_name, {}).get(saved_x, saved_x))
+
+
+## Where a saved plot sits now: its register's column, on the row its biome has today.
 ## The biome is the saved grid's own map (plot_biome_assignments) or, for a
 ## planted plot, the biome its probe was bound in. A position that names no
 ## biome keeps its row; a biome with no live row has no place
@@ -1079,7 +1112,7 @@ func _restored_position(farm: Node, state: GameState, saved_pos: Vector2i, plot_
 		return saved_pos
 	if not ("biome_row_map" in farm) or not farm.biome_row_map.has(biome_name):
 		return GridSentinel.INVALID_POSITION
-	return Vector2i(saved_pos.x, int(farm.get_biome_row(biome_name)))
+	return Vector2i(_restored_column(biome_name, saved_pos.x), int(farm.get_biome_row(biome_name)))
 
 
 func _restore_all_biome_states(farm: Node, biome_states: Dictionary) -> void:
@@ -1142,7 +1175,8 @@ func _restore_single_biome_state(biome: Node, state: Dictionary, biome_name: Str
 		for gate_data in state.bell_gates:
 			var gate_positions = []
 			for pos_dict in gate_data:
-				gate_positions.append(Vector2i(pos_dict.x, pos_dict.y if row < 0 else row))
+				gate_positions.append(Vector2i(_restored_column(biome_name, pos_dict.x),
+						pos_dict.y if row < 0 else row))
 			biome.bell_gates.append(gate_positions)
 
 	if state.has("register_axes") and biome.quantum_computer:

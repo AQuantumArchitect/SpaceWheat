@@ -115,3 +115,80 @@ def test_the_fixture_loads_into_the_tree_it_was_saved_from(rig_boot, tmp_path):
     resaved = again.read_text(encoding="utf-8")
     assert re.search(r'^run_id = "fixture_run"$', resaved, re.M)
     assert 123.46 <= float(re.search(r"^session_clock_s = (\S+)$", resaved, re.M).group(1)) < 1000.0
+
+
+def _as_an_old_cull_left_it(text: str) -> str:
+    """The fixture with probes off their registers' columns, as a Cull that packed the register
+    list and left the columns saved them: the root's two one column right, the Forest's one on
+    column 1. Their picks, an entangled pair and a bell-gate record stand where they stand."""
+    head, rest = text.split("\nplots = Array[Dictionary]([{\n", 1)
+    body, tail = rest.split("\n}])\n", 1)
+    blocks = body.split("\n}, {\n")
+    moves = {(1, 0): (2, 0), (2, 0): (3, 0), (3, 0): (1, 0), (0, 1): (1, 1), (1, 1): (0, 1)}
+    linked = {(1, 0): (3, 0), (2, 0): (2, 0)}   # the pair, by the position each was saved at
+    moved = 0
+    for i, block in enumerate(blocks):
+        at = tuple(int(n) for n in re.search(r'"position": Vector2i\((\d+), (\d+)\)', block).groups())
+        if at in moves:
+            block = block.replace('"position": Vector2i(%d, %d)' % at,
+                                  '"position": Vector2i(%d, %d)' % moves[at])
+            moved += 1
+        if at in linked:
+            assert '"entangled_with": []' in block, block
+            block = block.replace('"entangled_with": []',
+                                  '"entangled_with": [Vector2i(%d, %d)]' % linked[at])
+        blocks[i] = block
+    assert moved == len(moves), moved
+    text = head + "\nplots = Array[Dictionary]([{\n" + "\n}, {\n".join(blocks) + "\n}])\n" + tail
+    for key in ("revealed_plots", "selected_plot_positions"):
+        line = re.search(r"^%s = .*$" % key, text, re.M).group(0)
+        assert "Vector2i(0, 1)" in line, line
+        text = text.replace(line, line.replace("Vector2i(0, 1)", "Vector2i(1, 1)"))
+    before, root_state = text.split('\n"TheDemos": {\n', 1)
+    assert '"bell_gates": [],' in root_state
+    root_state = root_state.replace(
+        '"bell_gates": [],', '"bell_gates": [[{"x": 2, "y": 0}, {"x": 3, "y": 0}]],', 1)
+    return before + '\n"TheDemos": {\n' + root_state
+
+
+@LONG
+def test_a_save_with_probes_off_their_columns_loads_with_one_node_a_register(rig_boot, tmp_path):
+    assert shutil.which("godot") is not None, "godot is not on PATH: this test fails, it does not skip"
+    old = tmp_path / "old_cull.tres"
+    old.write_text(_as_an_old_cull_left_it(_text()), encoding="utf-8")
+    rig, _proc = rig_boot(prefix="sw_old_cull_", scenario_id="demos_normal",
+                          display_mode="headless", allow_resource_injection=False,
+                          listener_stdout="null", rig_log_profile="quiet",
+                          extra_env={"RIG_UNLOCK_ALL": "0", "RIG_QUEUE_POLL_MS": "60",
+                                     "RIG_MOUNT_FIELD": "1"},
+                          sentinel_timeout_s=240.0)
+    r = rig.run_turn(1, "load_game_path", path=str(old), timeout_s=120)
+    assert r.get("loaded"), r
+    terms = {(t["biome"], t["register"]): t for t in
+             rig.run_turn(2, "terminal_state", timeout_s=60)["terminals"] if t["bound"]}
+    assert len(terms) == 6, terms
+    for (_biome, register), term in terms.items():
+        assert term["pos"][0] == register, terms
+    assert terms[("StarterForest", 0)]["strikes"], terms
+    field = rig.run_turn(3, "bubble_state", settle_frames=5, timeout_s=60)
+    nodes = field["bubbles"]
+    assert nodes and {n["biome"] for n in nodes} == {"TheDemos"}, nodes
+    registers = sorted(n["register_id"] for n in nodes)
+    assert registers == list(range(len(nodes))), nodes
+    revealed = {tuple(p) for p in field["revealed_plots"]}
+    assert (0, 1) in revealed and {(1, 0), (2, 0)} <= revealed, sorted(revealed)
+    again = tmp_path / "resaved.tres"
+    assert rig.run_turn(4, "save_game_path", path=str(again), timeout_s=60).get("saved")
+    saved = again.read_text(encoding="utf-8")
+    assert "Vector2i(0, 1)" in re.search(r"^selected_plot_positions = .*$", saved, re.M).group(0)
+    root_state = saved.split('\n"TheDemos": {\n', 1)[1]
+    gate = re.search(r'"bell_gates": (\[.*?\]),\n"', root_state, re.S).group(1)
+    assert re.findall(r'"x": (\d+)', gate) == ["1", "2"], gate
+    plots = saved.split("\nplots = Array[Dictionary]([{\n", 1)[1].split("\n}])\n", 1)[0].split("\n}, {\n")
+    links = {}
+    for block in plots:
+        at = re.search(r'"position": Vector2i\((\d+), (\d+)\)', block).groups()
+        found = re.search(r'"entangled_with": (?:Array\[Vector2i\]\()?\[([^\]]*)\]', block).group(1)
+        if at[1] == "0" and found:
+            links[int(at[0])] = found
+    assert links == {1: "Vector2i(2, 0)", 2: "Vector2i(1, 0)"}, links
