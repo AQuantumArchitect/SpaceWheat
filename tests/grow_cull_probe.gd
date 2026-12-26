@@ -105,6 +105,40 @@ func _grow(name: String, where: String) -> Dictionary:
 		"qubits_before": qubits0, "qubits_after": int(biome.quantum_computer.register_map.num_qubits)}
 
 
+func _words(biome) -> Array:
+	var rm = biome.quantum_computer.register_map
+	var out: Array = []
+	for q in range(int(rm.num_qubits)):
+		var ax: Dictionary = rm.axis(q)
+		out.append("%s/%s" % [ax.get("north", ""), ax.get("south", "")])
+	return out
+
+
+## Grow into one graph until it refuses, the cursor always on a register no probe is on.
+func _fill(name: String, graph_id: String) -> Dictionary:
+	_fund()
+	farm.stand_in(graph_id)
+	var inst = farm.instrument
+	var biome = farm.grid.get_biome(name)
+	for terminal in farm.terminal_pool.get_all_terminals():
+		if terminal.is_bound and str(terminal.bound_biome_name) == name:
+			terminal.unbind()
+	var icon: Dictionary = inst._collect_injectable_icons(farm, biome)[0]
+	var steps: Array = []
+	var last: Dictionary = {}
+	for i in range(12):
+		var before := _words(biome)
+		var wallet := _wallet()
+		inst.current_plot_idx = i % before.size()
+		last = inst.action_inject_icon_pair(name, icon)
+		steps.append({"success": bool(last.get("success", false)), "before": before,
+			"after": _words(biome), "paid_nothing": _delta(wallet).is_empty()})
+		if not bool(last.get("success", false)):
+			break
+	return {"name": name, "cap": inst._get_max_biome_qubits(), "steps": steps,
+		"error": str(last.get("error", ""))}
+
+
 func _batcher_names() -> Array:
 	var names: Array = []
 	for b in farm.biome_evolution_batcher.biomes:
@@ -427,6 +461,7 @@ func _run() -> void:
 	stores["row_after_load"] = after_g4_row
 	stores["row_after"] = g4_row1
 	_emit("STORES", stores)
+	_emit("FILL", {"rows": [_fill(tree.root_name(), tree.root), _fill("Village", tree.node_for_biome("Village"))]})
 	quit(0)
 
 

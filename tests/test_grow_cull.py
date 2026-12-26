@@ -25,7 +25,7 @@ import pytest
 from conftest import ROOT, read_source
 
 PROBE = "tests/grow_cull_probe.gd"
-TAGS = ("GROW", "REFUSE", "CULL", "ROWS", "STORES_BEFORE", "STORES_CULL", "STORES")
+TAGS = ("GROW", "REFUSE", "CULL", "ROWS", "STORES_BEFORE", "STORES_CULL", "STORES", "FILL")
 
 
 @pytest.fixture(scope="module")
@@ -61,6 +61,21 @@ def test_grow_costs_the_add_icon_price_in_the_root_an_authored_inside_and_a_gene
         assert row["success"], row
         assert row["want"] and row["paid"] == row["want"], row
         assert row["qubits_after"] == row["qubits_before"] + 1, row
+
+
+def test_grow_never_writes_over_a_seated_word_and_refuses_at_the_cap(probe):
+    # The cursor sits on a register no probe is on: every word already seated, the ones an
+    # authored place hangs from among them, stays where it was. A full ring refuses, free.
+    for row in probe["FILL"]["rows"]:
+        steps = row["steps"]
+        grown, last = steps[:-1], steps[-1]
+        assert grown, row
+        for step in grown:
+            assert step["success"], row
+            assert step["after"][:-1] == step["before"], row
+        assert not last["success"] and row["error"] == "qubit_cap_reached", row
+        assert len(last["before"]) == row["cap"], row
+        assert last["after"] == last["before"] and last["paid_nothing"], row
 
 
 # ── Cull packs the rows: the probes move with their places ─────────────────

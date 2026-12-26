@@ -2498,46 +2498,19 @@ static func _fog_plant_key(biome: String) -> String:
 
 
 static func _blank_plant_key(biome: String) -> String:
-	# Village G/J/L on the timber wall: blank axis or unbound. Skip mill ⚙/🏭.
-	# Bound leftover-axis fog is Track first — that is not a plant seat.
+	# A register with no word on it: Grow writes there. A seated word is never a
+	# plant seat, whether or not a probe is on it.
 	var farm = _active_farm()
 	if farm == null or farm.grid == null or not farm.grid.has_method("get_biome"):
 		return ""
 	var b = farm.grid.get_biome(biome)
 	if b == null or b.quantum_computer == null or b.quantum_computer.register_map == null:
 		return ""
-	if not farm.grid.has_method("get_plot_biome_assignments"):
-		return ""
 	var rm = b.quantum_computer.register_map
-	var pool = farm.terminal_pool if "terminal_pool" in farm else null
-	var assignments: Dictionary = farm.grid.get_plot_biome_assignments()
-	var blanks: Array = []
-	var unbounds: Array = []
-	for pos in assignments.keys():
-		if str(assignments[pos]) != biome:
-			continue
-		var col := int(pos.x) if pos is Vector2i else int(pos.x)
-		if col < 0:
-			continue
+	for col in range(int(rm.num_qubits)):
 		var ax: Dictionary = rm.axis(col) if rm.has_method("axis") else {}
-		var north := str(ax.get("north", ""))
-		var south := str(ax.get("south", ""))
-		var pair := north + south
-		if "⚙" in pair or "🏭" in pair:
-			continue
-		var bound := false
-		if pool != null and pool.has_method("is_register_bound"):
-			bound = bool(pool.is_register_bound(col, biome))
-		if north == "" or south == "":
-			blanks.append(col)
-		elif not bound:
-			unbounds.append(col)
-	blanks.sort()
-	unbounds.sort()
-	if not blanks.is_empty():
-		return _col_key(int(blanks[0]))
-	if not unbounds.is_empty():
-		return _col_key(int(unbounds[0]))
+		if str(ax.get("north", "")) == "" or str(ax.get("south", "")) == "":
+			return _col_key(col)
 	return ""
 
 

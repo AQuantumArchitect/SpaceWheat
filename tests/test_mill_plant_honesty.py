@@ -150,8 +150,11 @@ def test_inject_reuses_blank_register_at_cap() -> None:
     pair = qi.split("func action_inject_icon_pair(")[1].split("\nfunc ")[0]
     assert "_blank_register_id" in pair
     assert "relabel_axis" in pair
+    # Only a register with no word on it is reused: a probe being off a register
+    # says nothing about the word there (tests/test_grow_cull.py runs it).
     blank = qi.split("func _blank_register_id(")[1].split("\nfunc ")[0]
-    assert "_register_is_bound" in blank
+    assert 'str(ax.get("north", "")) == ""' in blank and 'str(ax.get("south", "")) == ""' in blank
+    assert "bound" not in blank and "current_plot_idx" not in blank
     builder = src(ROOT / "Core" / "Environment" / "Components" / "BiomeQuantumSystemBuilder.gd")
     assert "func relabel_axis(" in builder
 

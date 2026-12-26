@@ -711,31 +711,18 @@ func action_remove_gates(positions: Array[Vector2i]) -> Dictionary:
 # GROUP 4: META ACTIONS
 # ============================================================================
 
-func _register_is_bound(biome, qid: int) -> bool:
-	if terminal_pool == null or biome == null:
-		return false
-	var bname := BiomeBase.type_name(biome)
-	for terminal in terminal_pool.get_all_terminals():
-		if terminal.is_bound and str(terminal.bound_biome_name) == bname \
-				and int(terminal.bound_register_id) == qid:
-			return true
-	return false
-
-
 func _blank_register_id(biome) -> int:
-	# Gathered-empty seats stay inside nq. Plant reuses an unbound register.
+	# The first register that carries no word (an axis with a pole missing). Only
+	# such a register is written over by Grow: a seated word is never relabelled,
+	# probed or not, so a full ring of words refuses and Cull makes the room.
 	if biome == null or biome.quantum_computer == null \
 			or biome.quantum_computer.register_map == null:
 		return -1
 	var rm = biome.quantum_computer.register_map
-	var qid := int(current_plot_idx)
-	if qid < 0 or qid >= int(rm.num_qubits):
-		return -1
-	var ax: Dictionary = rm.axis(qid) if rm.has_method("axis") else {}
-	if str(ax.get("north", "")) == "" or str(ax.get("south", "")) == "":
-		return qid
-	if not _register_is_bound(biome, qid):
-		return qid
+	for qid in range(int(rm.num_qubits)):
+		var ax: Dictionary = rm.axis(qid) if rm.has_method("axis") else {}
+		if str(ax.get("north", "")) == "" or str(ax.get("south", "")) == "":
+			return qid
 	return -1
 
 
