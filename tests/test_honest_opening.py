@@ -45,6 +45,10 @@ def test_the_honest_drive_never_reaches_for_a_seam():
               "accept_quest", "accept_offer", "complete_quest", "complete_or_claim",
               "claim_quest", "consume_berry", "start_at_beat", "chart", "ascend", "inject_icon"}
     assert not (H.READ_VERBS & banned)
+    # A resume loads a banked snapshot: one harness verb, kept apart from what the drive plays with.
+    assert H.RESUME_VERBS == {"load_game_path"}
+    assert not (H.RESUME_VERBS & (H.READ_VERBS | H.INPUT_VERBS))
+    assert "load_game_path" not in H.READ_VERBS | H.INPUT_VERBS
 
 
 @LONG
@@ -419,9 +423,9 @@ def test_presses_are_counted_by_class_and_act_and_add_up_to_the_total_sent():
     assert rep["by_class"] == {"menu": 2, "farm": 4, "nav": 4}
     assert rep["total"] == rep["sent"] == len(rig.keys) == 10
     # The keyboard loop crosses hats twice per attend, strike, gather; the report counts them.
-    assert rep["hat_switches"] == {"setup": 0, "act0": 0, "act1": 2, "act2": 0}
+    assert rep["hat_switches"] == {"setup": 0, "act0": 0, "act1": 2, "act2": 0, "act3": 0, "act4": 0, "act5": 0, "act6": 0}
     assert rep["loop_hat_switches"] == rep["hat_switches"]
-    assert rep["loop_verbs"] == {"setup": 0, "act0": 1, "act1": 2, "act2": 0}
+    assert rep["loop_verbs"] == {"setup": 0, "act0": 1, "act1": 2, "act2": 0, "act3": 0, "act4": 0, "act5": 0, "act6": 0}
 
 
 def test_every_press_the_drive_sends_has_a_class():

@@ -1412,6 +1412,9 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			else:
 				result["run_id"] = str(_farm.run_id)
 				result["rows"] = SaveStore.list_story_shelf(str(shelf_gsm.current_scenario_id), str(_farm.run_id))
+				# The disk path too, so a harness can copy a snapshot out or load it in another lane.
+				for shelf_row in result["rows"]:
+					shelf_row["abs"] = ProjectSettings.globalize_path(str(shelf_row.get("path", "")))
 
 		"parity_state":
 			# Read-only: the UI state a key/click pair must start from — hat, mode,

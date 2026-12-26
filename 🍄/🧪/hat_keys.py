@@ -215,6 +215,10 @@ class MenuKeys:
     def show(self, page, settle=6):
         """Step to `page` the shorter way round, and check that it is on screen."""
         state = self._read("menu_pages")
+        if state.get("page") == "":
+            # The escape menu is up (a second Escape on the bare field opens it): close it.
+            self.close(settle=settle)
+            state = self._read("menu_pages")
         if state.get("page") == page:
             return state
         pages = list(state.get("pages") or [])
@@ -262,6 +266,9 @@ class MenuKeys:
         return self._p("d" if forward else "a", settle=settle)
 
     def next_words(self, settle=8):        # F in the word picker: next page
+        return self._p("f", settle=settle)
+
+    def confirm(self, settle=4):           # F: confirm a destructive verb (Cull)
         return self._p("f", settle=settle)
 
     def close(self, settle=6):             # escape
