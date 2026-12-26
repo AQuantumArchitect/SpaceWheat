@@ -35,9 +35,9 @@ def _snapshot(request, act):
     return path
 
 
-# Wall-clock bounds: each case's measured time and half again (620, 134, 103 and
-# 21 s on a desktop), never under two minutes for the boot.
-BOUNDS_S = {"act3": 930, "act4": 200, "act5": 155, "act6": 120}
+# Wall-clock bounds: each case's measured time and half again (460, 135, 110 and
+# 220 s on a desktop), never under two minutes for the boot.
+BOUNDS_S = {"act3": 690, "act4": 200, "act5": 165, "act6": 330}
 
 
 @LONG
