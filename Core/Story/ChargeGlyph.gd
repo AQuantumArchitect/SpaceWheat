@@ -281,9 +281,9 @@ static func read(pred: Dictionary, qm, farm) -> Dictionary:
 		"berry_consumed_count_gte":
 			if biome != null and biome.quantum_computer.berry_register != null:
 				have = int(biome.quantum_computer.berry_register.get_consumed_count())
-		"gate_sequence_contains":
-			if qm != null and qm.has_method("gate_count"):
-				have = int(qm.gate_count(str(pred.get("gate", ""))))
+		"gate_sequence_contains", "contracts_kept_gte":
+			if qm != null and qm.has_method("count_since_offer"):
+				have = qm.count_since_offer(pred)
 		"biome_state_gte", "biome_state_lte":
 			have = _marginal(biome, str(pred.get("atom", "")))
 		"biome_attractor_emoji_gte":
@@ -314,14 +314,6 @@ static func read(pred: Dictionary, qm, farm) -> Dictionary:
 						have = absi(KnotRegister.max_mutual_winding(frozen)) if frozen.size() >= 2 else 0
 					_:
 						have = KnotRegister.closed_lift_curves(frozen).size()
-		"contracts_kept_gte":
-			if qm != null:
-				var kept := 0
-				for cq in qm.completed_quests:
-					if cq is Dictionary and qm.is_market_hold(cq) and str(cq.get("category", "")) != "TUTORIAL" \
-							and str(cq.get("faction", "")) == str(pred.get("faction", "")):
-						kept += 1
-				have = kept
 		"biome_explored":
 			var seen := _explored(farm, biome, biome_name)
 			if not seen.is_empty():

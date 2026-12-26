@@ -27,11 +27,13 @@ def src(p: Path) -> str:
 
 
 def test_arc_now_row_does_not_ask_accept():
-    """Only an offered row names Accept (pulsing, key from the keymap); a held row says where the work is."""
+    """Only an offered row names Accept (pulsing, key from the keymap); a held row names its own
+    verb, in the words its action chip reads."""
     footer = _make_arc_row_body()
-    assert '_verb_cue("accept", "Accept")' in footer
+    assert '_verb_cue("accept", ARC_VERB_WORDS["accept"])' in footer
     assert 'kind == "offered"' in footer
-    assert "the work is on the field" in footer and 'kind == "held"' in footer
+    assert '_verb_cue("accept", ARC_VERB_WORDS["go"])' in footer and 'kind == "held"' in footer
+    assert 'const ARC_VERB_WORDS := {"accept": "Accept", "dismiss": "Dismiss", "go": "Go there"}' in src(ARC)
 
 
 def _make_arc_row_body() -> str:
@@ -139,7 +141,7 @@ def test_arc_inspects_in_the_menu_not_a_toast():
     assert "accept_quest" not in select
     assert "_arc_inspect_open" in select
     assert "_go_to_the_work" in arc.split("func _act_on_row")[1].split("\nfunc ")[0]
-    assert 'accept_lbl.text = _verb_cue("accept", "Accept")' in arc
+    assert 'accept_lbl.text = _verb_cue("accept", ARC_VERB_WORDS["accept"])' in arc
     assert "COLOR_ACCENT_GOLD" in arc.split("func _make_arc_footer")[1].split("\nfunc ")[0]
 
 

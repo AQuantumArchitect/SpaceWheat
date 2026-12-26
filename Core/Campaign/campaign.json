@@ -628,7 +628,7 @@
         {
          "tutorial_step": 4,
          "tutorial_teaches": "contracts",
-         "hat": "merchant",
+         "hat": "demos",
          "faction": "Millwright's Union",
          "body": "The Millwright's Union is buying wheat. In the Village, take one of their contracts on the Deals page and deliver it there. Kept contracts are how a small country eats — and how factions learn your name.",
          "tutorial_hint": "In the Village, Deals: keep a Millwright contract.",

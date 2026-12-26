@@ -170,6 +170,11 @@ func _run() -> void:
 	_check(str(overlay.get_action_info("Q").get("label", "")) == "—", "held row has no Dismiss")
 	_check(overlay._body_box.find_child("ArcFooterAccept", true, false) == null,
 		"held row renders no Accept footer")
+	# The footer says what R does in the chip's own words, with the keymap's key.
+	var go = overlay._body_box.find_child("ArcFooterGo", true, false)
+	var want_go := "[%s] %s" % [overlay._verb_key("accept"), str(overlay.get_action_info("R").get("label", ""))]
+	_check(go != null and go.text == want_go, "held footer says the chip's words",
+		"<none>" if go == null else go.text)
 
 	# R on the held row goes to the work, through the same door a key or a tap uses.
 	overlay.queue_free()

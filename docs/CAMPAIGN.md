@@ -153,7 +153,15 @@ files), then `python3 tools/campaign/build.py` and `validate.py`. Rules:
 - An arc sits on an authored place; a nested arc sits on its parent's place or
   directly under it; a door beat sits on its door's place.
 - A `hat` is a frame id, one of the hats the objective needs; `demos` only where
-  it needs none.
+  it needs none. It is open by then: the compiled unlock table has it at that
+  beat, or from the hand-offs of the lessons before that lesson.
+- Every place on an arc's path is a boot place, or its door beat is, or comes
+  before, each beat of the arc.
+- Lessons are taught one at a time: no two share a `tutorial_step`, and an arc
+  holds its own in that order, one to an arc step.
+- A lesson's count gates (the gate ledger's counts, kept contracts) count from
+  the moment the lesson is offered (a `baseline` saved with the quest); state
+  gates read the world as it is.
 - An arc's peak is its own widest step (at most 6). At every open point at most
   6 charges are open on one place.
 - Arc order may be stricter than `requires`, never looser. A `requires` edge

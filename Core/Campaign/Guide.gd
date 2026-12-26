@@ -2202,7 +2202,7 @@ static func _entangle(q: Dictionary) -> Dictionary:
 ## Hands off to "orbit" and the mass asks once the player has looked around; {} when
 ## this is not that phase or nothing here is still fog.
 static func _attend_each(pred: Dictionary, q: Dictionary) -> Dictionary:
-	if str(pred.get("type", "")) != "biome_explored" or _orbit_done():
+	if str(pred.get("type", "")) != "biome_explored" or _orbit_done(q):
 		return {}
 	var biome := UIP._active_biome_name()
 	for c in range(_live_cols(biome)):
@@ -2224,9 +2224,11 @@ static func _orbit(pred: Dictionary, q: Dictionary) -> Dictionary:
 	return _wait("click and drag the empty dark to turn the graph", q, "orbit")
 
 
-static func _orbit_done() -> bool:
-	var qm = UIP._quest_manager()
-	return qm != null and qm.has_method("gate_count") and int(qm.gate_count("orbit")) > 0
+static func _orbit_done(q: Dictionary) -> bool:
+	for pred in _open_predicates(q):
+		if str(pred.get("gate", "")) == "orbit":
+			return false
+	return true
 
 
 ## Wayfinding, the mass asks: Shift-select the field, then Shift+R (strike: the

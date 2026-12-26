@@ -69,3 +69,31 @@ def test_the_demos_carries_no_verb():
     sp = S.load()
     _beat(sp, "two_tables")["hat"] = "demos"
     assert _hat_errors(sp) == []
+
+
+def _open_errors(sp):
+    report = validate.Report()
+    validate.check_hats_open(sp, report)
+    return report.errors
+
+
+def test_no_row_names_a_hat_the_player_cannot_wear():
+    assert _open_errors(S.load()) == []
+    sp = S.load()
+    _beat(sp, "pond_depths")["hat"] = "spark"
+    assert _hat_errors(sp) == [], "the objective needs no hat, so only the unlock table can refuse"
+    errs = _open_errors(sp)
+    assert len(errs) == 1 and errs[0].startswith("pond_depths:") and "spark" in errs[0], errs
+    assert any("pond_depths names hat spark" in e for e in validate.validate(sp).errors)
+
+
+def test_a_lesson_hat_opens_by_the_lessons_before_it():
+    """The contracts lesson named the Merchant, which opens one beat after it."""
+    sp = S.load()
+    _lesson(sp, "contracts")["hat"] = "merchant"
+    errs = _open_errors(sp)
+    assert len(errs) == 1 and errs[0].startswith("contracts:"), errs
+    # The Druid is handed off by wayfinding: open for superposition, not for wayfinding.
+    sp = S.load()
+    _lesson(sp, "wayfinding")["hat"] = "druid"
+    assert [e.split(":")[0] for e in _open_errors(sp)] == ["wayfinding"]

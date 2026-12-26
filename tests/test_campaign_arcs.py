@@ -479,6 +479,44 @@ def test_compile_arcs_for_a_synthetic_tree():
 
 # ------------------------------------------------------------ runtime (Godot)
 
+def test_rule_a_beat_is_asked_only_on_a_charted_path():
+    """Each place on an arc's path is a boot place, or its door is the beat or comes before it."""
+    sp = S.load()
+    report = validate.Report()
+    validate.check_arc_paths(sp, report)
+    assert report.errors == []
+    # first_breath comes before woodlot_door: asked on the Woodlot, its ground is not charted yet.
+    sp = _flat(sp)
+    _named(sp, "first_breath")["at"] = list(WOODLOT_AT)
+    errs = [e for e in _errors(sp) if "not charted by then" in e]
+    assert len(errs) == 1 and errs[0].startswith("first_breath:") and "Woodlot" in errs[0], errs
+    # The door beat itself is on charted ground.
+    sp = _flat(S.load())
+    _named(sp, "woodlot_door")["at"] = list(WOODLOT_AT)
+    assert not [e for e in _errors(sp) if "not charted by then" in e]
+
+
+def test_rule_lessons_are_in_tutorial_step_order_and_share_none():
+    def errs(sp):
+        report = validate.Report()
+        validate.check_lesson_order(sp, report)
+        return report.errors
+
+    assert errs(S.load()) == []
+    lesson = lambda name: {"lesson": name}
+    sp = S.load()
+    _set_arcs(sp, [_arc("a", [[lesson("superposition")], [lesson("core_loop")]])])
+    assert errs(sp) == ["a: lesson core_loop comes after superposition but its tutorial_step is not higher"]
+    _set_arcs(sp, [_arc("a", [[lesson("core_loop"), lesson("superposition")]])])
+    assert errs(sp) == ["a: step 1 holds two lessons: core_loop, superposition"]
+    sp = S.load()
+    steps = S.tutorial_chapter(sp)["steps"]
+    # contracts takes entanglement's number (no verb row names step 4, so nothing else objects first)
+    steps[4]["tutorial_step"] = steps[3]["tutorial_step"]
+    assert any("share tutorial_step 3" in e for e in errs(sp))
+    assert any("share tutorial_step 3" in e for e in _errors(sp))
+
+
 def test_arcs_runtime_smoke():
     godot_or_fail()
     r = subprocess.run(["godot", "--headless", "--script", "tests/arcs_runtime_smoke.gd"],

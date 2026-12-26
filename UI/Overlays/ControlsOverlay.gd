@@ -249,14 +249,14 @@ func _declare_tab_actions() -> void:
 			var arc_kind := _selected_arc_kind()
 			if arc_kind == "offered":
 				infos = {
-					"Q": {"label": "Dismiss"},
+					"Q": {"label": ARC_VERB_WORDS["dismiss"]},
 					"E": {"label": "Flatten" if _arc_inspect_open else "Inspect"},
-					"R": {"label": "Accept"},
+					"R": {"label": ARC_VERB_WORDS["accept"]},
 				}
 			elif arc_kind == "held":
 				infos = {
 					"E": {"label": "Flatten" if _arc_inspect_open else "Inspect"},
-					"R": {"label": "Go there"},
+					"R": {"label": ARC_VERB_WORDS["go"]},
 				}
 			else:
 				infos = {
@@ -1905,6 +1905,10 @@ func _verb_cue(verb: String, word: String) -> String:
 	return "[%s] %s" % [k, word] if k != "" else word
 
 
+## The words for a row's verbs: the action chip and the footer both read them here.
+const ARC_VERB_WORDS := {"accept": "Accept", "dismiss": "Dismiss", "go": "Go there"}
+
+
 func _arc_charges() -> Array:
 	return _arc_model.get("charges", []) if _arc_model is Dictionary else []
 
@@ -2164,7 +2168,7 @@ func _make_arc_footer() -> Control:
 	if kind == "offered":
 		var accept_lbl := Label.new()
 		accept_lbl.name = "ArcFooterAccept"
-		accept_lbl.text = _verb_cue("accept", "Accept")
+		accept_lbl.text = _verb_cue("accept", ARC_VERB_WORDS["accept"])
 		accept_lbl.add_theme_font_size_override("font_size", 13)
 		accept_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD)
 		ClickWire.attach(accept_lbl, func() -> void: handle_action(_verb_key("accept")))
@@ -2172,13 +2176,20 @@ func _make_arc_footer() -> Control:
 		call_deferred("_start_hint_pulse", accept_lbl)
 		var dismiss_lbl := Label.new()
 		dismiss_lbl.name = "ArcFooterDismiss"
-		dismiss_lbl.text = _verb_cue("dismiss", "Dismiss")
+		dismiss_lbl.text = _verb_cue("dismiss", ARC_VERB_WORDS["dismiss"])
 		dismiss_lbl.add_theme_font_size_override("font_size", 11)
 		dismiss_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
 		ClickWire.attach(dismiss_lbl, func() -> void: handle_action(_verb_key("dismiss")))
 		box.add_child(dismiss_lbl)
 	elif kind == "held":
-		box.add_child(_make_muted_label("the work is on the field  ·  tap the light to go there", 11))
+		# A held row's verb sits on the Accept key: go to the work.
+		var go_lbl := Label.new()
+		go_lbl.name = "ArcFooterGo"
+		go_lbl.text = _verb_cue("accept", ARC_VERB_WORDS["go"])
+		go_lbl.add_theme_font_size_override("font_size", 13)
+		go_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD)
+		ClickWire.attach(go_lbl, func() -> void: handle_action(_verb_key("accept")))
+		box.add_child(go_lbl)
 	elif kind == "ahead":
 		box.add_child(_make_muted_label("a door ahead  ·  dark until it opens", 11))
 	else:

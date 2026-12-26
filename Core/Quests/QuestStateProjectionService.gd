@@ -227,6 +227,25 @@ func _max_qubit_equator(biome) -> float:
 	return best
 
 
+## The ledger's count for a gate_sequence_contains predicate: substring match on the
+## gate name, or the one biome-stamped key when the predicate names a biome. A
+## `baseline` on the predicate (a lesson's, taken when it was offered) is not counted.
+func gate_hits(predicate: Dictionary) -> int:
+	var pattern := str(predicate.get("gate", "")).strip_edges().to_lower()
+	if pattern == "":
+		return 0
+	var want_biome := str(predicate.get("biome", "")).strip_edges()
+	var bkey := pattern + "|" + want_biome.to_lower()
+	var hits := 0
+	for counted_name in gate_counters:
+		var low := str(counted_name).to_lower()
+		var counts := low == bkey if want_biome != "" \
+				else low.find(pattern) >= 0 and low.find("|") < 0
+		if counts:
+			hits += int(gate_counters[counted_name])
+	return maxi(0, hits - int(predicate.get("baseline", 0)))
+
+
 func evaluate_predicate(predicate: Dictionary) -> float:
 	## Returns a continuous confidence score in [0, 1] rather than a binary bool.
 	## 0.0 = condition clearly unmet; 1.0 = condition clearly met;
@@ -277,18 +296,7 @@ func evaluate_predicate(predicate: Dictionary) -> float:
 			# lesson_receipts). Substring match preserves the existing
 			# "bell" ↔ "gate_inject:bell" semantics.
 			# lantern_wakes: optional biome pins the plant to one country.
-			var want_biome := str(predicate.get("biome", "")).strip_edges()
-			var hits := 0.0
-			if want_biome != "":
-				var bkey := pattern + "|" + want_biome.to_lower()
-				for counted_name in gate_counters:
-					if str(counted_name).to_lower() == bkey:
-						hits += float(gate_counters[counted_name])
-			else:
-				for counted_name in gate_counters:
-					if str(counted_name).to_lower().find(pattern) >= 0 \
-							and str(counted_name).find("|") < 0:
-						hits += float(gate_counters[counted_name])
+			var hits := float(gate_hits(predicate))
 			# A STRUCTURAL count, not a soft gate — the tutorial math_notes promise
 			# "fires the instant your action history records N" and gate_order below
 			# already scores as a completed fraction. The old soft_gate(hits, min_count,

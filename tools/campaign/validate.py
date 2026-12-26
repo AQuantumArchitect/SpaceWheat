@@ -36,7 +36,13 @@ registries, the spec's teachings, plants, charts, grants and unlocks):
               its parent's place or directly under it; a door beat sits on its
               door's place
   hats        every beat and lesson names a `hat`; one whose objective needs a
-              hat names one of those; The Demos only where no hat is needed
+              hat names one of those; The Demos only where no hat is needed; the
+              named hat is open, by the compiled unlock table, no later than that
+              beat or lesson
+  arc paths   every place on an arc's path is a boot place, or is charted by a
+              door beat that is, or comes before, each beat of the arc
+  lessons     no two lessons share a `tutorial_step`; the lessons of an arc are
+              in `tutorial_step` order, one to an arc step
 """
 from __future__ import annotations
 
@@ -46,6 +52,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build  # noqa: E402
 import spec as S  # noqa: E402
 
 ROOT = S.ROOT
@@ -612,7 +619,10 @@ def validate(spec: dict, report_table: bool = False) -> Report:
     check_hat_keys(spec, R)
     check_arcs(spec, R)
     check_arc_places(spec, R)
+    check_arc_paths(spec, R)
+    check_lesson_order(spec, R)
     check_hats(spec, R)
+    check_hats_open(spec, R)
 
     if report_table:
         print(f"{'act':>3} {'campaign':<11} {'beat':<24} sig atoms hats / biomes")
@@ -973,6 +983,69 @@ def check_hats(spec: dict, R: "Report") -> None:
             R.err(where, f"{where} names hat {hat}; its objective is done by {', '.join(sorted(need))}")
         if hat == "demos" and need:
             R.err(where, f"{where} names The Demos, which carries no verb")
+
+
+def check_hats_open(spec: dict, R: "Report") -> None:
+    """A row names no hat the player cannot wear. The compiled unlock table the
+    game reads is replayed: at a beat its ancestors and itself have fired; at a
+    lesson, what the earlier lessons hand off (`unlock_flags`)."""
+    table = build.compile_unlocks(spec)["hats"]
+    index = S.beats_by_id(spec)
+
+    def check(where, hat, fired):
+        if hat in table and not fired & set(table[hat]):
+            R.err(where, f"{where} names hat {hat}, which opens at {', '.join(table[hat])}: not by then")
+
+    for bid, (_c, _a, _ch, b) in index.items():
+        check(bid, b.get("hat"), set(S.ancestors(spec, bid, index)) | {bid})
+    handed: set = set()
+    for step in sorted(S.tutorial_steps(spec), key=lambda s: int(s.get("tutorial_step", 0))):
+        check(str(step.get("tutorial_teaches", "lesson")), step.get("hat"), handed)
+        for flag in step.get("unlock_flags", []):
+            if flag in index:
+                handed |= {flag} | set(S.ancestors(spec, flag, index))
+
+
+def check_arc_paths(spec: dict, R: "Report") -> None:
+    """A beat is asked only where the player can be: every place on its arc's path
+    is charted at boot, or by a door beat that is the beat or comes before it."""
+    index = S.beats_by_id(spec)
+    for _c, a in S.iter_arcs(spec):
+        here = a.get("at")
+        if not (S.is_place_path(here) and S.node_for_path(spec, here)):
+            continue   # check_arc_places' error
+        rows = [S.node_for_path(spec, here[:k]) for k in range(1, len(here) + 1)]
+        for step in a["steps"]:
+            for ch in step:
+                bid = ch.get("beat")
+                if bid not in index:
+                    continue
+                by_then = set(S.ancestors(spec, bid, index)) | {bid}
+                for row in rows:
+                    if row and "boot" not in row["door"] and not by_then & set(row["door"]):
+                        R.err(bid, f"arc {a['id']} asks {bid} on {row['name']}, which is not charted "
+                                   f"by then (it opens at {', '.join(row['door'])})")
+
+
+def check_lesson_order(spec: dict, R: "Report") -> None:
+    """Lessons are taught one at a time, by `tutorial_step`: no two share one, and
+    an arc holds its own in that order, one to an arc step."""
+    number = {str(st.get("tutorial_teaches", "")): int(st.get("tutorial_step", 0))
+              for st in S.tutorial_steps(spec)}
+    for step in sorted(set(number.values())):
+        sharing = [name for name, k in number.items() if k == step]
+        if len(sharing) > 1:
+            R.err(sharing[1], f"lessons {', '.join(sharing)} share tutorial_step {step}")
+    for _c, a in S.iter_arcs(spec):
+        last = None
+        for k, step in enumerate(a.get("steps", [])):
+            here = [ch["lesson"] for ch in step if ch.get("lesson") in number]
+            if len(here) > 1:
+                R.err(a["id"], f"step {k + 1} holds two lessons: {', '.join(here)}")
+            for name in here:
+                if last is not None and number[name] <= number[last]:
+                    R.err(a["id"], f"lesson {name} comes after {last} but its tutorial_step is not higher")
+                last = name
 
 
 def open_points(spec: dict) -> list:

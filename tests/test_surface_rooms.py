@@ -64,7 +64,8 @@ def test_arc_and_charge_walk_cues_match_action_bar() -> None:
     actions = arc.split("func _declare_tab_actions")[1].split("\nfunc ")[0]
     assert 'if arc_kind == "offered":' in actions
     verbs = json.loads(src("Core/Quests/data/campaign_runtime.json"))["guide"]["keymap"]["verbs"]
-    assert '"%s": {"label": "Accept"}' % verbs["accept"] in actions
+    assert '"%s": {"label": ARC_VERB_WORDS["accept"]}' % verbs["accept"] in actions
+    assert '"accept": "Accept"' in arc.split("const ARC_VERB_WORDS")[1].split("\n")[0]
     assert '"ready"' not in actions and '"Claim"' not in actions
     assert "push_action_infos(infos)" in actions
     context = src("UI/Managers/UIContextController.gd")

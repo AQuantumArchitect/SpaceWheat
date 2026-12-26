@@ -460,9 +460,52 @@ const ORBIT_GRACE_SEC: float = 25.0
 var _orbit_wait: float = 0.0
 
 
-## Lifetime count of a recorded gate (the durable ledger gate_sequence_contains reads).
-func gate_count(gate: String) -> int:
-	return int(_state_projection.gate_counters.get(gate, 0)) if _state_projection != null else 0
+## What a count gate has counted: the gate ledger's hits, or the market contracts kept
+## for a faction. A lesson's predicate carries the `baseline` it had when the lesson
+## was offered, and counts from there; any other predicate counts everything. null
+## when the predicate is a state (a place charted, a flag set), not a count.
+func count_since_offer(pred: Dictionary):
+	match str(pred.get("type", "")):
+		"gate_sequence_contains":
+			return _state_projection.gate_hits(pred)
+		"contracts_kept_gte":
+			var kept := 0
+			for cq in completed_quests:
+				if cq is Dictionary and is_market_hold(cq) and str(cq.get("category", "")) != "TUTORIAL" \
+						and str(cq.get("faction", "")) == str(pred.get("faction", "")):
+					kept += 1
+			return maxi(0, kept - int(pred.get("baseline", 0)))
+	return null
+
+
+## A lesson's count gates count from its offer: stamp each with what the ledgers
+## hold now. The stamp is part of the quest, so it is saved with it; a quest saved
+## without one counts from zero.
+func _stamp_baselines(preds: Array) -> Array:
+	var out: Array = preds.duplicate(true)
+	for pred in out:
+		if pred is Dictionary:
+			var now = count_since_offer(pred)
+			if now != null:
+				pred["baseline"] = now
+	return out
+
+
+## The baselines `preds` carry, carried over to `fresh` (the same asks, re-read from
+## the current lesson).
+static func _keep_baselines(preds: Array, fresh: Array) -> void:
+	var held := {}
+	for pred in preds:
+		if pred is Dictionary and pred.has("baseline"):
+			held[_count_key(pred)] = pred["baseline"]
+	for pred in fresh:
+		if pred is Dictionary and held.has(_count_key(pred)):
+			pred["baseline"] = held[_count_key(pred)]
+
+
+static func _count_key(pred: Dictionary) -> String:
+	return "|".join(PackedStringArray([str(pred.get("type", "")), str(pred.get("gate", "")),
+			str(pred.get("biome", "")), str(pred.get("faction", ""))]))
 
 
 func _wayfinding_def(quest: Dictionary) -> Dictionary:
@@ -487,8 +530,9 @@ func _tick_wayfinding_lesson(delta: float) -> void:
 		var def := _wayfinding_def(q)
 		if def.is_empty():
 			continue
-		if int(_state_projection.gate_counters.get("orbit", 0)) > 0:
-			return
+		for pred in q.get("state_predicates", []):
+			if str(pred.get("gate", "")) == "orbit" and count_since_offer(pred) > 0:
+				return
 		var biome := str(def.get("biome", ""))
 		var explored := evaluate_predicate_score({"type": "biome_explored", "biome": biome}) >= 1.0
 		if not explored:
@@ -858,12 +902,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 		"contracts_kept_gte":
 			# Market contracts kept (delivered) for a faction — the board loop
 			# itself, counted, so a lesson can ask the player to run it.
-			var kept := 0
-			for cq in completed_quests:
-				if cq is Dictionary and is_market_hold(cq) and str(cq.get("category", "")) != "TUTORIAL" \
-						and str(cq.get("faction", "")) == str(pred.get("faction", "")):
-					kept += 1
-			return 1.0 if kept >= int(pred.get("value", 1)) else 0.0
+			return 1.0 if count_since_offer(pred) >= int(pred.get("value", 1)) else 0.0
 		"standing_gte":
 			var standing = farm.faction_standings.get(str(pred.get("faction", "")))
 			if standing == null:
@@ -1218,6 +1257,7 @@ func offer_tutorial_quest(quest_def: Dictionary) -> int:
 	var quest_id := next_quest_id
 	next_quest_id += 1
 	var q := QuestPipeline.from_tutorial_def(quest_def, quest_id)
+	q["state_predicates"] = _stamp_baselines(q.get("state_predicates", []))
 	story_offers[quest_id] = q
 	if not _announced_offers.has(quest_id):
 		_announced_offers[quest_id] = true
@@ -2803,6 +2843,7 @@ func restore_from_save_dict(data: Dictionary) -> void:
 		if cur.is_empty():
 			_stale_tutorial_ids.append(rqid)
 			continue
+		var saved_preds: Array = rq.get("state_predicates", [])
 		for field in ["tutorial_step", "state_predicates",
 				"body", "tutorial_hint", "math_note", "biome", "unlock_flags", "hat"]:
 			if cur.has(field):
@@ -2810,6 +2851,7 @@ func restore_from_save_dict(data: Dictionary) -> void:
 				rq[field] = v.duplicate(true) if (v is Dictionary or v is Array) else v
 			elif rq.has(field):
 				rq.erase(field)
+		_keep_baselines(saved_preds, rq.get("state_predicates", []))
 	for rqid in _stale_tutorial_ids:
 		retire_quest(rqid, "step left the tutorial (campaign reorder)")
 	# Reorder healing: a COMPLETED lesson's hand-offs (unlock_flags) have fired, so

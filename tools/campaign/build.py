@@ -138,8 +138,24 @@ def compile_verb_unlocks(spec: dict) -> dict:
     return out
 
 
-def compile_runtime(spec: dict) -> dict:
+def compile_unlocks(spec: dict) -> dict:
+    """{kind: {name: [beat ids]}}: the unlock tables the game reads. A name is
+    open once any of its beats has fired; a name with no row is always open."""
     unlocks = {"hats": {}, "menus": {}, "viz": {}}
+    for _c, _a, _ch, b in S.iter_beats(spec):
+        unlock = b.get("on_open", {}).get("unlock", {})
+        for kind in ("hats", "menus", "viz"):
+            for name in unlock.get(kind, []):
+                unlocks[kind].setdefault(name, []).append(b["id"])
+    for kind, table in spec.get("legacy_unlocks", {}).items():
+        if kind.startswith("_"):
+            continue
+        for name, ids in table.items():
+            unlocks[kind].setdefault(name, []).extend(i for i in ids if i not in unlocks[kind].get(name, []))
+    return unlocks
+
+
+def compile_runtime(spec: dict) -> dict:
     campaigns = []
     for camp in spec["campaigns"]:
         acts = []
@@ -155,21 +171,11 @@ def compile_runtime(spec: dict) -> dict:
                           "status": camp.get("status", "complete"),
                           "ending": camp.get("ending", ""), "acts": acts,
                           "opens_after": camp.get("opens_after", "")})
-    for camp, act, ch, b in S.iter_beats(spec):
-        unlock = b.get("on_open", {}).get("unlock", {})
-        for kind in ("hats", "menus", "viz"):
-            for name in unlock.get(kind, []):
-                unlocks[kind].setdefault(name, []).append(b["id"])
-    for kind, table in spec.get("legacy_unlocks", {}).items():
-        if kind.startswith("_"):
-            continue
-        for name, ids in table.items():
-            unlocks[kind].setdefault(name, []).extend(i for i in ids if i not in unlocks[kind].get(name, []))
     res = {k: v for k, v in spec.get("resources", {}).items() if not k.startswith("_")}
     return {
         "_generated": "from Core/Campaign/campaign.json by tools/campaign/build.py — do not edit",
         "campaigns": campaigns,
-        "unlocks": unlocks,
+        "unlocks": compile_unlocks(spec),
         "menu_steps": spec.get("menu_steps", {}),
         "verb_unlocks": compile_verb_unlocks(spec),
         "world_tree": compile_world_tree(spec),

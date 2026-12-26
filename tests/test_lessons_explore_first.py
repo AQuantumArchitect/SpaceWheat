@@ -1,8 +1,13 @@
 """Act 0 starts by exploring: the first lesson is to Chart the Forest from home,
 and the lessons follow their `tutorial_step` number by one rule."""
 import json
+import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
+
+from conftest import godot_or_fail
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "🍄" / "🧪"))
@@ -81,3 +86,18 @@ def test_a_fresh_game_offers_wayfinding_and_chart_is_live(rig_boot):
     # No lock on Chart: the Captain's press opens the Forest from home.
     assert tree_walk.chart_here(driver, "StarterForest") is None
     assert driver.t("biome_slots").get("active") == "StarterForest"
+
+
+def test_a_lesson_counts_its_gates_from_its_offer(tmp_path):
+    godot_or_fail()
+    env = {**os.environ, "APPDATA": str(tmp_path), "XDG_DATA_HOME": str(tmp_path),
+           "XDG_CONFIG_HOME": str(tmp_path)}
+    result = subprocess.run(
+        [shutil.which("godot"), "--headless", "--audio-driver", "Dummy",
+         "--script", "tests/lesson_baseline_smoke.gd"],
+        cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, encoding="utf-8", errors="replace", timeout=120,
+    )
+    assert result.returncode == 0, result.stdout
+    assert "SCRIPT ERROR" not in result.stdout and "Parse Error" not in result.stdout, result.stdout
+    assert "Lesson baseline smoke:" in result.stdout and "FAIL" not in result.stdout, result.stdout
