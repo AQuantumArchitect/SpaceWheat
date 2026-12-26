@@ -387,6 +387,7 @@ class Cut:
 				best_away = away
 		if best < 0:
 			return false
+		var waiting := unbuilt_count()
 		var frames: Array = history.frames.get(graph, [])
 		var seam: Dictionary = sealed[best].end
 		var tally := {}
@@ -422,7 +423,8 @@ class Cut:
 		block.instance = was.get("instance")
 		sealed[best] = block
 		# The record is whole again: what was drawn without its older part is drawn again.
-		if was.get("unbuilt", false) and unbuilt_count() == 0:
+		# Counted, not read off `was`: a merge may have dropped the unbuilt block itself.
+		if waiting > 0 and unbuilt_count() == 0:
 			for other in sealed:
 				if other.get("blind", false):
 					other.stale = "now"

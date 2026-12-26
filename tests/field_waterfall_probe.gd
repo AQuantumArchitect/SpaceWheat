@@ -39,6 +39,7 @@ func _process(_delta: float) -> bool:
 	_dark_through_thinning()
 	_cap_drop()
 	_refill_on_entry()
+	_refill_merges_its_last_block()
 	_head_over_a_release()
 	_in_a_scene(h1)
 	print(JSON.stringify(times))
@@ -1412,6 +1413,58 @@ func _refill_on_entry() -> void:
 		return out
 	_check(dark.call(report) == dark.call(whole), "and darkens what a whole build darkens",
 			str([dark.call(report), dark.call(whole)]))
+	wf.free(); pivot.free(); cam.free()
+
+
+## A record old enough that its blocks merge as they are filled, entered from the past (so nothing
+## thins it again): the block that was last unbuilt is merged into its newer neighbour, and the
+## older dark it was waited for is drawn all the same.
+func _refill_merges_its_last_block() -> void:
+	var history := FieldHistory.new()
+	for i in range(5001):
+		var t := i * STEP
+		var rows := {"0": _lane(t, 0)}
+		if t >= 95.0:
+			rows["1"] = _lane(t, 1)
+		history.record("G", t, rows)
+	history.drawn_graph = "G"
+	var now := 1600.0
+	history.enter_past(now)
+	var whole: Dictionary = W.build(history.frames["G"], [], "G", now).report
+	var pivot := Node3D.new()
+	var cam := Camera3D.new()
+	var wf = W.new()
+	root.add_child(pivot)
+	root.add_child(cam)
+	root.add_child(wf)
+	wf.update(history, now, pivot, cam, [])
+	var entry: Dictionary = wf.report
+	_over_budget = 0
+	var frames := _filled(wf, history, now, pivot, cam)
+	for i in range(30):
+		wf.update(history, now, pivot, cam, [])
+	var report: Dictionary = wf.report
+	_check(entry.unbuilt >= 1 and frames >= 0 and report.blocks <= entry.sealed,
+			"the refill merged blocks", "%d unbuilt, %d blocks of %d, %d frames"
+			% [entry.unbuilt, report.blocks, entry.sealed + 1, frames])
+	var first_lit: float = -1.0
+	for frame in history.frames["G"]:
+		if frame.rows.has("1"):
+			first_lit = float(frame.t)
+			break
+	# The dark strands of the row never held before 95 s, from the record's start to its first lit.
+	var reached := func(r: Dictionary) -> float:
+		var spans: Array = r.dark.filter(func(d): return d.reg == _k(1))
+		spans.sort_custom(func(a, b): return a.t0 < b.t0)
+		var up_to := float(history.frames["G"][0].t)
+		for d in spans:
+			if float(d.t0) <= up_to + 1e-6:
+				up_to = maxf(up_to, float(d.t1))
+		return up_to
+	_check(_near(reached.call(whole), first_lit, 1e-3), "a whole build is dark up to the first lit",
+			str([reached.call(whole), first_lit]))
+	_check(_near(reached.call(report), first_lit, 1e-3), "and so is the refilled one",
+			str([reached.call(report), first_lit]))
 	wf.free(); pivot.free(); cam.free()
 
 
