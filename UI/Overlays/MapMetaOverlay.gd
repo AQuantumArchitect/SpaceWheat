@@ -910,16 +910,12 @@ func _make_eigen_row(entry: Dictionary, key_str: String, selected: bool) -> Cont
 	hbox.add_child(glyph_lbl)
 
 	var name_lbl := Label.new()
-	name_lbl.text = FactionRegistry.display_name(str(f.name)) if f != null and "name" in f else "?"
+	# A long name takes a second line inside the same width. Two emoji may break
+	# apart, so the word joiner holds the faction's pair on one of them.
+	name_lbl.text = FactionRegistry.display_name(str(f.name), false, "\u2060") if f != null and "name" in f else "?"
 	name_lbl.add_theme_font_size_override("font_size", 13)
 	name_lbl.add_theme_color_override("font_color", COLOR_HILITE if selected else UIStyleFactory.COLOR_BODY)
 	name_lbl.custom_minimum_size = Vector2(170, 0)
-	# A long name takes a second line inside the same width. Two emoji may break
-	# apart, so a word joiner holds the faction's pair on one of them.
-	if f != null and "name_icon_south" in f:
-		var south := GlyphLanguage.canonical(f.name_icon_south)
-		var north := GlyphLanguage.canonical(f.name_icon_north)
-		name_lbl.text = name_lbl.text.replace(south + north, south + "\u2060" + north)
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hbox.add_child(name_lbl)
 

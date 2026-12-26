@@ -120,13 +120,15 @@ func get_all() -> Array:
 ## Display only. Keys, saves, scope strings and lookups keep the bare name.
 ## `short` gives the quoted pair alone ('⛓💸'), for a label with no room for the
 ## name: a faction is its icon.
+## `between` stands between the two poles: nothing, or the word joiner (U+2060,
+## layout only) for a label that wraps and must hold the pair on one line.
 ## A name that is not a registered faction with a naming pair (a narrator's
 ## phrase, a blank) comes back unchanged.
-static func display_name(faction_name: String, short: bool = false) -> String:
+static func display_name(faction_name: String, short: bool = false, between: String = "") -> String:
 	var f = get_shared().get_by_name(faction_name)
 	if f == null or f.name_icon_north == "" or f.name_icon_south == "":
 		return faction_name
-	var pair := "'%s%s'" % [GlyphLanguage.canonical(f.name_icon_south),
+	var pair := "'%s%s%s'" % [GlyphLanguage.canonical(f.name_icon_south), between,
 			GlyphLanguage.canonical(f.name_icon_north)]
 	return pair if short else "%s %s" % [faction_name, pair]
 

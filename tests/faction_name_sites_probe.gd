@@ -88,13 +88,13 @@ func _init() -> void:
 
 # ----------------------------------------------------------------- the law
 
-func written(faction_name: String) -> String:
-	return "%s %s" % [faction_name, quoted_pair(faction_name)]
+func written(faction_name: String, between: String = "") -> String:
+	return "%s %s" % [faction_name, quoted_pair(faction_name, between)]
 
 
-func quoted_pair(faction_name: String) -> String:
+func quoted_pair(faction_name: String, between: String = "") -> String:
 	var f = _registry.get_by_name(faction_name)
-	return "'%s%s'" % [_plain(f.name_icon_south), _plain(f.name_icon_north)]
+	return "'%s%s%s'" % [_plain(f.name_icon_south), between, _plain(f.name_icon_north)]
 
 
 ## The written form carries no variation selector (glyph language section 5);
@@ -107,11 +107,12 @@ func _plain(glyph: String) -> String:
 ## `faction/Name@tag` or `ledger/Name@tag` scope is a key and is taken out first.
 func bare_names(text: String) -> Array:
 	var scope := RegEx.create_from_string("(faction|ledger)/[^@\\n]+@[0-9a-f]{4}")
-	var t := scope.sub(text, "", true).replace("\u2060", "")  # a joiner is not seen
+	var t := scope.sub(text, "", true)
 	var letter := RegEx.create_from_string("\\p{L}")
 	var out: Array = []
 	for n in _names:
-		var suffix := " " + quoted_pair(n)
+		# as written, or with the word joiner between the poles (layout only, section 17)
+		var suffixes := [" " + quoted_pair(n), " " + quoted_pair(n, "\u2060")]
 		var at: int = t.find(n)
 		while at >= 0:
 			var end: int = at + n.length()
@@ -120,9 +121,13 @@ func bare_names(text: String) -> Array:
 			if inside_word:
 				at = t.find(n, at + 1)
 				continue
-			if t.substr(end, suffix.length()) == suffix:
-				end += suffix.length()
-			elif not out.has(n):
+			var dressed := false
+			for suffix in suffixes:
+				if t.substr(end, suffix.length()) == suffix:
+					end += suffix.length()
+					dressed = true
+					break
+			if not dressed and not out.has(n):
 				out.append(n)
 			# masked, so a shorter name inside this one is not read again
 			t = t.substr(0, at) + "#" + t.substr(end)
@@ -139,6 +144,8 @@ func _check_law() -> void:
 	_check(bare_names(written(long_name)).is_empty(), "law: the long name is not read as Cartographers")
 	_check(bare_names(long_name) == [long_name], "law: the bare long name is named as itself")
 	_check(bare_names("Cartographers") == ["Cartographers"], "law: the short name alone is found")
+	_check(bare_names(written("Debt Wardens", "\u2060")).is_empty(), "law: a joiner between the poles passes")
+	_check(bare_names(w.replace(" '", " '\u2060")) == ["Debt Wardens"], "law: a joiner anywhere else does not")
 
 
 ## One printed surface: the written name is there, and no name is bare in it.
@@ -488,7 +495,7 @@ func _eigen_rows(farm, holder: Node) -> void:
 			wrapped += 1
 		if lines > 2:
 			tall.append("%s: %d lines" % [n, lines])
-		if label.clip_text or label.text.replace("\u2060", "") != written(n) or label.size.x > EIGEN_ROW_WIDTH \
+		if label.clip_text or label.text != written(n, "\u2060") or label.size.x > EIGEN_ROW_WIDTH \
 				or widest > label.size.x + 0.5 or label.get_line_count() != lines \
 				or label.get_visible_line_count() != lines:
 			clipped.append("%s: size %s widest %d lines %d/%d/%d clip %s" % [n, str(label.size), int(widest),

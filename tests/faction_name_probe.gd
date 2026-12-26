@@ -10,7 +10,8 @@ func _init() -> void:
 	for f in reg.get_all():
 		print("FACTION_NAME ", JSON.stringify({
 			"name": f.name,
-			"written": load("res://Core/Factions/FactionRegistry.gd").display_name(f.name)}))
+			"written": load("res://Core/Factions/FactionRegistry.gd").display_name(f.name),
+			"joined": load("res://Core/Factions/FactionRegistry.gd").display_name(f.name, false, "\u2060")}))
 	var R = load("res://Core/Factions/FactionRegistry.gd")
 	_check(R.display_name("the Bath") == "the Bath", "a non-faction phrase is returned unchanged")
 	_check(R.display_name("") == "", "blank stays blank")

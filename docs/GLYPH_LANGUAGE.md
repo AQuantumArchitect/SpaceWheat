@@ -624,8 +624,15 @@ to the player goes through it.
 Grammar, pinned by `tests/test_glyph_language.py` (`parse_faction_name`):
 
 ```
-fname     := Name " '" glyph glyph "'"                 south glyph first, then north glyph, both canonical
+fname     := Name " '" glyph [WJ] glyph "'"            south glyph first, then north glyph, both canonical
+Name      := letters, with ' and - and single spaces; it begins with a letter
+WJ        := U+2060 WORD JOINER
 ```
+
+`WJ` is layout only. It is not a glyph and changes nothing said: a label that wraps (the
+Eigenstate roster) puts it between the two poles so the line cannot break inside the pair.
+It is accepted in that one position and nowhere else. A scope's `Name` never holds a
+quoted pair, so a dressed name used as a key does not parse.
 
 ## Not ported
 
