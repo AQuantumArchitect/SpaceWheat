@@ -374,7 +374,7 @@ func _announce_incorporation(result: Dictionary) -> void:
 		route = "biome:" + home
 	if new_icon:
 		var speaker := QuestVoice.native_speaker_for(str(result.get("biome", "")))
-		var attribution := "%s — " % speaker if speaker != "" else ""
+		var attribution := "%s — " % FactionRegistry.display_name(speaker) if speaker != "" else ""
 		message += "\n💬 %s“%s”" % [attribution, QuestVoice.whisper("berry", speaker)]
 	_push(message, 2, "🧬", "vocab", "", route)
 

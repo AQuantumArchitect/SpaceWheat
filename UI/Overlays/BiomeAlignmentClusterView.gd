@@ -519,7 +519,12 @@ func _display_biome_name(biome_name: String, biome) -> String:
 	return biome_name
 
 
+## A faction's bubble is its icon (the written name's quoted pair), which is never
+## cut. Any other name is cut at 14 characters.
 func _short_name(full: String) -> String:
+	var icon := FactionRegistry.display_name(full, true)
+	if icon != full:
+		return icon
 	if full.length() <= 14:
 		return full
 	return "%s…" % full.left(13)

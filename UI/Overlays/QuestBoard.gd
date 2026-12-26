@@ -1906,7 +1906,7 @@ func board_walk_cue(q: Dictionary) -> String:
 			return "▸ [R] Accept"
 		return "▸ [%s] for details, [R] Accept" % key
 	if want != "":
-		return "▸ no %s offer yet — walk the market to look again" % want
+		return "▸ no %s offer yet — walk the market to look again" % FactionRegistry.display_name(want)
 	return "▸ [E] Refresh"
 
 

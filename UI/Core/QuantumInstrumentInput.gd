@@ -1417,7 +1417,8 @@ func _toast_whisper(head: String, speaker: String, line: String) -> void:
 	var ps: Node = _resolve_player_shell()
 	if ps == null or not ps.has_method("show_hint"):
 		return
-	ps.show_hint("%s\n💬 %s“%s”" % [head, ("%s — " % speaker) if speaker != "" else "", line], 2, "")
+	var signed := ("%s — " % FactionRegistry.display_name(speaker)) if speaker != "" else ""
+	ps.show_hint("%s\n💬 %s“%s”" % [head, signed, line], 2, "")
 
 
 func _native_speaker_for(biome) -> String:

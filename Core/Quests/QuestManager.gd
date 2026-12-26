@@ -2127,7 +2127,7 @@ func _settle_piece(quest_id: int, quest: Dictionary, piece: String, qty: int) ->
 			push_error("QuestManager: market lattice exercise failed for quest %d: %s" % [
 				quest_id, str(exer.get("error", "unknown"))])
 			last_complete_error = "%s can't price %s here (%s)" % [
-				faction_name, piece, str(exer.get("error", "unknown"))]
+				FactionRegistry.display_name(faction_name), piece, str(exer.get("error", "unknown"))]
 			return false
 		if not economy.remove_resource(piece, qty, "quest_completion"):
 			var player_has = economy.get_resource(piece)

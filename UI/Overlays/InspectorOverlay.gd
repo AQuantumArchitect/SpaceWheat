@@ -602,7 +602,8 @@ func _build_whole_view() -> void:
 		]))
 	var admitted: Array = active.get_admitted_factions() if active.has_method("get_admitted_factions") else []
 	if not admitted.is_empty():
-		_body_box.add_child(_whole_kv("admitted factions", ", ".join(admitted)))
+		_body_box.add_child(_whole_kv("admitted factions",
+			", ".join(admitted.map(func(n): return FactionRegistry.display_name(str(n))))))
 	# Dissipation count. Openness is a place: read THIS biome's regime, not the
 	# global switch — a wet landmark runs live terms even while the world is
 	# sealed, and the island reports 0 forever.
@@ -1064,7 +1065,8 @@ func _make_network_detail_panel(edge: Dictionary) -> Control:
 					bridges_shared.append(str(f))
 			if not bridges_shared.is_empty():
 				var bridge_lbl := Label.new()
-				bridge_lbl.text = "  admitted bridges: %s" % ", ".join(bridges_shared)
+				bridge_lbl.text = "  admitted bridges: %s" % ", ".join(
+					bridges_shared.map(func(n): return FactionRegistry.display_name(str(n))))
 				bridge_lbl.add_theme_font_size_override("font_size", 11)
 				bridge_lbl.add_theme_color_override("font_color", COLOR_BRIDGE_FACTION)
 				bridge_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

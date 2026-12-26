@@ -115,13 +115,16 @@ func get_all() -> Array:
 ## A faction as the player reads it: its English name, a space, then its naming
 ## pair in single quotes, south pole then north pole: Debt Wardens '⛓💸'.
 ## Display only. Keys, saves, scope strings and lookups keep the bare name.
+## `short` gives the quoted pair alone ('⛓💸'), for a label with no room for the
+## name: a faction is its icon.
 ## A name that is not a registered faction with a naming pair (a narrator's
 ## phrase, a blank) comes back unchanged.
-static func display_name(faction_name: String) -> String:
+static func display_name(faction_name: String, short: bool = false) -> String:
 	var f = get_shared().get_by_name(faction_name)
 	if f == null or f.name_icon_north == "" or f.name_icon_south == "":
 		return faction_name
-	return "%s '%s%s'" % [faction_name, f.name_icon_south, f.name_icon_north]
+	var pair := "'%s%s'" % [f.name_icon_south, f.name_icon_north]
+	return pair if short else "%s %s" % [faction_name, pair]
 
 
 ## Get faction by exact name

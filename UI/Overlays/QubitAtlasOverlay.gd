@@ -531,7 +531,7 @@ func _build_alignment_body() -> void:
 	var player_alignment = farm.player_alignment if (farm != null and "player_alignment" in farm) else null
 	var header_text: String = "alignment (12 canonical axes)"
 	if pinned_name != "":
-		header_text = "alignment — %s" % pinned_name
+		header_text = "alignment — %s" % FactionRegistry.display_name(pinned_name)
 	_dynamic_box.add_child(_section_header(header_text))
 
 	var pinned_faction = null

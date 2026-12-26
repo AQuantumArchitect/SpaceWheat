@@ -410,7 +410,8 @@ func _eigen_inspect_text() -> String:
 		if fd.has_method("dominant_factions"):
 			var names: Array[String] = []
 			for row in fd.dominant_factions(3):
-				names.append("%s %.2f" % [str(row.get("name", "?")), float(row.get("weight", 0.0))])
+				names.append("%s %.2f" % [FactionRegistry.display_name(str(row.get("name", "?"))),
+						float(row.get("weight", 0.0))])
 			if not names.is_empty():
 				lines.append("who holds you: %s" % " · ".join(names))
 		lines.append("Only learning moves the committed mass — each new icon pumps its owner and everyone who speaks its poles. Coherences between selves fade on their own (τ=300s).")
@@ -438,13 +439,23 @@ func _graph_inspect_text() -> String:
 	if knot != "":
 		lines.append(knot)
 	if _biome_closed_here(_graph_zoom):
-		var canonical = _canonical_biome(_graph_zoom)
-		if _biome_has_webway(canonical):
-			var speaker := str(canonical.first_native_faction()) if canonical.has_method("first_native_faction") else ""
-			var whisper := QuestVoice.webway_whisper(speaker)
-			if whisper != "":
-				lines.append("💬 %s“%s”" % [("%s — " % speaker) if speaker != "" else "", whisper])
+		var spoken := _webway_line(_canonical_biome(_graph_zoom))
+		if spoken != "":
+			lines.append(spoken)
 	return "\n".join(lines)
+
+
+## A native faction's line about the biome's sealed webway, signed with its written
+## name; "" when the biome has no webway or nobody has a line.
+func _webway_line(canonical) -> String:
+	if not _biome_has_webway(canonical):
+		return ""
+	var speaker := str(canonical.first_native_faction()) if canonical.has_method("first_native_faction") else ""
+	var whisper := QuestVoice.webway_whisper(speaker)
+	if whisper == "":
+		return ""
+	var signed := ("%s — " % FactionRegistry.display_name(speaker)) if speaker != "" else ""
+	return "💬 %s“%s”" % [signed, whisper]
 
 
 ## Is the named biome effectively closed? Prefers the live QC's per-biome regime
@@ -517,7 +528,7 @@ func _refresh_header() -> void:
 		return
 	var frame_label: String = str(FRAME_LABELS_LOCAL.get(frame_id, frame_id))
 	var pname := _get_pinned_faction_name()
-	var pin_label: String = pname if pname != "" else "Detached"
+	var pin_label: String = FactionRegistry.display_name(pname) if pname != "" else "Detached"
 	_header_label.text = "Affinity Hypercube · [ %s ] · pinned: %s" % [frame_label, pin_label]
 	if _hint_label:
 		_hint_label.text = _hint_text_for_frame()
@@ -902,7 +913,12 @@ func _make_eigen_row(entry: Dictionary, key_str: String, selected: bool) -> Cont
 	name_lbl.add_theme_font_size_override("font_size", 13)
 	name_lbl.add_theme_color_override("font_color", COLOR_HILITE if selected else UIStyleFactory.COLOR_BODY)
 	name_lbl.custom_minimum_size = Vector2(170, 0)
-	name_lbl.clip_text = true
+	# A long name takes a second line inside the same width. Two emoji may break
+	# apart, so a word joiner holds the faction's pair on one of them.
+	if f != null and "name_icon_south" in f:
+		name_lbl.text = name_lbl.text.replace(f.name_icon_south + f.name_icon_north,
+				f.name_icon_south + "\u2060" + f.name_icon_north)
+	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hbox.add_child(name_lbl)
 
 	# Primary scalar — affinity in subject mode, alignment-with-system in system mode.
@@ -957,7 +973,7 @@ func _build_drift_body() -> void:
 	if pinned_ag != null:
 		var ov: float = player_ag.overlap(pinned_ag)
 		hdr.text = "Pinned: %s · drift=%.3f · player_purity=%.3f · pinned_purity=%.3f" % [
-			pname, 1.0 - ov, player_ag.purity(), pinned_ag.purity(),
+			FactionRegistry.display_name(pname), 1.0 - ov, player_ag.purity(), pinned_ag.purity(),
 		]
 	else:
 		hdr.text = "Detached · player_purity=%.3f" % player_ag.purity()
@@ -1223,7 +1239,7 @@ func _build_atlas_node_detail_panel(node_data: Dictionary) -> Control:
 	var score: float = float(node_data.get("score", 0.0))
 
 	var title := Label.new()
-	title.text = "%s: %s" % [kind.capitalize(), node_name]
+	title.text = "%s: %s" % [kind.capitalize(), FactionRegistry.display_name(node_name)]
 	title.add_theme_font_size_override("font_size", 14)
 	title.add_theme_color_override("font_color", COLOR_HILITE)
 	vbox.add_child(title)
@@ -1470,18 +1486,15 @@ func _build_graph_status_card() -> Control:
 	# Standing at sealed channels, a native faction has something to say about
 	# them (QuestVoice.webway_whisper — words only, no mechanics).
 	if _graph_zoom != "broad" and _biome_closed_here(_graph_zoom):
-		var canonical = _canonical_biome(_graph_zoom)
-		if _biome_has_webway(canonical):
-			var speaker := str(canonical.first_native_faction()) if canonical.has_method("first_native_faction") else ""
-			var whisper := QuestVoice.webway_whisper(speaker)
-			if whisper != "":
-				var wl := Label.new()
-				wl.text = "💬 %s“%s”" % [("%s — " % speaker) if speaker != "" else "", whisper]
-				wl.add_theme_font_size_override("font_size", 11)
-				wl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
-				wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				wl.tooltip_text = "The webway: this biome's authored Lindblad channels — sealed here, where the country runs closed (dark orange edges below). In the wet country the same channels run live."
-				vbox.add_child(wl)
+		var spoken := _webway_line(_canonical_biome(_graph_zoom))
+		if spoken != "":
+			var wl := Label.new()
+			wl.text = spoken
+			wl.add_theme_font_size_override("font_size", 11)
+			wl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
+			wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			wl.tooltip_text = "The webway: this biome's authored Lindblad channels — sealed here, where the country runs closed (dark orange edges below). In the wet country the same channels run live."
+			vbox.add_child(wl)
 	return card
 
 
