@@ -6,6 +6,7 @@ faction lists. `orphaned_icons` is a catalogue entry, not a faction: it lists ic
 nobody owns, is not counted as a lister, and has no name_icon.
 """
 import json
+import re
 from collections import Counter
 
 from conftest import ROOT
@@ -18,7 +19,18 @@ def _factions():
     return [f for f in data if f["name"] != CATALOGUE], data
 
 
+def _plain(text):
+    """The canonical glyph (docs/GLYPH_LANGUAGE.md section 5), which is what is printed."""
+    return re.sub("[\ufe0e\ufe0f\U0001F3FB-\U0001F3FF]", "", text)
+
+
 def _pair(icon):
+    """The pair as the player sees it: two stored pairs that differ only by a
+    variation selector are one pair."""
+    return (_plain(icon["pole_0"]), _plain(icon["pole_1"]))
+
+
+def _stored(icon):
     return (icon["pole_0"], icon["pole_1"])
 
 
@@ -29,7 +41,7 @@ def test_every_real_faction_has_exactly_one_name_icon_from_its_own_icons():
         ni = f.get("name_icon")
         assert isinstance(ni, dict) and set(ni) == {"pole_0", "pole_1"}, f["name"]
         assert all(isinstance(ni[k], str) and ni[k] for k in ni), f["name"]
-        assert (ni["pole_0"], ni["pole_1"]) in {_pair(i) for i in f["icons"]}, \
+        assert _stored(ni) in {_stored(i) for i in f["icons"]}, \
             f"{f['name']}: name_icon is not one of its own icons"
 
 
@@ -60,10 +72,6 @@ def test_the_catalogue_entry_is_not_a_faction_and_has_no_name_icon():
     _, data = _factions()
     cat = [f for f in data if f["name"] == CATALOGUE]
     assert len(cat) == 1 and "name_icon" not in cat[0]
-
-
-def _plain(text):
-    return text.replace("\ufe0e", "").replace("\ufe0f", "")
 
 
 def test_a_faction_graph_in_the_tree_hangs_from_that_factions_name_icon():
