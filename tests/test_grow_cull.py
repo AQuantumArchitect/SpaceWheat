@@ -25,7 +25,7 @@ import pytest
 from conftest import ROOT, read_source
 
 PROBE = "tests/grow_cull_probe.gd"
-TAGS = ("GROW", "REFUSE", "CULL", "ROWS", "STORES_BEFORE", "STORES_CULL", "STORES", "FILL")
+TAGS = ("GROW", "REFUSE", "CULL", "ROWS", "STORES_BEFORE", "STORES_CULL", "STORES", "FILL", "GAP")
 
 
 @pytest.fixture(scope="module")
@@ -76,6 +76,15 @@ def test_grow_never_writes_over_a_seated_word_and_refuses_at_the_cap(probe):
         assert not last["success"] and row["error"] == "qubit_cap_reached", row
         assert len(last["before"]) == row["cap"], row
         assert last["after"] == last["before"] and last["paid_nothing"], row
+
+
+def test_the_gap_read_after_a_cull_is_the_gap_of_the_words_that_are_left(probe):
+    # The ending reads this number: a Cull changes H, so the cached gap must not outlive it.
+    rows = probe["GAP"]["rows"]
+    assert len(rows) >= 2, rows
+    for row in rows:
+        assert row["read"] == pytest.approx(row["fresh"], abs=1e-6), rows
+    assert len({round(row["fresh"], 4) for row in rows}) > 1, ("the Culls never moved the gap", rows)
 
 
 # ── Cull packs the rows: the probes move with their places ─────────────────

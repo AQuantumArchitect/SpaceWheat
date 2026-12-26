@@ -462,7 +462,25 @@ func _run() -> void:
 	stores["row_after"] = g4_row1
 	_emit("STORES", stores)
 	_emit("FILL", {"rows": [_fill(tree.root_name(), tree.root), _fill("Village", tree.node_for_biome("Village"))]})
+	_emit("GAP", {"rows": _gaps_after_culls("Village", tree.node_for_biome("Village"))})
 	quit(0)
+
+
+## Cull one word at a time, reading the gap the predicates and the Microscope read beside H's own.
+func _gaps_after_culls(name: String, graph_id: String) -> Array:
+	farm.stand_in(graph_id)
+	var inst = farm.instrument
+	var biome = farm.grid.get_biome(name)
+	var out: Array = []
+	for column in range(int(biome.quantum_computer.register_map.num_qubits) - 1, -1, -1):
+		_fund()
+		biome.spectral_gap_now()
+		var res: Dictionary = inst.action_cull(name, Vector2i(column, farm.get_biome_row(name)))
+		if not bool(res.get("success", false)):
+			continue
+		out.append({"culled": column, "read": biome.spectral_gap_now(),
+			"fresh": biome.quantum_computer.get_hamiltonian_spectral_gap()})
+	return out
 
 
 func _init() -> void:

@@ -2387,6 +2387,8 @@ func _shrink_quantum_system(biome, qubit_to_remove: int, icon: Dictionary) -> Di
 	if biome.viz_cache:
 		biome.viz_cache.clear_metadata()
 	biome._seed_viz_metadata()
+	# H changed: the cached gap and Var(H) are stale, as after an expand.
+	biome._mark_lookahead_dirty()
 	biome.notify_icons_changed()
 
 	return {
