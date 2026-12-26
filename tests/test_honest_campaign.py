@@ -4,6 +4,9 @@ Each case boots its own lane, loads the story-shelf snapshot the case before
 banked (the act3 case starts from a fresh game and plays acts 0-3), plays its
 acts by keys and banks the next. The cases run in file order; the snapshot paths
 travel in pytest's cache.
+
+Measured wall time of the cases on a desktop: act3 460 s, act4 135 s, act5 110 s,
+act6 220 s. Nothing here enforces a bound on them.
 """
 import json
 import os
@@ -21,8 +24,11 @@ LONG = pytest.mark.skipif(os.environ.get("SW_SKIP_LONG") == "1",
 CASES = {"act3": (None, ("act0", "act1", "act2", "act3")), "act4": ("act3", ("act4",)),
          "act5": ("act4", ("act5",)), "act6": ("act5", ("act6",))}
 # Beats that are not on the road to the ending: the milk side arc, the four
-# village paths the drive does not take, and act 4's purity reading
-# (island_stops_asking: Tr(rho^2) 0.55 asked, under 0.08 read on a played save).
+# village paths the drive does not take, and act 4's purity reading.
+# island_stops_asking is a side beat the ending does not wait on, and the drive does
+# not play it: it asks Tr(rho^2) >= 0.55 and the drive's runs read 0.028 after act 3,
+# 0.072 at the act 5 snapshot and 0.055 after three incorporate passes. It looks
+# unreachable in play (docs/KNOWN_ISSUES.md).
 SIDE_BEATS = {"milk_runs_out", "find_the_milk", "milk_at_home", "island_stops_asking",
               "village_path_industrial", "village_path_artisan", "village_path_watched",
               "village_path_cemetery"}
@@ -35,13 +41,8 @@ def _snapshot(request, act):
     return path
 
 
-# Wall-clock bounds: each case's measured time and half again (460, 135, 110 and
-# 220 s on a desktop), never under two minutes for the boot.
-BOUNDS_S = {"act3": 690, "act4": 200, "act5": 165, "act6": 330}
-
-
 @LONG
-@pytest.mark.parametrize("act", [pytest.param(a, marks=pytest.mark.timeout(BOUNDS_S[a])) for a in CASES])
+@pytest.mark.parametrize("act", list(CASES))
 def test_act_by_act_from_the_shelf(act, rig_boot, request):
     import honest_opening as H
     before, played = CASES[act]

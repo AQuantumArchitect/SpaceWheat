@@ -50,6 +50,15 @@ def held(d):
     return [(p["biome"], p["key"]) for p in d.t("plot_glance")["plots"] if p.get("held_by_chart")]
 
 
+def session_s(d):
+    return float(d.hats.clock()["session_clock_s"])
+
+
+# The stretch of the session clock the drive is asked to wait here: at 0.2 sim-s a second,
+# three seconds of a running world.
+STRETCH_S = 0.6
+
+
 def checked(d):
     return d.t("instrument_state").get("checked_plots") or []
 
@@ -95,7 +104,9 @@ def test_a_charted_world_with_nothing_attended_by_the_player_is_awake_and_the_wa
     moved, span = clock_moves(d)
     assert moved, "awake: the simulated clock runs with nothing the player attended (%s)" % (span,)
 
-    assert d.let_clock_run(faction, BIOME, seconds=3.0) is False
+    s0 = session_s(d)
+    assert d.let_clock_run(faction, BIOME, sim_s=STRETCH_S) is False
+    assert session_s(d) - s0 >= STRETCH_S, "the wait spanned that stretch of the session clock"
 
     assert not d._acts.get("attend") and not d._acts.get("resume"), d._acts
     assert attended(d) == [] and checked(d) == []
@@ -127,7 +138,11 @@ def test_a_paused_world_is_resumed_by_the_pause_verb_and_the_board_comes_back(st
     moved, span = clock_moves(d)
     assert not moved, "paused: the simulated clock stands still (%s)" % (span,)
 
-    assert d.let_clock_run(faction, BIOME, seconds=3.0) is False
+    s0 = session_s(d)
+    time.sleep(0.5)
+    assert session_s(d) == s0, "paused: the session clock stands still too"
+    assert d.let_clock_run(faction, BIOME, sim_s=STRETCH_S) is False
+    assert session_s(d) - s0 >= STRETCH_S, "resumed: the wait spanned that stretch of the session clock"
 
     assert d._acts.get("resume") == 1, (d._acts, d._resume_refused)
     assert d._resume_refused is None and not d._acts.get("attend")

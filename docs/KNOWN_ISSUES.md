@@ -15,6 +15,16 @@ doc for full context.
   Demos ending and are playable in part; expect rough edges and acts that do
   not close yet. The game says so at the ending and in the campaign headers.
 
+- **Stay Yourself (`island_stops_asking`) looks unreachable in play.** The beat
+  asks purity Tr(ρ²) of 0.55. The keyboard drive read 0.028 after act 3, 0.072 at
+  the act 5 snapshot and 0.055 after three incorporate passes (2026-12-26). A
+  probe taking one faction's words only read 0.505 at 7 words and 0.656 at 8, and
+  the largest faction owns 8 words. It is a side beat: the ending does not wait
+  on it. No bar, rate, tau or pump was changed for it. Compared with stage 1b
+  (`0bcde0f5`), the bar (0.55), the learn pump and its rates, and the decay tau
+  (300 s) are unchanged. When the decay runs did change: it is now also held in
+  the past, and because the chart holds a probe on every charted place, the world
+  is no longer dormant (decay parked) when the player attends nothing.
 - **Three action chips read fully silent**: spark.R (act 6), operator.F
   (act 7), druid.F (act 8). Not yet confirmed real vs. a phantom (see the
   project's own precedent for that diagnosis in `docs/design/PRE_LAUNCH_GAPS.md`) —
@@ -104,8 +114,8 @@ Closed 2026-12-07. The unused executor API was removed (knot #27), and
   (`🍄/🧪/honest_opening.py`, `tests/test_honest_opening.py`,
   `tests/test_honest_campaign.py`), which plays a fresh game by keys alone to
   `island_free`. It does not cover the milk arc, four of the five village
-  paths, or postgame. `island_stops_asking` is not met on its road: purity
-  asked 0.55, at most 0.08 read on 2026-12-26.
+  paths, or postgame. `island_stops_asking` is not met on its road (see
+  Player-facing above).
   ~~**Fixed 2026-08-16**: (a) happened. `🍄/🧪/act3_5_drive.py`'s `ACT35_ENDGAME=1`
   block drives a real headless campaign from a fresh boot through
   `the_door_stays_open`; two bugs blocked it from ever reaching Act 8 before
