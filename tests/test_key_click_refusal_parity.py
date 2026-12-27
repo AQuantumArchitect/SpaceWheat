@@ -17,6 +17,12 @@ fired flag, a tutorial step, a descend).
 
 A key with nothing on screen to click (a hat not yet shown, an empty biome
 slot, a mode row on a one-mode hat) is logged as `no chip` and not compared.
+The verb's own lines must match exactly and in order. A story or quest card
+relayed from the event log is the world speaking: the live-beat card ("signed
+— it's on Arc") is read off a one-second wall-clock poll that restarts with
+each reloaded farm, so it lands before or after the press's answer by chance.
+Those cards are compared as a multiset.
+
 Intentional differences live in INTENTIONAL below and in
 docs/design/MOUSE_PARITY_AUDIT.md ("Key/click words"). Anything else fails.
 
@@ -75,22 +81,51 @@ def family(key: str) -> str:
     return next(f for f in FAMILIES if key in f)
 
 
-def shown(entries: list) -> list:
-    """What the player saw: drawn toasts only, markup stripped."""
+# Event-log categories the world announces on its own clock.
+WORLD = ("quest", "story")
+
+
+def shown(entries: list, world=None) -> list:
+    """What the player saw: drawn toasts only, markup stripped. `world` picks
+    the event log's story and quest cards (True), the rest (False) or all."""
     out = []
     for e in entries:
         if int(e.get("importance", 0)) < 2:
+            continue
+        if world is not None and (e.get("category") in WORLD) != world:
             continue
         out.append(BBCODE.sub("", str(e.get("text", ""))).strip())
     return out
 
 
-def verdict(key: str, by_key: list, by_click: list) -> str:
+def verdict(key: str, by_key: list, by_click: list, world_key=(), world_click=()) -> str:
+    if sorted(world_key) != sorted(world_click):
+        return "MISMATCH"
     allowed = INTENTIONAL.get(family(key), [])
     extra = [t for t in by_click if not any(p.match(t) for p in allowed)]
     if extra == by_key:
         return "same" if by_click == by_key else "same (intentional click-only line)"
     return "MISMATCH"
+
+
+def test_only_the_worlds_cards_may_change_places():
+    refusal = {"text": "✗ no plot selected", "importance": 2}
+    second = {"text": "✗ nothing banked", "importance": 2}
+    card = {"text": "📜 A Character\nsigned — it's on Arc", "importance": 2, "category": "quest"}
+
+    def judge(by_key, by_click):
+        return verdict("Q", shown(by_key, False), shown(by_click, False),
+                       shown(by_key, True), shown(by_click, True))
+
+    assert judge([refusal, card], [card, refusal]) == "same"
+    assert judge([refusal, second], [second, refusal]) == "MISMATCH"
+    assert judge([refusal, card], [refusal]) == "MISMATCH"
+    assert judge([refusal, card], [refusal, card, card]) == "MISMATCH"
+    assert judge([refusal], [second]) == "MISMATCH"
+    economy = dict(refusal, category="economy")  # a verb's answer through the log keeps its place
+    assert judge([economy, second], [second, economy]) == "MISMATCH"
+    relay = SHELL.read_text(encoding="utf-8").split("func _on_player_event_added")[1].split("\nfunc ")[0]
+    assert 'hint_ledger.back()["category"]' in relay
 
 
 def test_every_gameplay_key_has_a_click_family():
@@ -163,7 +198,8 @@ def test_key_and_click_say_the_same(rig_boot, tmp_path, checkpoint):
         turn("parity_reset", **state)
 
     def heard():
-        said = shown(turn("hint_ledger")["entries"])
+        entries = turn("hint_ledger")["entries"]
+        said = shown(entries, world=False), shown(entries, world=True)
         acted = turn("dispatch_ledger")["count"] > 0
         now = turn("parity_state")
         return said, acted or (now["tutorial_step"], now["flags_fired"]) != progress
@@ -189,23 +225,25 @@ def test_key_and_click_say_the_same(rig_boot, tmp_path, checkpoint):
         for attempt in range(ATTEMPTS):
             reset(state)
             turn("press_key", key=key, settle_frames=8)
-            by_key, acted = heard()
+            (by_key, world_key), acted = heard()
             if acted:
                 reload()
             reset(state)
             target = turn("parity_targets")["targets"].get(key)
             if target is None:
-                row.update(chip=None, by_key=by_key, by_click=None, verdict="no chip")
+                row.update(chip=None, by_key=by_key, world_key=world_key, by_click=None,
+                           verdict="no chip")
                 break
             where = {"screen": target["screen"]} if "screen" in target else {"pos": target["pos"]}
             turn("tap", settle_frames=8, **where)
-            by_click, acted = heard()
+            (by_click, world_click), acted = heard()
             if acted:
                 reload()
             assert MISS not in [t.lstrip("• ") for t in by_click], (
                 "%s: the click at %r hit nothing — the harness aimed wrong" % (key, where))
             row.update(chip=target.get("label", ""), by_key=by_key, by_click=by_click,
-                       verdict=verdict(key, by_key, by_click), attempts=attempt + 1)
+                       world_key=world_key, world_click=world_click, attempts=attempt + 1,
+                       verdict=verdict(key, by_key, by_click, world_key, world_click))
             if row["verdict"] != "MISMATCH":
                 break
         rows.append(row)
@@ -213,10 +251,12 @@ def test_key_and_click_say_the_same(rig_boot, tmp_path, checkpoint):
     print("\nkey/click parity at %s (start: %s)" % (checkpoint, json.dumps(
         {k: base[k] for k in ("frame", "mode", "biome", "plot_idx", "tutorial_step")}, ensure_ascii=False)))
     for r in rows:
-        print("  [%s] %-22s %-34s key=%s click=%s" % (
+        print("  [%s] %-22s %-34s key=%s click=%s world=%s/%s" % (
             r["key"], r["verdict"], (r["chip"] or "-")[:34],
             json.dumps(r["by_key"], ensure_ascii=False),
-            json.dumps(r["by_click"], ensure_ascii=False)))
+            json.dumps(r["by_click"], ensure_ascii=False),
+            json.dumps(r["world_key"], ensure_ascii=False),
+            json.dumps(r.get("world_click"), ensure_ascii=False)))
     compared = [r for r in rows if r["verdict"] != "no chip"]
     print("  compared %d of %d keys; %d with no chip on screen" % (
         len(compared), len(rows), len(rows) - len(compared)))
@@ -231,4 +271,5 @@ def test_key_and_click_say_the_same(rig_boot, tmp_path, checkpoint):
     assert {r["key"] for r in compared} >= set("QERF"), "QERF chips not compared: %r" % rows
     bad = [r for r in rows if r["verdict"] == "MISMATCH"]
     assert not bad, "key and click said different things at %s:\n%s" % (
-        checkpoint, "\n".join("  [%s] key=%r click=%r" % (r["key"], r["by_key"], r["by_click"]) for r in bad))
+        checkpoint, "\n".join("  [%s] key=%r click=%r world key=%r click=%r" % (
+            r["key"], r["by_key"], r["by_click"], r["world_key"], r["world_click"]) for r in bad))

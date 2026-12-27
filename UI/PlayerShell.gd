@@ -353,7 +353,8 @@ const MAX_LIVE_TOASTS := 5
 ## Every show_hint call, newest last, before any filter (importance, home,
 ## fold). Read by the rig's `hint_ledger` verb: the key/click parity check
 ## (tests/test_key_click_refusal_parity.py) compares what each input path
-## said. Bounded; costs one small dict per toast.
+## said. A line relayed from the event log also carries its `category`.
+## Bounded; costs one small dict per toast.
 const HINT_LEDGER_MAX := 64
 var hint_ledger: Array = []
 
@@ -1478,3 +1479,5 @@ func _on_player_event_added(entry: Dictionary) -> void:
 		return
 	show_hint(str(entry.get("message", "")), imp, str(entry.get("path", "")),
 			str(entry.get("route", "")), str(entry.get("detail", "")))
+	# The ledger says which lines the event log carried, and of what kind.
+	hint_ledger.back()["category"] = str(entry.get("category", ""))
