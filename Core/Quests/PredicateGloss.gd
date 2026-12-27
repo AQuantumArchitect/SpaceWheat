@@ -44,7 +44,7 @@ const TARGETS := {
 	"active_biome_is":          {"kind": "biome"},
 	"biome_explored":           {"kind": "biome"},
 	"icon_incorporated":        {"kind": "hat", "frame": "icon"},
-	"home_biome_has_emoji":     {"kind": "hat", "frame": "icon"},
+	"home_biome_has_emoji":     {"kind": "hat", "action": "inject_icon"},
 	# What Turns (gauge/holonomy): compass verbs live on Operator, the mirror
 	# and the loop-walking on Icon.
 	"biome_betti_gte":          {"kind": "hat", "frame": "icon"},
@@ -221,6 +221,14 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			return "%s awake — %s, then %s" % [evb, price, chart_how]
 		"biome_explored":
 			return "attend every plot in %s — %s: select a bubble, tap it again (or %s)" % [str(pred.get("biome", "?")), _home_of("attend"), _key_of("attend")]
+		"icon_incorporated":
+			var ib := str(pred.get("biome", ""))
+			return "incorporate %s/%s%s — %s: %s tracks, %s incorporates" % [
+					str(pred.get("north", "")), str(pred.get("south", "")), (" in " + ib) if ib != "" else "",
+					verb_home("icon"), _key_of("toggle_berry_track"), _key_of("incorporate_icon")]
+		"home_biome_has_emoji":
+			return "plant %s in a home land — %s: %s Grow plants it" % [
+					str(pred.get("emoji", "")), _grow_home(), _key_of("inject_icon")]
 		"active_biome_is":
 			# The wayfinding gate: arrival is the whole ask. The objective banner's
 			# travel line already names the orb + key while you're elsewhere; this
