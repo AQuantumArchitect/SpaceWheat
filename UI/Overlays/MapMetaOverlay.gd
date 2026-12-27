@@ -1237,7 +1237,9 @@ func _build_atlas_node_detail_panel(node_data: Dictionary) -> Control:
 	var score: float = float(node_data.get("score", 0.0))
 
 	var title := Label.new()
-	title.text = "%s: %s" % [kind.capitalize(), FactionRegistry.display_name(node_name)]
+	# Only a faction node is dressed: a biome may share a faction's English name.
+	var shown: String = FactionRegistry.display_name(node_name) if kind == "faction" else node_name
+	title.text = "%s: %s" % [kind.capitalize(), shown]
 	title.add_theme_font_size_override("font_size", 14)
 	title.add_theme_color_override("font_color", COLOR_HILITE)
 	vbox.add_child(title)

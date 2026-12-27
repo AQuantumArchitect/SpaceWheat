@@ -281,7 +281,7 @@ func _draw_center(center: Vector2) -> void:
 	draw_circle(center, radius, _center_color)
 	var font = get_theme_default_font()
 	if font:
-		draw_string(font, center + Vector2(-radius, 6.0), _short_name(_center_label),
+		draw_string(font, center + Vector2(-radius, 6.0), _short_name(_center_node),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.12, 0.13, 0.16, 0.95))
 
 
@@ -332,7 +332,7 @@ func _draw_bubbles(nodes: Array) -> void:
 			draw_arc(pos, radius + 5.0, 0.0, TAU, 48, Color(1.0, 0.97, 0.55, 0.92), 2.5, true)
 		if font and (score > 0.42 or idx < 4):
 			var label_pos := pos + Vector2(radius + 4.0, -radius - 2.0)
-			draw_string(font, label_pos, _short_name(str(node.get("name", ""))),
+			draw_string(font, label_pos, _short_name(node),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 11, COLOR_TEXT)
 
 
@@ -519,12 +519,15 @@ func _display_biome_name(biome_name: String, biome) -> String:
 	return biome_name
 
 
-## A faction's bubble is its icon (the written name's quoted pair), which is never
-## cut. Any other name is cut at 14 characters.
-func _short_name(full: String) -> String:
-	var icon := FactionRegistry.display_name(full, true)
-	if icon != full:
-		return icon
+## A faction node's bubble is its icon (the written name's quoted pair), which is
+## never cut. Any other node, a biome that shares a faction's name included, prints
+## its own label, cut at 14 characters. The node's kind decides, not the name.
+func _short_name(node: Dictionary) -> String:
+	var full := str(node.get("name", ""))
+	if str(node.get("kind", "")) == "faction":
+		var icon := FactionRegistry.display_name(full, true)
+		if icon != full:
+			return icon
 	if full.length() <= 14:
 		return full
 	return "%s…" % full.left(13)

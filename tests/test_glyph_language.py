@@ -758,14 +758,15 @@ def test_in_game_chatter_speaks_the_glyph_language(tmp_path):
 
 
 # --- the quoted faction name -------------------------------------------------
-#   fname := Name " '" glyph [WJ] glyph "'"  south pole first, then north pole,
+#   fname  := [ Name " " ] fshort          without the Name it is the short form
+#   fshort := "'" glyph [WJ] glyph "'"     south pole first, then north pole,
 #                                          both canonical (no variation selector)
 #   Name  := letters, with ' and - and single spaces; it begins with a letter
 #   WJ    := U+2060, layout only: it holds the pair on one line, and only there
 # Inside the quotes the order is south then north; every bare pole pair elsewhere
 # stays north first. Name is the faction's stored English name.
 LETTER = r"[^\W\d_]"
-FNAME_RE = re.compile(rf"({LETTER}(?:{LETTER}|['\-]| (?={LETTER}))*) '([^' ]+)'")
+FNAME_RE = re.compile(rf"(?:({LETTER}(?:{LETTER}|['\-]| (?={LETTER}))*) )?'([^' ]+)'")
 WORD_JOINER = "\u2060"
 FACTION_NAME_PROBE = "tests/faction_name_probe.gd"
 
@@ -788,11 +789,12 @@ def parse_faction_name(text: str) -> dict:
         raise ValueError(f"a faction's naming pair is two glyphs, got {len(pair)}: {text!r}")
     if any(unicodedata.category(g[0]) != "So" for g in pair):
         raise ValueError(f"a pole is an emoji: {text!r}")
-    return {"name": m.group(1), "south": pair[0], "north": pair[1]}
+    return {"name": m.group(1) or "", "south": pair[0], "north": pair[1]}
 
 
 def render_faction_name(p: dict) -> str:
-    return f"{p['name']} '{p['south']}{p['north']}'"
+    pair = f"'{p['south']}{p['north']}'"
+    return f"{p['name']} {pair}" if p["name"] else pair
 
 
 def test_the_reference_parser_reads_the_quoted_faction_name():
@@ -814,6 +816,21 @@ def test_the_reference_parser_reads_the_quoted_faction_name():
                 "Debt Wardens", "Debt Wardens ''", "Debt Wardens '\u26d3'",
                 "Debt Wardens '\u26d3\U0001F4B8\U0001F4B8'", "Debt Wardens \u26d3\U0001F4B8",
                 "Debt Wardens 'ab'", "Debt Wardens '\u26d3\ufe0f\U0001F4B8'"]:
+        with pytest.raises(ValueError):
+            parse_faction_name(bad)
+
+
+def test_the_reference_parser_reads_the_quoted_pair_alone():
+    p = parse_faction_name("'\u26d3\U0001F4B8'")
+    assert p == {"name": "", "south": "\u26d3", "north": "\U0001F4B8"}
+    assert render_faction_name(p) == "'\u26d3\U0001F4B8'"
+    assert parse_faction_name("'\u26d3\u2060\U0001F4B8'") == p
+    for bad in ["''", "'\u26d3'", "'\u26d3\U0001F4B8\U0001F4B8'", "'ab'", "\u26d3\U0001F4B8",
+                "'\u26d3\U0001F4B8", "\u26d3\U0001F4B8'", "'\u26d3 \U0001F4B8'", "'\u26d3\ufe0f\U0001F4B8'",
+                "'\u2060\u26d3\U0001F4B8'", "'\u26d3\U0001F4B8\u2060'", "'\u26d3\u2060\u2060\U0001F4B8'",
+                "'\u26d3\u2060'", "\u2060'\u26d3\U0001F4B8'",
+                " '\u26d3\U0001F4B8'", "'\u26d3\U0001F4B8' ", "x'\u26d3\U0001F4B8'", "'\u26d3\U0001F4B8'x",
+                "'\u26d3\U0001F4B8'\n", "\u26d3 '\u26d3\U0001F4B8'"]:
         with pytest.raises(ValueError):
             parse_faction_name(bad)
 

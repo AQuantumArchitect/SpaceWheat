@@ -217,6 +217,7 @@ func _run() -> void:
 	await _other_sites(farm, holder)
 	await _arc_detail(holder)
 	_bubble_labels()
+	await _namesake_biome(holder)
 	await _eigen_rows(farm, holder)
 
 	gsm.active_farm = null
@@ -467,18 +468,58 @@ func _arc_detail(holder: Node) -> void:
 	await process_frame
 
 
+class FakeBiome:
+	extends RefCounted
+	var visual_config: Dictionary = {}
+
+	func get_admitted_factions() -> Array:
+		return []
+
+
 ## The Atlas bubbles show the quoted pair alone, so no faction label is ever cut.
+## One BUBBLE_LABEL row per faction goes to the reference parser (the pytest).
 func _bubble_labels() -> void:
 	var view := BiomeAlignmentClusterView.new()
 	var cut: Array = []
 	for n in _names:
-		var label: String = view._short_name(n)
+		var label: String = view._short_name({"kind": "faction", "name": n})
+		print("BUBBLE_LABEL ", JSON.stringify({"name": n, "label": label}))
 		if label != quoted_pair(n):
 			cut.append("%s -> %s" % [n, label])
 	_check(cut.is_empty(), "every faction bubble is its whole quoted pair", str(cut.slice(0, 5)))
-	_check(view._short_name("A biome with a long name") == "A biome with …",
-		"a name with no pair is cut as before", view._short_name("A biome with a long name"))
+	var long_label: String = view._short_name({"kind": "biome", "name": "A biome with a long name"})
+	_check(long_label == "A biome with …", "a biome label is cut as before", long_label)
 	view.free()
+
+
+## A biome that shares a faction's name is not that faction: in the Atlas its bubble,
+## as a neighbour or in the centre, and its panel title print its own label.
+func _namesake_biome(holder: Node) -> void:
+	var shared := "Debt Wardens"
+	_check(_names.has(shared), "the namesake is a faction", shared)
+	var view := BiomeAlignmentClusterView.new()
+	var bubble: String = view._short_name({"kind": "biome", "name": shared})
+	_check(bubble == shared, "a biome bubble prints its own label", bubble)
+	bubble = view._short_name({"kind": "faction", "name": shared})
+	_check(bubble == quoted_pair(shared), "a faction bubble of that name prints the pair", bubble)
+	var biome := FakeBiome.new()
+	biome.visual_config = {"label": shared}
+	view.set_scope(null, "Elsewhere", biome)
+	_check(str(view._center_node.get("name", "")) == shared, "the centre carries the biome's label")
+	bubble = view._short_name(view._center_node)
+	_check(bubble == shared, "the centre bubble prints the biome's own label", bubble)
+	view.free()
+	var overlay := MapMetaOverlay.new()
+	holder.add_child(overlay)
+	await process_frame
+	for kind in ["biome", "faction"]:
+		var panel: Control = overlay._build_atlas_node_detail_panel({"kind": kind, "name": shared, "score": 0.5})
+		var title := str(panel.get_child(0).get_child(0).text)
+		var want := "%s: %s" % [kind.capitalize(), shared if kind == "biome" else written(shared)]
+		_check(title == want, "the %s panel title is %s" % [kind, want], title)
+		panel.free()
+	overlay.queue_free()
+	await process_frame
 
 
 ## The Eigenstate row wraps the written name inside its width: nothing clipped, at most

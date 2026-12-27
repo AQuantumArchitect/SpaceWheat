@@ -613,7 +613,11 @@ Debt Wardens '⛓💸'        south ⛓ (pole_1), north 💸 (pole_0)
 
 The poles are written canonical (§5: no variation selector), though the stored pair may
 carry one. A scope and a glyph sentence never hold the quoted name; it stands beside
-them. A label with no room for the name shows the quoted pair alone, `'⛓💸'`.
+them. A label with no room for the name shows the quoted pair alone, `'⛓💸'`: the pair
+is the faction's name.
+
+Only a faction is written this way. A biome may carry the same English name as a faction,
+and it prints its own label: the Atlas dresses a node by its kind, never by its name.
 
 The quoted name is for display only. The stored key, save data, the scope string
 (`faction/Debt Wardens@xxxx`, §1) and every lookup keep the bare English name.
@@ -624,7 +628,8 @@ to the player goes through it.
 Grammar, pinned by `tests/test_glyph_language.py` (`parse_faction_name`):
 
 ```
-fname     := Name " '" glyph [WJ] glyph "'"            south glyph first, then north glyph, both canonical
+fname     := [ Name " " ] fshort                       without the Name it is the short form
+fshort    := "'" glyph [WJ] glyph "'"                  south glyph first, then north glyph, both canonical
 Name      := letters, with ' and - and single spaces; it begins with a letter
 WJ        := U+2060 WORD JOINER
 ```
