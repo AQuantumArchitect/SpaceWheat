@@ -272,8 +272,28 @@ own step, beside the countries.
 | 3 Open Water | Verbs of the Open | the_verbs_come_home, the_first_contract, the_basin, the_chain_tested, hiding_in_the_light |
 | 4 The Door | The Door Stays Open | the_rite, the_door_stays_open |
 
-In both post-game campaigns each beat is its own one-charge arc, on the place
-where it happens.
+Its arcs, on their places (`>` is the next step, a space between names is one
+step, indented arcs are nested in the arc above):
+
+- `fades_five_lights` Five Lights, in Lanternfall: lantern_door > chain_ends >
+  lantern_teaching > lantern_wakes > chain_flipped.
+- `fades_wet_country` What Fades, in the Gilded Rot: the_crossing > the_gray >
+  `fades_watching`.
+  - `fades_watching` Watching Keeps, in the Zeno Latch: watching_keeps.
+- `fades_open_water` Verbs of the Open, in Lanternfall, one step: `fades_verbs`
+  and `fades_basin`.
+  - `fades_verbs` The Verbs Come Home, in Lanternfall: the_verbs_come_home >
+    the_first_contract.
+  - `fades_basin` The Basin and the Chain, in Lanternfall: the_chain_tested >
+    `fades_light`.
+    - `fades_light` Hiding in the Light, in the Nulling Chamber:
+      hiding_in_the_light.
+- `fades_deep` The Basin, in the Shrine of Ashes: the_basin. It is three places
+  under Lanternfall, so it cannot nest in `fades_basin`; `the_chain_tested`
+  still waits on it through `requires`.
+- `fades_door` The Door Stays Open, in Lanternfall: `fades_rite` >
+  the_door_stays_open.
+  - `fades_rite` The Rite, in the Gilded Rot: the_rite.
 
 ### The Loom — post-game, opens after `island_free`, ending: `close_it_upstairs`
 
@@ -283,6 +303,18 @@ where it happens.
 | 2 Bridges & Compass | The Span | the_span, turned_compass |
 | 3 What Holds | What Holds | braid_alphabet, the_fusion, fence_remembers, the_number_lied |
 | 4 Upstairs | Close It Upstairs | close_it_upstairs |
+
+The whole of The Loom happens in the Forest:
+
+- `loom_braids` Words You Were Never Given, one step: `loom_braid` and
+  `loom_loops`.
+  - `loom_braid` The Braid Cares About Order: braid_order > braid_word.
+  - `loom_loops` The Second Loop: second_loop > the_knot loop_came_home.
+- `loom_span` The Span and the Compass, one step: the_span turned_compass.
+- `loom_holds` What Holds, one step: `loom_alphabet` and `loom_fence`.
+  - `loom_alphabet` The Braid Alphabet: braid_alphabet > the_fusion.
+  - `loom_fence` The Fence Remembers: fence_remembers > the_number_lied.
+- `loom_upstairs` Close It Upstairs: close_it_upstairs.
 
 ## Testing and jumping to a beat
 

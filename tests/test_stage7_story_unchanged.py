@@ -168,14 +168,20 @@ def test_runtime_moved_only_in_arcs():
         assert now[key] == expected[key], f"campaign_runtime.{key} moved"
 
 
-def test_postgame_arcs_moved_nothing():
+def test_postgame_regroup_moves_no_beat():
+    # The post-game arcs are grouped as main grouped them (test_campaign_arcs
+    # pins the groups). Against the one-arc-per-beat fixture no beat is gained,
+    # lost or doubled, none changes campaign or act, and none changes order
+    # inside an arc.
     before, now = _pair("campaign_runtime")
-    old = {a["id"]: a for a in before["arcs"] if a["campaign"] != "demos"}
+    old = [a for a in before["arcs"] if a["campaign"] != "demos"]
     new = {a["id"]: a for a in now["arcs"] if a["campaign"] != "demos"}
-    assert len(old) == 27
-    assert set(new) == set(old)
-    for arc_id, arc in old.items():
-        got = {k: v for k, v in new[arc_id].items() if k != "at"}
-        assert set(got) == set(arc), f"{arc_id}: fields {sorted(set(got) ^ set(arc))}"
-        for field, value in arc.items():
-            assert got[field] == value, f"{arc_id}.{field} moved"
+    assert len(old) == 27 and all(a["beats"] == [a["id"]] for a in old)
+    beats = [a["id"] for a in old]
+    innermost = [ch["beat"] for a in new.values() for step in a["steps"] for ch in step if "beat" in ch]
+    assert sorted(innermost) == sorted(beats)
+    for a in old:
+        holder = new[now["beat_arcs"][a["id"]]["arc"]]
+        assert (holder["campaign"], holder["act"]) == (a["campaign"], a["act"]), a["id"]
+    for aid, a in new.items():
+        assert a["beats"] == sorted(a["beats"], key=beats.index), aid

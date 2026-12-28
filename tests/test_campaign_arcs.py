@@ -1,7 +1,8 @@
 """The arcs layer (docs/design/ARC_CHARGE_STRUCTURE.md, stage 7).
 
 The Demos is 14 nested arcs on the places of the world tree, its lessons charges
-in them; the postgame beats are still one charge each. The threads that #95
+in them; the postgame campaigns are 18, grouped as #97 grouped them and split
+where a group spans places. The threads that #95
 grouped in Demos Acts 2-3 are each held step for step by one of those arcs. The
 nesting moves nothing in the compiled flags or lessons. The folding, the
 validator rules and the runtime accessor are exercised on synthetic arcs, built
@@ -34,6 +35,11 @@ ROOT_AT = ["👥/🌾"]
 FOREST_AT = ROOT_AT + ["🦅/🐇"]
 VILLAGE_AT = ROOT_AT + ["💰/⚙"]
 WOODLOT_AT = VILLAGE_AT + ["👥/🍞"]
+LANTERN_AT = VILLAGE_AT + ["🪔/🗼"]
+ROT_AT = LANTERN_AT + ["🌹/🥀"]
+LATCH_AT = ROT_AT + ["🪔/📯"]
+BASIN_AT = LATCH_AT + ["💀/⚱"]
+NULL_AT = LANTERN_AT + ["🔭/📍"]
 
 
 def _arc(aid, steps, at=ROOT_AT):
@@ -135,6 +141,42 @@ DEMOS_ARCS = {
 }
 
 
+# The postgame: {campaign: {arc: (title, place, parent, peak, depth, steps)}}.
+# #97's arcs, ids, titles and beat order; a beat whose place is not its arc's is in
+# a nested arc on that place (arcs nest as places nest, so the Basin, three places
+# under Lantern Country, is an arc of its own).
+POSTGAME_ARCS = {
+    "lanternfall": {
+        "fades_five_lights": ("Five Lights", LANTERN_AT, "", 1, 1,
+                              ["lantern_door", "chain_ends", "lantern_teaching", "lantern_wakes", "chain_flipped"]),
+        "fades_wet_country": ("What Fades", ROT_AT, "", 1, 2, ["the_crossing", "the_gray", "A:fades_watching"]),
+        "fades_watching": ("Watching Keeps", LATCH_AT, "fades_wet_country", 1, 1, ["watching_keeps"]),
+        "fades_open_water": ("Verbs of the Open", LANTERN_AT, "", 0, 3, ["A:fades_verbs A:fades_basin"]),
+        "fades_verbs": ("The Verbs Come Home", LANTERN_AT, "fades_open_water", 1, 1,
+                        ["the_verbs_come_home", "the_first_contract"]),
+        "fades_deep": ("The Basin", BASIN_AT, "", 1, 1, ["the_basin"]),
+        "fades_basin": ("The Basin and the Chain", LANTERN_AT, "fades_open_water", 1, 2,
+                        ["the_chain_tested", "A:fades_light"]),
+        "fades_light": ("Hiding in the Light", NULL_AT, "fades_basin", 1, 1, ["hiding_in_the_light"]),
+        "fades_door": ("The Door Stays Open", LANTERN_AT, "", 1, 2, ["A:fades_rite", "the_door_stays_open"]),
+        "fades_rite": ("The Rite", ROT_AT, "fades_door", 1, 1, ["the_rite"]),
+    },
+    "loom": {
+        "loom_braids": ("Words You Were Never Given", FOREST_AT, "", 0, 2, ["A:loom_braid A:loom_loops"]),
+        "loom_braid": ("The Braid Cares About Order", FOREST_AT, "loom_braids", 1, 1,
+                       ["braid_order", "braid_word"]),
+        "loom_loops": ("The Second Loop", FOREST_AT, "loom_braids", 2, 1,
+                       ["second_loop", "the_knot loop_came_home"]),
+        "loom_span": ("The Span and the Compass", FOREST_AT, "", 2, 1, ["the_span turned_compass"]),
+        "loom_holds": ("What Holds", FOREST_AT, "", 0, 2, ["A:loom_alphabet A:loom_fence"]),
+        "loom_alphabet": ("The Braid Alphabet", FOREST_AT, "loom_holds", 1, 1, ["braid_alphabet", "the_fusion"]),
+        "loom_fence": ("The Fence Remembers", FOREST_AT, "loom_holds", 1, 1,
+                       ["fence_remembers", "the_number_lied"]),
+        "loom_upstairs": ("Close It Upstairs", FOREST_AT, "", 1, 1, ["close_it_upstairs"]),
+    },
+}
+
+
 def _charge(word):
     kind = {"L:": "lesson", "A:": "arc"}.get(word[:2])
     return {kind: word[2:]} if kind else _beat(word)
@@ -154,13 +196,22 @@ def test_the_demos_arcs_follow_the_tree():
     assert len(beats) == 44
     assert sorted(lessons) == sorted(s["tutorial_teaches"] for s in S.tutorial_steps(sp)) and len(lessons) == 6
     assert S.arc_of(sp, "first_breath") == {"arc": "breath", "step": 0}
-    # the postgame arcs are still one charge each, under their beat's id
-    post = [a for c, a in S.iter_arcs(sp) if c["id"] != "demos"]
-    assert len(post) == 27
-    idx = S.beats_by_id(sp)
-    for a in post:
-        assert a["steps"] == [[_beat(a["id"])]], a["id"]
-        assert S.arc_peak(sp, a) == (1 if idx[a["id"]][3].get("offer") else 0), a["id"]
+
+
+def test_the_postgame_arcs_follow_the_tree():
+    sp = S.load()
+    built = {a["id"]: a for a in build.compile_arcs(sp)["arcs"] if a["campaign"] != "demos"}
+    assert [c["id"] for c in sp["campaigns"]] == ["demos"] + list(POSTGAME_ARCS)
+    for camp, table in POSTGAME_ARCS.items():
+        assert [a["id"] for a in _arcs(sp, camp)] == list(table)
+        for aid, (title, at, parent, _peak, _depth, steps) in table.items():
+            assert built[aid]["title"] == title and built[aid]["at"] == at, aid
+            assert built[aid]["parent"] == parent, aid
+            assert built[aid]["steps"] == [[_charge(w) for w in s.split()] for s in steps], aid
+        held = [ch["beat"] for c, a in S.iter_arcs(sp) if c["id"] == camp
+                for s in a["steps"] for ch in s if "beat" in ch]
+        # every postgame beat sits in exactly one arc
+        assert sorted(held) == sorted(b["id"] for c, _a, _ch, b in S.iter_beats(sp) if c["id"] == camp)
 
 
 def test_runtime_file_carries_arcs_peak_and_beat_index():
@@ -216,6 +267,9 @@ OPEN_TOGETHER_WAITS = {
     "paths": {"five_doors", "village_path_commons", "village_path_industrial", "village_path_artisan",
               "village_path_watched", "village_path_cemetery"},
     "character": {"eagle_overhead"},
+    "fades_open_water": {"the_verbs_come_home"},
+    "loom_span": {"the_span", "turned_compass"},
+    "loom_holds": {"braid_alphabet", "fence_remembers"},
 }
 
 
@@ -288,13 +342,18 @@ def test_demos_acts_2_3_runtime_arcs_peaks_and_parents():
 
 def test_postgame_runtime_arcs_peaks_and_parents():
     rt = json.loads((DATA / "campaign_runtime.json").read_text(encoding="utf-8"))
-    post = [a for a in rt["arcs"] if a["campaign"] != "demos"]
-    assert len(post) == 27
-    offered = {b["id"]: b.get("offer") is not None for _c, _a, _ch, b in S.iter_beats(S.load())}
-    for a in post:
-        assert a["parent"] == "" and a["depth"] == 1 and len(a["steps"]) == 1, a["id"]
-        assert a["beats"] == [a["id"]] and a["peak"] == int(offered[a["id"]]), a["id"]
-    assert rt["beat_arcs"]["the_fusion"] == {"arc": "the_fusion", "step": 0}
+    by = {a["id"]: a for a in rt["arcs"] if a["campaign"] != "demos"}
+    table = {aid: row for arcs in POSTGAME_ARCS.values() for aid, row in arcs.items()}
+    assert len(by) == len(table) == 18
+    for aid, (title, at, parent, peak, depth, _steps) in table.items():
+        got = by[aid]
+        assert (got["title"], got["at"], got["parent"], got["peak"], got["depth"]) == (
+            title, at, parent, peak, depth), aid
+    # a wrapper lists the beats of its nested arcs, and each beat names its innermost arc
+    assert by["fades_open_water"]["beats"] == ["the_verbs_come_home", "the_first_contract", "the_chain_tested",
+                                               "hiding_in_the_light"]
+    assert rt["beat_arcs"]["hiding_in_the_light"] == {"arc": "fades_light", "step": 0}
+    assert rt["beat_arcs"]["the_fusion"] == {"arc": "loom_alphabet", "step": 1}
 
 
 def test_fixture_plan_follows_the_folded_arc_order():
@@ -458,7 +517,7 @@ def test_rule_one_campaign_per_arc_and_act_is_derived():
     by = {a["id"]: a for a in build.compile_arcs(_flat(S.load()))["arcs"]}
     assert by["first_breath"]["act"] == 1
     # campaign-local: a lanternfall arc carries its own campaign's act, not the global 7
-    assert by["lantern_door"]["act"] == 1
+    assert by["fades_five_lights"]["act"] == 1 and by["fades_door"]["act"] == 4
 
 
 def test_a_lesson_counts_as_act_zero():

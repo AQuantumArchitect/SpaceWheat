@@ -315,7 +315,9 @@ Each step is a separate PR with its own tests, in order.
    validator warning for steps whose charges open at different times:
    [history note](../history/2026-12-21-demos-acts-2-3-arcs-and-playtest-read.md).
    The tree's nesting (stage 7) replaces both groupings: the Act 2 and 3 threads are
-   arcs of the Demos tree, and the post-game beats are one arc each again.
+   arcs of the Demos tree. (d)'s post-game groups are back on the tree (2026-12-28): the same
+   ids, titles and beat order, with a nested arc wherever a beat happens on another place
+   than its group. The table is in [CAMPAIGN](../CAMPAIGN.md).
 
 **Saves.** Version 11, a clean break (the owner ruled old saves may break). Arc state is
 derived, so v11 adds no field; the bump lands with 5(a). `test_save_format_freeze.py` needs

@@ -3128,8 +3128,8 @@
    ],
    "arcs": [
     {
-     "id": "lantern_door",
-     "title": "Lantern Country — The Door",
+     "id": "fades_five_lights",
+     "title": "Five Lights",
      "at": [
       "👥/🌾",
       "💰/⚙",
@@ -3140,66 +3140,22 @@
        {
         "beat": "lantern_door"
        }
-      ]
-     ]
-    },
-    {
-     "id": "chain_ends",
-     "title": "What Survives — The Chain Protects Its Ends",
-     "at": [
-      "👥/🌾",
-      "💰/⚙",
-      "🪔/🗼"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "chain_ends"
        }
-      ]
-     ]
-    },
-    {
-     "id": "lantern_teaching",
-     "title": "Lantern Country — The Teaching",
-     "at": [
-      "👥/🌾",
-      "💰/⚙",
-      "🪔/🗼"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "lantern_teaching"
        }
-      ]
-     ]
-    },
-    {
-     "id": "lantern_wakes",
-     "title": "Lantern Country — The Bridge Lights",
-     "at": [
-      "👥/🌾",
-      "💰/⚙",
-      "🪔/🗼"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "lantern_wakes"
        }
-      ]
-     ]
-    },
-    {
-     "id": "chain_flipped",
-     "title": "What Survives — The Middle Cannot Hold",
-     "at": [
-      "👥/🌾",
-      "💰/⚙",
-      "🪔/🗼"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "chain_flipped"
@@ -3208,8 +3164,8 @@
      ]
     },
     {
-     "id": "the_crossing",
-     "title": "What Fades — The Crossing",
+     "id": "fades_wet_country",
+     "title": "What Fades",
      "at": [
       "👥/🌾",
       "💰/⚙",
@@ -3221,29 +3177,22 @@
        {
         "beat": "the_crossing"
        }
-      ]
-     ]
-    },
-    {
-     "id": "the_gray",
-     "title": "What Fades I — The Gray",
-     "at": [
-      "👥/🌾",
-      "💰/⚙",
-      "🪔/🗼",
-      "🌹/🥀"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "the_gray"
+       }
+      ],
+      [
+       {
+        "arc": "fades_watching"
        }
       ]
      ]
     },
     {
-     "id": "watching_keeps",
-     "title": "What Fades II — Watching Keeps",
+     "id": "fades_watching",
+     "title": "Watching Keeps",
      "at": [
       "👥/🌾",
       "💰/⚙",
@@ -3260,8 +3209,27 @@
      ]
     },
     {
-     "id": "the_verbs_come_home",
-     "title": "What Fades — The Verbs Come Home",
+     "id": "fades_open_water",
+     "title": "Verbs of the Open",
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼"
+     ],
+     "steps": [
+      [
+       {
+        "arc": "fades_verbs"
+       },
+       {
+        "arc": "fades_basin"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "fades_verbs",
+     "title": "The Verbs Come Home",
      "at": [
       "👥/🌾",
       "💰/⚙",
@@ -3272,18 +3240,7 @@
        {
         "beat": "the_verbs_come_home"
        }
-      ]
-     ]
-    },
-    {
-     "id": "the_first_contract",
-     "title": "What Fades — The First Contract",
-     "at": [
-      "👥/🌾",
-      "💰/⚙",
-      "🪔/🗼"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "the_first_contract"
@@ -3292,8 +3249,8 @@
      ]
     },
     {
-     "id": "the_basin",
-     "title": "What Fades III — The Basin",
+     "id": "fades_deep",
+     "title": "The Basin",
      "at": [
       "👥/🌾",
       "💰/⚙",
@@ -3311,8 +3268,8 @@
      ]
     },
     {
-     "id": "the_chain_tested",
-     "title": "What Fades III — The Chain, Tested",
+     "id": "fades_basin",
+     "title": "The Basin and the Chain",
      "at": [
       "👥/🌾",
       "💰/⚙",
@@ -3323,12 +3280,17 @@
        {
         "beat": "the_chain_tested"
        }
+      ],
+      [
+       {
+        "arc": "fades_light"
+       }
       ]
      ]
     },
     {
-     "id": "hiding_in_the_light",
-     "title": "What Fades IV — Hiding in the Light",
+     "id": "fades_light",
+     "title": "Hiding in the Light",
      "at": [
       "👥/🌾",
       "💰/⚙",
@@ -3344,8 +3306,29 @@
      ]
     },
     {
-     "id": "the_rite",
-     "title": "What Fades V — The Rite",
+     "id": "fades_door",
+     "title": "The Door Stays Open",
+     "at": [
+      "👥/🌾",
+      "💰/⚙",
+      "🪔/🗼"
+     ],
+     "steps": [
+      [
+       {
+        "arc": "fades_rite"
+       }
+      ],
+      [
+       {
+        "beat": "the_door_stays_open"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "fades_rite",
+     "title": "The Rite",
      "at": [
       "👥/🌾",
       "💰/⚙",
@@ -3356,22 +3339,6 @@
       [
        {
         "beat": "the_rite"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "the_door_stays_open",
-     "title": "What Fades — The Door Stays Open",
-     "at": [
-      "👥/🌾",
-      "💰/⚙",
-      "🪔/🗼"
-     ],
-     "steps": [
-      [
-       {
-        "beat": "the_door_stays_open"
        }
       ]
      ]
@@ -3789,8 +3756,26 @@
    ],
    "arcs": [
     {
-     "id": "braid_order",
-     "title": "What Survives IV — The Braid Cares About Order",
+     "id": "loom_braids",
+     "title": "Words You Were Never Given",
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
+     "steps": [
+      [
+       {
+        "arc": "loom_braid"
+       },
+       {
+        "arc": "loom_loops"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "loom_braid",
+     "title": "The Braid Cares About Order",
      "at": [
       "👥/🌾",
       "🦅/🐇"
@@ -3800,17 +3785,7 @@
        {
         "beat": "braid_order"
        }
-      ]
-     ]
-    },
-    {
-     "id": "braid_word",
-     "title": "What Survives IV — The Long Braid",
-     "at": [
-      "👥/🌾",
-      "🦅/🐇"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "braid_word"
@@ -3819,8 +3794,8 @@
      ]
     },
     {
-     "id": "second_loop",
-     "title": "What Connects I — The Second Loop",
+     "id": "loom_loops",
+     "title": "The Second Loop",
      "at": [
       "👥/🌾",
       "🦅/🐇"
@@ -3830,33 +3805,11 @@
        {
         "beat": "second_loop"
        }
-      ]
-     ]
-    },
-    {
-     "id": "the_knot",
-     "title": "What Connects II — The Knot",
-     "at": [
-      "👥/🌾",
-      "🦅/🐇"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "the_knot"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "loop_came_home",
-     "title": "What Turns I — The Loop Came Home",
-     "at": [
-      "👥/🌾",
-      "🦅/🐇"
-     ],
-     "steps": [
-      [
+       },
        {
         "beat": "loop_came_home"
        }
@@ -3864,8 +3817,8 @@
      ]
     },
     {
-     "id": "the_span",
-     "title": "What Connects III — The Span",
+     "id": "loom_span",
+     "title": "The Span and the Compass",
      "at": [
       "👥/🌾",
       "🦅/🐇"
@@ -3874,19 +3827,7 @@
       [
        {
         "beat": "the_span"
-       }
-      ]
-     ]
-    },
-    {
-     "id": "turned_compass",
-     "title": "What Turns II — Turn the Compass",
-     "at": [
-      "👥/🌾",
-      "🦅/🐇"
-     ],
-     "steps": [
-      [
+       },
        {
         "beat": "turned_compass"
        }
@@ -3894,8 +3835,26 @@
      ]
     },
     {
-     "id": "braid_alphabet",
-     "title": "What Connects IV — The Braid Alphabet",
+     "id": "loom_holds",
+     "title": "What Holds",
+     "at": [
+      "👥/🌾",
+      "🦅/🐇"
+     ],
+     "steps": [
+      [
+       {
+        "arc": "loom_alphabet"
+       },
+       {
+        "arc": "loom_fence"
+       }
+      ]
+     ]
+    },
+    {
+     "id": "loom_alphabet",
+     "title": "The Braid Alphabet",
      "at": [
       "👥/🌾",
       "🦅/🐇"
@@ -3905,17 +3864,7 @@
        {
         "beat": "braid_alphabet"
        }
-      ]
-     ]
-    },
-    {
-     "id": "the_fusion",
-     "title": "What Connects V — The Fusion",
-     "at": [
-      "👥/🌾",
-      "🦅/🐇"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "the_fusion"
@@ -3924,8 +3873,8 @@
      ]
     },
     {
-     "id": "fence_remembers",
-     "title": "What Turns III — The Fence Remembers",
+     "id": "loom_fence",
+     "title": "The Fence Remembers",
      "at": [
       "👥/🌾",
       "🦅/🐇"
@@ -3935,17 +3884,7 @@
        {
         "beat": "fence_remembers"
        }
-      ]
-     ]
-    },
-    {
-     "id": "the_number_lied",
-     "title": "What Turns IV — The Number That Lied",
-     "at": [
-      "👥/🌾",
-      "🦅/🐇"
-     ],
-     "steps": [
+      ],
       [
        {
         "beat": "the_number_lied"
@@ -3954,8 +3893,8 @@
      ]
     },
     {
-     "id": "close_it_upstairs",
-     "title": "What Turns V — Close It Upstairs",
+     "id": "loom_upstairs",
+     "title": "Close It Upstairs",
      "at": [
       "👥/🌾",
       "🦅/🐇"
