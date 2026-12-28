@@ -444,7 +444,8 @@ field shows the record as the waterfall (§5.6). The past is
 read-only: the world holds (`Farm.world_held`), live pages are veiled, and every
 verb but the transport refuses (`Farm.refusal_in_past`). Each story flag leaves one
 full save on a shelf outside the autosave ring, listed on the Save page and marked
-on the bar.
+on the bar; the first 🍼 the player learns leaves one there too. A save the game
+makes on its own goes to the ring or the shelf, never to a slot the player saves to.
 
 **Seasons:** `Reap` fast-forwards biome evolution (coherences build, populations
 shift) and mass-measures for a seasonal payout. Story counters advance on real

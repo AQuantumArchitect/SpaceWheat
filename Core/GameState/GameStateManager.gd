@@ -47,10 +47,6 @@ var scenario_ledger: ScenarioLedgerClass = null
 # orchestrate across multiple sub-modules + the FarmView).
 var _serializer: GameStateSerializer = null
 
-# Milk autosave bookkeeping (PlayerProgress.handle_milk_autosave reads/writes these).
-var _milk_autosave_done := false
-var last_milk_autosave_path: String = ""
-
 
 func _ready():
 	session_lifecycle = SessionLifecycleClass.new(self, _verbose)

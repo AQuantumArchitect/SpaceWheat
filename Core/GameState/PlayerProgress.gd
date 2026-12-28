@@ -5,14 +5,17 @@ extends Node
 ##
 ## Held as a child Node on the GameStateManager autoload. Custodian of:
 ##   - discover_icon flow + faction-unlock detection
-##   - milk autosave (first 🍼 discovery autosaves to a dedicated slot)
+##   - the first 🍼: discovering it puts the run on the story shelf
 ##
 ## Signals emoji_discovered / icon_discovered / factions_unlocked live on GSM
 ## (forwarded) so existing listeners don't break.
 
 
 const MILK_EMOJI := "🍼"
-const MILK_AUTOSAVE_SLOT := 2
+## The shelf's name for the first 🍼: the beat that asks for the milk, in the story log's
+## ":done" form, so its row never writes over the one the beat left when it opened.
+const MILK_SHELF_ID := "find_the_milk:done"
+const MILK_SHELF_TITLE := "First 🍼"
 
 var _gsm: Node = null
 var _verbose = null
@@ -60,7 +63,7 @@ func discover_icon(north: String, south: String) -> bool:
 						_verbose.info("quest", "-", "%s %s" % ["".join(cloud.slice(0, 3)), faction.get("name", "?")])
 
 	if MILK_EMOJI in new_emojis and MILK_EMOJI not in old_emojis:
-		handle_milk_autosave(north, south)
+		shelve_first_milk()
 
 	return true
 
@@ -89,31 +92,15 @@ func discorporate_icon(north: String, south: String) -> bool:
 	return true
 
 
-func handle_milk_autosave(north: String, south: String) -> void:
-	if _gsm._milk_autosave_done:
+## A save the game makes on its own goes to the shelf, never to a slot the player saves
+## to by hand. The shelf write is deferred, so it holds the whole of the act that brought
+## the word.
+func shelve_first_milk() -> void:
+	var farm = _gsm.active_farm
+	if farm == null:
 		return
-	if not _gsm.active_farm:
-		if _verbose:
-			_verbose.warn("save", "🥛", "Milk autosave skipped: no active farm")
-		return
-	var state = _gsm.capture_state_from_game()
-	var slot_result = SaveStore.save_state(state, MILK_AUTOSAVE_SLOT)
-	if slot_result != OK and _verbose:
-		_verbose.warn("save", "🥛", "Milk icon autosave failed (slot %d)" % (MILK_AUTOSAVE_SLOT + 1))
-
-	var stamp = "%s_%s" % [Time.get_datetime_string_from_system().replace(":", ""), str(Time.get_ticks_msec())]
-	var milk_path = SaveStore.SAVE_DIR + "milk_autosave_" + stamp + ".tres"
-	var file_result = SaveStore.save_state_to_path(state, milk_path)
-	if file_result == OK:
-		_gsm._milk_autosave_done = true
-		_gsm.last_milk_autosave_path = milk_path
-		if _verbose:
-			_verbose.info("save", "🥛", "Milk icon autosave → slot %d (%s) [%s/%s]" % [
-				MILK_AUTOSAVE_SLOT + 1, SaveStore.get_save_path(MILK_AUTOSAVE_SLOT), north, south
-			])
-			_verbose.info("save", "🥛", "Milk icon autosave file → %s" % milk_path)
-	elif _verbose:
-		_verbose.warn("save", "🥛", "Milk icon autosave file failed: %s" % milk_path)
+	_gsm.save_load.shelve_story_beat(MILK_SHELF_ID, {"display_name": MILK_SHELF_TITLE},
+			farm.get_instance_id())
 
 
 func check_newly_accessible_factions(_new_emoji: String, old_emojis: Array, new_emojis: Array) -> Array:

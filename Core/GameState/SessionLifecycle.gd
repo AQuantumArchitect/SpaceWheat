@@ -261,8 +261,6 @@ func start_force_quit_timer(delay_sec: float) -> void:
 
 func reset_runtime_singletons() -> void:
 	# The single place that knows what needs resetting between sessions.
-	_gsm._milk_autosave_done = false
-	_gsm.last_milk_autosave_path = ""
 	_gsm.session_baseline = {}
 
 	var boot_mgr = get_node_or_null("/root/BootManager")
