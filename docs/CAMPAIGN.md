@@ -171,6 +171,10 @@ files), then `python3 tools/campaign/build.py` and `validate.py`. Rules:
 - `build.py` folds the step order into each offered beat's `requires` (a step
   waits for the one before; milestones never wait), adding only waits that
   `requires` does not already imply, so the runtime needs no new rule.
+- `validate.py` warns where the charges of one step open at different times
+  (`spec.step_open_waits`). Each beat opens on its own `requires` (story charges
+  sign themselves), so no wait happens in play; the warning lists where a step
+  taken whole would be stricter than `requires`.
 - `validate.py` also warns above 3 innermost arcs on offer at once, and prints
   (as information) every point where more than 6 offered charges would be open
   at once, plus any beat that opens more than 6.
@@ -253,6 +257,12 @@ The Demos 👥🌾
 | 5 Five Keys | The Blood Ledger | ledger_opens, edge_of_the_enclave |
 | 6 The Empire | The Empire Imposes | empire_imposes, island_free |
 
+The threads of Acts 2 and 3 are arcs of the tree above, each a run of steps:
+Timber Country and Spring Country (the two countries, both in the Village),
+The Druid's Loop (The Forest Listens, in the Forest) and Apprentice to the
+Mill (The Mill Wakes is its last two steps). `two_tables` sits in the Village's
+own step, beside the countries.
+
 ### What Fades — post-game, opens after `island_free`, ending: `the_door_stays_open`
 
 | Act | Chapter | Beats |
@@ -261,6 +271,9 @@ The Demos 👥🌾
 | 2 The Wet Country | What Fades | the_crossing, the_gray, watching_keeps |
 | 3 Open Water | Verbs of the Open | the_verbs_come_home, the_first_contract, the_basin, the_chain_tested, hiding_in_the_light |
 | 4 The Door | The Door Stays Open | the_rite, the_door_stays_open |
+
+In both post-game campaigns each beat is its own one-charge arc, on the place
+where it happens.
 
 ### The Loom — post-game, opens after `island_free`, ending: `close_it_upstairs`
 

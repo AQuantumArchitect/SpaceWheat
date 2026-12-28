@@ -1122,7 +1122,7 @@ separate bug and this section should be reopened.
 | Hat row (4-0) | `ToolSelectionRow` (`SelectionButtonRow`) | |
 | Biome row (T-P) | `BiomeSelectionRow` (`SelectionButtonRow`) | REMOVED 2026-08-24 — the field's portal rail (labelled orbs, `QuantumField3D.biome_confirmed` → `confirm_biome_switch`) is the mouse biome door now; see the rail-promotion wave entry at the end of this log |
 | Top-level menu open/close (Z X C V B N M) | `MenuSelectionRow` (`SelectionButtonRow`) — verified live 2026-08-05: click opens EscapeMenu, second click closes it | was previously untestable by name-based lookup — see fixed bug below |
-| Most overlay tab/row clicks | `UI/Core/ClickWire.gd` helper — EscapeMenu tabs+verb chips, ControlsOverlay tabs, InspectorOverlay, QubitAtlasOverlay card selection, MapMetaOverlay, QuestBoard | |
+| Most overlay tab/row clicks | `UI/Core/ClickWire.gd` helper — EscapeMenu, ControlsOverlay and QuestBoard (their own tabs, rows, pager glyphs and chips; `grep -rn "ClickWire\." UI` lists them). `UI/Core/ClickableText.gd` (same release edge, through ClickWire) — `OverlayChrome.page_button` (every panel's ‹, Farm, ›; LINK), QubitAtlasOverlay cards and pager glyphs, InspectorOverlay network rows, MapMetaOverlay eigen rows (ACTION) | pinned by `tests/test_clickable_text_surfaces.py` |
 
 ## Wave 16 (2026-08-10) — the sub-mode gap: the largest keyboard-only hole in the game
 

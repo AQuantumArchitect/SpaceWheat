@@ -916,6 +916,12 @@ def check_arcs(spec: dict, R: "Report") -> None:
         if not fdfs(bid, []):
             return
     check_place_width(spec, folded, R)
+    # a step opens when all its charges have their outside requires: charges
+    # that open at different times make the early one wait (stricter than
+    # requires once Accept takes a whole arc), which every regroup must list
+    for aid, k, bid, extra in S.step_open_waits(spec):
+        R.warn(aid, f"step {k + 1} opens together, so {bid} would wait for {', '.join(extra)} "
+                    f"(stricter than requires once Accept takes the arc)")
     report_open_points(spec, folded, R)
 
 

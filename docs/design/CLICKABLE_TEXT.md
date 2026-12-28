@@ -23,8 +23,12 @@ confirmation behavior.
   `ToolSelectionRow`, `MenuSelectionRow`, `ClockSpeedRow`,
   `MultiSelectToggle`, `ReapButton`)
 - [ ] Bubbles and plots (`PlotTile`, `QuantumField3D` orbs)
-- [ ] Menus and panels (`EscapeMenu`, `ControlsOverlay`, `QubitAtlasOverlay`,
-  `QuestBoard`, `InspectorOverlay`, `MapMetaOverlay`, `Surface`)
+- [x] The page pager every panel carries (`OverlayChrome.page_button`: ‹, Farm,
+  ›, LINK) and reference-surface rows and pagers (`QubitAtlasOverlay` cards and
+  `NavPagerPrev`/`NavPagerNext`, `InspectorOverlay` network rows,
+  `MapMetaOverlay` eigen rows, ACTION). Pinned by
+  `tests/test_clickable_text_surfaces.py` and `tests/click_ladder_smoke.gd`.
+- [ ] Menus and panels (`EscapeMenu`, `ControlsOverlay`, `QuestBoard`)
 - [ ] Arc rows in `ControlsOverlay` and `QuestBoard`
 
 Check pointer and touch behavior against the [mouse parity audit](MOUSE_PARITY_AUDIT.md).

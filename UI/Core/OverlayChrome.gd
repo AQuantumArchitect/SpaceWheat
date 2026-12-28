@@ -52,7 +52,7 @@ static func page_button(text: String, hint: String, action: Callable) -> Label:
 	chip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	chip.add_theme_font_size_override("font_size", 18)
 	chip.add_theme_stylebox_override("normal", UIStyleFactory.create_card_style())
-	ClickWire.attach(chip, action)
+	ClickableText.attach(chip, ClickableText.Kind.LINK, action.unbind(1))
 	return chip
 
 

@@ -50,6 +50,7 @@ func _run() -> void:
 	print("\n=== ClickLadder smoke ===")
 	_check_ladder_unit()
 	await _check_clickable_text()
+	await _check_v_surface_clickable_text()
 	await _check_banner()
 	_check_market_stalls()
 	await _check_session_chrome_reset()
@@ -246,3 +247,89 @@ func _check_clickable_text() -> void:
 	toast.queue_free()
 	action.queue_free()
 	inline.queue_free()
+
+
+## One finger lift as Godot delivers it with emulate_mouse_from_touch: the
+## emulated left-button release and the raw ScreenTouch release, same frame,
+## same spot. ClickWire's edge dedupe must let exactly one of them through.
+func _release_pair(target: Control) -> void:
+	if target.size.x < 1.0 or target.size.y < 1.0:
+		# Headless layout can leave a fresh Label unsized; ClickableText only
+		# fires for releases inside the target's own rect.
+		target.size = Vector2(48, 20)
+	var at := target.size * 0.5
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.pressed = false
+	mouse.position = at
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = false
+	touch.position = at
+	target.gui_input.emit(mouse)
+	target.gui_input.emit(touch)
+
+
+## #294: the page pager (the pointer door to the page host) is ClickableText
+## LINKs and the V Lexicon's card pager glyphs are ACTION chips.
+func _check_v_surface_clickable_text() -> void:
+	var atlas := QubitAtlasOverlay.new()
+	root.add_child(atlas)
+	await process_frame
+	atlas.activate()
+	await process_frame
+	var steps: Array = []
+	var homes: Array = []
+	atlas.install_menu_navigation(func(direction: int) -> void: steps.append(direction),
+		func() -> void: homes.append(true))
+	# At least three Lexicon pages, so a doubled step (+2) cannot hide behind
+	# wrap-around. Undiscovered probe pairs render as plain "?" cards.
+	var need: int = QubitAtlasOverlay.CARDS_PER_PAGE * 3 - atlas._get_display_items().size()
+	for i in range(maxi(need, 0)):
+		atlas._all_biome_icons.append({"north": "probe%d" % i, "south": "ebgrp%d" % i, "biome": "Probe"})
+	atlas._rebuild_display()
+	await process_frame
+
+	var page_prev := atlas.find_child("PagerPrev", true, false) as Control
+	var page_home := atlas.find_child("PagerHome", true, false) as Control
+	var page_next := atlas.find_child("PagerNext", true, false) as Control
+	var prev := atlas.find_child("NavPagerPrev", true, false) as Control
+	var next := atlas.find_child("NavPagerNext", true, false) as Control
+	var found := page_prev != null and page_home != null and page_next != null \
+		and prev != null and next != null
+	_check(found, "V surface shows the page pager and both NavPager arrows")
+	if not found:
+		atlas.queue_free()
+		return
+	var targets := get_nodes_in_group(ClickableText.GROUP)
+	for target: Control in [page_prev, page_home, page_next, prev, next]:
+		_check(targets.has(target), "%s is in the ClickableText group" % target.name)
+		_check(target.mouse_filter == Control.MOUSE_FILTER_STOP, "%s stops GUI propagation" % target.name)
+		_check(target.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND,
+			"%s has a hand cursor" % target.name)
+	for target: Control in [page_prev, page_home, page_next]:
+		_check(target.get_meta(ClickableText.STYLE_TAG, -1) == ClickableText.Kind.LINK,
+			"%s is a link" % target.name)
+	_check(prev.get_meta(ClickableText.STYLE_TAG, -1) == ClickableText.Kind.ACTION
+		and next.get_meta(ClickableText.STYLE_TAG, -1) == ClickableText.Kind.ACTION,
+		"V page arrows are chips")
+
+	var before: Dictionary = atlas.get_visible_data()
+	var pages: int = int(before.get("page_count", 1))
+	_check(pages >= 3, "V Lexicon has three or more pages for the step check")
+	await process_frame
+	_release_pair(next)
+	var after: Dictionary = atlas.get_visible_data()
+	_check(int(after.get("page_index", 0)) == int(before.get("page_index", 0)) % pages + 1,
+		"one finger lift on the V page arrow steps exactly one page")
+
+	await process_frame
+	_release_pair(page_next)
+	_check(steps == [1], "one finger lift on the pager's next steps the host once")
+	await process_frame
+	_release_pair(page_prev)
+	_check(steps == [1, -1], "one finger lift on the pager's previous steps the host once")
+	await process_frame
+	_release_pair(page_home)
+	_check(homes == [true], "one finger lift on Farm goes home once")
+	atlas.queue_free()
+	await process_frame
