@@ -396,47 +396,23 @@ def place_of_beats(spec: dict) -> dict:
     return out
 
 
-def _first_offered(spec: dict, charge: dict, arcs: dict, beats: dict, _stack=()) -> list:
-    """The offered beats a charge opens with: a beat itself, or a nested arc's
-    first step, recursively."""
-    if "arc" in charge:
-        aid = charge["arc"]
-        if aid not in arcs or aid in _stack or not arcs[aid][1]["steps"]:
-            return []
-        out: list = []
-        for ch in arcs[aid][1]["steps"][0]:
-            out += _first_offered(spec, ch, arcs, beats, _stack + (aid,))
-        return out
-    return [b for b in charge_beats(spec, charge, arcs) if b in beats and _is_offered(beats[b][3])]
+def arc_order_waits(spec: dict, folded: dict | None = None) -> list:
+    """The waits the arcs add to play.
 
-
-def step_open_waits(spec: dict) -> list:
-    """Where charges of one step open at different times.
-
-    A step opens when every charge in it has its outside `requires` (design
-    section 2), so a charge whose own `requires` hold early would still wait
-    for its step-mates'. `fold_arc_order` does not model that wait (the game
-    today opens each beat on its own requires), so it is stricter than
-    `requires` only once Accept takes a whole arc. Returns (arc id, step index,
-    beat, sorted beats it would wait for), over the folded spec."""
-    folded = fold_arc_order(spec)
-    beats = beats_by_id(folded)
-    arcs = arcs_by_id(folded)
+    The game opens a beat on its compiled `requires` alone, and build.py
+    compiles the folded ones (`fold_arc_order`). So the arcs hold a beat back
+    behind another exactly where folding added to what its author wrote;
+    charges that share a step never wait for each other. Returns (arc id, step
+    index, beat, the beats folding added), in beat order."""
+    folded = fold_arc_order(spec) if folded is None else folded
+    written = beats_by_id(spec)
+    where = beat_arc_index(spec)
     out = []
-    for _c, a in iter_arcs(folded):
-        inside = set(arc_beats(folded, a, arcs))
-        for k, step in enumerate(a["steps"]):
-            if len(step) < 2:
-                continue
-            anc = {}
-            for ch in step:
-                for b in _first_offered(folded, ch, arcs, beats):
-                    anc[b] = set(ancestors(folded, b, beats))
-            union = set().union(*anc.values()) if anc else set()
-            for b, own in anc.items():
-                extra = union - own - inside
-                if extra:
-                    out.append((a["id"], k, b, sorted(extra)))
+    for bid, entry in beats_by_id(folded).items():
+        had = written[bid][3].get("requires", [])
+        added = [x for x in entry[3].get("requires", []) if x not in had]
+        if added:
+            out.append((where[bid]["arc"], where[bid]["step"], bid, added))
     return out
 
 

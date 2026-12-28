@@ -171,10 +171,10 @@ files), then `python3 tools/campaign/build.py` and `validate.py`. Rules:
 - `build.py` folds the step order into each offered beat's `requires` (a step
   waits for the one before; milestones never wait), adding only waits that
   `requires` does not already imply, so the runtime needs no new rule.
-- `validate.py` warns where the charges of one step open at different times
-  (`spec.step_open_waits`). Each beat opens on its own `requires` (story charges
-  sign themselves), so no wait happens in play; the warning lists where a step
-  taken whole would be stricter than `requires`.
+- `validate.py` warns for every beat the step order holds back in play: one whose
+  folded `requires` carry more than its author wrote (`spec.arc_order_waits`).
+  Charges that share a step never wait for each other; each opens on its own
+  `requires`.
 - `validate.py` also warns above 3 innermost arcs on offer at once, and prints
   (as information) every point where more than 6 offered charges would be open
   at once, plus any beat that opens more than 6.

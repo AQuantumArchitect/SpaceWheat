@@ -255,24 +255,6 @@ MAIN_DEMOS_THREADS = {
     "a3_mill": ("mill", 2, ["mill_wakes", "mill_master"]),
 }
 
-# Every step whose charges open at different times, {arc: beats that would wait}.
-# The tree nests by place, so arcs that sit side by side open at different times.
-# Each beat opens on its own `requires` (story charges sign themselves), so none
-# of these waits happens; a new one must be listed here.
-OPEN_TOGETHER_WAITS = {
-    "voice": {"island_stops_asking"},
-    "forest": {"first_breath", "forest_evolving"},
-    "village": {"five_doors", "village_path_commons", "village_path_industrial", "village_path_artisan",
-                "village_path_watched", "woodlot_door", "spring_door"},
-    "paths": {"five_doors", "village_path_commons", "village_path_industrial", "village_path_artisan",
-              "village_path_watched", "village_path_cemetery"},
-    "character": {"eagle_overhead"},
-    "fades_open_water": {"the_verbs_come_home"},
-    "loom_span": {"the_span", "turned_compass"},
-    "loom_holds": {"braid_alphabet", "fence_remembers"},
-}
-
-
 def test_the_demos_threads_of_acts_2_3_are_held_step_for_step():
     sp = S.load()
     for thread, (arc, first, beats) in MAIN_DEMOS_THREADS.items():
@@ -287,33 +269,63 @@ def test_demos_single_charge_arcs_are_none():
         assert sum(len(step) for step in a["steps"]) >= 2, a["id"]
 
 
-def test_open_together_waits_are_the_listed_ones():
-    sp = S.load()
-    got: dict = {}
-    for aid, _k, bid, _extra in S.step_open_waits(sp):
-        got.setdefault(aid, set()).add(bid)
-    assert got == OPEN_TOGETHER_WAITS
-    warned = [w for w in validate.validate(sp).warnings if "opens together" in w]
-    assert len(warned) == sum(len(v) for v in OPEN_TOGETHER_WAITS.values()), warned
+def _wait_warnings(rep):
+    return [w for w in rep.warnings if "waits for" in w and "arc order" in w]
 
 
-def test_validator_warns_on_threads_wrapped_in_one_step():
-    # Act 3's forest and mill threads open at different times: wrapping them in
-    # one step is the case the check exists for. A warning, not an error.
-    sp = _flat(S.load())
+def _wrapped_threads(sp, steps):
+    """Act 3's forest and mill threads, which open at different times, held by
+    one wrapping arc `act3_land` with the given steps."""
+    sp = _flat(sp)
     forest = MAIN_DEMOS_THREADS["a3_forest"][2]
     mill = MAIN_DEMOS_THREADS["a3_mill"][2]
-    arcs = _release(sp, forest + mill)
-    arcs += [_arc("a3_forest", [[_beat(i)] for i in forest], FOREST_AT),
-             _arc("a3_mill", [[_beat(i)] for i in mill], VILLAGE_AT)]
-    _set_arcs(sp, arcs)
-    assert not any(w[0] == "act3_land" for w in S.step_open_waits(sp))
-    arcs.append(_arc("act3_land", [[{"arc": "a3_forest"}, {"arc": "a3_mill"}]]))
-    _set_arcs(sp, arcs)
+    _set_arcs(sp, _release(sp, forest + mill) + [
+        _arc("a3_forest", [[_beat(i)] for i in forest], FOREST_AT),
+        _arc("a3_mill", [[_beat(i)] for i in mill], VILLAGE_AT),
+        _arc("act3_land", steps)])
+    return sp
+
+
+def _compiled_requires(sp):
+    """beat -> the beats the built story flag waits for: what the game reads."""
+    return {f["id"]: {p["id"] for p in f["predicates"] if p["type"] == "story_flag_set"}
+            for f in build.compile_all(sp)[build.OUT_FLAGS]}
+
+
+def test_the_real_campaign_holds_no_beat_back():
+    sp = S.load()
+    assert S.arc_order_waits(sp) == []
+    assert not _wait_warnings(validate.validate(sp))
+
+
+def test_validator_is_silent_on_threads_wrapped_in_one_step():
+    # Charges of one step never wait for each other: each beat opens on its own
+    # requires, so wrapping threads that open at different times adds no wait.
+    sp = _wrapped_threads(S.load(), [[{"arc": "a3_forest"}, {"arc": "a3_mill"}]])
     rep = validate.validate(sp)
     assert not rep.errors, rep.errors
-    assert any("act3_land" in w and "forest_evolving would wait for" in w and "timber_rhythm" in w
-               for w in rep.warnings), rep.warnings
+    assert S.arc_order_waits(sp) == []
+    assert not _wait_warnings(rep), rep.warnings
+
+
+def test_validator_warns_where_the_step_order_holds_a_beat_back():
+    # The same two threads as two steps: the game is built with the mill waiting
+    # for the forest, and every such wait is named. A warning, not an error.
+    together = _compiled_requires(
+        _wrapped_threads(S.load(), [[{"arc": "a3_forest"}, {"arc": "a3_mill"}]]))
+    sp = _wrapped_threads(S.load(), [[{"arc": "a3_forest"}], [{"arc": "a3_mill"}]])
+    rep = validate.validate(sp)
+    assert not rep.errors, rep.errors
+    built = _compiled_requires(sp)
+    held = {bid: built[bid] - together[bid] for bid in built if built[bid] != together[bid]}
+    assert set(held) <= set(MAIN_DEMOS_THREADS["a3_mill"][2])
+    assert "loop_remembers" in held["mill_wakes"], held
+    waits = S.arc_order_waits(sp)
+    assert {bid: set(added) for _a, _k, bid, added in waits} == held
+    warned = _wait_warnings(rep)
+    assert len(warned) == len(held), warned
+    assert any("a3_mill: step 1: mill_wakes waits for" in w and "loop_remembers" in w
+               for w in warned), warned
 
 
 def test_two_tables_joins_the_countries_without_waiting_for_them():

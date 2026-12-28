@@ -72,8 +72,8 @@ open together. A **charge** is a beat or another arc. That is the fractal.
 
 The Charge allotment is **6 slots**. A slot is one held offered beat.
 
-- **A step opens** when the previous step is closed and each charge has its outside
-  `requires`. Step 1 needs only outside `requires`.
+- **A step opens** when the previous step is closed. Its charges do not wait for each
+  other: each opens on its own `requires`.
 - **A step closes** when every charge is complete: offered beats claimed or dismissed (the
   door rule), milestones fired, nested arcs complete.
 - **An arc is complete** when its last step closes. It has no state of its own. It is
