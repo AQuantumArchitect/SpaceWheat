@@ -372,7 +372,8 @@ func _press(code: Key, echo := false, ctrl := false) -> void:
 func _tap(control: Control) -> void:
 	var touch := InputEventScreenTouch.new()
 	touch.pressed = false
-	touch.position = control.get_global_rect().get_center()
+	# gui_input delivers positions local to the control; ClickableText hit-tests them.
+	touch.position = control.size * 0.5
 	await process_frame
 	control.gui_input.emit(touch)
 
