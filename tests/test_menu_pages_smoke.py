@@ -17,6 +17,7 @@ def test_menu_pages_smoke():
     assert result.returncode == 0, output[-5000:]
     assert "0 failed" in result.stdout, output[-5000:]
     assert "SCRIPT ERROR" not in output, output[-5000:]
+    assert "already connected" not in output, output[-5000:]
 
 
 def test_the_rig_opens_pages_by_id(rig_boot):

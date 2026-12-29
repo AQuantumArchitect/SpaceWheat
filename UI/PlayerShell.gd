@@ -904,7 +904,9 @@ func _ready() -> void:
 	overlay_stack.stack_changed.connect(_refresh_past_veil)
 	paused_changed.connect(func(_held): _refresh_past_veil())
 	overlay_stack.overlay_pushed.connect(func(ov):
-		if ov and ov.has_signal("action_labels_changed"):
+		# The stack announces every push, repeats included.
+		if ov and ov.has_signal("action_labels_changed") \
+				and not ov.action_labels_changed.is_connected(_refresh_flatten_label):
 			ov.action_labels_changed.connect(_refresh_flatten_label))
 	overlay_stack.overlay_popped.connect(func(_ov):
 		if paused and overlay_stack.is_empty():

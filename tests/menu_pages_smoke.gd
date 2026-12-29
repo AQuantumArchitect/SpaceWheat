@@ -390,6 +390,7 @@ func _shell_steps() -> void:
 	_no_letter_opens_and_no_tab_key_turns()
 	_escape_and_system_stay_apart()
 	await _row_and_pager_step_like_keys()
+	_pushing_again_connects_once()
 	_routes_off_the_list()
 	_graph_walks_the_lists()
 	_spotlight_finds_the_arrows()
@@ -492,6 +493,20 @@ func _row_and_pager_step_like_keys() -> void:
 	await _frames(2)
 	row._on_button_selected(1)
 	_check(om.page_id() == "play", "the row's left arrow from the first page is the farm", om.page_id())
+
+
+## The shell re-hears a push of an overlay it already watches: one connection, however often.
+func _pushing_again_connects_once() -> void:
+	om.close_all_overlays()
+	var page = om.overlays["controls"]
+	for _i in range(3):
+		stack.push(page)
+	var mine := 0
+	for link in page.action_labels_changed.get_connections():
+		if link["callable"] == Callable(real, "_refresh_flatten_label"):
+			mine += 1
+	_check(mine == 1, "three pushes leave the shell one connection to the chips", str(mine))
+	om.close_all_overlays()
 
 
 func _routes_off_the_list() -> void:
