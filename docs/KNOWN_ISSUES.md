@@ -15,16 +15,14 @@ doc for full context.
   Demos ending and are playable in part; expect rough edges and acts that do
   not close yet. The game says so at the ending and in the campaign headers.
 
-- **Stay Yourself (`island_stops_asking`) looks unreachable in play.** The beat
-  asks purity Tr(ρ²) of 0.55. The keyboard drive read 0.028 after act 3, 0.072 at
-  the act 5 snapshot and 0.055 after three incorporate passes (2026-12-26). A
-  probe taking one faction's words only read 0.505 at 7 words and 0.656 at 8, and
-  the largest faction owns 8 words. It is a side beat: the ending does not wait
-  on it. No bar, rate, tau or pump was changed for it. Compared with stage 1b
-  (`0bcde0f5`), the bar (0.55), the learn pump and its rates, and the decay tau
-  (300 s) are unchanged. When the decay runs did change: it is now also held in
-  the past, and because the chart holds a probe on every charted place, the world
-  is no longer dormant (decay parked) when the player attends nothing.
+- **Stay Yourself (`island_stops_asking`) is met only by forgetting a word and
+  learning it again.** Incorporating new words leaves purity Tr(ρ²) at 0.074 or
+  below; the quest needs 0.637 (the beat says 0.55, and the gloss says 0.59).
+  Forgetting one word in the Atlas and incorporating it again nine times
+  completes it. The 300 s decay changes nothing, so the fade the beat describes
+  does not happen. Main has the same pump and bar. It is a side beat: the ending
+  does not wait on it, and no number was changed. Measurements and the owner's
+  options: `docs/history/2026-12-28-island-stops-asking-reach.md`.
 - **Three action chips read fully silent**: spark.R (act 6), operator.F
   (act 7), druid.F (act 8). Not yet confirmed real vs. a phantom (see the
   project's own precedent for that diagnosis in `docs/design/PRE_LAUNCH_GAPS.md`) —

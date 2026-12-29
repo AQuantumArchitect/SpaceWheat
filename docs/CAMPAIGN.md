@@ -345,7 +345,8 @@ Three tiers, none of which tops up resources or forces unlocks:
      Skip both with `SW_SKIP_LONG=1`.
    - Not on its road: the milk arc, four of the five village paths, and
      `island_stops_asking` (its purity bar is 0.55; the drive's runs read
-     below 0.08).
+     below 0.08, and only forgetting and relearning a word reaches it:
+     `docs/history/2026-12-28-island-stops-asking-reach.md`).
 
 **Dev jump:** Escape menu (Z) → Dev → "start at beat…" → campaign → act →
 beat. It starts a fresh `demos_normal` game at that beat. The rig verb is
