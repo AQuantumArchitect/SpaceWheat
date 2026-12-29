@@ -339,7 +339,7 @@ static func _structural(t: String) -> bool:
 static func _score_met(pred: Dictionary, qm):
 	if qm == null or not qm.has_method("evaluate_predicate_score"):
 		return null
-	return float(qm.evaluate_predicate_score(pred)) >= 0.85
+	return float(qm.evaluate_predicate_score(pred)) >= QuestMath.COMPLETION_BAR
 
 
 static func _target(pred: Dictionary, qm):

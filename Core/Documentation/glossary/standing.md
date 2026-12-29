@@ -18,10 +18,9 @@ defaulting to `0.0`:
 - **entanglement** — a complication edge; can read as friendly or hostile.
 
 Story predicates gate on one named channel: `standing_gte {faction, channel, value}` is
-a [soft gate](soft_gate.md) — center = the authored `value`, width = the predicate's
-`width` field if present, else 0.05 (`QuestManager.PREDICATE_SOFT_WIDTH`,
-`_pred_width`). Firing needs the channel to clear the value by roughly one width past
-center, not merely touch it once (`predicate_fire_target` reports the real number).
+a [count gate](count_gate.md) — it fires exactly at the authored `value`; the width
+(the predicate's `width` field if present, else 0.05, `QuestMath.width_of`) only shapes
+the partial credit on the way there.
 
 Nothing but completed contracts and story beats move standing — there is no panel to
 spend it against; v0 tracks it only (`project_standing_tracked_only`).

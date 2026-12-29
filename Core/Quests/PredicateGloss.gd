@@ -4,9 +4,10 @@ const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 ## ONE home for the player-facing one-line gloss of a quest/flag predicate.
 ## Used by QuestBoard (Deals) and the Arc page (ControlsOverlay) — these were
 ## two hand-maintained copies that drifted every time a predicate type landed
-## (merged 2026-07-06). Pass the QuestManager so numeric targets show the REAL
-## fire threshold (predicate_fire_target inverts the soft-gate); without it,
-## raw authored values are shown.
+## (merged 2026-07-06). Numeric targets are the REAL fire threshold
+## (QuestMath.fire_target, the scorer's widths and completion bar), printed
+## rounded toward the side that completes. Pass the QuestManager for the live
+## "now" readings.
 ##
 ## TARGETS (below) is the MACHINE side of the same knowledge: per predicate
 ## type, which surface/hat advances it. summary()'s prose and target()'s key
@@ -148,10 +149,9 @@ static func verb_home(frame: String) -> String:
 
 static func summary(pred: Dictionary, qm = null) -> String:
 	var t := str(pred.get("type", "?"))
-	var tgt: float = float(pred.get("value", 0.0))
-	if qm and qm.has_method("predicate_fire_target"):
-		tgt = qm.predicate_fire_target(pred)
-	var itgt: int = int(ceil(tgt))
+	# The number the quest needs: the scorer's own widths and completion bar.
+	var tgt: float = QuestMath.fire_target(pred)
+	var itgt: int = int(ceil(tgt - 0.000001))
 	match t:
 		"signature_size_gte":
 			# Live N/M — the soft-gate bar is a sigmoid, so near the target it
@@ -172,7 +172,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			# two fleets lost to the same reflex despite the stop-toast).
 			return "berries %s in %s — %s: F tracks (F again STOPS the loop), time ripens, R incorporates" % [count_str, b, verb_home("icon")]
 		"berry_total_phase_gte":
-			return "phase[%s] ≥ %.2f — %s: F tracks, wide orbits build phase" % [str(pred.get("biome", "")), tgt, verb_home("icon")]
+			return "phase[%s] ≥ %s — %s: F tracks, wide orbits build phase" % [str(pred.get("biome", "")), _bar(tgt), verb_home("icon")]
 		"standing_gte":
 			# Live have/target — a standing gate without the current value reads
 			# as an unpayable toll (the access-0.2 wall cost the fleet ~5 legs).
@@ -182,11 +182,11 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			var have_str := ""
 			if qm and qm.has_method("standing_channel_now"):
 				have_str = "%.2f/" % qm.standing_channel_now(sg_faction, sg_channel)
-			return "standing %s.%s %s%.2f — their contracts, on Deals, raise it" % [FactionRegistry.display_name(sg_faction), sg_channel, have_str, tgt]
+			return "standing %s.%s %s%s — their contracts, on Deals, raise it" % [FactionRegistry.display_name(sg_faction), sg_channel, have_str, _bar(tgt)]
 		"biome_state_gte":
-			return "%s.%s ≥ %.2f" % [str(pred.get("biome", "")), str(pred.get("atom", "")), tgt]
+			return "%s.%s ≥ %s" % [str(pred.get("biome", "")), str(pred.get("atom", "")), _bar(tgt)]
 		"biome_state_lte":
-			return "%s.%s ≤ %.2f" % [str(pred.get("biome", "")), str(pred.get("atom", "")), tgt]
+			return "%s.%s ≤ %s" % [str(pred.get("biome", "")), str(pred.get("atom", "")), _bar(tgt, true)]
 		"soul_purity_gte":
 			# The campaign's ONE meta-state gate. Banner-first sentence must fit
 			# OBJECTIVE_MAX_CHARS (70) and name the hat key in (N) form so
@@ -196,7 +196,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			var sp_have := ""
 			if qm and qm.has_method("soul_purity_now"):
 				sp_have = "%.2f/" % qm.soul_purity_now()
-			return "you · Tr(ρ²) %s%.2f — Icon (%s): F track, R take. Fades ~5 min." % [sp_have, tgt, ToolConfig.hat_key("icon")]
+			return "you · Tr(ρ²) %s%s — Icon (%s): F track, R take. Fades ~5 min." % [sp_have, _bar(tgt), ToolConfig.hat_key("icon")]
 		"biome_evolving":
 			# A biome you haven't found yet reads as an impossible ask (marathon
 			# #4: "requires BloodLedger to be active" with no verb) — teach
@@ -276,36 +276,36 @@ static func summary(pred: Dictionary, qm = null) -> String:
 			return "seat %s in %s — %s: %s Grow plants it; ring full? %s Cull one first" % [
 					str(pred.get("atom", "")), str(pred.get("biome", "")), _grow_home(), _key_of("inject_icon"), _key_of("cull")]
 		"biome_attractor_emoji_gte":
-			return "%s attractor[%s] ≥ %.2f" % [str(pred.get("biome", "")), str(pred.get("emoji", "")), tgt]
+			return "%s attractor[%s] ≥ %s" % [str(pred.get("biome", "")), str(pred.get("emoji", "")), _bar(tgt)]
 		"biome_eigenvalue_gap_gte":
-			return "%s gap ≥ %.2f" % [str(pred.get("biome", "")), tgt]
+			return "%s gap ≥ %s" % [str(pred.get("biome", "")), _bar(tgt)]
 		"biome_spectral_gap_gte":
 			# Live now→target, same shape as atom_count_gte's N/M — the gap
 			# gates the ENDING and read as a black box with no current value.
 			var gg_biome := str(pred.get("biome", ""))
 			var gg_now: float = qm.spectral_gap_in(gg_biome) if (qm and qm.has_method("spectral_gap_in")) else -1.0
-			var gg_live := ("gap %.2f → need ≥ %.2f" % [gg_now, tgt]) if gg_now >= 0.0 else ("gap ≥ %.2f" % tgt)
+			var gg_live := ("gap %.2f → need ≥ %s" % [gg_now, _bar(tgt)]) if gg_now >= 0.0 else ("gap ≥ %s" % _bar(tgt))
 			return "%s rigid: %s — the Microscope page reads it" % [gg_biome, gg_live]
 		"biome_spectral_gap_lte":
 			var gl_biome := str(pred.get("biome", ""))
 			var gl_now: float = qm.spectral_gap_in(gl_biome) if (qm and qm.has_method("spectral_gap_in")) else -1.0
-			var gl_live := ("gap %.2f → need ≤ %.2f" % [gl_now, tgt]) if gl_now >= 0.0 else ("gap ≤ %.2f" % tgt)
+			var gl_live := ("gap %.2f → need ≤ %s" % [gl_now, _bar(tgt, true)]) if gl_now >= 0.0 else ("gap ≤ %s" % _bar(tgt, true))
 			return "%s plural: %s — unseat a heavy word (%s Q), seat a stranger one (R); the Microscope page reads it" % [
 					gl_biome, gl_live, verb_home("icon")]
 		"biome_energy_variance_gte":
-			return "%s restless ≥ %.2f" % [str(pred.get("biome", "")), tgt]
+			return "%s restless ≥ %s" % [str(pred.get("biome", "")), _bar(tgt)]
 		"biome_energy_variance_lte":
-			return "%s settled ≤ %.2f" % [str(pred.get("biome", "")), tgt]
+			return "%s settled ≤ %s" % [str(pred.get("biome", "")), _bar(tgt, true)]
 		"biome_purity_trending":
 			return "%s purity↑" % str(pred.get("biome", ""))
 		"coherence_at_least":
-			return "coherence ≥ %.2f" % float(pred.get("value", 0.0))
+			return "coherence ≥ %s" % _bar(tgt)
 		"purity_at_least":
-			return "purity ≥ %.2f" % float(pred.get("value", 0.0))
+			return "purity ≥ %s" % _bar(tgt)
 		"entropy_at_most":
-			return "entropy ≤ %.2f" % float(pred.get("value", 1.0))
+			return "entropy ≤ %s" % _bar(tgt, true)
 		"mutual_information_at_least":
-			return "entanglement (MI) ≥ %.2f" % float(pred.get("value", 0.5))
+			return "entanglement (MI) ≥ %s" % _bar(tgt)
 		"gate_sequence_contains":
 			var gname := str(pred.get("gate", "?")).strip_edges().to_lower()
 			var gcount := int(pred.get("count", 1))
@@ -342,27 +342,31 @@ static func summary(pred: Dictionary, qm = null) -> String:
 				pretty.append(gate_glyph(str(g)))
 			return "in order: %s" % " → ".join(pretty)
 		"dynamics_at_most":
-			return "stillness — motion ≤ %.2f" % float(pred.get("value", 0.2))
+			return "stillness — motion ≤ %s" % _bar(tgt, true)
 		"dynamics_at_least":
-			return "breathing — motion ≥ %.2f" % float(pred.get("value", 0.25))
+			return "breathing — motion ≥ %s" % _bar(tgt)
 		"purity_at_most":
-			return "let it gray — Tr(ρ²) ≤ %.2f" % float(pred.get("value", 1.0))
+			return "let it gray — Tr(ρ²) ≤ %s" % _bar(tgt, true)
 		"coherence_fell":
-			return "watch it fade — coherence %.2f → ≤ %.2f" % [float(pred.get("from", 0.3)), float(pred.get("to", 0.15))]
+			var width := QuestMath.width_of(pred)
+			return "watch it fade — coherence %s → ≤ %s" % [
+					_bar(QuestMath.rising_bar(float(pred.get("from", 0.3)), width)),
+					_bar(QuestMath.falling_bar(float(pred.get("to", 0.15)), width), true)]
 		"attractor_emoji_gte":
-			return "deep state[%s] ≥ %.2f" % [str(pred.get("emoji", "")), float(pred.get("value", 0.5))]
+			return "deep state[%s] ≥ %s" % [str(pred.get("emoji", "")), _bar(tgt)]
 		"eigenvalue_gap_gte":
-			return "compass gap ≥ %.2f" % float(pred.get("value", 0.1))
+			return "compass gap ≥ %s" % _bar(tgt)
 		"frozen_loops_gte":
-			return "close %d berry loop%s — %s: F tracks" % [int(pred.get("count", 1)), "s" if int(pred.get("count", 1)) != 1 else "", verb_home("icon")]
+			return "close %d berry loop%s — %s: F tracks" % [itgt, "s" if itgt != 1 else "", verb_home("icon")]
 		"loops_linked":
-			return "🪢 link two loops — winding ≥ %d" % int(pred.get("value", 1))
+			return "🪢 link %d loops — winding ≥ %d" % [int(ceil(QuestMath.rising_bar(
+					QuestMath.LINKED_LOOPS, QuestMath.SOFT_WIDTH["frozen_loops_gte"]))), itgt]
 		"winding_gte":
-			return "🪢 mutual winding ≥ %d" % int(pred.get("value", 1))
+			return "🪢 mutual winding ≥ %d" % itgt
 		"biome_frozen_loops_gte":
-			return "bank %d loop%s in %s — %s: F tracks" % [int(pred.get("count", 1)), "s" if int(pred.get("count", 1)) != 1 else "", str(pred.get("biome", "?")), verb_home("icon")]
+			return "bank %d loop%s in %s — %s: F tracks" % [itgt, "s" if itgt != 1 else "", str(pred.get("biome", "?")), verb_home("icon")]
 		"biome_loops_linked":
-			return "🪢 link loops in %s — winding ≥ %d" % [str(pred.get("biome", "?")), int(pred.get("value", 1))]
+			return "🪢 link loops in %s — winding ≥ %d" % [str(pred.get("biome", "?")), itgt]
 		"bridge_built_gte":
 			return "🌉 raise %d span%s" % [int(pred.get("value", 1)), "s" if int(pred.get("value", 1)) != 1 else ""]
 		"bridge_braids_gte":
@@ -393,7 +397,7 @@ static func summary(pred: Dictionary, qm = null) -> String:
 ## Compact math-formula line for a predicate — the literalist counterpart to
 ## summary(): where summary() hand-authors player-voice prose per type, formula()
 ## reads the raw config (type, target, width, count-gate-vs-soft-gate) straight
-## off the predicate dict + QuestManager's own width/count-gate accessors, so it
+## off the predicate dict + QuestMath's width table and count-gate list, so it
 ## can never drift from the physics summary() paraphrases. No per-type authoring —
 ## one generic template covers every predicate type in FLAG_PREDICATE_TYPES.
 ## d1-02: rendered on Arc E-inspect (ControlsOverlay) beside summary().
@@ -414,13 +418,13 @@ static func live(pred: Dictionary, qm = null) -> String:
 	# (An if, not a match arm: a summary() test splits this file on the last
 	# soul-purity arm.)
 	if t == "soul_purity_gte" and qm.has_method("soul_purity_now"):
-		return "now Tr(ρ²) %.2f, needs %.2f (fully mixed is ~%.2f)" % [float(qm.soul_purity_now()), _fire_target(pred, qm), _soul_floor(farm)]
+		return "now Tr(ρ²) %.2f, needs %s (fully mixed is ~%.2f)" % [float(qm.soul_purity_now()), _bar(QuestMath.fire_target(pred)), _soul_floor(farm)]
 	match t:
 		"biome_state_gte", "biome_state_lte":
 			var m := _marginal(farm, str(pred.get("biome", "")), str(pred.get("atom", "")))
 			if m >= 0.0:
 				return "now %s %d%%, needs %s %d%%" % [str(pred.get("atom", "")), int(round(m * 100.0)),
-						"≥" if t == "biome_state_gte" else "≤", int(round(_fire_target(pred, qm) * 100.0))]
+						"≥" if t == "biome_state_gte" else "≤", int(_bar(QuestMath.fire_target(pred) * 100.0, t == "biome_state_lte", 0))]
 		"purity_at_most", "purity_at_least":
 			if obs.has("purity"):
 				return "now Tr(ρ²) %.2f in %s" % [float(obs.get("purity", 0.0)), str(obs.get("biome", "here"))]
@@ -455,10 +459,12 @@ static func live(pred: Dictionary, qm = null) -> String:
 	return ""
 
 
-static func _fire_target(pred: Dictionary, qm) -> float:
-	if qm != null and qm.has_method("predicate_fire_target"):
-		return float(qm.predicate_fire_target(pred))
-	return float(pred.get("value", 0.0))
+## A target as printed: rounded to `places` toward the side that completes (up
+## for "at least", down for "at most"), so reaching the named number is enough.
+static func _bar(x: float, falling: bool = false, places: int = 2) -> String:
+	var step := pow(10.0, places)
+	var units: float = floor(x * step + 0.000001) if falling else ceil(x * step - 0.000001)
+	return "%.*f" % [places, units / step]
 
 
 static func _soul_floor(farm) -> float:
@@ -495,7 +501,7 @@ static func _berry_register(farm, biome_name: String):
 	return b.quantum_computer.berry_register
 
 
-static func formula(pred: Dictionary, qm = null) -> String:
+static func formula(pred: Dictionary) -> String:
 	var t := str(pred.get("type", "?"))
 	# Structural gate-ledger counts author `count`, not `value`. Reading
 	# value (default 0) printed "gate_sequence_contains.reap ≥ 0 ·
@@ -507,16 +513,17 @@ static func formula(pred: Dictionary, qm = null) -> String:
 	if t == "gate_order":
 		return "in-order subsequence  ·  structural fraction"
 	var center: float = float(pred.get("value", pred.get("count", 0.0)))
-	var is_count: bool = bool(qm != null and qm.has_method("predicate_is_count_gate") and qm.predicate_is_count_gate(pred))
-	var width: float = float(qm.predicate_width(pred)) if (qm and qm.has_method("predicate_width")) else float(pred.get("width", 0.05))
-	var fire_target: float = float(qm.predicate_fire_target(pred)) if (qm and qm.has_method("predicate_fire_target")) else center
-	var op := "≤" if t.ends_with("_lte") else "≥"
+	var is_count: bool = t in QuestMath.COUNT_GATE_TYPES
+	var width: float = QuestMath.width_of(pred)
+	var falling := QuestMath.is_falling(t)
+	var op := "≤" if falling else "≥"
 	var subject := _formula_subject(pred, t)
 	var gate_kind := "count_gate" if is_count else "soft_gate"
 	if is_count:
-		# Fires exactly AT the authored integer — no width-shifted target to report.
-		return "%s %s %d  ·  %s, width %s" % [subject, op, int(round(center)), gate_kind, _num(width)]
-	return "%s %s %s  ·  %s(x, %s, w=%s), fires ~%s" % [subject, op, _num(center), gate_kind, _num(center), _num(width), _num(fire_target)]
+		# Fires exactly AT the authored number — no width-shifted target to report.
+		return "%s %s %s  ·  %s, width %s" % [subject, op, _num(QuestMath.center_of(pred)), gate_kind, _num(width)]
+	return "%s %s %s  ·  %s(x, %s, w=%s), fires ~%s" % [subject, op, _num(center), gate_kind, _num(center), _num(width),
+			_num(float(_bar(QuestMath.fire_target(pred), falling, 3)))]
 
 
 ## Compact float formatting for formula() — GDScript's String % operator has no %g,

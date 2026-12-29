@@ -17,7 +17,7 @@ doc for full context.
 
 - **Stay Yourself (`island_stops_asking`): the only route shown to meet it is
   forgetting a word and learning it again.** The quest needs purity Tr(ρ²) of
-  0.637 (the beat says 0.55, and the gloss says 0.59). Forgetting one word in the
+  0.637 (the beat says 0.55; the gloss names 0.64). Forgetting one word in the
   Atlas and incorporating it again nine times completes it. The hint's route,
   words from one faction, reads 0.254 at most for a named faction (the 0.505 at
   7 words and 0.656 at 8 recorded earlier left out the +0.02 every learn pays

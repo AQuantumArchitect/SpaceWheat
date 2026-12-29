@@ -449,7 +449,7 @@ func maybe_start_tutorial(farm) -> void:
 ## this value. (Replaces the old hard per-predicate firing path — soft continuous geometry is
 ## always >>> hard rules. A consequence: wide-width predicates fire at high confidence, a touch
 ## past their nominal threshold; this constant is the single dial for earlier/later firing.)
-const FLAG_FIRE_THRESHOLD: float = 0.85
+const FLAG_FIRE_THRESHOLD: float = QuestMath.COMPLETION_BAR
 
 
 ## Wayfinding (issue #83): attend every bubble by hand, look around, then Mass
@@ -606,26 +606,6 @@ const FLAG_PREDICATE_TYPES := [
 	"biome_eigenvalue_gap_gte", "biome_purity_trending",
 ]
 
-## Per-type soft_gate widths — SINGLE SOURCE, read by both _check_flag_predicate below and
-## predicate_fire_target. Types not listed use QuestMath.soft_gate's default 0.05.
-const PREDICATE_SOFT_WIDTH := {
-	"berry_consumed_count_gte": 1.5,
-	"berry_total_phase_gte": 0.1,
-	"signature_size_gte": 2.0,
-	"atom_count_gte": 1.5,
-	"atom_diversity_gte": 2.0,
-	"biome_eigenvalue_gap_gte": 0.02,
-	# H-gap scale is O(0.1–0.3) (rig: StarterForest 0.21, Village 0.25); width is the
-	# chaos↔stability transition band. Starting estimate — co-tuned with thresholds on the rig.
-	"biome_spectral_gap_gte": 0.03,
-	"biome_spectral_gap_lte": 0.03,
-	# Var(H) scale depends on the biome's H (self-energies ~0.2–0.5, rabi ~0.3–0.6); width is
-	# the disturbance band. Starting estimate — co-tuned with thresholds on the rig.
-	"biome_energy_variance_gte": 0.1,
-	"biome_energy_variance_lte": 0.1,
-}
-
-
 ## Unified per-predicate score for QUEST completion: flag-vocabulary predicates (state outcomes)
 ## resolve via _check_flag_predicate; everything else via the state-projection service (observables
 ## + recorded action history). Soft continuous geometry throughout.
@@ -726,18 +706,6 @@ func _evaluate_quest_state_predicates(predicates: Array) -> float:
 	return QuestMath.smooth_and(scores)
 
 
-## Integer-count predicate types — evaluated with QuestMath.count_gate so they fire
-## exactly AT the authored count ("≥ 3" means 3, not 3 + width·atanh). Displays and
-## physics must quote the same number.
-# Integer counts fire AT the authored N. The bridge and loop counts used the
-# centred soft_gate, so "fuse 1 bridge" scored 0.5 after the one fusion a
-# bridge allows — The Fusion could never fire (dx3, 2026-11-11).
-const COUNT_GATE_TYPES: Array[String] = [
-	"berry_consumed_count_gte", "signature_size_gte", "atom_count_gte", "atom_diversity_gte",
-	"bridge_built_gte", "bridge_braids_gte", "bridge_fused_gte",
-]
-
-
 ## NAMED-biome resolver shared by the gauge/holonomy predicate arms: the biome
 ## from pred.biome, or null unless it carries a live quantum_computer.
 func _pred_biome_qc(farm, pred: Dictionary):
@@ -749,41 +717,10 @@ func _pred_biome_qc(farm, pred: Dictionary):
 	return b
 
 
-## Public: the value the player must actually reach for `pred` to fire. soft_gate is only
-## 0.5 at the stated `value`; it crosses FLAG_FIRE_THRESHOLD near value + width·atanh(2·t−1).
-## Count gates fire at the authored value itself.
+## Public: the value the player must actually reach for `pred` to fire
+## (QuestMath.fire_target: the scorer's own widths and completion bar).
 func predicate_fire_target(pred: Dictionary) -> float:
-	var t := str(pred.get("type", ""))
-	var w: float = _pred_width(pred, t)
-	var center := float(pred.get("value", 0.0))
-	if t in COUNT_GATE_TYPES:
-		return center
-	var target := QuestMath.fire_value(center, w, FLAG_FIRE_THRESHOLD)
-	if t.ends_with("_lte"):
-		# "at most" predicates fire BELOW center — mirror the soft_gate offset.
-		return 2.0 * center - target
-	return target
-
-
-## Soft-gate width for a predicate: a per-instance `width` override (campaign-pacing knob)
-## falling back to the per-type default in PREDICATE_SOFT_WIDTH, then to QuestMath's 0.05.
-## Lets a single beat fire crisply (e.g. first_breath at the first incorporation) without
-## moving the global width that other flags of the same type rely on.
-func _pred_width(pred: Dictionary, t: String) -> float:
-	return float(pred.get("width", PREDICATE_SOFT_WIDTH.get(t, 0.05)))
-
-
-## Public: the width _pred_width would use for `pred` — PredicateGloss.formula reads this
-## to print the actual soft-gate width alongside the target, instead of duplicating the
-## per-instance-override → per-type-default → QuestMath-default fallback chain.
-func predicate_width(pred: Dictionary) -> float:
-	return _pred_width(pred, str(pred.get("type", "")))
-
-
-## Public: true if `pred`'s type fires on QuestMath.count_gate (integer counts, exact-at-N)
-## rather than plain soft_gate. PredicateGloss.formula uses this to label the formula.
-func predicate_is_count_gate(pred: Dictionary) -> bool:
-	return str(pred.get("type", "")) in COUNT_GATE_TYPES
+	return QuestMath.fire_target(pred)
 
 
 func _signature_baseline_size(farm) -> int:
@@ -890,7 +827,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			if biome == null or biome.get("quantum_computer") == null:
 				return 0.0
 			var count := float(biome.quantum_computer.berry_register.get_consumed_count())
-			return QuestMath.count_gate(count, float(pred.get("value", 0)), PREDICATE_SOFT_WIDTH["berry_consumed_count_gte"], FLAG_FIRE_THRESHOLD)
+			return QuestMath.count_gate(count, float(pred.get("value", 0)), QuestMath.width_of(pred), FLAG_FIRE_THRESHOLD)
 		"berry_total_phase_gte":
 			if farm.grid == null:
 				return 0.0
@@ -898,7 +835,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			if biome == null or biome.get("quantum_computer") == null:
 				return 0.0
 			var phase: float = biome.quantum_computer.berry_register.get_consumed_phase()
-			return QuestMath.soft_gate(phase, float(pred.get("value", 0.0)), PREDICATE_SOFT_WIDTH["berry_total_phase_gte"])
+			return QuestMath.soft_gate(phase, float(pred.get("value", 0.0)), QuestMath.width_of(pred))
 		"contracts_kept_gte":
 			# Market contracts kept (delivered) for a faction — the board loop
 			# itself, counted, so a lesson can ask the player to run it.
@@ -916,9 +853,8 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			# N means N: plain soft_gate is 0.5 AT the authored value, so the
 			# mill tutorial's access 0.02 left village_stirs stuck at ~84%
 			# (smooth_and of 1,1,1,0.5) and Arc empty after the Wheel.
-			var width := _pred_width(pred, "standing_gte")
 			var center := float(pred.get("value", 0.0))
-			return QuestMath.count_gate(current, center, width, FLAG_FIRE_THRESHOLD)
+			return QuestMath.count_gate(current, center, QuestMath.width_of(pred), FLAG_FIRE_THRESHOLD)
 		"biome_state_gte":
 			if farm.grid == null:
 				return 0.0
@@ -936,7 +872,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 				return 0.0
 			var snap: Dictionary = biome.viz_cache.get_snapshot(qubit)
 			var marginal: float = float(snap.get("p1" if pole == 1 else "p0", 0.0))
-			return QuestMath.soft_gate(marginal, float(pred.get("value", 0.0)))
+			return QuestMath.soft_gate(marginal, float(pred.get("value", 0.0)), QuestMath.width_of(pred))
 		"biome_state_lte":
 			# "At most" twin of biome_state_gte — score rises as the atom's marginal falls
 			# BELOW value (e.g. draining 📜 below the ledger's autocatalytic threshold).
@@ -956,36 +892,36 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 				return 0.0
 			var snap: Dictionary = biome.viz_cache.get_snapshot(qubit)
 			var marginal: float = float(snap.get("p1" if pole == 1 else "p0", 0.0))
-			return QuestMath.soft_gate_inv(marginal, float(pred.get("value", 0.0)))
+			return QuestMath.soft_gate_inv(marginal, float(pred.get("value", 0.0)), QuestMath.width_of(pred))
 		"soul_purity_gte":
 			# The player's OWN concept state: purity of the faction-alignment ρ — the
 			# enclave's one open system (τ=300s decay pulls it toward the mixed state
 			# unless choices keep renewing it; see Core/Documentation/glossary/enclave.md). Starts
 			# maximally mixed (~1/n), so this can only fire through deliberate living.
-			# Width 0.1: identity resolves gradually — the Arc tab should feel it coming.
+			# Its width is wide: identity resolves gradually — the Arc tab should feel it coming.
 			if not ("faction_density" in farm) or farm.faction_density == null \
 					or not farm.faction_density.has_method("get_purity"):
 				return 0.0
 			return QuestMath.soft_gate(float(farm.faction_density.get_purity()),
-					float(pred.get("value", 0.5)), 0.1)
+					float(pred.get("value", 0.5)), QuestMath.width_of(pred))
 		"bridge_built_gte":
 			# What Connects: lifetime Majorana spans raised (farm-wide BridgeRegister).
 			if not ("bridge_register" in farm) or farm.bridge_register == null:
 				return 0.0
 			return QuestMath.count_gate(float(farm.bridge_register.built_total),
-					maxf(1.0, float(pred.get("value", 1))), 0.75)
+					maxf(1.0, float(pred.get("value", 1))), QuestMath.width_of(pred))
 		"bridge_braids_gte":
 			# Lifetime braid operations — the Clifford alphabet, drilled.
 			if not ("bridge_register" in farm) or farm.bridge_register == null:
 				return 0.0
 			return QuestMath.count_gate(float(farm.bridge_register.braids_total),
-					maxf(1.0, float(pred.get("value", 1))), 1.0)
+					maxf(1.0, float(pred.get("value", 1))), QuestMath.width_of(pred))
 		"bridge_fused_gte":
 			# Lifetime fusions — bridges read, collapsed, and spent.
 			if not ("bridge_register" in farm) or farm.bridge_register == null:
 				return 0.0
 			return QuestMath.count_gate(float(farm.bridge_register.fused_total),
-					maxf(1.0, float(pred.get("value", 1))), 0.75)
+					maxf(1.0, float(pred.get("value", 1))), QuestMath.width_of(pred))
 		"biome_frozen_loops_gte":
 			# Closed Berry walks banked in the NAMED biome's record (a loop record
 			# freezes when a tracked walk returns to its seed vertex having
@@ -997,7 +933,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 					or loop_biome.quantum_computer.berry_register == null:
 				return 0.0
 			return QuestMath.count_gate(float(loop_biome.quantum_computer.berry_register.frozen_loop_count()),
-					maxf(1.0, float(pred.get("count", 1))), 0.75)
+					maxf(1.0, float(pred.get("count", 1))), QuestMath.width_of(pred))
 		"biome_loops_linked":
 			# Two frozen loops in the NAMED biome whose mutual winding is nonzero —
 			# the knot invariant (KnotRegister). Below two loops, halfway credit
@@ -1010,9 +946,9 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 				return 0.0
 			var frozen: Array = knot_biome.quantum_computer.berry_register.frozen_loops()
 			if frozen.size() < 2:
-				return QuestMath.soft_gate(float(frozen.size()), 2.0, 0.75) * 0.5
+				return QuestMath.soft_gate(float(frozen.size()), 2.0, QuestMath.SOFT_WIDTH["frozen_loops_gte"]) * 0.5
 			var winding := float(absi(KnotRegister.max_mutual_winding(frozen)))
-			return QuestMath.soft_gate(winding, maxf(1.0, float(pred.get("value", 1))), 0.5)
+			return QuestMath.soft_gate(winding, maxf(1.0, float(pred.get("value", 1))), QuestMath.width_of(pred))
 		"biome_betti_gte":
 			# Independent cycles in the NAMED biome's coupling graph — the count
 			# of places gauge-invariant information can live (β₁ = E − V + C).
@@ -1022,7 +958,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			var gf = gauge_biome.quantum_computer.get_gauge_field()
 			if gf == null:
 				return 0.0
-			return QuestMath.count_gate(float(gf.betti_1()), maxf(1.0, float(pred.get("count", 1))), 0.75)
+			return QuestMath.count_gate(float(gf.betti_1()), maxf(1.0, float(pred.get("count", 1))), QuestMath.width_of(pred))
 		"biome_loop_closed_upstairs":
 			# A stitched Berry walk in the NAMED biome whose S³ lift genuinely
 			# closes (Ω ≡ 0 mod 4π — walk the loop again; the loose ends meet).
@@ -1064,14 +1000,12 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 				return 0.0
 			# Cached read (invalidated on H mutation) — the evaluators run every
 			# flag tick and were paying a dim³ eigensolve each. Width honors a
-			# per-flag override via _pred_width, same as the count gates —
-			# PREDICATE_SOFT_WIDTH-direct made the Arc tab's printed fire point
-			# (predicate_width-aware) disagree with the actual evaluator.
+			# per-flag override (QuestMath.width_of), as the gloss does.
 			var g_gte: float = float(biome.spectral_gap_now()) if biome.has_method("spectral_gap_now") \
 					else float(biome.quantum_computer.get_hamiltonian_spectral_gap())
 			if g_gte < 0.0:
 				return 0.0  # unmeasurable (solver failure sentinel) is never satisfaction
-			return QuestMath.soft_gate(g_gte, float(pred.get("value", 0.0)), _pred_width(pred, "biome_spectral_gap_gte"))
+			return QuestMath.soft_gate(g_gte, float(pred.get("value", 0.0)), QuestMath.width_of(pred))
 		"biome_spectral_gap_lte":
 			# "chaotic / near-degenerate" — score rises as H's gap falls below value (competing
 			# modes, no single rest configuration). The empire's restlessness is this, by composition.
@@ -1084,7 +1018,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 					else float(biome.quantum_computer.get_hamiltonian_spectral_gap())
 			if g_lte < 0.0:
 				return 0.0  # a broken solver must not read as "chaotic" and hand out the ending
-			return QuestMath.soft_gate_inv(g_lte, float(pred.get("value", 0.0)), _pred_width(pred, "biome_spectral_gap_lte"))
+			return QuestMath.soft_gate_inv(g_lte, float(pred.get("value", 0.0)), QuestMath.width_of(pred))
 		"biome_energy_variance_gte":
 			# "restless / chaotic" — score rises as Var(H) = ⟨H²⟩−⟨H⟩² climbs above value.
 			# Var(H) is the closed-native chaos measure (a broad energy superposition swings
@@ -1095,7 +1029,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			if biome == null or biome.get("quantum_computer") == null:
 				return 0.0
 			var v_gte: float = float(biome.quantum_computer.get_energy_variance())
-			return QuestMath.soft_gate(v_gte, float(pred.get("value", 0.0)), PREDICATE_SOFT_WIDTH["biome_energy_variance_gte"])
+			return QuestMath.soft_gate(v_gte, float(pred.get("value", 0.0)), QuestMath.width_of(pred))
 		"biome_energy_variance_lte":
 			# "settled / stable" — score rises as Var(H) falls below value (the state nears an
 			# H-eigenstate: eternal stillness). The closed-native "stable attractor" goal.
@@ -1105,16 +1039,16 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			if biome == null or biome.get("quantum_computer") == null:
 				return 0.0
 			var v_lte: float = float(biome.quantum_computer.get_energy_variance())
-			return QuestMath.soft_gate_inv(v_lte, float(pred.get("value", 0.0)), PREDICATE_SOFT_WIDTH["biome_energy_variance_lte"])
+			return QuestMath.soft_gate_inv(v_lte, float(pred.get("value", 0.0)), QuestMath.width_of(pred))
 		"signature_size_gte":
-			return QuestMath.count_gate(float(farm.known_icons.size()), float(pred.get("value", 0)), _pred_width(pred, "signature_size_gte"), FLAG_FIRE_THRESHOLD)
+			return QuestMath.count_gate(float(farm.known_icons.size()), float(pred.get("value", 0)), QuestMath.width_of(pred), FLAG_FIRE_THRESHOLD)
 		"signature_growth_gte":
 			# Growth of the signature PAST the seeded boot baseline — i.e. how many icons
 			# the player has actually incorporated THIS run. The scenario's starting
 			# signature (e.g. The Demos) is the baseline, so this reads 0 at boot and only
 			# crosses on a real incorporation. This is what makes first_breath fire from a
 			# human action instead of from the seeded start (#5).
-			return QuestMath.soft_gate(float(maxi(0, farm.known_icons.size() - _signature_baseline_size(farm))), float(pred.get("value", 0)), _pred_width(pred, "signature_growth_gte"))
+			return QuestMath.soft_gate(float(maxi(0, farm.known_icons.size() - _signature_baseline_size(farm))), float(pred.get("value", 0)), QuestMath.width_of(pred))
 		"atom_count_gte":
 			if farm.grid == null:
 				return 0.0
@@ -1122,7 +1056,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			if biome == null or biome.get("quantum_computer") == null:
 				return 0.0
 			var count := float(biome.quantum_computer.register_map.coordinates.size())
-			return QuestMath.count_gate(count, float(pred.get("value", 0)), PREDICATE_SOFT_WIDTH["atom_count_gte"], FLAG_FIRE_THRESHOLD)
+			return QuestMath.count_gate(count, float(pred.get("value", 0)), QuestMath.width_of(pred), FLAG_FIRE_THRESHOLD)
 		"atom_in_biome":
 			if farm.grid == null:
 				return 0.0
@@ -1143,7 +1077,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 					continue
 				for atom in b.quantum_computer.register_map.coordinates.keys():
 					seen[str(atom)] = true
-			return QuestMath.count_gate(float(seen.size()), float(pred.get("value", 0)), PREDICATE_SOFT_WIDTH["atom_diversity_gte"], FLAG_FIRE_THRESHOLD)
+			return QuestMath.count_gate(float(seen.size()), float(pred.get("value", 0)), QuestMath.width_of(pred), FLAG_FIRE_THRESHOLD)
 		"biome_attractor_emoji_gte":
 			if farm.grid == null:
 				return 0.0
@@ -1152,7 +1086,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 				return 0.0
 			var attractor: Dictionary = biome.get_attractor_state()
 			return QuestMath.soft_gate(attractor.get(str(pred.get("emoji", "")), 0.0),
-					float(pred.get("value", 0.5)))
+					float(pred.get("value", 0.5)), QuestMath.width_of(pred))
 		"biome_eigenvalue_gap_gte":
 			if farm.grid == null:
 				return 0.0
@@ -1161,7 +1095,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 				return 0.0
 			var attractor: Dictionary = biome.get_attractor_state()
 			return QuestMath.soft_gate(attractor.get("eigenvalue_gap", 0.0),
-					float(pred.get("value", 0.15)), PREDICATE_SOFT_WIDTH["biome_eigenvalue_gap_gte"])
+					float(pred.get("value", 0.15)), QuestMath.width_of(pred))
 		"biome_purity_trending":
 			if farm.grid == null:
 				return 0.0

@@ -121,7 +121,7 @@ func _check_intro_voice() -> void:
 
 func _check_gloss() -> void:
 	var reap := {"type": "gate_sequence_contains", "gate": "reap", "count": 1}
-	var form := PredicateGloss.formula(reap, null)
+	var form := PredicateGloss.formula(reap)
 	_check(form.contains("structural count"), "reap formula is a structural count", form)
 	_check(not form.contains("soft_gate"), "reap formula is not a soft_gate at 0", form)
 	_check(not form.contains("≥ 0"), "reap formula does not say ≥ 0", form)

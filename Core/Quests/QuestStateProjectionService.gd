@@ -8,7 +8,7 @@ extends RefCounted
 const MAX_ACTION_HISTORY: int = 256
 
 ## Completion threshold: evaluate_all() must reach this to mark a quest ready.
-const COMPLETION_THRESHOLD: float = 0.85
+const COMPLETION_THRESHOLD: float = QuestMath.COMPLETION_BAR
 
 var _last_observables: Dictionary = {}
 var _action_history: Array = []
@@ -254,12 +254,12 @@ func evaluate_predicate(predicate: Dictionary) -> float:
 	match predicate_type:
 		"purity_at_least":
 			var target := float(predicate.get("value", 0.0))
-			return QuestMath.soft_gate(float(_last_observables.get("purity", 0.0)), target)
+			return QuestMath.soft_gate(float(_last_observables.get("purity", 0.0)), target, QuestMath.width_of(predicate))
 		"purity_at_most":
 			# What Fades: the first predicate where LOW purity is the goal — let the
 			# Bath in, watch Tr(ρ²) fall. Meaningless in the enclave (purity ≡ 1).
 			var target := float(predicate.get("value", 1.0))
-			return QuestMath.soft_gate_inv(float(_last_observables.get("purity", 1.0)), target)
+			return QuestMath.soft_gate_inv(float(_last_observables.get("purity", 1.0)), target, QuestMath.width_of(predicate))
 		"coherence_fell":
 			# The fading witness: proof the ACTIVE biome once held coherence at the
 			# high-water mark ("from") AND stands below "to" now. Asking a player to
@@ -267,12 +267,12 @@ func evaluate_predicate(predicate: Dictionary) -> float:
 			var from := float(predicate.get("from", 0.3))
 			var to := float(predicate.get("to", 0.15))
 			var bname := str(_last_observables.get("biome", ""))
-			var had := QuestMath.soft_gate(float(_coherence_watermark.get(bname, 0.0)), from)
-			var lost := QuestMath.soft_gate_inv(float(_last_observables.get("coherence", 1.0)), to)
+			var had := QuestMath.soft_gate(float(_coherence_watermark.get(bname, 0.0)), from, QuestMath.width_of(predicate))
+			var lost := QuestMath.soft_gate_inv(float(_last_observables.get("coherence", 1.0)), to, QuestMath.width_of(predicate))
 			return QuestMath.smooth_and([had, lost])
 		"coherence_at_least":
 			var target := float(predicate.get("value", 0.0))
-			return QuestMath.soft_gate(float(_last_observables.get("coherence", 0.0)), target)
+			return QuestMath.soft_gate(float(_last_observables.get("coherence", 0.0)), target, QuestMath.width_of(predicate))
 		"active_biome_is":
 			# Arrival gate (Act-0 wayfinding): structural 1/0 on the biome under the
 			# player's feet. biome_evolving can't express this — every scenario biome
@@ -284,7 +284,7 @@ func evaluate_predicate(predicate: Dictionary) -> float:
 			return 1.0 if str(_last_observables.get("biome", "")) == want else 0.0
 		"entropy_at_most":
 			var target := float(predicate.get("value", 1.0))
-			return QuestMath.soft_gate_inv(float(_last_observables.get("entropy", 1.0)), target)
+			return QuestMath.soft_gate_inv(float(_last_observables.get("entropy", 1.0)), target, QuestMath.width_of(predicate))
 		"gate_sequence_contains":
 			var pattern := str(predicate.get("gate", "")).strip_edges().to_lower()
 			var min_count := maxf(1.0, float(predicate.get("count", 1)))
@@ -341,21 +341,22 @@ func evaluate_predicate(predicate: Dictionary) -> float:
 			# record (BerryPhaseRegister freezes a loop when the walk returns to
 			# its seed vertex having enclosed real solid angle).
 			var target := maxf(1.0, float(predicate.get("count", 1)))
-			return QuestMath.soft_gate(float(_last_observables.get("frozen_loops", 0)), target, 0.75)
+			return QuestMath.soft_gate(float(_last_observables.get("frozen_loops", 0)), target, QuestMath.width_of(predicate))
 		"loops_linked":
 			# The knot witness: two frozen loops whose mutual winding is nonzero —
 			# loop A turns about loop B's area axis. On the Bloch sphere nothing
 			# links; the invariant lives one floor up (the Berry lift), and this
 			# integer is its shadow (docs/design/ENGINE_FRONTIER.md, Machine 2).
 			var w := float(absi(int(_last_observables.get("max_mutual_winding", 0))))
-			var have := QuestMath.soft_gate(float(_last_observables.get("frozen_loops", 0)), 2.0, 0.75)
-			var linked := QuestMath.soft_gate(w, maxf(1.0, float(predicate.get("value", 1))), 0.5)
+			var have := QuestMath.soft_gate(float(_last_observables.get("frozen_loops", 0)),
+					QuestMath.LINKED_LOOPS, QuestMath.SOFT_WIDTH["frozen_loops_gte"])
+			var linked := QuestMath.soft_gate(w, maxf(1.0, float(predicate.get("value", 1))), QuestMath.width_of(predicate))
 			return QuestMath.smooth_and([have, linked])
 		"winding_gte":
 			# Graded knot: |mutual winding| of the strongest frozen pair — ±1 is
 			# a simple link, ±2 doubly wound.
 			var w := float(absi(int(_last_observables.get("max_mutual_winding", 0))))
-			return QuestMath.soft_gate(w, maxf(1.0, float(predicate.get("value", 1))), 0.75)
+			return QuestMath.soft_gate(w, maxf(1.0, float(predicate.get("value", 1))), QuestMath.width_of(predicate))
 		"winding_changed_uncut":
 			# What Turns IV: the winding took two different values while no
 			# banked record was lost — the number moved under legal moves alone.
@@ -424,16 +425,16 @@ func evaluate_predicate(predicate: Dictionary) -> float:
 			var d := float(str(_last_observables.get("dynamics", "-1")))
 			if d < 0.0:
 				return 0.0
-			return QuestMath.soft_gate_inv(d, float(predicate.get("value", 0.2)), 0.08)
+			return QuestMath.soft_gate_inv(d, float(predicate.get("value", 0.2)), QuestMath.width_of(predicate))
 		"dynamics_at_least":
 			# Breathing teacher: falling twin of dynamics_at_most.
 			var d := float(str(_last_observables.get("dynamics", "-1")))
 			if d < 0.0:
 				return 0.0
-			return QuestMath.soft_gate(d, float(predicate.get("value", 0.25)), 0.08)
+			return QuestMath.soft_gate(d, float(predicate.get("value", 0.25)), QuestMath.width_of(predicate))
 		"mutual_information_at_least":
 			# Entanglement teacher: max pairwise MI in the active biome, in bits
-			# (Bell pair = 2.0, product state = 0). Wider gate (±0.1) than the
+			# (Bell pair = 2.0, product state = 0). Wider gate than the
 			# defaults because the MI scale runs 0–2, not 0–1.
 			# braid_order: missing cache is unknown, not a scored 0. Gate
 			# inject refreshes MI onto the live ρ so a Bell can move the bar.
@@ -445,15 +446,15 @@ func evaluate_predicate(predicate: Dictionary) -> float:
 					mi = float(qc.get_cached_max_mutual_information())
 			if mi < 0.0:
 				return 0.0
-			return QuestMath.soft_gate(mi, target, 0.1)
+			return QuestMath.soft_gate(mi, target, QuestMath.width_of(predicate))
 		"attractor_emoji_gte":
 			var attractor: Dictionary = _last_observables.get("attractor", {})
 			return QuestMath.soft_gate(attractor.get(str(predicate.get("emoji", "")), 0.0),
-					float(predicate.get("value", 0.5)))
+					float(predicate.get("value", 0.5)), QuestMath.width_of(predicate))
 		"eigenvalue_gap_gte":
 			var attractor: Dictionary = _last_observables.get("attractor", {})
 			return QuestMath.soft_gate(attractor.get("eigenvalue_gap", 0.0),
-					float(predicate.get("value", 0.10)), 0.02)
+					float(predicate.get("value", 0.10)), QuestMath.width_of(predicate))
 		"predict_population_gte":
 			if _last_biome == null or not _last_biome.has_method("predict_population"):
 				return 0.0

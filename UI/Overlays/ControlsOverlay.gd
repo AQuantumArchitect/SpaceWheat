@@ -2155,7 +2155,7 @@ func _arc_inspect_text(it: Dictionary) -> String:
 		if not (p is Dictionary):
 			continue
 		lines.append("· %s" % PredicateGloss.summary(p, qm))
-		lines.append("    %s" % PredicateGloss.formula(p, qm))
+		lines.append("    %s" % PredicateGloss.formula(p))
 		var now_str := PredicateGloss.live(p, qm)
 		if now_str != "":
 			lines.append("    • " + now_str)

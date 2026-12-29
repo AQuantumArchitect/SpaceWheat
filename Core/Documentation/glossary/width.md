@@ -12,7 +12,8 @@ almost like a hard threshold (score swings from near-0 to near-1 over a small ra
 `x`); a wide width spreads partial credit over a broad range, so the progress bar moves
 visibly long before the gate fires.
 
-Defaults are per predicate-type (`QuestManager.PREDICATE_SOFT_WIDTH`), chosen by the
+Defaults are per predicate-type (`QuestMath.SOFT_WIDTH`, read through
+`QuestMath.width_of` by the scorers and the gloss alike), chosen by the
 scale of what's being measured — the design rule
 (`Core/Quests/QuestMath.gd` header comment):
 
@@ -24,8 +25,9 @@ scale of what's being measured — the design rule
 Any predicate instance may override the type default with its own `"width"` field in
 JSON — a single beat can fire crisply (small width, e.g. `first_breath`'s `0.4` on a
 `[0,1]`-scale growth signal) without moving the shared default other flags of the same
-type rely on (`QuestManager._pred_width`).
+type rely on (`QuestMath.width_of`).
 
 Width directly sets the gap between a soft gate's authored `value` and its real firing
 point: `fire_value = center + width · atanh(2·0.85 − 1)`. A wider width means a bigger
-gap — the quoted threshold undersells what the player actually has to reach.
+gap, which is why the gloss prints the firing point (`QuestMath.fire_target`), rounded
+toward the side that completes, and not the authored `value`.

@@ -147,7 +147,8 @@ def test_loom_post_game_soft_locks():
     # The Fusion: one fusion spends the bridge, and the centred soft gate
     # scored "fuse ≥ 1" at 0.5 — it could never fire (dx3).
     qm = _read("Core/Quests/QuestManager.gd")
-    count_types = qm.split("const COUNT_GATE_TYPES", 1)[1].split("\n]", 1)[0]
+    math = _read("Core/Quests/QuestMath.gd")
+    count_types = math.split("const COUNT_GATE_TYPES", 1)[1].split("\n]", 1)[0]
     for t in ("bridge_built_gte", "bridge_braids_gte", "bridge_fused_gte"):
         assert '"%s"' % t in count_types
     assert "QuestMath.count_gate(float(farm.bridge_register.fused_total)" in qm
