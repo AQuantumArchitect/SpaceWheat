@@ -156,6 +156,14 @@ order may pass it. Not measured either way: which of the eleven places are open
 at this beat, the price of each inside, the cap of six charted insides, and
 ripening. Nothing here was charted or ripened by a verb.
 
+Both rows also move with what the lexicon already holds. An inside takes its
+neighbour words from every pair registered there, up to a cap, so words
+registered earlier change what it offers. The same search, run in one process
+after the `words` searches, read 0.631 and 0.182 on the snapshots (under the
+bar) and 0.826 and 0.368 on the fixture. That those searches registering new
+pairs is the cause is read from the code; no run isolated it. The table is from
+`reach` run alone.
+
 ## Main at 3cbd2eff
 
 Run from a `git archive` export, from the same fixture. The bar, the width, the
