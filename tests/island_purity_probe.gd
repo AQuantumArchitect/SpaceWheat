@@ -9,6 +9,17 @@ extends SceneTree
 ##
 ##   godot --headless --script tests/island_purity_probe.gd -- snapshot <save.tres>
 ##   godot --headless --script tests/island_purity_probe.gd -- fixture <beat_id>
+##   godot --headless --script tests/island_purity_probe.gd -- words <save.tres|beat_id>
+##   godot --headless --script tests/island_purity_probe.gd -- reach <save.tres|beat_id>
+##
+## `words` measures the routes that are about WHICH words are learned: one faction's words
+## (the offer's hint), any words picked greedily, the words story deals teach, and one
+## faction's words pumped without the new-north rule. It learns through Farm.discover_icon
+## without ripening anything or asking where the word can be found, so it is more than a
+## player could collect. It takes some fifteen minutes.
+##
+## `reach` asks the narrower question for the unowned words: which of them the places and
+## their insides can offer, and what they read.
 ##
 ## ROW lines are {route, step, t_s, purity, offdiag2, known, note}. t_s is the session
 ## clock. offdiag2 is the part of the purity that comes from off-diagonal entries (the
@@ -19,6 +30,8 @@ const HOLD_CHUNKS := 2
 const CHUNK_S := 10.0      # sim seconds
 const RIPE_CAP_S := 300.0  # sim seconds
 const RELEARN_ROUNDS := 14
+const EXHAUSTIVE_WORDS := 8   # above this a faction's words are searched greedily
+const GREEDY_STEPS := 30
 
 var gsm
 var app_root
@@ -144,6 +157,245 @@ func _relearn(north: String, south: String) -> void:
 	farm.discover_icon(north, south)
 
 
+## The reading after learning `pair` from the held (state, signature), or -1.0 if the
+## game refuses it. Leaves the farm holding the result when it was accepted.
+func _learn_from(state: Dictionary, known: Array, pair: Array) -> float:
+	farm.faction_density.deserialize(state)
+	farm.known_icons = known.duplicate(true)
+	if not farm.discover_icon(pair[0], pair[1]):
+		return -1.0
+	return float(farm.faction_density.get_purity())
+
+
+## Every orientation a register could hold the word in: the reverse too, when it is not a
+## word of its own.
+func _orientations(lex, rec: Dictionary) -> Array:
+	var n := str(rec.get("pole_0", ""))
+	var s := str(rec.get("pole_1", ""))
+	if n == "" or s == "" or n == s:
+		return []
+	var out: Array = [[n, s]]
+	if not lex.has_inverse_word(n, s):
+		out.append([s, n])
+	return out
+
+
+## Highest reading over every set of one faction's words the signature rule allows, one
+## order per set, learned from `state` with an empty signature (the most permissive one).
+func _best_of(words: Array, state: Dictionary, known: Array, seen: Dictionary, chosen: Array, best: Dictionary) -> void:
+	for pair in words:
+		var key: Array = chosen.duplicate()
+		key.append(pair[0] + pair[1])
+		key.sort()
+		var k := "|".join(key)
+		if seen.has(k):
+			continue
+		var p := _learn_from(state, known, pair)
+		if p < 0.0:
+			continue
+		seen[k] = true
+		if p > float(best.p):
+			best.p = p
+			best.words = key
+		_best_of(words, farm.faction_density.serialize(), farm.known_icons.duplicate(true), seen, key, best)
+
+
+## Take the candidate that leaves the reading highest, again and again, from `state` and
+## the signature `sig` (empty unless given), past any dip. Reports the highest reading met and the words held there.
+## A search, not a proof: a better order or set may exist.
+func _greedy(cands: Array, state: Dictionary, route: String, start: String, sig: Array = []) -> Dictionary:
+	var known: Array = sig.duplicate(true)
+	var picked: Array = []
+	var best := {"p": 0.0, "words": []}
+	while picked.size() < GREEDY_STEPS:
+		var top := -1.0
+		var pick: Array = []
+		for pair in cands:
+			var p := _learn_from(state, known, pair)
+			if p > top:
+				top = p
+				pick = pair
+		if pick.is_empty():
+			break
+		_learn_from(state, known, pick)
+		state = farm.faction_density.serialize()
+		known = farm.known_icons.duplicate(true)
+		picked.append(pick[0] + pick[1])
+		_row(route, "%d %s%s" % [picked.size(), pick[0], pick[1]], "from %s" % start)
+		if top > float(best.p):
+			best = {"p": snappedf(top, 0.0001), "words": picked.duplicate()}
+	return best
+
+
+func _deal_words() -> Array:
+	var out: Array = []
+	var stack: Array = [JSON.parse_string(FileAccess.get_file_as_string("res://Core/Quests/data/story_flags.json"))]
+	while not stack.is_empty():
+		var node = stack.pop_front()
+		if node is Dictionary:
+			if str(node.get("reward_north", "")) != "":
+				out.append([str(node.reward_north), str(node.get("reward_south", ""))])
+			stack = node.values() + stack
+		elif node is Array:
+			stack = node + stack
+	return out
+
+
+func _words_routes() -> void:
+	var lex = farm._ensure_icon_atlas()
+	var held: Dictionary = farm.faction_density.serialize()
+	var held_known: Array = farm.known_icons.duplicate(true)
+
+	# A. The words story deals teach, in the campaign's order, on the signature as held.
+	for start in ["as held", "uniform, no words"]:
+		farm.faction_density.deserialize(held if start == "as held" else {})
+		farm.known_icons = held_known.duplicate(true) if start == "as held" else []
+		_row("deal_words", start)
+		for pair in _deal_words():
+			var took: bool = farm.discover_icon(pair[0], pair[1])
+			_row("deal_words", "%s%s" % [pair[0], pair[1]], "%s; from %s" % [
+				"learned" if took else "refused (known, or its north is taken)", start])
+
+	# B. One faction's words, all of them, under the rule; and C. the same words pumped
+	# without the rule, which no verb can do.
+	var names: Array = farm.faction_density.get_faction_names()
+	var overall := {"p": 0.0, "faction": "", "words": [], "start": ""}
+	var free := {"p": 0.0, "faction": ""}
+	var most_words := 0
+	for fname in names:
+		var records: Array = lex.get_icons_for_faction(str(fname))
+		if records.is_empty():
+			continue
+		most_words = maxi(most_words, records.size())
+		var words: Array = []
+		for rec in records:
+			words.append_array(_orientations(lex, rec))
+		var best := {"p": 0.0, "words": []}
+		var exhaustive: bool = records.size() <= EXHAUSTIVE_WORDS
+		for start in ["as held", "uniform"]:
+			var state: Dictionary = held if start == "as held" else {}
+			var before := float(best.p)
+			if exhaustive:
+				_best_of(words, state, [], {}, [], best)
+			else:
+				var found := _greedy(words, state, "faction_greedy", "%s, %s" % [fname, start])
+				if float(found.p) > before:
+					best = found
+			if float(best.p) > before and float(best.p) > float(overall.p):
+				overall = {"p": best.p, "faction": fname, "words": best.words, "start": start}
+		farm.faction_density.deserialize({})
+		var trail: Array = []
+		for rec in records:
+			farm._pump_for_icon(str(rec.pole_0), str(rec.pole_1))
+			trail.append(snappedf(float(farm.faction_density.get_purity()), 0.001))
+		if float(trail.back()) > float(free.p):
+			free = {"p": trail.back(), "faction": fname}
+		print("FACTION %s" % JSON.stringify({"faction": fname, "words": records.size(), "exhaustive": exhaustive,
+			"best_under_rule": snappedf(float(best.p), 0.0001), "set": best.words,
+			"pumped_without_rule": trail}))
+	# The owner's +0.1 alone, without the +0.02 every learn also pays the factions that
+	# share an emoji. No verb does this either.
+	farm.faction_density.deserialize({})
+	var owner_only: Array = []
+	for _k in range(most_words):
+		farm.faction_density.pump(str(names[0]), HamiltonianConfig.ICON_PUMP_OWNER_RATE)
+		owner_only.append(snappedf(float(farm.faction_density.get_purity()), 0.001))
+	print("OWNER_PUMP_ONLY %s" % JSON.stringify(owner_only))
+	print("ONE_FACTION %s" % JSON.stringify({"best_under_rule": overall, "without_rule": free,
+		"most_words_owned": most_words}))
+
+	# D. Any words at all.
+	var all: Array = []
+	for rec in lex.get_all():
+		all.append_array(_orientations(lex, rec))
+	for start in ["as held", "uniform"]:
+		var found := _greedy(all, held if start == "as held" else {}, "any_words_greedy", start)
+		print("GREEDY %s" % JSON.stringify({"start": start, "purity": found.p, "words": found.words}))
+
+
+## E. Unowned words the places can offer. Every authored place is built and every inside
+## to the depth cap is materialized from the registers above it (nothing is charted, paid
+## for or ripened). The greedy takes the orphaned_icons words found: first as if every
+## inside were open, then after learning the seed words that open the insides of the ones
+## it chose.
+func _reach_route() -> void:
+	var held: Dictionary = farm.faction_density.serialize()
+	var held_known: Array = farm.known_icons.duplicate(true)
+	var lex = farm._ensure_icon_atlas()
+	var maker = load("res://Core/Environment/ProceduralIconBiome.gd")
+	var unowned := {}
+	for rec in lex.get_icons_for_faction("orphaned_icons"):
+		for o in _orientations(lex, rec):
+			unowned[o[0] + o[1]] = true
+	for id in farm.world_tree.nodes.keys():
+		if bool(farm.world_tree.nodes[id].get("authored", false)):
+			farm.build_inside(id)
+
+	# word -> {pair, depth, from}: `from` is the word whose inside offers it.
+	var found := {}
+	var level: Array = []
+	var places := {}
+	for reg in _registers():
+		places[reg.biome] = true
+		var k: String = reg.north + reg.south
+		if not found.has(k):
+			found[k] = {"pair": [reg.north, reg.south], "depth": 0, "from": str(reg.biome)}
+			level.append(k)
+	var depth_cap := int(farm.world_tree._generated_rules().get("depth_cap", 3))
+	for d in range(1, depth_cap + 1):
+		var next: Array = []
+		for k in level:
+			var pr: Array = found[k].pair
+			if not _joinable({"north": pr[0], "south": pr[1]}):
+				continue
+			var mat: Dictionary = maker.materialize(
+				{"from_icon": pr[0], "pole_0": pr[0], "pole_1": pr[1]}, "FX_probe_%d" % found.size(), null)
+			if not bool(mat.get("success", false)):
+				continue
+			var qc = mat.quantum_computer
+			for q in range(qc.register_map.num_qubits):
+				var ax: Dictionary = qc.get_emoji_pair_for_qubit(q)
+				var nk: String = str(ax.north) + str(ax.south)
+				if not found.has(nk):
+					found[nk] = {"pair": [str(ax.north), str(ax.south)], "depth": d, "from": k}
+					next.append(nk)
+		level = next
+
+	var cands: Array = []
+	for k in found:
+		if unowned.has(k):
+			cands.append(found[k].pair)
+	var open_all := _greedy(cands, held, "reach_insides_open", "held", held_known)
+	print("REACH_INSIDES_OPEN %s" % JSON.stringify({"places": places.size(), "words_offered": found.size(),
+		"unowned_offered": cands.size(), "p": open_all.p, "words": open_all.words}))
+
+	# The seed words, shallowest first, then the greedy again over what they open.
+	var need := {}
+	for w in open_all.words:
+		var at: String = str(found[w].from)
+		while found.has(at):
+			need[at] = found[at].depth
+			at = found[at].from
+	var order: Array = need.keys()
+	order.sort_custom(func(x, y): return need[x] < need[y])
+	farm.faction_density.deserialize(held)
+	farm.known_icons = held_known.duplicate(true)
+	var seeds: Array = []
+	for k in order:
+		var pr: Array = found[k].pair
+		if not _knows(pr[0], pr[1]) and farm.discover_icon(pr[0], pr[1]):
+			seeds.append(k)
+	var openable: Array = []
+	for k in found:
+		var from: String = found[k].from
+		if unowned.has(k) and (int(found[k].depth) == 0 or _knows(found[from].pair[0], found[from].pair[1])):
+			openable.append(found[k].pair)
+	var after := _greedy(openable, farm.faction_density.serialize(), "reach_after_seeds",
+		"after the seed words", farm.known_icons.duplicate(true))
+	print("REACH_AFTER_SEEDS %s" % JSON.stringify({"p": after.p, "words": after.words,
+		"seed_words": seeds, "unowned_openable": openable.size()}))
+
+
 func _boot() -> void:
 	app_root = load("res://scenes/AppRoot.gd").new()
 	app_root.name = "AppRoot"
@@ -184,7 +436,7 @@ func _run() -> void:
 	gsm = get_root().get_node("GameStateManager")
 	await _boot()
 	await _settle()
-	if mode == "snapshot":
+	if mode == "snapshot" or ((mode == "words" or mode == "reach") and args[1].ends_with(".tres")):
 		if not await gsm.save_load.load_and_apply_path(args[1]):
 			printerr("ISLAND_PURITY_PROBE snapshot did not load")
 			quit(1)
@@ -201,6 +453,13 @@ func _run() -> void:
 	print("WORDS %s" % JSON.stringify(farm.get_known_icons()))
 	print("REGISTERS %s" % JSON.stringify(_registers()))
 	_row("start", "as loaded", "incorporated=%d; %s" % [farm.get_incorporated_icons().size(), await _beat()])
+	if mode == "words" or mode == "reach":
+		if mode == "words":
+			_words_routes()
+		else:
+			_reach_route()
+		quit(0)
+		return
 
 	# 1. Attend every register, then hold the world.
 	var attended := 0

@@ -26,8 +26,8 @@ CASES = {"act3": (None, ("act0", "act1", "act2", "act3")), "act4": ("act3", ("ac
 # Beats that are not on the road to the ending: the milk side arc, the four
 # village paths the drive does not take, and act 4's purity reading.
 # island_stops_asking is a side beat the ending does not wait on, and the drive does
-# not play it: incorporating new words leaves Tr(rho^2) under 0.08, and only forgetting
-# a word and incorporating it again reaches its bar (docs/KNOWN_ISSUES.md).
+# not play it: the new words the drive meets leave Tr(rho^2) under 0.08, and the only route
+# shown to reach its bar is forgetting a word and incorporating it again (docs/KNOWN_ISSUES.md).
 SIDE_BEATS = {"milk_runs_out", "find_the_milk", "milk_at_home", "island_stops_asking",
               "village_path_industrial", "village_path_artisan", "village_path_watched",
               "village_path_cemetery"}

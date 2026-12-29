@@ -25,7 +25,7 @@ session, as a handoff to the next one.
 | 2026-12-21 | [Post-game arcs and playtest read](2026-12-21-postgame-arcs-and-playtest-read.md) | What Fades and The Loom regrouped into arcs (#97); a code read of all 27 beats flags the broken and pre-satisfied ones. |
 | 2026-12-21 | [Demos Acts 2–3 arcs and playtest read](2026-12-21-demos-acts-2-3-arcs-and-playtest-read.md) | Two Countries and What the Land Remembers regrouped into arcs (#95); a code read of the 18 beats flags the broken and pre-satisfied ones. |
 | 2026-12-24 | [Menu presses after paged menus](2026-12-24-stage5-menu-presses.md) | Act 0 menu presses before and after one page list per hat, and which Captain pages may be redundant. |
-| 2026-12-28 | [Island stops asking: reach](2026-12-28-island-stops-asking-reach.md) | Measured: the purity bar is met only by forgetting a word and incorporating it again, and the 300 s fade changes nothing. |
+| 2026-12-28 | [Island stops asking: reach](2026-12-28-island-stops-asking-reach.md) | Measured: the only route shown to meet the purity bar is forgetting a word and incorporating it again; unowned words are not ruled out; the 300 s fade changes nothing. |
 
 The October 2026 campaign restructure, which replaced the hand-wired story
 flags with one compiled spec, is described in [CAMPAIGN](../CAMPAIGN.md) rather

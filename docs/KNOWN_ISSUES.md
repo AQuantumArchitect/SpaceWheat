@@ -15,11 +15,15 @@ doc for full context.
   Demos ending and are playable in part; expect rough edges and acts that do
   not close yet. The game says so at the ending and in the campaign headers.
 
-- **Stay Yourself (`island_stops_asking`) is met only by forgetting a word and
-  learning it again.** Incorporating new words leaves purity Tr(ρ²) at 0.074 or
-  below; the quest needs 0.637 (the beat says 0.55, and the gloss says 0.59).
-  Forgetting one word in the Atlas and incorporating it again nine times
-  completes it. The 300 s decay changes nothing, so the fade the beat describes
+- **Stay Yourself (`island_stops_asking`): the only route shown to meet it is
+  forgetting a word and learning it again.** The quest needs purity Tr(ρ²) of
+  0.637 (the beat says 0.55, and the gloss says 0.59). Forgetting one word in the
+  Atlas and incorporating it again nine times completes it. The hint's route,
+  words from one faction, reads 0.254 at most for a named faction (the 0.505 at
+  7 words and 0.656 at 8 recorded earlier left out the +0.02 every learn pays
+  other factions). New words on the loaded registers read 0.074 or below.
+  Collecting many unowned words from places and their insides is not ruled out
+  and not shown. The 300 s decay changes nothing, so the fade the beat describes
   does not happen. Main has the same pump and bar. It is a side beat: the ending
   does not wait on it, and no number was changed. Measurements and the owner's
   options: `docs/history/2026-12-28-island-stops-asking-reach.md`.

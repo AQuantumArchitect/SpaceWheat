@@ -2,18 +2,30 @@
 
 A measurement. No number, predicate, rule or story line was changed.
 
-**Answer: yes, by one route only, and it is not the one the beat describes.**
-Incorporating new words does not get there (the reading stayed at or below
-0.074). Forgetting one word in the Atlas and incorporating it again, nine times,
-does: 0.69, and the beat completes. On main the same pump gives the same curve.
+**Answer: yes. One route is shown to work, and it is not the one the beat
+describes.** Forgetting one word in the Atlas and incorporating it again, nine
+times, reads 0.69 and completes the beat. On main the same pump gives the same
+curve.
+
+- The route the hint names, words from one faction, does not get there for any
+  named faction (0.254 at most).
+- Incorporating the new words on the registers of the places then loaded does not
+  either (0.074 or below).
+- **One route is not ruled out**: collecting many words that no faction claims
+  (`orphaned_icons`) out of places and their insides. Whether a player can do it
+  in play is dark (see "Which words", below).
 
 The probe is [`tests/island_purity_probe.gd`](../../tests/island_purity_probe.gd):
 
     godot --headless --script tests/island_purity_probe.gd -- snapshot <save.tres>
     godot --headless --script tests/island_purity_probe.gd -- fixture island_stops_asking
+    godot --headless --script tests/island_purity_probe.gd -- words <save.tres or beat>
+    godot --headless --script tests/island_purity_probe.gd -- reach <save.tres or beat>
 
-It calls the functions the verbs call (the instrument's actions, the Atlas
-forget, the paid skip). It does not press keys.
+The first two call the functions the verbs call (the instrument's actions, the
+Atlas forget, the paid skip). `words` and `reach` learn words through
+`Farm.discover_icon` alone, without ripening, paying or charting. None presses
+keys.
 
 ## What the predicate reads
 
@@ -32,9 +44,11 @@ forget, the paid skip). It does not press keys.
 
 - ρ starts uniform (1/102 on the diagonal, nothing off it).
 - One thing writes it in play: learning a pair that is not already known
-  (`Farm.discover_icon`, `_pump_for_icon`). Each owner faction of the pair gets
-  +0.1 of the diagonal weight, every other faction whose cloud holds either
-  emoji gets +0.02, taken in proportion from the rest.
+  (`Farm.discover_icon`, `_pump_for_icon`): a verb or a story deal's reward.
+  Each owner faction of the pair gets +0.1 of the diagonal weight; every faction
+  whose cloud holds either emoji, except the first owner, gets +0.02; each is
+  taken in proportion from the rest. A pair whose north is already in a known
+  word is refused.
 - **Nothing creates an off-diagonal entry.** `faction_kick_coherence` and
   `apply_icon_learned` have no caller in the game's scripts, and every reading
   here had exactly 0 off the diagonal. The 300 s decay only multiplies
@@ -43,8 +57,8 @@ forget, the paid skip). It does not press keys.
   do not happen.
 - Incorporating a word already known consumes the ripened loop and pumps
   nothing.
-- So the ceiling is set by how often one pair can be learned, and by how many
-  factions share its two emoji. No Lindblad term of any biome enters. `K_TIE`
+- So the ceiling is set by which pairs can be learned, how often, and how many
+  factions share their emoji. No Lindblad term of any biome enters. `K_TIE`
   and `TIE_FLOOR` (stage 1) are spring stiffnesses of the field drawing
   (`Core/Visualization/FieldForceLayout.gd`); nothing here reads them.
 
@@ -61,8 +75,8 @@ fixture is `start_at_beat island_stops_asking`. Both snapshots read alike.
 | strike every plot, hold 10 sim-s | 0.0735 | 0.0539 | 0.0539 |
 | pause, 120 physics frames | 0.0735 | 0.0539 | 0.0539 |
 | the past and back | 0.0735 | 0.0539 | dark (no past on main) |
-| incorporate every new word on a register | 0.053 to 0.074 | 0.026 to 0.061 | 0.028 to 0.043 |
-| one Cull of a neighbour, then hold 10 sim-s (run after the loop) | unchanged at 0.961 | refused (not affordable) | dark (probe cannot call it) |
+| incorporate every new word on a register | 0.053 to 0.074 | 0.028 to 0.061 | 0.028 to 0.043 |
+| one Cull of a neighbour, then hold 10 sim-s (run after the loop) | unchanged at 0.961 | unchanged at 0.961 (one earlier run could not afford the Cull) | dark (probe cannot call it) |
 | hold after the loop, 20 sim-s | 0.961 | 0.961 | 0.961 |
 
 The waits are short because the reading is flat: nothing in them writes ρ.
@@ -73,13 +87,13 @@ Forget one word (Atlas, Lexicon page, Q), track it, let it ripen, incorporate
 | Round | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | purity, act 5 snapshot | 0.056 | 0.079 | 0.122 | 0.181 | 0.256 | 0.346 | 0.449 | 0.564 | 0.691 | 0.828 | 0.961 |
-| purity, fixture | 0.046 | 0.070 | 0.116 | 0.179 | 0.257 | 0.349 | 0.455 | 0.571 | 0.699 | 0.838 | 0.961 |
+| purity, fixture | 0.047 | 0.070 | 0.116 | 0.179 | 0.257 | 0.349 | 0.455 | 0.571 | 0.699 | 0.838 | 0.961 |
 
 The quest completed in round 9 (act 5 and fixture). Each round needed one
-ripening: 0 to 10 sim-s on the snapshots, 70 to 130 sim-s on the fixture, in
-steps of 10, stepping that biome alone. A wait that passed 300 sim-s without
-ripening added nothing and was tried again the next round (the act 6 run lost
-round 9 that way and completed in round 10).
+ripening: 0 to 20 sim-s on the snapshots, 70 to 240 sim-s on the fixture, in
+steps of 10, stepping that biome alone; it varies between runs. A wait that
+passed 300 sim-s without ripening added nothing and was tried again the next
+round (one act 6 run lost round 9 that way and completed in round 10).
 
 Where thirty relearns of one word level off (no ripening waited for; the
 highest of the branch runs, which differ only in the third decimal):
@@ -89,6 +103,58 @@ highest of the branch runs, which differ only in the third decimal):
 | limit | 0.961 | 0.887 | 0.887 | 0.887 | 0.790 | 0.555 | 0.549 | 0.257 | 0.213 | 0.156 | 0.058 |
 
 Five of these pass 0.637.
+
+## Which words
+
+The quest needs 0.637. The act 5 and act 6 snapshots read alike.
+
+**Story deals.** Eight words are taught as quest rewards (market contracts teach
+none). On the snapshots seven are refused (known, or the north is taken) and the
+eighth reads 0.071. On the fixture four are learned and it ends at 0.051. From a
+uniform state with no words, all eight read 0.050, and never above 0.067.
+
+**One faction's words.** Every word the faction owns, whether or not it can be
+found anywhere, learned on an empty signature from the loaded state and from
+uniform. Factions with up to eight words were searched over every set the north
+rule allows (one order per set). The best named factions:
+
+| Faction | Words | Best |
+|---|---|---|
+| Volcanic Foundry | 8 | 0.254 |
+| Millwright's Union | 4 | 0.136 to 0.205 |
+| Hearth Keepers | 6 | 0.182 to 0.191 |
+| Carrion Throne | 4 | 0.181 |
+
+**The figures recorded before.** This list said one faction's words read 0.505 at
+7 words and 0.656 at 8, and that the largest faction owns 8. Those are the
+owner's +0.1 alone (the probe prints the same series as `OWNER_PUMP_ONLY`). Every
+learn also pays +0.02 to each other faction that shares an emoji, which takes
+weight back from the owner. With that, the 8-word faction reads 0.248 even with
+the north rule switched off. No verb pumps the owner alone, so 0.656 is not
+reachable that way. "8" is the most among named factions.
+
+**The unowned words.** `orphaned_icons` is one of the 102 factions and owns 103
+words. A greedy search of them on an empty signature reads 0.93 (0.96 on the
+fixture) with twelve words; a greedy over all words reads 0.93 to 0.96 from the
+loaded state (from uniform the same greedy sticks at 0.154, so it is a weak
+search). The words alone are therefore no limit. What limits them is finding
+them. `reach` builds all eleven authored places, materializes every inside to the
+depth cap, and searches the unowned words offered, on the signature as held:
+
+| | act 5 / act 6 snapshot | fixture |
+|---|---|---|
+| unowned words offered anywhere | 34 | 37 |
+| as if every inside were open | 0.723 | 0.852 |
+| after learning the seed words that open the chosen insides | 0.237 | 0.386 |
+
+The first row is above the bar but leaves out the cost of opening the insides,
+and each inside opens only when its seed word is incorporated, which pays other
+factions and takes norths. The second row counts that, in one order (all seeds
+first), with one choice of seeds, by a greedy. It is not an upper bound. So
+**whether a player can reach 0.637 with new words is dark**: a better choice or
+order may pass it. Not measured either way: which of the eleven places are open
+at this beat, the price of each inside, the cap of six charted insides, and
+ripening. Nothing here was charted or ripened by a verb.
 
 ## Main at 3cbd2eff
 
@@ -111,9 +177,10 @@ evolve while it prints. It was not reproduced by keys and was not fixed.
 
 ## Options for the owner
 
-1. **Say the route, change nothing else.** One hint line. Cost: the story then
-   teaches forgetting a word to learn it again nine times, and "stay yourself
-   ... keep taking" still promises a fade that does not happen.
+1. **Say the route, change nothing else.** One hint line, replacing "take words
+   from ONE faction", which does not work. Cost: the story then teaches
+   forgetting a word to learn it again nine times, and "stay yourself ... keep
+   taking" still promises a fade that does not happen.
 2. **A completed ripening pumps, known word or not.** This is the orbit the
    beat's text describes, with no Atlas step: the same curve, so nine ripenings
    of one word. Cost: a rule change in the incorporation path; `faction_density`
@@ -123,8 +190,8 @@ evolve while it prints. It was not reproduced by keys and was not fixed.
    Without option 2 this only makes the beat harder. Cost: a change in the
    native engine and a new build for every platform; identity bands and market
    affinity would fall while the player stands still; tau 300 s against a
-   ripening of up to 130 s is not measured.
+   ripening of up to 240 s is not measured.
 
-Lowering the bar alone is not on the list: without forgetting, the reading moves
-between 0.026 and 0.074 and goes down as often as up, so no bar in that range
-would mean a life lived on purpose.
+Lowering the bar alone is not on the list: what new words read depends on which
+are picked and in what order, from 0.03 on the loaded registers to 0.39 in the
+search above, and it goes down as often as up.
