@@ -2883,19 +2883,24 @@ func run_additional_cycles(cycles: int, biome_names: Array = []) -> Dictionary:
 func run_time_skip_cycles(cycles: int, dt: float = LOOKAHEAD_DT, biome_names: Array = []) -> Dictionary:
 	if _deterministic_stepper == null:
 		return {"success": false, "error": "no_stepper", "evolved_steps": 0}
-	# Propagate any pending operator changes (gate inject, mode switch, icon learn) to the
-	# C++ backend BEFORE evolving. Without this, the time-skip / buffering-off path leaves
-	# the C++ engine with stale H/L (the silent twin) — only the live buffering refill
-	# processed re-registers before. Now the canonical native path picks them up too.
-	# Queued lookahead packets are STALE for this purpose (built from pre-skip ρ snapshots
-	# against pre-skip registrations) AND they block _process_pending_reregisters (it
-	# refuses to touch the engine while packets are queued) — which left the engine at a
-	# stale dimension after inject/load, so evolve_single_biome silently no-opped and the
-	# biome froze through the whole skip. Drop them; the live refill re-queues from the
-	# post-skip state anyway.
-	_packet_queue.clear()
-	_process_pending_reregisters()
+	_ready_engine_for_direct_steps()
 	return _deterministic_stepper.run_time_skip_cycles(cycles, dt, biome_names)
+
+
+## Before a time skip steps at once: the engine takes every graph as it is now (a Cull
+## or Grow changed its size, a gate or a learned icon its H or L). A packet queued or
+## computing was built from before these steps, and while one is computing the engine
+## refuses new operators: _process_pending_reregisters waits for it, and nothing collects
+## it inside a synchronous loop, so a resized graph would be skipped for every step.
+## Drop both (the live refill queues again from the stepped state), then re-register.
+func _ready_engine_for_direct_steps() -> void:
+	_packet_queue.clear()
+	if not _active_packet_request.is_empty():
+		lookahead_engine.cancel_lookahead_job(true)  # waits for the job, discards its result
+		_mark_awaiting_packet(_active_packet_request.get("active_flags", []), false)
+		_active_packet_request.clear()
+		_packet_started_at_ms = 0
+	_process_pending_reregisters()
 
 
 func reset_stride_carry(biome_name: String = "") -> void:

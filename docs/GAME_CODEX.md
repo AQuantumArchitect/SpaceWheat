@@ -167,8 +167,10 @@ information, which `BiomeEvolutionBatcher` plays back into ρ one phrame at a ti
 It keeps its own copy of the builders' H/L: every write to `hamiltonian` or
 `lindblad_operators` stamps `QuantumComputer.operator_epoch`, and the batcher
 re-registers a biome whose epoch moved (holding it still, frames dropped, until
-the engine is free to take the new operators). A physics-signature check is the
-backstop.
+the engine is free to take the new operators). A time skip steps at once, so it
+first discards the packet being computed and re-registers: a Cull or a Grow just
+before it never leaves the engine at the old size (`tests/test_cull_steps.py`). A
+physics-signature check is the backstop.
 
 Everything else that writes ρ (a strike, a gate, a Spark jolt, a standing
 contract's tick, a load, a rig driver) stamps `QuantumComputer.state_epoch`. When
