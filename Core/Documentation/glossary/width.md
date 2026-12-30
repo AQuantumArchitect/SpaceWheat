@@ -22,10 +22,10 @@ scale of what's being measured — the design rule
 - accumulated phase/time → width ≈ **0.1**
 - spectral gap (range `0–0.3`) → width ≈ **0.02–0.03**
 
-Any predicate instance may override the type default with its own `"width"` field in
-JSON — a single beat can fire crisply (small width, e.g. `first_breath`'s `0.4` on a
-`[0,1]`-scale growth signal) without moving the shared default other flags of the same
-type rely on (`QuestMath.width_of`).
+The types in `QuestMath.WIDTH_OVERRIDE_TYPES` (standing, signature size and growth,
+spectral gap) also read a predicate's own `"width"` field in JSON, so a single beat can
+fire crisply without moving the shared default other flags of the same type rely on
+(`QuestMath.width_of`). A `width` written on any other type is not read.
 
 Width directly sets the gap between a soft gate's authored `value` and its real firing
 point: `fire_value = center + width · atanh(2·0.85 − 1)`. A wider width means a bigger

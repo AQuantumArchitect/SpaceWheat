@@ -75,9 +75,28 @@ const AT_LEAST_ONE_TYPES: Array[String] = [
 const LINKED_LOOPS := 2.0
 
 
-## The width the scorer uses for `pred`: its own `width` override, else its type's.
+## Types whose scorer reads a predicate's own `width`. A `width` written on any
+## other type is not read: that type is scored at its width in the table.
+const WIDTH_OVERRIDE_TYPES: Array[String] = [
+	"standing_gte", "signature_size_gte", "signature_growth_gte",
+	"biome_spectral_gap_gte", "biome_spectral_gap_lte",
+]
+
+
+## The width the scorer uses for `pred`: its type's, or its own `width` where the
+## type reads one.
 static func width_of(pred: Dictionary) -> float:
-	return float(pred.get("width", SOFT_WIDTH.get(str(pred.get("type", "")), DEFAULT_SOFT_WIDTH)))
+	var t := str(pred.get("type", ""))
+	var by_type := float(SOFT_WIDTH.get(t, DEFAULT_SOFT_WIDTH))
+	return float(pred.get("width", by_type)) if t in WIDTH_OVERRIDE_TYPES else by_type
+
+
+## A bar as printed: rounded to `places` toward the side that completes (up for
+## "at least", down for "at most"), so reaching the printed number is enough.
+static func toward_completion(x: float, falling: bool = false, places: int = 2) -> float:
+	var step := pow(10.0, places)
+	var units: float = floor(x * step + 0.000001) if falling else ceil(x * step - 0.000001)
+	return units / step
 
 
 ## The authored number the scorer centres its gate on (`value`, or `count`).

@@ -15,6 +15,11 @@ doc for full context.
   Demos ending and are playable in part; expect rough edges and acts that do
   not close yet. The game says so at the ending and in the campaign headers.
 
+- **Two beats write a gate width that is not read.** The Mill Runs (`mill_wakes`,
+  Village 💨 ≥ 0.12) and `lantern_teaching` (Lanternfall 🪔 ≥ 0.55) each write
+  `width: 0.02`, but a population gate is scored at width 0.05, so they complete at
+  0.163 and 0.593. At the written width they would complete at 0.137 and 0.567.
+  Which one is wanted is a pacing decision that has not been made.
 - **Stay Yourself (`island_stops_asking`): the only route shown to meet it is
   forgetting a word and learning it again.** The quest needs purity Tr(ρ²) of
   0.637 (the beat says 0.55; the gloss names 0.64). Forgetting one word in the

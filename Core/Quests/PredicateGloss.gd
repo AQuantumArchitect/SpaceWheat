@@ -459,12 +459,9 @@ static func live(pred: Dictionary, qm = null) -> String:
 	return ""
 
 
-## A target as printed: rounded to `places` toward the side that completes (up
-## for "at least", down for "at most"), so reaching the named number is enough.
+## A target as printed (QuestMath.toward_completion).
 static func _bar(x: float, falling: bool = false, places: int = 2) -> String:
-	var step := pow(10.0, places)
-	var units: float = floor(x * step + 0.000001) if falling else ceil(x * step - 0.000001)
-	return "%.*f" % [places, units / step]
+	return "%.*f" % [places, QuestMath.toward_completion(x, falling, places)]
 
 
 static func _soul_floor(farm) -> float:

@@ -171,12 +171,13 @@ static func line(pred: Dictionary, reading: Dictionary = {}) -> Dictionary:
 			var atom := str(pred.get("atom", ""))
 			var op := ">=" if t == "biome_state_gte" else "<="
 			var kind := "measured" if _num(have) else "dark"
-			var th := GlyphLanguage.threshold(atom, op, _f(target), have, kind)
+			var bar := QuestMath.toward_completion(_f(target), op == "<=")
+			var th := GlyphLanguage.threshold(atom, op, bar, have, kind)
 			return _scoped(t, biome, reading, [th], [atom], met)
 		"biome_attractor_emoji_gte":
 			var emo := str(pred.get("emoji", ""))
 			var kind2 := "forecast"
-			var th2 := GlyphLanguage.threshold(emo, ">=", _f(target), have, kind2)
+			var th2 := GlyphLanguage.threshold(emo, ">=", QuestMath.toward_completion(_f(target)), have, kind2)
 			return _scoped(t, biome, reading, [th2], [emo], met)
 		"atom_in_biome":
 			var word := str(pred.get("atom", ""))
@@ -201,8 +202,9 @@ static func line(pred: Dictionary, reading: Dictionary = {}) -> Dictionary:
 			return _ledger(t, biome + " loops", [LOOP],
 					[_cmp(LOOP, have, ">=", pred.get("count", 1))], met)
 		"biome_loops_linked":
+			# A soft gate: the winding that completes is past the authored one.
 			return _ledger(t, biome + " linked", [BRIDGE],
-					[_cmp(BRIDGE, have, ">=", pred.get("value", 1))], met)
+					[_cmp(BRIDGE, have, ">=", QuestMath.fire_target(pred))], met)
 		"biome_loop_closed_upstairs":
 			return _ledger(t, biome + " lift", [LOOP], [_cmp(LOOP, have, ">=", 1)], met)
 		"biome_linking_valid":

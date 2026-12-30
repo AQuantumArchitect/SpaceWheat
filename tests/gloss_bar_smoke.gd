@@ -9,6 +9,7 @@ extends "res://tests/smoke_test_base.gd"
 ## Run: godot --headless --path . --script tests/gloss_bar_smoke.gd
 
 const PredicateGloss := preload("res://Core/Quests/PredicateGloss.gd")
+const ChargeGlyph := preload("res://Core/Story/ChargeGlyph.gd")
 
 const ATOM := "💨"
 
@@ -51,6 +52,8 @@ class StubGauge:
 
 class StubRegisterMap:
 	var coordinates := {}
+	var num_qubits := 0
+	var axes := {}
 
 
 class StubBerry:
@@ -127,6 +130,8 @@ class Manager extends "res://Core/Quests/QuestManager.gd":
 var r := Reading.new()
 var qm: Manager
 var farm := StubFarm.new()
+## The atom the stub biome seats for a biome_state reading.
+var _atom := ATOM
 
 
 func _init() -> void:
@@ -147,7 +152,7 @@ func _set_reading(t: String, x: float) -> void:
 	for i in range(int(x) if t.begins_with("atom_") else 0):
 		atoms["a%d" % i] = {}
 	if t.begins_with("biome_state"):
-		atoms[ATOM] = {"qubit": 0, "pole": 0}
+		atoms[_atom] = {"qubit": 0, "pole": 0}
 	farm.grid.biome.quantum_computer.register_map.coordinates = atoms
 	farm.known_icons = []
 	farm.known_icons.resize(int(x) if t.begins_with("signature") else 0)
@@ -156,6 +161,7 @@ func _set_reading(t: String, x: float) -> void:
 
 
 func _score(pred: Dictionary, x: float) -> float:
+	_atom = str(pred.get("atom", ATOM))
 	_set_reading(str(pred["type"]), x)
 	return qm.evaluate_predicate_score(pred)
 
@@ -304,8 +310,67 @@ func _run() -> void:
 				"score %f — %s" % [s, ft])
 	_seen["coherence_fell"] = true
 
+	_authored_bars()
+	_glyph_rows()
+
 	for t in QuestMath.SOFT_WIDTH:
 		_check(_seen.has(t), "every kind with a width of its own has a case: %s" % t)
 
 	qm.free()
 	_finish("gloss bar smoke")
+
+
+## The predicate of `type` that the compiled story asks in beat `id`.
+func _authored(id: String, type: String) -> Dictionary:
+	var flags = JSON.parse_string(FileAccess.get_file_as_string("res://Core/Quests/data/story_flags.json"))
+	for f in flags:
+		if f["id"] == id and f["arc_quest"] != null:
+			for p in f["arc_quest"]["state_predicates"]:
+				if p["type"] == type:
+					return p
+	_check(false, "beat %s asks a %s" % [id, type])
+	return {}
+
+
+## Two authored beats write a `width` the biome_state scorer does not read.
+## Where they complete is pinned as a number, so a changed width shows.
+func _authored_bars() -> void:
+	for c in [["mill_wakes", 0.163, 0.164, "≥ 0.17"], ["lantern_teaching", 0.593, 0.594, "≥ 0.60"]]:
+		var pred := _authored(c[0], "biome_state_gte")
+		if pred.is_empty():
+			continue
+		var under := _score(pred, c[1])
+		var over := _score(pred, c[2])
+		_check(under < QuestMath.COMPLETION_BAR, "%s does not complete at %.3f" % [c[0], c[1]], "score %f" % under)
+		_check(over >= QuestMath.COMPLETION_BAR, "%s completes at %.3f" % [c[0], c[2]], "score %f" % over)
+		var text := PredicateGloss.summary(pred, qm)
+		_check(text.ends_with(c[3]), "%s is named %s" % [c[0], c[3]], text)
+
+
+func _row(pred: Dictionary) -> String:
+	return str(ChargeGlyph.line(pred, ChargeGlyph.read(pred, qm, farm))["sentence"])
+
+
+## The Arc page's charge row names the number its gloss names.
+func _glyph_rows() -> void:
+	var knot := _authored("the_knot", "biome_loops_linked")
+	var named := int(_named(PredicateGloss.summary(knot, qm), "winding ≥ ([0-9]+)"))
+	_check(named == 3, "the knot's gloss names winding 3", str(named))
+	for c in [[named - 1, "🚦❌"], [named, "🚦✅"]]:
+		r.winding = c[0]
+		_set_reading("biome_loops_linked", 0.0)
+		var row := _row(knot)
+		_check(row.contains("≥ %d➿" % named) and row.ends_with(c[1]),
+				"the knot's row at winding %d asks what the gloss asks" % c[0], row)
+
+	for c in [[_authored("mill_wakes", "biome_state_gte"), "[.17]", "0.17"],
+			[_authored("lantern_teaching", "biome_state_gte"), "[.6]", "0.60"],
+			[{"type": "biome_state_lte", "biome": "Village", "atom": ATOM, "value": 0.25}, "[.2]", "0.20"],
+			[_authored("mill_wakes", "biome_attractor_emoji_gte"), "[.45~]", "0.45"]]:
+		var pred: Dictionary = c[0]
+		_atom = str(pred.get("atom", ATOM))
+		_set_reading(str(pred["type"]), 0.0)
+		var row := _row(pred)
+		var text := PredicateGloss.summary(pred, qm)
+		_check(row.contains(c[1]) and text.ends_with(c[2]), "row and gloss name one bar: %s" % c[2],
+				"%s / %s" % [row, text])
