@@ -50,6 +50,16 @@ doc for full context.
   gate reads 0 in that state. So the drain and dark-state behaviour these places'
   descriptions tell of does not happen at load. Which registers they should seat,
   or what their data should say, is undecided; no physics was changed.
+
+  A second run in review added three readings, the same on both trees. Once ⚱
+  holds population (a 1.0 rad ry kick), ShrineOfAshes' gated jump does work:
+  purity falls from 1.000000 to 0.931166 over 200 phrames and ⚱ grows from
+  0.2298 to 0.2775. NullingChamber's populations stay at 0.2300/0.7700 after
+  the same kick, so its Hamiltonian does not move them either. And five more
+  open places in `biomes.json` print the same line with zero operators:
+  WheelOfHours, LaserGlint, TwofacedTide, BrittleDawn and MothGarden. The
+  campaign seats none of those five, so three is the count for the campaign's
+  world and eight of the ten open places is the count for the data.
 - **Three action chips read fully silent**: spark.R (act 6), operator.F
   (act 7), druid.F (act 8). Not yet confirmed real vs. a phantom (see the
   project's own precedent for that diagnosis in `docs/design/PRE_LAUNCH_GAPS.md`) —
