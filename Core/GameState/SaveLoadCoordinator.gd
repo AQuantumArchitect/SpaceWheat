@@ -116,6 +116,18 @@ func save_game(slot: int) -> bool:
 	return false
 
 
+## The manual slot a save button may write without asking: the run's own (the one it last
+## loaded or saved), else the first empty one. -1: every slot holds another run's save and
+## the player picks on the Save page. find_best_save_slot is for reading, never for this.
+func writable_save_slot() -> int:
+	if _gsm.last_active_slot >= 0:
+		return _gsm.last_active_slot
+	for s in range(SaveStore.NUM_SAVE_SLOTS):
+		if not SaveStore.save_exists(s):
+			return s
+	return -1
+
+
 func save_game_to_path(path: String) -> bool:
 	if not _gsm.active_farm:
 		push_error("SaveLoadCoordinator: no active game to save")
@@ -205,6 +217,14 @@ func load_and_apply(slot: int) -> bool:
 	return true
 
 
+## A load by path (autosave ring, story shelf) names no manual slot. The slot stays the
+## run's own only when the loaded state is that same run; another run's state has none.
+func _keep_own_slot_for(state: GameState) -> void:
+	var farm = _gsm.active_farm
+	if farm == null or str(farm.run_id) == "" or str(farm.run_id) != state.run_id:
+		_gsm.last_active_slot = -1
+
+
 func load_and_apply_path(save_path: String) -> bool:
 	if _gsm.active_farm:
 		_gsm.phase = SessionLifecycle.SessionPhase.BOOTING
@@ -212,6 +232,7 @@ func load_and_apply_path(save_path: String) -> bool:
 		if not state_pre:
 			_gsm.phase = SessionLifecycle.SessionPhase.IDLE
 			return false
+		_keep_own_slot_for(state_pre)
 		await _gsm.session_lifecycle.shutdown_session(true, false)
 		await _attach_state_to_fresh_farm(state_pre)
 		_gsm.phase = SessionLifecycle.SessionPhase.RUNNING
@@ -222,6 +243,7 @@ func load_and_apply_path(save_path: String) -> bool:
 	if not state:
 		_gsm.phase = SessionLifecycle.SessionPhase.IDLE
 		return false
+	_keep_own_slot_for(state)
 	await _attach_state_to_fresh_farm(state)
 	_gsm.phase = SessionLifecycle.SessionPhase.RUNNING
 	return true

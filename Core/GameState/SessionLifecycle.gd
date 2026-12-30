@@ -61,8 +61,6 @@ func start_session(load_slot: int = -1, scenario_id: String = SaveStore.DEFAULT_
 			push_warning("SessionLifecycle: slot %d missing or incompatible — starting a fresh '%s' instead" % [
 				load_slot, SaveStore.DEFAULT_SCENARIO_ID])
 			load_slot = -1
-			_gsm.session_load_slot = -1
-			_gsm.last_active_slot = -1
 			state = build_new_session_state(SaveStore.DEFAULT_SCENARIO_ID)
 			if not state:
 				push_error("SessionLifecycle: fallback scenario '%s' could not be loaded" % SaveStore.DEFAULT_SCENARIO_ID)
@@ -78,6 +76,8 @@ func start_session(load_slot: int = -1, scenario_id: String = SaveStore.DEFAULT_
 	_gsm.current_state = state
 	_gsm.current_scenario_id = state.scenario_id if state else scenario_id
 	_gsm.session_load_slot = load_slot
+	# A run booted from a slot owns it; a fresh run owns none.
+	_gsm.last_active_slot = load_slot
 
 	if reset_farm and _gsm.active_farm:
 		var old_farm = _gsm.active_farm

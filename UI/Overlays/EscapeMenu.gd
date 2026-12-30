@@ -85,6 +85,8 @@ const NUM_KEEP_SLOTS := 3
 # and this run's story shelf (one row per beat, from row 6) — the last two are
 # load/inspect only, the game writes them.
 const FIRST_STORY_ROW := NUM_KEEP_SLOTS + SaveStore.NUM_AUTO_SLOTS
+## Shown on the Save page when a save button found no slot it may write unasked.
+const NO_SLOT_LINE := "nothing was saved: all %d slots are full. Pick the one this run replaces."
 # Story rows shown at once; the page follows the selection.
 const STORY_PAGE_ROWS := 4
 
@@ -128,6 +130,7 @@ var _pending_action: int = PendingAction.NONE
 var _keep_slot: int = 0
 var _keep_peeking: bool = false  # E toggles expanded save-slot inspector
 var _story_rows: Array = []      # SaveStore.list_story_shelf of the live run
+var _no_slot: bool = false       # a save button sent the player here to pick a slot
 var _run_peeking: bool = false   # E toggles expanded run-stats inspector
 var _new_item: int = 0           # selected scenario index in New tab
 var _new_peeking: bool = false   # E toggles scenario detail panel
@@ -497,6 +500,12 @@ func _build_run_body() -> void:
 
 func _build_keep_body() -> void:
 	_body_box.add_child(_make_section_header("save slots"))
+	if _no_slot:
+		var why := _make_muted_label(NO_SLOT_LINE % NUM_KEEP_SLOTS, 13)
+		why.name = "MenuNoSlotLine"
+		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		why.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+		_body_box.add_child(why)
 	for i in range(NUM_KEEP_SLOTS):
 		_body_box.add_child(_make_keep_slot_row(i))
 	_body_box.add_child(_make_spacer(4))
@@ -1590,6 +1599,7 @@ func _show_tab(tab: int) -> void:
 		return
 	_keep_peeking = false
 	_run_peeking = false
+	_no_slot = false
 	_beat_pick_level = 0
 	_current_tab = tab
 	var target_frame: String = TAB_TO_FRAME.get(tab, FRAME_RUN)
@@ -1955,8 +1965,8 @@ func _confirm_save_and_act() -> void:
 	var action := _pending_action
 	match action:
 		PendingAction.QUIT, PendingAction.RESTART:
-			if not _autosave_before_action(action):
-				return  # refusal already spoke; leave the confirm armed
+			if not _save_before_leaving():
+				return  # the Save page is open, or the refusal spoke and the confirm stays armed
 			_execute_pending_action()
 		PendingAction.DEV_RESTART:
 			_execute_pending_action()
@@ -2006,38 +2016,31 @@ func _execute_pending_action() -> void:
 			_dismiss_confirm()
 			_do_start_new_scenario()
 
-## Returns true when it is safe to go ahead with the quit/restart: either the
-## run was written, or there was no run to write. Returns false ONLY when a real
-## save was attempted and failed — quitting through a failed save would discard
-## the session silently, which is the one outcome this button must never have.
-func _autosave_before_action(action: int) -> bool:
+## The one writer behind "save & resume", "save & quit" and "save & restart". True when it
+## is safe to go on: the run was written, or there was no run to write. It never writes over
+## a save that is not this run's: with no slot it may write unasked it writes nothing, opens
+## the Save page and says why. A failed write is refused and nothing else happens.
+func _save_before_leaving() -> bool:
 	var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
 	if not gsm or not ("save_load" in gsm) or not _has_loaded_game():
 		return true
-	var slot := _pick_auto_save_slot(gsm, action)
+	var slot: int = gsm.save_load.writable_save_slot()
+	if slot < 0:
+		_ask_for_a_slot()
+		return false
 	if gsm.save_load.save_game(slot):
 		return true
 	RefusalVoice.refuse("Save", "slot %d could not be written — your run is still here" % (slot + 1))
 	return false
 
-## Both QUIT and RESTART autosave into the slot THIS RUN CAME FROM. One
-## resolution, no per-action special case.
-##
-## The QUIT branch used to read `gsm.get("last_saved_slot")` — a property no
-## GameStateManager has ever defined (it is `last_active_slot`). `get()` on a
-## missing property returns null, so the guard fell through to -1 and QUIT
-## always resolved to slot 0. A player who loaded slot 3, played, and chose
-## "save & quit" had that run written over slot 1, destroying an unrelated save.
-## `_action` is deliberately unused: QUIT and RESTART resolve identically now.
-## The parameter stays so callers and the smoke test keep one call shape.
-func _pick_auto_save_slot(gsm, _action: int) -> int:
-	var touched := _get_last_touched_slot(gsm)
-	if touched >= 0:
-		return touched
-	var checkpoint = gsm.get("session_load_slot") if gsm and gsm.get("session_load_slot") != null else -1
-	if int(checkpoint) >= 0:
-		return int(checkpoint)
-	return 0
+func _ask_for_a_slot() -> void:
+	if _pending_action != PendingAction.NONE:
+		_dismiss_confirm()
+	_show_tab(Tab.KEEP)
+	_no_slot = true
+	if _keep_slot >= NUM_KEEP_SLOTS:
+		_keep_slot = 0  # only a manual row takes a save
+	_render_all()
 
 # =============================================================================
 # ACTIONS PER TAB
@@ -2083,13 +2086,8 @@ func _save_looks_meaningful(peek: Dictionary) -> bool:
 	return int(peek.get("flags_fired", 0)) > 0
 
 func _save_and_resume() -> void:
-	var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
-	if gsm and _has_loaded_game() and "save_load" in gsm:
-		var slot := _get_last_touched_slot(gsm)
-		if slot < 0:
-			slot = 0
-		gsm.save_load.save_game(slot)
-	_on_resume_pressed()
+	if _save_before_leaving():
+		_on_resume_pressed()
 
 func _has_loaded_game() -> bool:
 	var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
@@ -2127,6 +2125,7 @@ func _do_save_to_selected_slot() -> void:
 		RefusalVoice.refuse("Save", "slot %d could not be written" % (_keep_slot + 1))
 		return
 	_toast_shell("💾 saved to slot %d" % (_keep_slot + 1))
+	_no_slot = false
 	_refresh_body()
 
 ## Q on KEEP — arm path. Validity refusals speak FIRST (empty row, incompatible
@@ -2217,6 +2216,7 @@ func _on_activated() -> void:
 		_dismiss_confirm()
 	_keep_peeking = false
 	_run_peeking = false
+	_no_slot = false
 	# Cursor stays where the user last left it; the last-saved slot is marked
 	# with ★ in its detail line so the player can see it without us moving
 	# focus under their hand.

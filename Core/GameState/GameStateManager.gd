@@ -30,8 +30,8 @@ signal session_ending(next_phase: int)
 # external callers via `gsm.<field>`).
 var current_state: GameState = null
 var current_scenario_id: String = SaveStore.DEFAULT_SCENARIO_ID
-var last_active_slot: int = -1  # Most recent slot saved OR loaded — drives "continue" / restart targeting.
-var session_load_slot: int = -1  # Slot loaded at session start; -1 = fresh game. Used by EscapeMenu to avoid clobbering the boot slot during restart autosave.
+var last_active_slot: int = -1  # The run's own slot (saved OR loaded), -1 = none. The save buttons write it; "continue" / restart read it.
+var session_load_slot: int = -1  # Slot loaded at session start; -1 = fresh game. Shown on the Now page.
 var pending_boot = null  # SessionLifecycle.BootRequest; initialized in _ready()
 var active_farm = null
 var phase: int = SessionPhase.IDLE

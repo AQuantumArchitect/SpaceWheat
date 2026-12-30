@@ -372,6 +372,11 @@ different keyboard regions — the physical reach encodes the weight.
 | Full reset    | confirm reset  | —                    | cancel    |
 | Reset settings| confirm reset  | —                    | cancel    |
 
+"Save & resume", "save & quit" and "save & restart" write the run's own slot
+(the one it loaded or saved), else the first empty one. With neither, they
+write nothing and open the Save page; the game does not resume, quit or
+restart.
+
 ---
 
 ## Mechanics — pause, play and the past

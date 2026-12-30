@@ -448,6 +448,8 @@ verb but the transport refuses (`Farm.refusal_in_past`). Each story flag leaves 
 full save on a shelf outside the autosave ring, listed on the Save page and marked
 on the bar; the first 🍼 the player learns leaves one there too. A save the game
 makes on its own goes to the ring or the shelf, never to a slot the player saves to.
+The system menu's save-and-resume and save-and-quit buttons write the run's own slot (the one it
+loaded or saved), else the first empty one; with neither, they write nothing and open the Save page.
 
 **Seasons:** `Reap` fast-forwards biome evolution (coherences build, populations
 shift) and mass-measures for a seasonal payout. Story counters advance on real
