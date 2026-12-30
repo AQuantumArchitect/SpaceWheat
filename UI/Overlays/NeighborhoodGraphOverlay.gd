@@ -73,7 +73,6 @@ func _rebuild_graph() -> void:
 	var canonical = _canonical_biome(biome_name)
 	if canonical != null:
 		_view.populate(NeighborhoodGraphRef.from_biome(canonical))
-		set_title("🕸 %s — neighborhood" % biome_name)
 	else:
 		_view.populate(null)
 	var qc = _active_biome.quantum_computer if (_active_biome and "quantum_computer" in _active_biome) else null

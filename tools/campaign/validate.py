@@ -14,6 +14,9 @@ registries, the spec's teachings, plants, charts, grants and unlocks):
   verbs       every objective's verb (hat) is unlocked by then
   biomes      every biome an objective names is loaded by then, and every
               non-start story biome has a guaranteed Captain chart beat
+  world tree  `world_tree` is one tree: one root; each row hangs from a register
+              its parent graph has when its door opens, parent charted first;
+              at most six registers a graph; every biome a beat names is a row
   vocabulary  every planted word is known by then; Incorporate is taught
               before any objective counts berries
   supply      every resource a step spends has a live source by then, and a
@@ -23,10 +26,23 @@ registries, the spec's teachings, plants, charts, grants and unlocks):
               ladders ask for at least one and at most `max_deliveries` kept
               deliveries beyond what the story already grants
   one ask     an offered beat's objective is not a copy of its own trigger
-  arcs        every offered beat in exactly one arc; step width 1 to 6, peak
-              at most 6, depth at most 3; arc order never contradicts
-              `requires`; warns above 3 arcs on offer at once; prints, as
-              information, every point with more than 6 charges open
+  arcs        every offered beat and every lesson in exactly one arc; step
+              width 1 to 6, peak (the arc's own widest step) at most 6, depth
+              at most 3; at most 6 charges open at once on one place; arc order
+              never contradicts `requires` (a charge may wait on a nested arc
+              of its own step); warns above 3 arcs on offer at once; prints,
+              as information, every point with more than 6 charges open
+  arc places  every arc sits on an authored place (`at`); a nested arc sits on
+              its parent's place or directly under it; a door beat sits on its
+              door's place
+  hats        every beat and lesson names a `hat`; one whose objective needs a
+              hat names one of those; The Demos only where no hat is needed; the
+              named hat is open, by the compiled unlock table, no later than that
+              beat or lesson
+  arc paths   every place on an arc's path is a boot place, or is charted by a
+              door beat that is, or comes before, each beat of the arc
+  lessons     no two lessons share a `tutorial_step`; the lessons of an arc are
+              in `tutorial_step` order, one to an arc step
 """
 from __future__ import annotations
 
@@ -36,6 +52,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build  # noqa: E402
 import spec as S  # noqa: E402
 
 ROOT = S.ROOT
@@ -113,40 +130,163 @@ def admitted(bs, fs, pair_owners, name: str) -> set:
 
 
 def scenario_start(path: Path) -> dict:
+    """The starting wallet and known icons. The starting biomes are the tree's (spec.start_biomes)."""
     txt = path.read_text(encoding="utf-8")
     wallet = {n(k): int(v) for k, v in re.findall(r'"([^"]+)":\s*(\d+)', txt.split("tributes_paid")[0])}
     icons = [(n(a), n(b)) for a, b in re.findall(r'"north":\s*"([^"]+)",\s*"south":\s*"([^"]+)"', txt)]
-    m = re.search(r'unlocked_biomes = Array\[String\]\(\[(.*?)\]\)', txt)
-    biomes = re.findall(r'"([^"]+)"', m.group(1)) if m else []
-    return {"wallet": wallet, "icons": icons, "biomes": biomes}
+    return {"wallet": wallet, "icons": icons}
+
+
+def scenario_biomes(path: Path) -> list:
+    """The biomes a scenario file names at boot: none. The world tree holds which places are charted."""
+    m = re.search(r'unlocked_biomes = Array\[String\]\(\[(.*?)\]\)', path.read_text(encoding="utf-8"))
+    return re.findall(r'"([^"]+)"', m.group(1)) if m else []
 
 
 # ---------------------------------------------------------------- verbs
 
-START_HATS = {"ace", "icon", "druid"}
-GATE_HAT = {
-    "measure": "ace", "reap": "ace", "hadamard": "druid", "bell": "operator", "cnot": "operator",
-    "swap": "operator", "inject_icon": "icon", "spark": "spark", "drain": "merchant",
-    "settle": "merchant", "gauge_flip": "operator",
-}
-PRED_HAT = {
-    "bridge_built_gte": "spark", "bridge_braids_gte": "spark", "bridge_fused_gte": "spark",
-    "biome_frozen_loops_gte": "icon", "spinor_read": "icon",
-}
+def hat_gates(spec: dict) -> tuple:
+    """(start hats, gate -> hat, predicate type -> hat), all from the spec's hat_gates block."""
+    g = spec.get("hat_gates", {})
+    return set(g.get("start", [])), g.get("gate_hat", {}), g.get("predicate_hat", {})
+
+
+def _pair(text: str):
+    """"N/S" -> (north, south) with variation selectors removed, or None when malformed."""
+    parts = str(text).split("/")
+    if len(parts) != 2 or not parts[0] or not parts[1]:
+        return None
+    return (n(parts[0]), n(parts[1]))
+
+
+def check_world_tree(spec: dict, R: "Report", index: dict) -> None:
+    """The world tree in the spec is one tree: one root, every row hung from a
+    register its parent graph really has when the door opens, charted parent
+    first, at most six registers a graph, real biomes, one price, and every
+    biome a beat names is a row."""
+    fs, bs, _owners = load_world()
+    rows = S.tree_rows(spec)
+    if not rows:
+        R.err("world_tree", "has no rows")
+        return
+    by_path = {tuple(r["path"]): r for r in rows}
+    roots = [r for r in rows if len(r["path"]) == 1]
+    if len(roots) > 1:
+        R.err("world_tree", "more than one root: " + ", ".join(r["name"] for r in roots))
+    if not roots:
+        R.err("world_tree", "has no root (a row with a one-pair path)")
+    names = [r["name"] for r in rows]
+    for row in rows:
+        name = row["name"]
+        pairs = [_pair(p) for p in row["path"]]
+        if not pairs or any(p is None for p in pairs):
+            R.err(name, f"path {row['path']!r} has a pair that is not N/S with both poles")
+            continue
+        if names.count(name) > 1:
+            R.err(name, "appears in more than one row")
+        if name not in bs:
+            R.err(name, "is not a biome in biomes.json")
+        for bid in [row["seat"]] + [d for d in row["door"] if d != "boot"]:
+            if bid != "boot" and bid not in index:
+                R.err(name, f"names unknown beat {bid!r}")
+        if len(row["path"]) > 1 and tuple(row["path"][:-1]) not in by_path:
+            R.err(name, f"parent path {row['path'][:-1]!r} is not the path of another row")
+    sibling_pairs: dict = {}
+    registers: dict = {}
+    for row in rows:
+        path = tuple(row["path"])
+        if len(path) < 2 or tuple(path[:-1]) not in by_path:
+            continue
+        name = row["name"]
+        parent = by_path[path[:-1]]
+        pname = parent["name"]
+        pair = _pair(path[-1])
+        if pair is None or any(_pair(p) is None for p in path):
+            continue
+        held = boot_pairs(bs, fs, pname)
+        # 2: the hanging pair is a register of the parent when the door opens
+        for door in row["door"]:
+            if door == "boot":
+                ok = row["seat"] == "boot" or pair in held
+            else:
+                before = set(S.ancestors(spec, door, index)) if door in index else set()
+                ok = pair in held or row["seat"] in ("boot", door) or row["seat"] in before
+            if not ok:
+                R.err(name, f"{path[-1]} is not a register of {pname} when {door} opens")
+        # 3: the parent graph is charted before the door opens
+        pdoors = parent["door"]
+        for door in row["door"]:
+            if pdoors == ["boot"]:
+                continue
+            before = set(S.ancestors(spec, door, index)) if door in index else set()
+            if door == "boot" or not (set(pdoors) & before):
+                R.err(name, f"parent not charted before {door} opens ({pname} opens at {pdoors})")
+        sibling_pairs.setdefault(pname, []).append((pair, name))
+        registers.setdefault(pname, set()).add(pair)
+    # 4: at most six registers a graph, one row to a pair
+    for pname, hung in sibling_pairs.items():
+        seen: dict = {}
+        for pair, name in hung:
+            if pair in seen:
+                R.err(name, f"{pair[0]}/{pair[1]} is seated twice under {pname} (also {seen[pair]})")
+            seen[pair] = name
+        total = set(boot_pairs(bs, fs, pname)) | registers[pname]
+        if len(total) > 6:
+            R.err(pname, f"more than 6 registers ({len(total)})")
+    # 6: every biome a beat names is part of the tree
+    rowed = set(names)
+    for _c, _a, _ch, b in S.iter_beats(spec):
+        for pred in list(b.get("objective", [])) + list(b.get("trigger", [])):
+            biome = pred.get("biome") if isinstance(pred, dict) else None
+            if isinstance(biome, str) and biome not in rowed:
+                R.err(b["id"], f"{biome} is not part of the world tree")
+    # 8: the scenario file names no charted places; the tree's boot rows are the start set
+    if scenario_biomes(ROOT / "Scenarios" / "demos_normal.tres"):
+        R.err("world_tree", "Scenarios/demos_normal.tres names unlocked_biomes; the world tree holds the start set")
+
+
+TOOL_CONFIG = ROOT / "Core" / "GameState" / "ToolConfig.gd"
+
+
+def tool_config_actions() -> set:
+    """Every verb id the hat table runs (plain, Shift and hold-Shift slots)."""
+    txt = TOOL_CONFIG.read_text(encoding="utf-8")
+    return set(re.findall(r'"(?:action|shift_action|shift_hold_action)": "([a-z_]+)"', txt))
+
+
+def check_verb_unlocks(spec: dict, R: "Report", index: dict) -> None:
+    """Every verb unlock names a verb the hat table has, a tutorial step that
+    exists (or "after_tutorial") and story flags that are beats."""
+    actions = tool_config_actions()
+    steps = {int(s["tutorial_step"]) for s in S.tutorial_steps(spec)}
+    for action, row in spec.get("verb_unlocks", {}).items():
+        if action.startswith("_"):
+            continue
+        if action not in actions:
+            R.err(f"verb_unlocks.{action}", "names a verb no hat in ToolConfig carries")
+        if not isinstance(row, dict) or not (row.keys() & {"step", "flags"}) or row.keys() - {"step", "flags"}:
+            R.err(f"verb_unlocks.{action}", "a row is {step?, flags?} and names at least one")
+            continue
+        if "step" in row and row["step"] != "after_tutorial" and row["step"] not in steps:
+            R.err(f"verb_unlocks.{action}", f"step {row['step']!r} is not a tutorial step")
+        for f in row.get("flags", []):
+            if f not in index:
+                R.err(f"verb_unlocks.{action}", f"flag {f!r} is not a story flag (beat id)")
+
+
+
 BERRY_TYPES = {"berry_consumed_count_gte", "berry_total_phase_gte", "icon_incorporated"}
 
 
-def hats_needed(pred: dict) -> set:
+def hats_needed(pred: dict, gate_hat: dict, predicate_hat: dict) -> set:
     t = pred.get("type", "")
     if t == "gate_sequence_contains":
-        h = GATE_HAT.get(str(pred.get("gate", "")))
+        h = gate_hat.get(str(pred.get("gate", "")))
         return {h} if h else set()
     if t == "gate_order":
-        return {GATE_HAT[g] for g in pred.get("gates", []) if g in GATE_HAT}
-    if t in PRED_HAT:
-        return {PRED_HAT[t]}
-    if t in BERRY_TYPES:
-        return {"icon"}
+        return {gate_hat[g] for g in pred.get("gates", []) if g in gate_hat}
+    if t in predicate_hat:
+        return {predicate_hat[t]}
     return set()
 
 
@@ -187,6 +327,9 @@ def validate(spec: dict, report_table: bool = False) -> Report:
     ladder = params.get("ladder", {})
     max_deliv = int(ladder.get("max_deliveries", 4))
     index = S.beats_by_id(spec)
+    start_hats, gate_hat, predicate_hat = hat_gates(spec)
+    check_verb_unlocks(spec, R, index)
+    check_world_tree(spec, R, index)
     resources = {k: v for k, v in spec.get("resources", {}).items() if not k.startswith("_")}
 
     # ---------------- structure
@@ -248,8 +391,10 @@ def validate(spec: dict, report_table: bool = False) -> Report:
                 R.err(f"tutorial step {step.get('tutorial_step')}", f"unlock_flags {f!r} is not a fired_by beat")
 
     # ---------------- per-beat replay
-    start_biomes = set(start["biomes"])
-    charts = {b["chart"]: b["id"] for _, _, _, b in S.iter_beats(spec) if b.get("chart")}
+    start_biomes = set(S.start_biomes(spec))
+    door_of = S.door_charts(spec)
+    charts = {biome: bid for bid, biome in door_of.items()}
+    row_of = {r["name"]: r for r in S.tree_rows(spec)}
     tut_hats_steps = S.tutorial_steps(spec)
 
     def contributions(bid: str) -> dict:
@@ -260,8 +405,8 @@ def validate(spec: dict, report_table: bool = False) -> Report:
                 out["biomes"].add(p["biome"])
             if p.get("type") == "atom_in_biome":
                 out["plants"].append((p["biome"], n(p["atom"])))
-        if b.get("chart"):
-            out["biomes"].add(b["chart"])
+        if bid in door_of:
+            out["biomes"].add(door_of[bid])
         off = b.get("offer")
         if off and off.get("teaches"):
             out["teach"].append(tuple(n(x) for x in off["teaches"]))
@@ -289,7 +434,7 @@ def validate(spec: dict, report_table: bool = False) -> Report:
         biomes = set(start_biomes)
         known = [tuple(p) for p in start["icons"]]
         plants = []
-        hats = set(START_HATS)
+        hats = set(start_hats)
         stand = dict(tut_standing)
         for x in anc:
             con = contributions(x)
@@ -311,7 +456,7 @@ def validate(spec: dict, report_table: bool = False) -> Report:
         hats |= me["hats"]
         for k, v in me["standing"].items():
             stand[k] = stand.get(k, 0) + v
-        own_chart = b.get("chart")
+        own_chart = door_of.get(bid)
         avail_biomes = biomes | ({own_chart} if own_chart else set())
         incorporates_taught = "first_breath" in anc or bid == "first_breath"
 
@@ -371,7 +516,7 @@ def validate(spec: dict, report_table: bool = False) -> Report:
         for p in preds:
             t = p.get("type", "")
             # verbs
-            for h in hats_needed(p):
+            for h in hats_needed(p, gate_hat, predicate_hat):
                 if h not in hats:
                     R.err(bid, f"objective needs the {h} hat, not unlocked by then")
             if t == "biome_evolving" and p["biome"] not in start_biomes:
@@ -431,16 +576,14 @@ def validate(spec: dict, report_table: bool = False) -> Report:
                     R.err(bid, f"{fac} has no contract board in any loaded biome")
         # chart cost
         if own_chart:
-            for res in spec.get("chart_cost", {}):
-                if res.startswith("_"):
-                    continue
+            price = row_of[own_chart]["price"]
+            for res in price:
                 if res not in gather | market:
                     R.err(bid, f"charting costs {res}, which no loaded plot or board supplies")
             # the hint names the price the chart actually charges
             hint = str((b.get("offer") or {}).get("hint", ""))
             for amt, res in re.findall(r"Need (\d+)(\S+)", hint):
-                if int(spec.get("chart_cost", {}).get(res, -1)) != int(amt):
-                    price = {k: v for k, v in spec.get("chart_cost", {}).items() if not k.startswith("_")}
+                if int(price.get(res, -1)) != int(amt):
                     R.err(bid, f"hint asks {amt}{res}, but the chart costs {price}")
         # one ask
         if b.get("offer") and b.get("trigger") and b.get("objective") == b.get("trigger"):
@@ -465,13 +608,21 @@ def validate(spec: dict, report_table: bool = False) -> Report:
                     R.err(res, f"{tr.get('biome')} trade asks for {give}, which no plot there or at home yields")
             if tr.get("biome") not in bs:
                 R.err(res, f"trade names unknown biome {tr.get('biome')!r}")
-    for res in spec.get("chart_cost", {}):
-        if not res.startswith("_") and res not in resources:
-            R.err(res, "chart cost has no resources entry (supply + rescue)")
+    for row in S.tree_rows(spec):
+        for res in row["price"]:
+            if res not in resources:
+                R.err(res, "chart cost has no resources entry (supply + rescue)")
 
     check_guide(spec, R)
     check_hints(spec, R)
+    check_hint_keys(spec, R)
+    check_hat_keys(spec, R)
     check_arcs(spec, R)
+    check_arc_places(spec, R)
+    check_arc_paths(spec, R)
+    check_lesson_order(spec, R)
+    check_hats(spec, R)
+    check_hats_open(spec, R)
 
     if report_table:
         print(f"{'act':>3} {'campaign':<11} {'beat':<24} sig atoms hats / biomes")
@@ -481,7 +632,7 @@ def validate(spec: dict, report_table: bool = False) -> Report:
 
 
 # Step kinds Core/Campaign/Guide.gd implements (`kind` or `kind:arg`).
-GUIDE_STEPS = {"attend_charge", "travel", "hat", "berry", "deliver_to", "chart", "gate", "plant_atom", "plant_new",
+GUIDE_STEPS = {"travel", "hat", "berry", "deliver_to", "chart", "gate", "plant_atom", "plant_new",
                "learn_word", "berry_axis", "take_door", "go", "strike", "deliver_lesson", "plot_verb", "pair_gate", "gate_word", "spinor", "entangle", "fence", "braid", "fuse", "gray", "reap", "measure", "superpose", "still", "evolve", "steer", "survey", "reveal", "attend_each", "orbit", "mass_strike", "mass_gather"}
 
 
@@ -500,7 +651,7 @@ def check_guide(spec: dict, R: "Report") -> None:
             kind, _, arg = str(st).partition(":")
             if kind not in GUIDE_STEPS:
                 R.err("guide", f"walk {wtype!r} uses unknown step {st!r}")
-            if kind == "hat" and arg not in km.get("hats", {}):
+            if kind == "hat" and arg not in spec["params"]["hat"]:
                 R.err("guide", f"walk {wtype!r} names hat {arg!r} with no key")
     main = next(c for c in spec["campaigns"] if c.get("kind", "main") == "main")
     for c, a, ch, b in S.iter_beats(spec):
@@ -547,6 +698,79 @@ def check_hints(spec: dict, R: "Report") -> None:
                         R.err(st.get("tutorial_teaches", "lesson"), f"hint's first sentence is {len(first)} chars (> {HINT_FIRST_SENTENCE_MAX})")
 
 
+# A bracketed digit in campaign text is a hat key typed by hand.
+_LITERAL_HAT_KEY = re.compile(r"[\[\(\x60][0-9][\]\)\x60]")
+
+
+def _raw_strings(node):
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for k, v in node.items():
+            if not str(k).startswith("_"):
+                yield from _raw_strings(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _raw_strings(v)
+
+
+# A menu letter or a tab key typed into campaign text. A biome rail key
+# ("Village [Y]") is not one.
+# Square or round brackets, touching a word or not.
+_MENU_KEY = re.compile(
+    r"\[(?:X|C|V|B|N|M|\[)\]|\((?:X|C|V|B|N|M)\)|\[C\]ontracts"
+    r"|\b(?:Arc|Deals|Market|Commitments|Self|Guide|Story|Manifold)\s*[\[\(][TYUIOP][\]\)]")
+# Not menu keys: the maths W(C) and area_axis(B). Cut from the text before the search.
+NOT_A_MENU_KEY = ("W(C)", "area_axis(B)")
+
+
+def check_hat_keys(spec: dict, R: "Report") -> None:
+    """Hat keys are compiled from ToolConfig.gd, so text spells them as
+    {$hat.<id>}. Read RAW: once resolved, {$hat.captain} is a bracketed digit."""
+    rows = [(b["id"], b) for _c, _a, _ch, b in S.iter_beats(spec, resolved=False)]
+    rows += [(str(st.get("tutorial_teaches", "lesson")),
+              {"body": st.get("body", ""), "tutorial_hint": st.get("tutorial_hint", "")})
+             for st in S.tutorial_steps(spec)]
+    for where, node in rows:
+        for text in _raw_strings(node):
+            m = _LITERAL_HAT_KEY.search(text)
+            if m:
+                R.err(where, f"spell the hat key as {{$hat.<id>}}, not {m.group(0)}")
+            plain = text
+            for allowed in NOT_A_MENU_KEY:
+                plain = plain.replace(allowed, "")
+            m = _MENU_KEY.search(plain)
+            if m:
+                R.err(where, f"name the page, not {m.group(0)}; the Guide gives the keys")
+
+
+# A verb named as "[k] Label" in a hint uses the key the guide keymap gives that
+# verb.
+HINT_VERB_LABELS = {"Chart": "chart", "Up": "up", "Cull": "cull", "Grow": "grow"}
+
+
+def _hint_texts(spec: dict):
+    """Every player-facing hint string of the spec: offers, tutorial steps."""
+    for c, a, ch, b in S.iter_beats(spec):
+        h = str((b.get("offer") or {}).get("hint", "") or b.get("tutorial_hint", ""))
+        if h:
+            yield b["id"], h
+    for step in S.tutorial_steps(spec):
+        h = str(step.get("tutorial_hint", ""))
+        if h:
+            yield str(step.get("tutorial_teaches", "lesson")), h
+
+
+def check_hint_keys(spec: dict, R: "Report") -> None:
+    keymap = spec.get("guide", {}).get("keymap", {})
+    verbs = keymap.get("verbs", {})
+    for where, h in _hint_texts(spec):
+        for m in re.finditer(r"\[(\w)\]\s+(Chart|Up|Cull|Grow)\b", h):
+            verb = HINT_VERB_LABELS[m.group(2)]
+            if verb in verbs and verbs[verb] != m.group(1):
+                R.err(where, f"hint says [{m.group(1)}] {m.group(2)} but the keymap puts {verb} on {verbs[verb]}")
+
+
 # ---------------------------------------------------------------- arcs
 
 def check_arcs(spec: dict, R: "Report") -> None:
@@ -564,9 +788,12 @@ def check_arcs(spec: dict, R: "Report") -> None:
 
     parents: dict = {}
     owners: dict = {}
+    taught: dict = {}
     structural = len(R.errors)
     for camp, a in all_arcs:
         aid = a["id"]
+        if "act" in a:
+            R.err(aid, "arc act is derived; remove it")
         if not a.get("steps"):
             R.err(aid, "arc has no steps")
         for k, step in enumerate(a.get("steps", [])):
@@ -584,23 +811,23 @@ def check_arcs(spec: dict, R: "Report") -> None:
                         R.err(aid, f"charge names unknown beat {bid!r}")
                         continue
                     owners.setdefault(bid, []).append(aid)
-                    bc, ba = beats[bid][0], beats[bid][1]
+                    bc = beats[bid][0]
                     if bc["id"] != camp["id"]:
                         R.err(aid, f"beat {bid} belongs to campaign {bc['id']}, not {camp['id']}")
-                    elif int(ba["act"]) != int(a["act"]):
-                        R.err(aid, f"beat {bid} is in act {ba['act']}, the arc is act {a['act']}")
                 elif kind == "arc":
                     nid = ch["arc"]
                     if nid not in arcs:
                         R.err(aid, f"nested arc {nid!r} does not exist")
                         continue
                     parents.setdefault(nid, []).append(aid)
-                    nc, na = arcs[nid]
-                    if nc["id"] != camp["id"] or int(na["act"]) != int(a["act"]):
-                        R.err(aid, f"nested arc {nid} is not in the same campaign and act")
+                    nc = arcs[nid][0]
+                    if nc["id"] != camp["id"]:
+                        R.err(aid, f"nested arc {nid} is not in the same campaign")
                 elif kind == "lesson":
                     if ch["lesson"] not in lessons:
                         R.err(aid, f"charge names unknown lesson {ch['lesson']!r}")
+                        continue
+                    taught.setdefault(ch["lesson"], []).append(aid)
                 elif kind == "branch":
                     if ch["branch"] not in groups:
                         R.err(aid, f"charge names unknown branch_group {ch['branch']!r}")
@@ -614,6 +841,10 @@ def check_arcs(spec: dict, R: "Report") -> None:
             R.err(bid, f"offered beat is in {n_own} arcs (must be exactly 1)")
         elif b.get("offer") is None and n_own > 1:
             R.err(bid, f"milestone is in {n_own} arcs (at most 1)")
+    for teaches in sorted(lessons):
+        n_own = len(taught.get(teaches, []))
+        if n_own != 1:
+            R.err(teaches, f"lesson is in {n_own} arcs (must be exactly 1)")
     # arc cycle, then widths and depth (a cycle would not terminate sensibly)
     state: dict = {}
     cyclic = False
@@ -637,28 +868,33 @@ def check_arcs(spec: dict, R: "Report") -> None:
     if cyclic or any("unknown" in e or "does not exist" in e for e in R.errors[structural:]):
         return
     for camp, a in all_arcs:
-        peak = S.arc_peak(spec, a, beats, arcs)
+        peak = S.arc_peak(spec, a, beats)
         if peak > S.CHARGE_ALLOTMENT:
             R.err(a["id"], f"peak {peak} charge slots is over the allotment of {S.CHARGE_ALLOTMENT}")
         for k, step in enumerate(a["steps"]):
-            w = S.step_slots(spec, step, beats, arcs)
+            w = S.step_slots(spec, step, beats)
             if w > S.CHARGE_ALLOTMENT:
                 R.err(a["id"], f"step {k + 1} needs {w} charge slots (over {S.CHARGE_ALLOTMENT})")
         depth = S.arc_depth(spec, a, arcs)
         if a["id"] not in parents and depth > S.ARC_DEPTH_MAX:
             R.err(a["id"], f"nests {depth} deep (limit {S.ARC_DEPTH_MAX})")
-    # arc order never contradicts requires: no edge from a charge to one in its
-    # own step or a later one (checked per arc, between its direct charges)
+    # arc order never contradicts requires: no edge from a charge to one in a
+    # later step, nor to one in its own step unless either end is a nested arc
+    # (places side by side, not one moment). Checked per arc, between its direct
+    # charges.
     for camp, a in all_arcs:
         where = {}
         for k, step in enumerate(a["steps"]):
             for j, ch in enumerate(step):
                 for bid in S.charge_beats(spec, ch, arcs):
-                    where.setdefault(bid, (k, j))
-        for bid, (k, j) in where.items():
+                    where.setdefault(bid, (k, j, "arc" in ch))
+        for bid, (k, j, nested) in where.items():
             for r in beats[bid][3].get("requires", []):
-                if r in where and where[r] != (k, j) and where[r][0] >= k:
-                    R.err(bid, f"arc {a['id']} puts it in step {k + 1} but it requires {r} from step {where[r][0] + 1}")
+                if r not in where or where[r][:2] == (k, j):
+                    continue
+                rk, _rj, r_nested = where[r]
+                if rk > k or (rk == k and not (nested or r_nested)):
+                    R.err(bid, f"arc {a['id']} puts it in step {k + 1} but it requires {r} from step {rk + 1}")
     # playable: the folded requires must still be acyclic
     folded = S.fold_arc_order(spec)
     findex = S.beats_by_id(folded)
@@ -679,13 +915,142 @@ def check_arcs(spec: dict, R: "Report") -> None:
     for bid in findex:
         if not fdfs(bid, []):
             return
-    # a step opens when all its charges have their outside requires: charges
-    # that open at different times make the early one wait (stricter than
-    # requires once Accept takes a whole arc), which every regroup must list
-    for aid, k, bid, extra in S.step_open_waits(spec):
-        R.warn(aid, f"step {k + 1} opens together, so {bid} would wait for {', '.join(extra)} "
-                    f"(stricter than requires once Accept takes the arc)")
+    check_place_width(spec, folded, R)
+    # arc order may be stricter than requires: every wait it adds to play is
+    # listed, so a regroup cannot hold a beat back unseen
+    for aid, k, bid, added in S.arc_order_waits(spec, folded):
+        R.warn(aid, f"step {k + 1}: {bid} waits for {', '.join(added)} in play "
+                    f"(the arc order adds that to its requires)")
     report_open_points(spec, folded, R)
+
+
+def check_place_width(spec: dict, folded: dict, R: "Report") -> None:
+    """At every open point, at most the allotment of charges open on one place."""
+    place = S.place_of_beats(spec)
+    for label, opened in open_sets(folded):
+        here: dict = {}
+        for bid in opened:
+            if bid in place:   # a bad `at` is check_arc_places' error
+                path = "›".join(p.replace("/", "") for p in place[bid])
+                here.setdefault(path, []).append(bid)
+        for path, ids in here.items():
+            if len(ids) > S.CHARGE_ALLOTMENT:
+                R.err("arcs", f"{len(ids)} charges open at once on {path} at [{label}] "
+                              f"(over {S.CHARGE_ALLOTMENT})")
+
+
+def check_arc_places(spec: dict, R: "Report") -> None:
+    """Every arc sits on a place of the world tree, arcs nest as places nest, and
+    a door beat sits on its door. (check_world_tree holds the door's parent to
+    being charted first.)"""
+    arcs = S.arcs_by_id(spec)
+    at: dict = {}
+    for _c, a in S.iter_arcs(spec):
+        here = a.get("at")
+        if not (S.is_place_path(here) and S.node_for_path(spec, here)):
+            R.err(a["id"], f"arc {a['id']} sits at {here}, which is no authored place")
+            continue
+        at[a["id"]] = here
+    for _c, a in S.iter_arcs(spec):
+        for step in a["steps"]:
+            for ch in step:
+                child = ch.get("arc")
+                if a["id"] in at and child in at and at[a["id"]] not in (at[child], at[child][:-1]):
+                    R.err(child, f"arcs nest as places nest: {child} at {at[child]} "
+                                 f"is under {a['id']} at {at[a['id']]}")
+    doors = S.door_charts(spec)
+    owner = S.beat_arc_index(spec)
+    for bid, name in doors.items():
+        row = next(r for r in S.tree_rows(spec) if r["name"] == name)
+        arc_id = owner.get(bid, {}).get("arc")
+        if arc_id not in arcs:
+            R.err(bid, f"a door beat sits in no arc; it opens {name}")
+        elif arc_id in at and at[arc_id] != list(row["path"]):
+            R.err(bid, f"door beat of {name} sits at {at[arc_id]}, not on its door")
+
+
+def check_hats(spec: dict, R: "Report") -> None:
+    """Every beat and lesson names the hat that moves it on."""
+    _start, gate_hat, predicate_hat = hat_gates(spec)
+    ids = S.frame_ids()
+    rows = [(b["id"], b.get("hat"), b.get("objective", []) + b.get("trigger", []))
+            for _c, _a, _ch, b in S.iter_beats(spec)]
+    rows += [(str(st.get("tutorial_teaches", "lesson")), st.get("hat"), st.get("state_predicates", []))
+             for st in S.tutorial_steps(spec)]
+    for where, hat, preds in rows:
+        if hat not in ids:
+            R.err(where, f"{where} has no hat, or names one that is no frame id: {hat!r}")
+            continue
+        need: set = set()
+        for p in preds:
+            need |= hats_needed(p, gate_hat, predicate_hat)
+        if need and hat not in need:
+            R.err(where, f"{where} names hat {hat}; its objective is done by {', '.join(sorted(need))}")
+        if hat == "demos" and need:
+            R.err(where, f"{where} names The Demos, which carries no verb")
+
+
+def check_hats_open(spec: dict, R: "Report") -> None:
+    """A row names no hat the player cannot wear. The compiled unlock table the
+    game reads is replayed: at a beat its ancestors and itself have fired; at a
+    lesson, what the earlier lessons hand off (`unlock_flags`)."""
+    table = build.compile_unlocks(spec)["hats"]
+    index = S.beats_by_id(spec)
+
+    def check(where, hat, fired):
+        if hat in table and not fired & set(table[hat]):
+            R.err(where, f"{where} names hat {hat}, which opens at {', '.join(table[hat])}: not by then")
+
+    for bid, (_c, _a, _ch, b) in index.items():
+        check(bid, b.get("hat"), set(S.ancestors(spec, bid, index)) | {bid})
+    handed: set = set()
+    for step in sorted(S.tutorial_steps(spec), key=lambda s: int(s.get("tutorial_step", 0))):
+        check(str(step.get("tutorial_teaches", "lesson")), step.get("hat"), handed)
+        for flag in step.get("unlock_flags", []):
+            if flag in index:
+                handed |= {flag} | set(S.ancestors(spec, flag, index))
+
+
+def check_arc_paths(spec: dict, R: "Report") -> None:
+    """A beat is asked only where the player can be: every place on its arc's path
+    is charted at boot, or by a door beat that is the beat or comes before it."""
+    index = S.beats_by_id(spec)
+    for _c, a in S.iter_arcs(spec):
+        here = a.get("at")
+        if not (S.is_place_path(here) and S.node_for_path(spec, here)):
+            continue   # check_arc_places' error
+        rows = [S.node_for_path(spec, here[:k]) for k in range(1, len(here) + 1)]
+        for step in a["steps"]:
+            for ch in step:
+                bid = ch.get("beat")
+                if bid not in index:
+                    continue
+                by_then = set(S.ancestors(spec, bid, index)) | {bid}
+                for row in rows:
+                    if row and "boot" not in row["door"] and not by_then & set(row["door"]):
+                        R.err(bid, f"arc {a['id']} asks {bid} on {row['name']}, which is not charted "
+                                   f"by then (it opens at {', '.join(row['door'])})")
+
+
+def check_lesson_order(spec: dict, R: "Report") -> None:
+    """Lessons are taught one at a time, by `tutorial_step`: no two share one, and
+    an arc holds its own in that order, one to an arc step."""
+    number = {str(st.get("tutorial_teaches", "")): int(st.get("tutorial_step", 0))
+              for st in S.tutorial_steps(spec)}
+    for step in sorted(set(number.values())):
+        sharing = [name for name, k in number.items() if k == step]
+        if len(sharing) > 1:
+            R.err(sharing[1], f"lessons {', '.join(sharing)} share tutorial_step {step}")
+    for _c, a in S.iter_arcs(spec):
+        last = None
+        for k, step in enumerate(a.get("steps", [])):
+            here = [ch["lesson"] for ch in step if ch.get("lesson") in number]
+            if len(here) > 1:
+                R.err(a["id"], f"step {k + 1} holds two lessons: {', '.join(here)}")
+            for name in here:
+                if last is not None and number[name] <= number[last]:
+                    R.err(a["id"], f"lesson {name} comes after {last} but its tutorial_step is not higher")
+                last = name
 
 
 def open_points(spec: dict) -> list:
@@ -733,21 +1098,10 @@ def open_sets(spec: dict) -> list:
 
 
 def report_open_points(spec: dict, folded: dict, R: "Report") -> None:
-    """Information for the regroup PRs: where more than the allotment of
-    charges would be open at once, and where more than 3 arcs are on offer."""
+    """Information: where more than the allotment of charges would be open at
+    once, and where more than 3 innermost arcs are on offer."""
     sets = open_sets(folded)
     owner = {bid: v["arc"] for bid, v in S.beat_arc_index(spec).items()}
-    top_of: dict = {}
-    parent = {}
-    for _c, a in S.iter_arcs(spec):
-        for st in a["steps"]:
-            for ch in st:
-                if "arc" in ch:
-                    parent[ch["arc"]] = a["id"]
-    for bid, aid in owner.items():
-        while aid in parent:
-            aid = parent[aid]
-        top_of[bid] = aid
     over = sorted(((lab, s) for lab, s in sets if len(s) > S.CHARGE_ALLOTMENT),
                   key=lambda x: -len(x[1]))
     maximal = [(lab, s) for lab, s in over if not any(set(s) < set(o) for _l, o in over)]
@@ -766,7 +1120,7 @@ def report_open_points(spec: dict, folded: dict, R: "Report") -> None:
             R.note(f"{r} opens {len(ks)} offered beats at once: {', '.join(ks)}")
     wide = []
     for lab, s in sets:
-        n_arcs = len({top_of.get(b, b) for b in s})
+        n_arcs = len({owner.get(b, b) for b in s})
         if n_arcs > S.ARCS_ON_OFFER_WARN:
             wide.append((n_arcs, lab))
     if wide:

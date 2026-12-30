@@ -20,7 +20,6 @@ extends Resource
 ## Meta
 @export var scenario_id: String = "new_game_easy"
 @export var save_timestamp: int = 0  # Unix timestamp
-@export var game_time: float = 0.0  # Total playtime
 @export var quantum_time_scale: float = 0.5  # Simulation speed multiplier (0.001-16.0) - Half real-time so day/night cycle is ~50s
 @export var observation_stride: int = 1  # Observation stride (0=locked, 1=normal, 2+=fast forward)
 # max_evolution_dt removed — derived from BiomeCharacteristics continuity sweep, not player state
@@ -44,8 +43,8 @@ extends Resource
 # known_icons) exactly as pre-v6 loads always did.
 # v7 = Fractal Incorporation Ledger (2026-08-04): additive incorporated_icons
 # section — the player's DELIBERATE ripening-incorporation ledger (Icon-hat R
-# success path only), which now gates fractal descent (FractalWorldService.
-# enter_icon). Deliberately separate from known_icons: injection alone
+# success path only), which now gates the Chart (Farm.chart).
+# Deliberately separate from known_icons: injection alone
 # auto-discovers into known_icons, so a known_icons gate would be vacuously
 # true for every fractal world. Migration from v4/v5/v6 is NOT the empty dict
 # (that would re-lock worlds already legitimately reached) —
@@ -68,13 +67,26 @@ extends Resource
 # and the market lock's records carry `ask`, `pay` and `pieces_done`; held deals hold one hand
 # per undelivered piece. The exported fields are unchanged; the nested shape is not, and a clean
 # break was chosen over a migration: a v10 save is refused through the "old save" path.
-const CURRENT_SAVE_VERSION := 11
+# v12 (2026-12-20): + world_tree, the world as one tree of graphs (Core/Instrumentation/WorldTree.gd):
+# every node (authored and generated), which are charted, where the player stands and each generated
+# inside's seed. A v11 save loads into it: the authored places come from the campaign, the generated
+# insides are recovered from the saved biome states, and plots restore by the biome they sit in.
+# + session_clock_s, run_id, shelf_beat_id, shelf_title; − game_time (never written).
+const CURRENT_SAVE_VERSION := 12
 
 # Declared default 0 ("unstamped") ON PURPOSE: ResourceSaver omits properties
 # equal to the declaration default, so if this declared 4 a fresh save would
 # carry NO save_version line and be refused by its own floor. _init stamps
 # the real version; stored saves override it on load.
 @export var save_version: int = 0
+# Declared here, directly after save_version, so a header peek reaches them.
+## Simulated seconds at stride one this world has run (Farm.session_clock_s).
+@export var session_clock_s: float = 0.0
+## Names one run across its saves (Farm.run_id); "" = not yet stamped.
+@export var run_id: String = ""
+## Set on a story-shelf save: the beat that wrote it and that beat's title.
+@export var shelf_beat_id: String = ""
+@export var shelf_title: String = ""
 @export var advanced_mode_enabled: bool = false  # Enables advanced workbench controls in UI/tools
 
 ## Grid Dimensions (for variable-sized farms)
@@ -115,8 +127,8 @@ const CURRENT_SAVE_VERSION := 11
 ## The player's DELIBERATE ripening-incorporation ledger (v7+, canonical in
 ## Farm). Each entry is {north: String, south: String} — written ONLY by
 ## QuantumInstrument.action_incorporate's success path (Icon-hat R on a
-## tracked+ripe plot), never by mere injection/discovery. Gates fractal
-## descent (FractalWorldService.enter_icon). Empty array = no ritual
+## tracked+ripe plot), never by mere injection/discovery. Gates
+## the Chart (Farm.chart). Empty array = no ritual
 ## completed yet (fresh game, or any pre-v7 save with nothing to migrate).
 @export var incorporated_icons: Array = []
 
@@ -193,6 +205,9 @@ const CURRENT_SAVE_VERSION := 11
 ## the Z surface. Empty string = detached (no faction is being mutated by
 ## player trade).
 @export var player_faction_name: String = "The Demos"
+
+## The world tree (WorldTree.to_dict, schema world_tree/v1). Empty on a v11 save.
+@export var world_tree: Dictionary = {}
 
 ## Unlocked Biomes - loaded exactly from save/scenario state.
 @export var unlocked_biomes: Array[String] = []
@@ -491,10 +506,9 @@ func _default_balance_workbench_config() -> Dictionary:
 			"measure": "Collapses state and unlocks deterministic harvest paths.",
 			"pop": "Single terminal payoff from measured outcome, driven by icon-map mass and purity.",
 			"reap": "Season change: fast-forward, collect sink flux, and broad harvest across active biomes.",
-			"discover_biome": "Long-term expansion unlock; increases future terminal surface area.",
-			"remove_biome": "Liquidates one non-core biome from its live quantum state and frees the slot.",
+			"chart": "Opens the graph inside an icon; each charted place adds terminal surface area.",
+			"cull": "Removes the icon under the cursor and closes every graph inside it, paying out their liquidation; expensive by design.",
 			"inject_icon": "Converts known icons into biome terminals and new learning options.",
-			"remove_icon": "Emergency rollback action; expensive by design.",
 			"lindblad_pump": "Raises local population/energy; setup cost for stronger harvest curves.",
 			"lindblad_drain": "Removes unstable population; useful for stabilizing noisy plots.",
 			"quest_reroll": "Short-horizon quest quality control."

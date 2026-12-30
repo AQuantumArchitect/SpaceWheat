@@ -3,15 +3,15 @@ extends "res://UI/Core/Surface.gd"
 
 ## M — Affinity Hypercube.
 ##
-## Tabs map to the 12-D complex affinity substrate that holds every faction:
-##   T  vectors    — pairwise faction relationship: A vs B per-axis disagreement
-##   Y  eigenstate — factions ranked by alignment with the joint system principal axis
-##   U  drift      — Farm.player_alignment vs pinned-faction.alignment (player trajectory)
-##   I  bits       — raw 12-axis readout for one faction (marginals + complex coherence)
-##   O  atlas      — visual-spatial cluster layout (preserved from prior M)
+## Pages map to the 12-D complex affinity substrate that holds every faction:
+##   vectors    — pairwise faction relationship: A vs B per-axis disagreement
+##   eigenstate — factions ranked by alignment with the joint system principal axis
+##   drift      — Farm.player_alignment vs pinned-faction.alignment (player trajectory)
+##   bits       — raw 12-axis readout for one faction (marginals + complex coherence)
+##   atlas      — visual-spatial cluster layout (preserved from prior M)
 ##
-## Cross-tab state: Y selects a faction → _selected_faction_b → drives T's B side
-## and I's target. T/U/I share a focused axis (GHJKL; → 0–5, W/S → 6–11).
+## Cross-page state: Eigenstate selects a faction → _selected_faction_b → drives Vectors'
+## B side and Bits' target. Vectors, Drift and Bits share a focused axis (GHJKL; → 0–5, W/S → 6–11).
 
 const AlignmentGraphCls = preload("res://Core/Alignment/AlignmentGraph.gd")
 const BroadGraphRef = preload("res://Core/QuantumSubstrate/BroadGraph.gd")
@@ -19,6 +19,7 @@ const NeighborhoodGraphRef = preload("res://Core/QuantumSubstrate/NeighborhoodGr
 const BroadGraphViewRef = preload("res://UI/Overlays/BroadGraphView.gd")
 const NeighborhoodGraphViewRef = preload("res://UI/Overlays/NeighborhoodGraphView.gd")
 const LoopCardCls = preload("res://UI/Overlays/LoopCard.gd")
+const GlyphLanguage = preload("res://Core/Story/GlyphLanguage.gd")
 
 # =============================================================================
 # FRAMES + KEY GRAMMAR
@@ -39,15 +40,6 @@ const FRAME_LABELS_LOCAL := {
 	FRAME_ATLAS: "Atlas",
 	FRAME_GRAPH: "Graph",
 }
-
-const TAB_ROW := [
-	{"key": "T", "frame": FRAME_VECTORS, "name": "Vectors"},
-	{"key": "Y", "frame": FRAME_EIGEN,   "name": "Eigenstate"},
-	{"key": "U", "frame": FRAME_DRIFT,   "name": "Drift"},
-	{"key": "I", "frame": FRAME_BITS,    "name": "Bits"},
-	{"key": "O", "frame": FRAME_ATLAS,   "name": "Atlas"},
-	{"key": "P", "frame": FRAME_GRAPH,   "name": "Graph"},
-]
 
 const ITEM_KEYS := ["G", "H", "J", "K", "L", ";"]
 # Plot-ring keycode→slot via InputBindingRegistry.plot_index_for_keycode (shared source).
@@ -121,8 +113,6 @@ var _faction_roster: Array = []        # Array[Faction], stable order
 # UI nodes
 var _header_label: Label
 var _hint_label: Label
-var _tab_row_box: HBoxContainer
-var _tab_labels: Dictionary = {}
 var _body_box: VBoxContainer
 
 func _init() -> void:
@@ -186,12 +176,6 @@ func _build_content(container: Control) -> void:
 	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	container.add_child(_hint_label)
 
-	# Shared frame-tab builder (slop knot #17), styling pinned.
-	var row := _build_frame_tab_row(container, TAB_ROW,
-		{"name_prefix": "MapTab_", "font_size": 15})
-	_tab_row_box = row["box"]
-	_tab_labels = row["labels"]
-
 	var sep := HSeparator.new()
 	sep.add_theme_color_override("color", Color(0.4, 0.4, 0.3, 0.45))
 	container.add_child(sep)
@@ -241,9 +225,6 @@ func _on_frame_changed(_new_frame_id: String, _prev_frame_id: String) -> void:
 # =============================================================================
 
 func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
-	if super._on_unhandled_key(keycode, _event):
-		return true
-
 	# Graph keeps its own key grammar: broad → GHJKL;/W/S move the biome cursor;
 	# neighborhood drill-down has no per-key selection (F returns to broad).
 	if frame_id == FRAME_GRAPH:
@@ -407,7 +388,7 @@ func _bits_inspect_text() -> String:
 	var p1 := float(pt.get("p1", 0.0))
 	var off: Vector2 = pt.get("off", Vector2.ZERO)
 	var lines: Array[String] = []
-	lines.append("%s — %s" % [FactionAxes.axis_name(_selected_axis), str(fb.name)])
+	lines.append("%s — %s" % [FactionAxes.axis_name(_selected_axis), FactionRegistry.display_name(str(fb.name))])
 	var desc := FactionAxes.axis_description(_selected_axis)
 	if desc != "":
 		lines.append(desc)
@@ -430,7 +411,8 @@ func _eigen_inspect_text() -> String:
 		if fd.has_method("dominant_factions"):
 			var names: Array[String] = []
 			for row in fd.dominant_factions(3):
-				names.append("%s %.2f" % [str(row.get("name", "?")), float(row.get("weight", 0.0))])
+				names.append("%s %.2f" % [FactionRegistry.display_name(str(row.get("name", "?"))),
+						float(row.get("weight", 0.0))])
 			if not names.is_empty():
 				lines.append("who holds you: %s" % " · ".join(names))
 		lines.append("Only learning moves the committed mass — each new icon pumps its owner and everyone who speaks its poles. Coherences between selves fade on their own (τ=300s).")
@@ -458,13 +440,23 @@ func _graph_inspect_text() -> String:
 	if knot != "":
 		lines.append(knot)
 	if _biome_closed_here(_graph_zoom):
-		var canonical = _canonical_biome(_graph_zoom)
-		if _biome_has_webway(canonical):
-			var speaker := str(canonical.first_native_faction()) if canonical.has_method("first_native_faction") else ""
-			var whisper := QuestVoice.webway_whisper(speaker)
-			if whisper != "":
-				lines.append("💬 %s“%s”" % [("%s — " % speaker) if speaker != "" else "", whisper])
+		var spoken := _webway_line(_canonical_biome(_graph_zoom))
+		if spoken != "":
+			lines.append(spoken)
 	return "\n".join(lines)
+
+
+## A native faction's line about the biome's sealed webway, signed with its written
+## name; "" when the biome has no webway or nobody has a line.
+func _webway_line(canonical) -> String:
+	if not _biome_has_webway(canonical):
+		return ""
+	var speaker := str(canonical.first_native_faction()) if canonical.has_method("first_native_faction") else ""
+	var whisper := QuestVoice.webway_whisper(speaker)
+	if whisper == "":
+		return ""
+	var signed := ("%s — " % FactionRegistry.display_name(speaker)) if speaker != "" else ""
+	return "💬 %s“%s”" % [signed, whisper]
 
 
 ## Is the named biome effectively closed? Prefers the live QC's per-biome regime
@@ -503,7 +495,6 @@ func _rebuild() -> void:
 	_refresh_faction_roster()
 	_normalize_selection_state()
 	_refresh_header()
-	_refresh_tab_row()
 	_render_body()
 
 func _refresh_faction_roster() -> void:
@@ -538,15 +529,10 @@ func _refresh_header() -> void:
 		return
 	var frame_label: String = str(FRAME_LABELS_LOCAL.get(frame_id, frame_id))
 	var pname := _get_pinned_faction_name()
-	var pin_label: String = pname if pname != "" else "Detached"
-	_header_label.text = "M · Affinity Hypercube · [ %s ] · pinned: %s" % [frame_label, pin_label]
+	var pin_label: String = FactionRegistry.display_name(pname) if pname != "" else "Detached"
+	_header_label.text = "Affinity Hypercube · [ %s ] · pinned: %s" % [frame_label, pin_label]
 	if _hint_label:
 		_hint_label.text = _hint_text_for_frame()
-
-func _refresh_tab_row() -> void:
-	# M keeps its own palette: hilite/body rather than the tab-active pair.
-	_refresh_frame_tab_row(TAB_ROW, _tab_labels,
-		{"active_color": COLOR_HILITE, "idle_color": UIStyleFactory.COLOR_BODY})
 
 func _render_body() -> void:
 	if _body_box == null:
@@ -641,13 +627,13 @@ func _update_action_labels() -> void:
 func _hint_text_for_frame() -> String:
 	match frame_id:
 		FRAME_VECTORS:
-			return "GHJKL; pick axis · W/S page (0–5 / 6–11) · pick B via Y · Eigenstate"
+			return "GHJKL; pick axis · W/S page (0–5 / 6–11) · pick B on %s" % MenuRegistry.page_label("map_meta/eigen")
 		FRAME_EIGEN:
 			return "Sort follows pin state (Subject when pinned, System when detached) · GHJKL; select · W/S page · E inspect → Bits"
 		FRAME_DRIFT:
-			return "GHJKL; pick axis · W/S page · trade in C tugs the player"
+			return "GHJKL; pick axis · W/S page · trade on %s tugs the player" % MenuRegistry.page_label(MenuRegistry.PAGE_DEALS)
 		FRAME_BITS:
-			return "GHJKL; pick axis · W/S page · pick faction via Y · Eigenstate"
+			return "GHJKL; pick axis · W/S page · pick faction on %s" % MenuRegistry.page_label("map_meta/eigen")
 		FRAME_ATLAS:
 			return "GHJKL; pick node · Q/R adjust orbit · E inspect / activate biome"
 		FRAME_GRAPH:
@@ -664,13 +650,13 @@ func _build_vectors_body() -> void:
 	var fa = _get_pinned_faction()
 	var fb = _get_faction_by_name(_selected_faction_b)
 	if fa == null or fa.alignment == null or fb == null or fb.alignment == null:
-		_body_box.add_child(_make_muted_label("No pinned faction this run — the pin is who you ARE (set by the scenario; The Demos by default). Pick a comparison faction via Y · Eigenstate.", 12))
+		_body_box.add_child(_make_muted_label("No pinned faction this run — the pin is who you ARE (set by the scenario; The Demos by default). Pick a comparison faction on %s." % MenuRegistry.page_label("map_meta/eigen"), 12))
 		return
 
 	var ov: float = fa.alignment.overlap(fb.alignment)
 	var hdr := Label.new()
 	hdr.text = "%s ⊗ %s · overlap=%.3f · norm=%.3f" % [
-		str(fa.name), str(fb.name), ov, 1.0 - ov,
+		FactionRegistry.display_name(str(fa.name)), FactionRegistry.display_name(str(fb.name)), ov, 1.0 - ov,
 	]
 	hdr.add_theme_font_size_override("font_size", 13)
 	hdr.add_theme_color_override("font_color", COLOR_HILITE)
@@ -868,7 +854,7 @@ func _build_eigen_body_subject() -> void:
 	ranked.sort_custom(func(a, b): return float(a.score) > float(b.score))
 
 	var hdr := Label.new()
-	hdr.text = "Subject: %s · roster: %d · sort: affinity desc" % [subject_name, ranked.size()]
+	hdr.text = "Subject: %s · roster: %d · sort: affinity desc" % [FactionRegistry.display_name(subject_name), ranked.size()]
 	hdr.add_theme_font_size_override("font_size", 12)
 	hdr.add_theme_color_override("font_color", COLOR_HILITE)
 	_body_box.add_child(hdr)
@@ -924,11 +910,13 @@ func _make_eigen_row(entry: Dictionary, key_str: String, selected: bool) -> Cont
 	hbox.add_child(glyph_lbl)
 
 	var name_lbl := Label.new()
-	name_lbl.text = str(f.name) if f != null and "name" in f else "?"
+	# A long name takes a second line inside the same width. Two emoji may break
+	# apart, so the word joiner holds the faction's pair on one of them.
+	name_lbl.text = FactionRegistry.display_name(str(f.name), false, "\u2060") if f != null and "name" in f else "?"
 	name_lbl.add_theme_font_size_override("font_size", 13)
 	name_lbl.add_theme_color_override("font_color", COLOR_HILITE if selected else UIStyleFactory.COLOR_BODY)
 	name_lbl.custom_minimum_size = Vector2(170, 0)
-	name_lbl.clip_text = true
+	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hbox.add_child(name_lbl)
 
 	# Primary scalar — affinity in subject mode, alignment-with-system in system mode.
@@ -983,7 +971,7 @@ func _build_drift_body() -> void:
 	if pinned_ag != null:
 		var ov: float = player_ag.overlap(pinned_ag)
 		hdr.text = "Pinned: %s · drift=%.3f · player_purity=%.3f · pinned_purity=%.3f" % [
-			pname, 1.0 - ov, player_ag.purity(), pinned_ag.purity(),
+			FactionRegistry.display_name(pname), 1.0 - ov, player_ag.purity(), pinned_ag.purity(),
 		]
 	else:
 		hdr.text = "Detached · player_purity=%.3f" % player_ag.purity()
@@ -1061,14 +1049,14 @@ func _build_bits_body() -> void:
 	if fb == null:
 		fb = _get_pinned_faction()
 	if fb == null or fb.alignment == null:
-		_body_box.add_child(_make_muted_label("No faction selected — use Y · Eigenstate to pick one.", 12))
+		_body_box.add_child(_make_muted_label("No faction selected — pick one on %s." % MenuRegistry.page_label("map_meta/eigen"), 12))
 		return
 
 	var ag = fb.alignment
 	var bits: PackedByteArray = ag.principal_bits()
 	var hdr := Label.new()
 	hdr.text = "%s · purity=%.3f · rank=%d · principal_bits=%s" % [
-		str(fb.name), ag.purity(), ag.rank(), _bits_to_str(bits),
+		FactionRegistry.display_name(str(fb.name)), ag.purity(), ag.rank(), _bits_to_str(bits),
 	]
 	hdr.add_theme_font_size_override("font_size", 13)
 	hdr.add_theme_color_override("font_color", COLOR_HILITE)
@@ -1249,7 +1237,9 @@ func _build_atlas_node_detail_panel(node_data: Dictionary) -> Control:
 	var score: float = float(node_data.get("score", 0.0))
 
 	var title := Label.new()
-	title.text = "%s: %s" % [kind.capitalize(), node_name]
+	# Only a faction node is dressed: a biome may share a faction's English name.
+	var shown: String = FactionRegistry.display_name(node_name) if kind == "faction" else node_name
+	title.text = "%s: %s" % [kind.capitalize(), shown]
 	title.add_theme_font_size_override("font_size", 14)
 	title.add_theme_color_override("font_color", COLOR_HILITE)
 	vbox.add_child(title)
@@ -1496,18 +1486,15 @@ func _build_graph_status_card() -> Control:
 	# Standing at sealed channels, a native faction has something to say about
 	# them (QuestVoice.webway_whisper — words only, no mechanics).
 	if _graph_zoom != "broad" and _biome_closed_here(_graph_zoom):
-		var canonical = _canonical_biome(_graph_zoom)
-		if _biome_has_webway(canonical):
-			var speaker := str(canonical.first_native_faction()) if canonical.has_method("first_native_faction") else ""
-			var whisper := QuestVoice.webway_whisper(speaker)
-			if whisper != "":
-				var wl := Label.new()
-				wl.text = "💬 %s“%s”" % [("%s — " % speaker) if speaker != "" else "", whisper]
-				wl.add_theme_font_size_override("font_size", 11)
-				wl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
-				wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				wl.tooltip_text = "The webway: this biome's authored Lindblad channels — sealed here, where the country runs closed (dark orange edges below). In the wet country the same channels run live."
-				vbox.add_child(wl)
+		var spoken := _webway_line(_canonical_biome(_graph_zoom))
+		if spoken != "":
+			var wl := Label.new()
+			wl.text = spoken
+			wl.add_theme_font_size_override("font_size", 11)
+			wl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
+			wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			wl.tooltip_text = "The webway: this biome's authored Lindblad channels — sealed here, where the country runs closed (dark orange edges below). In the wet country the same channels run live."
+			vbox.add_child(wl)
 	return card
 
 
@@ -1529,11 +1516,11 @@ func _apply_graph_highlight() -> void:
 		_graph_broad_view.set_highlight(str(_graph_selectable[_graph_selected_idx]))
 
 
-## Live/unlocked biomes — the realistic, cheap federation scope (vs all ~160).
+## Live (charted) biomes — the realistic, cheap federation scope (vs all ~160).
 func _live_biome_filter() -> Array:
-	var abm = (Engine.get_main_loop().root.get_node_or_null("/root/ActiveBiomeManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
-	if abm and abm.has_method("get_biome_order"):
-		var order: Array = abm.get_biome_order()
+	var farm = InstrumentLocator.resolve_active_farm_main_loop()
+	if farm != null and farm.get("world_tree") != null:
+		var order: Array = farm.world_tree.charted_names()
 		if not order.is_empty():
 			return order
 	var active := _biome_name()

@@ -19,8 +19,11 @@ def test_connect_to_farm_heals_the_tutorial_lane():
     assert "_heal_tutorial_lane(farm)" in _body("connect_to_farm")
 
 
-def test_heal_reoffers_the_step_after_the_highest_completed():
+def test_heal_offers_the_next_lesson():
     h = _body("_heal_tutorial_lane")
     assert 'has("tutorial_seen")' in h
     assert "active_quests.values()" in h and "story_offers.values()" in h
-    assert "top + 1" in h and "offer_tutorial_quest(step)" in h
+    assert "_offer_next_lesson()" in h
+    nxt = _body("_next_lesson")
+    assert "completed_quests" in nxt and "active_quests.values()" in nxt and "story_offers.values()" in nxt
+    assert 'step.get("tutorial_step", 0)) < int(next.get("tutorial_step", 0))' in nxt

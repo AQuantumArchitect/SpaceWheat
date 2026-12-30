@@ -56,13 +56,10 @@ def test_route_authorities_speak_click_first():
         assert m.group(1).startswith("tap "), (
             "%s no longer leads with the click: %r" % (fn, m.group(1))
         )
-    # The banner's decorate lines and both fallback consts stay click-first.
+    # The banner's decorate lines and the lock-toast fallback stay click-first.
     assert "route_accept()" in src and "route_claim(" in src
-    for const in ("OFFER_LINE", "REDIRECT_FALLBACK"):
-        cm = re.search(r"const %s := \"(.+?)\"" % const, src)
-        assert cm and CLICK_RE.search(cm.group(1)), (
-            "%s lost its click wording" % const
-        )
+    cm = re.search(r"func redirect_fallback\(\) -> String:[\s\S]*?\treturn \"(.+?)\"", src)
+    assert cm and CLICK_RE.search(cm.group(1)), "redirect_fallback() lost its click wording"
 
 
 INTRO_VOICE = ROOT / "Core" / "Story" / "IntroVoice.gd"

@@ -63,21 +63,33 @@ func _run() -> void:
 		return
 
 	# Order-insensitive: the registry lists biomes alphabetically while the
-	# scenario lists them in authoring order — the SET is the contract.
+	# tree lists them root first — the SET is the contract: the places the world
+	# tree holds charted, not a list the state carries.
 	var loaded_names: Array = farm.grid.get_biome_names().duplicate()
-	var expected_names: Array = (state.unlocked_biomes as Array).duplicate()
+	var expected_names: Array = farm.world_tree.charted_names().duplicate()
 	loaded_names.sort()
 	expected_names.sort()
+	if expected_names != ["TheDemos"]:
+		printerr("a new game charts the root alone: %s" % str(expected_names))
+		quit(20)
+		return
+	var root_biome = farm.grid.get_biome("TheDemos")
+	var root_qubits: int = root_biome.quantum_computer.register_map.num_qubits if root_biome != null and root_biome.quantum_computer != null else -1
+	if root_qubits != 3:
+		printerr("the root of a fresh boot holds three registers: %d" % root_qubits)
+		quit(21)
+		return
 	if loaded_names != expected_names:
-		printerr("loaded biomes do not match scenario/save state: loaded=%s state=%s" % [
+		printerr("loaded biomes do not match the charted places of the world tree: loaded=%s state=%s" % [
 			str(loaded_names),
 			str(expected_names)
 		])
 		quit(14)
 		return
 
-	if str(state.active_biome_name) == "" or not farm.grid.has_biome(str(state.active_biome_name)):
-		printerr("active biome is not loaded: %s" % str(state.active_biome_name))
+	var standing: String = str(farm.world_tree.nodes[farm.world_tree.current()].get("name", ""))
+	if standing == "" or not farm.grid.has_biome(standing):
+		printerr("the place the tree stands in is not loaded: %s" % standing)
 		quit(15)
 		return
 

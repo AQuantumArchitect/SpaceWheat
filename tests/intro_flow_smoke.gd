@@ -3,12 +3,14 @@ extends "res://tests/smoke_test_base.gd"
 ## First-minute information flow. Instantiates Welcome, Arc, the offer toast
 ## path, HintToast tracker+link, and PredicateGloss farm-verb copy so a
 ## screenshot of "act 0 / REAP ×1 / soft_gate(x, 0, 0.05)" cannot ship again.
-## The lane is silent (banner is the ask). Unsigned offers toast to Arc.
+## The lane is silent (banner is the ask). Story charges sign themselves and are
+## one line on the Arc; the offer left unsigned is a deal.
 ##
 ## Run: godot --headless --path . --script tests/intro_flow_smoke.gd
 
 const IntroVoice := preload("res://Core/Story/IntroVoice.gd")
 const PredicateGloss := preload("res://Core/Quests/PredicateGloss.gd")
+const ToolConfig := preload("res://Core/GameState/ToolConfig.gd")
 
 
 class ArcQMStub:
@@ -43,7 +45,7 @@ class ArcQMStub:
 		accepted.append(q)
 		return true
 
-	func tutorial_auto_advances(quest: Dictionary) -> bool:
+	func pays_itself(quest: Dictionary) -> bool:
 		if str(quest.get("category", "")) != "TUTORIAL":
 			return false
 		var preds = quest.get("state_predicates", [])
@@ -114,18 +116,23 @@ func _check_intro_voice() -> void:
 	var otoast: Dictionary = IntroVoice.toast_for_offer(optional, null)
 	_check(str(otoast.get("message", "")).to_lower().contains("arc"),
 			"unsigned offer names the Arc as the door")
-	_check(str(otoast.get("route", "")) == "arc", "unsigned toast doors to Arc")
+	_check(str(otoast.get("route", "")) == MenuRegistry.PAGE_ARC, "unsigned toast doors to Arc")
 
 
 func _check_gloss() -> void:
 	var reap := {"type": "gate_sequence_contains", "gate": "reap", "count": 1}
-	var form := PredicateGloss.formula(reap, null)
+	var form := PredicateGloss.formula(reap)
 	_check(form.contains("structural count"), "reap formula is a structural count", form)
 	_check(not form.contains("soft_gate"), "reap formula is not a soft_gate at 0", form)
 	_check(not form.contains("≥ 0"), "reap formula does not say ≥ 0", form)
 	var summ := PredicateGloss.summary(reap, null)
 	_check(summ.contains("Reap the season"), "reap summary is player-voice", summ)
-	_check(summ.contains("(8)"), "reap summary names Ace hat digit", summ)
+	_check(ToolConfig.hat_for_action("reap") == ToolConfig.FRAME_CAPTAIN, "Reap is the Captain's")
+	var captain_digit := ToolConfig.hat_key(ToolConfig.FRAME_CAPTAIN)
+	_check(captain_digit != "" and summ.contains("Captain hat (%s)" % captain_digit),
+			"reap summary names the Captain hat digit", summ)
+	var chord := ToolConfig.verb_phrase("reap")
+	_check(chord != "" and summ.contains(chord), "reap summary names the Reap chord", summ)
 	var strike := {"type": "gate_sequence_contains", "gate": "measure", "count": 1}
 	var ssumm := PredicateGloss.summary(strike, null)
 	_check(ssumm.contains("Strike"), "measure summary says Strike", ssumm)
@@ -176,8 +183,22 @@ func _check_toast_expand() -> void:
 			"")
 	await process_frame
 	var toast_body := str(toast._label.text)
-	_check(toast_body.contains("[X] opens the Arc") or toast_body.contains("[F] opens the Arc"),
-			"tracker toast names a key, not a tap-only Arc")
+	# No letter opens the Arc. A toast borrows one key, Play's, and only on a
+	# hat that leaves it free: the default Captain's same key is a field verb.
+	var play_hat := ToolConfig.hat_for_action("play_forward")
+	var play_key := ToolConfig.verb_key(play_hat, "play_forward")
+	_check(ToolConfig.get_current_frame() == ToolConfig.FRAME_CAPTAIN
+			and not ToolConfig.get_action(ToolConfig.FRAME_CAPTAIN, play_key).is_empty(),
+			"the default hat keeps Play's key for its own verb")
+	_check(toast_body.contains("tap to open the Arc") and not toast_body.contains("] opens"),
+			"on that hat the tracker toast offers the tap and names no key", toast_body)
+	var before := str(ToolConfig.get_current_frame())
+	_check(ToolConfig.select_frame(play_hat), "the hat that carries Play is selectable")
+	toast.refresh_cue()
+	_check(play_key != "" and str(toast._label.text).contains("[%s] opens the Arc" % play_key),
+			"on Play's hat the tracker toast names its key", str(toast._label.text))
+	ToolConfig.select_frame(before)
+	toast.refresh_cue()
 	_check(not toast.is_expanded(), "tracker toast has no expand rung")
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
@@ -304,23 +325,45 @@ func _check_offer_toast() -> void:
 	bridge._on_quest_offered(step0)
 	var gold: Array = event_log.get_recent(5, 3)
 	_check(gold.size() == 0, "auto-tutorial offer does not dual-gold the banner")
-	var optional := {
+	# A story charge signs itself: one quiet line on the Arc, never a gold ask.
+	var charge := {
 		"id": 8,
 		"category": "ARC",
 		"source_flag": "village_stirs",
 		"faction": "Hearth Keepers",
 		"body": "The village stirs.",
 	}
-	bridge._on_quest_offered(optional)
-	gold = event_log.get_recent(5, 3)
-	_check(gold.size() == 1, "unsigned offer is a gold toast")
-	if gold.size() == 1:
-		_check(str(gold[0].get("route", "")) == "arc", "unsigned toast doors to Arc")
-		_check(not str(gold[0].get("message", "")).to_lower().contains("accept"),
-				"unsigned toast does not dump the accept how")
-	bridge._on_quest_offered(optional)
-	gold = event_log.get_recent(5, 3)
-	_check(gold.size() == 1, "rewire/backfill does not double the door toast")
+	bridge._on_quest_offered(charge)
+	var lines: Array = event_log.get_recent(5, 1)
+	_check(lines.size() == 1, "a story charge is one line")
+	_check(event_log.get_recent(5, 3).is_empty(), "a story charge is not a gold ask")
+	if lines.size() == 1:
+		_check(str(lines[0].get("route", "")) == MenuRegistry.PAGE_ARC, "the charge line doors to Arc")
+		_check(not str(lines[0].get("message", "")).to_lower().contains("accept"),
+				"the charge line does not dump the accept how")
+	bridge._on_quest_offered(charge)
+	_check(event_log.get_recent(5, 1).size() == 1, "rewire/backfill does not double the door toast")
+	# What is left unsigned is a deal.
+	event_log.clear()
+	var deal := {
+		"id": 9,
+		"category": "MARKET",
+		"faction": "Hearth Keepers",
+		"body": "The Keepers are buying.",
+	}
+	bridge._on_quest_offered(deal)
+	lines = event_log.get_recent(5, 1)
+	_check(lines.size() == 1, "an unsigned deal is one line")
+	_check(event_log.get_recent(5, 3).is_empty(), "a deal is not a gold ask")
+	if lines.size() == 1:
+		_check(str(lines[0].get("path", "")) == MenuRegistry.PAGE_DEALS, "the deal line names Deals")
+		_check(str(lines[0].get("message", "")).contains(
+				"New offer from %s" % FactionRegistry.display_name("Hearth Keepers")),
+				"the deal line names who offers", str(lines[0].get("message", "")))
+		_check(not str(lines[0].get("message", "")).to_lower().contains("accept"),
+				"the deal line does not dump the accept how")
+	bridge._on_quest_offered(deal)
+	_check(event_log.get_recent(5, 1).size() == 1, "rewire/backfill does not double the deal line")
 	var door_flag := IntroVoice.toast_for_flag("arc_handover", {
 		"display_name": "The Wheel Is Yours",
 		"arc_quest": {"body": "Open the Arc and read the island's open doors."},

@@ -319,11 +319,11 @@ func _on_action_performed(action: String, result: Dictionary) -> void:
 				play_harvest(FeedbackTuning.harvest_size(result))
 			"reap":
 				play("reap_success")
-			"enter_icon":
-				# Descending into a fractal child world — every dive, not a rare event,
+			"chart":
+				# Charting or stepping into into a fractal child world — every dive, not a rare event,
 				# so a plain distinct cue (no chain/pitch-ramp trick like pop's).
 				play("fractal_descend")
-			"ascend_fractal":
+			"ascend":
 				play("fractal_ascend")
 			_:
 				play("gate_success")

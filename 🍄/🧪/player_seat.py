@@ -25,8 +25,8 @@ lane's seat_state.json.
 Usage:
   player_seat.py start <seat>            boot a fresh game (headed, welcome ON)
   player_seat.py look <seat>             everything the player can currently read
-  player_seat.py press <seat> <key> [--shift] [--ctrl]
-  player_seat.py hat <seat> <hat> [verb] [--chord shift|ctrl+shift]
+  player_seat.py press <seat> <key> [--shift] [--hold]
+  player_seat.py hat <seat> <hat> [verb] [--chord shift|shift+hold]
                                          wear a hat, and press a verb on it, by NAME
                                          (the keys come from ToolConfig via the rig)
   player_seat.py tap <seat> <gx> <gy>    tap the bubble/plot at grid pos
@@ -193,8 +193,8 @@ def cmd_look(seat: str, graph: bool = True) -> dict:
             else "headless: no bubble field — read the chips/toasts"
     rs = _turn(seat, st, c, "resource_snapshot")
     slots = _turn(seat, st, c, "biome_slots")
-    tabs = [{"key": s.get("key"), "biome": s.get("biome")}
-            for s in slots.get("slots", []) if s.get("biome")]
+    tabs = [{"key": s.get("key"), "biome": s.get("name")}
+            for s in slots.get("parent_ring", []) if s.get("charted")]
     # De-dup consecutive repeats to keep the read short.
     seen, screen = set(), []
     for ln in text:
@@ -243,7 +243,7 @@ def cmd_look(seat: str, graph: bool = True) -> dict:
     return out
 
 
-def cmd_press(seat: str, key: str, shift: bool, ctrl: bool = False) -> dict:
+def cmd_press(seat: str, key: str, shift: bool, hold: bool = False) -> dict:
     if key.lower() not in ALLOWED_KEYS:
         return {"ok": False, "error": "not_a_player_key", "key": key}
     st = _load_state(seat)
@@ -251,12 +251,12 @@ def cmd_press(seat: str, key: str, shift: bool, ctrl: bool = False) -> dict:
     kw = {"key": key, "settle_frames": 10}
     if shift:
         kw["shift"] = True
-    if ctrl:  # Ctrl chords are player keys too (Ace reap = Ctrl+Shift+F)
-        kw["ctrl"] = True
+    if hold:  # a key held down past the game's hold time (Captain reap = hold Shift+Q)
+        kw["hold"] = True
     r = _turn(seat, st, c, "press_key", **kw)
     out = {"ok": bool(r.get("ok", False)), "pressed": key, "shift": shift}
-    if ctrl:
-        out["ctrl"] = True
+    if hold:
+        out["hold"] = True
     return out
 
 
@@ -271,12 +271,12 @@ def cmd_hat(seat: str, hat: str, verb: str = "", chord: str = "") -> dict:
     def run(action, **kw):
         return _turn(seat, st, c, action, **kw)
 
-    def press(key, settle=10, shift=False, ctrl=False, kind="farm"):
+    def press(key, settle=10, shift=False, ctrl=False, kind="farm", hold=False):
         kw = {"key": key, "settle_frames": settle}
         if shift:
             kw["shift"] = True
-        if ctrl:
-            kw["ctrl"] = True
+        if hold:
+            kw["hold"] = True
         return run("press_key", **kw)
 
     hats = Hats(run, press=press)
@@ -389,7 +389,7 @@ def main() -> int:
         elif cmd == "look":
             out = cmd_look(seat, graph="--no-graph" not in args)
         elif cmd == "press":
-            out = cmd_press(seat, args[2], "--shift" in args, "--ctrl" in args)
+            out = cmd_press(seat, args[2], "--shift" in args, "--hold" in args)
         elif cmd == "hat":
             out = cmd_hat(seat, args[2], args[3] if len(args) > 3 and not args[3].startswith("--") else "",
                           args[args.index("--chord") + 1] if "--chord" in args else "")

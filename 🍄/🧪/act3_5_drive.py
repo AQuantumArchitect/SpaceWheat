@@ -8,15 +8,15 @@ Country Chapter order for Act 2 (the Millwright/Woodlot reweave):
   Act 2  woodlot_door  : fires off new_voices; grants Millwright access; its arc
                          points the discovery compass at Woodlot.
          woodlot_contact → lumber_flows : Millwright contracts ×3 at Village
-                         (access 0.02 → 0.05 with authored widths), then CLAIM the
-                         timber teaching (🪵/🪓) on the Arc tab.
+                         (access 0.02 → 0.05 with authored widths), then earn the
+                         timber teaching (🪵/🪓).
          woodlot_wakes : plant 🪵/🪓 into Woodlot, then into Village (the DELIVER).
-         timber_rhythm : Woodlot berries ≥2; claim the gear-bench word (🏭/⚙).
+         timber_rhythm : Woodlot berries ≥2; earn the gear-bench word (🏭/⚙).
          spring chapter (Hearth Keepers — gate channel TRUST, banked ~0.30 from
          act 1): spring_door fires off lumber_flows → discover FreshwaterSpring
          (pressured #1 — the stagger) → Hearth deliveries ×2-3 clear
          spring_contact (trust 0.35 w.02) + the teaching gate (0.42 w.02) →
-         claim the water teaching (💧/🌊) → plant the spring, then the Village
+         earn the water teaching (💧/🌊) → plant the spring, then the Village
          (the mill pond DELIVER) → Spring berries ≥2 → pond_depths/pond_breathes.
 
 then pushes into:
@@ -28,7 +28,7 @@ then pushes into:
          market opens nowhere early): lantern_door fires off mill_wakes → discover
          Lanternfall → berry ×1 + stand the watch → chain_ends (grants trust 0.08,
          which clears the teaching gate 0.07 w.01) → hold the beacon 🪔 ≥ 55% to
-         ready the claim → claim the bridge word (🌉/🪔) → plant it INTO LANTERNFALL
+         fill the bar → it pays the bridge word (🌉/🪔) → plant it INTO LANTERNFALL
          (no Village coupling — the chain is complete in itself) → lantern_wakes →
          chain_flipped (deepening: the horn drains, the bridge holds).
   Act 4  island_lives : fires by construction (the three chapter plants put 🪵 in the
@@ -36,8 +36,8 @@ then pushes into:
          village_identity : A Character — the re-priced hub gate (atoms 12 / diversity
                         banked / signature 14): ONE more deliberate incorporation.
          five_doors + eagle_overhead + serfs_ledger : the naming beat and the two dark
-                        teachers cascade; claim the Throne's word (🩸/🦅), unseat the
-                        timber register (Icon hat Q — flags latch), plant the eagle's
+                        teachers cascade; earn the Throne's word (🩸/🦅), Cull the
+                        mill register (Captain shaping Q — flags latch), Grow the eagle's
                         key → village_path_watched fires (first time in QA history).
   Act 5  ledger_opens : discover BloodLedger (pressure-biased once village_identity fires)
                         → incorporate twice (berry≥2).
@@ -56,7 +56,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
-from hat_keys import MenuKeys, hats_from  # noqa: E402
+from hat_keys import MenuKeys, hats_from, page_ids  # noqa: E402
+import tree_walk  # noqa: E402
 
 os.environ.setdefault("RIG_DISABLE_LOOKAHEAD", "0")
 PLOT = ["G", "H", "J", "K", "L", "SEMICOLON"]
@@ -87,7 +88,20 @@ def main():
     proc = c.start_listener(scenario_id="demos_normal", display_mode=_display,
                             extra_env=_boot_env)
 
-    go = _driver.make_go(c, timeout_s=GO_TIMEOUT_S)
+    _go_raw = _driver.make_go(c, timeout_s=GO_TIMEOUT_S)
+
+    def go(action, **kw):
+        """A time_skip is one blocking loop inside Godot; with held probes keeping every charted
+        world awake a long one starves the rig's heartbeat and the turn is lost. Skip in short
+        pieces, so the heartbeat sees the game between them."""
+        n = int(kw.get("phrames", 0)) if action == "time_skip" and set(kw) == {"phrames"} else 0
+        if n <= 120:
+            return _go_raw(action, **kw)
+        r = {}
+        while n > 0:
+            r = _go_raw(action, phrames=min(n, 120))
+            n -= 120
+        return r
 
     press = _driver.make_press(c, settle_frames=PRESS_SETTLE_FRAMES, timeout_s=PRESS_TIMEOUT_S)
 
@@ -129,12 +143,12 @@ def main():
         return f"{fid} fired={fp.get('fired')} comb={fp.get('combined', 0):.2f} [{','.join(parts)}]"
 
     hats = hats_from(go, press)
-    menu = MenuKeys(lambda k, settle=6: press(k, settle))
+    menu = MenuKeys(lambda k, settle=6: press(k, settle), read=go)
 
     def ensure_hat(h):
         """Don hat `h` (a hat NAME: the key comes from ToolConfig via the rig). Pressing
         a different hat first makes this work whether or not `h` is already worn."""
-        other = "captain" if h != "captain" else "ace"
+        other = next(x["hat"] for x in hats.table() if x["hat"] != h)
         hats.wear(other, settle=2, force=True)
         hats.wear(h, settle=2, force=True)
 
@@ -142,33 +156,44 @@ def main():
         """Press `verb` on the worn hat: the key comes from ToolConfig via the rig."""
         hats.verb(hat, verb, settle=settle, wear=False)
 
+    def chart_node(name):
+        """Chart `name` from the graph that holds it (cursor on its pair, Captain Chart)."""
+        return tree_walk.chart_here(tree_walk.Walker(go, press, hats), name, settle=6)
+
     def biome_key(name):
-        for s in go("biome_slots").get("slots", []):
-            if s.get("biome") == name:
+        for s in go("biome_slots").get("parent_ring", []):
+            if s.get("charted") and s.get("name") == name:
                 return s.get("key")
         return None
 
     def active_biome():
         return go("biome_slots").get("active", "")
 
+    def close_menus(limit=4):
+        """Back out of every open menu with ESC, one press at a time (ESC on a bare field
+        opens the escape menu, so it is pressed only while the overlay stack holds more
+        than the field)."""
+        for _ in range(limit):
+            if len(go("ui_stack").get("stack", [])) <= 1:
+                return
+            press("ESCAPE", 3)
+
     def goto_biome(name):
-        """Switch active biome to `name`, VERIFYING it landed. The rig's first biome-key
-        press after some states is a no-op (switch lag) — so a plant that assumed it was on
-        Village could open the inject submenu for whatever biome was actually active. Retry."""
-        bk = biome_key(name)
-        if not bk:
+        """Stand in `name` by the presses a player makes (tree_walk.walk_to re-reads the
+        report after every press and fails loudly); False when it cannot be reached."""
+        close_menus()  # a menu left open swallows the Up and Chart presses a walk is made of
+        try:
+            tree_walk.walk_to(tree_walk.Walker(go, press, hats), name)
+        except tree_walk.WalkError as err:
+            print("    goto_biome %s: %s" % (name, err))
             return False
-        for _ in range(4):
-            if active_biome() == name:
-                return True
-            press(bk, 3)
         return active_biome() == name
 
     def goto_key(bk):
         """goto_biome but addressed by biome KEY (what the plant helpers carry)."""
-        for s in go("biome_slots").get("slots", []):
+        for s in go("biome_slots").get("parent_ring", []):
             if s.get("key") == bk:
-                return goto_biome(s.get("biome"))
+                return goto_biome(s.get("name"))
         press(bk)
         return False
 
@@ -190,8 +215,8 @@ def main():
             if i < len(trk) and not trk[i]:
                 press(pk, 3); hv("icon", "toggle_berry_track", 3)
         go("time_skip", phrames=ripen)
-        for pk in plots:  # Icon R = incorporate_icon when ripe
-            press(pk, 3); hv("icon", "inject_icon", 4)
+        for pk in plots:  # Icon R is Incorporate: it acts when the loop is ripe
+            press(pk, 3); hv("icon", "incorporate_icon", 4)
 
     def farm_berries(target_biome, want, fid, rounds=12):
         # ONE SITE PER ROUND: rigid-H biomes (the SSH chain, the empire monolith)
@@ -210,7 +235,7 @@ def main():
             if idx >= len(trk) or not trk[idx]:
                 hv("icon", "toggle_berry_track", 3)
             go("time_skip", phrames=900)
-            press(pk, 3); hv("icon", "inject_icon", 4)
+            press(pk, 3); hv("icon", "incorporate_icon", 4)
             b = berry(target_biome)
             print(f"  [{target_biome} {rnd}] berry={b} | {fprog(fid)}")
             if isinstance(b, int) and b >= want and fid in flags():
@@ -222,9 +247,12 @@ def main():
         for pk in PLOT:
             press(pk, 2); hv("druid", "hadamard", 2)
         go("time_skip", phrames=60)
-        ensure_hat("ace")  # Ace
+        ensure_hat("ace")  # strike on the Ace
         for pk in PLOT:
-            press(pk, 2); hv("ace", "measure", 4); hv("ace", "pop", 3)
+            press(pk, 2); hv("ace", "measure", 4)
+        ensure_hat("captain")  # gather on the Captain
+        for pk in PLOT:
+            press(pk, 2); hv("captain", "pop", 3)
         go("time_skip", phrames=30)
 
     def _clear_toasts(pk):
@@ -250,15 +278,15 @@ def main():
 
     def plant_icon(bk, north, south, label=""):
         """Plant a specific known icon (north/south) into an empty plot of biome `bk`.
-        inject_icon costs 4×south-pole + 10×🌱 — bridge them (verified-harvestable grind
+        Grow costs 4×south-pole + 10×🌱 — bridge them (verified-harvestable grind
         currency; keeps the FLAG genuine, same precedent as the other bridges)."""
         bridge(south, 18); bridge("🌱", 10)  # inject = 5×🌱 + 13×south
         goto_key(bk)
         nq = len(qstate(active_biome()))
-        ensure_hat("icon")  # Icon hat ON
+        ensure_hat("captain")  # Captain hat ON; hv selects the shaping mode Grow lives in
         for pk in (PLOT[nq:] + PLOT):  # empties first, then any
             _clear_toasts(pk)          # so an E-slot icon isn't eaten by a live toast
-            press(pk, 3); hv("icon", "inject_icon", 4)
+            press(pk, 3); hv("captain", "inject_icon", 4)
             if not go("submenu_state").get("in_submenu"):
                 continue
             slots = go("submenu_state").get("slots", {})
@@ -276,13 +304,13 @@ def main():
         the Q slot (never toast-intercepted), then R, then E."""
         goto_key(bk)
         nq = len(qstate(active_biome()))
-        ensure_hat("icon")
+        ensure_hat("captain")
         opened = 0
         raw_dump = None
         for pk in (PLOT[nq:] + PLOT):
             # No toast-clear needed: we prefer the Q slot, which PlayerShell never
             # intercepts (only E/F are eaten by the toast grammar).
-            press(pk, 3); hv("icon", "inject_icon", 4)
+            press(pk, 3); hv("captain", "inject_icon", 4)
             sm = go("submenu_state")
             if not sm.get("in_submenu"):
                 continue
@@ -309,90 +337,111 @@ def main():
         print(f"      known({len(kn)})={kn}")
         return False
 
+    _hd_box = {}
+
+    def hd():
+        """The honest drive's reader and pressers, one per run: the Deals page, the Arc page
+        and the held-deal rows are driven by its methods, so this drive reads them the way
+        the opening does."""
+        if "h" not in _hd_box:
+            sys.path.insert(0, str(HERE))
+            import honest_opening as _Hm
+            _hd_box["h"] = _Hm.HonestDrive(c)
+            _hd_box["h"].n = 100000 + 50000 * len(_hd_box)
+        return _hd_box["h"]
+
+    BEAT_CHAIN = {"lumber_flows": ["woodlot_door", "woodlot_contact", "lumber_flows"],
+                  "spring_connects": ["spring_door", "spring_contact", "spring_connects"],
+                  "timber_rhythm": ["woodlot_wakes", "timber_rhythm"]}
+
+    def deliver_once(h, faction, at_biome):
+        """One Deals offer of `faction`, taken as the opening takes one (the patient look),
+        its resource bridged (the drive's grind precedent), claimed on the held Deals row."""
+        close_menus()
+        goto_biome(at_biome)
+        pick, seen, why = h.patient_pick(faction, None, at_biome)
+        if not pick:
+            print(f"    [{faction[:10]}] NO PICK saw={seen[-6:]} {str(why)[:160]}")
+            close_menus()
+            return False
+        i, o, pg = pick
+        cur = int(go("board_state").get("deal_page", 0))
+        for _ in range(abs(pg - cur)):
+            h.menu.page(pg > cur)
+        before = {int(a.get("id", -1)) for a in h.actives()}
+        h.menu.pick_row(h_sel(i)); h.menu.accept_row(10); h.menu.close()
+        new = [a for a in h.actives() if int(a.get("id", -1)) not in before]
+        if not new:
+            print(f"    [{faction[:10]}] accept added no commitment")
+            return False
+        q = new[0]
+        res_, qty_ = str(q.get("resource", "")), float(q.get("quantity", 1) or 1)
+        if res_:
+            bridge(res_, int(qty_) + 2)
+        ok = h.claim_on_commitments(int(q.get("id", -1)))
+        go("time_skip", phrames=40)
+        print(f"    [{faction[:10]}] delivered {res_}x{int(qty_)} claimed={ok}")
+        return ok
+
     def faction_grind(faction, target_fid, max_cycles=16, at_biome="Village"):
-        kb = biome_key(at_biome) or "Y"
-        for cyc in range(1, max_cycles + 1):
-            press(["ESCAPE", "ESCAPE"], 2)
-            press(kb)
-            menu.open_market(); menu.pick_tab("y", 3)
-            pick = None
-            seen = []
-            for _r in range(4):
-                menu.refresh(3)
-                vis = go("board_visible").get("visible", []) or []
-                seen = [f"{o.get('faction','?')[:8]}:{o.get('resource')}x{o.get('quantity')}{'✓' if o.get('affordable') else '✗'}" for o in vis]
-                for o in vis:
-                    if o.get("index", 99) < len(PLOT) and o.get("affordable") and o.get("faction") == faction:
-                        pick = o; break
-                if pick:
+        """Play the faction's beats in order as the opening plays a beat: accept a branch
+        offer, then keep Deals contracts until the beat's bar fills and it pays itself."""
+        h = hd()
+        for fid in BEAT_CHAIN.get(target_fid, [target_fid]):
+            for _ in range(20):
+                if h.offer_for(fid) or h.active_for(fid):
                     break
-            if not pick:
-                bs = go("board_state")
-                print(f"    [{faction[:10]} c{cyc}] NO PICK (active={active_biome()} cur={bs.get('current_biome')} nb={bs.get('nb_name')!r}) saw={seen}")
-                menu.close(3)
+                go("time_skip", phrames=40)
+            if not (h.offer_for(fid) or h.active_for(fid)):
+                print(f"    [{fid}] no offer, no active (fired={fid in flags()}) - nothing to play")
                 continue
-            menu.pick_row(PLOT[pick["index"]], 2); menu.accept_row(3); menu.close(3)
+            if h.offer_for(fid):
+                print(f"    [{fid}] accepted={h.accept_beat(fid)}")
+            for cyc in range(1, max_cycles + 1):
+                q = h.active_for(fid)
+                if not q:
+                    break
+                if fid.endswith("_door"):
+                    go("time_skip", phrames=60)     # the door's work is the chart, already done
+                else:
+                    deliver_once(h, faction, at_biome)
+                q = h.active_for(fid)
+                print(f"    [{fid} c{cyc}] status={q.get('status')} progress={q.get('progress')}")
+            if h.active_for(fid):
+                return False
+        return target_fid in flags()
+
+    def play_beat(fid, work=None, rounds=10, parents=()):
+        """An Arc beat played as a player plays it: wait for it (accepting a branch offer on the Arc),
+        do `work(round)` until the beat pays itself. True when it fired."""
+        h = hd()
+        for par in parents:   # a door stays shut while its parent's offer is still unsigned or unclaimed
+            if h.offer_for(par) or h.active_for(par):
+                play_beat(par, rounds=rounds)
+        for _ in range(20):
+            if fid in flags() or h.offer_for(fid) or h.active_for(fid):
+                break
             go("time_skip", phrames=40)
-            menu.open_market(); menu.pick_tab("u", 3)
-            for pk in PLOT:
-                menu.pick_row(pk, 2); menu.accept_row(4)
-            menu.close(3)
-            print(f"    [{faction[:10]} c{cyc}] PICK {pick['resource']}x{pick['quantity']} | {fprog(target_fid)}")
-            fp = go("flag_progress", id=target_fid)
-            for ps in fp.get("predicates", []):
-                if ps["pred"].get("faction") == faction and ps["score"] >= 0.9:
-                    return True
-        return False
+        if h.offer_for(fid):
+            print(f"    [{fid}] accepted={h.accept_beat(fid)}")
+        for rnd in range(1, rounds + 1):
+            q = h.active_for(fid)
+            if not q:
+                break
+            if work:
+                work(rnd)
+            else:
+                go("time_skip", phrames=120)
+            q = h.active_for(fid)
+            print(f"    [{fid} r{rnd}] status={q.get('status')} progress={q.get('progress')}")
+        return fid in flags() and not h.active_for(fid)
+
+    def h_sel(i):
+        import honest_opening as _Hm
+        return _Hm.SEL_KEYS[i]
 
     def bridge(emoji, amount):
         go("add_resource", emoji=emoji, amount=amount)
-
-    # Story landmarks must stay LOADED until their gating flag fires: berry counts
-    # live on the biome's berry_register, and biome_evolving reads the live biome —
-    # culling one mid-arc erases its progress. Protection is DYNAMIC: pending flag
-    # → protected; fired → released (slots are scarce, 6 max). GildedRot maps to
-    # the_rite because it is the LAST GildedRot-gated flag (crossing → gray → rite).
-    LANDMARK_GATE = {"Lanternfall": "chain_flipped", "GildedRot": "the_rite",
-                     "ZenoLatch": "watching_keeps", "ShrineOfAshes": "the_basin",
-                     "NullingChamber": "hiding_in_the_light"}
-
-    def protected_landmarks():
-        fl = flags()
-        return {b for b, fid in LANDMARK_GATE.items() if fid not in fl}
-
-    def cullable_from(grid_now, keep, extra_exclude=()):
-        """Non-protected first; if the grid is ALL keep (protection deadlock —
-        6 slots, 6 protected = no room to discover, the loop starves), release
-        a zero-progress landmark: it holds no berries, and discovery pressure
-        re-pulls it the moment its flag is next-reachable."""
-        cand = [b for b in grid_now if b not in keep and b not in extra_exclude]
-        if cand:
-            return cand
-        return [b for b in grid_now
-                if b in LANDMARK_GATE and b not in extra_exclude
-                and not (isinstance(berry(b), int) and berry(b) > 0)]
-
-    def cull(name):
-        """Cull (remove) a biome to free a slot. Captain hat Q = remove_biome (destructive
-        → F confirms); costs 34×💀, so bridge it. Returns True if the biome left the grid.
-
-        BUG WORKAROUND: the destructive-arm hint is a TOAST, and PlayerShell intercepts F
-        to FLATTEN the topmost toast (consuming it) before QII's confirm handler sees it. So
-        the first F after Q just dismisses the hint toast; a SECOND F actually confirms.
-        Press F until the biome leaves the grid (flush toast(s) → confirm)."""
-        bk2 = biome_key(name)
-        if not bk2:
-            return False
-        bridge("💀", 50)
-        press(bk2); ensure_hat("captain")
-        hv("captain", "remove_biome", 3)              # arm (shows a hint toast)
-        for _ in range(4):
-            press("F", 3)          # 1st F flattens the toast; a later F confirms
-            if name not in grid():
-                break
-        ok = name not in grid()
-        print(f"    culled {name}: {'ok' if ok else 'FAILED'} → grid={grid()}")
-        return ok
 
     def word_known(north, south):
         return any(i.get("north") == north and i.get("south") == south for i in known())
@@ -416,7 +465,7 @@ def main():
         return None
 
     def claim_teaching(north, south, work_biome, accept_snippet, work=None):
-        """Learn a faction word via a story ARC claim (the ONLY teacher of vocabulary —
+        """Learn a faction word from a story ARC charge (the ONLY teacher of vocabulary —
         contracts never teach). Gotchas, all probe-confirmed on the mill apprenticeship:
           (1) the arc flips "ready" via berries in `work_biome`; ONLY incorporation
               grows berry, time_skip does not. Needs current_biome=work_biome (press
@@ -437,11 +486,7 @@ def main():
 
         def accept_arc():
             # Keyboard first: the row may be on the visible Arc tab.
-            menu.open_arc(); menu.pick_tab("i", 4)
-            row = _arc_row_key_for(accept_snippet)
-            if row:
-                menu.pick_row(row, 3); menu.accept_row(4)
-            menu.close(3)
+            hd().accept_on_arc(accept_snippet)
             if arc_commitment()[0] >= 0:
                 return True
             # Beyond the Arc tab's 6-row render cap → accept through the SAME
@@ -459,24 +504,11 @@ def main():
             if arc_commitment()[0] < 0:            # not accepted yet → targeted accept
                 accept_arc()
             if wb_key:
-                press(wb_key)
+                goto_biome(work_biome)
             go("time_skip", phrames=150)           # current_biome=work_biome → flip ready
             idx, st, qid = arc_commitment()
             print(f"  [claim {north}/{south} #{attempt}] arc idx={idx} status={st} berry={berry(work_biome)}")
-            if st == "ready":
-                if 0 <= idx < len(PLOT):
-                    menu.open_market(); menu.pick_tab("u", 4)      # COMMITMENTS tab
-                    menu.pick_row(PLOT[idx], 3); menu.accept_row(4)  # select arc's exact row + claim
-                    menu.close(3)
-                if not word_known(north, south) and qid >= 0:
-                    # Row beyond the 6-row cap — claim through the SAME
-                    # QuestManager seam by id. NOTE: a claim that "succeeds"
-                    # without teaching means the signature REFUSED the pair
-                    # (Farm.discover_icon: north must be new) — a data problem,
-                    # not a driver problem.
-                    r = go("complete_or_claim", quest_id=qid)
-                    print(f"    (claim by id: {bool(r.get('completed_or_claimed'))})")
-            else:
+            if not word_known(north, south):
                 if work is not None:
                     work()          # chapter-specific readiness ritual (e.g. the lamp hold)
                 else:
@@ -488,7 +520,7 @@ def main():
     def learn_mill(vk):
         """Learn the Mill icon (💨/🔨) via the village_stirs apprentice arc. Run this
         BEFORE the Act-2 market grinds so the COMMITMENTS tab is clean."""
-        press(vk)
+        goto_biome("Village")
         for rnd in range(1, 9):
             incorporate(bn="Village")
             b = berry("Village")
@@ -513,8 +545,8 @@ def main():
         return bool(info.get("farm"))
 
     def gallery():
-        """Screenshot EVERY panel at the rich end-state: all 7 hats, then each top-level
-        surface and its tabs. ESC between so overlays don't stack."""
+        """Screenshot EVERY panel at the rich end-state: every hat, then each top-level
+        page. ESC between so overlays don't stack."""
         print("\n== PANEL GALLERY (every panel) ==")
         press(["ESCAPE", "ESCAPE"], 2)
         goto_biome("Village"); press("G", 2)  # a populated plot so panels have content
@@ -522,25 +554,16 @@ def main():
         for h in hats.table():
             hats.wear(h["hat"], settle=3, force=True)
             shot("g_hat%s_%s" % (h["hat_key"], h["hat"]))
-        hats.wear("ace", settle=2, force=True)  # back to Ace
-        # Surfaces + their tabs (TYUIOP). ESC after each surface.
-        surfaces = [
-            ("Z", "sys_system", []),
-            ("X", "x_playthrough", [("T", "self"), ("Y", "story"), ("I", "balance"), ("O", "guide")]),
-            ("C", "c_quests", [("T", "manifold"), ("Y", "deals"), ("I", "arc")]),
-            ("V", "v_atlas", []),
-            ("B", "b_microscope", []),
-            ("N", "n_inspector", []),
-            ("M", "m_map", []),
-            ("BRACKETLEFT", "nbhd_graph", []),
-        ]
-        for skey, sname, tabs in surfaces:
-            press(["ESCAPE", "ESCAPE"], 2)
-            press(skey, 5)
-            shot("g_%s" % sname)
-            for tkey, tname in tabs:
-                press(tkey, 5); shot("g_%s_%s" % (sname, tname))
-            menu.close(3)
+        hats.wear("captain", settle=2, force=True)  # back to the default hat
+        # The system menu, then every page (a locked one does not open).
+        press(["ESCAPE", "ESCAPE"], 2)
+        press("Z", 5); shot("g_sys_system"); menu.close(3)
+        for page in page_ids():
+            if go("show_page", page=page).get("opened"):
+                shot("g_" + page.replace("/", "_"))
+                menu.close(3)
+            else:
+                print("  locked, not shot: %s" % page)
         press(["ESCAPE", "ESCAPE"], 2)
         print("  gallery complete")
 
@@ -621,9 +644,15 @@ def main():
             print("\n== ACT0-2 opening: honest drive through new_voices ==")
             sys.path.insert(0, str(HERE))
             import honest_opening as _H
-            _hd = _H.HonestDrive(c)
-            _hd.n = 100000   # keep rig turn ids ahead of this script's own
-            _rep = _hd.drive(through="new_voices")
+            _ro = os.environ.get("ACT35_RESUME_OPEN", "")   # a bank written after this opening
+            if _ro:
+                r_lo = go("load_game_path", path=_ro)
+                print(f"  RESUME-OPEN: loaded={r_lo.get('loaded')} flags={len(flags())} grid={grid()}")
+                _rep = {"reached": ["resumed"], "stopped_at": None, "why": None}
+            else:
+                _hd = _H.HonestDrive(c)
+                _hd.n = 100000   # keep rig turn ids ahead of this script's own
+                _rep = _hd.drive(through="new_voices")
             print("  honest opening reached:", _rep["reached"][-4:], "stopped_at:", _rep["stopped_at"], _rep["why"])
             if _rep["stopped_at"]:
                 print("  stopped: the opening is not honestly playable - drive ends here")
@@ -651,9 +680,8 @@ def main():
             for d in range(1, 9):
                 if "Woodlot" in grid():
                     break
-                ensure_hat("captain")
-                hv("captain", "discover_biome", 6)
-                print(f"  discover #{d}: grid={grid()} 📜={res().get('📜', 0)}")
+                chart_node("Woodlot")
+                print(f"  chart #{d}: grid={grid()} 📜={res().get('📜', 0)}")
 
             # Beats 2+3 (contact → teaching): Millwright contracts at Village. The door
             # grant (access 0.02) + ~2 deliveries × 0.02 clears contact (0.02 w.008)
@@ -678,16 +706,16 @@ def main():
             if word_known("🪵", "🪓"):
                 plant_pair("Woodlot", "🪵", "🪓", "timber → Woodlot")
                 plant_pair("Village", "🪵", "🪓", "timber → Village (couple)")
-            press(vk); go("time_skip", phrames=120)
+            goto_biome("Village"); go("time_skip", phrames=120)
             print("  ", fprog("woodlot_wakes"))
 
             # Beat 5 (rhythm): berries in the now-awake country, then claim the
             # gear-bench word (⚙/🏭 — pre-seeds the industrial door).
-            farm_berries("Woodlot", 2, "timber_rhythm", rounds=8)
+            # timber_rhythm is a Millwright beat now (its bar is access, not berries): play
+            # woodlot_wakes' claim and the rhythm beat's accept, deliveries and claim.
+            faction_grind("Millwright's Union", "timber_rhythm", max_cycles=8, at_biome="Village")
             print("  ", fprog("timber_rhythm"))
-            if "timber_rhythm" in flags():
-                farm_berries("Woodlot", 4, "timber_rhythm", rounds=6)
-                claim_teaching("🏭", "⚙", "Woodlot", "The Gear-Bench")
+            claim_teaching("🏭", "⚙", "Woodlot", "The Gear-Bench")
 
         # -- relay bank #-1: act 1 + timber chapter done (all claims settled) --
         if _bank and not _resume and "pond_breathes" not in flags():
@@ -700,23 +728,13 @@ def main():
             go("time_skip", phrames=120)  # let lumber_flows → spring_door cascade fire
             print("  ", fprog("spring_door"))
 
-            # Beat 1 (door): discover FreshwaterSpring — the compass pressures it #1 now.
-            # Same slot dance as the lantern/BL loops: a full grid REFUSES discovery
-            # (leg 2026-07-14: 8 draws no-oped against 6 held slots and the lane lost
-            # the water word for good — flags latched on, registers never planted).
-            act2_core = {"StarterForest", "TheDemos", "Village", "Woodlot"}
+            # Beat 1 (door): chart FreshwaterSpring from the Village register that holds it.
             for d in range(1, 9):
                 if "FreshwaterSpring" in grid():
                     break
-                if len(grid()) >= 6:
-                    cullable = cullable_from(grid(), act2_core | protected_landmarks(),
-                                             ("FreshwaterSpring",))
-                    if cullable:
-                        cull(cullable[0])
                 bridge("📜", 20)
-                ensure_hat("captain")
-                hv("captain", "discover_biome", 6)
-                print(f"  discover spring #{d}: grid={grid()} 📜={res().get('📜', 0)}")
+                chart_node("FreshwaterSpring")
+                print(f"  chart spring #{d}: grid={grid()} 📜={res().get('📜', 0)}")
 
             # Beats 2+3 (contact → teaching gate): Hearth deliveries. Their channel
             # is TRUST (banked ~0.30 from act 1); +0.05/delivery clears contact
@@ -735,11 +753,22 @@ def main():
             if word_known("💧", "🌊"):
                 plant_pair("FreshwaterSpring", "💧", "🌊", "water → FreshwaterSpring")
                 plant_pair("Village", "💧", "🌊", "water → Village (mill pond)")
-            press(vk); go("time_skip", phrames=120)
+            goto_biome("Village"); go("time_skip", phrames=120)
             print("  ", fprog("spring_wakes"))
 
             # Beat 5 (deepening): Spring berries ≥2 → pond_depths; pond_breathes chains.
-            farm_berries("FreshwaterSpring", 2, "pond_depths", rounds=8)
+            # pond_depths and pond_breathes are Arc beats on the Spring: accept the offer, stand in
+            # the Spring and let it hold coherence, spin a plot (Druid) so the surface settles, then
+            # claim on the Arc page when the beat reads ready.
+            def pond_work(rnd):
+                close_menus()
+                goto_biome("FreshwaterSpring")
+                ensure_hat("druid")
+                if rnd % 2 == 0:
+                    press(PLOT[0], 2); hv("druid", "hadamard", 3)
+                go("time_skip", phrames=240)
+            for _fid in ("pond_depths", "pond_breathes"):
+                print(f"  {_fid}: played={play_beat(_fid, pond_work, parents=('spring_wakes' if _fid == 'pond_depths' else 'pond_depths',))}")
             print("  ", fprog("pond_depths"))
             print("  ", fprog("pond_breathes"))
 
@@ -767,7 +796,7 @@ def main():
 
             mill_measure("at-plant")
             for rnd in range(1, 8):
-                press(vk)
+                goto_biome("Village")
                 ensure_hat("druid")
                 for pk in PLOT:
                     press(pk, 2); hv("druid", "hadamard", 2)
@@ -779,11 +808,10 @@ def main():
 
             # mill_master: more Village incorporation (berry≥5, phase≥18.85)
             print("\n== ACT3: mill_master ==")
-            for rnd in range(1, 9):
-                if "mill_master" in flags():
-                    break
+            def mm_work(rnd):
                 incorporate(bn="Village")
-                print(f"  [mm {rnd}] village berry={berry('Village')} | {fprog('mill_master')}")
+                print(f"  [mm {rnd}] village berry={berry('Village')}")
+            print(f"  mill_master: played={play_beat('mill_master', mm_work, rounds=10, parents=('mill_wakes',))}")
             bs_v = go("berry_state", biome="Village")
             print(f"  MEASURE mill_master: berries={bs_v.get('consumed_count')} "
                   f"phase={float(bs_v.get('consumed_phase', 0) or 0):.2f} (gates: berries 8, phase 50.27)")
@@ -793,29 +821,19 @@ def main():
             r_b1 = go("save_game_path", path=_bank + "_mill.tres")
             print(f"  BANK mill checkpoint: {r_b1.get('saved')} -> {_bank}_mill.tres")
 
-        if not _resume and "chain_flipped" not in flags():
+        if not _resume and "chain_flipped" not in flags() and "lantern_door" in flags():
             # ============ ACT 3: lantern country (chapter 3 — contact by witness) ====
             print("\n== ACT3: lantern country (Lamplighters — witness, not contracts) ==")
             go("time_skip", phrames=120)  # mill_wakes → lantern_door cascade
             print("  ", fprog("lantern_door"))
 
-            # Beat 1 (door): discover Lanternfall — chain_ends names it, so once the
-            # door fires the compass pressures the coast. Slots may be full of act-2
-            # land; cull non-core strays (never the act-2 anchors, never TheDemos,
-            # never protected landmarks).
-            act3_core = {"StarterForest", "TheDemos", "Village", "Woodlot",
-                         "FreshwaterSpring"}
+            # Beat 1 (door): chart Lanternfall from the graph that holds it.
             for d in range(1, 10):
                 if "Lanternfall" in grid():
                     break
-                if len(grid()) >= 6:
-                    cullable = cullable_from(grid(), act3_core | protected_landmarks(),
-                                             ("Lanternfall",))
-                    if cullable:
-                        cull(cullable[0])
                 bridge("📜", 20)
-                ensure_hat("captain"); hv("captain", "discover_biome", 6)
-                print(f"  discover lantern #{d}: grid={grid()} 📜={res().get('📜', 0)}")
+                chart_node("Lanternfall")
+                print(f"  chart lantern #{d}: grid={grid()} 📜={res().get('📜', 0)}")
 
             if "Lanternfall" in grid():
                 # Beat 2 (witness): stand the watch — one berry in the chain fires
@@ -874,7 +892,7 @@ def main():
                 wood = next((i for i in known() if "🪵" in (i.get("north", ""), i.get("south", ""))), None)
                 if wood:
                     plant_icon(vk, wood["north"], wood["south"], "wood")
-                press(vk); go("time_skip", phrames=120)
+                goto_biome("Village"); go("time_skip", phrames=120)
             print("  ", fprog("island_lives"))
 
             # Branch-divergence (FINDING 2026-06-26, resolved by chapter 2): commons needs
@@ -902,7 +920,7 @@ def main():
                     # signature outgrows its ~3 visible slots — the inject_icon fallback
                     # is the same seam and is what actually lands on a relay lane.
                     plant_pair("Village", spring["north"], spring["south"], "spring 💧 (commons)")
-                    press(vk); go("time_skip", phrames=120)
+                    goto_biome("Village"); go("time_skip", phrames=120)
                 else:
                     print("  (no 💧-bearing icon known → village_path_commons unreachable this run)")
 
@@ -913,7 +931,6 @@ def main():
             # reads 13 — ONE more deliberate incorporation fires it). The old 30-round
             # RNG discovery grind is gone; island_free's own diversity-18 bar is carried
             # by the same loaded countries (measured 34 on the canonical build).
-            core = {"StarterForest", "Village", "Woodlot", "FreshwaterSpring"}
             ad0 = go("atom_diversity")
             print(f"  CALIBRATE post-island_lives: village_atoms={ad0.get('per_biome', {}).get('Village')} "
                   f"distinct={ad0.get('distinct')} sig={len(known())} "
@@ -929,7 +946,7 @@ def main():
                 b0 = berry(bn)
                 want = (b0 + 1) if isinstance(b0, int) else 1
                 farm_berries(bn, want, "village_identity", rounds=3)
-            press(vk); go("time_skip", phrames=150)
+            goto_biome("Village"); go("time_skip", phrames=150)
             print("  ", fprog("village_identity"))
 
             # Relay bank #3.5 (identity): the hub gate is the act-4 midpoint; the
@@ -967,12 +984,12 @@ def main():
                 claim_teaching("🩸", "🦅", "Village", "The Eagle's Word")
 
             def trim_village_last():
-                """Icon hat Q = Trim Icon (destructive: Q arms; the confirm toast eats
-                the FIRST F — press F until the qubit count drops, the cull() dance).
+                """Captain shaping Q = Cull (destructive: Q arms; the confirm toast eats
+                the FIRST F — press F until the qubit count drops).
                 Targets the LAST register — deterministic on BOTH lanes: on a fresh
                 run the last Village plant is the mill (natives 0-2, wood 3, pond 4,
                 mill 5), and on a resumed run the plot-terminal binding is not
-                restored so remove_icon falls back to num_qubits-1 anyway. Every
+                restored so the cursor plot is the last register anyway. Every
                 flag that needed 💨/🔨 (mill_wakes, artisan) is long fired — flags
                 latch. Cost: 13🐺 + 3 of each pole — bridged like every grind."""
                 goto_biome("Village")
@@ -981,9 +998,9 @@ def main():
                     print(f"    ✗ trim: too few registers (qubits={before})")
                     return False
                 bridge("🐺", 30); bridge("💨", 6); bridge("🔨", 6)
-                ensure_hat("icon")
+                ensure_hat("captain")
                 press(PLOT[before - 1], 3)
-                hv("icon", "remove_icon", 3)
+                hv("captain", "cull", 3)
                 for _ in range(4):
                     press("F", 3)   # the destructive-confirm key, not a verb
                     if len(qstate("Village")) < before:
@@ -996,7 +1013,7 @@ def main():
             if word_known("🩸", "🦅") and not go("flag_progress", id="village_path_watched").get("fired"):
                 trim_village_last()
                 plant_pair("Village", "🩸", "🦅", "the eagle's key → Village")
-                press(vk); go("time_skip", phrames=180)
+                goto_biome("Village"); go("time_skip", phrames=180)
                 ev4 = go("energy_variance", biome="Village")
                 print(f"  MEASURE Village post-eagle: H-gap={float(ev4.get('h_gap', -1)):.4f} "
                       f"(island_free gate ≤ 0.55, empire band 0.6)")
@@ -1012,18 +1029,13 @@ def main():
 
             # ============ ACT 5: ledger_opens ============
             print("\n== ACT5: ledger_opens (discover BloodLedger + berry≥2) ==")
-            # village_identity must have fired → BloodLedger inherits discovery pressure.
-            # Slots cap ~6: cull the non-core biomes (discovered for sig) to make room, then
-            # the pressured draw lands BloodLedger.
+            # village_identity must have fired → the Ledger's door is open; chart it.
             for d in range(1, 16):
                 if "BloodLedger" in grid():
                     break
-                cullable = cullable_from(grid(), core | protected_landmarks(), ("BloodLedger",))
-                if cullable:
-                    cull(cullable[0])
                 bridge("📜", 20)
-                ensure_hat("captain"); hv("captain", "discover_biome", 6)  # discover (BloodLedger pressured)
-                print(f"  discover BL #{d}: grid={grid()} 📜={res().get('📜', 0)}")
+                chart_node("BloodLedger")
+                print(f"  chart BL #{d}: grid={grid()} 📜={res().get('📜', 0)}")
             if "BloodLedger" in grid():
                 farm_berries("BloodLedger", 2, "ledger_opens", rounds=12)
 
@@ -1060,9 +1072,10 @@ def main():
                     go("time_skip", phrames=300)
                 # Story-beat captures: the finale mechanic made legible (B microscope on the
                 # rigid empire vs the plural island) + the Arc spine in its fired end state.
-                goto_biome("BloodLedger"); press("G", 3); press("B", 5); shot("b_bloodledger_rigid"); press("B", 3)
-                goto_biome("Village"); press("G", 3); press("B", 5); shot("b_village_plural"); press("B", 3)
-                menu.open_market(4); menu.pick_tab("i", 3); shot("arc_final"); menu.open_market(3)
+                ensure_hat("druid")
+                goto_biome("BloodLedger"); press("G", 3); menu.show("biome_detail/supports", 5); shot("b_bloodledger_rigid"); menu.close(3)
+                goto_biome("Village"); press("G", 3); menu.show("biome_detail/supports", 5); shot("b_village_plural"); menu.close(3)
+                menu.open_arc(4); shot("arc_final"); menu.close(3)
             else:
                 print("  (BloodLedger/ledger_opens not reached — ending skipped)")
 
@@ -1094,24 +1107,12 @@ def main():
             print("\n== ACT6-8: the wet country (crossing -> rite -> door) ==")
 
             def discover_target(target, tries=16):
-                # The endgame releases the act-2 anchors (their flags are long fired)
-                # so slots exist for the wet landmarks; landmark protection is dynamic.
-                endgame_core = {"Village", "StarterForest"}
                 for d in range(1, tries + 1):
                     if target in grid():
                         return True
-                    keep = endgame_core | protected_landmarks()
-                    cullable = cullable_from(grid(), keep, (target,))
-                    # Try EVERY cullable candidate, not just the first — TheDemos
-                    # refuses removal outright (2026-08-16: 16/16 tries "FAILED"),
-                    # and always retrying the SAME un-cullable candidate starves
-                    # discovery forever when the grid is full. Move on to the next.
-                    for cand in cullable:
-                        if cull(cand):
-                            break
                     bridge("📜", 20)
-                    ensure_hat("captain"); hv("captain", "discover_biome", 6)
-                    print(f"  discover {target} #{d}: grid={grid()}")
+                    chart_node(target)
+                    print(f"  chart {target} #{d}: grid={grid()}")
                 return target in grid()
 
             def berries_to(target_biome, want, fid):

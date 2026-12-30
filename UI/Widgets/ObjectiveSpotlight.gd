@@ -7,7 +7,7 @@ extends Node
 ## locked-key toast) — nothing in the always-visible chrome ever draws the
 ## eye toward the literal next thing to press. This polls
 ## UIProgression.objective_target_key() on the same 0.5s cadence ActFilament
-## already uses, and loops a small pulse on whichever menu-ring (X/C) or
+## already uses, and loops a small pulse on whichever page arrow, system chip or
 ## hat-row chip that key names — the SAME Tween shape ContractChip already
 ## proves (scale-bounce, TRANS_BACK/EASE_OUT), just looped instead of
 ## one-shot, and on the "icon"/"label" node each row already keeps
@@ -31,9 +31,6 @@ var _accum: float = 0.0
 var _current_key: String = ""
 var _pulsing_node: Control = null
 var _tween: Tween = null
-# Self-heal latch: which pulse target we already tried to heal a stale menu
-# row for (see _refresh) — one heal attempt per target change, not per poll.
-var _healed_for_key: String = ""
 var _farm = null  # for the Q/E/R use-count retirement (ObjectiveTargets)
 var _prev_modulate: Color = Color.WHITE
 
@@ -41,11 +38,13 @@ var _prev_modulate: Color = Color.WHITE
 func setup(action_bar_manager) -> void:
 	add_to_group("objective_chrome")
 	_action_bar_manager = action_bar_manager
+	UIProgression.invalidate_objective_snapshot()
 	_refresh()
 
 
 func force_refresh() -> void:
 	_accum = 0.0
+	UIProgression.invalidate_objective_snapshot()
 	_refresh()
 
 
@@ -57,7 +56,7 @@ func _process(delta: float) -> void:
 
 
 func _refresh() -> void:
-	var target_info := UIProgression.objective_target()
+	var target_info: Dictionary = UIProgression.objective_snapshot().get("target", {})
 	var key := str(target_info.get("key", ""))
 	var biome := str(target_info.get("biome", ""))
 	var hat := str(target_info.get("hat", "")).strip_edges()
@@ -79,7 +78,8 @@ func _refresh() -> void:
 	if pulse_id == _current_key:
 		if pulse_id.begins_with("biome:"):
 			return
-		if _pulsing_node != null and is_instance_valid(_pulsing_node):
+		if _pulsing_node != null and is_instance_valid(_pulsing_node) \
+				and _pulsing_node == _resolve_target(pulse_id):
 			return
 	_current_key = pulse_id
 	_stop_pulse()
@@ -95,39 +95,12 @@ func _refresh() -> void:
 		_set_field_spotlight(pulse_id.trim_prefix("biome:"))
 		return
 	var target := _resolve_target(pulse_id)
-	if target == null and _healed_for_key != pulse_id:
-		# A menu-ring key with no chip is one of two things: genuinely gated
-		# (progressive disclosure — stay dark; the banner and redirect toast
-		# already speak, and pulsing a hidden chip is impossible) or a STALE
-		# ROW that missed its rebuild trigger. Only the second is ours to fix:
-		# refresh the row once per target change and retry. This is a UI
-		# rebuild, not game-state mutation — still reads-never-writes on the
-		# game. The warning makes staleness fail loudly in dev instead of
-		# silently pulsing nothing while every text surface says "press C".
-		_healed_for_key = pulse_id
-		var menu_id := _menu_id_for_key(pulse_id)
-		if menu_id != "" and UIProgression.is_menu_visible(menu_id):
-			var row = _action_bar_manager.get("menu_selection_row") if _action_bar_manager != null else null
-			if row != null and is_instance_valid(row) and row.has_method("refresh_progression"):
-				push_warning("ObjectiveSpotlight: menu row was stale for visible '%s' — self-healed" % menu_id)
-				row.refresh_progression()
-				target = _resolve_target(pulse_id)
 	if target == null:
-		# Not on a menu/hat/action row: a surface tab (T Y U I O) or any other
-		# button registered against the target id (ObjectiveTargets).
+		# Not on a menu/hat/action row: any other button registered against the
+		# target id (ObjectiveTargets), a list row for one.
 		target = ObjectiveTargets.resolve(pulse_id)
 	if target != null:
 		_start_pulse(target)
-
-
-## Menu id for a menu-ring key label ("C" → "quests"); "" for non-menu keys.
-func _menu_id_for_key(key: String) -> String:
-	if not (key in ["Z", "X", "C", "V", "B", "N", "M"]):
-		return ""
-	for entry in MenuRegistry.TOP_LEVEL_MENUS:
-		if entry is Dictionary and str(entry.get("key_label", "")) == key:
-			return str(entry.get("id", ""))
-	return ""
 
 
 func _active_biome_name() -> String:
@@ -150,8 +123,11 @@ func _resolve_target(pulse_id: String) -> Control:
 	if _action_bar_manager == null:
 		return null
 	var row = null
-	if pulse_id in ["Z", "X", "C", "V", "B", "N", "M"]:
+	if pulse_id in [MenuRegistry.STEP_NEXT_KEY, MenuRegistry.STEP_PREV_KEY, "Z"]:
 		row = _action_bar_manager.get("menu_selection_row")
+		var arrow := _pager_arrow(row, pulse_id)
+		if arrow != null:
+			return arrow
 	elif pulse_id in ["Q", "E", "R", "F"]:
 		row = _action_bar_manager.get("action_preview_row")
 	else:
@@ -159,6 +135,20 @@ func _resolve_target(pulse_id: String) -> Control:
 	if row == null or not is_instance_valid(row) or not row.has_method("get_button_pulse_target"):
 		return null
 	return row.get_button_pulse_target(pulse_id)
+
+
+## With a page open the step key's button is the page's own pager arrow (the menu row
+## is behind the modal).
+func _pager_arrow(row, pulse_id: String) -> Control:
+	if pulse_id == "Z" or row == null or not is_instance_valid(row):
+		return null
+	var om = row.get("overlay_manager")
+	if om == null or not om.has_method("page_id") or om.page_id() in ["", MenuRegistry.FARM]:
+		return null
+	var top = om.get_active_overlay()
+	if top == null or not top.has_method("pager_arrow"):
+		return null
+	return top.pager_arrow(1 if pulse_id == MenuRegistry.STEP_NEXT_KEY else -1)
 
 
 ## The 3D field hosts the cross-biome cue (group lookup, same idiom as

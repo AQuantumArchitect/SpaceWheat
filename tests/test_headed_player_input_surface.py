@@ -12,8 +12,9 @@ def test_rig_listener_exposes_player_input_backend_and_key_commands() -> None:
     assert "func _press_key(" in src
     assert "func _select_biome_via_input(" in src
     assert "func _select_plot_via_input(" in src
-    assert "func _open_quest_board_via_input(" in src
-    assert '"quests"|"atlas"|"controls"' in src
+    assert "func _open_quest_board_via_input(" not in src and '"menu_pages"' in src
+    assert "{page: <MenuRegistry page id>}" in src
+    assert '"show_page":' in src
     assert '"vocabulary"|"semantic_map"' not in src
 
 
@@ -239,16 +240,16 @@ def test_action_chip_click_threads_shift_state_for_reap_season() -> None:
     # mouse event's own shift_pressed (mirroring the keyboard path's
     # event.is_shift_pressed()) and threading it through every hop.
     apr_src = _read("UI/Widgets/ActionPreviewRow.gd")
-    assert "signal action_pressed(action_key: String, shift: bool)" in apr_src
-    assert "action_pressed.emit(action_key, event is InputEventMouseButton and event.shift_pressed)" in apr_src
+    assert "signal action_pressed(action_key: String, shift: bool, held: bool)" in apr_src
+    assert "action_pressed.emit(action_key, event is InputEventMouseButton and event.shift_pressed, held)" in apr_src
 
     shell_src = _read("UI/PlayerShell.gd")
-    assert "func _route_action_key(action_key: String, shift: bool = false) -> void:" in shell_src
-    assert "instrument_input.invoke_action(action_key, shift)" in shell_src
+    assert "func _route_action_key(action_key: String, shift: bool = false, held: bool = false) -> void:" in shell_src
+    assert "instrument_input.invoke_action(action_key, shift, shift and held)" in shell_src
 
     qii_src = _read("UI/Core/QuantumInstrumentInput.gd")
-    assert "func invoke_action(action_key: String, shift: bool = false, ctrl: bool = false) -> void:" in qii_src
-    assert "_dispatch_action_key(action_key, shift, ctrl)" in qii_src
+    assert "func invoke_action(action_key: String, shift: bool = false, held: bool = false) -> void:" in qii_src
+    assert "_dispatch_action_key(action_key, shift, held)" in qii_src
 
 
 def test_tutorial_hints_survive_the_objective_banners_truncation() -> None:
@@ -323,7 +324,7 @@ def test_mouse_biome_tab_click_gets_the_same_confirm_as_keyboard() -> None:
 
 def test_shift_tap_toggles_multiselect_check_for_entanglement() -> None:
     # Wave-6 sensor wall (earnest): the entanglement tutorial step reads
-    # "Operator hat (9): hold Shift and tap two plot keys (G H J K L ;) to
+    # "Operator hat: hold Shift and tap two plot keys (G H J K L ;) to
     # check the pair, then press R and weave a Bell (Q)." The keyboard path
     # (Shift+GHJKL;) calls _toggle_check_at_plot_idx -> toggle_check, but a
     # mouse tap always ran the single-plot Attend/Strike/Extract cycle

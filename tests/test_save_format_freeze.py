@@ -105,8 +105,7 @@ FROZEN_SCHEMAS = {
     },
     # v7 (2026-08-04): + incorporated_icons — the DELIBERATE ripening-
     # incorporation ledger (QuantumInstrument.action_incorporate success path
-    # only; Icon-hat R). Now gates fractal descent (FractalWorldService.
-    # enter_icon) — kept separate from known_icons because mere icon
+    # only; Icon-hat R). Now gates the Chart (Farm.chart) — kept separate from known_icons because mere icon
     # injection already auto-discovers into known_icons, which would make a
     # known_icons-keyed gate vacuously true. Additive. Migration from
     # v4/v5/v6 is NOT the empty array (that would re-lock fractal worlds
@@ -203,6 +202,17 @@ FROZEN_SCHEMAS = {
 FROZEN_SCHEMAS[10] = FROZEN_SCHEMAS[9]
 # v11 changed the nested deal shape (ask/pay/pieces_done) and kept the exported fields.
 FROZEN_SCHEMAS[11] = FROZEN_SCHEMAS[10]
+# v12 (2026-12-20) added world_tree, the world as one tree of graphs: every node, authored
+# ones with their `charted` flag, and the path you stand on. The v11 fields stay declared
+# (a v11 save still carries them) but a v12 save writes unlocked_biomes,
+# unexplored_biome_pool and active_biome_name empty and never reads them. A v11 save loads
+# through the explicit `save_version == 11` branch of _restore_worlds (the authored places
+# from the campaign, the generated insides recovered from the saved biome states).
+# The same version also carries the session clock and run id and the story shelf's two header
+# fields, and drops game_time, which nothing ever incremented (so no save ever wrote it).
+FROZEN_SCHEMAS[12] = (FROZEN_SCHEMAS[11] - {"game_time"}) | {
+    "world_tree", "session_clock_s", "run_id", "shelf_beat_id", "shelf_title",
+}
 
 
 def _declared_version() -> int:
@@ -302,3 +312,31 @@ def test_serializer_accepts_floor_through_current() -> None:
             f"No explicit handling for legacy save_version=={old} in "
             "GameStateSerializer.apply_state_to_farm."
         )
+
+
+WORLD_TREE = PROJECT_ROOT / "Core" / "Instrumentation" / "WorldTree.gd"
+
+
+def test_v12_writes_the_old_world_lists_empty_and_the_tree_whole() -> None:
+    src = SERIALIZER.read_text(encoding="utf-8")
+    for line in (
+        "state.unlocked_biomes.assign([])",
+        "state.unexplored_biome_pool.assign([])",
+        'state.active_biome_name = ""',
+        "state.world_tree = farm.world_tree.to_dict()",
+    ):
+        assert line in src, f"the v12 save must carry the world only in world_tree: missing {line!r}"
+    tree = WORLD_TREE.read_text(encoding="utf-8")
+    # to_dict keeps every node's flags, so authored nodes carry `charted`.
+    assert '"nodes": saved' in tree and 'saved[id]["register"] = register_of' in tree
+
+
+def test_the_v11_lists_are_read_only_for_a_pre_v12_save() -> None:
+    tree = WORLD_TREE.read_text(encoding="utf-8")
+    body = tree[tree.index("static func from_state"):]
+    gate = body.index("int(state.save_version) >= 12")
+    legacy = body.index("state.unlocked_biomes")
+    assert gate < legacy, "from_state must return before the v11 lists unless the save is older than v12"
+    assert "return from_campaign(CampaignRuntime.tree_rows())" in body[gate:legacy], (
+        "a v12 state with no tree is the campaign's boot rows, never the v11 lists"
+    )

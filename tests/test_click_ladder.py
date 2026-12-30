@@ -4,11 +4,11 @@ Playtest 2026-09-09: clicks meant three different things depending on the
 card. ClickLadder is the one grammar — detail, then the menu that already
 holds this, then scoot toward the task.
 """
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+from conftest import godot_or_fail
 
 ROOT = Path(__file__).resolve().parents[1]
 LADDER = ROOT / "UI" / "Core" / "ClickLadder.gd"
@@ -32,22 +32,18 @@ def test_ladder_names_the_three_rungs():
     assert '"expand"' in text and '"home"' in text and '"scoot"' in text
 
 
-def test_board_home_names_the_c_key():
-    """Keyboard-first mill chip: C opens the board. Arc names X (wave 8:
-    'tap to open the Arc' / [XI] was not a pressable key)."""
+def test_no_home_names_a_letter():
+    """A page is not one key: every home says "tap" and the banner carries the walk."""
     text = src(LADDER)
-    assert 'KEY_OPENS := "[%s] opens %s"' in text
-    assert "func key_for_home" in text
-    assert 'return "C"' in text
-    # X reopens on its last tab, so "[X] opens the Arc" was true only by
-    # luck: the Arc is a tap home, and the banner names the path.
-    assert 'return "X"' not in text
-    chip = src(CHIP)
-    assert 'home_name = "the board"' in chip
-    assert 'home_key = "C"' in chip
-    banner = src(BANNER)
-    assert '_ladder.home_name = "the board"' in banner
-    assert '_ladder.home_key = "C"' in banner
+    for gone in ("KEY_OPENS", "key_for_home", "home_key"):
+        assert gone not in text, gone
+    assert 'TAP_FOR_HOME := "tap to open %s"' in text
+    for path in (CHIP, BANNER, TOAST):
+        body = src(path)
+        assert "_ladder.home_key" not in body and "ladder.home_key" not in body, path.name
+        assert "key_for_home" not in body, path.name
+    assert 'home_name = "the board"' in src(CHIP)
+    assert '_ladder.home_name = "the board"' in src(BANNER)
 
 
 def test_information_chips_climb_the_ladder():
@@ -106,8 +102,8 @@ def test_f_follows_a_live_toast_into_its_menu():
     assert "top_toast.follow()" in inp
     assert "owns_f" in inp
     assert "toast_f_chip_label" in shell
-    ace = src(ROOT / "Core" / "UI" / "AceChipResolvers.gd")
-    assert "_toast_f_chip_label" in ace
+    toast_chip = src(ROOT / "Core" / "UI" / "AceChipResolvers.gd")
+    assert "toast_f_chip_label" in toast_chip
     assert "is_shift_pressed" in inp
     assert "owns_ef_keys" in inp
     om = src(OM)
@@ -145,8 +141,7 @@ def test_market_is_one_board_with_stalls():
 
 
 def test_click_ladder_smoke():
-    if shutil.which("godot") is None:
-        pytest.skip("godot not available on PATH")
+    godot_or_fail()
     result = subprocess.run(
         ["godot", "--headless", "--script", "tests/click_ladder_smoke.gd"],
         cwd=ROOT, capture_output=True, text=True, timeout=180,

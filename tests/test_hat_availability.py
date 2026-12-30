@@ -1,22 +1,22 @@
 """Locked hats are hidden and their keys don't switch (they toast why, #254); keyboard and tabs share one
 availability (ToolConfig.is_frame_available -> UIProgression.is_hat_active)."""
 import json
-import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
+
+from conftest import godot_or_fail
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / "Core" / "Quests" / "data" / "campaign_runtime.json"
 TOOLS = ROOT / "Core" / "GameState" / "ToolConfig.gd"
 
 
-def test_only_ace_is_ungated():
+def test_captain_ace_and_demos_are_ungated():
     hats = json.loads(RUNTIME.read_text(encoding="utf-8"))["unlocks"]["hats"]
-    for h in ("spark", "icon", "merchant", "captain", "operator", "druid"):
+    for h in ("spark", "icon", "merchant", "operator", "druid"):
         assert h in hats, f"{h} hat must be gated by a beat"
-    assert "ace" not in hats
+    assert {"ace", "captain", "demos"}.isdisjoint(hats)
 
 
 def test_keyboard_availability_reads_the_progression_table():
@@ -26,8 +26,7 @@ def test_keyboard_availability_reads_the_progression_table():
 
 
 def test_battery():
-    if shutil.which("godot") is None:
-        pytest.skip("godot not available on PATH")
+    godot_or_fail()
     r = subprocess.run(
         ["godot", "--headless", "--script", "tests/hat_availability_smoke.gd"],
         cwd=ROOT, capture_output=True, text=True, timeout=300,

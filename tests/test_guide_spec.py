@@ -16,6 +16,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "campaign"))
 import spec as S  # noqa: E402
@@ -46,13 +48,26 @@ def test_walk_steps_and_resolver_kinds_agree():
 
 
 def test_hat_keys_match_the_live_bindings():
-    hats = S.load()["guide"]["keymap"]["hats"]
     tc = _src("Core/GameState/ToolConfig.gd")
     consts = dict(re.findall(r'const (FRAME_[A-Z]+) := "([a-z]*)"', tc))
-    bound = {consts[c]: k for k, c in re.findall(r'"(\d)": (FRAME_[A-Z]+)', tc)}
+    order = re.findall(r"FRAME_[A-Z]+", tc.split("const FRAME_IDS: Array = [")[1].split("]")[0])
+    block = tc.split("const HAT_KEY_TO_FRAME: Dictionary = {")[1].split("}")[0]
+    bound = {consts[c]: k for k, c in re.findall(r'"([0-9`])": (FRAME_[A-Z]+)', block)}
     assert bound, "ToolConfig's number-row table not found"
-    for hat, key in hats.items():
-        assert bound.get(hat) == key, "keymap says %s=[%s], ToolConfig binds %r" % (hat, key, bound.get(hat))
+    assert S.load()["params"]["hat"] == bound
+    assert set(bound) == {consts[c] for c in order}, "every hat in FRAME_IDS has a key"
+    raw = json.loads(_src("Core/Campaign/campaign.json"))
+    assert "hat" not in raw.get("params", {}), "hat keys are never stored in campaign.json"
+    assert not {"hats", "hat_names"} & set(raw["guide"]["keymap"])
+
+
+def test_a_spec_that_stores_hat_keys_is_refused(tmp_path):
+    raw = json.loads(_src("Core/Campaign/campaign.json"))
+    raw.setdefault("params", {})["hat"] = {"captain": "7"}
+    p = tmp_path / "campaign.json"
+    p.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(S.SpecError):
+        S.load(p)
 
 
 def test_main_campaign_and_act0_are_fully_walked():
@@ -66,9 +81,13 @@ def test_main_campaign_and_act0_are_fully_walked():
 def test_every_voice_reads_the_resolver():
     prog = _src("UI/Core/UIProgression.gd")
     obj = prog.split("static func objective_text()")[1].split("\nstatic func ")[0]
-    assert "_guide().next_step()" in obj.split("_banner_quest")[0], "banner must ask Guide before legacy lines"
+    # The step is read through _objective_step(), which is the resolver itself unless a
+    # snapshot is being built (one resolution shared by the banner and the key pulse).
+    assert "_objective_step()" in obj.split("_banner_quest")[0], "banner must ask Guide before legacy lines"
     tgt = prog.split("static func objective_target()")[1].split("\nstatic func ")[0]
-    assert "_guide().next_step()" in tgt
+    assert "_objective_step()" in tgt
+    step = prog.split("static func _objective_step()")[1].split("\nstatic func ")[0]
+    assert "_guide().next_step()" in step
     iv = _src("Core/Story/IntroVoice.gd").split("static func live_quest(")[1].split("\nstatic func ")[0]
     assert "Guide.gd\").live_beat(" in iv
     bridge = _src("Core/Story/PlayerEventBridge.gd")
@@ -82,3 +101,13 @@ def test_ranking_follows_the_story_not_the_ask_kind():
     assert "_critical_path(" in rank
     assert "_is_plant_ask" not in GUIDE and "lantern_teaching" not in GUIDE, \
         "no ask-kind ladders or beat ids in the resolver"
+
+
+def test_an_offer_off_the_page_is_walked_to_its_place():
+    guide = (ROOT / "Core/Campaign/Guide.gd").read_text(encoding="utf-8")
+    accept = guide.split("static func _door_accept(")[1].split("\nstatic func ")[0]
+    off_page = accept.split("if idx < 0:")[1].split("var row")[0]
+    assert "return _travel(_arc_place_name(q), q)" in off_page
+    assert '"Accept"' not in off_page
+    claim = guide.split("static func _door_claim(")[1].split("\nstatic func ")[0]
+    assert "PAGE_ARC" not in claim, "a story charge is never claimed"

@@ -10,9 +10,11 @@ extends RefCounted
 const PredicateGloss = preload("res://Core/Quests/PredicateGloss.gd")
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 
-const BOOT_BIOMES := ["TheDemos", "Village", "StarterForest"]
-const UNSIGNED_KEYS := ["X", "Y", "R", "G"]
-const MARKET_KEYS := ["C", "Y", "U", "R", "G"]
+
+const UNSIGNED_KEYS := [MenuRegistry.STEP_NEXT_KEY, "R", "G"]   # a branch offer: page, row, Accept
+const ARC_KEYS := [MenuRegistry.STEP_NEXT_KEY, "G"]             # a held charge is read there
+const FLAGS_PATH := "res://Core/Quests/data/story_flags.json"
+const MARKET_KEYS := [MenuRegistry.STEP_NEXT_KEY, "R", "G"]
 const PLOT_KEYS := ["G", "H", "J", "K", "L", ";"]
 const STRICT_IDS := [
 	"arc_handover", "village_stirs", "new_voices", "woodlot_door",
@@ -21,23 +23,27 @@ const STRICT_IDS := [
 ]
 
 
-## Hat and verb keys are ToolConfig's, asked by hat and verb name: no key is
-## spelled here. Menu keys (UNSIGNED_KEYS, MARKET_KEYS) are not hats.
-static func hat(frame: String) -> String:
-	return ToolConfig.hat_key(frame)
+## Hat and verb keys are ToolConfig's, asked by verb name ("the hat that carries
+## Gather", "the key Gather sits on"): no hat and no key is spelled here. Menu keys
+## (UNSIGNED_KEYS, MARKET_KEYS) are not hats.
+static func hat_of(action: String) -> String:
+	return ToolConfig.hat_key(ToolConfig.hat_for_action(action))
 
 
-static func verb(frame: String, action: String, chord: String = "") -> String:
-	return ToolConfig.verb_key(frame, action, chord)
+static func key_of(action: String) -> String:
+	return str(ToolConfig.verb_slot(action).get("key", ""))
 
 
-static func ace_keys() -> PackedStringArray:
-	return PackedStringArray([hat(ToolConfig.FRAME_ACE), verb(ToolConfig.FRAME_ACE, "pop"),
-		verb(ToolConfig.FRAME_ACE, "measure"), verb(ToolConfig.FRAME_ACE, "fast_forward")])
+static func farm_keys() -> PackedStringArray:
+	var keys: PackedStringArray = []
+	_append(keys, hat_of("pop"))
+	for action in ["pop", "measure", "play_forward"]:
+		_append(keys, key_of(action))
+	return keys
 
 
 static func discover_keys() -> PackedStringArray:
-	return PackedStringArray([hat(ToolConfig.FRAME_CAPTAIN), verb(ToolConfig.FRAME_CAPTAIN, "discover_biome")])
+	return PackedStringArray([hat_of("chart"), key_of("chart")])
 
 
 static func taught_pair(quest: Dictionary) -> PackedStringArray:
@@ -59,13 +65,31 @@ static func is_delivery(quest: Dictionary) -> bool:
 	return int(t) == QuestTypes.Type.DELIVERY and str(quest.get("resource", "")) != ""
 
 
+static func _is_story_charge(quest: Dictionary) -> bool:
+	if int(quest.get("market_offer_id", -1)) >= 0:
+		return false
+	var cat := str(quest.get("category", ""))
+	return cat == "TUTORIAL" or cat == "ARC" or str(quest.get("source", "")) == Quest.SOURCE_STORY
+
+
+## A beat that is one branch of a choice waits for the player's Accept.
+static func _is_branch_beat(flag_id: String) -> bool:
+	if flag_id == "":
+		return false
+	var flags = JSON.parse_string(FileAccess.get_file_as_string(FLAGS_PATH))
+	if flags is Array:
+		for f in flags:
+			if f is Dictionary and str(f.get("id", "")) == flag_id:
+				return str(f.get("branch_group", "")) != ""
+	return false
+
+
 static func auto_accept_of(quest: Dictionary) -> bool:
 	if quest.get("auto_accept") is bool:
 		return bool(quest.get("auto_accept"))
 	if is_delivery(quest):
 		return false
-	return str(quest.get("source", "")) == Quest.SOURCE_TUTORIAL \
-			or str(quest.get("category", "")) == "TUTORIAL"
+	return _is_story_charge(quest) and not _is_branch_beat(str(quest.get("source_flag", "")))
 
 
 static func auto_claim_of(quest: Dictionary) -> bool:
@@ -74,9 +98,7 @@ static func auto_claim_of(quest: Dictionary) -> bool:
 	if is_delivery(quest):
 		return false
 	var preds = quest.get("state_predicates", [])
-	if str(quest.get("category", "")) == "TUTORIAL":
-		return preds is Array and not preds.is_empty()
-	return false
+	return _is_story_charge(quest) and preds is Array and not preds.is_empty()
 
 
 static func kind(quest: Dictionary) -> String:
@@ -111,7 +133,7 @@ static func _kind_for_pred(pred: Dictionary) -> String:
 			return "plant"
 		"biome_evolving":
 			var b := str(pred.get("biome", ""))
-			return "discover" if b != "" and b not in BOOT_BIOMES else "travel"
+			return "discover" if b != "" and b not in charted_at_boot() else "travel"
 		"active_biome_is":
 			return "travel"
 		"biome_explored":
@@ -131,32 +153,43 @@ static func _kind_for_pred(pred: Dictionary) -> String:
 	return t if t != "" else "unknown"
 
 
+## The places a fresh run holds charted: the root of the world tree, alone
+## (WorldTree.from_campaign charts only the row with no parent). Every other
+## place, free or not, is charted by the player from the graph above it.
+static func charted_at_boot() -> Array:
+	var out: Array = []
+	for row in CampaignRuntime.tree_rows():
+		if row is Dictionary and str(row.get("parent", "")) == "":
+			out.append(str(row.get("name", "")))
+	return out
+
+
 static func work_keys(quest: Dictionary, ctx: Dictionary = {}) -> PackedStringArray:
 	var keys: PackedStringArray = []
-	var unlocked: Array = ctx.get("unlocked_biomes", BOOT_BIOMES)
+	var charted: Array = ctx.get("charted", charted_at_boot())
 	if is_delivery(quest) or kind(quest) == "standing":
 		_append_all(keys, MARKET_KEYS)
-		_append_all(keys, ace_keys())
+		_append_all(keys, farm_keys())
 		_append_all(keys, PLOT_KEYS)
-	if not auto_accept_of(quest) and not is_delivery(quest):
-		_append_all(keys, UNSIGNED_KEYS)
+	if not is_delivery(quest):
+		_append_all(keys, ARC_KEYS if auto_accept_of(quest) else UNSIGNED_KEYS)
 	var preds: Array = quest.get("state_predicates", []) if quest.get("state_predicates") is Array else []
 	for p in preds:
 		if not (p is Dictionary):
 			continue
-		_append_pred_keys(keys, p, unlocked)
+		_append_pred_keys(keys, p, charted)
 	if keys.is_empty() and kind(quest) == "handshake":
 		_append_all(keys, UNSIGNED_KEYS)
 	return keys
 
 
-static func _append_pred_keys(keys: PackedStringArray, pred: Dictionary, unlocked: Array) -> void:
+static func _append_pred_keys(keys: PackedStringArray, pred: Dictionary, charted: Array) -> void:
 	var t := str(pred.get("type", ""))
 	if t == "biome_evolving":
 		var b := str(pred.get("biome", ""))
-		if b != "" and b not in unlocked and b not in BOOT_BIOMES:
+		if b != "" and b not in charted:
 			_append_all(keys, discover_keys())
-			_append_all(keys, ace_keys())
+			_append_all(keys, farm_keys())
 			return
 	var tgt := PredicateGloss.target(pred)
 	var k := str(tgt.get("key", ""))
@@ -167,28 +200,30 @@ static func _append_pred_keys(keys: PackedStringArray, pred: Dictionary, unlocke
 			var g := str(pred.get("gate", "")).to_lower()
 			var rec := str(pred.get("receipt", ""))
 			if g == "attend" or g == "batch_attend":
-				_append(keys, verb(ToolConfig.FRAME_ACE, "fast_forward"))
+				_append(keys, key_of("attend"))
 			elif g == "measure" or g == "bell_collapse" or rec == "superpose_warmth":
-				_append(keys, verb(ToolConfig.FRAME_ACE, "measure"))
-				_append(keys, verb(ToolConfig.FRAME_ACE, "pop"))
+				_append(keys, key_of("measure"))
+				_append(keys, key_of("pop"))
 			elif g == "pop" or rec == "superpose_warmth":
-				_append(keys, verb(ToolConfig.FRAME_ACE, "pop"))
+				_append(keys, key_of("pop"))
 			elif g == "hadamard":
-				_append(keys, verb(ToolConfig.FRAME_DRUID, "hadamard"))
+				_append(keys, key_of("hadamard"))
+			elif g == "inject_icon":
+				_append(keys, key_of("inject_icon"))
 			elif g == "reap":
-				_append(keys, hat(ToolConfig.FRAME_ACE))
-			_append_all(keys, ace_keys() if g in ["attend", "measure", "pop", "reap", "batch_attend", "bell_collapse"] else PackedStringArray())
+				_append(keys, hat_of("reap"))
+			_append_all(keys, farm_keys() if g in ["attend", "measure", "pop", "reap", "batch_attend", "bell_collapse"] else PackedStringArray())
 		"atom_in_biome", "atom_count_gte":
-			_append(keys, hat(ToolConfig.FRAME_ICON))
-			_append(keys, verb(ToolConfig.FRAME_ICON, "inject_icon"))
+			_append(keys, hat_of("inject_icon"))
+			_append(keys, key_of("inject_icon"))
 		"standing_gte":
 			_append_all(keys, MARKET_KEYS)
 		"berry_consumed_count_gte", "berry_total_phase_gte":
-			_append(keys, hat(ToolConfig.FRAME_ICON))
-			_append(keys, verb(ToolConfig.FRAME_ICON, "toggle_berry_track"))
-			_append(keys, verb(ToolConfig.FRAME_ICON, "inject_icon"))
+			_append(keys, hat_of("incorporate_icon"))
+			_append(keys, key_of("toggle_berry_track"))
+			_append(keys, key_of("incorporate_icon"))
 		"active_biome_is", "biome_explored", "biome_state_gte", "biome_attractor_emoji_gte", "biome_evolving":
-			_append_all(keys, ace_keys())
+			_append_all(keys, farm_keys())
 
 
 static func _append(keys: PackedStringArray, k: String) -> void:

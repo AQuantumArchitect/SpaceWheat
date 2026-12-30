@@ -10,9 +10,14 @@
 """
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+import spec as campaign_spec  # noqa: E402
+
+HK = campaign_spec.hat_keys()
 
 
 def src(rel: str) -> str:
@@ -20,7 +25,8 @@ def src(rel: str) -> str:
 
 
 def _demos():
-    return json.loads(src("Core/Campaign/campaign.json"))["campaigns"][0]
+    raw = campaign_spec.load()
+    return campaign_spec.resolve(raw["campaigns"], raw["params"])[0]
 
 
 def _beats():
@@ -63,14 +69,16 @@ def test_no_code_names_in_demos_prose_or_travel_line():
         assert not code.search(o.get("body", "") + o.get("hint", "")), b["id"]
     guide = src("Core/Campaign/Guide.gd")
     assert "static func biome_label(" in guide
-    assert '["to " + biome_label(biome), key]' in guide
+    assert '["to " + biome_label(biome), tree.rail_key(node_id)]' in guide
 
 
 def test_offers_do_not_quote_stale_standing_numbers():
     b = _beats()
     for bid in ("woodlot_contact", "spring_contact", "village_stirs"):
         assert not re.search(r"\b0\.\d+", b[bid]["offer"]["body"]), bid
-    assert "{$hub.enclave_signature}" in b["edge_of_the_enclave"]["offer"]["body"]
+    # Read raw: the body must say the parameter, not the number it resolves to.
+    raw = {x["id"]: x for _c, _a, _ch, x in campaign_spec.iter_beats(campaign_spec.load(), resolved=False)}
+    assert "{$hub.enclave_signature}" in raw["edge_of_the_enclave"]["offer"]["body"]
     assert "gap" not in b["pond_depths"]["offer"]["body"]
     assert "8%" not in b["mill_wakes"]["offer"]["body"]
     assert b["mill_master"].get("offer"), "a bar with no ask"
@@ -90,16 +98,18 @@ def test_spiral_breaks_requires_the_strike_it_teaches():
 
 
 def test_spiral_breaks_hint_spells_the_strike_route():
-    """#102: the strike is an Ace verb on the farm, not an Icon [5] verb. The
-    hint walks Esc → the Demos' biome key [T] → Ace [8] → [R]. demos_normal
-    seats TheDemos/Village/StarterForest on T/Y/U."""
+    """#102: the strike is an Ace verb on the farm, not an Icon verb. The
+    hint walks Esc → the Captain, [E] Up to the Demos (the root, the place that holds
+    the Forest and the Village) → the Ace → [R]. The Demos is no longer on a key: it is
+    the parent, and Up is the way to it."""
     hint = _beats()["spiral_breaks"]["offer"]["hint"]
     strike = hint.split("Then", 1)[0]
-    assert "Icon [5]" not in strike
-    for step in ("Esc", "[T] to the Demos", "Ace [8]", "[R]: strike"):
+    assert "Icon [%s]" % HK["icon"] not in strike
+    for step in ("Esc", "Captain [%s] then [E] Up to the Demos" % HK["captain"],
+                 "Ace [%s]" % HK["ace"], "[R]: strike"):
         assert step in strike, step
     tres = src("Scenarios/demos_normal.tres")
-    assert 'unlocked_biomes = Array[String](["TheDemos", "Village", "StarterForest"])' in tres
+    assert 'unlocked_biomes = Array[String]([])' in tres, "the scenario names no charted places; the tree's boot rows do"
 
 
 def test_strike_known_is_the_glow_check():
@@ -131,7 +141,8 @@ def test_no_player_text_says_shift_f_reaps():
         for line in src(rel).splitlines():
             if line.strip().startswith("#"):
                 continue
-            if "reap" in line.lower() and "Shift+F" in line and "Ctrl+Shift+F" not in line:
+            # Reap is a held Shift+Q on the Captain: no clause ties it to an F chord.
+            if re.search(r"Shift\+F[^;.,]*reap|reap[^;.,]*Shift\+F", line, re.I):
                 raise AssertionError("%s: %s" % (rel, line.strip()[:90]))
 
 
@@ -163,15 +174,16 @@ def test_gather_decides_fees_before_the_trip():
     assert fees < g.index("var t := _travel(where, q)")
 
 
-def test_coast_fast_fwd_rules_apply_only_on_the_coast():
-    """Fourth pass: with lantern_door on the banner (biome_evolving Lanternfall),
-    Ace F in the Starter Forest kept Fast-Fwd, so "gather 🦅, Attend [F]" never
-    attended. The coast's keep-Fast-Fwd rules are scoped to the active biome."""
+def test_attend_and_play_forward_never_share_a_key():
+    """Fourth pass: with lantern_door on the banner, Ace F in the Starter Forest kept
+    Fast-Fwd, so "gather 🦅, Attend [F]" never attended. Stage 1b retires the rule: Attend
+    is the Captain's F and Play (Fast-Fwd at the present) is the Ace's F, so no state can make one stand in for
+    the other, and the keep-Fast-Fwd predicate is gone."""
     prog = (ROOT / "UI" / "Core" / "UIProgression.gd").read_text(encoding="utf-8")
-    keep = prog.split("static func ace_f_keeps_fast_fwd")[1].split("static func ")[0]
-    assert 'here == "Lanternfall"' in keep
-    assert 'here == "ShrineOfAshes"' in keep
-    assert keep.count('here == "Lanternfall"') >= 2
+    assert "fast_fwd_key_keeps_fast_fwd" not in prog
+    tools = src("Core/GameState/ToolConfig.gd")
+    ace = tools.split("FRAME_ACE: {")[1].split("FRAME_OPERATOR:")[0]
+    assert '"attend"' not in ace and '"play_forward"' in ace
 
 
 def test_hint_first_sentence_cap_is_enforced():

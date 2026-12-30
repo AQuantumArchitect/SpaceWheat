@@ -82,10 +82,9 @@ def main():
         slots = t("biome_slots")
         active = str(slots.get("active", "") or "")
         if not active:
-            for s in slots.get("slots", []):
-                if s.get("biome"):
-                    active = str(s.get("biome"))
-                    break
+            for name in slots.get("charted", []):
+                active = str(name)
+                break
         node = f"biome:{active}"
         print(f"active biome: {active}")
         wg0 = t("witness_graph")

@@ -15,12 +15,11 @@ gate's `center`, not the value that actually completes it.
 Multiple predicates on one quest/flag combine via `smooth_and` — the geometric mean of
 their scores — so every thread must be high for the combined score to be high; no
 single weak thread can be masked by strong ones elsewhere. A flag fires when its
-combined score reaches `FLAG_FIRE_THRESHOLD = 0.85`.
+combined score reaches `QuestMath.COMPLETION_BAR = 0.85` (the same bar completes a quest).
 
 Because `0.85 > 0.5`, a soft gate always needs `x` to clear `center` by roughly one
 [width](width.md) (via `atanh`) before it actually fires — `QuestMath.fire_value`
-computes that real target, and `QuestManager.predicate_fire_target` is the public
-accessor the UI reads so displayed numbers never lie about the gap between "center" and
+computes that real target, and `QuestMath.fire_target` is the one function the UI reads so displayed numbers never lie about the gap between "center" and
 "fires."
 
 Integer counts ("≥ 3 berries") use the `count_gate` variant instead — see

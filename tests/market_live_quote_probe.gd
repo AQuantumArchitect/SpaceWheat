@@ -63,6 +63,7 @@ func _run() -> void:
 		_fail("boot did not yield a farm")
 		return
 	var farm = app_root.game_root.farm
+	preload("res://tests/chart_opening.gd").charge(farm)
 	# This probe is about the lookahead/market plumbing, not attention (#75):
 	# keep the world awake with every plot dark.
 	farm.biome_evolution_batcher.attention_gate_enabled = false
@@ -79,9 +80,10 @@ func _run() -> void:
 	if shell and "paused" in shell and shell.paused:
 		shell._set_global_paused(false)
 
-	# Open the board on Market with the player's keys.
-	await _press(KEY_C, 5)
-	await _press(KEY_Y, 5)
+	# Open the Deals page.
+	shell.overlay_manager.show_page("quests/deals")
+	for _f in range(5):
+		await process_frame
 	var board = get_root().get_tree().get_first_node_in_group("quest_board")
 	if board == null or not board.visible or board.frame_id != "deals":
 		_fail("the board did not open on Deals (visible=%s frame=%s)" % [
@@ -146,13 +148,16 @@ func _run() -> void:
 	print("MARKET_TRACE " + JSON.stringify({"phase": "locked", "ask": locked_ask, "asks": l_asks,
 		"live_asks": live_asks, "seconds": seconds}))
 
-	# refresh: E re-deals the board (and pauses time). The locked row stays.
+	# refresh: E re-deals the board. The locked row stays. (E no longer pauses: pause
+	# belongs to the Pause verb, which the next step performs.)
 	await _press(KEY_E, 3)
 	var after := _row(board, oid)
 	print("MARKET_TRACE " + JSON.stringify({"phase": "refresh", "present": not after.is_empty(),
 		"ask": int(after.get("quantity", -1)), "locked": bool(after.get("locked", false))}))
 
-	# paused: E paused the sim, so the lock clock holds.
+	# paused: the Pause verb (PlayerShell.pause_verb, what Ace E runs) pauses the sim,
+	# so the lock clock holds.
+	shell.pause_verb()
 	var s_before := float(lattice.get_contract(int(pick["market_offer_id"])).lock_seconds_left)
 	for _f in range(40):
 		await physics_frame

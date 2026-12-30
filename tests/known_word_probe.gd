@@ -118,6 +118,7 @@ func _run() -> void:
 		_fail("boot did not yield a farm")
 		return
 	var farm = app_root.game_root.farm
+	preload("res://tests/chart_opening.gd").charge(farm)
 	var shell = app_root.get_player_shell()
 	var inst = InstrumentLocator.resolve_quantum_instrument(shell)
 	seed(7)
@@ -136,8 +137,11 @@ func _run() -> void:
 	var before_tiers := {}
 	for nm in biomes:
 		before_tiers[nm] = _tiers(farm, biomes[nm])
+	var before_axes := {}
+	for nm in biomes:
+		before_axes[nm] = _axes(biomes[nm])
 	_trace({"phase": "before", "ledger": farm.incorporated_icons.size(), "lit": before,
-		"tiers": before_tiers})
+		"tiers": before_tiers, "axes": before_axes})
 
 	# ledger: incorporate the word on the StarterForest plot the strike will use.
 	var forest = biomes["StarterForest"]

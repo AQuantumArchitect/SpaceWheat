@@ -30,6 +30,22 @@ def read_source(rel_path: str) -> str:
     return (ROOT / rel_path).read_text(encoding="utf-8")
 
 
+def godot_or_fail(reason: str = "") -> None:
+    """Godot-backed tests fail, not skip, when `godot` is not on PATH.
+
+    SW_ALLOW_NO_GODOT=1 is the one way to turn that failure into a skip.
+    """
+    if shutil.which("godot") is not None:
+        return
+    message = ("godot not on PATH (put the folder holding the godot binary on PATH, "
+               "or set SW_ALLOW_NO_GODOT=1 to skip)")
+    if reason:
+        message = f"{reason}: {message}"
+    if os.environ.get("SW_ALLOW_NO_GODOT") == "1":
+        pytest.skip(message)
+    pytest.fail(message)
+
+
 def _rig_client_class():
     """Lazy import of RigClient from the 🍄/🎛️ runner tree (sys.path side effect
     contained here instead of copy-pasted per test module)."""
@@ -64,8 +80,8 @@ def rig_boot():
                              scenario_id="new_game_easy", ...)
 
     All keyword args except ``prefix`` and ``sentinel_timeout_s`` are passed
-    straight to ``RigClient.start_listener``. Skips (never fails) when godot
-    is not on PATH. Every booted listener is terminated and its XDG tempdir
+    straight to ``RigClient.start_listener``. Fails when godot is not on PATH
+    (``godot_or_fail``). Every booted listener is terminated and its XDG tempdir
     removed at test teardown, pass or fail — a leaked listener runs full
     physics forever (real incident: leaked pytest listeners saturating the
     disk until reboot).
@@ -73,8 +89,7 @@ def rig_boot():
     booted = []  # (RigClient class, proc, xdg_root)
 
     def boot(prefix="sw_pytest_rig_", *, sentinel_timeout_s=None, **listener_kwargs):
-        if shutil.which("godot") is None:
-            pytest.skip("godot not available on PATH")
+        godot_or_fail()
         RigClient = _rig_client_class()
         xdg_root = Path(tempfile.mkdtemp(prefix=prefix))
         rig = RigClient(xdg=xdg_root, root_from_file=RUNNER_ROOT / "milk_hunt_runner.py")

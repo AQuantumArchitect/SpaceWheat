@@ -4,7 +4,7 @@ const QuestPlanting = preload("res://Core/Campaign/QuestPlanting.gd")
 
 ## UIProgression — single authority for progressive UI disclosure.
 ##
-## The day-one interface drowned new players (7 hats × modes + 9 menu surfaces
+## The day-one interface drowned new players (every hat × modes + 9 menu surfaces
 ## before their first key press). This maps STORY PROGRESS → which chrome is
 ## visible. Derived entirely from farm.story_flags_fired (already persisted):
 ## no new save state, old saves see everything they've already reached.
@@ -19,6 +19,7 @@ const QuestPlanting = preload("res://Core/Campaign/QuestPlanting.gd")
 ## redirect_locked() toasts the objective, rate-limited, never floods.
 
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
+const AceChipResolvers = preload("res://Core/UI/AceChipResolvers.gd")
 const PredicateGloss = preload("res://Core/Quests/PredicateGloss.gd")
 
 ## Every unlock table (hat → beats, menu → beats, overlay → beats, menu → min
@@ -40,8 +41,8 @@ static func viz_unlock_flags() -> Dictionary:
 
 
 ## Menu id → minimum tutorial_step at which it surfaces (checked ALONGSIDE the
-## flag table). Only Quest Board carries an entry: step 1 ("contracts") is
-## literally where it's taught.
+## flag table). Only Quest Board carries an entry: the step of the "contracts"
+## lesson, which is literally where it's taught.
 static func menu_unlock_step() -> Dictionary:
 	return CampaignRuntime.menu_steps()
 
@@ -144,29 +145,21 @@ static func is_escape_tab_active(tab_id: String) -> bool:
 
 # ============================================================================
 # VERB-LEVEL ENFORCEMENT (phase 3 — the funnel goes one level deeper).
-# is_hat_active gates the HAT; is_verb_active gates individual Q/E/R/F keys
-# WITHIN an already-unlocked hat, but ONLY during the Act-0 tutorial. Once
-# Act 0 ends (current_tutorial_step() hits the no-signal sentinel) every verb
-# compares true and this stops mattering — it never gates the mid/late game.
+# is_hat_active gates the HAT; is_verb_active gates a single verb (by action id)
+# WITHIN an already-unlocked hat: by tutorial step during Act 0, and/or by story
+# flag. Once Act 0 ends (current_tutorial_step() hits the no-signal sentinel) the
+# step gates compare true — they never gate the mid/late game.
 # Same fail-open law as the rest of the file: no signal = permissive.
 # ============================================================================
 
 ## Sentinel current_tutorial_step() returns when there's no active TUTORIAL
 ## quest to read (Act 0 already complete, or no farm/quest manager yet).
-## Comfortably above every VERB_UNLOCK_STEP entry (including the 90 "locked
-## through Act 0" sentinel below) so the fail-open reading is "everything
+## Comfortably above every verb_unlocks step (the compiler writes "after_tutorial"
+## as the last tutorial step plus one) so the fail-open reading is "everything
 ## unlocked" — NOT 0, which would mean "only step-0 verbs are live."
 const NO_TUTORIAL_SENTINEL := 999
 
-## VERB_UNLOCK_STEP entries pinned here stay locked for the whole Act-0
-## tutorial (steps 0-5) without picking a real step to unlock at — comfortably
-## above the highest real step (5), and visually distinct from
-## NO_TUTORIAL_SENTINEL so a reader can tell "locked all of Act 0" apart from
-## "no signal, fully open."
-const VERB_LOCKED_FOR_ACT0 := 90
-
-
-## Which Act-0 tutorial step is currently live. The lane auto-accepts into
+## Which Act-0 tutorial step is currently live. A lesson signs itself into
 ## active_quests; story_offers is still scanned so a stray unsigned tutorial
 ## cannot look like "Act 0 is over." Returns NO_TUTORIAL_SENTINEL only when
 ## no TUTORIAL quest is live in either pool.
@@ -184,58 +177,39 @@ static func current_tutorial_step() -> int:
 	return NO_TUTORIAL_SENTINEL
 
 
-## "<frame>:<key>" -> minimum tutorial_step at which that verb goes live.
-## Anything NOT listed here defaults to always-active (see is_verb_active) —
-## this table only carries the handful of Act-0-relevant restrictions; every
-## other hat/key combo (and every verb once Act 0 ends) is fully live.
-## Destructive verbs are listed EXPLICITLY even when locked for all of Act 0
-## (VERB_LOCKED_FOR_ACT0), on purpose — silence here would default them open.
-const VERB_UNLOCK_STEP: Dictionary = {
-	# Step 0 (core_loop): Ace F (attend/fast-forward), R (strike), Q (extract).
-	# ace:E (Pause) is deliberately absent — harmless utility taught in the
-	# same hint, never locked. Step 1 (contracts) rides these same Ace verbs;
-	# step 2 (wayfinding) is travel-only — no verb to unlock.
-	"ace:F": 0,
-	"ace:R": 0,
-	"ace:Q": 0,
-
-	# Step 5 (reap_season, the capstone): Ace Shift+F. Locked until the step
-	# that teaches it, on purpose — reap is once-affordable early (Fibonacci 🍼
-	# costs, wallet starts with 1) and reaps EVERY biome at once, so an early
-	# mash must not spend the only bottle on an undeveloped field. The redirect
-	# toast names the live objective, per the funnel law.
-	"ace:shift+F": 5,
-
-	# Icon F (track berry-phase) and R (incorporate/plant) are locked for ALL
-	# of Act 0 — vocabulary is mid-game content (the act-3 berry chapter), and
-	# Act 0 deliberately teaches only instant verbs. Verb enforcement dies with
-	# Act 0, so these open the moment the tutorial ends (act-1 planting needs
-	# icon:R free). icon:Q (remove_icon, destructive) and icon:E (inspect)
-	# stay locked too — explicit, not omitted.
-	"icon:F": VERB_LOCKED_FOR_ACT0,
-	"icon:R": VERB_LOCKED_FOR_ACT0,
-	"icon:Q": VERB_LOCKED_FOR_ACT0,
-	"icon:E": VERB_LOCKED_FOR_ACT0,
-
-	# Step 3 (superposition): Druid E (Hadamard). druid:Q/R (rotations) stay
-	# locked for the rest of Act 0 — explicit.
-	"druid:E": 3,
-	"druid:Q": VERB_LOCKED_FOR_ACT0,
-	"druid:R": VERB_LOCKED_FOR_ACT0,
-
-	# Step 4 (entanglement): Operator R (build_gate — the Bell weave).
-	# operator:Q (remove_gates, destructive) stays locked for the rest of
-	# Act 0 — explicit.
-	"operator:R": 4,
-	"operator:Q": VERB_LOCKED_FOR_ACT0,
-}
+## Verb unlocks are AUTHORED in the campaign spec (campaign.json "verb_unlocks":
+## action id -> {step, flags}) and compiled into campaign_runtime.json; read
+## here through CampaignRuntime. A verb absent from the table is always live. A
+## verb is keyed by its action id, so it carries its lock to whichever hat and key
+## the ToolConfig table seats it on. Verb enforcement dies with Act 0: once no
+## tutorial quest is live the step reads NO_TUTORIAL_SENTINEL and every step gate
+## compares true.
+static func verb_unlocks() -> Dictionary:
+	return CampaignRuntime.verb_unlocks()
 
 
-static func is_verb_active(frame_name: String, key: String) -> bool:
-	if _enforcement_bypassed():
+## The pure rule: is verb `action` live at tutorial `step` with `flags` fired?
+## `step` gates (>=), `flags` is any-of; a row that names both needs both.
+static func verb_unlocked(action: String, step: int, flags: Dictionary) -> bool:
+	var row = verb_unlocks().get(action)
+	if not (row is Dictionary):
 		return true
-	var min_step: int = int(VERB_UNLOCK_STEP.get("%s:%s" % [frame_name, key], 0))
-	return current_tutorial_step() >= min_step
+	if row.has("step") and step < int(row["step"]):
+		return false
+	if row.has("flags") and not _unlocked(row["flags"], flags):
+		return false
+	return true
+
+
+## Does the key that runs `action` act yet? The funnel for every verb on every
+## hat and chord (the tap, hold and chip paths ask too). "" is no verb: nothing to lock.
+static func is_verb_active(action: String) -> bool:
+	if _enforcement_bypassed() or action == "":
+		return true
+	if _no_farm():
+		return true  # no farm (visual tests, early boot): fail open, like the hat tables
+	var flags := _flags()
+	return verb_unlocked(action, current_tutorial_step(), flags)
 
 
 # ============================================================================
@@ -250,10 +224,30 @@ static func is_verb_active(frame_name: String, key: String) -> bool:
 # ============================================================================
 
 const OBJECTIVE_MAX_CHARS := 70
-# Menu keys come from SurfaceRooms (mirroring the campaign keymap); a path
-# from wherever the player is comes from SurfaceGraph.path().
-const OFFER_LINE := "📜 new offer — tap 📖 [X], then Arc [" + SurfaceRooms.KEY_OFFERS + "]"
-const REDIRECT_FALLBACK := "follow the Arc — tap 📖 [X], then [" + SurfaceRooms.KEY_OFFERS + "]"
+# Menu keys are never typed here: a route is SurfaceGraph.path() from wherever
+# the player is, rendered by Guide.page_walk.
+
+
+## The walk to `page` without its lead mark; "" when it is already open.
+static func _way_to(page: String) -> String:
+	return str(_guide().page_walk(page)).trim_prefix("▸ ")
+
+
+## The first key of the route to `page`, "" when it is already open.
+static func _page_key(page: String) -> String:
+	var parts: Array = load("res://Core/Campaign/SurfaceGraph.gd").path(page)
+	return str(parts[0][1]) if not parts.is_empty() else ""
+
+
+## The way to `page` as the lead of a click-first route ("<way>, " or nothing).
+static func _way_lead(page: String) -> String:
+	var way := _way_to(page)
+	return way + ", " if way != "" else ""
+
+
+static func redirect_fallback() -> String:
+	var way := _way_to(MenuRegistry.PAGE_ARC)
+	return "follow the Arc — tap " + (way if way != "" else "its row")
 
 
 ## One spelling per door — every surface that names a route composes from
@@ -265,15 +259,14 @@ const REDIRECT_FALLBACK := "follow the Arc — tap 📖 [X], then [" + SurfaceRo
 ## (docs/design/MOUSE_PARITY_AUDIT.md: zero keyboard-only gaps), so copy that only
 ## says "press R" lies by omission to a mouse-and-trackpad player.
 static func route_accept() -> String:
-	return "tap 📖 [X], %s [%s], its row, then Accept [R]" % [SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS]
+	return "tap " + _way_lead(MenuRegistry.PAGE_ARC) + "its row, then Accept [R]"
 
 
-## Signed story beats are claimed on X → Arc; market contracts on C.
-static func route_claim(q: Dictionary = {}) -> String:
-	var qm = _quest_manager()
-	if not q.is_empty() and qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q)):
-		return "tap 📖 [X], %s [%s], its row, then Claim [R]" % [SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS]
-	return "tap 📋 [C], its row for details, then Claim [R]"
+## Market contracts are claimed on Deals; story charges pay themselves.
+static func route_claim() -> String:
+	if not load("res://Core/Campaign/SurfaceGraph.gd").reaches(MenuRegistry.PAGE_DEALS):
+		return _way_to(MenuRegistry.PAGE_DEALS)
+	return "tap " + _way_lead(MenuRegistry.PAGE_DEALS) + "its row for details, then Claim [R]"
 
 
 ## True when the live ask is a goods delivery (the mill, a market stall).
@@ -322,9 +315,9 @@ static func banner_home() -> String:
 
 
 ## Where a catalog click-through should land. Arc is a directory, not a
-## verb — a row tap never accepts. Empty = stay (unsigned optional: Accept
-## [R] is the sign-on). "commitments" = the contract's stall (fill/claim on
-## C). "field" = close the menu and stand on the puzzle (pick the tool,
+## verb — a row tap never accepts. Empty = stay (a branch offer: Accept [R]
+## is the sign-on). "commitments" = the market contract's stall (fill/claim on
+## Deals). "field" = close the menu and stand on the puzzle (pick the tool,
 ## apply it — often a tap). Same shape for Arc rows, C shortfalls, chips.
 static func puzzle_home(q: Dictionary) -> String:
 	if q.is_empty():
@@ -334,7 +327,7 @@ static func puzzle_home(q: Dictionary) -> String:
 	var qm = _quest_manager()
 	var signed: bool = qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q))
 	if str(q.get("status", "")) == "ready":
-		return "arc" if signed else "commitments"
+		return "commitments"
 	if _is_board_ask(q) and not signed:
 		return "commitments"
 	return "field"
@@ -354,7 +347,7 @@ static func objective_detail() -> String:
 	# 🌱 gather walk. One live beat. Do not plant for them.
 	if _is_plant_ask(best) and _sprout_short():
 		return ""
-	# lantern_door: authored [7] Captain [R] outran the chart's supply walk.
+	# lantern_door: an authored Captain [R] outran the chart's supply walk.
 	if _is_discover_ask(best) and _chart_short():
 		return ""
 	# lantern_teaching: do not dump the Arc/Druid/E/C paragraph beside the walk.
@@ -371,8 +364,13 @@ static func objective_detail() -> String:
 
 ## What the banner's "[E] more about this" opens: the live quest's own body
 ## (the story / teaching behind the ask), then its how-line. Empty when there
-## is nothing beyond the one-line ask — then the banner shows no E line.
+## is nothing beyond the one-line ask — then the banner shows no E line. Also empty while
+## the playhead is back: there E moves the playhead and nothing pauses, so the banner
+## offers no "more".
 static func objective_more() -> String:
+	var farm = _active_farm()
+	if farm != null and farm.has_method("is_past") and farm.is_past():
+		return ""
 	var best := _banner_quest()
 	if best.is_empty():
 		return ""
@@ -383,35 +381,22 @@ static func objective_more() -> String:
 	var how := objective_detail()
 	if how != "" and how != body:
 		parts.append(how)
-	# Claiming on the Arc always has something to say: where the held lesson
-	# is claimed. The dim line shows there too, never an empty card.
-	if parts.is_empty() and _is_charge_ready(best):
-		parts.append(_charge_route(best))
 	return "\n\n".join(parts)
 
 
-static func _is_charge_ready(q: Dictionary) -> bool:
-	var qm = _quest_manager()
-	return qm != null and qm.has_method("is_charge_hold") and bool(qm.is_charge_hold(q)) \
-			and str(q.get("status", "")) == "ready"
-
-
-static func _charge_route(q: Dictionary) -> String:
-	return route_claim(q)
-
-
-## The dim under-line's wording. Once the player has attended to the Arc it is
-## optional, so a held (accepted, not yet claimable) lesson reads
-## "[Y] then [E] for more": go to the Arc, then E for the held lesson's detail.
-## Otherwise the plain "[E] more about this". Info only either way.
+## The dim under-line's wording. Info only.
 static func objective_more_hint() -> String:
-	var best := _banner_quest()
-	var qm = _quest_manager()
-	if not best.is_empty() and qm != null and qm.has_method("is_charge_hold") \
-			and bool(qm.is_charge_hold(best)) and str(best.get("status", "")) != "ready" \
-			and qm.has_method("charge_attended") and bool(qm.charge_attended(_active_farm())):
-		return "[%s] then [E] for more" % SurfaceRooms.KEY_OFFERS
-	return "[E] more about this"
+	return "%s more about this" % _pause_key_words()
+
+
+## The banner's detail rides the Pause verb, so the line names the hat and key the
+## table puts it on: "[E]" when that hat is worn, "[key] Ace, [E]" when it is not.
+static func _pause_key_words() -> String:
+	var key := _verb_key_of("pause")
+	if _wearing_carrier("pause"):
+		return "[%s]" % key
+	return "[%s] %s, [%s]" % [_hat_key_carrying("pause"),
+			ToolConfig.get_frame_name_label(ToolConfig.hat_for_action("pause")), key]
 
 
 ## The single ranked winning quest/offer — shared by objective_text() (the
@@ -492,7 +477,7 @@ static func _unsigned_berry_offer() -> Dictionary:
 
 static func _banner_quest() -> Dictionary:
 	# Unsigned Watch It Fade outranks leftover accepted braid/wet Superpose.
-	# live_quest Two Chores milled [0] Druid while Arc still held OPEN fade.
+	# live_quest Two Chores milled the Druid hat while Arc still held OPEN fade.
 	# After watching_keeps the fade door is resolved. Leftover Watch It Fade
 	# remashes Fast-Fwd for a session watermark. Open the Bank is the mill.
 	var fade_first := {}
@@ -547,6 +532,45 @@ static func _banner_quest() -> Dictionary:
 	return best
 
 
+## One resolution of the live objective per poll, read by every objective widget
+## (the banner and the key pulse). The widgets poll on their own 0.5 s clocks;
+## each used to run Guide.next_step itself, twice over. The snapshot is rebuilt
+## when it is a full poll old or a widget's force_refresh invalidated it, and a
+## rebuild resolves the step once and pins it for the text and the target.
+## Guide.next_step itself stays uncached: direct callers (the rig, tests, and
+## objective_text / objective_target called bare) always get a fresh answer.
+const OBJECTIVE_POLL_S := 0.5
+static var _objective_snapshot: Dictionary = {}
+static var _objective_snapshot_at_ms: int = -1
+static var _pinned_step: Dictionary = {}
+static var _step_pinned: bool = false
+
+
+static func objective_snapshot() -> Dictionary:
+	var now := Time.get_ticks_msec()
+	if not _objective_snapshot.is_empty() and _objective_snapshot_at_ms >= 0 \
+			and float(now - _objective_snapshot_at_ms) < OBJECTIVE_POLL_S * 1000.0:
+		return _objective_snapshot
+	_pinned_step = _guide().next_step()
+	_step_pinned = true
+	_objective_snapshot = {"text": objective_text(), "target": objective_target()}
+	_step_pinned = false
+	_pinned_step = {}
+	_objective_snapshot_at_ms = now
+	return _objective_snapshot
+
+
+static func invalidate_objective_snapshot() -> void:
+	_objective_snapshot = {}
+	_objective_snapshot_at_ms = -1
+
+
+## The resolver's step for the objective readers: the pinned one while a snapshot
+## is being built, a fresh one otherwise.
+static func _objective_step() -> Dictionary:
+	return _pinned_step if _step_pinned else _guide().next_step()
+
+
 ## Loaded lazily: Guide reads UIProgression's state helpers, so a preload here
 ## would be a cycle.
 static func _guide():
@@ -559,13 +583,14 @@ static func objective_text() -> String:
 		return ""
 	# The resolver owns every beat it covers (Core/Campaign/Guide.gd, walks in
 	# campaign.json). The lines below are the legacy fallback for the rest.
-	var g: Dictionary = _guide().next_step()
+	var g: Dictionary = _objective_step()
 	if not g.is_empty():
 		return str(g.get("text", ""))
 	# The legacy lines below assume the field. With a menu open and nothing
 	# from the resolver, the one true instruction is the way back to it.
 	var sg = load("res://Core/Campaign/SurfaceGraph.gd")
-	if not str(sg.current()).begins_with(sg.FIELD):
+	# A transparent page needs no close to reach the field.
+	if not str(sg.current()).begins_with(sg.FIELD) and not sg.path(sg.FIELD).is_empty():
 		return "▸ close [%s]" % sg.close_key()
 	var best := _banner_quest()
 	# Watch It Fade outranks leftover demos atom_in_biome mill [J]. Fog J
@@ -593,11 +618,11 @@ static func objective_text() -> String:
 			return _berry_walk_line(best)
 		# Only a ready beat can be claimed: naming Claim on an active one
 		# opened the Board, found nothing, and ESC'd back for ever (dx3,
-		# 2026-11-11: the_chain_tested, "[C] then [R] Claim" ⇄ "close [ESC]").
+		# 2026-11-11: the_chain_tested, "open Deals, then Claim" ⇄ "close [ESC]").
 		if str(best.get("status", "")) == "ready":
 			return _claim_walk_line(best)
 	# Wave 24 literalist: gathered 🌱 3→21, then chrome-only. Unsigned plant
-	# is STORY — hiding the banner after the gather walk ate Icon [5].
+	# is STORY — hiding the banner after the gather walk ate the Icon hat line.
 	# Plant is the live beat whether or not they have signed the Arc.
 	if _is_plant_ask(best):
 		return _plant_walk_line()
@@ -630,7 +655,7 @@ static func objective_text() -> String:
 	# Market. Board walk is the live ask, like plant/berry.
 	if _is_board_ask(best):
 		var walk := _board_walk_line(best)
-		# Story overlay is the Arc chord (X → I → R). Overlay ESC here
+		# Story overlay is the Arc chord (open the Arc, then R). Overlay ESC here
 		# ping-pongs grind X/ESC and never Accepts.
 		if "ESC" in walk and _story_surface_open():
 			var arc := _waiting_arc_line()
@@ -714,8 +739,12 @@ static func _waiting_arc_line() -> String:
 	var q := waiting_arc_offer()
 	if q.is_empty():
 		return ""
+	# Off the page from here: the walk to its place, not an Accept on a row that
+	# is not shown.
+	if _waiting_arc_row(q) < 0:
+		return str(_guide()._door_accept(q).get("text", ""))
 	var om = _overlay_manager()
-	if om != null and om.has_method("is_event_home_open") and bool(om.is_event_home_open("arc")):
+	if om != null and om.has_method("is_event_home_open") and bool(om.is_event_home_open(MenuRegistry.PAGE_ARC)):
 		# Name the waiting leftover's GHJKL; row. Blind [R] Accept plus
 		# grind G-inject signed Sign and Settle (row G) while Fill the
 		# Urn sat on L. SurfaceRooms: ▸ [R] Accept the [L] Teaching.
@@ -724,41 +753,38 @@ static func _waiting_arc_line() -> String:
 			return SurfaceRooms.row_item_cue("X", "[R] Accept", row)
 		return "▸ [R] Accept the teaching"
 	if _story_surface_open():
-		return "▸ %s [%s], then Accept [R]" % [SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS]
+		return _guide().page_walk(MenuRegistry.PAGE_ARC, [["Accept", "R"]])
 	var title := str(q.get("body", "")).split(" — ")[0].strip_edges()
-	var tail := " waits — 📖 [X], %s [%s], Accept [R]" % [SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS]
+	var tail: String = " waits — " + str(_guide().page_walk(MenuRegistry.PAGE_ARC, [["Accept", "R"]])).trim_prefix("▸ ")
 	var room := OBJECTIVE_MAX_CHARS - tail.length() - 2
 	if title.length() > room:
 		title = title.substr(0, maxi(room - 1, 8)).strip_edges() + "…"
 	return "📜 " + title + tail
 
 
-## Arc GHJKL; letter for waiting_arc_offer(). Same catalog as
-## ControlsOverlay._arc_rows() (IntroVoice.doors_ahead). Empty when the
-## waiting leftover is not in the six-row window.
+## The offer's row on the Arc page from where the player stands; -1 when off it.
+static func _waiting_arc_row(q: Dictionary) -> int:
+	return load("res://Core/Story/ArcPage.gd").row_of(_quest_manager(), q, _active_farm())
+
+
+## Arc GHJKL; letter for waiting_arc_offer(), by its row on the page. Empty when
+## the offer is not on the page's first window.
 static func _waiting_arc_row_key() -> String:
 	var q := waiting_arc_offer()
 	if q.is_empty():
 		return ""
-	var rows := IntroVoice.doors_ahead(6, _quest_manager(), _active_farm())
-	var want_id := int(q.get("id", -1))
-	var want_src := str(q.get("source_flag", "")).strip_edges()
 	var keys := ["G", "H", "J", "K", "L", ";", "'"]
-	for i in range(mini(rows.size(), keys.size())):
-		var entry = rows[i]
-		if not (entry is Dictionary):
-			continue
-		var data = entry.get("data", {})
-		if not (data is Dictionary):
-			data = {}
-		if want_id >= 0 and int(data.get("id", -2)) == want_id:
-			return str(keys[i])
-		if want_src != "" and str(data.get("source_flag", "")) == want_src:
-			return str(keys[i])
-		var want_body := str(q.get("body", "")).strip_edges()
-		if want_body != "" and str(data.get("body", "")).strip_edges() == want_body:
-			return str(keys[i])
-	return ""
+	var row := _waiting_arc_row(q)
+	return str(keys[row]) if row >= 0 and row < keys.size() else ""
+
+
+## The key a step names first: its first literal key, without a Shift+ prefix, upper-cased when it is one letter.
+static func _first_step_key(step: Dictionary) -> String:
+	var keys: Array = step.get("keys", [])
+	var k := str(keys[0]) if not keys.is_empty() else ""
+	if k.to_lower().begins_with("shift+"):
+		k = k.substr(6)
+	return k.to_upper() if k.length() == 1 else k
 
 
 ## Visual companion to objective_text() — which literal key is the next thing
@@ -779,13 +805,9 @@ static func objective_target_key() -> String:
 ## UNSATISFIED predicate with a table entry wins; none → honest dark.
 static func objective_target() -> Dictionary:
 	# The spotlight pulses the resolver's first key — the one the banner names first.
-	var g: Dictionary = _guide().next_step()
+	var g: Dictionary = _objective_step()
 	if not g.is_empty():
-		var keys: Array = g.get("keys", [])
-		var k := str(keys[0]) if not keys.is_empty() else ""
-		if k.to_lower().begins_with("shift+"):
-			k = k.substr(6)
-		return {"key": k.to_upper() if k.length() == 1 else k}
+		return {"key": _first_step_key(g)}
 	var best := _banner_quest()
 	# Wave 23: plant-short pulses Forest, not Icon 5 and not C. PredicateGloss
 	# target() for gate=plant is the Icon hat — true only after 5🌱.
@@ -800,39 +822,37 @@ static func objective_target() -> Dictionary:
 		if not st.is_empty():
 			return st
 	if _is_plant_ask(best):
-		var icon_hat := _hat_key_for_frame("icon")
+		# Planting is Grow, on the Captain's shaping mode; a full ring makes room with Cull.
+		var grow_hat := _hat_key_carrying("inject_icon")
 		var plant_biome := _plant_ask_biome(best)
 		if plant_biome == "":
 			return {}
-		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ICON:
-			return {"key": icon_hat, "hat": icon_hat, "biome": plant_biome}
+		if str(ToolConfig.get_current_frame()) != ToolConfig.hat_for_action("inject_icon"):
+			return {"key": grow_hat, "hat": grow_hat, "biome": plant_biome}
+		if _mode_prompt("inject_icon") != "":
+			return {"key": _mode_key("inject_icon"), "hat": grow_hat, "biome": plant_biome}
 		if not _empty_plot_exists(plant_biome):
-			return {"key": "Q", "hat": icon_hat, "biome": plant_biome}
-		return {"key": _empty_plot_key(), "hat": icon_hat, "biome": plant_biome}
+			return {"key": _verb_key_of("cull"), "hat": grow_hat, "biome": plant_biome}
+		return {"key": _verb_key_of("inject_icon"), "hat": grow_hat, "biome": plant_biome}
 	if _is_discover_ask(best) and _chart_short():
 		# lantern_door: empty next-key while the chart price was short named no walk.
 		return _chart_supply_target()
 	if _is_discover_ask(best):
 		var cap := _hat_key_for_frame("captain")
-		if _slots_full():
-			var cull := _named_cull_target()
-			if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_CAPTAIN:
-				return {"key": cap, "hat": cap, "biome": cull}
-			if cull != "":
-				var abm := _active_biome_manager()
-				if abm != null and str(abm.get_active_biome()) != cull:
-					var slot := int(abm.get_slot_for_biome(cull))
-					var rail := str(abm.get_slot_key(slot)).to_upper() if slot >= 0 else ""
-					return {"key": rail, "hat": cap, "biome": cull}
-				return {"key": "Q", "hat": cap, "biome": cull}
-		# lantern_door: chart paid + open slots still named no coast.
+		# lantern_door: chart paid, and still no coast named.
 		# Chart names the door's biome first (what R will load).
 		var coast := _chart_target_biome()
 		if coast == "":
 			coast = _named_discover_target()
+		# The banner's walk to a place is the tree's route: pulse the key it presses first.
+		var walk: Dictionary = _guide().chart_step(coast) if coast != "" else {}
+		if not walk.is_empty() and _first_step_key(walk) != "":
+			return {"key": _first_step_key(walk), "hat": cap, "biome": coast}
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_CAPTAIN:
 			return {"key": cap, "hat": cap, "biome": coast}
-		return {"key": "R", "hat": cap, "biome": coast}
+		if _mode_prompt("chart") != "":
+			return {"key": _mode_key("chart"), "hat": cap, "biome": coast}
+		return {"key": _verb_key_of("chart"), "hat": cap, "biome": coast}
 	if _is_teaching_ask(best):
 		return _teaching_target()
 	if _is_braid_ask(best):
@@ -848,59 +868,62 @@ static func objective_target() -> Dictionary:
 			return {"key": "F", "hat": berry_hat, "biome": berry_biome}
 		return {"key": "", "hat": berry_hat, "biome": berry_biome}
 	if _is_board_ask(best):
-		return {"key": "C", "biome": _board_ask_biome(best)}
+		return {"key": _page_key(MenuRegistry.PAGE_DEALS), "biome": _board_ask_biome(best)}
 	if best.is_empty() or str(best.get("status", "")) == Quest.STATUS_STORY:
 		# The story waits on an Arc offer (objective_text names it): pulse the
 		# book key that opens the Arc, nothing else.
-		if not waiting_arc_offer().is_empty():
+		var offer := waiting_arc_offer()
+		if not offer.is_empty() and _waiting_arc_row(offer) >= 0:
 			var om = _overlay_manager()
-			if om != null and om.has_method("is_event_home_open") and bool(om.is_event_home_open("arc")):
+			if om != null and om.has_method("is_event_home_open") and bool(om.is_event_home_open(MenuRegistry.PAGE_ARC)):
 				var row := _waiting_arc_row_key()
 				if row != "":
 					return {"key": ObjectiveTargets.row_id(row), "biome": ""}
-			return {"key": "X", "biome": ""}
+			return {"key": _page_key(MenuRegistry.PAGE_ARC), "biome": ""}
 		return {}
 	var status := str(best.get("status", ""))
 	if status == "ready":
-		return {"key": "C", "biome": ""}
+		return {"key": _page_key(MenuRegistry.PAGE_DEALS), "biome": ""}
 	# Goods and standing asks are filled on the board — pulse C, not a field verb.
 	if _is_board_ask(best):
-		return {"key": "C", "biome": ""}
+		return {"key": _page_key(MenuRegistry.PAGE_DEALS), "biome": ""}
 	if str(best.get("category", "")) == "TUTORIAL":
 		var step := int(best.get("tutorial_step", -1))
+		var gate := _lesson_gate(best)
 		# tutorial_arc.json's own "biome" field names where the step's mechanic
 		# actually happens (from_tutorial_def copies it onto the quest dict
 		# verbatim) -- dropping it here left the spotlight pulsing the verb
 		# chip alone, on whatever biome the player already stood on. A player
 		# who never learns to switch biomes first hits a real dead end with no
-		# visual cue to leave (mouse-only campaign wave 4; now step 3
+		# visual cue to leave (mouse-only campaign wave 4; now
 		# "wayfinding" makes the crossing itself the taught beat).
 		var step_biome := str(best.get("biome", ""))
 		# Pulse the VERB chip, carrying the hat so spotlight can switch first.
 		# Returning the hat key as `key` left superposition pulsing 0 forever
 		# (never E) — mash E on Ace paused the sim instead of Hadamarding.
-		if step == 3:
-			return {"key": "E", "hat": _hat_key_for_frame("druid"), "biome": step_biome}
-		if step == 4:
+		if gate == "hadamard":
+			return {"key": _verb_key_of("hadamard"), "hat": _hat_key_carrying("hadamard"), "biome": step_biome}
+		if gate == "bell":
 			# Bell is a walk, not a skip. Pulse the hat, then the mark, then
 			# Gate, then Bell-on-Q. Never pulse R (Gate) while they still
 			# need two checks — that was the dual-[R] Weave lie.
-			var bell := {"key": "", "hat": _hat_key_for_frame("operator"), "biome": step_biome}
+			var bell := {"key": "", "hat": _hat_key_carrying("build_gate"), "biome": step_biome}
 			var n := _checked_count()
 			if _in_gate_submenu() and n >= 2:
 				bell["key"] = "Q"
 			elif n >= 2:
-				bell["key"] = "R"
+				bell["key"] = _verb_key_of("build_gate")
 			return bell
-		if step == 5:
-			return {"key": "F", "hat": _hat_key_for_frame("ace"), "biome": step_biome}
-		for entry_key in VERB_UNLOCK_STEP:
-			if int(VERB_UNLOCK_STEP[entry_key]) == step:
-				var hat_key := _hat_key_for_frame(str(entry_key).split(":")[0])
+		if gate == "reap":
+			return {"key": _verb_key_of("reap", ToolConfig.CHORD_SHIFT_HOLD), "hat": _hat_key_carrying("reap"), "biome": step_biome}
+		var unlocks := verb_unlocks()
+		for unlocked_action in unlocks:
+			if unlocks[unlocked_action] is Dictionary and int(unlocks[unlocked_action].get("step", -1)) == step:
+				var hat_key := _hat_key_carrying(str(unlocked_action))
 				if hat_key != "":
 					return {"key": hat_key, "biome": step_biome}
-		# No verb entry for this step (reap/contracts ride step-0 Ace verbs;
-		# wayfinding is travel-only): the biome IS the target. The spotlight
+		# No verb entry for this step (core_loop and contracts unlock none of their
+		# own): the biome IS the target. The spotlight
 		# pulses the biome tab while the player stands elsewhere and goes
 		# honestly dark once they arrive — never a guessed key.
 		if step_biome != "":
@@ -919,6 +942,58 @@ static func objective_target() -> Dictionary:
 		if not t.is_empty():
 			return t
 	return {}
+
+
+## Is the worn hat the one that carries verb `action`?
+## and is it in the mode that offers it (a hat's modes keep their place across switches).
+static func _wearing_carrier(action: String) -> bool:
+	var slot := ToolConfig.verb_slot(action)
+	var hat := str(slot.get("hat", ""))
+	return hat != "" and str(ToolConfig.get_current_frame()) == hat \
+			and ToolConfig.get_frame_mode_name(hat) == str(slot.get("mode", ""))
+
+
+## "▸ [key] Name": the cue that puts on `hat`, its key from the hat table.
+static func _hat_cue(hat: String) -> String:
+	return "▸ [%s] %s" % [_hat_key_for_frame(hat), ToolConfig.get_frame_name_label(hat)]
+
+
+## "▸ [key] Hat — <tail>": the walk that puts on the hat carrying `action`.
+static func _wear_prompt(action: String, tail: String, joiner: String = " — ") -> String:
+	var hat := ToolConfig.hat_for_action(action)
+	var mode := _mode_prompt(action)
+	var wear := "[%s] %s%s" % [_hat_key_for_frame(hat), ToolConfig.get_frame_name_label(hat), (", " + mode) if mode != "" else ""]
+	return "▸ %s%s%s" % [wear, joiner, tail]
+
+
+## "[2] Shape" when the hat that carries `action` has several modes and is not in
+## the one that offers it, else "". The hat is assumed worn (see _wear_prompt).
+static func _mode_prompt(action: String) -> String:
+	var slot := ToolConfig.verb_slot(action)
+	var hat := str(slot.get("hat", ""))
+	var def := ToolConfig.get_frame(hat)
+	var modes: Array = def.get("modes", [])
+	var want := modes.find(str(slot.get("mode", "")))
+	if want < 0 or modes.size() < 2 or ToolConfig.get_frame_mode_index(hat) == want:
+		return ""
+	return "[%d] %s" % [want + 1, str(def.get("mode_labels", [])[want])]
+
+
+## The mode key ("1".."9") that brings up the mode offering `action` on its hat.
+static func _mode_key(action: String) -> String:
+	var slot := ToolConfig.verb_slot(action)
+	var hat := str(slot.get("hat", ""))
+	return str(ToolConfig.get_frame(hat).get("modes", []).find(str(slot.get("mode", ""))) + 1)
+
+
+## The top-row key of the hat that carries verb `action` ("" if none does).
+static func _hat_key_carrying(action: String) -> String:
+	return _hat_key_for_frame(ToolConfig.hat_for_action(action))
+
+
+## The Q/E/R/F key that runs verb `action` on the hat that carries it.
+static func _verb_key_of(action: String, chord: String = "") -> String:
+	return ToolConfig.verb_key(ToolConfig.hat_for_action(action), action, chord)
 
 
 static func _hat_key_for_frame(frame_name: String) -> String:
@@ -948,7 +1023,7 @@ static func _decorate_objective(q: Dictionary) -> String:
 		var claim := _claim_walk_line(q)
 		if claim != "":
 			return claim
-		return "▸ to claim: " + route_claim(q)
+		return "▸ to claim: " + route_claim()
 	var travel := _travel_line(q)
 	if travel != "":
 		return travel
@@ -956,7 +1031,7 @@ static func _decorate_objective(q: Dictionary) -> String:
 	if verb != "":
 		return verb
 	# Standing/goods live on the board. Derive the walk the same way travel
-	# derives the rail key — even when the authored hint already names [C].
+	# derives the rail key — even when the authored hint already names Deals.
 	# Wave 10/11: Market [Y] + first row was the apprentice (Go there), not
 	# a Millwright delivery. Name Accept / Refresh / Deliver from the board.
 	if _is_board_ask(q):
@@ -1003,12 +1078,9 @@ static func _travel_line(q: Dictionary) -> String:
 		return ""
 	if str(abm.get_active_biome()) == want:
 		return ""
-	var slot := int(abm.get_slot_for_biome(want))
-	if slot < 0:
-		return ""
-	var key := str(abm.get_slot_key(slot)).to_upper()
+	var key := _rail_key_for(want)
 	if key == "":
-		# No slot key reaches it yet. Stay silent rather than name a key that
+	# No ring key reaches it from here. Stay silent rather than name a key that
 		# isn't there — a lie costs more than the missing nudge.
 		return ""
 	# Keyboard-first (wave 4 mill chip named C). If a menu is open, name
@@ -1019,6 +1091,14 @@ static func _travel_line(q: Dictionary) -> String:
 	if _menu_open():
 		return "▸ ESC closes"
 	return "▸ [%s] crosses to %s" % [key, want]
+
+
+## What a lesson asks for: the gate of its first gate_sequence_contains predicate.
+static func _lesson_gate(q: Dictionary) -> String:
+	for pred in q.get("state_predicates", []):
+		if pred is Dictionary and str(pred.get("type", "")) == "gate_sequence_contains":
+			return str(pred.get("gate", ""))
+	return ""
 
 
 ## Once the player stands in the step's biome, the banner must name the
@@ -1038,8 +1118,8 @@ static func _travel_line(q: Dictionary) -> String:
 static func _verb_line(q: Dictionary) -> String:
 	if str(q.get("category", "")) != "TUTORIAL":
 		return ""
-	var step := int(q.get("tutorial_step", -1))
-	if step != 3 and step != 4 and step != 5:
+	var gate := _lesson_gate(q)
+	if gate not in ["hadamard", "bell", "reap"]:
 		return ""
 	var tgt := objective_target()
 	var key := str(tgt.get("key", "")).strip_edges().to_upper()
@@ -1053,11 +1133,11 @@ static func _verb_line(q: Dictionary) -> String:
 	var wearing := str(ToolConfig.get_current_frame())
 	if need_frame != "" and wearing != need_frame:
 		return "▸ [%s] %s" % [hat.to_upper(), need_frame.capitalize()]
-	# Reap is Ace Ctrl+Shift+F — never remapped onto plain F, never a hat swap.
-	if step == 5:
-		return "▸ Ctrl+Shift+F %s" % ask
+	# Reap is a held Shift+Q on the hat that carries it — never remapped onto a plain key, never a hat swap.
+	if gate == "reap":
+		return "▸ %s %s" % [VerbGrammar.reap_chord(), ask]
 	# Bell pair: Operator R opens Gate. Bell sits on Q once two plots are marked.
-	if step == 4:
+	if gate == "bell":
 		var n := _checked_count()
 		if _in_gate_submenu() and n >= 2:
 			return "▸ [Q] Bell"
@@ -1147,7 +1227,7 @@ static func _is_discover_ask(q: Dictionary) -> bool:
 		if t != "biome_evolving" and t != "biome_state_gte":
 			continue
 		var b := str(pred.get("biome", "")).strip_edges()
-		if b != "" and not _biome_unlocked(b):
+		if b != "" and not _biome_charted(b):
 			return true
 	return false
 
@@ -1199,7 +1279,7 @@ static func _is_coast_field_ask(q: Dictionary) -> bool:
 		if str(pred.get("type", "")) != "biome_evolving":
 			continue
 		var b := str(pred.get("biome", "")).strip_edges()
-		if b != "" and _biome_unlocked(b):
+		if b != "" and _biome_charted(b):
 			return true
 	return false
 
@@ -1265,15 +1345,15 @@ static func _accepted_fade_quest() -> Dictionary:
 
 
 static func _wait_for_fade_line() -> String:
-	# Ace [F] Fast-Fwd while it fades. Ace E is pause. Do not mash
+	# Ace F (running: the paid skip) while it fades. Ace E is pause. Do not mash
 	# Druid E (H²=I undoes the Superpose the Bath is drinking).
 	if _in_icon_submenu() or _menu_open():
 		return "▸ ESC closes"
-	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ACE:
-		return "▸ [8] Ace — wait for the fade"
+	if not _wearing_carrier("play_forward"):
+		return _wear_prompt("play_forward", "wait for the fade")
 	if _sim_paused():
-		return "▸ [F] Play"
-	return "▸ [F] Fast-Fwd while it fades"
+		return "▸ [%s] Play" % _verb_key_of("play_forward")
+	return "▸ [%s] %s while it fades" % [_verb_key_of("play_forward"), AceChipResolvers.FAST_FORWARD_LABEL]
 
 
 static var _fade_saw_equator: bool = false
@@ -1479,8 +1559,8 @@ static func _fade_walk_line() -> String:
 			if rose_col >= 0 and _already_superposed(rose_col):
 				if col != rose_col:
 					return "▸ [%s]" % rose_tok
-				if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ACE:
-					return "▸ [8] Ace — collapse the rose"
+				if not _wearing_carrier("measure"):
+					return _wear_prompt("measure", "collapse the rose")
 				return "▸ [R] Strike — collapse the rose"
 	var want := _wet_workpiece_key()
 	var token := ";" if want == ";" else want.to_upper()
@@ -1496,7 +1576,7 @@ static func _fade_walk_line() -> String:
 			and not _already_superposed(col) and not _fade_has_drunk(q)
 	if need_h:
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-			return "▸ [0] Druid"
+			return _hat_cue(ToolConfig.FRAME_DRUID)
 		_fade_saw_equator = true
 		return "▸ [E] Superpose"
 	if not _fade_has_drunk(q):
@@ -1535,22 +1615,22 @@ static func _biome_is_open_here(name: String) -> bool:
 
 
 static func _spark_walk_line() -> String:
-	# Spark hat (4), ⚡ mode: wet plot, R jolts north. Enclave chips grey.
+	# Spark hat, ⚡ mode: wet plot, R jolts north. Enclave chips grey.
 	if _in_icon_submenu() or _menu_open():
 		return "▸ ESC closes"
 	var here := _active_biome_name()
 	if not _biome_is_open_here(here):
 		for name in ["ZenoLatch", "GildedRot", "ShrineOfAshes"]:
-			if _biome_unlocked(name):
+			if _biome_charted(name):
 				var cross := _cross_to(name)
 				if cross != "":
 					return cross
 				break
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_SPARK:
-		return "▸ [4] Spark"
+		return _hat_cue(ToolConfig.FRAME_SPARK)
 	if int(ToolConfig.get_frame_mode_index(ToolConfig.FRAME_SPARK)) != 0:
 		return "▸ [1] ⚡"
-	# Hat 4 leave_plot_ring clears current_plot_idx. Sticky last-selected
+	# The Spark hat's leave_plot_ring clears current_plot_idx. Sticky last-selected
 	# is not a Spark seat — mill named [R] and grind no-op mashed it.
 	var live := -1
 	var inst = _instrument()
@@ -1562,7 +1642,7 @@ static func _spark_walk_line() -> String:
 
 
 static func _coast_field_walk_line() -> String:
-	# Chart landed. Name one field key. Leftover [X] then Arc toasts are
+	# Chart landed. Name one field key. Leftover Arc toasts are
 	# not the mill. Slots-full cull is not the mill.
 	var q := _banner_quest()
 	if q.is_empty() or not _is_coast_field_ask(q):
@@ -1618,13 +1698,13 @@ static func _coast_field_walk_line() -> String:
 		# lands, off-pole mill Fast-Fwds. A remash is grind's freeze.
 		if _col_is_pole(col) or not _bloch_known(col):
 			if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-				return "▸ [0] Druid"
+				return _hat_cue(ToolConfig.FRAME_DRUID)
 			return "▸ [E] Superpose — seed the urn"
-		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ACE:
-			return "▸ [8] Ace — the urn fills"
+		if not _wearing_carrier("play_forward"):
+			return _wear_prompt("play_forward", "the urn fills")
 		if _sim_paused():
-			return "▸ [F] Play"
-		return "▸ [F] Fast-Fwd — the urn fills"
+			return "▸ [%s] Play" % _verb_key_of("play_forward")
+		return "▸ [%s] %s — the urn fills" % [_verb_key_of("play_forward"), AceChipResolvers.FAST_FORWARD_LABEL]
 	# The Bridge Holds: FLAG fired without 🌉 on Lanternfall (🪔🗼 sat
 	# on G). Fast-Fwd on the leftover lamp never made Claim READY.
 	if coast_name == "Lanternfall" \
@@ -1639,13 +1719,13 @@ static func _coast_field_walk_line() -> String:
 				return "▸ [%s] the bridge" % br_tok
 			if _col_is_pole(col) or not _bloch_known(col):
 				if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-					return "▸ [0] Druid"
+					return _hat_cue(ToolConfig.FRAME_DRUID)
 				return "▸ [E] Superpose — hold the bridge"
-		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ACE:
-			return "▸ [8] Ace — the bridge holds"
+		if not _wearing_carrier("play_forward"):
+			return _wear_prompt("play_forward", "the bridge holds")
 		if _sim_paused():
-			return "▸ [F] Play"
-		return "▸ [F] Fast-Fwd — the bridge holds"
+			return "▸ [%s] Play" % _verb_key_of("play_forward")
+		return "▸ [%s] %s — the bridge holds" % [_verb_key_of("play_forward"), AceChipResolvers.FAST_FORWARD_LABEL]
 	# After one Superpose the Bloch is off the pole. Remashing E is H²=I.
 	var off_pole := _bloch_known(col) and not _col_is_pole(col)
 	if _already_superposed(col) or off_pole:
@@ -1658,13 +1738,13 @@ static func _coast_field_walk_line() -> String:
 			var arc := _waiting_arc_line()
 			if arc != "":
 				return arc
-		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ACE:
-			return "▸ [8] Ace — hold the coast"
+		if not _wearing_carrier("play_forward"):
+			return _wear_prompt("play_forward", "hold the coast")
 		if _sim_paused():
-			return "▸ [F] Play"
-		return "▸ [F] Fast-Fwd"
+			return "▸ [%s] Play" % _verb_key_of("play_forward")
+		return "▸ [%s] %s" % [_verb_key_of("play_forward"), AceChipResolvers.FAST_FORWARD_LABEL]
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-		return "▸ [0] Druid"
+		return _hat_cue(ToolConfig.FRAME_DRUID)
 	return "▸ [E] Superpose"
 
 
@@ -1690,7 +1770,7 @@ static func _standing_wet_country_line() -> String:
 			return arc
 		return _wait_for_fade_line()
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-		return "▸ [0] Druid"
+		return _hat_cue(ToolConfig.FRAME_DRUID)
 	return "▸ [E] Superpose"
 
 
@@ -1730,7 +1810,7 @@ static func _is_braid_ask(q: Dictionary) -> bool:
 
 
 static func _braid_walk_line() -> String:
-	# After honest Superpose, name [9] then [R] Gate then [E] CNOT.
+	# After honest Superpose, name the Operator, then [R] Gate, then [E] CNOT.
 	# Bell sits on Q in the same picker — that restacks H and is not the word.
 	if _menu_open():
 		return "▸ ESC closes"
@@ -1739,7 +1819,7 @@ static func _braid_walk_line() -> String:
 	if wearing != ToolConfig.FRAME_OPERATOR:
 		var col := _focused_col()
 		if wearing != ToolConfig.FRAME_DRUID and not _already_superposed(col):
-			return "▸ [0] Druid"
+			return _hat_cue(ToolConfig.FRAME_DRUID)
 		if wearing == ToolConfig.FRAME_DRUID and not _already_superposed(col):
 			return "▸ [E] Superpose"
 		return "▸ [%s] Operator" % op.to_upper()
@@ -1760,13 +1840,13 @@ static func _braid_target() -> Dictionary:
 		var col := _focused_col()
 		if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID \
 				and not _already_superposed(col):
-			out["key"] = "0"
-			out["hat"] = "0"
+			out["key"] = _hat_key_for_frame("druid")
+			out["hat"] = out["key"]
 			return out
 		if str(ToolConfig.get_current_frame()) == ToolConfig.FRAME_DRUID \
 				and not _already_superposed(col):
 			out["key"] = "E"
-			out["hat"] = "0"
+			out["hat"] = _hat_key_for_frame("druid")
 			return out
 		out["key"] = op
 		return out
@@ -1798,11 +1878,11 @@ static func _berry_ask_biome(q: Dictionary) -> String:
 	return ""
 
 
-static func _biome_unlocked(bname: String) -> bool:
-	var abm := _active_biome_manager()
-	if abm == null or not abm.has_method("get_slot_for_biome"):
+static func _biome_charted(bname: String) -> bool:
+	var farm = _active_farm()
+	if farm == null or farm.get("world_tree") == null:
 		return false
-	return int(abm.get_slot_for_biome(bname)) >= 0
+	return farm.world_tree.is_charted(farm.world_tree.node_for_biome(bname))
 
 
 const PLOT_HOMEROW := "GHJKL;"
@@ -1849,10 +1929,7 @@ static func _cross_to(want: String) -> String:
 		return ""
 	if str(abm.get_active_biome()) == want:
 		return ""
-	var slot := int(abm.get_slot_for_biome(want))
-	if slot < 0:
-		return ""
-	var key := str(abm.get_slot_key(slot)).to_upper()
+	var key := _rail_key_for(want)
 	if key == "":
 		return ""
 	return "▸ [%s] crosses to %s" % [key, want]
@@ -2156,51 +2233,15 @@ static func _sim_paused() -> bool:
 	if shells.is_empty():
 		return false
 	var shell = shells[0]
-	return shell != null and ("paused" in shell) and bool(shell.paused)
+	return shell != null and shell.has_method("world_held") and bool(shell.world_held())
 
 
-static func ace_f_keeps_fast_fwd() -> bool:
-	# Ace F on an unbound leftover plot remaps to Attend (chip resolver).
-	# Fill the Urn needs time-skip so the gated 💀→⚱ basin can tick.
-	# Berry Track already Fast-Fwds the ripen; Attend would drop the loop.
-	if _berry_tracking():
-		return true
-	var q := _banner_quest()
-	if q.is_empty():
-		q = _unsigned_coast_field_offer()
-	# The coast rules below are about the coast's OWN plots. Away from it —
-	# in the Starter Forest gathering 🦅 to chart Lanternfall — F must still
-	# Attend, or "gather 🦅, Attend [F]" fast-forwards forever (walk 2026-10-26).
-	var here := _active_biome_name()
-	if str(q.get("source_flag", "")).strip_edges() == "the_basin" and here == "ShrineOfAshes":
-		return true
-	if _coast_field_biome(q) == "ShrineOfAshes" and here == "ShrineOfAshes":
-		return true
-	# The Bridge Holds: planted 🌉 is unbound fog. Attend steals F;
-	# Fast-Fwd never dephases so Claim never READY. A plot that was never
-	# revealed is not that fog: the banner says "attend it first" and F
-	# must Attend (orchestrator wave 3, to_pg2_end: six dark Lanternfall
-	# plots, F fast-forwarded silently for 300 presses).
-	var dark := not Guide._is_revealed(here, _focused_col())
-	if str(q.get("source_flag", "")).strip_edges() == "the_chain_tested" and here == "Lanternfall" and not dark:
-		return true
-	if _coast_field_biome(q) == "Lanternfall" and here == "Lanternfall" and not dark:
-		return true
-	return false
-
-
-static func ace_f_would_attend() -> bool:
-	# Toast must not own F when Ace F is Attend (wave 19 dual-F).
-	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ACE:
+static func attend_key_would_attend() -> bool:
+	# True when the worn hat's F attends and the focused plot is unattended: the
+	# banner may then name Attend and F is what fires it.
+	if not _wearing_carrier("attend"):
 		return false
 	if _menu_open() or _in_icon_submenu():
-		return false
-	# Live berry Track: Ace F Fast-Fwds the ripen. Attend would drop the loop.
-	if _berry_tracking():
-		return false
-	# Fill the Urn: leftover 💀 is unbound fog. Attend steals F; the
-	# gated basin never ticks. Keep Fast-Fwd.
-	if ace_f_keeps_fast_fwd():
 		return false
 	var col := _focused_col()
 	if col < 0:
@@ -2209,13 +2250,15 @@ static func ace_f_would_attend() -> bool:
 
 
 static func _sprout_gather_line() -> String:
-	# Wave 18 earnest: Ace Q on Village 👥🌾 paid people, not seeds.
+	# Wave 18 earnest: Gather on Village 👥🌾 paid people, not seeds.
 	# 🌱 lives in StarterForest. One next key. Do not gather for them.
-	# Wave 19: name Attend only when Ace F actually Attends (unbound).
+	# Wave 19: name Attend only when F actually Attends (unbound).
 	if _in_icon_submenu() or _menu_open():
 		return "▸ ESC closes"
 	if _sim_paused():
-		return "▸ [F] Play"
+		if not _wearing_carrier("play_forward"):
+			return _wear_prompt("play_forward", "[%s] Play" % _verb_key_of("play_forward"))
+		return "▸ [%s] Play" % _verb_key_of("play_forward")
 	# Short 🌱 with a payable 🌱 trade: walk that trade, not baskets.
 	if _trade_walk_ok("🌱"):
 		var walk := _supply_walk_line("🌱")
@@ -2232,20 +2275,25 @@ static func _sprout_gather_line() -> String:
 	if cross != "":
 		return cross + " for " + need
 	var wearing := str(ToolConfig.get_current_frame())
-	# Druid Superpose is the even-coin on 💀🌱. Ace never Superposes.
-	if wearing != ToolConfig.FRAME_ACE and wearing != ToolConfig.FRAME_DRUID:
-		return "▸ [8] Ace for " + need
 	var want := _sprout_plot_key()
 	var focused := _focused_col()
 	var token := ";" if want == ";" else want.to_upper()
 	var want_col := PLOT_HOMEROW.find(token) if want != "" else -1
-	# Wave 23 literalist: banner [F] Attend vs Ace [F] Fast-Fwd on a
-	# marked plot. Only name Attend when Ace F actually Attends.
+	# Each step of the loop sits on the hat that carries its verb: attend and gather
+	# on one, strike on another. Druid Superpose is the even-coin on 💀🌱; the
+	# strike step lets the Druid stay on (it has its own prompt below).
+	var step_verb := "attend"
+	if want != "" and focused == want_col and _plot_bound(focused):
+		step_verb = "pop" if _plot_measured(focused) else "measure"
+	if not _wearing_carrier(step_verb) and not (wearing == ToolConfig.FRAME_DRUID and step_verb == "measure"):
+		return _wear_prompt(step_verb, need, " for ")
+	# Wave 23 literalist: banner [F] Attend vs [F] Fast-Fwd on a
+	# marked plot. Only name Attend when F actually Attends.
 	if want != "" and focused != want_col:
 		return "▸ [%s] for %s" % [want, need]
 	if not _plot_bound(focused):
-		if ace_f_would_attend():
-			return "▸ [F] Attend for " + need
+		if attend_key_would_attend():
+			return "▸ [%s] Attend for %s" % [_verb_key_of("attend"), need]
 		if want != "":
 			return "▸ [%s] for %s" % [want, need]
 		return "▸ pick a sleeping 🌱 plot"
@@ -2255,18 +2303,18 @@ static func _sprout_gather_line() -> String:
 		# (wave 25 hat-toggle: Superpose then Ace then Druid again).
 		if _biased_against_sprout(focused) and not _already_superposed(focused):
 			if wearing != ToolConfig.FRAME_DRUID:
-				return "▸ [0] Druid for " + need
+				return _hat_cue(ToolConfig.FRAME_DRUID) + " for " + need
 			return "▸ [E] Superpose for " + need
 		if wearing == ToolConfig.FRAME_DRUID:
-			return "▸ [8] Ace for " + need
-		return "▸ [R] Strike for " + need
+			return _wear_prompt("measure", need, " for ")
+		return "▸ [%s] Strike for %s" % [_verb_key_of("measure"), need]
 	# Wave 23: J is 💀🌱. A 💀 strike is not a 🌱 gather. One next key.
 	var got := _measured_glyph(focused)
 	if "🌱" in got:
-		return "▸ [Q] gather 🌱 (%d/5)" % have
+		return "▸ [%s] gather 🌱 (%d/5)" % [_verb_key_of("pop"), have]
 	if got != "":
-		return "▸ [Q] take %s" % got
-	return "▸ [Q] gather"
+		return "▸ [%s] take %s" % [_verb_key_of("pop"), got]
+	return "▸ [%s] gather" % _verb_key_of("pop")
 
 
 static func _icon_known(atom: String) -> bool:
@@ -2398,16 +2446,14 @@ static func _named_atom_plant_line(biome: String, atom: String) -> String:
 		return str(_guide().planting_step(pred, {}).get("text", ""))
 	if _menu_open():
 		return "▸ ESC closes"
-	var slot := _empty_plot_key() if _empty_plot_exists(biome) else _blank_plant_key(biome)
-	if slot == "":
-		slot = _non_mill_plot_key(biome)
-	if slot == "":
-		slot = "G"
-	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_ICON:
-		return "▸ [5] Icon then plant %s" % atom
-	if _live_plot_key() != slot:
-		return "▸ [%s] then plant %s" % [slot, atom]
-	return "▸ [R] plant %s" % atom
+	# Grow adds an icon to the graph you stand in: no plot to pick, only room to
+	# make (an empty column or a blank axis), else Cull a word first.
+	if not _empty_plot_exists(biome) and _blank_plant_key(biome) == "":
+		return plant_full_refusal_line()
+	var grow := "Grow %s" % atom
+	if not _wearing_carrier("inject_icon"):
+		return _wear_prompt("inject_icon", "[%s] %s" % [_verb_key_of("inject_icon"), grow], ", ")
+	return "▸ [%s] %s" % [_verb_key_of("inject_icon"), grow]
 
 
 static func _plot_axis_pair(biome: String, key: String) -> String:
@@ -2452,46 +2498,19 @@ static func _fog_plant_key(biome: String) -> String:
 
 
 static func _blank_plant_key(biome: String) -> String:
-	# Village G/J/L on the timber wall: blank axis or unbound. Skip mill ⚙/🏭.
-	# Bound leftover-axis fog is Track first — that is not a plant seat.
+	# A register with no word on it: Grow writes there. A seated word is never a
+	# plant seat, whether or not a probe is on it.
 	var farm = _active_farm()
 	if farm == null or farm.grid == null or not farm.grid.has_method("get_biome"):
 		return ""
 	var b = farm.grid.get_biome(biome)
 	if b == null or b.quantum_computer == null or b.quantum_computer.register_map == null:
 		return ""
-	if not farm.grid.has_method("get_plot_biome_assignments"):
-		return ""
 	var rm = b.quantum_computer.register_map
-	var pool = farm.terminal_pool if "terminal_pool" in farm else null
-	var assignments: Dictionary = farm.grid.get_plot_biome_assignments()
-	var blanks: Array = []
-	var unbounds: Array = []
-	for pos in assignments.keys():
-		if str(assignments[pos]) != biome:
-			continue
-		var col := int(pos.x) if pos is Vector2i else int(pos.x)
-		if col < 0:
-			continue
+	for col in range(int(rm.num_qubits)):
 		var ax: Dictionary = rm.axis(col) if rm.has_method("axis") else {}
-		var north := str(ax.get("north", ""))
-		var south := str(ax.get("south", ""))
-		var pair := north + south
-		if "⚙" in pair or "🏭" in pair:
-			continue
-		var bound := false
-		if pool != null and pool.has_method("is_register_bound"):
-			bound = bool(pool.is_register_bound(col, biome))
-		if north == "" or south == "":
-			blanks.append(col)
-		elif not bound:
-			unbounds.append(col)
-	blanks.sort()
-	unbounds.sort()
-	if not blanks.is_empty():
-		return _col_key(int(blanks[0]))
-	if not unbounds.is_empty():
-		return _col_key(int(unbounds[0]))
+		if str(ax.get("north", "")) == "" or str(ax.get("south", "")) == "":
+			return _col_key(col)
 	return ""
 
 
@@ -2543,9 +2562,9 @@ static func _non_mill_plot_key(biome: String) -> String:
 
 
 static func _plant_walk_line() -> String:
-	# Wave 11: "Icon hat (5)" named no bracketed key. Name [5], then [R].
-	# Wave 18: name the empty-plot key; short 🌱 walks Forest, not Village Q.
-	# lantern_wakes: a full Lanternfall ring is not an empty J. Name [Q] unseat.
+	# Wave 11: the hat named no bracketed key. Name the hat, then the verb.
+	# Wave 18: short 🌱 walks Forest, not Village Q.
+	# lantern_wakes: a full Lanternfall ring has no room to Grow. Name [Q] Cull.
 	# Do not plant for them.
 	if _sprout_short():
 		return _sprout_gather_line()
@@ -2638,28 +2657,23 @@ static func _berry_walk_line(q: Dictionary = {}) -> String:
 		# the_rite: GildedRot was culled to Chart later coasts. Cross is
 		# empty off-spindle; mill Superpose on leftover 🔭 is the wrong
 		# country. Chart (cull first if TYUIOP is full). Never cull Woodlot.
-		if not _biome_unlocked(want):
-			if _slots_full():
-				return _cull_walk_line()
-			var wearing_chart := str(ToolConfig.get_current_frame())
-			if wearing_chart != ToolConfig.FRAME_CAPTAIN:
-				return "▸ [7] Captain, then [R] Chart %s" % want
-			return "▸ [R] Chart %s" % want
+		if not _biome_charted(want):
+			return _chart_walk(want)
 		var cross := _cross_to(want)
 		if cross != "":
 			return cross
 	var wearing := str(ToolConfig.get_current_frame())
 	# Live Track: Ace F ripens. Icon F would stop the loop. Do not
-	# ping-pong [5] Icon / [8] Ace (10-key freeze). A keyless ripen
+	# ping-pong between the Icon and Ace hats (10-key freeze). A keyless ripen
 	# wait aborted grind (no_followable_key).
 	if _berry_tracking() and not _berry_ripe():
-		if wearing != ToolConfig.FRAME_ACE:
-			return "▸ [8] Ace — loop ripens"
+		if wearing != ToolConfig.hat_for_action("play_forward"):
+			return _wear_prompt("play_forward", "loop ripens")
 		if _sim_paused():
-			return "▸ [F] Play"
-		return "▸ [F] Fast-Fwd — loop ripens (~90s)"
+			return "▸ [%s] Play" % _verb_key_of("play_forward")
+		return "▸ [%s] %s — loop ripens (~90s)" % [_verb_key_of("play_forward"), AceChipResolvers.FAST_FORWARD_LABEL]
 	if wearing != ToolConfig.FRAME_ICON:
-		return "▸ [5] Icon"
+		return _hat_cue(ToolConfig.FRAME_ICON)
 	# Leftover 🌹 is a live qubit with no probe. Naming [G] while G is
 	# already focused mashed G (10-key freeze). Track does not need a
 	# bound terminal.
@@ -2673,17 +2687,39 @@ static func _berry_walk_line(q: Dictionary = {}) -> String:
 		return "▸ [F] Track"
 	if _berry_ripe():
 		return "▸ [R] Incorporate"
-	if wearing != ToolConfig.FRAME_ACE:
-		return "▸ [8] Ace — loop ripens"
+	if wearing != ToolConfig.hat_for_action("play_forward"):
+		return _wear_prompt("play_forward", "loop ripens")
 	if _sim_paused():
-		return "▸ [F] Play"
-	return "▸ [F] Fast-Fwd — loop ripens (~90s)"
+		return "▸ [%s] Play" % _verb_key_of("play_forward")
+	return "▸ [%s] %s — loop ripens (~90s)" % [_verb_key_of("play_forward"), AceChipResolvers.FAST_FORWARD_LABEL]
 
 
-## The chart price in hand: CampaignRuntime.chart_resource() (📜, the
-## Carrion Throne's paperwork) — bought on the Village board, not gathered.
+## The price of the Chart the banner points at: the open door's price from the
+## world tree ({} when no door is open).
+static func _chart_cost() -> Dictionary:
+	var farm = _active_farm()
+	if farm == null or farm.get("world_tree") == null or not farm.has_method("open_doors"):
+		return {}
+	var doors: Array = farm.open_doors()
+	return farm.world_tree.price(str(doors[0])) if not doors.is_empty() else {}
+
+
+## The one resource a Chart is paid in: the open door's price resource, else
+## the resource the campaign table says a chart spends (📜, the Carrion
+## Throne's paperwork) — bought on the Village board, not gathered.
+static func _chart_resource() -> String:
+	for emoji in _chart_cost():
+		return str(emoji)
+	var table := CampaignRuntime.resources()
+	for emoji in table:
+		if table[emoji] is Dictionary and str(table[emoji].get("spent_by", "")) == "chart":
+			return str(emoji)
+	return ""
+
+
 static func _chart_have() -> float:
-	return _wallet(CampaignRuntime.chart_resource())
+	var res := _chart_resource()
+	return _wallet(res) if res != "" else 0.0
 
 
 static func _chart_short() -> bool:
@@ -2694,9 +2730,10 @@ static func _chart_short() -> bool:
 	return _chart_have() < float(_chart_price())
 
 
-## Chart / Add Biome price — the campaign spec's chart_cost.
+## What the open door costs in _chart_resource() (0 with no door open).
 static func _chart_price() -> int:
-	return CampaignRuntime.chart_price()
+	var res := _chart_resource()
+	return int(_chart_cost().get(res, 0)) if res != "" else 0
 
 
 # =============================================================================
@@ -2738,7 +2775,7 @@ static func _wallet(emoji: String) -> float:
 	return float(farm.economy.get_resource(emoji))
 
 
-## Ace Q gather price in 🧺 (flat; the action-cost table is the authority).
+## Captain Q (Gather) price in 🧺 (flat; the action-cost table is the authority).
 ## 0 while the fee is waived for a stranded wallet (StapleRescue, #87).
 static func gather_price() -> int:
 	var farm = _active_farm()
@@ -2812,10 +2849,11 @@ static func _supply_short(emoji: String, cost: int) -> bool:
 
 static func _rail_key_for(biome_name: String) -> String:
 	var abm := _active_biome_manager()
-	if abm == null or biome_name == "" or str(abm.get_active_biome()) == biome_name:
+	var farm = _active_farm()
+	if abm == null or farm == null or farm.get("world_tree") == null or biome_name == "" \
+	or str(abm.get_active_biome()) == biome_name:
 		return ""
-	var slot := int(abm.get_slot_for_biome(biome_name))
-	return str(abm.get_slot_key(slot)).to_upper() if slot >= 0 else ""
+	return farm.world_tree.rail_key(farm.world_tree.node_for_biome(biome_name))
 
 
 static func _board_open() -> bool:
@@ -2829,11 +2867,11 @@ static func _board_open() -> bool:
 	if shell == null or not ("overlay_manager" in shell) or shell.overlay_manager == null:
 		return false
 	var om = shell.overlay_manager
-	return om.has_method("is_event_home_open") and bool(om.is_event_home_open("board"))
+	return om.has_method("page_id") and MenuRegistry.page_overlay(om.page_id()) == "quests"
 
 
 ## The whole route, live rail key included:
-##   "Village [Y] → [C] board → Market → the 🧺 trade (6👥 → 4🧺)"
+##   "Village [Y] → Deals → the 🧺 trade (6👥 → 4🧺)"
 static func supply_route_line(emoji: String) -> String:
 	var t := _supply_step(emoji)
 	if t.is_empty():
@@ -2866,7 +2904,7 @@ static func _supply_walk_line(emoji: String) -> String:
 		return "%s — %s" % [cross, tag]
 	if _active_biome_name() != biome:
 		return "▸ " + CampaignRuntime.supply_route_words(e, "", t)
-	return "▸ [C] opens the board — %s" % tag
+	return "%s — %s" % [_guide().page_walk(MenuRegistry.PAGE_DEALS), tag]
 
 
 static func _first_key(line: String) -> String:
@@ -2952,7 +2990,7 @@ static func _supply_need_now(q: Dictionary) -> String:
 			return _plant_south_current()
 		return ""
 	if _is_discover_ask(q) and _chart_short():
-		return _need_or_basket(CampaignRuntime.chart_resource())
+		return _need_or_basket(_chart_resource())
 	return ""
 
 
@@ -2991,7 +3029,7 @@ static func quest_requests_resource(emoji: String) -> bool:
 		return true
 	var north := CampaignRuntime.plant_north_for(emoji)
 	for q in _live_quests():
-		if emoji == CampaignRuntime.chart_resource() and _is_discover_ask(q):
+		if emoji == _chart_resource() and _is_discover_ask(q):
 			return true
 		if emoji == "🌱" and _is_plant_ask(q):
 			return true
@@ -3046,7 +3084,7 @@ static func _plant_south_short() -> bool:
 static func _supply_cost(emoji: String) -> int:
 	if emoji == "🧺":
 		return gather_price()
-	if emoji == CampaignRuntime.chart_resource():
+	if emoji == _chart_resource():
 		return _chart_price()
 	if emoji == "🌱":
 		return 5
@@ -3055,7 +3093,7 @@ static func _supply_cost(emoji: String) -> int:
 	return 1
 
 
-# ── 🧺: gather (Ace Q) pays a flat basket. The Village has no 🧺 register;
+# ── 🧺: gather (Captain Q) pays a flat basket. The Village has no 🧺 register;
 # its board's standing 🧺 trade is the restock and the rescue. ──
 
 static func _basket_short() -> bool:
@@ -3065,7 +3103,7 @@ static func _basket_short() -> bool:
 ## What the chart trade asks that the wallet lacks: {emoji, have, need, biome}
 ## (🍞 for the 📜 trade). {} when the walk's trade is payable or there is none.
 static func _chart_trade_short() -> Dictionary:
-	var t := _supply_step(CampaignRuntime.chart_resource())
+	var t := _supply_step(_chart_resource())
 	if t.is_empty() or _trade_affordable(t):
 		return {}
 	var give := CampaignRuntime.trade_give(t)
@@ -3083,12 +3121,12 @@ static func _chart_supply_target() -> Dictionary:
 	# board's trade is the route; when its ask is short, the ask's own land.
 	var short := _chart_trade_short()
 	if short.is_empty():
-		return _supply_target(CampaignRuntime.chart_resource())
+		return _supply_target(_chart_resource())
 	# lantern_door: 🧺 short — Q gather still named Strike. Strike does not pay.
 	if _basket_short():
 		return _basket_pay_target()
 	var where := str(short.get("biome", ""))
-	return {"key": _rail_key_for(where), "hat": _hat_key_for_frame("ace"), "biome": where}
+	return {"key": _rail_key_for(where), "hat": _hat_key_carrying("attend"), "biome": where}
 
 
 static func _basket_pay_target() -> Dictionary:
@@ -3101,7 +3139,7 @@ static func _chart_supply_line() -> String:
 	# key; never a trade made for them, never a discover.
 	if _in_icon_submenu() or _menu_open():
 		return "▸ ESC closes"
-	var res := CampaignRuntime.chart_resource()
+	var res := _chart_resource()
 	var short := _chart_trade_short()
 	if short.is_empty():
 		var walk := _supply_walk_line(res)
@@ -3139,25 +3177,34 @@ static func _named_discover_target() -> String:
 		if t != "biome_evolving" and t != "biome_state_gte":
 			continue
 		var b := str(pred.get("biome", "")).strip_edges()
-		if b != "" and not _biome_unlocked(b):
+		if b != "" and not _biome_charted(b):
 			return b
 	return ""
 
 
+## The walk that charts a place not yet charted. Chart acts on the icon under the
+## cursor in the graph you stand in, so the route is the tree's own (Up out of
+## where you stand, the plot key of the register, Chart): Guide names it. With no
+## route to give, the Chart verb alone, keyed from the hat table.
+static func _chart_walk(place: String) -> String:
+	var step: Dictionary = _guide().chart_step(place)
+	if not step.is_empty():
+		return str(step.get("text", ""))
+	return "▸ [%s] Chart — %s" % [_verb_key_of("chart"), place]
+
+
 static func _chart_target_biome() -> String:
-	# The biome Captain R will CHART (open story door, not on the spindle).
-	# Farm.chart_target is the one authority — chip, refusal and banner agree.
+	# The place the open door leads to (open story door, not charted yet).
+	# Farm.open_doors is the one authority — chip, refusal and banner agree.
 	var farm = _active_farm()
-	if farm == null or not farm.has_method("chart_target_biome"):
+	if farm == null or not farm.has_method("open_door_name"):
 		return ""
-	return str(farm.chart_target_biome()).strip_edges()
+	return str(farm.open_door_name()).strip_edges()
 
 
 static func _discover_walk_line() -> String:
-	# Captain R charts the open door's biome (deterministic, 5📜); with no
-	# open door it is the random Add Biome. Hint F=compass was a lie (Captain
-	# E is Compass, F is Play). Buy the 📜 first. Do not chart for them.
-	# lantern_door: slots full made ▸ still [R] with no named cull.
+	# Captain R charts the icon under the cursor; an open door names the place.
+	# Buy the 📜 first. Do not chart for them.
 	# lantern_door: unreadable wallet is chart-short — fail toward the walk.
 	if _chart_short():
 		return _chart_supply_line()
@@ -3168,41 +3215,40 @@ static func _discover_walk_line() -> String:
 		return _waiting_arc_line()
 	if _in_icon_submenu() or _menu_open():
 		return "▸ ESC closes"
-	if _slots_full():
-		return _cull_walk_line()
 	var chart := _chart_target_biome()
 	var coast := chart if chart != "" else _named_discover_target()
 	var wearing := str(ToolConfig.get_current_frame())
+	var cap_hat := ToolConfig.hat_for_action("chart")
+	var chart_key := _verb_key_of("chart")
 	if chart != "":
-		if wearing != ToolConfig.FRAME_CAPTAIN:
-			return "▸ [7] Captain, then [R] Chart %s" % chart
-		return "▸ [R] Chart %s" % chart
-	if wearing != ToolConfig.FRAME_CAPTAIN:
+		return _chart_walk(chart)
+	if wearing != cap_hat:
+		var hat_words := "[%s] %s" % [_hat_key_for_frame(cap_hat), ToolConfig.get_frame_name_label(cap_hat)]
 		if coast != "":
-			return "▸ [7] Captain, then [R] Add Biome for %s" % coast
-		return "▸ [7] Captain, then [R] Add Biome"
+			return "▸ %s, then [%s] Chart for %s" % [hat_words, chart_key, coast]
+		return "▸ %s, then [%s] Chart" % [hat_words, chart_key]
+	if _mode_prompt("chart") != "":
+		return "▸ %s, then [%s] Chart" % [_mode_prompt("chart"), chart_key]
 	if coast != "":
-		return "▸ [R] Add Biome — %s" % coast
-	return "▸ [R] Add Biome"
+		return "▸ [%s] Chart — %s" % [chart_key, coast]
+	return "▸ [%s] Chart" % chart_key
 
 
 static func _teaching_walk_line() -> String:
-	# lantern_teaching: one next key. Unsigned Arc accept; rail; [0] Druid;
-	# [E] Superpose until 🪔 55%; then [C] claim. Do not dump the paragraph.
+	# lantern_teaching: one next key. Unsigned Arc accept; rail; the Druid hat;
+	# [E] Superpose until 🪔 55%. Do not dump the paragraph.
 	var q := _banner_quest()
 	if str(q.get("status", "")) == Quest.STATUS_STORY:
 		if _menu_open():
 			return "▸ [R] Accept"
-		return "▸ [X] Arc"
-	if str(q.get("status", "")) == "ready":
-		return _claim_walk_line(q)
+		return _guide().page_walk(MenuRegistry.PAGE_ARC)
 	if _in_icon_submenu() or _menu_open():
 		return "▸ ESC closes"
 	var cross := _cross_to("Lanternfall")
 	if cross != "":
 		return cross
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
-		return "▸ [0] Druid"
+		return _hat_cue(ToolConfig.FRAME_DRUID)
 	var want := _glyph_plot_key("🪔")
 	var focused := _focused_col()
 	var token := ";" if want == ";" else want.to_upper()
@@ -3220,16 +3266,12 @@ static func _teaching_target() -> Dictionary:
 	if str(q.get("status", "")) == Quest.STATUS_STORY:
 		if _menu_open():
 			return {"key": "R", "hat": druid, "biome": ""}
-		return {"key": "X", "hat": druid, "biome": ""}
-	if str(q.get("status", "")) == "ready":
-		return {"key": "C", "hat": druid, "biome": coast}
+		return {"key": _page_key(MenuRegistry.PAGE_ARC), "hat": druid, "biome": ""}
 	if _in_icon_submenu() or _menu_open():
 		return {"key": "", "hat": druid, "biome": coast}
 	var abm := _active_biome_manager()
 	if abm != null and str(abm.get_active_biome()) != coast:
-		var slot := int(abm.get_slot_for_biome(coast))
-		var rail := str(abm.get_slot_key(slot)).to_upper() if slot >= 0 else ""
-		return {"key": rail, "hat": druid, "biome": coast}
+		return {"key": _rail_key_for(coast), "hat": druid, "biome": coast}
 	if str(ToolConfig.get_current_frame()) != ToolConfig.FRAME_DRUID:
 		return {"key": druid, "hat": druid, "biome": coast}
 	var want := _glyph_plot_key("🪔")
@@ -3242,86 +3284,26 @@ static func _teaching_target() -> Dictionary:
 
 
 static func teaching_wrong_hat_refusal() -> String:
-	# Ace/Icon R and E are not the lamp. Name [0] Druid. Do not excite for them.
+	# Ace/Icon R and E are not the lamp. Name the Druid. Do not excite for them.
 	var q := _banner_quest()
 	if q.is_empty() or not _is_teaching_ask(q):
 		return ""
 	if str(q.get("status", "")) == Quest.STATUS_STORY:
 		return ""
-	if str(q.get("status", "")) == "ready":
-		return ""
 	if str(ToolConfig.get_current_frame()) == ToolConfig.FRAME_DRUID:
 		return ""
 	var rest := _teaching_walk_line().replace("▸ ", "").strip_edges()
 	if rest == "" or rest == "ESC closes":
-		return "The Bridge Teaching holds the lamp — [0] Druid"
+		return "The Bridge Teaching holds the lamp — %s" % _hat_cue(ToolConfig.FRAME_DRUID).trim_prefix("▸ ")
 	return "The Bridge Teaching holds the lamp — %s" % rest
 
 
-static func _slots_full() -> bool:
-	var abm := _active_biome_manager()
-	if abm == null or not abm.has_method("has_open_biome_slot"):
-		return false
-	return not bool(abm.has_open_biome_slot())
-
-
-static func _named_cull_target() -> String:
-	var farm = _active_farm()
-	if farm == null or not farm.has_method("named_cull_target"):
-		return ""
-	var gate = farm.named_cull_target()
-	if not (gate is Dictionary) or not bool(gate.get("ok", false)):
-		return ""
-	return str(gate.get("biome_name", "")).strip_edges()
-
-
-static func _cull_walk_line() -> String:
-	# One next key. Name the cull target. Do not cull for them.
-	# Captain Q is Cull; F confirm stays on the destructive chord.
-	var want := _named_cull_target()
-	if want == "Woodlot":
-		var plant := _live_atom_plant_line()
-		if plant != "":
-			return plant
-		# Demos 40/40: leftover discover mill named keep Woodlot with no
-		# followable key. Unsigned Arc is the live catalog. Never cull Woodlot.
-		# Menu-open ESC here ping-ponged grind X/I/ESC and never Accepted.
-		var arc := _waiting_arc_line()
-		if arc != "":
-			return arc
-		# island_free / Demos 40/40: leftover OPEN Arc rows are fired flags.
-		# Keep Woodlot (never cull). An empty board last-resort [C]
-		# ping-ponged grind C/ESC and never named a door.
-		var board := _unsigned_board_offer()
-		if not board.is_empty():
-			return _board_walk_line(board)
-		if _in_icon_submenu() or _menu_open():
-			return "▸ ESC closes"
-		return "▸ slots full — keep Woodlot"
-	if _cull_confirm_pending():
-		if want == "":
-			return "▸ [F] confirms cull"
-		return "▸ [F] confirms cull %s" % want
-	if _in_icon_submenu() or _menu_open():
-		return "▸ ESC closes"
-	if want == "":
-		return "▸ slots full — no named cull"
-	var wearing := str(ToolConfig.get_current_frame())
-	if wearing != ToolConfig.FRAME_CAPTAIN:
-		return "▸ [7] Captain — cull %s" % want
-	var cross := _cross_to(want)
-	if cross != "":
-		return cross
-	return "▸ [Q] culls %s" % want
-
-
 static func chart_short_refusal() -> String:
-	# Captain-R Chart / Add Biome while the 📜 price is short. Name the walk,
-	# not a dead [R]. Only when it really is short — a full spindle keeps its
-	# own (cull) reason. Baskets are named only when a gather is the walk.
+	# Captain-R Chart while the 📜 price is short. Name the walk,
+	# not a dead [R]. Only when it really is short. Baskets are named only when a gather is the walk.
 	if not _chart_short():
 		return ""
-	var res := CampaignRuntime.chart_resource()
+	var res := _chart_resource()
 	# A payable 📜 trade is the route.
 	if _chart_trade_short().is_empty():
 		var direct := supply_refusal(res, _chart_price())
@@ -3340,7 +3322,7 @@ static func chart_short_refusal() -> String:
 ## "needs 5📜" — the head of chart_short_refusal (callers that already named
 ## the shortfall strip it).
 static func chart_need_words() -> String:
-	return "needs %d%s" % [_chart_price(), CampaignRuntime.chart_resource()]
+	return "needs %d%s" % [_chart_price(), _chart_resource()]
 
 
 static func basket_short_refusal() -> String:
@@ -3348,17 +3330,9 @@ static func basket_short_refusal() -> String:
 	return supply_refusal("🧺", gather_price())
 
 
-static func slots_full_refusal() -> String:
-	# Captain-R Chart / Add Biome when the spindle is full. Name the cull, not a dead [R].
-	var rest := _cull_walk_line().replace("▸ ", "").strip_edges()
-	if rest == "" or rest == "ESC closes":
-		return "Biome slots full"
-	return "slots full — %s" % rest
-
-
 static func plant_full_refusal() -> String:
-	# lantern_wakes: Icon R Track-first on a full Lanternfall ring. Name [Q]
-	# unseat, then plant. Do not skip to Middle Cannot Hold.
+	# lantern_wakes: a full Lanternfall ring. Name [Q] Cull, then Grow. Do not
+	# skip to Middle Cannot Hold.
 	var q := _banner_quest()
 	if q.is_empty() or not _is_plant_ask(q):
 		return ""
@@ -3369,8 +3343,13 @@ static func plant_full_refusal() -> String:
 		return ""
 	var rest := _plant_walk_line().replace("▸ ", "").strip_edges()
 	if rest == "" or rest == "ESC closes":
-		return "ring full — [Q] unseats"
+		return plant_full_refusal_line().replace("▸ ", "")
 	return rest
+
+
+## What a full ring says: the verb that makes room, from the hat table.
+static func plant_full_refusal_line() -> String:
+	return "▸ ring full — [%s] Cull" % _verb_key_of("cull")
 
 
 static func _quest_board():
@@ -3396,18 +3375,18 @@ static func _board_ask_biome(q: Dictionary) -> String:
 
 
 static func _claim_walk_line(q: Dictionary) -> String:
-	if not _menu_open():
-		return "▸ [C] then [R] Claim"
-	var board = _quest_board()
-	if board != null and board.has_method("claim_walk_cue"):
-		var cue := str(board.claim_walk_cue(q)).strip_edges()
-		if cue != "":
-			return cue
-	return "▸ [Y] then [R] Claim"
+	# The board's rows are pressable only while it is the open page.
+	if _board_open():
+		var board = _quest_board()
+		if board != null and board.has_method("claim_walk_cue"):
+			var cue := str(board.claim_walk_cue(q)).strip_edges()
+			if cue != "":
+				return cue
+	return _guide().page_walk(MenuRegistry.PAGE_DEALS, [["Claim", "R"]])
 
 
 static func _board_walk_line(q: Dictionary) -> String:
-	# Village first (when that's the stall's country), then [C]. Board open
+	# Village first (when that's the stall's country), then Deals. Board open
 	# on the wrong biome: ESC only — Y is Market, not Village, while C is up.
 	var want := _board_ask_biome(q)
 	if want != "":
@@ -3415,11 +3394,9 @@ static func _board_walk_line(q: Dictionary) -> String:
 		if abm != null and str(abm.get_active_biome()) != want:
 			if _menu_open():
 				return "▸ ESC closes"
-			var slot := int(abm.get_slot_for_biome(want))
-			if slot >= 0:
-				var key := str(abm.get_slot_key(slot)).to_upper()
-				if key != "":
-					return "▸ [%s] crosses to %s" % [key, want]
+			var key := _rail_key_for(want)
+			if key != "":
+				return "▸ [%s] crosses to %s" % [key, want]
 	var board = _quest_board()
 	if board != null and board.has_method("fill_shortfall_cue"):
 		var short := str(board.fill_shortfall_cue(q)).strip_edges()
@@ -3436,13 +3413,14 @@ static func _board_walk_line(q: Dictionary) -> String:
 				if _menu_open():
 					return "▸ ESC closes"
 				return short
-	if not _menu_open():
-		return "▸ [C] opens the board"
+	if not _board_open():
+		return _guide().page_walk(MenuRegistry.PAGE_DEALS)
 	if board != null and board.has_method("board_walk_cue"):
 		var cue := str(board.board_walk_cue(q)).strip_edges()
 		if cue != "":
 			return cue
-	return "▸ Deals [Y] takes a delivery"
+	var way: String = _guide().page_walk(MenuRegistry.PAGE_DEALS)
+	return (way if way != "" else "▸ Deals") + " takes a delivery"
 
 
 static func _next_unmarked_plot_key() -> String:
@@ -3483,19 +3461,16 @@ static func _overlay_manager():
 
 static func _story_surface_open() -> bool:
 	var om = _overlay_manager()
-	if om == null or not om.has_method("is_event_home_open"):
+	if om == null or not om.has_method("page_id"):
 		return false
-	return bool(om.is_event_home_open("arc")) \
-		or bool(om.is_event_home_open("story")) \
-		or bool(om.is_event_home_open("self")) \
-		or bool(om.is_event_home_open("guide"))
+	return MenuRegistry.page_overlay(om.page_id()) == "controls"
 
 
 static func _menu_open() -> bool:
 	var om = _overlay_manager()
 	if om == null:
 		return false
-	if om.has_method("is_event_home_open") and bool(om.is_event_home_open("board")):
+	if om.has_method("page_id") and MenuRegistry.page_overlay(om.page_id()) == "quests":
 		return true
 	return om.has_method("is_overlay_active") and bool(om.is_overlay_active())
 
@@ -3514,7 +3489,7 @@ static func _objective_rank(q: Dictionary, act_by_flag: Dictionary) -> int:
 	if cat == "TUTORIAL":
 		return int(q.get("tutorial_step", 0))
 	if cat == "ARC" and str(q.get("status", "")) != Quest.STATUS_STORY:
-		# Active arc quests only — arc OFFERS need the Arc (X → Y) acknowledgement first.
+		# Active arc quests only — arc OFFERS need the acknowledgement on the Arc first.
 		return 1000 + int(act_by_flag.get(str(q.get("source_flag", "")), 99))
 	return 0x7FFFFFFF
 
@@ -3658,7 +3633,7 @@ static func redirect_locked(what: String = "") -> void:
 	_last_redirect_ms = now
 	var obj := objective_text()
 	if obj == "":
-		obj = REDIRECT_FALLBACK
+		obj = redirect_fallback()
 	# Name WHAT is locked when the caller knows (playtest 2026-08-24: five
 	# straight reap refusals read as a BUG because "🔒 not yet" never said the
 	# reap itself was the story-gated thing with a road that unlocks it). And
@@ -3668,11 +3643,9 @@ static func redirect_locked(what: String = "") -> void:
 	var route := ""
 	var status := str(_best_objective().get("status", ""))
 	if status == Quest.STATUS_STORY:
-		route = "arc"
+		route = MenuRegistry.PAGE_ARC
 	elif status == "ready":
-		var qm_r = _quest_manager()
-		var best_r := _best_objective()
-		route = "arc" if qm_r != null and qm_r.has_method("is_charge_hold") and bool(qm_r.is_charge_hold(best_r)) else "commitments"
+		route = "commitments"
 	# Wave 20 distractible: the Spark hat still said "further down Act 0" in Act 4.
 	var when := "further down Act 0" if current_tutorial_step() != NO_TUTORIAL_SENTINEL else "later in the story"
 	var line := ("🔒 %s unlocks %s — now: %s" % [what, when, obj]) if what != "" \

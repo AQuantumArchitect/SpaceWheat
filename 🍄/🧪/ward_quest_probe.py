@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 WET = {"GildedRot", "Clinic", "ShrineOfAshes", "NullingChamber", "ZenoLatch",
        "WheelOfHours", "LaserGlint", "TwofacedTide", "BrittleDawn", "MothGarden"}
@@ -37,8 +38,10 @@ def main():
         def press(k, settle=8):
             return t("press_key", key=k, settle_frames=settle)
 
+        hats = hats_from(t, press)
+
         def grid():
-            return [s["biome"] for s in t("biome_slots").get("slots", []) if s.get("biome")]
+            return list(t("biome_slots").get("charted", []))
 
         def offers_for_active():
             r = t("offer_quests")
@@ -58,20 +61,30 @@ def main():
         CORE = {"TheDemos", "Village", "StarterForest"}
 
         def cull(name):
-            # Captain hat 7, Q arms (destructive), F confirms — the first F
+            # Captain hat, Q arms (destructive), F confirms — the first F
             # flattens the hint toast, a later F confirms (act3_5 workaround).
-            bk = next((str(s2["key"]).lower() for s2 in t("biome_slots").get("slots", [])
-                       if s2["biome"] == name), "")
+            bk = next((str(s2["key"]).lower() for s2 in t("biome_slots").get("parent_ring", [])
+                       if s2["name"] == name and s2["charted"]), "")
             if not bk:
                 return False
             press(bk, settle=8)
-            press("7", settle=4)
+            hats.wear("captain")
             press("q", settle=6)
             for _ in range(4):
                 press("f", settle=6)
                 if name not in grid():
                     return True
             return name not in grid()
+
+        def chart_next_wet():
+            """Chart one wet place from the graph that holds it (the one way in)."""
+            tree = (t("world_tree").get("world_tree") or {}).get("world_tree") or {}
+            nodes = tree.get("nodes", {})
+            for n in nodes.values():
+                up = nodes.get(n.get("parent", ""), {})
+                if n.get("name") in WET and not n.get("charted") and up.get("charted", up.get("authored")):
+                    return t("chart", biome=up.get("name", ""), register_id=int(n.get("register", -1)))
+            return {}
 
         wet_on_grid = ""
         for attempt in range(24):
@@ -84,15 +97,15 @@ def main():
                 victim = next((b for b in reversed(g) if b not in CORE), "")
                 if not victim or not cull(victim):
                     break
-            t("discover_biome")
+            chart_next_wet()
         print("grid:", grid(), "| wet biome:", wet_on_grid or "(none)")
         if not wet_on_grid:
-            fails.append("no wet biome discovered in 16 tries")
+            fails.append("no wet biome charted in 24 tries")
             return 1
 
         # Switch to it and read its pool.
-        key = next(str(s["key"]).lower() for s in t("biome_slots").get("slots", [])
-                   if s["biome"] == wet_on_grid)
+        key = next(str(s["key"]).lower() for s in t("biome_slots").get("parent_ring", [])
+                   if s["name"] == wet_on_grid and s["charted"])
         press(key, settle=12)
         pool = offers_for_active()
         wards = [q for q in pool if int(q.get("type", 0)) == 8]

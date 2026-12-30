@@ -22,6 +22,8 @@ from pathlib import Path
 
 import pytest
 
+from conftest import godot_or_fail
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -43,9 +45,14 @@ def test_demos_normal_is_the_packed_new_game() -> None:
     deck for Act-0 travel. Wayfinding and Superpose take place in StarterForest.
     """
     text = _read("Scenarios/demos_normal.tres")
-    unlocked = _scenario_arrays(text, "unlocked_biomes")
-    assert unlocked == ["TheDemos", "Village", "StarterForest"], unlocked
-    assert 'active_biome_name = "TheDemos"' in text
+    # The scenario names no charted place: a new game charts the root alone and stands in it;
+    # the Forest and the Village are boot-door rows the player charts, free.
+    assert _scenario_arrays(text, "unlocked_biomes") == []
+    assert 'active_biome_name = ""' in text
+    rows = json.loads(_read("Core/Quests/data/campaign_runtime.json"))["world_tree"]["nodes"]
+    boot = sorted(r["name"] for r in rows if r.get("door") == ["boot"] and not r.get("price"))
+    assert boot == ["StarterForest", "TheDemos", "Village"], boot
+    assert [r["name"] for r in rows if not r.get("parent")] == ["TheDemos"]
     assert '"🌾": 34' in text
     assert '"🧺": 21' in text
     assert '"❄️": 13' in text
@@ -211,3 +218,20 @@ def test_save_floor_smoke(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stdout
     assert "SCRIPT ERROR" not in result.stdout and "Parse Error" not in result.stdout, result.stdout
     assert "second scenario has pristine quest state" in result.stdout, result.stdout
+
+
+def test_an_old_lesson_order_restores_into_the_new_one(tmp_path: Path) -> None:
+    """Contracts live with core_loop done: the next offer is wayfinding, then
+    superposition, and only a completed lesson hands off its flag."""
+    godot_or_fail()
+    env = {**os.environ, "APPDATA": str(tmp_path), "XDG_DATA_HOME": str(tmp_path),
+           "XDG_CONFIG_HOME": str(tmp_path)}
+    result = subprocess.run(
+        [shutil.which("godot"), "--headless", "--audio-driver", "Dummy",
+         "--script", "tests/lessons_restore_smoke.gd"],
+        cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, encoding="utf-8", errors="replace", timeout=120,
+    )
+    assert result.returncode == 0, result.stdout
+    assert "SCRIPT ERROR" not in result.stdout and "Parse Error" not in result.stdout, result.stdout
+    assert "FAIL" not in result.stdout and "PASS  the heal offers core_loop" in result.stdout, result.stdout

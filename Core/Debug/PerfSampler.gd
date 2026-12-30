@@ -512,7 +512,7 @@ func _attribution() -> Dictionary:
 	# Top-level viz seams. Sub-keys (viz_field3d_force, viz_farm_grid, …) are
 	# subsets of these and must NOT also join accounted or the share exceeds 1.
 	var viz_top := [
-		"viz_field3d", "viz_force_process", "viz_force_draw",
+		"viz_field3d",
 		"viz_farm", "viz_pgd", "viz_farm_physics_rest", "viz_witness",
 	]
 	var viz_out := {}

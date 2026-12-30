@@ -43,8 +43,6 @@ func set_biome_metadata(_biome_id: int, _metadata: Dictionary) -> void:
 	pass
 func set_biome_couplings(_biome_id: int, _couplings: Dictionary) -> void:
 	pass
-func set_biome_center(_biome_id: int, _center: Vector2) -> void:
-	pass
 
 ## Two-axis generator switch (per biome): gate the coherent −i[H,ρ] term on/off.
 ## Dissipation is gated implicitly by whether Lindblad operators were registered.

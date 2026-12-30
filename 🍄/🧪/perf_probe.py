@@ -9,6 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 _t = [0]
 def t(): _t[0] += 1; return _t[0]
@@ -20,6 +21,7 @@ def main():
     proc = c.start_listener(scenario_id="demos_normal", display_mode=display_mode,
                             extra_env={"RIG_DISABLE_LOOKAHEAD": "0"})
     def go(a, **k): k.pop("timeout_s", None); return c.run_turn(t(), a, timeout_s=180, **k)
+    hats = hats_from(go, lambda k, s: go("press_key", key=k, settle_frames=s))
 
     def sample(label, n=8, gap=0.5):
         rows = []
@@ -42,7 +44,7 @@ def main():
         print("READY display_mode=%s target=%s" % (display_mode, os.environ.get("RIG_RUNTIME_TARGET", "linux")))
         sample("boot_idle")
         # settle into the live farm and let physics run
-        go("press_key", key="4", settle_frames=10)   # Ace hat
+        hats.wear("spark", settle=10)
         sample("farm_idle")
         go("press_key", key="F", settle_frames=10)   # fast-forward on
         sample("fast_forward", n=10)

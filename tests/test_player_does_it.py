@@ -1,14 +1,14 @@
 """The game teaches by having the player do the thing, not by doing it for them.
 
 Playtest 2026-10-23:
-  * the Millwright lesson is the whole board loop: Accept on the Arc, take a
-    contract on the Market (one is guaranteed), deliver it, claim on Charge
+  * the Millwright lesson is the whole board loop: take a contract on the Market
+    (one is guaranteed) and deliver it; the lesson signs and pays itself
   * story beats with an objective are never claimed on Accept
   * the forest lesson attends the whole field first (Shift+F), then the
     Druid and the Operator act on what the player can see
   * F attends, R strikes as often as you like (each strike banks its
     harvest on the plot), Q gathers the bank and returns the plot to fog
-  * Reap is Ctrl+Shift+F; Shift+F is mass attend
+  * Reap is a held Shift+Q on the Captain; Shift+F is mass attend
 """
 import json
 from pathlib import Path
@@ -25,9 +25,10 @@ def _steps() -> list:
     return d.get("steps", d) if isinstance(d, dict) else d
 
 
-def test_contracts_lesson_is_signed_and_guarantees_its_contract():
+def test_contracts_lesson_pays_itself_and_guarantees_its_contract():
     step = next(s for s in _steps() if s.get("tutorial_teaches") == "contracts")
-    assert step.get("signed") is True
+    assert not [s for s in _steps() if "signed" in s], "no lesson is signed by hand"
+    assert step["biome"] == "Village", "the lesson's place is its arc's place"
     lo = step["lesson_offer"]
     assert lo["faction"] == "Millwright's Union" and lo["give"] == {"🌾": 2}
     assert step["state_predicates"][0]["type"] == "contracts_kept_gte"
@@ -72,11 +73,12 @@ def test_strike_banks_and_gather_pays_the_bank():
     assert "_pay_bank(" in pop
 
 
-def test_reap_is_ctrl_shift_f_and_shift_f_is_mass_attend():
-    assert 'REAP_CHORD := "Ctrl+Shift+F"' in src("UI/Core/VerbGrammar.gd")
+def test_reap_is_a_held_shift_q_and_shift_f_is_mass_attend():
+    # The chord is spelled from the hat table, not stored as a string.
+    assert "func reap_chord" in src("UI/Core/VerbGrammar.gd")
     qii = src("UI/Core/QuantumInstrumentInput.gd")
-    assert "_mass_attend()" in qii and "elif shift and ctrl" in qii
-    assert '"ctrl+shift+F"' in src("Core/Campaign/Guide.gd")
+    assert "CHORD_SHIFT:" in qii and "CHORD_CTRL_SHIFT" not in qii and "_mass_attend" not in qii
+    assert '"hold+shift+" + ToolConfig.verb_key(_carrier("reap"), "reap"' in src("Core/Campaign/Guide.gd")
 
 
 def test_reap_is_blocked_while_a_market_commitment_is_open():

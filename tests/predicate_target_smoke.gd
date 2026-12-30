@@ -29,6 +29,9 @@ const SAMPLES := {
 	"gate_sequence_contains":   {"type": "gate_sequence_contains", "gate": "hadamard", "count": 3},
 	"biome_evolving":           {"type": "biome_evolving", "biome": "BloodLedger"},
 	"active_biome_is":          {"type": "active_biome_is", "biome": "Village"},
+	"biome_explored":           {"type": "biome_explored", "biome": "Village"},
+	"icon_incorporated":        {"type": "icon_incorporated", "biome": "StarterForest", "north": "🦅", "south": "🐇"},
+	"home_biome_has_emoji":     {"type": "home_biome_has_emoji", "emoji": "🍼"},
 	# What Turns (gauge/holonomy):
 	"biome_betti_gte":          {"type": "biome_betti_gte", "biome": "StarterForest", "count": 1},
 	"biome_loop_closed_upstairs": {"type": "biome_loop_closed_upstairs", "biome": "StarterForest"},
@@ -38,6 +41,9 @@ const SAMPLES := {
 	"winding_changed_uncut":    {"type": "winding_changed_uncut"},
 	"soul_purity_gte":          {"type": "soul_purity_gte", "value": 0.55},
 }
+
+
+const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 
 
 func _init() -> void:
@@ -57,17 +63,23 @@ func _run() -> void:
 		var kind := str(spec.get("kind", ""))
 		var tgt := PredicateGloss.target(pred)
 		var prose := PredicateGloss.summary(pred, null)
+		_check(prose != str(t) and prose != "", "%s is said in words, not by its id" % t, prose)
 		match kind:
 			"hat", "gate":
 				var key := str(tgt.get("key", ""))
 				_check(key != "", "%s resolves a hat digit" % t, str(tgt))
 				_check(prose.contains("(%s)" % key),
 						"%s prose names its digit (%s)" % [t, key], "prose: %s" % prose)
-			"menu":
-				var mkey := str(tgt.get("key", ""))
-				_check(mkey != "", "%s resolves a surface key" % t)
-				_check(prose.contains(mkey),
-						"%s prose names its surface (%s)" % [t, mkey], "prose: %s" % prose)
+			"page":
+				# Deals is on every hat: one step key. The Microscope is the Druid's
+				# alone, so under another hat the Druid's key comes first.
+				var page := str(spec.get("page", ""))
+				var want := MenuRegistry.STEP_NEXT_KEY if page in MenuRegistry.SHARED_PAGES \
+						else ToolConfig.hat_key("druid")
+				_check(str(tgt.get("key", "")) == want,
+						"%s resolves the key toward %s" % [t, page], str(tgt))
+				_check(prose.contains(str(MenuRegistry.PAGES[page]["label"])),
+						"%s prose names its page" % t, "prose: %s" % prose)
 			"biome":
 				_check(str(tgt.get("key", "")) == "" and str(tgt.get("biome", "")) != "",
 						"%s carries the biome with no key (honest focus-only target)" % t, str(tgt))
@@ -76,6 +88,13 @@ func _run() -> void:
 	var fork := PredicateGloss.target(SAMPLES["atom_in_biome"])
 	_check(fork.get("biome", "") == "Village" and fork.get("atom", "") == "💧",
 			"atom_in_biome target carries biome + atom", str(fork))
+
+	# Grow lives on the Captain: the plant ask points there, not at Icon.
+	var home := PredicateGloss.target(SAMPLES["home_biome_has_emoji"])
+	_check(str(home.get("key", "")) == ToolConfig.hat_key(ToolConfig.hat_for_action("inject_icon")),
+			"a plant-at-home ask points at the hat that carries Grow", str(home))
+	var inc := PredicateGloss.summary(SAMPLES["icon_incorporated"], null)
+	_check(inc.contains("🦅/🐇"), "an incorporate ask names its word", inc)
 
 	# Entangling gates route to the Operator hat, not Druid.
 	var cnot := PredicateGloss.target({"type": "gate_sequence_contains", "gate": "cnot", "count": 1})

@@ -49,7 +49,8 @@ def test_action_validator_uses_icon_runtime_helpers() -> None:
     assert "ActionCostRuntime.preflight_action(" in src
     assert "ActionCostRuntime.get_max_biome_qubits(" in src
     assert '"inject_icon"' in src
-    assert '"remove_icon"' in src
+    assert '"cull"' in src and "farm.can_cull(" in src
+    assert '"remove_icon"' not in src and '"remove_biome"' not in src
     assert "_collect_known_icons(" in src
     assert "_collect_injectable_icons(" in src
     assert "const EconomyConstants" not in src
@@ -87,10 +88,10 @@ def test_base_submenu_prefers_preflight_cost_surface() -> None:
     assert "economy.preflight_cost(cost)" in src
 
 
-def test_farm_biome_explore_uses_action_cost_runtime() -> None:
+def test_farm_chart_uses_action_cost_runtime() -> None:
     src = FARM.read_text(encoding="utf-8")
-    assert 'ActionCostRuntime.preflight_action(economy, "discover_biome")' in src
-    assert 'ActionCostRuntime.commit_action(economy, "discover_biome")' in src
+    assert 'ActionCostRuntime.preflight_action(self, "chart"' in src
+    assert 'ActionCostRuntime.commit_cost(self, price, "chart")' in src
 
 
 def test_no_direct_cost_preflight_commit_calls_in_runtime_surfaces() -> None:

@@ -3,10 +3,9 @@
 Two drift classes this reorder made possible, each of which failed silently
 before:
 
-  (a) `tutorial_step` fields drifting from array position — the loader welds
-      chain_unlocks by ARRAY ORDER while UIProgression's verb/menu tables key
-      on the `tutorial_step` NUMBER; if the two disagree, locked keys point at
-      the wrong step and the redirect toast teaches the wrong lesson.
+  (a) `tutorial_step` fields drifting from array position — `_next_lesson` and
+      UIProgression's tables both read the `tutorial_step` NUMBER; the array is
+      kept in that order so the file reads in play order.
   (b) `unlock_flags` naming a flag that no longer exists in story_flags.json —
       the old `forest_listener` handoff moved to the act-3 chapter, and a
       dangling handoff would strand the Operator hat under player-parity
@@ -37,8 +36,8 @@ def _flag_ids():
 def test_tutorial_step_numbers_match_array_position():
     for i, s in enumerate(_steps()):
         assert int(s.get("tutorial_step", -1)) == i, (
-            "step at array index %d carries tutorial_step=%s — the loader chains "
-            "by array order, UIProgression gates by the number; they must agree"
+            "step at array index %d carries tutorial_step=%s — _next_lesson and "
+            "UIProgression read the number; the array is kept in that order"
             % (i, s.get("tutorial_step"))
         )
 
@@ -48,7 +47,7 @@ def test_unlock_flags_handoffs_are_the_two_hat_reveals_and_resolve():
     known = _flag_ids()
     handoffs = [(s["tutorial_step"], list(s["unlock_flags"]))
                 for s in steps if s.get("unlock_flags")]
-    assert handoffs == [(2, ["druid_opens"]), (3, ["loom_opens"])], (
+    assert handoffs == [(0, ["druid_opens"]), (2, ["loom_opens"])], (
         "the tutorial hands the spine forward twice: wayfinding reveals the "
         "Druid hat, superposition reveals the Operator hat (Break #2); "
         "found %r" % (handoffs,)

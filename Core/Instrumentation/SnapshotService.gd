@@ -62,30 +62,12 @@ func _process(_delta: float) -> void:
 		_probe_status_panel.visible = false
 
 
-func open_quest_board() -> bool:
-	return _open_overlay("quests")
-
-
-func open_icon_panel() -> bool:
-	return _open_overlay("atlas")
-
-
-func open_controls_panel() -> bool:
-	return _open_overlay("controls")
-
-
 func get_policy_snapshot(include_offers: bool = true, include_grid: bool = true) -> Dictionary:
 	if instrument and instrument.has_method("get_policy_snapshot"):
 		var bundled = instrument.get_policy_snapshot(include_offers, include_grid)
 		if bundled is Dictionary:
 			return bundled
 	return {}
-
-
-func _open_overlay(_name: String) -> bool:
-	if not overlay_bridge:
-		return false
-	return overlay_bridge.open_overlay(_name)
 
 
 func get_resource_amount(emoji: String) -> float:

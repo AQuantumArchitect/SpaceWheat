@@ -16,8 +16,14 @@ import subprocess
 from itertools import count
 from pathlib import Path
 
+import sys
+
 import pytest
+from conftest import ROOT
 from test_projection_table import load_surfaces, reads, record_fields
+
+sys.path.insert(0, str(ROOT / "🍄" / "🧪"))
+from hat_keys import Hats  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 FIELD = ROOT / "Core/Visualization/QuantumField3D.gd"
@@ -128,6 +134,15 @@ def test_the_layout_maths_headless():
 
 # ------------------------------------------------------------------- the drive
 
+def _stand_in_the_forest(rig):
+    """A new game stands in the root; the test reads a booted Forest, so walk there by key."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "\U0001F344" / "\U0001F9EA"))
+    from honest_opening import HonestDrive
+    HonestDrive(rig, log=lambda *_a, **_k: None).to_biome("StarterForest")
+
+
 def drive(rig_boot, tmp_path, attend, listeners=None):
     rig, proc = rig_boot(
         scenario_id="new_game_easy",
@@ -137,7 +152,8 @@ def drive(rig_boot, tmp_path, attend, listeners=None):
     )
     if listeners is not None:
         listeners.append((type(rig), proc))
-    turns = count(1)
+    _stand_in_the_forest(rig)
+    turns = count(10_000)
 
     def turn(action, **kwargs):
         kwargs.setdefault("timeout_s", 60)
@@ -150,9 +166,10 @@ def drive(rig_boot, tmp_path, attend, listeners=None):
         return r["bubbles"], r["field"]
 
     boot = look(settle=6)
+    hats = Hats(turn)
     for key in attend:
         turn("press_key", key=key)
-        turn("press_key", key="f")
+        hats.verb("captain", "attend")
     return turn, look, boot
 
 
@@ -162,6 +179,7 @@ def dist(a, b):
 
 def test_dark_plots_sit_on_the_shelf_and_the_lit_are_the_graph(rig_boot, tmp_path):
     turn, look, (bubbles0, field0) = drive(rig_boot, tmp_path, "")
+    hats = Hats(turn)
     plots0 = field0["plots"]
     # NULL start: nothing attended, nothing focused: every plot is on the shelf, none wears a dial,
     # and no mark implies a measurement.
@@ -181,7 +199,7 @@ def test_dark_plots_sit_on_the_shelf_and_the_lit_are_the_graph(rig_boot, tmp_pat
     # attend every plot: the lit leave the shelf and become the graph
     for key in "ghjkl":
         turn("press_key", key=key)
-        turn("press_key", key="f")
+        hats.verb("captain", "attend")
     bubbles, field = look(settle=300)
     lit = [b for b in bubbles if b["lit"]]
     assert len(lit) >= 4
@@ -356,16 +374,17 @@ def test_the_layout_obeys_the_games_time_controls(rig_boot, tmp_path):
 
 def test_a_struck_plot_stays_a_node_and_a_gathered_plot_leaves_for_its_shelf_slot(rig_boot, tmp_path):
     turn, look, _boot = drive(rig_boot, tmp_path, "ghjkl")
+    hats = Hats(turn)
     bubbles, field = look(settle=200)
     assert all(b["lit"] and b["attended"] for b in bubbles)
     key0 = field["plots"][0]["key"]
     assert bubbles[0]["bank_badge"]["nodes"] == 0, ("nothing is banked before the strike", bubbles[0]["bank_badge"])
 
-    # (a) strike the first plot: R on the focused plot collapses and banks, and the plot stays
+    # (a) strike the first plot: the Ace's Strike on the focused plot collapses and banks, and the plot stays
     # attended. Nothing goes dark: it is still a node of the graph, its cage is still drawn, its
     # bank badge shows, and the others have not moved in membership.
     turn("press_key", key="g")
-    turn("press_key", key="r")
+    hats.verb("ace", "measure")
     # The initial G in drive() only focused the plot. Move the dial away to see its cage.
     assert turn("instrument_state")["checked_plots"] == []
     turn("press_key", key="h")
@@ -380,11 +399,11 @@ def test_a_struck_plot_stays_a_node_and_a_gathered_plot_leaves_for_its_shelf_slo
     com = [sum(b["layout"]["pos"][i] for b in bubbles) / len(bubbles) for i in range(3)]
     assert math.hypot(*com) < 5e-3, "the graph stays pinned on all of its nodes"
 
-    # (b) gather the first plot: Q pays the bank and releases the plot. It is unattended now, so
+    # (b) gather the first plot: the Captain's Gather pays the bank and releases the plot. It is unattended now, so
     # it leaves the graph for its own shelf slot with no inputs and no cage ("dark is not
     # zero"), and the graph re-pins on the nodes that remain.
     turn("press_key", key="g")
-    turn("press_key", key="q")
+    hats.verb("captain", "pop")
     bubbles, field = look(settle=30)
     gathered = bubbles[0]
     assert not gathered["attended"] and not gathered["lit"], gathered["layout"]
@@ -398,8 +417,8 @@ def test_a_struck_plot_stays_a_node_and_a_gathered_plot_leaves_for_its_shelf_slo
     com = [sum(b["layout"]["pos"][i] for b in bubbles[1:]) / len(bubbles[1:]) for i in range(3)]
     assert math.hypot(*com) < 5e-3, "the graph re-pins on the nodes that remain"
 
-    # attend it again: F on the released plot binds a probe and it returns to the graph
-    turn("press_key", key="f")
+    # attend it again: the Captain's Attend on the released plot binds a probe and it returns to the graph
+    hats.verb("captain", "attend")
     bubbles, field = look(settle=200)
     assert bubbles[0]["attended"] and bubbles[0]["lit"] and not bubbles[0]["layout"]["shelf"]
     assert field["plots"][0]["key"] == key0 and not field["plots"][0]["shelf"]

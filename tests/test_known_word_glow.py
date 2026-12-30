@@ -13,12 +13,15 @@ tests/known_word_probe.gd boots the real game headless; see its header.
 """
 import json
 import os
-import shutil
 import subprocess
+import sys
 
 import pytest
 
-from conftest import ROOT, read_source
+from conftest import ROOT, read_source, godot_or_fail
+
+sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+import spec as campaign_spec  # noqa: E402
 
 PROBE = "tests/known_word_probe.gd"
 
@@ -34,8 +37,7 @@ def _godot_env(tmp):
 
 @pytest.fixture(scope="module")
 def phases(tmp_path_factory):
-    if shutil.which("godot") is None:
-        pytest.skip("godot not available on PATH")
+    godot_or_fail()
     tmp = tmp_path_factory.mktemp("known_word_probe")
     result = subprocess.run(["godot", "--headless", "--script", PROBE], cwd=ROOT,
                             capture_output=True, text=True, encoding="utf-8",
@@ -49,15 +51,24 @@ def phases(tmp_path_factory):
 
 
 def test_an_empty_ledger_still_knows_the_demos_own_words(phases):
-    # The vocabulary is the home biome's axes + the ledger: with nothing
-    # incorporated the Demos glows fully; no other biome's word is known.
+    # The vocabulary is the home biome's axes + the ledger: with nothing incorporated the
+    # Demos glows fully, and another biome glows exactly where it holds a word the Demos
+    # holds. The Demos boots seated with 🦅/🐇 and 💰/⚙ (the tree's doors), so the Forest's
+    # eagle register and the Village's merchant register glow and nothing else does.
     b = phases["before"]
     assert b["ledger"] == 0, b
     assert b["lit"]["TheDemos"], b
     assert all(t == "icon" for t in b["tiers"]["TheDemos"]), b
+    demos = [tuple(a) for a in b["axes"]["TheDemos"]]
+    assert ("🦅", "🐇") in demos and ("💰", "⚙") in demos, demos
     for biome, regs in b["lit"].items():
-        if biome != "TheDemos":
-            assert regs == [], (biome, b)
+        if biome == "TheDemos":
+            continue
+        expect = [q for q, (n, s) in enumerate(b["axes"][biome])
+                  if (n, s) in demos or (s, n) in demos]
+        assert regs == expect, (biome, b)
+    assert b["lit"]["StarterForest"] == [1] and b["lit"]["Village"] == [2], b
+    assert all(not b["lit"][nm] for nm in b["lit"] if nm not in ("TheDemos", "StarterForest", "Village")), b
 
 
 def test_the_glow_is_derived_from_the_vocabulary_in_every_loaded_biome(phases):
@@ -123,9 +134,9 @@ def test_the_guide_points_at_the_newest_word_on_the_biome(phases):
 # ------------------------------------------------------------- campaign + wiring
 
 def _beats():
-    spec = json.loads(read_source("Core/Campaign/campaign.json"))
+    raw = campaign_spec.load()  # the player's text: {$...} references filled in
     out = {}
-    for act in spec["campaigns"][0]["acts"]:
+    for act in campaign_spec.resolve(raw["campaigns"], raw["params"])[0]["acts"]:
         for ch in act["chapters"]:
             for b in ch.get("beats", []):
                 out[b["id"]] = b
@@ -171,6 +182,6 @@ def test_the_tier_rule_is_one_function_with_exact_numbers():
     tier = probe.split("static func vocabulary_tier(")[1].split("\nstatic func ")[0]
     assert "MULT_EMOJI * MULT_ICON_ON_TOP" in tier and "bloch" not in tier
     vocab = probe.split("static func vocabulary_words(")[1].split("\nstatic func ")[0]
-    assert "HOME_BIOME" in vocab and "incorporated_icons" in vocab and "known_icons" not in vocab
+    assert "root_name()" in vocab and "incorporated_icons" in vocab and "known_icons" not in vocab
     assert "vocabulary_tier(" in read_source("UI/PlotGridDisplay.gd")
     assert "vocabulary_tier(" in read_source("Core/Visualization/QuantumField3D.gd")

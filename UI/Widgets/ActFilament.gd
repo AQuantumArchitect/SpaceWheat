@@ -31,7 +31,6 @@ const BANNER_HEIGHT := 56.0   # one 14px ask + toast 12px margins. Chapter / Nex
 ## Room for the small "[E] more about this" line under the ask. Only claimed
 ## while the ask has something to open (the toast stack above reserves it).
 const HINT_EXTRA := 16.0
-const HINT_TEXT := "[E] more about this"
 const HINT_COLOR := Color(1.0, 0.82, 0.2, 0.6)
 var _overlay_manager: Node = null
 var _box: VBoxContainer = null
@@ -39,7 +38,7 @@ var _label: Label = null
 var _more_label: Label = null    # the small gold "[E] more about this" line
 var _detail_label: Label = null  # the opened detail (E pauses and shows it)
 var _more_text: String = ""
-var _hint_text: String = HINT_TEXT
+var _hint_text: String = ""
 var _expanded: bool = false
 var _accum: float = 0.0
 var _text: String = ""
@@ -85,7 +84,7 @@ func setup(_quest_manager: Node, _farm: Node, overlay_manager: Node) -> void:
 	if _more_label == null:
 		_more_label = Label.new()
 		_more_label.name = "MoreLabel"
-		_more_label.text = HINT_TEXT
+		_more_label.text = UIProgression.objective_more_hint()
 		_more_label.add_theme_font_size_override("font_size", 11)
 		_more_label.add_theme_color_override("font_color", HINT_COLOR)
 		_more_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -103,11 +102,13 @@ func setup(_quest_manager: Node, _farm: Node, overlay_manager: Node) -> void:
 	_ladder.has_detail = false
 	_ladder.has_scoot = false
 	_apply_banner_home()
+	UIProgression.invalidate_objective_snapshot()
 	_refresh()
 
 
 func force_refresh() -> void:
 	_accum = 0.0
+	UIProgression.invalidate_objective_snapshot()
 	_refresh()
 
 
@@ -159,13 +160,13 @@ func _apply_more_visuals() -> void:
 
 
 func _refresh() -> void:
-	var obj := UIProgression.objective_text()
+	var obj := str(UIProgression.objective_snapshot().get("text", ""))
 	# Hint fading (GuideFade): past the tutorial the banner waits for the
 	# player to stall before it speaks. Headless seats keep it always on.
 	if obj != "" and not _GUIDE_FADE.speaks(UIProgression._quest_manager(), UIProgression._active_farm()):
 		obj = ""
 	var more := UIProgression.objective_more() if obj != "" else ""
-	var hint := UIProgression.objective_more_hint() if more != "" else HINT_TEXT
+	var hint := UIProgression.objective_more_hint()
 	if obj == _text and (obj != "") == visible and more == _more_text and hint == _hint_text:
 		return
 	if obj != _text:
@@ -221,10 +222,8 @@ func _apply_banner_home() -> void:
 	_ladder.has_scoot = false
 	if home == "commitments":
 		_ladder.home_name = "the board"
-		_ladder.home_key = "C"
 	else:
 		_ladder.home_name = "the Arc"
-		_ladder.home_key = ""
 	# Visible banner always STOP — a label-only ask used to IGNORE and
 	# leak taps through to the menu drawn behind this column.
 	if visible and _text != "":
@@ -244,8 +243,6 @@ func _open_banner_home() -> void:
 	if home == "commitments" and _overlay_manager.has_method("open_board_on_commitments"):
 		_overlay_manager.open_board_on_commitments()
 		return
-	if home == "arc" and _overlay_manager.has_method("open_controls_on_arc"):
-		_overlay_manager.open_controls_on_arc()
 
 
 func _gui_input(event: InputEvent) -> void:

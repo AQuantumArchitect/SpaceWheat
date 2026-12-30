@@ -19,11 +19,11 @@ The pins:
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+from conftest import godot_or_fail
 
 ROOT = Path(__file__).resolve().parents[1]
 PROBE = ROOT / "tests" / "gather_shortage_cue.gd"
@@ -49,7 +49,9 @@ def test_every_guide_step_is_checked_against_the_wallet():
 
 def test_a_lap_counts_the_basket_from_its_first_key():
     strike = _fn(GUIDE, "_strike_once")
-    assert strike.count("_lap(") >= 4  # travel, hat, strike, attend
+    # Counted in a run of the source: travel, strike, attend. The hat is no longer a step of
+    # its own; each chord wears its hat first, so the wear is inside the strike and the attend.
+    assert strike.count("_lap(") >= 3
 
 
 def test_a_guaranteed_staple_rescue_is_never_ruled_out():
@@ -70,8 +72,7 @@ def test_a_shortage_banner_does_not_wait_to_fade_in():
 
 @pytest.fixture(scope="module")
 def cue() -> dict:
-    if shutil.which("godot") is None:
-        pytest.skip("godot not on PATH — cannot boot the real game")
+    godot_or_fail("cannot boot the real game")
     proc = subprocess.run(["godot", "--headless", "--path", ".", "--script", str(PROBE)],
                           cwd=ROOT, capture_output=True, text=True, timeout=420)
     line = next((l for l in proc.stdout.splitlines()
@@ -86,6 +87,8 @@ def test_the_cue_holds_while_the_shortage_does(cue):
     for tag in ("drained", "on_market", "after_market", "after_market_later"):
         assert cues[tag]["short"] == "🧺", (tag, cues[tag])
     assert cues["full"]["short"] == "" and cues["restored"]["short"] == ""
+    # Deals still locked: nothing to walk to, the fee is lent.
+    assert cues["locked"]["short"] == "" and "free" in cues["locked"]["text"]
 
 
 def test_a_stranded_wallet_gathers_for_free(cue):

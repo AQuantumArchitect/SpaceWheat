@@ -85,8 +85,8 @@ WORLD = os.environ.get("SPACEWHEAT_WORLD", "spacewheat-self")
 # Neither names a specific biome or plot (they read the `farm` root node), so the
 # only verbs that make sense are the ones valid with NO selection: the global
 # QERF pair E/F (time axis, invariant across every hat — KEYBOARD_GRAMMAR.md
-# "E <-> F — the time axis") and open_overlay (rig_listener.gd:495-501, one of
-# three real overlay names: "quests" | "atlas" | "controls").
+# "E <-> F — the time axis") and show_page (the rig verb that opens one
+# MenuRegistry page id).
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _condition_verb(rec: dict) -> dict | None:
@@ -101,13 +101,13 @@ def _condition_verb(rec: dict) -> dict | None:
 
 
 def _attention_verb(rec: dict) -> dict | None:
-    """farm_attention. High -> surface the player's own condition (open_overlay
-    "controls" -> the X/self surface, rig_listener.gd:499). Low -> nothing
+    """farm_attention. High -> surface the player's own condition (show_page
+    "controls/self"). Low -> nothing
     defensible to fire; an honest absence, not a fabricated no-op verb."""
     on = (rec.get("command") or {}).get("on")
     if not on:
         return None
-    return {"action": "open_overlay", "name": "controls"}
+    return {"action": "show_page", "page": "controls/self"}
 
 
 VERB_MAP: dict[str, Callable[[dict], dict | None]] = {

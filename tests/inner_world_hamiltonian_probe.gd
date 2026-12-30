@@ -8,7 +8,8 @@ extends SceneTree
 ##
 ##   INNER_H {...}   H of the inner world: dimension, max |H_ij|, Hermiticity
 ##                   error, Lindblad count, regime, the viz cache's H couplings
-##   INNER_DORMANT {...} every plot dark: inner steps and drift (both must be 0)
+##   INNER_HELD {...} no plot attended by the player: the chart holds one probe on the
+##                   parent, so the world is awake and the inner world steps
 ##   INNER_EVO {...} max drift of ρ's diagonal over N frames, and purity
 ##   OUTER_EVO {...} the same for the outer biome before descending (no regression)
 ##   PAIR_ATOMS {...} H of a world opened from a pair whose library record has
@@ -135,16 +136,16 @@ func _run() -> void:
 	if not outer_pos.is_empty():
 		inst.action_pop(outer_pos[0])
 
-	# --- Open the 🦅/🐇 inner world through the fractal service. ---
+	# --- Open the 🦅/🐇 inner world through Chart (the one way in). ---
 	var north := "🦅"
 	var south := "🐇"
-	inst._fractal().on_inject(outer_name, 0, north, north, south)
+	farm.world_tree.mint_generated(farm.world_tree.node_for_biome(outer_name), 0, north, south)
 	farm.incorporated_icons.append({"north": north, "south": south})
 	for e in [south, "🌱"]:
 		farm.economy.add_resource(e, 5000, "probe")
-	var res: Dictionary = inst.action_enter_icon(outer_name, 0)
+	var res: Dictionary = inst.action_chart(outer_name, 0)
 	if not bool(res.get("success", false)):
-		printerr("INNER_PROBE enter_icon failed: %s" % str(res))
+		printerr("INNER_PROBE chart failed: %s" % str(res))
 		quit(1)
 		return
 	var inner_name := str(res.get("biome_name", ""))
@@ -159,13 +160,19 @@ func _run() -> void:
 	hs["active"] = str(abm.get_active_biome()) == inner_name
 	_emit("INNER_H", hs)
 
-	# Nothing attended = dormant: the inner world takes no steps and ρ does not move.
+	# Nothing the player attended, but the chart holds a probe on the parent register the
+	# inner world hangs from: the world is awake and the inner world evolves.
 	var d0 := _diag(qc)
 	var dsteps0: int = int(batcher.get_biome_evolution_count(inner_name))
 	for _f in range(FRAMES):
 		await process_frame
-	_emit("INNER_DORMANT", {
+	var held_count := 0
+	for t in farm.terminal_pool.get_bound_terminals():
+		if t.held_by_chart:
+			held_count += 1
+	_emit("INNER_HELD", {
 		"attended_count": farm.terminal_pool.get_attended_count(),
+		"held_count": held_count,
 		"dormant": batcher.is_attention_dormant(),
 		"steps": int(batcher.get_biome_evolution_count(inner_name)) - dsteps0,
 		"drift": _drift(d0, _diag(qc)),
@@ -224,7 +231,7 @@ func _run() -> void:
 	var sig_before := str(qc.physics_signature)
 	var state = gsm.capture_state_from_game()
 	var saved_rho: Array = _diag(qc)
-	inst.action_ascend_fractal()
+	inst.action_ascend()
 	await process_frame
 	if farm.grid.has_biome(inner_name):
 		var b = farm.grid.get_biome(inner_name)

@@ -1,7 +1,7 @@
 """Drive title and welcome, then share the signed Act 0 keyboard sequence.
 
-Core Loop starts active. Sign the remaining lessons on the Arc, do their
-work, and claim them on Charge through Reap the Season and the Arc handover.
+The first lesson starts active. Each lesson signs and pays itself; do its
+work through Reap the Season and the Arc handover.
 Headless boot starts Core Loop directly. Set RIG_DISPLAY_MODE=headed to
 exercise the title card and welcome before the same lesson sequence.
 """
@@ -44,10 +44,10 @@ def test_title_menu_restart_path_reaches_arc_handover(rig_boot) -> None:
                 break
             driver.wait(0.5)
         assert welcome.get("lines"), welcome
-        driver.hats.wear("ace", force=True)  # the Ace hat key dismisses the welcome
+        driver.hats.wear("captain", force=True)  # a hat key dismisses the welcome
         welcome = driver.t("overlay_text", under="WelcomeOverlay")
         assert not welcome.get("lines"), welcome
-    assert driver.step_live("core_loop")[0] == "active"
+    assert driver.step_live("wayfinding")[0] == "active", "the first lesson signs itself"
     campaign_fired = set(driver.flags()) - {"tutorial_seen"}
     assert not campaign_fired, f"campaign flags fired before field work: {campaign_fired}"
 
@@ -55,4 +55,4 @@ def test_title_menu_restart_path_reaches_arc_handover(rig_boot) -> None:
     assert why is None, why
     assert driver.wait_flag("arc_handover"), driver.flags()
     assert {"loom_opens", "first_harvest"} <= driver.flags().keys()
-    assert driver.offer_for("arc_handover")
+    assert driver.wait_done("arc_handover"), "the handover signs and pays itself"

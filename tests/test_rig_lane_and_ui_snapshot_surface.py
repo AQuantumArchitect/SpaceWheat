@@ -30,7 +30,7 @@ def test_snapshot_service_owns_ui_snapshot_registry() -> None:
     assert "func get_hud_snapshot(" in src
     assert "func get_full_ui_snapshot(" in src
     assert "func get_policy_snapshot(" in src
-    assert "func open_icon_panel(" in src
+    assert "func open_" not in src
     assert "func build_policy_state(" not in src
     assert "func build_policy_state_lightweight(" not in src
     assert "func open_semantic_map_panel(" not in src
@@ -44,7 +44,7 @@ def test_rig_listener_is_thinner_and_uses_quantum_instrument_input() -> None:
     assert "func _press_key(" in src
     assert "func _select_biome_via_input(" in src
     assert "func _select_plot_via_input(" in src
-    assert "func _open_quest_board_via_input(" in src
+    assert "func _open_quest_board_via_input(" not in src and '"menu_pages"' in src
     assert "PlayerInputMacroRunner removed" in src
 
 

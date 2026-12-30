@@ -34,6 +34,7 @@ func _run() -> void:
 		printerr("FIRE_ICE_PROBE boot did not yield a farm")
 		quit(1)
 		return
+	preload("res://tests/chart_opening.gd").charge(farm)
 	var inst = InstrumentLocator.resolve_quantum_instrument(app_root.get_player_shell())
 	var qc = farm.grid.get_biome("Village").quantum_computer
 	var q: int = qc.qubit("🔥")

@@ -19,7 +19,7 @@ Plus one fire_flag consequence test: forcing a flag through the REAL
 _fire_story_flag path must land it in story_flags_fired, append its beat to the
 story log, and put its arc_quest on the offer board.
 
-Skip with SW_SKIP_LONG=1 (also skipped without godot on PATH).
+Skip with SW_SKIP_LONG=1 (fails without godot on PATH).
 """
 
 import os
@@ -74,7 +74,7 @@ def test_fixture_state_survives_save_and_load(rig_boot, tmp_path, beat):
 
 @LONG
 def test_fire_flag_consequences_react(rig_boot):
-    """spring_door forced through the real path: fired + logged + offered."""
+    """spring_door forced through the real path: fired + logged + its charge held."""
     rig, proc = rig_boot(prefix="sw_campaign_gate_fireflag_",
                          scenario_id="demos_normal", display_mode="headless")
     before = rig.run_turn(1, "story_flags", timeout_s=45)
@@ -92,8 +92,8 @@ def test_fire_flag_consequences_react(rig_boot):
     assert any(e.get("id") == "spring_door" for e in log_after), \
         "spring_door beat missing from story log"
 
-    offers = rig.run_turn(4, "story_offers", timeout_s=45)
-    offer_flags = {str(o.get("source_flag", ""))
-                   for o in offers.get("story_offers", []) if isinstance(o, dict)}
-    assert "spring_door" in offer_flags, \
-        "arc quest for spring_door not on the offer board: %r" % offers
+    held = rig.run_turn(4, "active_quests", full=True, timeout_s=45).get("quests", [])
+    assert any(q.get("source_flag") == "spring_door" and q.get("status") == "active" for q in held), \
+        "spring_door's charge did not sign itself: %r" % held
+    offers = rig.run_turn(5, "story_offers", timeout_s=45).get("story_offers", [])
+    assert not any(o.get("source_flag") == "spring_door" for o in offers), offers

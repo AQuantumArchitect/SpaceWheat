@@ -1,19 +1,14 @@
 class_name RuntimeMount
 extends RefCounted
 
-## Attaches view-side stuff to a live Farm: visualization (force graph, atlases, layout),
-## UI mount (FarmUI, PlotGridDisplay, QuantumInstrumentInput, FarmSurface, SnapshotService),
-## and music check.
+## Attaches view-side stuff to a live Farm: the UI mount (FarmUI, PlotGridDisplay,
+## QuantumInstrumentInput, FarmSurface, SnapshotService) and the music check.
 ##
 ## Owns:
-## - stage_visualization (Stage 3B)
 ## - stage_ui (Stage 3C, async)
 ## - stage_music (Stage 3E)
-## - bubble quality decision + emoji atlas collection helpers
 ##
-## RefCounted; takes farm/shell/quantum_viz Nodes as parameters from the orchestrator.
-
-const PerfOptimizer = preload("res://Core/Settings/PerformanceOptimizer.gd")
+## RefCounted; takes farm/shell Nodes as parameters from the orchestrator.
 
 var _verbose  # Injected from BootManager (VerboseConfig)
 
@@ -22,160 +17,7 @@ func _init(verbose) -> void:
 	_verbose = verbose
 
 
-func stage_visualization(farm: Node, quantum_viz: Node) -> void:
-	# Stage 3B: Initialize visualization (force graph, atlases, layout).
-	# Returns silently on early-out paths (headless, null viz); orchestrator emits the
-	# `visualization_ready` signal regardless, matching original behavior.
-	_verbose.info("boot", "📍", "Stage 3B: Visualization")
-	var is_headless = RuntimeEnv.is_headless()
-
-	if not quantum_viz:
-		if is_headless:
-			_verbose.info("boot", "ℹ️", "Headless rig: QuantumViz unavailable (expected)")
-		else:
-			_verbose.warn("boot", "⚠️", "QuantumViz is null - skipping visualization")
-		return
-
-	# Register biomes with QuantumForceGraph (direct - no controller middleman)
-	if not quantum_viz.layout_calculator:
-		if is_headless:
-			_verbose.info("boot", "ℹ️", "Headless rig: layout calculator unavailable (expected)")
-		else:
-			_verbose.warn("boot", "⚠️", "BiomeLayoutCalculator not created - visualization disabled")
-		return
-
-	_verbose.info("boot", "✓", "QuantumForceGraph created")
-	_verbose.info("boot", "✓", "BiomeLayoutCalculator ready")
-	_verbose.info("boot", "✓", "Layout positions computed")
-
-	# Collect biomes for setup (canonical source: farm.grid)
-	var biomes = {}
-	if farm.biome_enabled and farm.grid:
-		for biome_name in farm.grid.get_biome_names():
-			var biome = farm.grid.get_biome(biome_name)
-			if biome:
-				biomes[biome_name] = biome
-
-	# Quantum visualization setup (direct QuantumForceGraph - no controller)
-	if biomes.size() > 0:
-		_verbose.info("boot", "💭", "Setting up quantum visualization...")
-		for biome_name in biomes:
-			quantum_viz.biomes[biome_name] = biomes[biome_name]
-
-		# Initialize layout and setup.
-		# setup() hydrates any already-bound terminals from the TerminalPool,
-		# including save/restore state, before we attach the live farm signals.
-		quantum_viz.update_layout(true)
-		var farm_grid = farm.grid if "grid" in farm else null
-		var terminal_pool = farm.terminal_pool if "terminal_pool" in farm else null
-		quantum_viz.setup(biomes, farm_grid, terminal_pool)
-
-		# Wire farm signals → QuantumForceGraph so new attends create bubbles.
-		# setup() handles current state hydration; connect_to_farm() is the live delta lane.
-		if quantum_viz.has_method("connect_to_farm"):
-			quantum_viz.connect_to_farm(farm)
-
-		# Re-run layout NOW that biome_evolution_batcher is wired.
-		# update_layout() pushes biome oval centers to the batcher's cache so they can be
-		# forwarded to the C++ ForceGraphEngine once it finishes async initialization.
-		quantum_viz.update_layout(false)
-
-		# Seed node positions from layout calculator before C++ engine takes over.
-		# This gives sane initial positions so there's no one-frame pile-up at origin.
-		if quantum_viz.quantum_nodes.size() > 0:
-			for node in quantum_viz.quantum_nodes:
-				if node and node.biome_name and quantum_viz.layout_calculator:
-					var new_pos = quantum_viz.layout_calculator.get_parametric_position(
-						node.biome_name, node.parametric_t, node.parametric_ring
-					)
-					node.position = new_pos
-					node.classical_anchor = new_pos
-			_verbose.info("boot", "🔄", "Seeded %d node positions from layout" % quantum_viz.quantum_nodes.size())
-
-		_verbose.info("boot", "✓", "Quantum viz ready")
-
-	# Pre-compile GPU shaders before creating force graph (requires Vulkan RenderingDevice)
-	var _rd_check = RenderingServer.create_local_rendering_device()
-	var _has_rd = _rd_check != null
-	if _rd_check:
-		_rd_check.free()
-	if biomes.size() > 0:
-		_verbose.info("boot", "🎨", "Building emoji atlas...")
-
-		# Collect all emojis (biomes JSON + factions JSON + runtime from loaded biomes)
-		var all_emojis = collect_all_emojis(biomes)
-		_verbose.info("boot", "🎨", "  Total unique: %d emojis" % all_emojis.size())
-
-		# Build atlas with graceful fallback (skip in headless mode)
-		var EmojiAtlasBatcherClass = load("res://Core/Visualization/EmojiAtlasBatcher.gd")
-		var atlas_batcher = EmojiAtlasBatcherClass.new()
-
-		if is_headless:
-			_verbose.info("boot", "ℹ️", "Headless mode detected - skipping atlas build (text fallback)")
-		else:
-			# Try to build atlas, but don't fail if it errors
-			_verbose.info("boot", "🎨", "  Attempting atlas build (may take 10-30 seconds)...")
-			atlas_batcher.build_atlas_cached(all_emojis, quantum_viz)
-			if atlas_batcher._atlas_built:
-				_verbose.info("boot", "✓", "Emoji atlas ready (%d emojis)" % atlas_batcher._emoji_uvs.size())
-			else:
-				_verbose.warn("boot", "⚠️", "Atlas build failed - using text fallback for all emojis")
-
-		# Pass atlas to quantum viz (even if empty - will use text fallback)
-		if quantum_viz.has_method("set_emoji_atlas_batcher"):
-			quantum_viz.set_emoji_atlas_batcher(atlas_batcher)
-
-		# Build bubble shape atlas for GPU-accelerated bubble rendering
-		_verbose.info("boot", "🔮", "Building bubble atlas...")
-		var BubbleAtlasBatcherClass = load("res://Core/Visualization/BubbleAtlasBatcher.gd")
-		var bubble_atlas = BubbleAtlasBatcherClass.new()
-		if bubble_atlas.build_atlas():
-			_verbose.info("boot", "✓", "Bubble atlas ready (%d templates)" % bubble_atlas._template_uvs.size())
-
-			var bubble_quality := resolve_bubble_quality(bubble_atlas)
-			bubble_atlas.set_graphics_quality(bubble_quality)
-			_verbose.info("boot", "🖥️", "Bubble quality: %s" % bubble_quality_name(bubble_atlas, bubble_quality))
-
-			# Pass atlas to the quantum viz graph for use by bubble renderer
-			if quantum_viz.has_method("set_bubble_atlas_batcher"):
-				quantum_viz.set_bubble_atlas_batcher(bubble_atlas)
-		else:
-			_verbose.warn("boot", "⚠️", "Bubble atlas build failed - using C++ fallback")
-
-	# Initial attended terminals are sourced from save/scenario state
-	# (GameStateSerializer plot restore), not hardcoded boot-time auto-attend.
-
-
-func resolve_bubble_quality(bubble_atlas) -> int:
-	var override := RuntimeEnv.bubble_quality_override()
-	match override:
-		"low":
-			return bubble_atlas.GraphicsQuality.LOW
-		"medium", "med":
-			return bubble_atlas.GraphicsQuality.MEDIUM
-		"high":
-			return bubble_atlas.GraphicsQuality.HIGH
-		_:
-			pass
-
-	if PerfOptimizer.detect_software_renderer():
-		return bubble_atlas.GraphicsQuality.LOW
-	return bubble_atlas.GraphicsQuality.HIGH
-
-
-func bubble_quality_name(bubble_atlas, quality: int) -> String:
-	match quality:
-		bubble_atlas.GraphicsQuality.LOW:
-			return "LOW"
-		bubble_atlas.GraphicsQuality.MEDIUM:
-			return "MEDIUM"
-		bubble_atlas.GraphicsQuality.HIGH:
-			return "HIGH"
-		_:
-			return "UNKNOWN(%d)" % quality
-
-
-func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void:
+func stage_ui(farm: Node, shell: Node, world_builder) -> void:
 	# Stage 3C: Initialize UI (FarmUI, PlotGridDisplay, QuantumInstrumentInput, FarmSurface,
 	# SnapshotService). Async — caller must `await`.
 	# `world_builder` is needed only for ensure_quantum_instrument() — kept stateless.
@@ -208,28 +50,21 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 		plot_grid_display.inject_farm(farm)
 		plot_grid_display.inject_grid_config(farm.grid_config)
 
-		# The plot rack needs its own BiomeLayoutCalculator regardless of which
-		# graph renderer is active — it used to piggyback on QuantumForceGraph's
-		# instance, which left the rack unpositioned (all tiles stacked at the
-		# origin) whenever the 3D field replaced it. RefCounted, no renderer
-		# dependency, so it's cheap to own independently (owner ruling 2026-08-02:
-		# the 2D rack is a separate fixed panel, not spatially tied to 3D).
+		# The plot rack needs its own BiomeLayoutCalculator.
 		if plot_grid_display.has_method("inject_layout_calculator"):
-			var calc: BiomeLayoutCalculator = quantum_viz.layout_calculator if quantum_viz else BiomeLayoutCalculator.new()
-			plot_grid_display.inject_layout_calculator(calc)
-			_verbose.info("boot", "✓", "PlotGridDisplay layout_calculator: %s" % ("QuantumForceGraph's" if quantum_viz else "standalone (3D mode)"))
+			plot_grid_display.inject_layout_calculator(BiomeLayoutCalculator.new())
+			_verbose.info("boot", "✓", "PlotGridDisplay layout_calculator: own")
 
 		# Owner ruling 2026-08-03 (supersedes 2026-08-02's "separate fixed panel"
-		# ruling above): seeing the 2D rack live alongside the 3D field, Luke
-		# doesn't want it on screen. Hide it in 3D mode only; it keeps tracking
-		# plot/selection state underneath (QuantumInstrumentInput still routes
-		# through it below). PlotGridDisplay gates its own _input/_on_touch_tap
-		# on this same `visible` flag (polish pass 2026-08-04) — hiding alone
-		# left the rack invisibly eating taps and double-dispatching them
-		# against the 3D field's picks; the selection ring now lives in
-		# QuantumField3D (set_focused_plot), fed by QII.selection_changed.
-		if not quantum_viz:
-			plot_grid_display.visible = false
+		# ruling): seeing the 2D rack live alongside the 3D field, Luke doesn't
+		# want it on screen. Hide it; it keeps tracking plot/selection state
+		# underneath (QuantumInstrumentInput still routes through it below).
+		# PlotGridDisplay gates its own _input/_on_touch_tap on this same
+		# `visible` flag (polish pass 2026-08-04) — hiding alone left the rack
+		# invisibly eating taps and double-dispatching them against the 3D
+		# field's picks; the selection ring now lives in QuantumField3D
+		# (set_focused_plot), fed by QII.selection_changed.
+		plot_grid_display.visible = false
 
 		if farm.grid and farm.grid.has_biomes():
 			plot_grid_display.inject_biomes(farm.grid.get_all_biomes())
@@ -237,23 +72,11 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 		else:
 			_verbose.warn("boot", "⚠️", "No biomes to inject - PlotGridDisplay will have no tiles")
 
-		# Wire plot positions to QuantumForceGraph for tethering (2D-only: the 3D field's
-		# orbs have their own Fibonacci layout, no tile tethering)
-		if quantum_viz and plot_grid_display.has_signal("plot_positions_changed"):
-			if not plot_grid_display.plot_positions_changed.is_connected(quantum_viz.update_plot_positions):
-				plot_grid_display.plot_positions_changed.connect(quantum_viz.update_plot_positions)
-				_verbose.info("boot", "📡", "PlotGridDisplay connected to QuantumForceGraph anchors")
-
-		# The LIVE field renderer — the 2D force graph, or the 3D cognifold field
-		# FarmView holds in 3D mode (GameRoot mounts it before boot_runtime, so it
-		# exists by now). These two contracts used to be quantum_viz-guarded, which
-		# silently dropped them in 3D: MI webs/trails were always-on and pause didn't
-		# freeze the field.
-		var field_renderer: Node = quantum_viz
-		if field_renderer == null:
-			var fv = shell.get_tree().get_first_node_in_group("farm_view")
-			if fv != null and fv.has_method("get_field_renderer"):
-				field_renderer = fv.get_field_renderer()
+		# The field renderer FarmView holds (GameRoot mounts it before boot_runtime).
+		var field_renderer: Node = null
+		var fv = shell.get_tree().get_first_node_in_group("farm_view")
+		if fv != null and fv.has_method("get_field_renderer"):
+			field_renderer = fv.get_field_renderer()
 
 		# Inspection layers follow the B microscope: the default view is the
 		# clean metro map; deep-physics webs draw only while B is open.
@@ -264,12 +87,12 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 				_verbose.info("boot", "📡", "OverlayManager connected to field-renderer inspection layers")
 
 		# E-pause freezes the renderer's idle motion — motion means "time is passing".
+		# A bound method: the shell outlives this renderer, and Godot drops the
+		# connection when the renderer is freed.
 		if field_renderer and shell.has_signal("paused_changed") \
-				and field_renderer.has_method("set_time_flow_scale"):
-			var flow_cb := func(is_paused: bool):
-				field_renderer.set_time_flow_scale(0.0 if is_paused else 1.0)
-			if not shell.paused_changed.is_connected(flow_cb):
-				shell.paused_changed.connect(flow_cb)
+				and field_renderer.has_method("set_world_held"):
+			if not shell.paused_changed.is_connected(field_renderer.set_world_held):
+				shell.paused_changed.connect(field_renderer.set_world_held)
 				_verbose.info("boot", "📡", "PlayerShell pause connected to sim-flow clock")
 
 	# NOW add to tree - _ready() runs with all dependencies available
@@ -353,7 +176,7 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 		reward_layer.name = "FloatingRewardLayer"
 		reward_layer.z_index = 90  # above overlays (≤18), below toasts (100)
 		shell_overlay_layer.add_child(reward_layer)
-		reward_layer.setup(farm, quantum_viz, farm_ui.resource_panel)
+		reward_layer.setup(farm, farm_ui.resource_panel)
 		_verbose.info("boot", "✨", "FloatingRewardLayer ready (pop → +N flier)")
 
 		if "quest_manager" in shell and shell.quest_manager:
@@ -471,18 +294,11 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 					shell.quest_manager.story_flag_fired.connect(ending_cb)
 					_verbose.info("boot", "🚪", "island_free ceremony listener armed")
 
-	# Autosave ring: every story beat + a 5-minute heartbeat write into the
-	# 3 rotating auto slots (SaveLoadCoordinator.autosave is throttled and
-	# boot-gated). Runs headless too — rig sessions deserve recovery as well.
+	# Story shelf and autosave ring: every story beat writes its shelf file and, with a
+	# 5-minute heartbeat, the 3 rotating auto slots (SaveLoadCoordinator.autosave is
+	# throttled and boot-gated). Runs headless too — rig sessions deserve recovery as well.
 	var gsm_auto = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
 	if gsm_auto and "save_load" in gsm_auto and gsm_auto.save_load:
-		if "quest_manager" in shell and shell.quest_manager \
-				and shell.quest_manager.has_signal("story_flag_fired"):
-			var auto_cb := func(_flag_id: String, _flag: Dictionary):
-				# Deferred: the flag fires mid-action; capture at a frame boundary.
-				gsm_auto.save_load.call_deferred("autosave", "story beat")
-			if not shell.quest_manager.story_flag_fired.is_connected(auto_cb):
-				shell.quest_manager.story_flag_fired.connect(auto_cb)
 		var auto_timer := Timer.new()
 		auto_timer.name = "AutosaveHeartbeat"
 		auto_timer.wait_time = 300.0
@@ -493,6 +309,7 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 		)
 		shell.add_child(auto_timer)
 		_verbose.info("boot", "🔁", "Autosave ring armed (story beats + 5-min heartbeat)")
+	bind_farm_listeners(farm, shell, gsm_auto)
 
 	# Create SnapshotService for diagnostics/state snapshots shared by UI + headless runners
 	const SnapshotServiceClass = preload("res://Core/Instrumentation/SnapshotService.gd")
@@ -505,6 +322,26 @@ func stage_ui(farm: Node, shell: Node, quantum_viz: Node, world_builder) -> void
 	_verbose.info("boot", "🎛️", "SnapshotService ready (diagnostics + rig snapshots)")
 
 	_verbose.info("boot", "✓", "QuantumInstrumentInput created (Musical Spindle)")
+
+
+## What listens to one farm through the shell, which outlives it: the hold, and the story
+## beats' shelf and autosave writes. stage_ui binds the booted farm; a path load binds the
+## farm it built (GameStateManager._refresh_runtime_bindings).
+static func bind_farm_listeners(farm: Node, shell: Node, gsm: Node) -> void:
+	if not farm.transport_changed.is_connected(shell._on_transport_changed):
+		farm.transport_changed.connect(shell._on_transport_changed)
+	shell._on_transport_changed(farm.is_past())
+	var quests = shell.get("quest_manager")
+	if quests == null or gsm == null or gsm.get("save_load") == null:
+		return
+	# A bound Callable counts as connected whatever it is bound to, so the last farm's
+	# shelf hook has to go before this one's can be connected.
+	var shelve: Callable = gsm.save_load.shelve_story_beat.bind(farm.get_instance_id())
+	if quests.story_flag_fired.is_connected(shelve):
+		quests.story_flag_fired.disconnect(shelve)
+	quests.story_flag_fired.connect(shelve)
+	if not quests.story_flag_fired.is_connected(gsm.save_load.autosave_on_beat):
+		quests.story_flag_fired.connect(gsm.save_load.autosave_on_beat)
 
 
 func stage_music() -> void:
@@ -523,55 +360,3 @@ func stage_music() -> void:
 		_verbose.info("boot", "🎵", "Music started: %s" % active_biome)
 	else:
 		_verbose.info("boot", "🔇", "No active biome — music starts silent")
-
-
-func collect_all_emojis(biomes: Dictionary) -> Array:
-	# Extract ALL unique emojis for atlas building.
-	# Uses IconRegistry.build_emoji_universe() to get emojis from BiomeRegistry +
-	# FactionRegistry, plus runtime emojis from currently loaded biomes.
-	var icon_registry = (Engine.get_main_loop().root.get_node_or_null("/root/IconRegistry") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
-	# Start with all emojis from BiomeRegistry + FactionRegistry
-	var unique_emojis: Dictionary = {}
-	for emoji in icon_registry.build_emoji_universe():
-		unique_emojis[emoji] = true
-
-	# Also include runtime emojis from currently loaded biomes
-	for biome_name in biomes:
-		var biome = biomes[biome_name]
-		if not biome:
-			continue
-
-		# PRIMARY SOURCE: Use viz_cache.get_emojis() if available (most complete)
-		if biome.has_method("get_emoji_pair_for_qubit") or (biome.has_meta("viz_cache") or "viz_cache" in biome):
-			if biome.viz_cache and biome.viz_cache.has_method("get_emojis"):
-				var biome_emojis = biome.viz_cache.get_emojis()
-				if biome_emojis:
-					for emoji in biome_emojis:
-						unique_emojis[emoji] = true
-					continue  # Got emojis from viz_cache, skip to next biome
-
-		# FALLBACK: Use quantum_computer register_map
-		if not biome.quantum_computer:
-			continue
-
-		var qc = biome.quantum_computer
-		var register_map = qc.register_map
-		if not register_map:
-			continue
-
-		# Get all emojis from register map coordinates
-		if "coordinates" in register_map:
-			for emoji in register_map.coordinates.keys():
-				if not emoji.is_valid_ascii():
-					unique_emojis[emoji] = true
-
-		# Also get from axes (north/south poles)
-		if "axes" in register_map:
-			for axis_id in register_map.axes:
-				var axis = register_map.axes[axis_id]
-				if axis.has("north") and not axis.north.is_valid_ascii():
-					unique_emojis[axis.north] = true
-				if axis.has("south") and not axis.south.is_valid_ascii():
-					unique_emojis[axis.south] = true
-
-	return unique_emojis.keys()

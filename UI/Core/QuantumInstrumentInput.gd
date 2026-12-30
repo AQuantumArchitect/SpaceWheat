@@ -11,16 +11,14 @@ extends Node
 ## state through hierarchical navigation.
 ##
 ## Key Layout (Archetype Frames grammar — see docs/design/ARCHETYPE_FRAMES.md):
-##   4 5 6 7 8 9 0 = Archetype hat row (Spark/Icon/Merchant/Captain/
-##                   Ace/Operator/Druid). Re-press the active hat
-##                   toggles back to Ace (no frame).
+##   4-0 and `     = Archetype hat row (ToolConfig.HAT_KEY_TO_FRAME is the table).
+##                   Re-press the active hat toggles back to the default hat.
+##   Tab           = step to the next hat
+##   , .           = step back / forward through the worn hat's pages
 ##   1 2 3         = Sub-mode within the active frame
 ##
 ##   T Y U I O P   = Biome selection (6 spindle slots — direct-pick)
 ##   G H J K L ;   = Homerow plot selection (up to 6 plots — direct-pick)
-##
-##   W/S = move WASD cursor layer: W=up (toward surface row), S=down (toward plot row)
-##   A/D = step within current layer: surface→cycle overlay, frame→cycle hat, biome→cycle biome, plot→cycle plot
 ##
 ##   Q/E/R/F = the primary action quartet.
 ##   Q = screw-out: less / remove / retreat
@@ -40,6 +38,8 @@ const GranularityController = preload("res://Core/Utilities/GranularityControlle
 const UIProgression = preload("res://UI/Core/UIProgression.gd")
 const SpectralPreview = preload("res://Core/QuantumSubstrate/SpectralPreview.gd")
 const LoopCardCls = preload("res://UI/Overlays/LoopCard.gd")
+const AceChipResolvers = preload("res://Core/UI/AceChipResolvers.gd")
+const PredicateGloss = preload("res://Core/Quests/PredicateGloss.gd")
 
 ## Ace F (Fast-Forward) advances evolution by this many phrames per press.
 ## PHRAME_HZ=10 so N phrames = N/10 seconds of sim. Lindblad dephasing 0.03
@@ -50,7 +50,7 @@ const ACE_FAST_FORWARD_PHRAMES := 120
 
 # Access autoloads safely
 @onready var _verbose = get_node_or_null("/root/VerboseConfig")
-@onready var _observation_frame = get_node_or_null("/root/ObservationFrame")
+
 @onready var _chain_tracker = get_node_or_null("/root/ActionChainTracker")
 @onready var _active_biome_mgr = get_node_or_null("/root/ActiveBiomeManager")
 
@@ -73,11 +73,11 @@ var _confirm_pending: Dictionary = {}  # {action, emoji, label} — awaiting QF 
 const DISPATCH_LEDGER_CAP := 64
 var dispatch_ledger: Array[Dictionary] = []
 
-## WASD crawl ring: 0=surface 1=frame 2=biome 3=plot. Owned HERE, co-located with
+## Cursor ring: 0=surface 1=frame 2=biome 3=plot. Owned HERE, co-located with
 ## current_plot_idx (on _instrument) so the two can never desync — entering/leaving
-## the plot ring (layer 3) is the same mutation that selects/clears the plot. The
-## PlayerShell forwards the raw W/S/A/D + direct-pick keys and paints from the
-## cursor_layer_changed signal; it no longer holds its own copy of this state.
+## the plot ring (layer 3) is the same mutation that selects/clears the plot.
+## Direct picks move it; PlayerShell anchors the surface and parent-ring picks,
+## paints from the cursor_layer_changed signal and holds no copy of this state.
 var cursor_layer: int = 2
 
 # Signals
@@ -114,9 +114,6 @@ var _tap_last_verb: String = ""
 ## It teaches the rule a few times per run, then goes quiet (halo + the lit Ace
 ## chip, UIContextController._apply_tap_preview_highlight, carry it from there).
 var _tap_select_hints_left: int = 3
-## Cylinder outer-ring step. Emitted when A/D fires on layer=0 (ZXCVBNM surface ring).
-## PlayerShell listens and dispatches to _cycle_menu_overlay.
-signal surface_ring_step_requested(delta: int)
 ## Emitted whenever cursor_layer changes. PlayerShell connects this to repaint the
 ## active ring (action bar + plot grid). Keeps the painter (PlayerShell, which holds
 ## the chrome refs) decoupled from the owner (QII, which holds the state).
@@ -130,6 +127,7 @@ signal cursor_layer_changed(layer: int)
 func _ready() -> void:
 	add_to_group("quantum_instrument_input")
 	set_process_unhandled_key_input(true)
+	set_process(false)  # on only while a key is held for its hold verb
 	InputBindingRegistry.ensure_inputmap_actions()
 
 	_verbose.info("input", "~", "QuantumInstrumentInput initialized (Homerow + Biome Selection)")
@@ -145,6 +143,9 @@ func inject_farm(farm_ref) -> void:
 	if farm != null and farm.has_signal("identity_band_changed") \
 			and not farm.identity_band_changed.is_connected(_on_identity_band_changed):
 		farm.identity_band_changed.connect(_on_identity_band_changed)
+	if farm != null and farm.has_signal("transport_changed") \
+			and not farm.transport_changed.is_connected(_on_transport_changed):
+		farm.transport_changed.connect(_on_transport_changed)
 	_verbose.info("input", "~", "Farm injected into QuantumInstrumentInput")
 
 
@@ -157,12 +158,24 @@ func inject_plot_grid_display(pgd_ref) -> void:
 	_verbose.info("input", "~", "PlotGridDisplay injected into QuantumInstrumentInput")
 
 
+func _on_selected_position_moved(pos: Vector2i) -> void:
+	if plot_grid_display == null:
+		return
+	if pos == GridSentinel.INVALID_POSITION:
+		plot_grid_display.clear_selection()
+	else:
+		plot_grid_display.set_selected_plot(pos)
+
+
 func inject_instrument(inst) -> void:
 	# Inject QuantumInstrument reference for game mechanics delegation.
 	_instrument = inst
 	# Forward instrument's plot_check_changed to QII's plot_checked signal
 	if _instrument.has_signal("plot_check_changed"):
 		_instrument.plot_check_changed.connect(func(pos, checked): plot_checked.emit(pos, checked))
+	# A Cull that packs rows moves the pick with its row: the rack's ring follows.
+	if _instrument.has_signal("selected_position_moved"):
+		_instrument.selected_position_moved.connect(_on_selected_position_moved)
 	_verbose.info("input", "~", "QuantumInstrument injected into QuantumInstrumentInput")
 
 
@@ -229,6 +242,41 @@ func cancel_pending_confirm() -> void:
 	_cancel_pending_confirm()
 
 
+## The playhead left the present: what was armed there (a picker, a destructive
+## confirm, the MULTI latch) is let go. Cleanup, not a check.
+func _on_transport_changed(past: bool) -> void:
+	if not past:
+		return
+	if _instrument != null and is_instance_valid(_instrument) and _instrument.is_in_submenu():
+		_close_submenu()
+	_cancel_pending_confirm()
+	set_multi_select_mode(false)
+
+
+## The past is read-only: every acting entry asks here first. "" verb = no verb (refused).
+func _past_refusal(verb: String) -> Dictionary:
+	var line: String = farm.refusal_in_past(verb) if farm and farm.has_method("refusal_in_past") else ""
+	return {} if line == "" else {"success": false, "error": "past", "message": line}
+
+
+## The same, for entries that return nothing: speak the line once, return true.
+func _refused_in_past(verb: String) -> bool:
+	var r := _past_refusal(verb)
+	if r.is_empty():
+		return false
+	_toast_refusal(verb, r)
+	return true
+
+
+## The Balance page's economy rows write the running world: the instrument's door for them, so
+## the past refuses them as it refuses the rig's balance_patch. False when refused.
+func apply_balance_patch(patch: Dictionary) -> bool:
+	if _refused_in_past("balance_patch"):
+		return false
+	BalanceService.apply_patch(farm, patch)
+	return true
+
+
 func _cancel_pending_confirm() -> void:
 	if _confirm_pending.is_empty():
 		return
@@ -243,7 +291,17 @@ func _cancel_pending_confirm() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	# Handle keyboard input for the quantum instrument.
-	if not event is InputEventKey or not event.pressed:
+	if event is InputEventKey and not event.pressed:
+		# A key coming up ends the hold it armed (tap on release, or nothing if the
+		# hold already fired); every other release is none of ours. Shift coming up
+		# is the chord changing under a hold that has not fired.
+		if event.keycode == KEY_SHIFT and not _key_hold.is_empty():
+			_key_hold["shift_down"] = false
+			return
+		if _release_key_hold(event):
+			get_viewport().set_input_as_handled()
+		return
+	if not event is InputEventKey:
 		return
 	if event.echo or event.keycode == KEY_SHIFT:
 		return
@@ -262,16 +320,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_close_submenu()
 
 	# Archetype hat row: 4, 5, 6, 7, 8, 9, 0 → frame.
-	# Re-pressing the active hat falls back to ACE — the documented default
-	# toolkit. It used to target FRAME_NULL, a dead state with no verbs and a
-	# blank action bar (fleet: "re-press doesn't return to Ace").
+	# Re-pressing the active hat falls back to the default hat (ToolConfig.DEFAULT_FRAME).
+	# It used to target FRAME_NULL, a dead state with no verbs and a blank action
+	# bar (fleet: "re-press doesn't return to the default hat").
 	if ToolConfig.HAT_KEY_TO_FRAME.has(key):
 		var hat_frame: String = ToolConfig.HAT_KEY_TO_FRAME[key]
-		var target_frame: String = ToolConfig.FRAME_ACE if ToolConfig.get_current_frame() == hat_frame else hat_frame
+		var target_frame: String = ToolConfig.default_frame() if ToolConfig.get_current_frame() == hat_frame else hat_frame
 		# Progressive disclosure: a locked hat is not selectable and is hidden
 		# from the tab row, but its key says why (#254), in the same voice and
-		# cooldown as the mouse path. Only Ace never locks (starter kit); the
-		# fall-back-to-Ace re-press path always passes.
+		# cooldown as the mouse path. The default hat never locks (starter kit); the
+		# fall-back-to-default re-press path always passes.
 		if not UIProgression.is_hat_active(target_frame):
 			if _verbose:
 				_verbose.debug("input", "~", "hat key %s refused: %s hat locked" % [key, target_frame])
@@ -287,8 +345,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		var slot_idx := int(key) - 1
 		var current_frame_name: String = ToolConfig.get_current_frame()
 		if current_frame_name == ToolConfig.FRAME_NULL:
-			# No active frame → default to Ace so sub-mode keys are never silent.
-			current_frame_name = ToolConfig.FRAME_ACE
+			# No active frame → the default hat so sub-mode keys are never silent.
+			current_frame_name = ToolConfig.default_frame()
 			_select_frame_hat(current_frame_name)
 		var applied = ToolConfig.set_frame_mode(current_frame_name, slot_idx)
 		if applied >= 0:
@@ -299,31 +357,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	# Timescale controls: -/= = stride + sim speed, Shift+-/Shift+= = resolution (dt)
 	if key == "-":
 		if event.is_shift_pressed():
-			_decrease_resolution()
+			step_resolution(-1)
 		else:
-			_decrease_time_controls()
+			step_time_controls(-1)
 		get_viewport().set_input_as_handled()
 		return
 	if key == "=":
 		if event.is_shift_pressed():
-			_increase_resolution()
+			step_resolution(1)
 		else:
-			_increase_time_controls()
-		get_viewport().set_input_as_handled()
-		return
-
-	# Fractal depth: ] descends into the focused register's icon world,
-	# Shift+] ascends one level. Claimed from KEYBOARD_GRAMMAR.md's reserved
-	# set (the doc's own rule: new features take a reserved key rather than
-	# overload a bound one). Before this the whole fractal mechanic — which
-	# has a real cost, a gate and save state — was reachable ONLY by clicking
-	# a 3D portal satellite, so a keyboard-only player could never use it
-	# (docs/history/2026-08-04_CAMPAIGN_STATE.md §5.4).
-	if event.keycode == KEY_BRACKETRIGHT:
-		if event.is_shift_pressed():
-			_ascend_fractal_level()
-		else:
-			_descend_into_focused_register()
+			step_time_controls(1)
 		get_viewport().set_input_as_handled()
 		return
 
@@ -340,7 +383,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 
 	# Selection rows (formerly the separate _unhandled_input path): direct-pick a
-	# biome (TYUIOP), plot (GHJKL;), or subspace (M,./). Disjoint from the QERF
+	# biome (TYUIOP) or plot (GHJKL;). Disjoint from the QERF
 	# quartet below, so order here is just precedence, not collision avoidance.
 	if _handle_biome_row_input(event):
 		get_viewport().set_input_as_handled()
@@ -348,15 +391,129 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if _handle_plot_row_input(event):
 		get_viewport().set_input_as_handled()
 		return
-	if _handle_subspace_row_input(event):
-		get_viewport().set_input_as_handled()
-		return
 
 	# Action keys — one dispatch authority shared with pointer chips (invoke_action).
 	match key:
 		"Q", "E", "R", "F":
-			_dispatch_action_key(key, event.is_shift_pressed(), event.is_ctrl_pressed() or event.is_meta_pressed())
+			# Ctrl and Meta are not chord keys: browsers own the Ctrl-modified letters.
+			if not _arm_key_hold(key, event.is_shift_pressed()):
+				_dispatch_action_key(key, event.is_shift_pressed())
 			get_viewport().set_input_as_handled()
+
+
+## The key held down for a hold verb: {key, frame, mode, shift, shift_down, time,
+## frame_no, fired}, or {} when no key is held. An entry that carries a hold verb
+## the player has (hold_verb_live) on the chord being pressed does not fire on press:
+## its tap fires on release, and its hold verb fires once, from _process, when the
+## frame time accumulated while the key is down reaches PlotTile.LONG_PRESS_TIME
+## (the way PlotTile counts its press timer). A release that arrives before the
+## hold fired is always the tap, however much wall time passed; after it fired the
+## release does nothing. Entries without a live hold verb fire on press, as an
+## entry with no hold verb does. Key echoes never reach here (the handler drops them).
+var _key_hold: Dictionary = {}
+
+
+func _notification(what: int) -> void:
+	# A key released outside the window never sends its release here: it is not held.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_key_hold = {}
+
+
+## The key whose hold verb is arming right now ("" when none, or once it has fired).
+## The chips read it to show what is coming.
+func hold_armed_key() -> String:
+	if _key_hold.is_empty() or bool(_key_hold.get("fired", false)):
+		return ""
+	return str(_key_hold["key"])
+
+
+## True when key `key` of `frame` has a hold verb on the chord (`shifted`) that the
+## player has now: the entry names one (ToolConfig.has_hold) and UIProgression says that
+## verb is active. A hold verb still locked behaves as if the entry had none, so the
+## key's tap fires on press and the chip shows the tap verb. The one read of that rule:
+## the key, the chip's held press and the arming all ask here.
+func hold_verb_live(frame: String, key: String, shifted: bool) -> bool:
+	var chord := ToolConfig.chord_of(shifted)
+	if not ToolConfig.has_hold(frame, key, chord):
+		return false
+	var verb := ToolConfig.chord_verb(frame, key, ToolConfig.hold_chord_of(chord))
+	return UIProgression.is_verb_active(str(verb.get("action", "")))
+
+
+## Arm a hold on `key` if its entry has a live hold verb for the chord pressed. True
+## when armed (the press is consumed and nothing fires yet).
+func _arm_key_hold(key: String, shift: bool) -> bool:
+	if _instrument != null and _instrument.is_in_submenu():
+		return false
+	var frame: String = ToolConfig.get_current_frame()
+	var shifted := shift or multi_select_mode
+	if not hold_verb_live(frame, key, shifted):
+		return false
+	_key_hold = {
+		"key": key, "frame": frame, "mode": ToolConfig.get_frame_mode_index(frame),
+		"shift": shifted, "shift_down": shift, "fired": false,
+		"time": 0.0, "frame_no": Engine.get_process_frames(),
+	}
+	set_process(true)
+	return true
+
+
+## True while a stacked menu owns the gameplay keys: PlayerShell's one reading of
+## "an overlay or menu is open" (a transparent lens does not count).
+func _menu_owns_keys() -> bool:
+	var shell := _resolve_player_shell()
+	return shell != null and shell.has_method("menu_owns_gameplay_keys") \
+			and bool(shell.menu_owns_gameplay_keys())
+
+
+## A hold is the key, on the hat and mode, under the chord, that it was armed with, on
+## the ground it was armed on (no menu or submenu opened over it). While it has not
+## fired, changing any of these ends it: nothing fires, and the key's release does
+## nothing. (Once it has fired there is nothing left to end.)
+func _key_hold_still_holds() -> bool:
+	if bool(_key_hold.get("fired", false)):
+		return true
+	var frame := ToolConfig.get_current_frame()
+	if frame != str(_key_hold["frame"]) or ToolConfig.get_frame_mode_index(frame) != int(_key_hold["mode"]):
+		return false
+	if _menu_owns_keys() or (_instrument != null and _instrument.is_in_submenu()):
+		return false
+	return (bool(_key_hold["shift_down"]) or multi_select_mode) == bool(_key_hold["shift"])
+
+
+## The only place a hold fires: frame time while the key is down, and only if it is
+## still down at this tick (a release is handled before the frame's _process, and ends
+## the hold). The frame the key went down in adds nothing: its delta began before the press.
+func _process(delta: float) -> void:
+	if _key_hold.is_empty():
+		set_process(false)
+		return
+	if not _key_hold_still_holds():
+		_key_hold = {}
+		return
+	if bool(_key_hold["fired"]) or Engine.get_process_frames() == int(_key_hold["frame_no"]):
+		return
+	_key_hold["time"] = float(_key_hold["time"]) + delta
+	if float(_key_hold["time"]) >= PlotTile.LONG_PRESS_TIME:
+		_fire_key_hold()
+
+
+func _fire_key_hold() -> void:
+	_key_hold["fired"] = true
+	_dispatch_action_key(str(_key_hold["key"]), bool(_key_hold["shift"]), true)
+
+
+## The release of a held key. True when it was the armed key (consumed). Before the
+## hold fired the release is the tap, whatever the clock says.
+func _release_key_hold(event: InputEvent) -> bool:
+	if _key_hold.is_empty() or InputBindingRegistry.get_label_for_keycode(event.keycode) != str(_key_hold["key"]):
+		return false
+	var held := _key_hold
+	var tap := not bool(held["fired"]) and _key_hold_still_holds()
+	_key_hold = {}
+	if tap:
+		_dispatch_action_key(str(held["key"]), bool(held["shift"]))
+	return true
 
 
 ## Single dispatch authority for the Q/E/R/F verb quartet. Both entry points —
@@ -364,9 +521,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## PlayerShell._route_action_key) — MUST land here, so the "submenu owns
 ## Q/E/R/F while open" rule can never diverge between them (#266: chip clicks
 ## bypassed the submenu branch and fired the frame verb underneath the picker).
-func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) -> void:
+func _dispatch_action_key(key: String, shift: bool = false, held: bool = false) -> void:
 	# A latched MULTI bar promises the same press to keyboard and pointer.
-	shift = shift or (multi_select_mode and not ctrl)
+	shift = shift or multi_select_mode
+	var chord_here := ToolConfig.chord_of(shift)
+	if held and ToolConfig.hold_chord_of(chord_here) != "":
+		chord_here = ToolConfig.hold_chord_of(chord_here)
+	if _refused_in_past(str(ToolConfig.chord_verb(ToolConfig.get_current_frame(), key, chord_here).get("action", ""))):
+		return
 	# Keyboard's own cancel-on-any-non-F-key already ran by the time this is
 	# reached via _unhandled_key_input (harmless no-op here, second time).
 	# Pointer/touch chips reach this DIRECTLY with no such upstream check, so
@@ -375,83 +537,58 @@ func _dispatch_action_key(key: String, shift: bool = false, ctrl: bool = false) 
 	# wave 15).
 	if key != "F":
 		_cancel_pending_confirm()
-	match key:
-		"Q", "E", "R":
-			if _instrument and _instrument.is_in_submenu():
-				_handle_submenu_action(key)
-			elif shift:
-				_perform_shift_key_action(key)
+	if key == "F":
+		# F first confirms a pending destructive action, or pages/closes a submenu.
+		if not _confirm_pending.is_empty():
+			var pending := _confirm_pending.duplicate()
+			_confirm_pending = {}
+			var cshell := _resolve_player_shell()
+			if cshell and cshell.has_method("dismiss_toasts_with_home"):
+				cshell.dismiss_toasts_with_home("cancel_confirm")
+			if bool(pending.get("shift_batch", false)):
+				_run_shift_batch(
+					str(pending.get("shift_action_name", "")),
+					pending.get("shift_positions", []),
+					str(pending.get("shift_symbol", "")),
+					str(pending.get("shift_log_label", "")))
 			else:
-				ObjectiveTargets.note_use(farm, key)
-				# No hat back doors. Ace E pauses. Druid E Superposes. The
-				# player wears the hat (banner names [0] Druid) then presses
-				# the verb. Never silently swap frames and fire the other
-				# hat's gate.
-				_perform_action(key)
-		"F":
-			# F = confirm a pending QF destructive action, or page/close a
-			# submenu, or dispatch a frame-defined F verb if one exists.
-			if not _confirm_pending.is_empty():
-				var pending := _confirm_pending.duplicate()
-				_confirm_pending = {}
-				var cshell := _resolve_player_shell()
-				if cshell and cshell.has_method("dismiss_toasts_with_home"):
-					cshell.dismiss_toasts_with_home("cancel_confirm")
-				if bool(pending.get("shift_batch", false)):
-					_run_shift_batch(
-						str(pending.get("shift_action_name", "")),
-						pending.get("shift_positions", []),
-						str(pending.get("shift_symbol", "")),
-						str(pending.get("shift_log_label", "")))
-				else:
-					_run_action(pending["action"], pending.get("emoji", ""), pending.get("label", ""))
-			elif _instrument and _instrument.is_in_submenu():
-				# F pages a multi-page submenu — the picker's documented F-cycling.
-				# It used to close instead, which stranded every option past the
-				# first three: with >3 known icons the plant picker could never
-				# offer the rest (sensor leg L2b: 🪵/🪓 unreachable on a 9-icon
-				# save). ESC remains the close key (grammar: F does not unwind).
-				if _instrument.current_submenu_data.get("max_pages", 1) > 1:
-					_cycle_submenu_page()
-				else:
-					_close_submenu()
+				_run_action(pending["action"], pending.get("emoji", ""), pending.get("label", ""))
+			return
+		if _instrument and _instrument.is_in_submenu():
+			# F pages a multi-page submenu — the picker's documented F-cycling.
+			# It used to close instead, which stranded every option past the
+			# first three: with >3 known icons the plant picker could never
+			# offer the rest (sensor leg L2b: 🪵/🪓 unreachable on a 9-icon
+			# save). ESC remains the close key (grammar: F does not unwind).
+			if _instrument.current_submenu_data.get("max_pages", 1) > 1:
+				_cycle_submenu_page()
 			else:
-				# Reap is Ace Ctrl+Shift+F; Shift+F alone is mass attend (the
-				# checked plots, or every unattended plot of this biome). Do not
-				# swap hats or remap F for them.
-				var f_action = ToolConfig.get_action(ToolConfig.get_current_frame(), "F")
-				if shift and not ctrl and str(ToolConfig.get_current_frame()) == "ace":
-					_mass_attend()
-				elif shift and ctrl and str(f_action.get("ctrl_shift_action", "")) != "":
-					# This branch bypasses _perform_action/ActionValidator entirely
-					# (today only Ace's Shift+F reap), so the verb-level funnel has
-					# to be checked here too — gated on the BASE key (F), same as
-					# the plain-F dispatch below.
-					if not UIProgression.is_verb_active(ToolConfig.get_current_frame(), "F"):
-						UIProgression.redirect_locked(str(f_action.get("label", "")))
-						return
-					# The shifted verb carries its OWN funnel gate on top of the base
-					# key's: Ace Shift+F (reap) unlocks at the Act-0 capstone step,
-					# because reap is once-affordable early (Fibonacci 🍼 costs) and
-					# reaps every biome at once — an early mash must not spend the
-					# only bottle on an undeveloped field. Redirect names the live
-					# objective, per the funnel law.
-					if not UIProgression.is_verb_active(ToolConfig.get_current_frame(), "shift+F"):
-						UIProgression.redirect_locked(str(f_action.get("ctrl_shift_label", "")))
-						return
-					# Shift+F = the season-scale time verb (Ace: Reap Season).
-					# Biome-wide — no checked-plot batch, dispatch directly.
-					_run_action(str(f_action["ctrl_shift_action"]), str(f_action.get("emoji", "")),
-						str(f_action.get("ctrl_shift_label", f_action.get("label", ""))))
-				elif not f_action.is_empty():
-					_perform_action("F")
-				else:
-					var tgt: Dictionary = UIProgression.objective_target()
-					if str(tgt.get("key", "")).strip_edges() != "" \
-							or str(tgt.get("hat", "")).strip_edges() != "":
-						UIProgression.redirect_locked("F")
-					else:
-						RefusalVoice.note("nothing on F in this hat")
+				_close_submenu()
+			return
+	elif _instrument and _instrument.is_in_submenu():
+		# Q/E/R pick from the open submenu (the picker owns the quartet).
+		_handle_submenu_action(key)
+		return
+	# One chord rule for all four keys (ToolConfig.chord_of / chord_verb): the
+	# plain key runs the entry's action, Shift its shift_action, and a Shift key held
+	# past the hold time its shift_hold_action (`held`). A key whose entry lacks the
+	# chord's verb does nothing.
+	var hold_chord := ToolConfig.hold_chord_of(ToolConfig.chord_of(shift))
+	if held and hold_chord != "" and hold_verb_live(ToolConfig.get_current_frame(), key, shift):
+		_perform_hold_key_action(key, hold_chord)
+		return
+	match ToolConfig.chord_of(shift):
+		ToolConfig.CHORD_SHIFT:
+			_perform_shift_key_action(key)
+		_:
+			ObjectiveTargets.note_use(farm, key)
+			# No hat back doors. The player wears the hat (banner names the
+			# Druid) then presses the verb. Never silently swap frames and fire
+			# the other hat's gate.
+			# One path for all four keys: an empty slot reaches the refusal
+			# voice inside _perform_action ("nothing on X in this hat"), a
+			# locked verb names what unlocks it. F is no exception.
+			_perform_action(key)
 
 
 # The biome/plot/subspace selection rows used to live in a SECOND input callback
@@ -466,11 +603,7 @@ func _handle_biome_row_input(event: InputEvent) -> bool:
 	if i < 0:
 		return false
 	var key_label: String = InputBindingRegistry.BIOME_ACTIONS[i]
-	if _active_biome_mgr:
-		var slot_key = _active_biome_mgr.get_slot_key(i)
-		if slot_key != "":
-			key_label = slot_key
-	_select_biome(i, key_label)
+	_step_to_sibling(i, key_label)
 	return true
 
 
@@ -483,20 +616,11 @@ func _handle_plot_row_input(event: InputEvent) -> bool:
 		# Shift+GHJKL; — toggle checkbox without moving highlight
 		_toggle_check_at_plot_idx(i)
 	else:
-		# Pick first. The ring's default plot is only for a W/S crawl.
+		# Pick first. The ring's default plot is only for an entry with no pick.
 		# Entering before the pick turned the first G into a second press.
 		_select_plot(i, InputBindingRegistry.HOMEROW_ACTIONS[i])
 		if _instrument and _instrument.current_plot_idx == i:
 			set_cursor_layer(3)
-	return true
-
-
-func _handle_subspace_row_input(event: InputEvent) -> bool:
-	var key := InputBindingRegistry.get_label_for_keycode(event.keycode)
-	var i: int = int(InputBindingRegistry.SUBSPACE_ROW.get(key, -1))
-	if i < 0:
-		return false
-	_select_subspace(i, key)
 	return true
 
 
@@ -506,7 +630,7 @@ func _handle_subspace_row_input(event: InputEvent) -> bool:
 
 func _mark_key_handled() -> void:
 	# QII is a Node; after a farm rebuild it can receive the hat key while
-	# off-tree. Null viewport here used to kill the seat (braid_order [9]).
+	# off-tree. Null viewport here used to kill the seat (braid_order, Operator).
 	if not is_inside_tree():
 		return
 	var vp := get_viewport()
@@ -515,7 +639,7 @@ func _mark_key_handled() -> void:
 
 
 func _select_frame_hat(frame_name: String) -> void:
-	# Select an archetype frame (hat row 4-0). Empty string = Ace.
+	# Select an archetype frame (hat row 4-0 and `). Empty string = no hat.
 	if not ToolConfig.select_frame(frame_name):
 		_verbose.warn("input", "⚠️", "Ignored invalid frame selection '%s'" % frame_name)
 		return
@@ -544,11 +668,11 @@ func _select_frame_hat(frame_name: String) -> void:
 	set_cursor_layer(1, true)
 
 	# Icon-hat focus: do NOT clear here. Lesson I is 5 → pick → 2 (mirror)
-	# and needs the plot. Add Icon still gets an unfocused inject mode via
-	# _on_mode_changed when the player actually enters inject (mode 1).
+	# and needs the plot. The inject mode unfocuses the cursor in
+	# _on_mode_changed when the player enters it (mode 1).
 
 	if frame_name == ToolConfig.FRAME_NULL:
-		_verbose.info("input", "~", "Frame: Ace (default toolkit)")
+		_verbose.info("input", "~", "Frame: none")
 		return
 	var label = ToolConfig.get_frame_name_label(frame_name)
 	var mode_label = ToolConfig.get_frame_mode_label(frame_name)
@@ -564,7 +688,7 @@ func _cycle_mode() -> void:
 	var frame_name: String = ToolConfig.get_current_frame()
 	if frame_name == ToolConfig.FRAME_NULL:
 		_verbose.debug("input", "~", "No active frame to cycle")
-		RefusalVoice.note("no hat selected — 4-0 picks one, Tab cycles its modes")
+		RefusalVoice.note("no hat selected — 4-0 and ` pick one, Tab cycles its modes")
 		return
 	var new_index = ToolConfig.cycle_frame_mode(frame_name)
 	if new_index < 0:
@@ -580,7 +704,7 @@ func _on_mode_changed(frame_name: String, mode_index: int) -> void:
 	var mode_emoji = ToolConfig.get_frame_mode_emoji(frame_name)
 	frame_mode_changed.emit(frame_name, mode_index, mode_label)
 	_verbose.info("input", "~", "Mode: %s (%s)" % [mode_label, mode_emoji])
-	# Inject (Icon mode 0) unfocuses the live cursor so mouse can see Add Icon.
+	# Inject (Icon mode 0) unfocuses the live cursor so the mouse can see the field.
 	# eagle_overhead: do not wipe last_selected — Village G is still the
 	# workpiece F tracks / R incorporates. Empty-plot plant still picks J.
 	if frame_name == ToolConfig.FRAME_ICON and mode_index == 0 and _instrument:
@@ -875,17 +999,12 @@ func build_chip_context() -> ChipContext:
 	var positions = _get_selected_positions()
 	var ctx_pos: Vector2i = positions[0] if not positions.is_empty() else GridSentinel.INVALID_POSITION
 	var qid := ctx_pos.x
-	var bound := false
-	if farm and farm.grid and ctx_pos != GridSentinel.INVALID_POSITION:
-		var ctx_plot = farm.grid.get_plot(ctx_pos)
-		var term = ctx_plot.terminal if ctx_plot else null
-		if term == null and farm.terminal_pool \
-				and farm.terminal_pool.has_method("get_terminal_at_grid_pos"):
-			term = farm.terminal_pool.get_terminal_at_grid_pos(ctx_pos)
-		# Attended = a probe is bound. A struck plot stays attended, so Ace F
-		# stays Fast-Fwd on it.
-		bound = term != null and bool(term.is_bound)
-	var ctx := ChipContext.new(qc, qid, bound, farm)
+	var ctx := ChipContext.new(qc, qid, _is_attended(ctx_pos), farm)
+	ctx.quest_manager = InstrumentLocator.resolve_quest_manager(self, farm)
+	var here := _get_current_biome_name()
+	for pos in get_checked_plots():
+		if farm and farm.get_biome_for_row(pos.y) == here:
+			ctx.marked.append({"register_id": pos.x, "attended": _is_attended(pos)})
 	ctx.cost_target = {
 		"target_position": ctx_pos,
 		"cursor_position": _get_grid_position() if _instrument else GridSentinel.INVALID_POSITION,
@@ -893,6 +1012,18 @@ func build_chip_context() -> ChipContext:
 		"channel_kind": _merchant_channel_kind(),
 	}
 	return ctx
+
+
+## Attended = a probe is bound. A struck plot stays attended, so Ace F stays Fast-Fwd on it.
+func _is_attended(pos: Vector2i) -> bool:
+	if farm == null or farm.grid == null or pos == GridSentinel.INVALID_POSITION:
+		return false
+	var plot = farm.grid.get_plot(pos)
+	var term = plot.terminal if plot else null
+	if term == null and farm.terminal_pool \
+			and farm.terminal_pool.has_method("get_terminal_at_grid_pos"):
+		term = farm.terminal_pool.get_terminal_at_grid_pos(pos)
+	return term != null and bool(term.is_bound)
 
 
 func _build_chip_context() -> ChipContext:
@@ -952,7 +1083,7 @@ func _execute_toggle_berry_track() -> Dictionary:
 	# fast-forward ~50× per berry instead of touching the dial).
 	if not _clock_taught:
 		_clock_taught = true
-		track_msg += "  ⏩ = speeds this biome's clock (up to ×32), − slows it."
+		track_msg += "  = speeds this biome's clock (up to ×32), − slows it."
 	_toast_player(track_msg)
 	var start_result := {"success": true, "tracking": true, "qubit": qid}
 	_record_projection_action("toggle_berry_track", start_result)
@@ -1180,48 +1311,57 @@ func _execute_gauge_verb(action_name: String) -> Dictionary:
 
 
 ## ============================================================================
-## FRACTAL DEPTH — keyboard twin of the 3D portal satellites
+## CHART AND UP: the one way into a graph and the one way out
 ## ============================================================================
 
-## ] — descend into the focused register's icon world.
-func _descend_into_focused_register() -> void:
-	if _instrument == null or _active_biome_mgr == null:
-		RefusalVoice.note("no live instrument — nothing to descend into")
+## Chart the icon in this register of this graph: the Captain's R on the plot
+## under the cursor, and a tap on the 3D portal satellite
+## (QuantumField3D.descend_requested -> FarmView), land here, so the price, the
+## gate, the depth cap AND the words stay one.
+func chart_node(bname: String, qid: int) -> void:
+	if _refused_in_past("chart"):
 		return
-	var qid: int = int(_instrument.current_plot_idx)
-	if qid < 0:
-		RefusalVoice.note("pick a register first (G-;) — ] descends into the one you're holding")
-		return
-	descend_into_register(str(_active_biome_mgr.get_active_biome()), qid)
-
-
-## The one descend authority: ] (above) and a tap on the 3D descend satellite
-## (QuantumField3D.descend_requested → FarmView) both land here, so the cost,
-## the incorporation gate, the depth cap AND the words stay one (#241: the
-## satellite used to descend in silence and speak refusals in its own voice).
-func descend_into_register(bname: String, qid: int) -> void:
 	if _instrument == null:
-		RefusalVoice.note("no live instrument — nothing to descend into")
+		RefusalVoice.note("no live instrument — nothing to chart")
 		return
-	var result: Dictionary = _instrument.action_enter_icon(bname, qid)
+	var result: Dictionary = _instrument.action_chart(bname, qid)
 	if bool(result.get("success", false)):
-		_toast_note("🌀 descended into %s" % str(result.get("biome_name", "the icon")))
+		_toast_note("🌀 %s %s" % ["stepped into" if bool(result.get("entered", false)) else "charted",
+				str(result.get("biome_name", "the icon"))])
 	else:
-		# Server-side refusals (depth cap, unaffordable, ungated) must speak.
-		RefusalVoice.note(str(result.get("message", "the depths end here — this world descends no further")))
+		# Server-side refusals (door, depth cap, unaffordable, ungated) must speak.
+		RefusalVoice.note(str(result.get("message", "the depths end here — this world opens no further")))
 
 
-## Shift+] — ascend one fractal level (free; only descent charges). Also the
-## 3D ascend portal's tap (QuantumField3D.ascend_requested → FarmView).
-func ascend_fractal_level() -> void:
-	_ascend_fractal_level()
+## The node Chart would open: the icon on the plot the verbs act on (the same
+## focus the chip reads), "" when nothing is focused.
+func _node_under_cursor() -> String:
+	var positions = _get_selected_positions()
+	if farm == null or positions.is_empty():
+		return ""
+	return farm.node_at_cursor(_get_current_biome_name(), int(positions[0].x))
 
 
-func _ascend_fractal_level() -> void:
+## The register under the cursor in the graph you stand in (the one Cull acts
+## on), -1 when no plot is picked or the plot belongs to another graph.
+func _cursor_register() -> int:
+	var positions = _get_selected_positions()
+	if farm == null or positions.is_empty():
+		return -1
+	var res: Dictionary = PlotRegisterResolver.resolve(farm, positions[0])
+	if str(res.get("biome_name", "")) != _get_current_biome_name():
+		return -1
+	return int(res.get("register_id", -1))
+
+
+## Up: free, and the 3D ascend portal's tap (QuantumField3D.ascend_requested -> FarmView).
+func go_up() -> void:
+	if _refused_in_past("ascend"):
+		return
 	if _instrument == null:
 		RefusalVoice.note("no live instrument — nothing to ascend from")
 		return
-	var result: Dictionary = _instrument.action_ascend_fractal()
+	var result: Dictionary = _instrument.action_ascend()
 	if bool(result.get("success", false)):
 		_toast_note("🌀 surfaced to %s" % str(result.get("biome_name", "the world above")))
 	else:
@@ -1277,7 +1417,8 @@ func _toast_whisper(head: String, speaker: String, line: String) -> void:
 	var ps: Node = _resolve_player_shell()
 	if ps == null or not ps.has_method("show_hint"):
 		return
-	ps.show_hint("%s\n💬 %s“%s”" % [head, ("%s — " % speaker) if speaker != "" else "", line], 2, "")
+	var signed := ("%s — " % FactionRegistry.display_name(speaker)) if speaker != "" else ""
+	ps.show_hint("%s\n💬 %s“%s”" % [head, signed, line], 2, "")
 
 
 func _native_speaker_for(biome) -> String:
@@ -1361,6 +1502,8 @@ func apply_chain_gate(positions) -> void:
 	# Apply gate from chain swipe gesture.
 	# Populates _instrument.checked_plots, then executes gate build.
 	# Default: bell (2 bubbles) or cluster (3+ bubbles).
+	if _refused_in_past("build_gate"):
+		return
 	clear_all_checks()
 	for pos in positions:
 		_instrument.checked_plots.append(pos)
@@ -1374,27 +1517,19 @@ func apply_chain_gate(positions) -> void:
 ## BIOME SELECTION (TYUIOP Row)
 ## ============================================================================
 
-func _select_biome(biome_idx: int, key: String) -> void:
-	# Select a biome from the TYUIOP row.
-
-	# Args:
-	# biome_idx: Which biome (0-5) was selected (T=0, Y=1, U=2, I=3, O=4, P=5)
-	# key: The key that was pressed (for logging)
-	if not _active_biome_mgr:
-		_verbose.warn("input", "~", "ActiveBiomeManager not available")
+func _step_to_sibling(index: int, key: String) -> void:
+	# Step to the place that sits beside this one on the parent ring (T = 0 .. P = 5).
+	# The tree decides whether it can be done and what to say when it cannot.
+	if not farm:
 		return
-
-	var new_biome = _active_biome_mgr.get_biome_for_slot(biome_idx)
-	if new_biome == "":
-		_verbose.info("input", "•", "Biome slot %s unassigned" % key)
-		RefusalVoice.note("no biome in slot %s yet — Captain hat (7): R discovers one" % key)
+	var old_biome := str(_active_biome_mgr.get_active_biome()) if _active_biome_mgr else ""
+	var result: Dictionary = farm.step_to_sibling(index)
+	if not bool(result.get("success", false)):
+		_verbose.info("input", "•", "Ring key %s: %s" % [key, str(result.get("message", ""))])
+		RefusalVoice.note(str(result.get("message", "nothing there")))
 		return
-
-	var old_biome = _active_biome_mgr.get_active_biome()
-
-	# Switch active biome, then repoint the Focus (same slot, keep checks, no action).
-	_active_biome_mgr.set_active_biome(new_biome)
-	confirm_biome_switch(old_biome, new_biome, key)
+	# Repoint the Focus (same slot, keep checks, no action).
+	confirm_biome_switch(old_biome, str(result.get("biome_name", "")), key)
 
 
 ## Shared tail for any biome-switch trigger (TYUIOP direct-pick here, and mouse
@@ -1421,8 +1556,8 @@ func _apply_biome_switch(old_biome: String, new_biome: String, key: String) -> v
 	# Centralized biome switch. Updates the Focus biome and repoints the cursor to
 	# the SAME slot letter (G/H/J/K/L/;) in the new biome, clamped to its register
 	# count. Keeps the multi-select checkboxes and fires NO action — selection is a
-	# free, transient cursor move. Shared by the TYUIOP direct-pick and the WASD
-	# biome-ring crawl, so the Focus never goes stale on a switch.
+	# free, transient cursor move. Shared by the TYUIOP direct-pick and every
+	# other switch, so the Focus never goes stale on a switch.
 	_instrument.select_biome(new_biome)
 	var reg_count := _get_active_biome_register_count()
 	if reg_count > 0:
@@ -1556,27 +1691,7 @@ func _focus_plot(plot_idx: int, biome_name: String) -> Vector2i:
 	return target_grid_pos
 
 
-## ============================================================================
-## CRAWL STEP — WASD plot navigation in main game.
-## ============================================================================
-
-func step_active_plot(delta: int) -> void:
-	# Advance the active plot by ±1, wrapping within the active biome's
-	# register count. Mirrors the direct GHJKL; jump but in delta form so
-	# WASD can crawl horizontally.
-	if not _instrument:
-		return
-	var register_count := _get_active_biome_register_count()
-	if register_count <= 0:
-		return
-	var current_idx: int = int(_instrument.current_plot_idx)
-	# First step from NULL lands on plot 0 (deliberate), not plot 0 + delta.
-	var new_idx := 0 if current_idx < 0 else wrapi(current_idx + delta, 0, register_count)
-	var key_label := "D" if delta > 0 else "A"
-	_select_plot(new_idx, key_label)
-
-
-## Single mutation point for cursor_layer (the WASD crawl ring). Idempotent.
+## Single mutation point for cursor_layer. Idempotent.
 ## Drives the plot-ring enter/leave lifecycle so cursor_layer==3 ⇔ a plot is
 ## selected, then emits cursor_layer_changed for PlayerShell to repaint. This is
 ## the one place the ring state changes — PlayerShell forwards here instead of
@@ -1587,8 +1702,8 @@ func set_cursor_layer(layer: int, keep_plot_selection: bool = false) -> void:
 		return
 	var old_layer := cursor_layer
 	cursor_layer = layer
-	# Plot ring lifecycle: entering → auto-select plot 0; leaving via the WASD
-	# crawl → clear selection. Direct picks (hat/biome keys) pass
+	# Plot ring lifecycle: entering → auto-select plot 0; leaving it
+	# → clear selection. Direct picks (hat/biome keys) pass
 	# keep_plot_selection=true: switching tools must not drop the workpiece —
 	# clearing here made the first verb after EVERY hat switch fail while the
 	# chip row still rendered the last-focused plot (fleet #4: "chip says
@@ -1598,11 +1713,6 @@ func set_cursor_layer(layer: int, keep_plot_selection: bool = false) -> void:
 	elif old_layer == 3 and layer != 3 and not keep_plot_selection:
 		leave_plot_ring()
 	cursor_layer_changed.emit(layer)
-
-
-## Step the ring by ±delta (wraps across all 4 layers). Used by W/S spin.
-func change_cursor_layer(delta: int) -> void:
-	set_cursor_layer(posmod(cursor_layer + delta, 4))
 
 
 ## ESCAPE: unwind exactly ONE gameplay level, innermost first. Returns true if it
@@ -1632,7 +1742,7 @@ func try_escape_unwind() -> bool:
 	return false
 
 
-## Called by PlayerShell when WASD cursor enters the plot ring (layer 3).
+## Entering the plot ring (layer 3).
 ## Auto-selects plot 0 if no plot is currently selected; keeps existing selection if one is set.
 func enter_plot_ring() -> void:
 	if not _instrument:
@@ -1642,7 +1752,7 @@ func enter_plot_ring() -> void:
 	_select_plot(0, "enter")
 
 
-## Called by PlayerShell when WASD cursor leaves the plot ring.
+## Leaving the plot ring.
 ## Clears the active plot — plot selection is only valid while on the plot ring.
 func leave_plot_ring() -> void:
 	if _instrument:
@@ -1671,12 +1781,11 @@ func return_to_null() -> void:
 
 
 func cycle_frame_hat(delta: int) -> void:
-	# Step through FRAME_IDS by ±1, wrapping. Bound to TAB and to the
-	# WASD frame-layer step.
+	# Step through FRAME_IDS by ±1, wrapping. Bound to TAB.
 	ToolConfig.cycle_frame(delta)
 	# Progressive disclosure (phase-2 funnel): the cycle SKIPS locked hats —
 	# a silent skip, not a toast (a wheel gesture must not flood). Bounded:
-	# Ace is always active, so this terminates within one lap.
+	# The default hat is always active, so this terminates within one lap.
 	var guard := 0
 	while guard < ToolConfig.FRAME_IDS.size() \
 			and not UIProgression.is_hat_active(ToolConfig.get_current_frame()):
@@ -1684,31 +1793,6 @@ func cycle_frame_hat(delta: int) -> void:
 		guard += 1
 	frame_changed.emit(ToolConfig.get_current_frame())
 	_verbose.debug("input", "~", "Frame → %s" % ToolConfig.get_current_frame())
-
-
-func step_active_layer(layer: int, delta: int) -> void:
-	# A/D crawl dispatched by PlayerShell's cursor_layer.
-	# 0 (surface) → surface_ring_step_requested  → PlayerShell cycles overlay
-	# 1 (frame)   → cycle_frame_hat              → frame_changed
-	# 2 (biome)   → cycle biome                  → biome_switched
-	# 3 (plot)    → step_active_plot             → selection_changed
-	match layer:
-		0:
-			surface_ring_step_requested.emit(delta)
-		1:
-			cycle_frame_hat(delta)
-		2:
-			if not _active_biome_mgr:
-				return
-			var old_biome: String = _active_biome_mgr.get_active_biome()
-			if delta > 0:
-				_active_biome_mgr.cycle_next()
-			else:
-				_active_biome_mgr.cycle_prev()
-			var new_biome: String = _active_biome_mgr.get_active_biome()
-			_apply_biome_switch(old_biome, new_biome, "D" if delta > 0 else "A")
-		3:
-			step_active_plot(delta)
 
 
 ## ============================================================================
@@ -1810,6 +1894,9 @@ func toggle_multi_select_mode() -> void:
 func set_multi_select_mode(on: bool) -> void:
 	if multi_select_mode == on:
 		return
+	# Latching is an act (it seeds a check and turns plain keys into chords).
+	if on and _refused_in_past("multi_select"):
+		return
 	multi_select_mode = on
 	var n := 0
 	if _instrument:
@@ -1824,7 +1911,7 @@ func set_multi_select_mode(on: bool) -> void:
 	multi_select_mode_changed.emit(on, n)
 	if on:
 		_toast_note("MULTI — tap plots to add them. Tap MULTI again to go back.")
-	else:
+	elif _past_refusal("multi_select").is_empty():
 		_toast_note("one plot — taps attend / strike again")
 
 
@@ -1852,56 +1939,6 @@ func _toggle_bulk_check_active_biome() -> void:
 	_verbose.debug("input", "☑", "Bulk-checked %d plots in %s" % [_instrument.checked_plots.size(), biome_name])
 
 
-func _clear_checks_and_cycle_biome() -> void:
-	# Shift+4E: Full quantum reset + cycle to next biome (fresh start).
-
-	# Performs:
-	# - Clear all checkmarks
-	# - Deselect all plots
-	# - Reset selection state
-	# - Reset quantum simulation (if available)
-	# - Cycle to next biome
-	_verbose.info("input", "⇧4E", "QUANTUM RESET + CYCLE - Clearing selections and cycling biome")
-
-	# Clear all checkmarks
-	clear_all_checks()
-
-	# Deselect all plots visually
-	if plot_grid_display:
-		plot_grid_display.set_selected_plot(GridSentinel.INVALID_POSITION)
-
-	# Reset current selection state (instrument is the single source of truth)
-	_instrument.clear_plot()
-	_instrument.set_last_selected_position(GridSentinel.INVALID_POSITION)
-
-	# Reset quantum simulation (if farm has reset method)
-	if farm and farm.has_method("reset_quantum_state"):
-		farm.reset_quantum_state()
-		_verbose.info("input", "⚛️", "Quantum state reset")
-	else:
-		_verbose.debug("input", "~", "No quantum reset method available (farm.reset_quantum_state)")
-
-	# Cycle to next biome
-	var result = _instrument.action_cycle_biome() if _instrument else {"success": false}
-	if result.get("success", false):
-		_verbose.info("input", "✓", "Reset complete + cycled to %s" % result.get("new_biome", "next biome"))
-	else:
-		_verbose.warn("input", "⚠️", "Failed to cycle biome: %s" % result.get("message", "unknown"))
-
-
-## ============================================================================
-## SUBSPACE SELECTION (M,./ Row - Reserved)
-## ============================================================================
-
-func _select_subspace(subspace_idx: int, key: String) -> void:
-	# Select a subspace within the current biome (reserved for future).
-
-	# Args:
-	# subspace_idx: Which subspace (0-3) was selected
-	# key: The key that was pressed (for logging)
-	_verbose.debug("input", "~", "Subspace selection reserved for future (idx: %d)" % subspace_idx)
-
-
 ## ============================================================================
 ## ACTION EXECUTION
 ## ============================================================================
@@ -1910,8 +1947,8 @@ func _select_subspace(subspace_idx: int, key: String) -> void:
 ## Routes through _dispatch_action_key — the SAME authority as the keyboard —
 ## so an open submenu's Q/E/R chips select options (and F closes) instead of
 ## firing the frame verb hidden underneath the picker (#266).
-func invoke_action(action_key: String, shift: bool = false, ctrl: bool = false) -> void:
-	_dispatch_action_key(action_key, shift, ctrl)
+func invoke_action(action_key: String, shift: bool = false, held: bool = false) -> void:
+	_dispatch_action_key(action_key, shift, held)
 
 
 ## The selection every Shift+verb acts on, in the biome you stand in: the
@@ -1936,16 +1973,32 @@ func _selection_here() -> Array:
 	return []
 
 
-## Shared by the live MULTI bar and the press. Q/E/R retain check order
-## across biomes. Shift+F stays here and sweeps the field only at null.
-func batch_positions(action_name: String) -> Array:
+## The plots a Shift verb works on, for the key `key` of hat `frame`. Shared by the
+## live MULTI bar (the chip quotes it) and the press, so a chip is what the key fires.
+## Marks come first (Q/E/R keep check order across biomes), then the tapped plot. An
+## entry whose `shift_sweep` names a rule (Attend's one press opens a whole field)
+## reads only this biome's marks and sweeps the field when nothing is marked.
+func batch_positions(frame: String, key: String) -> Array:
 	if not _instrument:
 		return []
-	if action_name != "attend":
+	var sweep_kind := str(ToolConfig.get_action(frame, key).get("shift_sweep", ""))
+	if sweep_kind == "":
 		return _instrument.checked_plots.duplicate() if not _instrument.checked_plots.is_empty() else _selection_here()
 	var positions: Array = _selection_here()
+	if positions.is_empty():
+		positions = _sweep_positions(sweep_kind)
+	return positions
+
+
+## The plots a Shift verb sweeps when nothing is marked: the entry's `shift_sweep`
+## names the rule ("unattended": every plot of the biome you stand in that holds no
+## probe, or holds one still in fog; Attend's one press opens a whole field).
+func _sweep_positions(kind: String) -> Array:
+	var positions: Array = []
+	if kind != "unattended":
+		return positions
 	var here := str(_instrument.current_biome) if _instrument else ""
-	if positions.is_empty() and farm and farm.grid and farm.grid.has_method("get_plot_biome_assignments"):
+	if farm and farm.grid and farm.grid.has_method("get_plot_biome_assignments"):
 		var a: Dictionary = farm.grid.get_plot_biome_assignments()
 		var keys: Array = a.keys()
 		keys.sort_custom(func(x, y): return x.x < y.x if x.y == y.y else x.y < y.y)
@@ -1964,18 +2017,6 @@ func batch_positions(action_name: String) -> Array:
 		if nq > 0:
 			positions = positions.filter(func(p): return int(p.x) < nq)
 	return positions
-
-
-func _mass_attend() -> void:
-	if not UIProgression.is_verb_active(ToolConfig.get_current_frame(), "F"):
-		UIProgression.redirect_locked(VerbGrammar.MASS_ATTEND_LABEL)
-		return
-	var positions := batch_positions("attend")
-	if positions.is_empty():
-		# Everything here is already attended: nothing to do, nothing to say.
-		_verbose.info("input", "•", "Mass Attend: every plot here is already attended")
-		return
-	_run_shift_batch("attend", positions, "⇧F", VerbGrammar.MASS_ATTEND_LABEL)
 
 
 ## The Focus biome follows the biome under the player's feet. A load restores
@@ -2280,21 +2321,34 @@ func predict_tap_verb_for_focus() -> String:
 	return predict_tap_verb(positions[0])
 
 
+## A pointer verb by its action id, whichever hat is worn (middle click pauses). The same
+## unlock gate the key has, then the same dispatch; no key is pressed and no hat is read.
+func invoke_verb(action_name: String) -> Dictionary:
+	if not UIProgression.is_verb_active(action_name):
+		UIProgression.redirect_locked(action_name)
+		return {"success": false, "error": "locked"}
+	var result := _execute_action(action_name)
+	# This entry has no toast of its own; a past refusal is spoken once, here.
+	if str(result.get("error", "")) == "past":
+		_toast_refusal(action_name, result)
+	return result
+
+
 func _perform_action(action_key: String) -> void:
 	# Execute the action mapped to Q/E/R for the current archetype frame.
 
 	# Args:
 	# action_key: "Q" (DOWN), "E" (NEUTRAL), or "R" (UP)
 	var current_frame_name: String = ToolConfig.get_current_frame()
+	var slot_entry: Dictionary = ToolConfig.get_action(current_frame_name, action_key)
 	# Progressive disclosure (phase-3 funnel): a verb not yet unlocked within
 	# an already-unlocked hat redirects instead of acting — same shape as the
-	# hat-select guard in _unhandled_key_input. Act-0-only; every other verb
-	# and every verb once Act 0 ends compares true here.
-	if not UIProgression.is_verb_active(current_frame_name, action_key):
-		UIProgression.redirect_locked(
-				str(ToolConfig.get_action(current_frame_name, action_key).get("label", "")))
+	# hat-select guard in _unhandled_key_input. Gated on the verb the slot
+	# declares (a chip resolver may swap the action later, never the lock).
+	if not UIProgression.is_verb_active(str(slot_entry.get("action", ""))):
+		UIProgression.redirect_locked(str(slot_entry.get("label", "")))
 		return
-	var action_info = ToolConfig.get_action(current_frame_name, action_key)
+	var action_info = slot_entry
 	# Apply contextual chip resolver so dispatch matches what the chip displayed.
 	# Resolvers may override `action` (and strip `submenu`) based on sim state.
 	action_info = ChipResolverRegistry.resolve(action_info, _build_chip_context())
@@ -2366,28 +2420,34 @@ func _perform_action(action_key: String) -> void:
 			# Trimming moves the gap too — the island_free hint promises the
 			# player can "unseat a heavy word"; show the what-if at the confirm.
 			var gap_note := ""
-			if action_name == "remove_icon":
+			if action_name == "cull":
 				var trim_biome = _get_current_biome()
-				var qid: int = int(_instrument.current_plot_idx) if _instrument else -1
+				var qid: int = _cursor_register()
 				if trim_biome != null and trim_biome.has_method("spectral_gap_now") and qid >= 0:
 					var cur: float = trim_biome.spectral_gap_now()
 					var after: float = SpectralPreview.preview_gap_without(trim_biome, qid)
 					if cur >= 0.0 and after >= 0.0:
 						var arrow := "▼" if after < cur - 0.005 else ("▲" if after > cur + 0.005 else "→")
 						gap_note = "  ·  gap %.2f→%.2f %s" % [cur, after, arrow]
-			elif action_name in ["remove_biome"]:
 				# Keeper sitting 11 stopped rather than cull blind: the confirm
-				# never said what a cull costs. (Farm.remove_biome: flux and mass
-				# pay out as credits, every probe is released, and the biome goes
-				# back to the unexplored pool.)
-				gap_note = "  ·  %s leaves your slots: its probes come home, its flux pays out, and it can be charted again later" \
-						% _get_current_biome_name()
+				# never said what a cull closes. (Farm.close_inside: flux and mass
+				# pay out as credits, the held probe is paid and let go, and the
+				# icon leaves its graph with everything charted inside it.)
+				var cull_node := _node_under_cursor()
+				if farm != null and cull_node != "" and farm.world_tree.is_charted(cull_node):
+					gap_note += "  ·  the graph inside leaves with it: its probes come home, its flux pays out"
 			shell.show_hint(
 				"[color=#ff9966]⚠ %s[/color]%s  —  press [b]F[/b] to confirm; any other key or tap cancels" \
 				% [action_info.get("label", action_name), gap_note], 3, "", "cancel_confirm")
 		return
 
 	_run_action(action_name, emoji if emoji != "" else action_name, action_info.get("label", action_name))
+
+
+## "F on the Captain": the key and hat that carry `action`, from the hat table.
+func _verb_on_hat(action: String) -> String:
+	var hat: String = ToolConfig.hat_for_action(action)
+	return "%s on the %s" % [ToolConfig.verb_key(hat, action), ToolConfig.get_frame_name_label(hat)]
 
 
 func _get_block_reason(_action_name: String) -> String:
@@ -2401,7 +2461,7 @@ func _block_reason_for_player(action_name: String) -> String:
 	# not the lamp. Banner and toast share UIProgression.teaching_wrong_hat_refusal.
 	var teach := UIProgression.teaching_wrong_hat_refusal()
 	if teach != "" and action_name in [
-			"measure", "attend", "inject_icon", "remove_icon", "incorporate_icon",
+			"measure", "attend", "inject_icon", "cull", "incorporate_icon",
 			"toggle_berry_track", "mark_reference", "interfere"]:
 		return teach
 	var plant_full := UIProgression.plant_full_refusal()
@@ -2410,16 +2470,17 @@ func _block_reason_for_player(action_name: String) -> String:
 			"toggle_berry_track", "mark_reference", "interfere"]:
 		return plant_full
 	match action_name:
-		"discover_biome":
+		"chart":
 			var gate: Dictionary = {}
-			if farm and farm.has_method("can_discover_biome"):
-				gate = farm.can_discover_biome()
+			var chart_node_id := _node_under_cursor()
+			if farm and chart_node_id != "":
+				gate = farm.can_chart(chart_node_id)
 			# Captain Chart short of the price: name holdings vs need, then
 			# the 📜 walk (Village board) so the refusal is not a dead [R].
-			if bool(gate.get("chart_short", false)):
+			if bool(gate.get("short", false)):
 				# The toast already leads with the chip label ("Chart X refused —").
 				var chart_msg := str(gate.get("message", "")).trim_prefix(
-						"Chart %s " % str(gate.get("chart", "")))
+						"Chart %s " % str(gate.get("name", "")))
 				var walk := UIProgression.chart_short_refusal()
 				var need_head := UIProgression.chart_need_words()
 				if walk.begins_with(need_head + " — "):
@@ -2434,36 +2495,29 @@ func _block_reason_for_player(action_name: String) -> String:
 				return chart_walk
 			if not gate.is_empty():
 				var gmsg := str(gate.get("message", ""))
-				# lantern_door: "Biome slots full" named no cull target and no
-				# key. Banner and toast share UIProgression.slots_full_refusal.
-				if not bool(gate.get("ok", false)) and gmsg == "Biome slots full":
-					var named := UIProgression.slots_full_refusal()
-					if named != "":
-						return named
+
 				# "Insufficient resources" without the number cost marathon #6
 				# three legs — name the cost and the holdings.
 				if not bool(gate.get("ok", false)) and gmsg != "" and gmsg != "Insufficient resources":
 					return gmsg
-			var short := _cost_shortfall_words("discover_biome")
-			if short != "":
-				return short
-			return "no unexplored biome in reach"
-		"remove_biome":
-			# Cull refusals are RULES, not shortfalls — "you cannot cull your own
-			# home", "seed country", "need at least two biomes". Quoting the
-			# generic fallback here made the hard identity rule read as though no
-			# guard existed at all, which is how a tester concludes the rule is
-			# missing and files it as a bug. Same shape as discover_biome above.
-			if farm and farm.has_method("can_remove_biome"):
-				var cull_gate: Dictionary = farm.can_remove_biome()
+			return "nothing opens inside this icon"
+		"cull":
+			# Cull refusals are RULES, not shortfalls: the root, the place you
+			# stand in, an icon an authored place hangs from, the last icon.
+			# Quoting the generic fallback here made the hard rules read as
+			# though no guard existed at all, which is how a tester concludes
+			# the rule is missing and files it as a bug. The world says why.
+			var cull_reg := _cursor_register()
+			if farm and cull_reg >= 0:
+				var cull_gate: Dictionary = farm.can_cull(_get_current_biome_name(), cull_reg)
 				var cull_msg := str(cull_gate.get("message", ""))
 				if not bool(cull_gate.get("ok", false)) and cull_msg != "":
 					return cull_msg
 			var short_cull := _cost_shortfall_words(action_name)
 			if short_cull != "":
 				return short_cull
-			return "nothing valid to act on here"
-		"inject_icon", "remove_icon":
+			return WorldTree.REFUSALS["cull_no_target"]
+		"inject_icon":
 			var short2 := _cost_shortfall_words(action_name)
 			if short2 != "":
 				return short2
@@ -2478,7 +2532,7 @@ func _block_reason_for_player(action_name: String) -> String:
 			# "F attends first" is FALSE HELP when nothing is focused — in that
 			# state F fast-forwards instead (L1e sensor wall: the advice loops).
 			if not _has_focused_plot():
-				return "no plot selected — G H J K L ; picks one, then F attends it"
+				return "no plot selected — G H J K L ; picks one, then %s attends it" % _verb_on_hat("attend")
 			var track_hint := _tracked_elsewhere_hint()
 			if track_hint != "":
 				return track_hint
@@ -2486,7 +2540,7 @@ func _block_reason_for_player(action_name: String) -> String:
 			var basket_m := UIProgression.supply_refusal("🧺", UIProgression.gather_price(), true)
 			if basket_m != "":
 				return "Strike does not pay 🧺 — %s" % basket_m
-			return "nothing live to strike — F attends first"
+			return "nothing live to strike — %s attends first" % _verb_on_hat("attend")
 		"pop", "reap":
 			# lantern_door: Q gather toasted a dead Strike while 🧺 was 0.
 			if action_name == "pop":
@@ -2501,20 +2555,20 @@ func _block_reason_for_player(action_name: String) -> String:
 			var track_pop := _tracked_elsewhere_hint()
 			if track_pop.begins_with("this plot's loop is still tracked"):
 				return track_pop
-			return "nothing measured to gather here — R strikes first"
+			return "nothing measured to gather here — %s strikes first" % _verb_on_hat("measure")
 		_:
 			return "not possible on this plot right now"
 
 
 ## Ace-hat R ("Strike") and Icon-hat R ("Incorporate") are different verbs
-## sharing one key. A player following the tutorial copy ("Icon hat (5) ...
+## sharing one key. A player following the tutorial copy ("Icon hat ...
 ## R incorporates") who never actually switched hats hits "nothing live to
 ## strike" on every press with no signal that the fix is a hat swap, not an
 ## attend (wave-2 sensor wall: 32 presses, no cost ever charged). Name the
 ## other hat's verb when the focused qubit is mid-track.
 func _tracked_elsewhere_hint() -> String:
-	# lantern_teaching: Ace R on a tracked plot toasted Icon 5. The lamp
-	# is Druid [0], not incorporate.
+	# lantern_teaching: Ace R on a tracked plot toasted the Icon. The lamp
+	# is the Druid, not incorporate.
 	var teach := UIProgression.teaching_wrong_hat_refusal()
 	if teach != "":
 		return teach
@@ -2526,13 +2580,11 @@ func _tracked_elsewhere_hint() -> String:
 		return ""
 	var qid: int = int(_instrument.current_plot_idx) if _instrument else -1
 	if qid >= 0 and biome.quantum_computer.berry_register.is_tracked(qid):
-		# Wave 19 keeper: a gathered (unbound) plot whose loop was still tracked
-		# kept Ace F on Fast-Fwd, so it could never be attended again and every
-		# Strike/Gather refused — name the way out (stop tracking or incorporate).
+		# An unattended plot's refusal is "attend it first" (Attend works on a tracked
+		# plot); only an attended, tracked plot is held by its loop.
 		var plot = farm.grid.get_plot(_get_grid_position()) if farm and farm.grid else null
-		if plot != null and plot.terminal == null:
-			return "this plot's loop is still tracked, so F fast-forwards instead of attending — Icon hat (5): R incorporates when ripe, or F stops tracking; then Ace F attends it again"
-		return "this plot is being tracked — switch to Icon hat (5), R incorporates there"
+		if plot != null and plot.terminal != null:
+			return "this plot is being tracked — switch to %s, R incorporates there" % PredicateGloss.verb_home("icon")
 	return ""
 
 
@@ -2597,32 +2649,34 @@ func _cost_shortfall_words(action_name: String) -> String:
 
 
 func _perform_shift_key_action(action_key: String) -> void:
-	# Apply the Q/E/R action across all checked plots (multi-select batch operation).
+	# Shift on a key: the entry's shift verb (ToolConfig.chord_verb) over the marked
+	# plots; an entry may sweep instead (`shift_sweep`) when nothing is marked.
 
 	# Druid gates are applied in the order plots were checked.
 	var current_frame_name: String = ToolConfig.get_current_frame()
-	# Progressive disclosure (phase-3 funnel): structurally separate dispatch
-	# path from _perform_action (Shift+Q/E/R bulk-apply), so it needs its own
-	# verb-lock guard — same table, same redirect.
-	if not UIProgression.is_verb_active(current_frame_name, action_key):
-		UIProgression.redirect_locked(
-				str(ToolConfig.get_action(current_frame_name, action_key).get("shift_label", "")))
-		return
 	var action_info = ToolConfig.get_action(current_frame_name, action_key)
-	if action_info.is_empty():
+	var verb: Dictionary = ToolConfig.chord_verb(current_frame_name, action_key, ToolConfig.CHORD_SHIFT)
+	if verb.is_empty():
 		RefusalVoice.note("nothing on Shift+%s in this hat" % action_key)
 		return
-
-	# Use shift_action if defined, otherwise use normal action
-	var action_name = action_info.get("shift_action", action_info.get("action", ""))
-	if action_name == "":
-		RefusalVoice.note("nothing on Shift+%s in this mode" % action_key)
+	var action_name: String = str(verb["action"])
+	# Progressive disclosure (phase-3 funnel): structurally separate dispatch
+	# path from _perform_action (Shift+key bulk-apply), so it needs its own
+	# verb-lock guard — same table, same redirect.
+	if not UIProgression.is_verb_active(action_name):
+		UIProgression.redirect_locked(str(verb["label"]))
 		return
 
 	var symbol = "⇧%s" % action_key
-	var log_label = action_info.get("shift_label", action_info.get("label", action_name))
+	var log_label = str(verb["label"])
 
-	var positions := batch_positions(action_name)
+	# Marked plots, in the order they were checked; an entry may sweep instead.
+	var sweep_kind := str(action_info.get("shift_sweep", ""))
+	var positions := batch_positions(current_frame_name, action_key)
+	if positions.is_empty() and sweep_kind != "":
+		# Everything here is already done: nothing to do, nothing to say.
+		_verbose.info("input", "•", "%s: every plot here is already done" % log_label)
+		return
 	if positions.is_empty():
 		# Honest refusal (anti-gating law): a silent mass-op reads as a dead key.
 		_toast_player("%s needs checked plots — Shift+click plots (or Shift+G H J K L ;) to mark them first." % log_label)
@@ -2630,7 +2684,7 @@ func _perform_shift_key_action(action_key: String) -> void:
 
 	# Destructive bulk actions confirm before firing — same QF confirm chord the
 	# singular (non-shift) path already uses (_perform_action, above). Before this
-	# fix Shift+Q on Icon's remove_icon (destructive) mass-fired on every checked
+	# fix a destructive bulk verb mass-fired on every checked
 	# plot with zero confirmation. Arm the SAME _confirm_pending mechanism, scaled
 	# to the batch; F re-enters via _dispatch_action_key's confirm branch.
 	if action_info.get("destructive", false):
@@ -2650,6 +2704,26 @@ func _perform_shift_key_action(action_key: String) -> void:
 		return
 
 	_run_shift_batch(action_name, positions, symbol, log_label)
+
+
+## A Shift key held past the hold time: the entry's hold verb (`chord`), biome-wide,
+## dispatched at once (no checked-plot batch).
+func _perform_hold_key_action(action_key: String, chord: String) -> void:
+	var frame_name: String = ToolConfig.get_current_frame()
+	var verb: Dictionary = ToolConfig.chord_verb(frame_name, action_key, chord)
+	if verb.is_empty():
+		RefusalVoice.note("nothing on %s in this hat" % ToolConfig.chord_phrase(chord, action_key))
+		return
+	# This path bypasses _perform_action/ActionValidator, so the verb-level funnel
+	# is checked here: the chord's verb carries its OWN lock (Reap unlocks at the
+	# Act-0 capstone step: once-affordable early, it reaps every biome at once, so
+	# an early mash must not spend the only bottle on an undeveloped field). The
+	# redirect names the live objective, per the funnel law.
+	if not UIProgression.is_verb_active(str(verb["action"])):
+		UIProgression.redirect_locked(str(verb["label"]))
+		return
+	_run_action(str(verb["action"]), str(ToolConfig.get_action(frame_name, action_key).get("emoji", "")),
+		str(verb["label"]))
 
 
 ## The actual batch-apply body (gate path + non-gate path), shared by the
@@ -2810,10 +2884,13 @@ const STAPLE_FOR_VERB := {"pop": "🧺", "measure": "👥", "attend": "🍞", "f
 ## board with that rescue trade selected. It NEVER accepts the trade for them.
 ## The verb's own staple first; a 🧺-walk refusal on Attend/Strike (those
 ## refusals name the basket trade) routes to baskets. A reap short of 🍼 routes
-## to the Arc ("arc"). "" when no staple is short.
+## to the Arc (MenuRegistry.PAGE_ARC). "" when no staple is short.
 func _supply_route_for(action_name: String, message: String = "") -> String:
 	if farm == null or not ("economy" in farm) or farm.economy == null \
 			or not farm.economy.has_method("get_resource"):
+		return ""
+	# A past refusal is not a shortfall: its line takes you nowhere to buy.
+	if not _past_refusal(action_name).is_empty():
 		return ""
 	# Reap short of 🍼 (#93): no Village trade sells milk, so the tap opens the
 	# Arc, where "Find the milk" is offered. Read from the wallet, not a flag.
@@ -2933,16 +3010,16 @@ func _get_target_biome_for_granularity() -> Dictionary:
 
 
 ## Verbs that act on the focused plot. At NULL they refuse (see _execute_action).
-## The biome-wide and global verbs (reap, fast_forward, discover/remove biome,
-## cycle_biome, gauge_fix/scramble, clear_all, forecast) are not here, nor are
+## The biome-wide and global verbs (reap, fast_forward,
+## gauge_fix/scramble, clear_all, forecast) are not here, nor are
 ## inject_icon (grows the biome by a new register) and inspect_qubit (reads the
 ## biome's loop card): neither needs a plot.
 const PLOT_VERBS := [
-	"rotate_up", "rotate_down", "hadamard", "spark_north", "spark_south", "plant",
+	"chart", "rotate_up", "rotate_down", "hadamard", "spark_north", "spark_south", "plant",
 	"drain", "pump", "settle", "attend", "measure", "pop", "build_gate", "inspect",
 	"remove_gates", "toggle_berry_track", "incorporate_icon", "bridge_anchor",
 	"bridge_braid", "bridge_fuse", "bridge_inspect", "gauge_flip", "wilson_inspect",
-	"mark_reference", "unmark_reference", "interfere", "remove_icon",
+	"mark_reference", "unmark_reference", "interfere", "cull",
 	"read_price", "jolt_inspect",
 ]
 
@@ -2951,6 +3028,10 @@ func _execute_action(action_name: String) -> Dictionary:
 	# Execute a specific action by name. Delegates to QuantumInstrument.
 	if not farm or not _instrument:
 		return {"success": false, "error": "no_farm", "message": "Farm or instrument not initialized"}
+
+	var past := _past_refusal(action_name)
+	if not past.is_empty():
+		return past
 
 	var positions = _get_selected_positions()
 	var grid_pos = _get_grid_position()
@@ -3001,6 +3082,30 @@ func _execute_action(action_name: String) -> Dictionary:
 		"measure":
 			result = _instrument.action_measure(grid_pos)
 			_maybe_toast_measure_whisper(result)
+		"play_back":
+			farm.transport_back()
+			result = {"success": true}
+		"play_forward":
+			if farm.is_past():
+				farm.transport_forward()
+				result = {"success": true}
+			elif farm.world_held():
+				var play_shell := _resolve_player_shell()
+				if play_shell == null or not play_shell.has_method("_set_global_paused"):
+					return {"success": false, "error": "no_shell", "message": "no time to play"}
+				play_shell._set_global_paused(false)
+				result = {"success": true}
+			else:
+				return _execute_action(AceChipResolvers.FAST_FORWARD_ACTION)
+		"pause":
+			if farm.is_past():
+				farm.transport_toggle()
+			else:
+				var pause_shell := _resolve_player_shell()
+				if pause_shell == null or not pause_shell.has_method("pause_verb"):
+					return {"success": false, "error": "no_shell", "message": "no time to pause"}
+				pause_shell.pause_verb()
+			result = {"success": true}
 		"fast_forward":
 			var gate := ActionCostRuntime.preflight_action(farm, action_name)
 			if not gate.get("ok", false) or not ActionCostRuntime.commit_cost(farm, gate.get("cost", {}), action_name):
@@ -3057,25 +3162,23 @@ func _execute_action(action_name: String) -> Dictionary:
 			result = _execute_gauge_verb(action_name)
 		"inject_icon":
 			result = MacroActions.dispatch(_instrument, MacroActions.KIND_INJECT_ICON, {"biome_name": biome_name})
-		"discover_biome":
-			result = MacroActions.dispatch(_instrument, MacroActions.KIND_DISCOVER_BIOME)
+		"chart":
+			result = MacroActions.dispatch(_instrument, MacroActions.KIND_CHART,
+					{"biome_name": biome_name, "register_id": int(positions[0].x) if not positions.is_empty() else -1})
 			if result.get("success", false):
-				_select_frame_hat(ToolConfig.FRAME_ACE)
-		"cycle_biome", "toggle_view":
-			result = _instrument.action_cycle_biome()
-		"remove_icon":
-			result = MacroActions.dispatch(_instrument, MacroActions.KIND_REMOVE_ICON, {"biome_name": biome_name, "grid_pos": grid_pos})
-			# (story notification now fires inside QuantumInstrument.action_remove_icon)
-		"remove_biome":
-			result = MacroActions.dispatch(_instrument, MacroActions.KIND_REMOVE_BIOME)
+				_select_frame_hat(ToolConfig.default_frame())
+		"ascend":
+			result = _instrument.action_ascend()
+
+		"cull":
+			result = MacroActions.dispatch(_instrument, MacroActions.KIND_CULL, {"biome_name": biome_name, "grid_pos": grid_pos})
+			# (story notification now fires inside QuantumInstrument.action_cull)
 		"inspect_qubit":
 			result = _execute_inspect_qubit()
 		"read_price":
 			result = _execute_read_price()
 		"jolt_inspect":
 			result = _execute_jolt_inspect()
-		"forecast_biome_discovery":
-			result = _execute_discovery_forecast()
 		_:
 			_verbose.warn("input", "?", "Unknown action: %s" % action_name)
 			return {"success": false, "error": "unknown_action", "message": "Unknown action: %s" % action_name}
@@ -3168,7 +3271,7 @@ func _execute_jolt_inspect() -> Dictionary:
 
 func _execute_read_price() -> Dictionary:
 	# Merchant E — the order book: the price of a channel each way on this
-	# plot, at the hat's current kind. It is the C board's quote, from the same
+	# plot, at the hat's current kind. It is Deals' quote, from the same
 	# function (MarketLattice.channel_quote: −kT·log p on the driven pole × the
 	# issuing faction's standing factor, a lock on the board honoured). Read-
 	# only — prices are honest without touching ρ; the collapse verb stays with Ace.
@@ -3205,8 +3308,8 @@ func _execute_read_price() -> Dictionary:
 	lines.append("  " + " · ".join(parts))
 	var faction := str(q_out.get("faction", q_in.get("faction", "")))
 	if faction != "":
-		lines.append("  %s issues it · standing ×%.2f on the price · same quote as the C board" % [
-			faction, PriceModel.standing_factor(faction, farm)])
+		lines.append("  %s issues it · standing ×%.2f on the price · same quote as on Deals" % [
+			FactionRegistry.display_name(faction), PriceModel.standing_factor(faction, farm)])
 	shell.show_hint("\n".join(lines))
 	return {"success": true, "gauge": gauge, "quote_import": q_in, "quote_export": q_out,
 		"register_id": reg, "kind": kind}
@@ -3219,58 +3322,6 @@ static func _cost_words(cost) -> String:
 			if int(cost[k]) > 0:
 				parts.append("%d%s" % [int(cost[k]), str(k)])
 	return " + ".join(parts) if not parts.is_empty() else "nothing"
-
-
-func _execute_discovery_forecast() -> Dictionary:
-	# Show discovery compass — top unexplored biomes ranked by player affinity overlap.
-	var shell := _resolve_player_shell()
-	if not shell or not shell.has_method("show_hint"):
-		return {"success": false, "error": "no_player_shell", "message": "PlayerShell unavailable"}
-	if not farm or not farm.has_method("compute_discovery_forecast"):
-		return {"success": false, "error": "no_farm", "message": "Farm unavailable"}
-
-	var forecast: Dictionary = farm.compute_discovery_forecast()
-	if forecast.is_empty():
-		shell.show_hint("[color=#a8d5a2]🧭 Compass:[/color] All biomes already discovered.")
-		return {"success": true}
-
-	# Sort by probability descending, locked entries last.
-	var entries: Array = []
-	for biome_name in forecast.keys():
-		var entry = forecast[biome_name]
-		entries.append({
-			"name": biome_name,
-			"prob": float(entry.get("probability", 0.0)),
-			"locked": bool(entry.get("locked", false)),
-		})
-	entries.sort_custom(func(a, b): return float(a.prob) > float(b.prob))
-
-	# lantern_door: compass listed GildedRot first and never named the coast.
-	var coast := UIProgression._named_discover_target()
-	var heading := "[color=#a8d5a2]🧭 Compass:[/color]"
-	if coast != "":
-		heading = "[color=#a8d5a2]🧭 Compass:[/color] leans %s" % coast
-	# Captain Chart: while a door is open R is no draw — say so above the odds
-	# (they only describe the random Add Biome once the door is charted).
-	var chart := str(farm.chart_target_biome()) if farm.has_method("chart_target_biome") else ""
-	if chart != "":
-		heading = "[color=#a8d5a2]🧭 Compass:[/color] [R] charts %s (no draw) · Add Biome odds after:" % chart
-	var lines: PackedStringArray = [heading]
-	var shown := 0
-	for e in entries:
-		if shown >= 4:
-			break
-		var label: String
-		if e.locked:
-			label = "  %s · [color=#666666]locked[/color]" % e.name
-		else:
-			var pct: int = int(float(e.prob) * 100.0)
-			label = "  %s · [color=#ffe080]%d%%[/color]" % [e.name, pct]
-		lines.append(label)
-		shown += 1
-
-	shell.show_hint("\n".join(lines))
-	return {"success": true, "forecast": forecast}
 
 
 func _resolve_player_shell() -> Node:
@@ -3455,7 +3506,6 @@ func get_current_selection() -> Dictionary:
 	return {
 		"plot_idx": int(_instrument.current_plot_idx) if _instrument else -1,
 		"biome": str(_instrument.current_biome) if _instrument else "",
-		"subspace_idx": -1,
 	}
 
 
@@ -3480,7 +3530,7 @@ func can_execute_action(action_key: String) -> bool:
 
 
 func get_current_frame() -> String:
-	# Get the active archetype frame name. Empty string = Ace.
+	# Get the active archetype frame name. Empty string = no hat.
 	return ToolConfig.get_current_frame()
 
 
@@ -3513,7 +3563,7 @@ func get_actions_for_current_frame() -> Dictionary:
 func set_active_selection(plot_idx: int, biome_name: String) -> void:
 	# Set the active plot/biome selection without visual checkbox side-effects.
 
-	# Called from glass overlays when the user navigates qubit cards with WASD.
+	# Called from glass overlays when the user navigates qubit cards.
 	# Updates instrument state so subsequent dispatch_action() fires on the
 	# correct qubit.
 	if _instrument:
@@ -3529,6 +3579,8 @@ func dispatch_action(key: String) -> void:
 	# Equivalent to the player pressing the key in the main gameplay view.
 	# The overlay must have called set_active_selection() first so the correct
 	# plot/biome is targeted.
+	if _refused_in_past(str(ToolConfig.chord_verb(ToolConfig.get_current_frame(), key, ToolConfig.CHORD_PLAIN).get("action", ""))):
+		return
 	if key == "F":
 		# F cycles the tool group — handle separately so overlays can call it too
 		var result = _instrument.action_cycle_group() if _instrument and _instrument.has_method("action_cycle_group") else {}
@@ -3573,17 +3625,29 @@ func _decrease_time_controls() -> void:
 	# The clock is a player control, not a dev dial — say it (fleet #5: 50+
 	# fast-forwards per berry because nobody knew = existed). Stride is the
 	# REAL multiplier (quantum_time_scale is vestigial); live cap ×32.
-	_toast_player("⏪ %s clock ×%d — = speeds it back up" % [target_biome_name, maxi(1, mini(stride_result.new_stride, 32))])
+	_toast_player("%s clock ×%d (slower) — = speeds it back up" % [target_biome_name, maxi(1, mini(stride_result.new_stride, 32))])
 
 
 ## One step of the biome clock, signed. The pointer twin of `−` / `=` — the
 ## clock chips call THIS rather than reaching for either private method, so the
 ## two input paths share one entry and cannot drift.
 func step_time_controls(delta: int) -> void:
+	if _refused_in_past("clock_step"):
+		return
 	if delta >= 0:
 		_increase_time_controls()
 	else:
 		_decrease_time_controls()
+
+
+## One step of the evolution resolution, signed: the twin of Shift+`−` / Shift+`=`.
+func step_resolution(delta: int) -> void:
+	if _refused_in_past("clock_resolution"):
+		return
+	if delta >= 0:
+		_increase_resolution()
+	else:
+		_decrease_resolution()
 
 
 func _increase_time_controls() -> void:
@@ -3614,7 +3678,7 @@ func _increase_time_controls() -> void:
 		speed_result.current_time_scale,
 		speed_result.new_time_scale
 	])
-	_toast_player("⏩ %s clock ×%d — loops ripen faster (- slows it)" % [target_biome_name, maxi(1, mini(stride_result.new_stride, 32))])
+	_toast_player("%s clock ×%d (faster) — loops ripen faster (− slows it)" % [target_biome_name, maxi(1, mini(stride_result.new_stride, 32))])
 
 func _decrease_stride() -> void:
 	# Decrease observation stride - slower playback (- key).

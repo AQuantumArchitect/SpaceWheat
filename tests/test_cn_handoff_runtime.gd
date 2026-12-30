@@ -41,7 +41,7 @@ func _run() -> void:
 	quest_board.current_biome = biome
 	quest_board.set_pair_scope("StarterForest", "Village")
 	var visible = quest_board.get_visible_data()
-	assert_eq(visible.get("scope_source", ""), "N handoff", "quest board scope source")
+	assert_eq(visible.get("scope_source", ""), "Network handoff", "quest board scope source")
 	assert_true(str(visible.get("scope_mode", "")).contains("StarterForest × Village"), "quest board scope mode")
 
 	fake_quests.free()

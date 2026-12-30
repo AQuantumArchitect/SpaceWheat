@@ -39,7 +39,7 @@ def main():
         press("G", 3)                 # plot select
         ist = go("instrument_state")
         print("instrument plot_idx:", ist.get("current_plot_idx"), "biome:", ist.get("current_biome"))
-        press("B", 5)                 # open the Biome Microscope
+        go("show_page", page="biome_detail/supports")  # open the Biome Microscope
         snap = go("overlay_snapshot", overlay="biome_detail")
         print("biome_detail snapshot ok:", snap.get("ok"), "keys:", list((snap.get("snapshot") or {}).keys()))
         vd = snap.get("snapshot", {})

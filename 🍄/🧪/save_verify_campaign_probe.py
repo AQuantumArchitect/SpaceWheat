@@ -17,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001f39b️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 REAL_SAVE_DIR = Path.home() / ".local/share/godot/app_userdata/SpaceWheat - Quantum Farm/saves"
 SHOTS = HERE / "playthrough_shots"
@@ -66,12 +67,14 @@ def incorporate_round(c, biome_key="T", phrames=1500):
     press(c, biome_key, 5)  # navigate to biome
     time.sleep(0.3)
     # Druid E (Hadamard) on all plots — excites qubits off ground eigenstate
-    press(c, "0", 3)        # Druid hat
+    hats = hats_from(lambda action, **kw: go(c, action, **kw),
+                     lambda key, settle: press(c, key, settle))
+    hats.wear("druid", settle=3)
     for pk in PLOT_KEYS:
         press(c, pk, 2)
         press(c, "E", 3)
-    # Icon F — start Berry-phase tracking (do NOT re-press '5' between track + incorporate)
-    press(c, "5", 3)        # Icon hat
+    # Icon F — start Berry-phase tracking (do NOT re-press the Icon hat key between track + incorporate)
+    hats.wear("icon", settle=3)
     for pk in PLOT_KEYS:
         press(c, pk, 2)
         press(c, "F", 3)
@@ -129,12 +132,12 @@ def run_campaign():
 
         # ── 1. SELF tab screenshot ────────────────────────────────────────────
         print("\n── SELF tab screenshot ──")
-        press(c, "X", 5)        # open X surface (SELF / ARC tabs)
+        go(c, "show_page", page="controls/self")
         time.sleep(1.0)         # let content render
         p = shot(c, "SELF_tab_verify")
         report["self_screenshot"] = p
         print(f"  screenshot → {p}")
-        press(c, "ESCAPE", 5)   # close X
+        press(c, "ESCAPE", 5)   # close Self
 
         # ── 2. Save/load validation (write-only tests only) ──────────────────────
         # CRITICAL: do NOT call load_game in headed mode — even for an invalid slot,
@@ -179,19 +182,29 @@ def run_campaign():
         f = get_flags(c); s = get_sig(c)
         print(f"  after Village rounds: flags={sorted(f)} sig={s}")
 
-        # Discover more biomes (up to 10) so I/O/P keys map to new biomes
-        print("\n  Discovering biomes...")
+        # Chart more places (up to 10) so I/O/P keys map to new biomes. Each is charted
+        # from the graph that holds it: the rig's `chart` verb is the Captain's R.
+        print("\n  Charting places...")
         new_biomes = []
         for i in range(10):
-            r = go(c, "discover_biome")
-            db = r.get("discover_biome") or {}
-            bname = db.get("biome_name") or db.get("name") or db.get("biome") or "?"
-            ok = db.get("success") or db.get("ok") or (db.get("error") is None and bname != "?")
-            print(f"    discover {i+1}: {bname} ok={ok} raw={json.dumps(db, ensure_ascii=False)[:80]}")
-            if ok and bname != "?":
+            tree = ((go(c, "world_tree").get("world_tree") or {}).get("world_tree")) or {}
+            nodes = tree.get("nodes", {})
+            pick = next((n for n in nodes.values()
+                         if not n.get("charted") and n.get("authored")
+                         and nodes.get(n.get("parent", ""), {}).get("charted", True)), None)
+            if pick is None:
+                print("    (nothing left to chart)")
+                break
+            up = nodes.get(pick.get("parent", ""), {})
+            r = go(c, "chart", biome=up.get("name", ""), register_id=int(pick.get("register", -1)))
+            db = r.get("chart") or {}
+            bname = pick.get("name", "?")
+            ok = bool(db.get("success"))
+            print(f"    chart {i+1}: {bname} ok={ok} raw={json.dumps(db, ensure_ascii=False)[:80]}")
+            if ok:
                 new_biomes.append(bname)
-            if db.get("error") and "cost" in str(db.get("error", "")):
-                print("    (cost blocked — stopping discovers)")
+            elif "price" in str(db.get("error", db.get("message", ""))) or "short" in str(db):
+                print("    (price blocked — stopping charts)")
                 break
 
         # Incorporate from newly discovered biomes on I, O, P keys

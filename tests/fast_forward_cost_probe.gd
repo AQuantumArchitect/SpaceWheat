@@ -1,5 +1,7 @@
 extends SceneTree
 
+const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
+
 
 func _init() -> void:
 	call_deferred("_run")
@@ -28,6 +30,7 @@ func _run() -> void:
 		return
 
 	var farm = app.game_root.farm
+	preload("res://tests/chart_opening.gd").charge(farm)
 	var shell = app.get_player_shell()
 	var input = shell.current_farm_ui.instrument_input
 	var instrument = InstrumentLocator.resolve_quantum_instrument(shell)
@@ -36,7 +39,9 @@ func _run() -> void:
 	root.get_node("ActiveBiomeManager").set_active_biome("StarterForest")
 	await process_frame
 	input._select_plot(0, "G")
-	input.invoke_action("F") # Attend first so the next F resolves to Fast-Fwd.
+	var play_key: String = ToolConfig.verb_key(ToolConfig.hat_for_action("play_forward"), "play_forward")
+	var back_key: String = ToolConfig.verb_key(ToolConfig.hat_for_action("play_back"), "play_back")
+	input.invoke_action(play_key) # The first press: a live, running world, so this is Fast-Fwd.
 
 	var chip: Dictionary = shell.ui_context_controller._build_frame_actions("ace")["F"]
 	var skips: Array = []
@@ -49,17 +54,17 @@ func _run() -> void:
 			presses.append(result))
 
 	economy.set_resource("🍞", 3, "probe")
-	input.invoke_action("F")
+	input.invoke_action(play_key)
 	var single := _sample(economy, skips, presses)
 
 	var berry = farm.grid.get_biome("StarterForest").quantum_computer.berry_register
 	berry.start_tracking(0)
 	berry.set_ripe_threshold(0, 1e9)
-	input.invoke_action("F")
+	input.invoke_action(play_key)
 	var tracked := _sample(economy, skips, presses)
 
 	economy.set_resource("🍞", 0, "probe")
-	input.invoke_action("F")
+	input.invoke_action(play_key)
 	var refused := _sample(economy, skips, presses)
 	var toast = shell._topmost_toast()
 	refused["route"] = toast.home_key if toast else ""
@@ -67,10 +72,35 @@ func _run() -> void:
 	# This is the direct instrument entry point used by the rig listener.
 	instrument.time_skip(120)
 	var direct := _sample(economy, skips, presses)
+	# Play on a paused world: it plays on, free, and skips nothing.
+	economy.set_resource("🍞", 3, "probe")
+	shell._set_global_paused(true)
+	var clock_before: float = farm.session_clock_s
+	input.invoke_action(play_key)
+	var resumed := _sample(economy, skips, presses)
+	resumed["paused"] = shell.paused
+	resumed["clock_moved"] = farm.session_clock_s - clock_before
+
+	# Play in the past: the playhead goes forward; nothing is paid and the clock stands.
+	farm.time_skip_phrames(600)
+	skips.clear()
+	input.invoke_action(back_key)
+	farm.transport_seek(farm.session_clock_s * 0.5)
+	var head_before: float = farm.time_history.playhead_s
+	clock_before = farm.session_clock_s
+	input.invoke_action(play_key)
+	for _frame in range(3):
+		await process_frame
+	var past := _sample(economy, skips, presses)
+	past["was_past"] = farm.is_past()
+	past["head_moved"] = farm.time_history.playhead_s - head_before
+	past["clock_moved"] = farm.session_clock_s - clock_before
+	farm.transport_now()
+
 	var restored_costs := await _restore_older_graph(farm)
 	print("FAST_FORWARD_COST ", JSON.stringify({
 		"chip": chip, "single": single, "tracked": tracked, "refused": refused, "direct": direct,
-		"restored_costs": restored_costs,
+		"restored_costs": restored_costs, "resumed": resumed, "past": past,
 	}))
 	quit()
 

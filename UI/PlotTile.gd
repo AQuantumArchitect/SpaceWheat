@@ -30,6 +30,7 @@ const LONG_PRESS_TIME = 0.5
 
 # Performance optimization: Dirty flag for event-driven updates
 var _visuals_dirty: bool = true  # Start dirty to ensure initial draw
+var _planted: bool = false  # the data says a plant is here (process also needs the tile drawn)
 
 # UI elements (will be created in _ready)
 var background: ColorRect
@@ -101,7 +102,7 @@ func _ready():
 
 	# Empty tiles do not tick. There is no _physics_process here — leaving
 	# physics on dispatched 192 idle callbacks at PHRAME_HZ for nothing.
-	set_process(false)
+	_sync_process()
 	set_physics_process(false)
 	_visuals_dirty = true  # Ensure first update when data arrives
 
@@ -249,7 +250,7 @@ func _process(delta):
 
 ## REMOVED: _gui_input() was dead code - PlotTile has mouse_filter=IGNORE
 ## Input is now handled by PlotGridDisplay._input() for plots
-## and QuantumForceGraph._unhandled_input() for bubbles
+## and QuantumField3D._gui_input() for bubbles
 
 
 func _update_visuals():
@@ -385,6 +386,21 @@ func set_checkbox_selected(selected: bool) -> void:
 func _notification(what):
 	if what == NOTIFICATION_RESIZED:
 		_layout_elements()
+	elif what == NOTIFICATION_VISIBILITY_CHANGED:
+		_sync_process()
+
+
+## A tile ticks only while it is drawn: planted AND visible in the tree. A tile
+## of a graph the player does not stand in is hidden by the biome filter and
+## does no per-frame work; when it is drawn again it repaints from its current
+## data at once (the filter refreshes it from the farm as it shows it).
+func _sync_process() -> void:
+	var want: bool = _planted and is_visible_in_tree()
+	if is_processing() == want:
+		return
+	set_process(want)
+	if want:
+		_visuals_dirty = true
 
 
 func _layout_elements():
@@ -669,8 +685,8 @@ func set_plot_data(plot_data, pos: Vector2i, index: int = -1):
 	if bank_label:
 		bank_label.text = str(plot_data.get("bank_text", "")) if plot_data is Dictionary else ""
 	var is_planted = plot_data != null and bool(plot_data.get("is_planted", false))
-	if is_processing() != is_planted:
-		set_process(is_planted)
+	_planted = is_planted
+	_sync_process()
 	_update_visuals()
 	queue_redraw()
 

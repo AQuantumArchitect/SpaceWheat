@@ -306,14 +306,13 @@ def test_viz_cost_has_a_named_ledger_that_ships():
     sampler = _read(SAMPLER)
     assert "snap[\"viz\"]" in sampler
     assert "\"viz_field3d\"" in sampler, (
-        "the default renderer is QuantumField3D, not the 2D force graph — "
+        "the renderer is QuantumField3D — "
         "that key must be in the non-overlapping accounted set"
     )
 
 
-def test_the_default_3d_field_records_its_tick():
-    """GameRoot._field3d_enabled defaults ON. Timing only QuantumForceGraph
-    would name a renderer the player is not looking at."""
+def test_the_field_records_its_tick():
+    """The field is the one renderer; its tick and its seams are timed."""
     src = _read(FIELD3D)
     assert "FrameCostLedger.add_us(\"viz_field3d\"" in src
     for key in ("viz_field3d_force", "viz_field3d_bubbles", "viz_field3d_edges"):
@@ -323,9 +322,6 @@ def test_the_default_3d_field_records_its_tick():
     assert "FrameCostLedger.add_us(\"viz_farm_physics_rest\"" in farm
     pgd = _read(ROOT / "UI/PlotGridDisplay.gd")
     assert "FrameCostLedger.add_us(\"viz_pgd\"" in pgd
-    force = _read(ROOT / "Core/Visualization/QuantumForceGraph.gd")
-    assert "FrameCostLedger.add_us(\"viz_force_process\"" in force
-    assert "FrameCostLedger.add_us(\"viz_force_draw\"" in force
 
 
 def test_web_builds_read_the_same_switches_from_the_query_string():
@@ -371,10 +367,7 @@ def test_perf_hitch_logs_go_through_the_tagged_logger():
     assert "engine_minus_script_share" in sampler
     field = _read(FIELD3D)
     assert 'vc.hitch("viz_field3d"' in field
-    root = _read(ROOT / "scenes/GameRoot.gd")
-    assert "RuntimeEnv.classic_2d()" in root
     desktop = _read(ROOT / "tools/profiling_kit/run_desktop.py")
-    assert "--classic-2d" in desktop
     assert "--headless" in desktop
     assert "find_exe" in desktop
 

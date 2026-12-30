@@ -73,7 +73,6 @@ def test_the_retired_marks_are_not_built_any_more():
         assert gone not in spawn, f"_spawn still builds {gone}"
     for gone in ("_build_phi_lights", "_hide_phi_light", "_lights", "LIGHT_RADIUS", "VC.ripeness"):
         assert gone not in src, f"{gone} is a retired mark"
-    assert "ripeness" not in (ROOT / "Core/Visualization/VisualizationConstants.gd").read_text(encoding="utf-8")
 
 
 def test_multi_live_reaches_the_field_from_the_one_asker_and_not_from_input():
@@ -91,6 +90,15 @@ def test_the_cage_meshes_are_built_once_and_shared():
 
 # ------------------------------------------------------------------- the drive
 
+def _stand_in_the_forest(rig):
+    """A new game stands in the root; the test reads a booted Forest, so walk there by key."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "\U0001F344" / "\U0001F9EA"))
+    from honest_opening import HonestDrive
+    HonestDrive(rig, log=lambda *_a, **_k: None).to_biome("StarterForest")
+
+
 def test_the_cage_on_a_booted_biome(rig_boot, tmp_path):
     rig, _ = rig_boot(
         scenario_id="new_game_easy",
@@ -98,7 +106,8 @@ def test_the_cage_on_a_booted_biome(rig_boot, tmp_path):
         listener_log_path=tmp_path / "rig.log",
         extra_env={"RIG_UNLOCK_ALL": "0", "RIG_MOUNT_FIELD": "1"},
     )
-    turns = count(1)
+    _stand_in_the_forest(rig)
+    turns = count(10_000)
 
     def turn(action, **kwargs):
         kwargs.setdefault("timeout_s", 60)

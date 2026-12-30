@@ -69,10 +69,12 @@ Chatter is not evidence: drawing a line collapses nothing, only a strike does.
 
 ## 4. Nesting is conditioning: fractal worlds are descent
 
-`🌲›🦅›🩸` means: given 🌲, given 🦅 (a register in 🌲's child world), the 🩸 pole.
-Injecting an icon pair can open a fractal child world under a register
-(`FractalWorldService.on_inject`). That child biome is the child scope, and stepping into
-it is `›` (the verb ⤵). The game doesn't write `›` lines yet.
+`›` writes a place: the registers from the root down to a graph, each written as its pole pair,
+joined by `›` with no spaces. `👥🌾›💰⚙›👥🍞` is the Woodlot: the root graph 👥🌾, the inside of
+its 💰⚙ register, the inside of that graph's 👥🍞 register. Stepping into a register's inside is
+one `›` further (the Captain's Chart); going Up removes the last pair. An arc of the story names
+its place this way, and the Arc page indents a section one `›` for each step below the graph you
+stand in.
 
 ## 5. Normalisation
 
@@ -119,7 +121,7 @@ a qubit in the world. Those two collisions are deliberate.
 | observe | 📏 | **❗** | a strike; `❗ 🦅` ≡ `🦅!1` (the `!` mark made a verb) |
 | attend | 👁 | **❔** | Inspect; chatter; dark stays the ASCII `?` suffix |
 | verify | 🧪 | **🚦** | a gate check: ✅ green, ❌ red, unlit = dark |
-| commit | 📍 | **📌** | gather after a strike (pays the bank) |
+| commit | 📍 | **📌** | gather after a strike (pays the bank); also the mark under a plot whose probe the chart holds (Gather pays it and it stays) |
 | possibility | 🔮 | **⤵** | step into a fractal child world |
 | resonance | 〰 | **🟰** | two readings agree |
 | tension | ⚡ | **⚠** | two readings disagree |
@@ -556,6 +558,8 @@ gate      := "⟨" glyph "|" ( " ≥ " | " ≤ " ) "[" num [ "~" ] "]"
 now       := "now " ( "[" num [ "~" ] "]" | glyph "?" )   follows its gate; a gate is followed by it
 compare   := count ( " ≥ " | " ≤ " ) count               ledger scope only
 light     := "🚦" [ "✅" | "❌" ]                         last, at most once
+path      := pair { "›" pair }                           a place: registers from the root, no spaces
+pair      := glyph glyph                                 a register, pole_0 first
 ```
 
 **A count parses uniquely.** A count is a run of digits (then an optional `~`), or a lone `?`,
@@ -592,6 +596,48 @@ is no OS fallback, and no font may be added); so are the subscripts `₁ ₂` of
 which are drawn as small low digits. `UI/Widgets/GlyphPage.gd` shows a scope header and up to
 six lines per page with a selected row. `Core/Story/ProjectionTable.gd` has a `menus` surface
 for the screens that will use them.
+
+## 17. The quoted faction name: `Debt Wardens '⛓💸'`
+
+A faction is written as its English name, a space, then its **naming pair** in single
+quotes. The naming pair is one of the faction's own icons that no other faction lists
+(`name_icon` in `Core/Factions/data/factions.json`, the first such pair in the faction's
+icon list). **Inside the quotes the order is south pole, then north pole** (`pole_1`
+then `pole_0` in `icons.json`). This is the one place the south pole comes first. Every
+bare pole pair everywhere else in the language, such as `👥🍞` or a dark `🐇🦌?`, stays
+north first.
+
+```
+Debt Wardens '⛓💸'        south ⛓ (pole_1), north 💸 (pole_0)
+```
+
+The poles are written canonical (§5: no variation selector), though the stored pair may
+carry one. A scope and a glyph sentence never hold the quoted name; it stands beside
+them. A label with no room for the name shows the quoted pair alone, `'⛓💸'`: the pair
+is the faction's name.
+
+Only a faction is written this way. A biome may carry the same English name as a faction,
+and it prints its own label: the Atlas dresses a node by its kind, never by its name.
+
+The quoted name is for display only. The stored key, save data, the scope string
+(`faction/Debt Wardens@xxxx`, §1) and every lookup keep the bare English name.
+`FactionRegistry.display_name(name)` writes the form (a name that is not a registered
+faction with a naming pair comes back unchanged), and every place that prints a faction
+to the player goes through it.
+
+Grammar, pinned by `tests/test_glyph_language.py` (`parse_faction_name`):
+
+```
+fname     := [ Name " " ] fshort                       without the Name it is the short form
+fshort    := "'" glyph [WJ] glyph "'"                  south glyph first, then north glyph, both canonical
+Name      := letters, with ' and - and single spaces; it begins with a letter
+WJ        := U+2060 WORD JOINER
+```
+
+`WJ` is layout only. It is not a glyph and changes nothing said: a label that wraps (the
+Eigenstate roster) puts it between the two poles so the line cannot break inside the pair.
+It is accepted in that one position and nowhere else. A scope's `Name` never holds a
+quoted pair, so a dressed name used as a key does not parse.
 
 ## Not ported
 

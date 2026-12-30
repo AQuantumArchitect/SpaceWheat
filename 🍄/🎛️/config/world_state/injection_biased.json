@@ -12,10 +12,9 @@
         "⚙": 90,
         "🔥": 90
     },
-    "unlocked_biomes": [
+    "charted": [
         "StarterForest",
-        "Village",
-        "BioticFlux"
+        "Village"
     ],
     "active_biome": "Village",
     "known_icons": [

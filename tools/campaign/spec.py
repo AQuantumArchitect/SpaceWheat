@@ -6,8 +6,9 @@ story. Model: Campaign > Act > Chapter > Beat.
   * A beat OPENS when every beat in `requires` is complete (and its optional
     `trigger` predicates hold — used only for player choices such as which
     village path to take).
-  * An offered beat (`offer`) waits on the Arc tab for Accept, then completes
-    when its `objective` holds and the player claims it.
+  * An offered beat (`offer`) is taken as it is offered and completes by itself
+    when its `objective` holds. A beat with a `branch_group` waits on the Arc
+    for Accept first.
   * A beat with no `offer` completes the moment it opens and its objective
     holds (milestones such as First Harvest).
   * `on_open` effects (standing grants, unlocks, world changes) apply when the
@@ -27,6 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC_PATH = ROOT / "Core" / "Campaign" / "campaign.json"
+TOOLCONFIG_PATH = ROOT / "Core" / "GameState" / "ToolConfig.gd"
 
 # Post-game campaigns share global act numbers starting here (act = 7 + campaign_act - 1).
 POSTGAME_ACT_BASE = 7
@@ -36,8 +38,45 @@ class SpecError(ValueError):
     pass
 
 
+def block(src: str, const_name: str) -> str:
+    """The `{...}` literal of GDScript const `const_name` in `src` ("" if absent)."""
+    m = re.search(r"const %s\s*(?::\s*\w+\s*)?:?=\s*\{" % const_name, src)
+    if not m:
+        return ""
+    i = m.end() - 1
+    depth = 0
+    for j, ch in enumerate(src[i:], i):
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return src[i : j + 1]
+    return ""
+
+
+def hat_keys() -> dict:
+    """frame id -> hat key, read from ToolConfig.gd (the one table)."""
+    src = TOOLCONFIG_PATH.read_text(encoding="utf-8")
+    names = dict(re.findall(r'const (FRAME_[A-Z]+)\s*:=\s*"([a-z]+)"', src))
+    body = block(src, "HAT_KEY_TO_FRAME")
+    return {names[f]: k for k, f in re.findall(r'"([0-9\x60])"\s*:\s*(FRAME_[A-Z]+)', body)}
+
+
+def frame_ids() -> set:
+    """The frame ids a beat or lesson may name as its `hat`."""
+    return set(hat_keys())
+
+
 def load(path: Path | None = None) -> dict:
-    return json.loads((path or SPEC_PATH).read_text(encoding="utf-8"))
+    """The spec, with `params.hat` filled from ToolConfig.gd so text can say
+    {$hat.<id>}. campaign.json never stores a hat key."""
+    spec = json.loads((path or SPEC_PATH).read_text(encoding="utf-8"))
+    params = spec.setdefault("params", {})
+    if "hat" in params:
+        raise SpecError("hat keys come from ToolConfig.gd")
+    params["hat"] = hat_keys()
+    return spec
 
 
 def _lookup(params: dict, ref: str):
@@ -135,13 +174,64 @@ def ancestors(spec: dict, beat_id: str, index: dict | None = None) -> list:
     return order
 
 
+# --------------------------------------------------------------- world tree
+#
+# `world_tree` in the spec: the one place a node's parent, hanging icon, seat,
+# door and price are written. Build, validate and fixture_order read rows
+# through these functions and nothing else.
+
+def tree_rows(spec: dict) -> list:
+    """The rows of the world tree, in authored order (the first is the root)."""
+    return list(spec.get("world_tree", {}).get("nodes", []))
+
+
+def node_for_path(spec: dict, pairs: list) -> dict | None:
+    """The row whose path is `pairs` (icon pairs from the root), or None."""
+    return next((r for r in tree_rows(spec) if list(r["path"]) == list(pairs)), None)
+
+
+def place_name(spec: dict, pairs: list) -> str:
+    """The name of the place at that path, "" when no row sits there."""
+    row = node_for_path(spec, pairs)
+    return row["name"] if row else ""
+
+
+def parent_row(spec: dict, row: dict):
+    """The row this row hangs from (its path minus the last pair), or None for the root."""
+    path = list(row["path"])[:-1]
+    if not path:
+        return None
+    return next((r for r in tree_rows(spec) if list(r["path"]) == path), None)
+
+
+def door_charts(spec: dict) -> dict:
+    """{door beat id: node name} for every door beat that is not "boot", in the
+    reading order of the beats (the order the compiled `charts` table keeps)."""
+    by_beat = {}
+    for row in tree_rows(spec):
+        for beat_id in row["door"]:
+            if beat_id != "boot":
+                by_beat[beat_id] = row["name"]
+    return {b["id"]: by_beat[b["id"]]
+            for _c, _a, _ch, b in iter_beats(spec, resolved=False) if b["id"] in by_beat}
+
+
+def start_biomes(spec: dict) -> list:
+    """The free opening, as the validator models it: every row whose door is
+    "boot" and whose price is free. A fresh boot charts only the root; the player
+    charts the others for nothing, so the replay treats them as open from the start."""
+    return [r["name"] for r in tree_rows(spec) if r["door"] == ["boot"] and not r["price"]]
+
+
 # --------------------------------------------------------------------- arcs
 #
 # The arcs layer (docs/design/ARC_CHARGE_STRUCTURE.md). Per campaign, next to
 # `acts`: an `arcs` list. An arc is an ordered list of STEPS; a step is a list
 # of 1 to 6 CHARGES open together; a charge is {"beat": id}, {"arc": id},
 # {"lesson": id} or {"branch": group}. An offered beat takes one Charge slot, a
-# milestone (a beat with no `offer`) takes none, a nested arc takes its peak.
+# milestone (a beat with no `offer`) takes none, and neither does a nested arc:
+# arcs nest as places nest, so its charges are counted on its own place. An arc's
+# peak is its own widest step.
 
 CHARGE_ALLOTMENT = 6
 STEP_WIDTH_MAX = 6
@@ -172,31 +262,26 @@ def _is_offered(beat: dict) -> bool:
     return beat.get("offer") is not None
 
 
-def charge_slots(spec: dict, charge: dict, _beats=None, _arcs=None, _stack=()) -> int:
-    """Charge slots the charge needs while open (a nested arc: its peak)."""
+def charge_slots(spec: dict, charge: dict, _beats=None) -> int:
+    """Charge slots the charge takes in its own arc's step (a nested arc: none)."""
     beats = _beats if _beats is not None else beats_by_id(spec)
-    arcs = _arcs if _arcs is not None else arcs_by_id(spec)
     kind = charge_kind(charge)
     if kind == "beat":
         entry = beats.get(charge["beat"])
         return 1 if entry and _is_offered(entry[3]) else 0
     if kind in ("lesson", "branch"):
         return 1
-    aid = charge["arc"]
-    if aid not in arcs or aid in _stack:
-        return 0
-    return arc_peak(spec, arcs[aid][1], beats, arcs, _stack + (aid,))
+    return 0
 
 
-def step_slots(spec: dict, step: list, _beats=None, _arcs=None, _stack=()) -> int:
-    return sum(charge_slots(spec, c, _beats, _arcs, _stack) for c in step)
+def step_slots(spec: dict, step: list, _beats=None) -> int:
+    return sum(charge_slots(spec, c, _beats) for c in step)
 
 
-def arc_peak(spec: dict, arc: dict, _beats=None, _arcs=None, _stack=()) -> int:
-    """The most slots the arc can need at once: the widest of its steps."""
+def arc_peak(spec: dict, arc: dict, _beats=None) -> int:
+    """The widest of the arc's own steps, in slots."""
     beats = _beats if _beats is not None else beats_by_id(spec)
-    arcs = _arcs if _arcs is not None else arcs_by_id(spec)
-    return max((step_slots(spec, s, beats, arcs, _stack + (arc["id"],)) for s in arc["steps"]), default=0)
+    return max((step_slots(spec, s, beats) for s in arc["steps"]), default=0)
 
 
 def arc_depth(spec: dict, arc: dict, _arcs=None, _stack=()) -> int:
@@ -242,6 +327,30 @@ def nested_arc_ids(spec: dict) -> set:
     return {ch["arc"] for _c, a in iter_arcs(spec) for st in a["steps"] for ch in st if "arc" in ch}
 
 
+def arc_act(spec: dict, arc: dict) -> int:
+    """The arc's act, derived: the least campaign-local act of the beats it
+    holds (nested arcs included); a lesson counts as act 0."""
+    act_of = {b["id"]: int(a["act"]) for _c, a, _ch, b in iter_beats(spec, resolved=False)}
+    arcs = arcs_by_id(spec)
+    acts: list = []
+
+    def walk(a: dict, stack: tuple):
+        for step in a["steps"]:
+            for ch in step:
+                kind = charge_kind(ch)
+                if kind == "lesson":
+                    acts.append(0)
+                elif kind == "arc":
+                    nid = ch["arc"]
+                    if nid in arcs and nid not in stack:
+                        walk(arcs[nid][1], stack + (nid,))
+                else:
+                    acts.extend(act_of[b] for b in charge_beats(spec, ch, arcs) if b in act_of)
+
+    walk(arc, (arc["id"],))
+    return min(acts, default=0)
+
+
 def beat_arc_index(spec: dict) -> dict:
     """beat id -> {"arc": innermost arc id, "step": step index in that arc}."""
     out: dict = {}
@@ -259,47 +368,51 @@ def arc_of(spec: dict, beat_id: str):
     return beat_arc_index(spec).get(beat_id)
 
 
-def _first_offered(spec: dict, charge: dict, arcs: dict, beats: dict, _stack=()) -> list:
-    """The offered beats a charge opens with: a beat itself, or a nested arc's
-    first step, recursively."""
-    if "arc" in charge:
-        aid = charge["arc"]
-        if aid not in arcs or aid in _stack or not arcs[aid][1]["steps"]:
-            return []
-        out: list = []
-        for ch in arcs[aid][1]["steps"][0]:
-            out += _first_offered(spec, ch, arcs, beats, _stack + (aid,))
-        return out
-    return [b for b in charge_beats(spec, charge, arcs) if b in beats and _is_offered(beats[b][3])]
-
-
-def step_open_waits(spec: dict) -> list:
-    """Where charges of one step open at different times.
-
-    A step opens when every charge in it has its outside `requires` (design
-    section 2), so a charge whose own `requires` hold early would still wait
-    for its step-mates'. `fold_arc_order` does not model that wait (the game
-    today opens each beat on its own requires), so it is stricter than
-    `requires` only once Accept takes a whole arc. Returns (arc id, step index,
-    beat, sorted beats it would wait for), over the folded spec."""
-    folded = fold_arc_order(spec)
-    beats = beats_by_id(folded)
-    arcs = arcs_by_id(folded)
-    out = []
-    for _c, a in iter_arcs(folded):
-        inside = set(arc_beats(folded, a, arcs))
+def lesson_arc_index(spec: dict) -> dict:
+    """lesson (tutorial_teaches) -> {"arc": id, "step": index}: beat_arc_index's twin."""
+    out: dict = {}
+    for _c, a in iter_arcs(spec):
         for k, step in enumerate(a["steps"]):
-            if len(step) < 2:
-                continue
-            anc = {}
             for ch in step:
-                for b in _first_offered(folded, ch, arcs, beats):
-                    anc[b] = set(ancestors(folded, b, beats))
-            union = set().union(*anc.values()) if anc else set()
-            for b, own in anc.items():
-                extra = union - own - inside
-                if extra:
-                    out.append((a["id"], k, b, sorted(extra)))
+                if "lesson" in ch:
+                    out.setdefault(ch["lesson"], {"arc": a["id"], "step": k})
+    return out
+
+
+def is_place_path(at) -> bool:
+    """True when `at` is written as a place: a non-empty list of "N/S" strings."""
+    return isinstance(at, list) and bool(at) and all(isinstance(p, str) and "/" in p for p in at)
+
+
+def place_of_beats(spec: dict) -> dict:
+    """beat id -> the `at` of its innermost arc. An arc whose `at` is missing or
+    not written as a place gives none (the validator reports the arc)."""
+    arcs = arcs_by_id(spec)
+    out = {}
+    for bid, v in beat_arc_index(spec).items():
+        at = arcs[v["arc"]][1].get("at")
+        if is_place_path(at):
+            out[bid] = at
+    return out
+
+
+def arc_order_waits(spec: dict, folded: dict | None = None) -> list:
+    """The waits the arcs add to play.
+
+    The game opens a beat on its compiled `requires` alone, and build.py
+    compiles the folded ones (`fold_arc_order`). So the arcs hold a beat back
+    behind another exactly where folding added to what its author wrote;
+    charges that share a step never wait for each other. Returns (arc id, step
+    index, beat, the beats folding added), in beat order."""
+    folded = fold_arc_order(spec) if folded is None else folded
+    written = beats_by_id(spec)
+    where = beat_arc_index(spec)
+    out = []
+    for bid, entry in beats_by_id(folded).items():
+        had = written[bid][3].get("requires", [])
+        added = [x for x in entry[3].get("requires", []) if x not in had]
+        if added:
+            out.append((where[bid]["arc"], where[bid]["step"], bid, added))
     return out
 
 
@@ -307,11 +420,12 @@ def fold_arc_order(spec: dict) -> dict:
     """Deep copy of the spec whose `requires` also carry the step order: every
     offered beat of step k+1 gains every beat of step k (nested arcs flattened,
     and a nested arc's beats inherit the wait of the charge that holds them).
-    Milestones never wait for a step. With one step per arc, nothing is added,
-    so the real campaign folds to itself."""
+    Milestones never wait for a step. It adds only waits not already implied by
+    `requires`, so an arc order the graph already holds moves nothing."""
     out = copy.deepcopy(spec)
     arcs = arcs_by_id(out)
     index = {b["id"]: b for _c, _a, _ch, b in iter_beats(out, resolved=False)}
+    original = beats_by_id(spec)
     extra: dict = {}
 
     def walk(arc: dict, inherited: list, stack: tuple):
@@ -334,6 +448,10 @@ def fold_arc_order(spec: dict) -> dict:
         if a["id"] not in top:
             walk(a, [], (a["id"],))
     for bid, add in extra.items():
+        implied = set(ancestors(spec, bid, original))
+        add = [x for x in add if x not in implied]
+        if not add:
+            continue
         req = index[bid].setdefault("requires", [])
         for x in add:
             if x != bid and x not in req:

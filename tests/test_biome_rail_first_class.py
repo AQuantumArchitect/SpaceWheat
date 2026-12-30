@@ -10,7 +10,8 @@ ratchets pin the rail's grammar so the bar can be removed without regressing
 the mouse-first pass:
 
   1. a rail dive captures old BEFORE the set and emits biome_confirmed only when
-     the switch actually landed (set_active_biome silently no-ops mid-transition);
+     the switch actually landed; a refusal speaks the message set_active_biome
+     returns (anti-gating);
   2. FarmView routes biome_confirmed to the shared QII.confirm_biome_switch tail;
   3. every orb says its name and bracketed key (say-the-click needs screen words);
   4. every ASSIGNED slot gets an orb — placeholders included — because keyboard
@@ -29,14 +30,21 @@ def _field() -> str:
 
 def test_rail_click_gets_the_same_confirm_as_keyboard() -> None:
     field = _field()
-    # The dive helper: old captured before the set, emit only on a real switch,
-    # refusal spoken when the crossing is refused (anti-gating).
+    # The dive helper: old captured before the set, the returned refusal is spoken,
+    # and the confirm is emitted only when the switch landed (anti-gating).
     assert "signal biome_confirmed(old_biome: String, new_biome: String, key: String)" in field
     assert "func _dive_to_biome(nm: String) -> void:" in field
     assert 'var old := str(abm.get_active_biome())' in field
-    assert "abm.set_active_biome(nm)" in field
-    assert "biome_confirmed.emit(old, nm, key)" in field
-    assert '_toast("mid-crossing' in field
+    dive = field.split("func _dive_to_biome", 1)[1].split("\nfunc ", 1)[0]
+    assert dive.index("var old :=") < dive.index("var res: Dictionary = abm.set_active_biome(nm)")
+    lines = [ln.strip() for ln in dive.splitlines()]
+    refusal = lines.index('if not bool(res.get("success", false)):')
+    assert lines[refusal + 1:refusal + 4] == [
+        '_toast(str(res.get("message", "")))',
+        "elif nm != old:",
+        "biome_confirmed.emit(old, nm, key)",
+    ]
+    assert field.count("biome_confirmed.emit(") == 1
     # The pick branch routes through the helper -- no bare silent set left.
     assert "_dive_to_biome(str(bestp.name))" in field
 
@@ -61,17 +69,21 @@ def test_rail_orbs_say_their_name_and_key() -> None:
     assert '"label"' in field.split("func _clear_portals", 1)[1].split("func ", 1)[0]
 
 
-def test_rail_covers_every_assigned_slot() -> None:
+def test_rail_covers_every_place_on_the_parent_ring() -> None:
     field = _field()
-    # Slot-ordered iteration (rail order = TYUIOP order) ...
-    assert "for si in range(int(abm.get_slot_count())):" in field
-    assert "abm.get_biome_for_slot(si)" in field
-    # ... with a placeholder orb when the assigned biome isn't renderable yet.
+    # Ring-ordered iteration (rail order = TYUIOP order, the register of each sibling) ...
+    rebuild = field.split("func _rebuild_portals", 1)[1].split("\nfunc ", 1)[0]
+    assert "farm_ref.parent_ring()" in rebuild
+    assert 'bool(entry.get("charted", false))' in rebuild
+    assert 'str(entry.get("key", ""))' in rebuild
+    assert "abm.get_slot_count" not in field and "get_biome_for_slot" not in field
+    # ... with a placeholder orb when the charted place isn't renderable yet.
     assert "func _spawn_placeholder_portal(nm: String, pos: Vector3, key: String) -> void:" in field
     assert "_spawn_placeholder_portal(str(e.name), pos, str(e.key))" in field
-    # Slot reshuffles reflow the rail even when the active biome stays put.
-    assert "biome_order_changed.connect" in field
-    assert "slot_assignment_changed.connect" in field
+    # Charting or culling reflows the rail even when the active biome stays put.
+    assert "world_tree_changed.connect(_on_world_tree_changed)" in field
+    assert "world_tree_changed.disconnect(_on_world_tree_changed)" in field
+    assert "biome_order_changed" not in field and "slot_assignment_changed" not in field
 
 
 def test_cross_biome_spotlight_reaches_the_rail() -> None:

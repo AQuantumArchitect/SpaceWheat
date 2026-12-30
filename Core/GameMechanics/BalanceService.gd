@@ -13,10 +13,9 @@ const ACTION_CATALOG: Array[String] = [
 	"measure",
 	"pop",
 	"reap",
-	"discover_biome",
-	"remove_biome",
+	"chart",
+	"cull",
 	"inject_icon",
-	"remove_icon",
 	"lindblad_pump",
 	"lindblad_drain",
 	"quest_reroll",
@@ -278,7 +277,8 @@ static func _get_current_state(farm: Node):
 
 
 static func _sync_state_from_economy(farm: Node, economy) -> void:
-	var state = _get_current_state(farm)
+	# Written back only by a farm that holds the state (Farm.mirror_state).
+	var state = farm.mirror_state() if farm and farm.has_method("mirror_state") else null
 	if not state:
 		return
 	if state.has_method("ensure_balance_workbench_defaults"):

@@ -82,20 +82,61 @@ func _run() -> void:
 	var market := {"id": 3, "category": "", "resource": "🪵", "quantity": 4}
 	var arc := {"id": 4, "category": "ARC",
 		"state_predicates": [{"type": "coherence_at_least", "value": 0.3}]}
-	_check(qm.tutorial_auto_accepts(auto_step), "predicate tutorial steps auto-accept")
-	_check(qm.tutorial_auto_accepts(manual_delivery), "the mill is in the auto-accept lane")
-	_check(qm.tutorial_auto_advances(auto_step), "predicate tutorial steps auto-claim")
-	_check(not qm.tutorial_auto_advances(manual_delivery),
-		"the mill DELIVERY does not auto-claim — Commitments is the fill")
-	_check(not qm.tutorial_auto_accepts(arc), "ARC quests never auto-accept")
-	_check(not qm.tutorial_auto_advances(arc), "ARC quests never auto-claim")
+	_check(qm.signs_itself(auto_step), "a lesson signs itself")
+	_check(qm.signs_itself(manual_delivery), "a lesson with nothing to fill still signs itself")
+	_check(qm.pays_itself(auto_step), "a lesson pays itself when its bar fills")
+	_check(not qm.pays_itself(manual_delivery), "a charge with nothing to fill has nothing to pay on")
+	_check(qm.signs_itself(arc), "ARC quests sign themselves")
+	_check(qm.pays_itself(arc), "ARC quests pay themselves")
+	var deal := arc.duplicate(true)
+	deal["market_offer_id"] = 7
+	_check(not qm.signs_itself(deal), "a market quest never signs itself")
+	_check(not qm.pays_itself(deal), "a market quest never pays itself")
+	var branch := arc.duplicate(true)
+	branch["source_flag"] = "village_path_commons"
+	_check(str(qm._story_flag_by_id("village_path_commons").get("branch_group", "")) != "",
+		"village_path_commons is a branch beat")
+	_check(not qm.signs_itself(branch), "a branch beat waits for Accept")
+	_check(qm.pays_itself(branch), "a branch beat pays itself once taken")
+	# The quests the game really builds: every one carries market_offer_id, -1 for none.
+	var built := QuestPipeline.from_story_def({"state_predicates": arc["state_predicates"]}, "", 5)
+	_check(built.has("market_offer_id"), "a built quest carries the market field")
+	_check(qm.signs_itself(built) and qm.pays_itself(built), "a built story quest signs and pays itself")
+	var lesson := QuestPipeline.from_tutorial_def({"state_predicates": auto_step["state_predicates"]}, 6)
+	_check(qm.signs_itself(lesson) and qm.pays_itself(lesson), "a built lesson signs and pays itself")
 	qm.active_quests = {1: auto_step, 2: manual_delivery, 3: market, 4: arc}
 	var commitments: Array = qm.commitment_quests()
 	var ids: Array = []
 	for q in commitments:
 		ids.append(int(q.get("id", -1)))
-	_check(ids == [2, 3, 4],
-		"Commitments = manual delivery + market + ARC, insertion order; auto-advancing steps stay off the CONTRACTS board")
+	_check(ids == [3], "Commitments = market contracts only; story charges are held on the Arc", str(ids))
+
+	# --- the real offer path: a beat is taken as it is offered, a branch beat waits ---
+	qm.active_quests = {}
+	qm.story_offers = {}
+	for fid in ["first_breath", "village_path_commons"]:
+		var authored: Dictionary = qm._story_flag_by_id(fid).get("arc_quest", {})
+		qm.offer_story_quest(authored.duplicate(true), fid)
+	_check(qm.active_quests.values().map(func(q): return q.get("source_flag")) == ["first_breath"],
+		"an offered story beat signs itself")
+	_check(qm.story_offers.values().map(func(q): return q.get("source_flag")) == ["village_path_commons"],
+		"an offered branch beat waits for Accept")
+	qm.guidance_dismissed = {"first_breath": true, "village_path_commons": true}
+	_check(not qm.is_guidance_dismissed("first_breath"), "a dismissal of a beat that signs itself no longer counts")
+	_check(qm.is_guidance_dismissed("village_path_commons"), "a dismissal of a branch offer still counts")
+
+	# --- a restore alone pays nothing: the wallet and the story engine are not wired yet ---
+	# (the paid-on-load half runs through real loads in ready_charge_load_probe.gd)
+	qm.story_offers = {}
+	qm.completed_quests = []
+	var ready_id := int(qm.active_quests.keys()[0])
+	qm.active_quests[ready_id]["status"] = "ready"
+	var ready_save: Dictionary = qm.to_save_dict().duplicate(true)
+	qm.active_quests = {}
+	qm.restore_from_save_dict(ready_save)
+	_check(str(qm.active_quests.get(ready_id, {}).get("status", "")) == "ready",
+		"the restore leaves a ready charge ready, not completed with its reward dropped")
+	_check(not qm.has_completed_flag("first_breath"), "the restore does not record it as done")
 	qm.queue_free()
 
 	_finish("Gate ledger smoke")

@@ -18,7 +18,7 @@ extends RefCounted
 ##      game has a seam for it — standing raised to its standing_gte gate,
 ##      berry counters restored to its berry_* gate (the save/load seam),
 ##      atoms planted for atom_in_biome (the biome's own register add), and
-##      the biome it charted loaded (Farm.open_biome, the tail of discovery);
+##      the biome it charted loaded (Farm.restore_charted, the one path that charts);
 ##   4. its door is completed through the real accept → ready → claim path, so
 ##      has_completed_flag() is true, its teaching pair is learned and the
 ##      claim's standing reward lands;
@@ -226,7 +226,7 @@ static func _tutorial_quest(qm) -> Dictionary:
 
 ## Play out the tutorial chain through the real ready → claim path: each
 ## claim applies the step's rewards, fires its unlock_flags (loom_opens) and
-## chain-offers the next step (auto-accepted by the lane).
+## chain-offers the next step (which signs itself).
 static func _complete_tutorial(farm, qm, report: Dictionary) -> void:
 	if not farm.story_flags_fired.has("tutorial_seen") and qm.has_method("maybe_start_tutorial"):
 		qm.maybe_start_tutorial(farm)
@@ -253,47 +253,31 @@ static func _complete_tutorial(farm, qm, report: Dictionary) -> void:
 # -----------------------------------------------------------------------------
 
 static func _load_charted_biomes(farm, index: Dictionary, anc: Array, beat_id: String, report: Dictionary) -> void:
-	var charted: Array = []  # in ancestor order
+	# The player charts the free places of the opening (a boot door, no price)
+	# before any story door opens, so a fixture holds them first, then the places
+	# the ancestors' doors opened, in ancestor order.
+	var charted: Array = CampaignRuntime.opening_places()
 	for aid in anc:
-		var b := str(index[aid].get("chart", ""))
+		var b := CampaignRuntime.door_for(aid)
 		if b != "" and not (b in charted):
 			charted.append(b)
 	if charted.is_empty():
 		return
-	var router = farm._get_active_biome_router() if farm.has_method("_get_active_biome_router") else null
-	var free := 99
-	if router != null and router.has_method("get_open_slot_count"):
-		free = int(router.get_open_slot_count())
-	# Priority: biomes the target beat itself reads, then most recently charted.
-	var wanted := _biomes_in(objective_of(index[beat_id]) + trigger_of(index[beat_id]))
-	var order: Array = []
-	for b in wanted:
-		if b in charted:
-			order.append(b)
-	var rev := charted.duplicate()
-	rev.reverse()
-	for b in rev:
-		if not (b in order):
-			order.append(b)
-	var chosen: Array = []
-	for b in order:
-		if farm.grid != null and farm.grid.get_biome(b) != null:
-			chosen.append(b)  # already loaded: no slot needed
-		elif free > 0:
-			chosen.append(b)
-			free -= 1
-		else:
-			report["biomes_skipped"].append(b)
-	# Load in story order, so the slot row reads the way the road went.
+	# Every charted place is built, in story order (parents first): authored
+	# places are bounded by the tree, so there is no slot to run out of.
 	for b in charted:
-		if not (b in chosen):
+		var node_id: String = farm.world_tree.node_for_biome(b)
+		var up: String = farm.world_tree.parent(node_id)
+		if up != "" and not farm.world_tree.is_charted(up):
+			# A place hangs from a graph that is charted; its parent was left out.
+			report["biomes_skipped"].append(b)
 			continue
-		var res: Dictionary = farm.open_biome(b, false) if farm.has_method("open_biome") else {}
+		var res: Dictionary = farm.restore_charted(node_id)
 		if res.get("success", false):
 			report["biomes_loaded"].append(b)
 		else:
 			report["biomes_skipped"].append(b)
-			report["notes"].append("open_biome(%s): %s" % [b, str(res.get("message", "failed"))])
+			report["notes"].append("restore_charted(%s): %s" % [b, str(res.get("message", "failed"))])
 
 
 # -----------------------------------------------------------------------------
@@ -304,6 +288,7 @@ static func _replay_ancestor(farm, qm, index: Dictionary, aid: String, anc: Arra
 	var flag: Dictionary = qm._story_flag_by_id(aid) if qm.has_method("_story_flag_by_id") else index[aid]
 	if flag.is_empty():
 		flag = index[aid]
+	var done_before: bool = qm.has_completed_flag(aid)
 	if not farm.story_flags_fired.has(aid):
 		qm._fire_story_flag(flag, farm)
 		report["fired"].append(aid)
@@ -314,12 +299,18 @@ static func _replay_ancestor(farm, qm, index: Dictionary, aid: String, anc: Arra
 	if aq.is_empty():
 		return
 	if qm.has_completed_flag(aid):
+		if not done_before:
+			report["doors"].append(aid)
 		return
 	var q := _find_arc_quest(qm, aid)
 	if q.is_empty():
 		# StoryEngine absent (bare harness): offer it the way StoryEngine does.
 		var qid_new: int = qm.offer_story_quest(aq.duplicate(true), aid)
 		q = qm.get_quest_by_id(qid_new)
+		# A beat with nothing to fill signs and pays itself as it is offered.
+		if qm.has_completed_flag(aid):
+			report["doors"].append(aid)
+			return
 	if q.is_empty():
 		report["notes"].append("no arc quest for %s" % aid)
 		return

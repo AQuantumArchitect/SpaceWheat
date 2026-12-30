@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "\U0001F344" / "\U0001F39B️"))
 sys.path.insert(0, str(ROOT / "\U0001F344" / "\U0001F9EA"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
-from hat_keys import hats_from  # noqa: E402
+from hat_keys import hats_from, page_ids  # noqa: E402
 
 _driver = TurnDriver(start=0)
 
@@ -56,15 +56,23 @@ def main(out: Path) -> int:
         snap("empty_farm")
         hats.wear("icon", settle=5, force=True)
         snap("hat_icon")
-        for hat, name in [("merchant", "hat_merchant"), ("captain", "hat_captain"), ("ace", "hat_ace"),
-                          ("operator", "hat_operator"), ("druid", "hat_druid")]:
+        # Every other hat, in the table's order (the Spark and the Icon were shot above).
+        for entry in hats.table():
+            hat = entry["hat"]
+            if hat in ("spark", "icon"):
+                continue
             hats.wear(hat, settle=4, force=True)
-            snap(name)
-        for key, name in [("Z", "surf_z"), ("X", "surf_x"), ("C", "surf_c"), ("V", "surf_v"),
-                          ("B", "surf_b"), ("N", "surf_n"), ("M", "surf_m")]:
-            press(key, 5)
-            snap(name)
-            press(key, 3)
+            snap("hat_" + hat)
+        press("Z", 5)
+        snap("surf_z")
+        press("Z", 3)
+        for page in page_ids():
+            # A page still locked on this save does not open: no shot under its name.
+            if go("show_page", page=page).get("opened"):
+                snap("surf_" + page.replace("/", "_"))
+                press("ESCAPE", 3)
+            else:
+                print(f"locked, not captured: {page}")
         press("ESCAPE", 5)
         snap("pause_menu")
         press("ESCAPE", 4)

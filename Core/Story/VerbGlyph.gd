@@ -48,6 +48,9 @@ const TABLE := {
 	"pop": {"kind": OPERATOR, "plot": true, "form": "gather"},
 	"attend": {"kind": NON_OPERATOR, "plot": true},
 	"fast_forward": {"kind": NON_OPERATOR, "plot": false},
+	"play_back": {"kind": NON_OPERATOR, "plot": false},
+	"play_forward": {"kind": NON_OPERATOR, "plot": false},
+	"pause": {"kind": NON_OPERATOR, "plot": false},
 	"reap": {"kind": NON_OPERATOR, "plot": false},
 	# Druid
 	"hadamard": {"kind": OPERATOR, "plot": true, "form": "superpose"},
@@ -67,18 +70,18 @@ const TABLE := {
 	"bridge_anchor": {"kind": NON_OPERATOR, "plot": true},
 	"bridge_braid": {"kind": NON_OPERATOR, "plot": true},
 	# Icon
-	"remove_icon": {"kind": NON_OPERATOR, "plot": true},
 	"inspect_qubit": {"kind": NON_OPERATOR, "plot": false},
 	"inject_icon": {"kind": NON_OPERATOR, "plot": true},
+	"incorporate_icon": {"kind": NON_OPERATOR, "plot": true},
 	"toggle_berry_track": {"kind": NON_OPERATOR, "plot": true},
 	"unmark_reference": {"kind": NON_OPERATOR, "plot": false},
 	"interfere": {"kind": NON_OPERATOR, "plot": false},
 	"mark_reference": {"kind": NON_OPERATOR, "plot": true},
 	"mirror_noop": {"kind": NON_OPERATOR, "plot": false},
 	# Captain
-	"remove_biome": {"kind": NON_OPERATOR, "plot": false},
-	"forecast_biome_discovery": {"kind": NON_OPERATOR, "plot": false},
-	"discover_biome": {"kind": NON_OPERATOR, "plot": false},
+	"cull": {"kind": NON_OPERATOR, "plot": true},
+	"ascend": {"kind": NON_OPERATOR, "plot": false},
+	"chart": {"kind": NON_OPERATOR, "plot": true},
 	# Operator hat
 	"remove_gates": {"kind": NON_OPERATOR, "plot": true},
 	"inspect": {"kind": NON_OPERATOR, "plot": true},
@@ -113,7 +116,7 @@ static func poles_known(poles: Array) -> bool:
 	return poles.size() >= 2 and str(poles[0]) != "" and str(poles[1]) != ""
 
 
-## Every action id ToolConfig can put on a chip: the verb, the Shift verb, the Ctrl+Shift verb.
+## Every action id ToolConfig can put on a chip: the verb, the Shift verb, the hold-Shift verb.
 static func tool_config_verbs() -> Array:
 	var seen := {}
 	var out: Array = []
@@ -133,7 +136,7 @@ static func tool_config_verbs() -> Array:
 			for info in infos:
 				if not (info is Dictionary):
 					continue
-				for field in ["action", "shift_action", "ctrl_shift_action"]:
+				for field in ["action", "shift_action", "shift_hold_action"]:
 					if info.has(field):
 						var v := str(info[field])
 						if not seen.has(v):

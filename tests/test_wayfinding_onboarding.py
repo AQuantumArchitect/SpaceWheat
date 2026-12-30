@@ -16,7 +16,7 @@ def _step():
 
 def test_wayfinding_asks_in_order_and_keeps_its_slot():
     st = _step()
-    assert st["tutorial_step"] == 2 and st["biome"] == "StarterForest"
+    assert st["tutorial_step"] == 0 and st["biome"] == "StarterForest"
     kinds = [(p["type"], p.get("gate")) for p in st["state_predicates"]]
     assert kinds == [("active_biome_is", None), ("biome_explored", None),
                      ("gate_sequence_contains", "orbit"),

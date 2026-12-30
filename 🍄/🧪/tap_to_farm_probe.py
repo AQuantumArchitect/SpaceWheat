@@ -4,7 +4,7 @@
 The tap is routed through QII.handle_bubble_tap (the SAME validator +
 _run_action tail as the keyboard — one mechanics authority). This probe
 drives it with REAL synthetic InputEventMouseButton events via the rig
-`tap` action, so the full TouchInputManager → QuantumForceGraph →
+`tap` action, so the full TouchInputManager → QuantumField3D →
 FarmView → QII chain is exercised.
 
 Asserts:

@@ -1,7 +1,7 @@
-"""Captain discovery costs 📜 (Carrion Throne paperwork), not 🦅 — issue #103.
+"""Captain Chart costs 📜 (Carrion Throne paperwork), not 🦅 — issue #103.
 
-- Chart (campaign chart_cost) and the random Add Biome (action_costs.
-  discover_biome) charge the same 📜 price, and no 🦅.
+- Chart charges the world tree row's price (5📜 on every priced row), and no 🦅. The random
+  Add Biome (action_costs.discover_biome) is retired with the draw: its cost row is gone.
 - 📜 is not in the starting wallet; the Village board sells it from the
   first day (low-water rescue, not quest-gated), so it is buyable before the
   beat that teaches Captain — no soft lock.
@@ -18,7 +18,6 @@ sys.path.insert(0, str(ROOT / "tools" / "campaign"))
 import spec as S  # noqa: E402
 import validate as V  # noqa: E402
 
-CAMPAIGN = ROOT / "Core" / "Campaign" / "campaign.json"
 RUNTIME = ROOT / "Core" / "Quests" / "data" / "campaign_runtime.json"
 JSONL = ROOT / "Core" / "Config" / "FarmVariableGraph" / "default.jsonl"
 FACTIONS = ROOT / "Core" / "Factions" / "data" / "factions.json"
@@ -28,36 +27,41 @@ DOC = ROOT / "docs" / "design" / "CAPTAIN_LEDGER_BAILIFFS.md"
 
 
 def _spec() -> dict:
-    return json.loads(CAMPAIGN.read_text(encoding="utf-8"))
+    return S.load()
 
 
 def _chart_cost() -> dict:
-    return {k: v for k, v in _spec()["chart_cost"].items() if not k.startswith("_")}
+    """The one price every priced row of the tree carries."""
+    prices = {json.dumps(r["price"], sort_keys=True, ensure_ascii=False)
+              for r in S.tree_rows(_spec()) if r["price"]}
+    assert len(prices) == 1, prices
+    return json.loads(next(iter(prices)))
 
 
-def _discover_cost() -> dict:
-    out = {}
+def _discover_cost_rows() -> list:
+    out = []
     for line in JSONL.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         row = json.loads(line)
-        path = str(row.get("path", ""))
-        if path.startswith("action_costs.discover_biome."):
-            out[path.split(".", 2)[2]] = row["value"]
+        if "discover_biome" in str(row.get("path", "")):
+            out.append(row)
     return out
 
 
-def test_chart_and_add_biome_cost_ledger_not_eagles():
+def test_chart_costs_ledger_not_eagles_and_the_draw_has_no_price_row():
     assert _chart_cost() == {"📜": 5}
-    assert _discover_cost() == _chart_cost(), "Chart and the random Add Biome share one price"
+    assert _discover_cost_rows() == [], "the random draw is retired: it carries no cost row"
     runtime = json.loads(RUNTIME.read_text(encoding="utf-8"))
-    assert {k: v for k, v in runtime["chart_cost"].items() if not k.startswith("_")} == {"📜": 5}
+    assert "chart_cost" not in runtime, "the price is the tree's rows, not a runtime table"
 
 
 def test_chart_hints_name_the_ledger_price():
     named = 0
-    for _, _, _, b in S.iter_beats(_spec()):
-        if not b.get("chart"):
+    spec = _spec()
+    doors = S.door_charts(spec)
+    for _, _, _, b in S.iter_beats(spec):
+        if b["id"] not in doors:
             continue
         hint = str((b.get("offer") or {}).get("hint", ""))
         assert "21🦅" not in hint, b["id"]
@@ -86,7 +90,7 @@ def test_ledger_is_sold_on_the_village_board_from_day_one():
     # Reachable: the Village is a starting biome, the trade's ask grows there,
     # and 📜 is not simply handed over in the starting wallet.
     start = V.scenario_start(SCENARIO)
-    assert "Village" in start["biomes"]
+    assert "Village" in S.start_biomes(_spec())
     assert start["wallet"].get("📜", 0) == 0
     fs, bs, _ = V.load_world()
     village_atoms = {x for p in V.boot_pairs(bs, fs, "Village") for x in p}
@@ -95,9 +99,11 @@ def test_ledger_is_sold_on_the_village_board_from_day_one():
 
 def test_captain_is_taught_by_a_chart_beat_the_validator_accepts():
     spec = S.load()
-    teach = [b for _, _, _, b in S.iter_beats(spec)
-             if "captain" in b.get("on_open", {}).get("unlock", {}).get("hats", [])]
-    assert teach and all(b.get("chart") for b in teach)
+    # Stage 1b: the Captain is a start hat; Chart, Compass and Cull unlock at the flags of the
+    # two beats that teach the chart (woodlot_door, spring_door).
+    teach = [b for _, _, _, b in S.iter_beats(spec) if b.get("id") in ("woodlot_door", "spring_door")]
+    assert len(teach) == 2 and all(b["id"] in S.door_charts(spec) for b in teach)
+    assert "captain" in spec["hat_gates"]["start"]
     report = V.validate(spec)
     assert report.errors == [], report.errors
 

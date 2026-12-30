@@ -13,6 +13,10 @@ const SCENARIO_DIR = "res://Scenarios/"
 # in sync with that so `godot`, headless boot, and the rig all load the same starting world.
 # "new_game_easy" (Easy Farm) remains a selectable alternate in the NEW menu.
 const DEFAULT_SCENARIO_ID = "demos_normal"
+## One full save per story beat of a run, outside the manual slots and the autosave ring.
+const STORY_DIR := SAVE_DIR + "story/"
+## How far a header peek reads past [resource].
+const PEEK_MAX_LINES := 64
 const SAVE_ARTIFACT_INDEX_FILE = "emoji_save_index.json"
 const EMOJI_SIDECAR_SUFFIX = ".json"
 
@@ -174,6 +178,51 @@ static func save_state_to_path(state: GameState, path: String) -> int:
 	return _atomic_save(state, path)
 
 
+# =============================================================================
+# STORY SHELF — one file per story beat per run, written by the game when the beat
+# fires (SaveLoadCoordinator.shelve_story_beat). No eviction and no index file: the
+# directory is the list. Only a full reset (wipe_play_state) removes it.
+# =============================================================================
+
+static func _story_run_dir(scenario_id: String, run_id: String) -> String:
+	return STORY_DIR + scenario_id.validate_filename() + "/" + run_id.validate_filename() + "/"
+
+
+static func story_path(scenario_id: String, run_id: String, beat_id: String) -> String:
+	return _story_run_dir(scenario_id, run_id) + beat_id.validate_filename() + ".tres"
+
+
+## The same beat firing again in the same run (after an earlier save was loaded)
+## overwrites its file.
+static func save_story(state: GameState, beat_id: String, title: String) -> Error:
+	if not state:
+		return ERR_INVALID_DATA
+	state.shelf_beat_id = beat_id
+	state.shelf_title = title
+	return save_state_to_path(state, story_path(state.scenario_id, state.run_id, beat_id)) as Error
+
+
+## This run's shelf as {path, beat_id, title, clock_s}, oldest clock first. A run with no
+## id yet has shelved nothing.
+static func list_story_shelf(scenario_id: String, run_id: String) -> Array:
+	var rows: Array = []
+	var dir_path := _story_run_dir(scenario_id, run_id)
+	if run_id == "" or not DirAccess.dir_exists_absolute(dir_path):
+		return rows
+	for file in DirAccess.get_files_at(dir_path):
+		# ".tmp.tres" is a write that never finished.
+		if not file.ends_with(".tres") or file.ends_with(".tmp.tres"):
+			continue
+		var path := dir_path + file
+		var head := peek_header(path, ["session_clock_s", "shelf_beat_id", "shelf_title"])
+		if head.is_empty():
+			continue
+		rows.append({"path": path, "beat_id": str(head.shelf_beat_id),
+				"title": str(head.shelf_title), "clock_s": float(head.session_clock_s)})
+	rows.sort_custom(func(a, b): return float(a.clock_s) < float(b.clock_s))
+	return rows
+
+
 static func _atomic_save(state: GameState, path: String) -> int:
 	# Write to a .tmp file, then rename atomically.
 
@@ -214,23 +263,51 @@ static func _atomic_save(state: GameState, path: String) -> int:
 const MIN_COMPATIBLE_SAVE_VERSION = 11
 
 
-## Cheap text scan for the declared save_version — no resource load (the
-## .tres can be hundreds of KB of ρ; we only need one header line).
-static func peek_save_version(path: String) -> int:
-	var f = FileAccess.open(path, FileAccess.READ)
+## The named properties of a saved GameState, read line by line with no resource load
+## (the .tres can be hundreds of KB of ρ). Reads to [resource], then at most
+## PEEK_MAX_LINES lines. A property ResourceSaver left out was equal to its declared
+## default and is filled from it; save_version is not filled, because a missing marker
+## means "unstamped" (0). Empty when the file does not open.
+static func peek_header(path: String, keys: PackedStringArray) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
 	if not f:
-		return -1
-	var head := f.get_buffer(mini(65536, int(f.get_length()))).get_string_from_utf8()
-	f.close()
-	var m := RegEx.create_from_string("save_version = (\\d+)").search(head)
-	if m:
-		return int(m.get_string(1))
-	# No marker in the header → ancient save (pre-versioning) or not a save.
-	return 0
+		return {}
+	var out: Dictionary = {}
+	var in_resource := false
+	var lines := 0
+	while f.get_position() < f.get_length() and out.size() < keys.size():
+		var line := f.get_line()
+		if not in_resource:
+			in_resource = line == "[resource]"
+			continue
+		lines += 1
+		if lines > PEEK_MAX_LINES:
+			break
+		var at := line.find(" = ")
+		if at > 0 and keys.has(line.substr(0, at)):
+			out[line.substr(0, at)] = str_to_var(line.substr(at + 3))
+	var defaults: GameState = null
+	for key in keys:
+		if out.has(key):
+			continue
+		if key == "save_version":
+			out[key] = 0
+			continue
+		if defaults == null:
+			defaults = GameState.new()
+		out[key] = defaults.get(key)
+	return out
 
 
+static func peek_save_version(path: String) -> int:
+	return int(peek_header(path, ["save_version"]).get("save_version", -1))
+
+
+## Declared version inside the supported range: at or above the floor and not
+## newer than this build writes.
 static func is_save_compatible(path: String) -> bool:
-	return peek_save_version(path) >= MIN_COMPATIBLE_SAVE_VERSION
+	var version := peek_save_version(path)
+	return version >= MIN_COMPATIBLE_SAVE_VERSION and version <= GameState.CURRENT_SAVE_VERSION
 
 
 static func load_state(slot: int) -> GameState:
@@ -241,8 +318,8 @@ static func load_state(slot: int) -> GameState:
 	if not FileAccess.file_exists(path):
 		return null
 	if not is_save_compatible(path):
-		push_warning("SaveStore: refusing incompatible save (v%d < v%d) in slot %d — %s" % [
-			peek_save_version(path), MIN_COMPATIBLE_SAVE_VERSION, slot, path])
+		push_warning("SaveStore: refusing incompatible save (v%d, this build reads v%d..v%d) in slot %d — %s" % [
+			peek_save_version(path), MIN_COMPATIBLE_SAVE_VERSION, GameState.CURRENT_SAVE_VERSION, slot, path])
 		return null
 	var state = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as GameState
 	return state
@@ -258,8 +335,8 @@ static func load_state_by_path(save_path: String) -> GameState:
 	if not FileAccess.file_exists(path):
 		return null
 	if not is_save_compatible(path):
-		push_warning("SaveStore: refusing incompatible save (v%d < v%d) — %s" % [
-			peek_save_version(path), MIN_COMPATIBLE_SAVE_VERSION, path])
+		push_warning("SaveStore: refusing incompatible save (v%d, this build reads v%d..v%d) — %s" % [
+			peek_save_version(path), MIN_COMPATIBLE_SAVE_VERSION, GameState.CURRENT_SAVE_VERSION, path])
 		return null
 	var state = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as GameState
 	if state and (not state.known_icons or state.known_icons.size() <= 1):
@@ -349,11 +426,10 @@ static func get_save_info(slot: int) -> Dictionary:
 		"scenario": state.scenario_id,
 		"credits": money,
 		# story_flags_fired is the honest "has anything actually happened"
-		# signal — game_time (below, kept for display) is exported but never
-		# incremented anywhere in the codebase, so it reads 0.0 on every save
-		# and can't tell a real run from a stray one.
+		# signal. The session clock (below) is for display: it runs while
+		# nothing has happened yet, so it can't tell a real run from a stray one.
 		"flags_fired": state.story_flags_fired.size() if state.story_flags_fired is Dictionary else 0,
-		"playtime": state.game_time,
+		"clock_s": state.session_clock_s,
 		"grid_size": "%dx%d" % [state.grid_width, state.grid_height],
 		"save_file": artifact_meta.get("save_file", artifact_meta.get("alias_file", "")),
 		"marker_emoji": artifact_meta.get("marker_emoji", artifact_meta.get("emoji", ""))

@@ -57,15 +57,15 @@ def test_commitment_filter_excludes_auto_advancing_tutorials_at_source():
     src = QUEST_MANAGER.read_text(encoding="utf-8")
     m = re.search(r"func commitment_quests\(\).*?return out", src, re.S)
     assert m, "QuestManager.commitment_quests() missing"
-    assert "_tutorial_auto_advances" in m.group(0), (
-        "commitment_quests() must exclude auto-claiming verb lessons "
-        "(_tutorial_auto_advances), not a drift-prone re-implementation"
+    assert "_pays_itself" in m.group(0), (
+        "commitment_quests() must exclude self-paying charges "
+        "(_pays_itself), not a drift-prone re-implementation"
     )
-    assert "func tutorial_auto_accepts" in src
-    offer = src.split("func offer_tutorial_quest")[1].split("func _tutorial_auto_accepts")[0]
-    assert "_tutorial_auto_accepts" in offer, (
-        "the lane auto-accepts every tutorial step, mill included"
-    )
+    assert "func signs_itself" in src
+    for fn in ("offer_tutorial_quest", "offer_story_quest"):
+        offer = src.split("func %s(" % fn)[1].split("\nfunc ")[0]
+        assert "_signs_itself(q)" in offer, "%s must sign its story charge" % fn
+    assert "branch_group" in src.split("func _signs_itself")[1].split("\nfunc ")[0]
 
 
 def test_first_harvest_dedupe_and_handover_repredication():

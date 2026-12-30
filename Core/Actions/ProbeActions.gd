@@ -1,6 +1,8 @@
 class_name ProbeActions
 extends RefCounted
 
+const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
+
 ## ProbeActions - Core ATTEND → MEASURE → POP gameplay loop (v2 Architecture)
 ##
 ## Implements the "Ensemble + Drain" model:
@@ -104,7 +106,7 @@ static func action_attend(terminal_pool, biome, economy = null, register_id: int
 		return {
 			"success": false,
 			"error": "insufficient_resources",
-			"message": "Need %s to attend — contracts pay it (C board), and Q-gathering earns on plots you already hold." % missing
+			"message": "Need %s to attend — contracts pay it (Deals), and Q-gathering earns on plots you already hold." % missing
 		}
 
 	# 4. Emoji pair for the chosen register (for terminal display)
@@ -331,7 +333,8 @@ static func action_measure(terminal, biome, economy = null, farm = null) -> Dict
 		"drain_eta": drain_eta,
 		"ensemble_drain": not closed,
 		"projective_collapse": closed,
-		"register_id": register_id
+		"register_id": register_id,
+		"biome_name": str(terminal.bound_biome_name)
 	}
 
 
@@ -485,7 +488,6 @@ const TIER_EMOJI := "emoji"
 const TIER_ICON := "icon"
 const MULT_EMOJI := 2.0
 const MULT_ICON_ON_TOP := 2.0
-const HOME_BIOME := "TheDemos"
 const _IconRegistryScript = preload("res://Core/Factions/IconRegistry.gd")
 
 
@@ -506,12 +508,12 @@ static func vocabulary_tier(farm, north: String, south: String) -> Dictionary:
 	return none
 
 
-## The player's words: [{north, south}], the home biome's axes then the ledger.
+## The player's words: [{north, south}], the root place's axes then the ledger.
 static func vocabulary_words(farm) -> Array:
 	var out: Array = []
 	if farm == null:
 		return out
-	var home = farm.grid.get_biome(HOME_BIOME) if ("grid" in farm and farm.grid != null) else null
+	var home = farm.grid.get_biome(farm.world_tree.root_name()) if ("grid" in farm and farm.grid != null and farm.get("world_tree") != null) else null
 	if home != null and home.quantum_computer != null and home.quantum_computer.register_map != null:
 		var rm = home.quantum_computer.register_map
 		for q in range(int(rm.num_qubits)):
@@ -819,12 +821,27 @@ static func action_pop(terminal, terminal_pool, economy = null, farm = null) -> 
 	var biome_name = harvest_result.get("biome_name", "")
 	var register_id = harvest_result.get("register_id", -1)
 
-	# Gather never leaves the probe bound: the bank is paid (or was empty) and
-	# the plot goes back to unattended. rho is untouched.
+	# Gather lets the probe go: the bank is paid (or was empty) and the plot goes
+	# back to unattended. rho is untouched. A probe the chart holds stays on:
+	# only Cull lets it go.
+	if bool(terminal.held_by_chart):
+		terminal.strikes.clear()
+		terminal.state_changed.emit(terminal)
+		harvest_result["released"] = false
+		return harvest_result
 	terminal_pool.release_terminal(terminal)
 	harvest_result["released"] = true
 	_log("info", "farm", "📤", "Register %d released in %s" % [register_id, biome_name if biome_name else "biome"])
 	return harvest_result
+
+
+## The line when Reap finds nothing attended. The hats and keys are the table's.
+static func _reap_refusal_nothing_attended() -> String:
+	var attend_hat: String = ToolConfig.hat_for_action("attend")
+	var reap_hat: String = ToolConfig.hat_for_action("reap")
+	return "Nothing to reap — attend plots first (tap one, or press %s on the %s); then %s on the %s reaps every attended plot still in play." % [
+		ToolConfig.verb_key(attend_hat, "attend"), ToolConfig.get_frame_name_label(attend_hat),
+		ToolConfig.chord_phrase(ToolConfig.CHORD_SHIFT_HOLD, ToolConfig.verb_key(reap_hat, "reap", ToolConfig.CHORD_SHIFT_HOLD)), ToolConfig.get_frame_name_label(reap_hat)]
 
 
 static func action_reap(farm, economy = null) -> Dictionary:
@@ -840,7 +857,7 @@ static func action_reap(farm, economy = null) -> Dictionary:
 		return {
 			"success": false,
 			"error": "no_active_biomes",
-			"message": "Nothing to reap — attend plots first (tap one, or F); then Ctrl+Shift+F (or the season button) reaps every attended plot still in play."
+			"message": _reap_refusal_nothing_attended()
 		}
 
 	var reap_count_before = _get_reap_count(farm)
@@ -957,7 +974,7 @@ static func _release_every_probe(farm) -> Array:
 	if pool == null:
 		return released
 	for terminal in pool.get_all_terminals():
-		if terminal == null or not terminal.is_bound:
+		if terminal == null or not terminal.is_bound or bool(terminal.held_by_chart):
 			continue
 		var gp: Vector2i = terminal.grid_position
 		var tid: String = str(terminal.terminal_id)
@@ -1021,6 +1038,11 @@ static func _prepare_pop_result(terminal, terminal_pool, economy = null, farm = 
 
 	if terminal.has_banked():
 		return _pay_bank(terminal, economy, farm)
+
+	# The chart holds this probe and nothing is banked: there is nothing to pay
+	# and it does not let go.
+	if bool(terminal.held_by_chart):
+		return _noop("held_by_chart", "The chart holds this probe; nothing banked.")
 
 	# Attended with an empty bank: Q lets the plot go and charges nothing.
 	# Gather never disturbs the quantum state: no measurement, no projection.
@@ -1176,8 +1198,12 @@ static func _get_active_biomes_for_reap(farm) -> Array:
 			var has_terminal_context = false
 			var biome_name_str = str(biome_name)
 			if terminal_pool.has_method("get_terminals_in_biome"):
-				var terminals = terminal_pool.get_terminals_in_biome(biome_name_str)
-				has_terminal_context = not terminals.is_empty()
+				# A probe the chart holds keeps its graph evolving but does not put
+				# the graph in the season: only a probe the player attended does.
+				for t in terminal_pool.get_terminals_in_biome(biome_name_str):
+					if not bool(t.held_by_chart):
+						has_terminal_context = true
+						break
 			if not has_terminal_context:
 				continue
 		out.append(biome)
@@ -1203,21 +1229,21 @@ static func _set_reap_count(farm, value: int) -> void:
 		farm.reap_count = value
 
 
-## Biome-rail key that crosses to `emoji`'s Village rescue trade ("" when
-## already there or unknown). Core-side: reads the ActiveBiomeManager autoload.
+## Ring key that crosses to `emoji`'s Village rescue trade ("" when
+## already there or not a charted sibling). Core-side: reads the world tree.
 static func _rail_key_for_trade(emoji: String) -> String:
 	var t := CampaignRuntime.rescue_trade(emoji)
 	var ml := Engine.get_main_loop()
 	if t.is_empty() or not (ml is SceneTree):
 		return ""
 	var abm = (ml as SceneTree).root.get_node_or_null("/root/ActiveBiomeManager")
-	if abm == null or not abm.has_method("get_slot_for_biome"):
+	var farm = InstrumentLocator.resolve_active_farm_main_loop()
+	if abm == null or farm == null or farm.get("world_tree") == null:
 		return ""
 	var biome := str(t.get("biome", ""))
 	if str(abm.get_active_biome()) == biome:
 		return ""
-	var slot := int(abm.get_slot_for_biome(biome))
-	return str(abm.get_slot_key(slot)).to_upper() if slot >= 0 else ""
+	return farm.world_tree.rail_key(farm.world_tree.node_for_biome(biome))
 
 
 static func _format_cost(cost: Dictionary) -> String:

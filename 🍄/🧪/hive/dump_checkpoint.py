@@ -19,6 +19,12 @@ SEAT = HERE.parent  # 🍄/🧪
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(SEAT))
 import player_seat as ps  # noqa: E402
+sys.path.insert(0, str(HERE.parent.parent.parent / "tools" / "campaign"))
+import spec as campaign_spec  # noqa: E402
+sys.path.insert(0, str(HERE))
+from spine_recipe import STEP_KEYS, walks_to  # noqa: E402
+
+HAT_KEYS = campaign_spec.hat_keys()
 
 
 def _first_live_beat(cspec, spec, camp, fired: set) -> tuple:
@@ -119,6 +125,12 @@ def _keys_named(blob: str) -> list:
     return re.findall(r"\[([A-Z0-9;,'\.\-\]]+)\]", blob.upper())
 
 
+def _carrier(t, verb: str) -> str:
+    """The hat that carries `verb`, from ToolConfig through the rig's hat_table."""
+    from hat_keys import Hats  # noqa: WPS433
+    return Hats(t).carrier(verb)
+
+
 def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = False) -> dict:
     seat = "dump_%s" % checkpoint
     start = ps.cmd_start(seat, fresh=True, checkpoint=checkpoint)
@@ -140,7 +152,7 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
         farm0 = _lines(t("overlay_text", under="ActFilament"))
         blob0 = " | ".join(farm0)
         if "ACCEPT" in blob0.upper() or (
-            "ARC" in blob0.upper() and "[I]" in blob0.upper()
+            "ARC" in blob0.upper() and walks_to(blob0, "Arc")
         ):
             pass
         else:
@@ -210,9 +222,9 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
         village_berries = int(village_bs.get("consumed_count") or 0)
     except (TypeError, ValueError):
         village_berries = 0
-    tabs = [{"key": s.get("key"), "biome": s.get("biome"),
+    tabs = [{"key": s.get("key"), "biome": s.get("name"),
              "orb_center": s.get("orb_center")}
-            for s in (slots.get("slots") or []) if s.get("biome")]
+            for s in (slots.get("parent_ring") or []) if s.get("charted")]
     plots = []
     for p in (glance.get("plots") or [])[:42]:
         if not isinstance(p, dict):
@@ -249,12 +261,10 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
     arc, charge, self_tab = [], [], []
     farm_after, chips_after = farm, chips
     if not farm_only:
-        t("press_key", key="x", settle_frames=10)
-        t("press_key", key="y", settle_frames=10)
+        t("show_page", page="controls/arc")
         arc = _lines(t("overlay_text", under="ControlsOverlay"))
-        t("press_key", key="y", settle_frames=10)   # one Arc page now holds what Charge held
-        charge = _lines(t("overlay_text", under="ControlsOverlay"))
-        t("press_key", key="t", settle_frames=10)
+        charge = list(arc)   # one Arc page now holds what Charge held
+        t("show_page", page="controls/self")
         self_tab = _lines(t("overlay_text", under="ControlsOverlay"))
         t("press_key", key="escape", settle_frames=10)
         farm_after = _lines(t("overlay_text", under="ActFilament"))
@@ -273,11 +283,11 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
     if not farm_for_keys and farm_after:
         farm_for_keys = farm_after
     first_keys = _keys_named(first_join)
-    # w338: first ActFilament was [5] Icon while Village L already 🦅🐇;
+    # w338: first ActFilament was the Icon hat while Village L already 🦅🐇;
     # after overlay settle gold named [L] 🦅. Prefer the field mill.
     if "🦅" in after_join and "ICON" in first_join.upper():
         farm_for_keys = farm_after
-    # w479: first ActFilament [5] Icon, after overlay ▸ [L] for 🐇 0/1.
+    # w479: first ActFilament was the Icon hat, after overlay ▸ [L] for 🐇 0/1.
     # Keep the Forge berry stole Icon; millwright 🐇 is the field mill.
     if "🐇" in after_join and "ICON" in first_join.upper():
         farm_for_keys = farm_after
@@ -286,15 +296,15 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
     if "island_free" not in flag_names and "🐇" in after_join and (
             first_keys[:1] == ["O"] or "LANTERNFALL" in first_join.upper()):
         farm_for_keys = farm_after
-    # READY Gear-Bench: load toasts leftover unsigned Arc ([X] then Arc [I])
+    # READY Gear-Bench: load toasts leftover unsigned Arc (Arc [.])
     # while ActFilament after overlay settle is [J]/[C] then [R] Claim.
     # Claim is the mill; leftover catalog toasts are not a second gold.
     if "CLAIM" in after_join.upper() and (
-            "THEN ARC" in first_join.upper() or first_keys[:1] == ["X"]):
+            "THEN ARC" in first_join.upper() or walks_to(first_join, "Arc")):
         farm_for_keys = farm_after
-    # w352 dump: hat already captain, first gold ▸ [7] Captain, after
+    # w352 dump: hat already captain, first gold was the Captain, after
     # overlay ▸ [R] Add Biome — FreshwaterSpring. Prefer the field mill.
-    if "ADD BIOME" in after_join.upper() and first_keys[:1] == ["7"] \
+    if "ADD BIOME" in after_join.upper() and first_keys[:1] == [HAT_KEYS["captain"]] \
             and "CULL" not in first_join.upper() and "ADD" not in first_join.upper():
         farm_for_keys = farm_after
     farm_blob = " | ".join(farm_for_keys)
@@ -334,8 +344,8 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
     if "INCORPORATE" in farm_blob.upper() and "TRACK FIRST" in chip_blob.upper():
         lies.append("banner_incorporate_chip_track_first")
     after_blob = " | ".join(farm_after).upper()
-    if (("THEN ARC" in farm_blob.upper() or ("ARC" in farm_blob.upper() and "X" in farm_keys)
-            or "THEN ARC" in after_blob or ("ARC" in after_blob and "X" in _keys_named(after_blob)))
+    if (("THEN ARC" in farm_blob.upper() or walks_to(farm_blob, "Arc")
+            or "THEN ARC" in after_blob or walks_to(after_blob, "Arc"))
             and ("HASN'T OPENED" in arc_blob or "HAS NOT OPENED" in arc_blob)):
         lies.append("banner_arc_empty")
     if "A NEW WORD" in farm_blob.upper() and known:
@@ -358,24 +368,26 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
             and "HOLD THE COMMONS" not in charge_blob:
         lies.append("banner_ledger_berry_done")
     hat = str(confirm.get("current_frame") or confirm.get("hat") or "").lower()
+    # The hat that carries the farm verbs (Attend), read from the table through the rig.
+    farm_hat = _carrier(t, "attend")
     village_empty = False
     for p in plots:
         if str(p.get("key", "")).upper() == "G" and str(p.get("biome", "")) == "Village":
             if not p.get("axis") or p.get("empty"):
                 village_empty = True
             break
-    if hat == "ace" and "[5]" in farm_blob and "ICON" in farm_blob.upper() \
+    if hat == farm_hat and "[%s]" % HAT_KEYS["icon"] in farm_blob and "ICON" in farm_blob.upper() \
             and "GATHER" not in farm_blob.upper() and "STRIKE" not in farm_blob.upper() \
             and "🐺" not in farm_blob and "INCORPORATE" not in farm_blob.upper() \
             and not village_empty and village_berries >= 5 \
-            and farm_keys[:1] != ["5"]:
+            and farm_keys[:1] != [HAT_KEYS["icon"]]:
         lies.append("banner_ace_icon_pingpong")
     spring_seated = any(str(t.get("biome") or "") == "FreshwaterSpring" for t in tabs)
     blood_seated = any(str(t.get("biome") or "") == "BloodLedger" for t in tabs)
     if ("MARKET" in farm_blob.upper() or "CONTRACTS" in farm_blob.upper()) \
             and "🧊" in (farm_blob + start_blob) and not spring_seated:
         lies.append("banner_market_ice_before_spring")
-    if ("MARKET" in farm_blob.upper() or farm_keys[:1] == ["C"]) \
+    if ("MARKET" in farm_blob.upper() or walks_to(farm_blob, "Deals")) \
             and not blood_seated and "BLOODLEDGER" not in farm_blob.upper() \
             and "CLAIM" not in farm_blob.upper() \
             and not ("pond_depths" in flag_names and spring_seated):
@@ -388,7 +400,7 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
         if "🦅" in axis:
             village_has_eagle = True
             break
-    if village_has_eagle and "[5]" in farm_blob and "ICON" in farm_blob.upper() \
+    if village_has_eagle and "[%s]" % HAT_KEYS["icon"] in farm_blob and "ICON" in farm_blob.upper() \
             and "🦅" not in farm_blob:
         lies.append("banner_icon_while_eagle_seated")
     if village_has_eagle and not village_register_eagle:
@@ -412,7 +424,7 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
             if axis and not p.get("empty"):
                 lies.append("banner_empty_plot_occupied")
             break
-    # Mill in the ground (⚙ / 🏭 / 💰⚙). Gold must mill [C]ontracts, not
+    # Mill in the ground (⚙ / 🏭 / 💰⚙). Gold must mill Deals, not
     # another empty / Icon plant / empty Arc.
     mill_seated = any(("⚙" in str(ax) or "🏭" in str(ax)) for ax in village_axes)
     blob_u = farm_blob.upper()
@@ -421,12 +433,12 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
         if "EMPTY PLOT" in blob_u or "GATHER TO EMPTY" in blob_u:
             if not live_factory and "banner_empty_plot_occupied" not in lies:
                 lies.append("banner_plant_while_mill_seated")
-        if farm_keys[:1] == ["5"] and "ICON" in blob_u:
+        if farm_keys[:1] == [HAT_KEYS["icon"]] and "ICON" in blob_u:
             if not live_factory and "island_free" not in flag_names:
                 lies.append("banner_icon_plant_while_mill_seated")
         # Hold Commerce / Granary teaching stays on Arc after ⚙ seats.
-        # Empty catalog + gold [X] is the lie. A live Arc row is the door.
-        if farm_keys[:1] == ["X"] or "THEN ARC" in blob_u:
+        # Empty catalog + gold stepping to the Arc is the lie. A live Arc row is the door.
+        if walks_to(farm_blob, "Arc") or "THEN ARC" in blob_u:
             if "HASN'T OPENED" in arc_blob or "HAS NOT OPENED" in arc_blob \
                     or "PLANT THE MILL" in arc_blob:
                 lies.append("banner_empty_arc_while_mill_seated")
@@ -451,8 +463,8 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
                 lies.append("banner_strike_without_people")
         if people < 1 and "GATHER FOR" in blob_u and "👥" in farm_blob:
             lies.append("banner_gather_unmeasured_people")
-        # w433: mill seated, 🐇=0, farm gold [C] while Market ESC for Refresh.
-        if rabbit < 1 and farm_keys[:1] == ["C"]:
+        # w433: mill seated, 🐇=0, farm gold to Deals while Market ESC for Refresh.
+        if rabbit < 1 and walks_to(farm_blob, "Deals"):
             lies.append("banner_contracts_while_rabbit_short")
         lantern_hunt = "Lanternfall" in farm_blob and "cull" not in farm_blob.lower()
         # After island_free, lanternfall IS the live campaign. Mill-seated
@@ -552,7 +564,7 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
         lies.append("ready_knot_named_as_market_claim")
     if "R" in farm_keys and "R" in chip_keys:
         if "CLAIM" in farm_blob.upper() and "STRIKE" in chip_blob.upper():
-            if farm_keys[:1] not in (["X"], ["C"], ["Y"]):
+            if not farm_keys or farm_keys[0] not in STEP_KEYS:
                 lies.append("banner_R_claim_chip_R_strike")
         if "PLANT" in farm_blob.upper() and "TRACK FIRST" in chip_blob.upper():
             lies.append("banner_R_plant_chip_R_track_first")
@@ -568,7 +580,7 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
     if water_known and "💧" in farm_blob and ";" in farm_keys \
             and "INCORPORATE" not in farm_blob.upper() \
             and "TRACK" not in farm_blob.upper() \
-            and hat == "ace":
+            and hat == farm_hat:
         lies.append("banner_commons_pin_water")
     if "HOLD THE COMMONS" in charge_blob and "READY" in charge_blob \
             and "TRACK" in farm_blob.upper():
@@ -604,22 +616,16 @@ def dump_one(checkpoint: str, presses: list | None = None, farm_only: bool = Fal
     if "pond_depths" in flag_names and spring_seated \
             and "STARTERFOREST" in farm_blob.upper() and "🦅" in farm_blob:
         lies.append("banner_stale_forest_eagle_after_spring")
-    # A chord [X] then [U] then [R] is one followable path.
-    # w358: [C] then [U] Commitments — [R] Claim is one path, not many keys.
-    # campaign spec mill: Stay Yourself — 📖 [X], Arc [I], Accept [R]
-    chord_c_claim = farm_keys[:1] == ["C"] and "COMMITMENTS" in farm_blob.upper()
+    # "Arc [.] → Deals [.] → Claim [R]" is one followable path, not many keys.
+    steps_first = bool(farm_keys) and farm_keys[0] in STEP_KEYS
+    chord_claim = steps_first and walks_to(farm_blob, "Deals") and "CLAIM" in farm_blob.upper()
     chord_arc_accept = (
-        set(farm_keys) <= {"X", "I", "R"}
+        set(farm_keys) <= set(STEP_KEYS) | {"R"}
         and "ARC" in farm_blob.upper()
         and "ACCEPT" in farm_blob.upper()
     )
-    if farm_keys[:1] == ["X"] and "CHARGE" in farm_blob.upper():
-        live_key = "X"
-    elif chord_c_claim:
-        live_key = "C"
-    elif chord_arc_accept:
-        live_key = "X"
-    elif len(set(farm_keys)) > 2:
+    arc_charge = walks_to(farm_blob, "Arc") and "CHARGE" in farm_blob.upper()
+    if not (arc_charge or chord_claim or chord_arc_accept) and len(set(farm_keys)) > 2:
         lies.append("banner_many_keys:%s" % ",".join(farm_keys))
 
     live_key = ""

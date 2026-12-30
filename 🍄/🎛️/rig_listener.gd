@@ -6,7 +6,8 @@ extends SceneTree
 ## Result file:  user://rig/results.jsonl (append-only)
 ##
 ## Actions supported:
-## - open_overlay: {_name: "quests"|"atlas"|"controls"}
+## - show_page: {page: <MenuRegistry page id>} -> {opened, page}
+## - menu_pages -> {hat, pages, page, next_key, prev_key, close_key} (read only: the list the step keys walk)
 ## - offer_quests: {include_reward_resources?: bool, include_market_projection?: bool}
 ## - accept_offer: {offer_index: int}
 ## - complete_quest: {quest_id: int}
@@ -22,6 +23,7 @@ extends SceneTree
 ## - active_quests
 ## - known_icons
 ## - story_flags — returns {flags_fired: {id→phrame}, story_log: [{id,act,arc_beat,...}]}
+## - story_shelf — returns {run_id, rows: [{path, beat_id, title, clock_s}]} (this run's story saves)
 ## - consume_berry: {biome?: String, count?: int, phase_each?: float} — rig-only: advance berry harvest counter
 ## - bridge_build: {a: {biome, north, south}, b: {biome, north, south}} — raise a Majorana span
 ## - bridge_braid: {id: int, end: "a"|"b"} — S at end a, √X at end b
@@ -42,10 +44,9 @@ extends SceneTree
 ## - recommend_timescale: {biome: String, top_k?: int}
 ## - auto_timescale: {biome: String, top_k?: int}
 ## - configure_economy: {overrides: {action_costs?, gate_costs?, quest_rewards?, production?}}
-## - configure_seed_state: {known_icons, unlocked_biomes, unexplored_biomes, active_biome, policy_graph_path?, policy_graph_jsonl?}
+## - configure_seed_state: {known_icons, charted, active_biome, policy_graph_path?, policy_graph_jsonl?}
 ## - probe_cycle: {biome: String}
-## - discover_biome (biome unlock/expansion)
-## - discovery_forecast — returns vocab-weighted probabilities for each unexplored biome
+## - chart {biome, register_id} / ascend / world_tree — the one way in, and the tree
 ## - victory_lap
 ## - victory_lap_partial: {selected_biomes?: [String], max_registers?: int, milk_spend?: int, phase_window?: int}
 ## - batcher_metrics
@@ -90,6 +91,33 @@ const BiomeAlignmentCalc = preload("res://Core/Quantum/BiomeAlignmentCalculator.
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const GateActionHandler = preload("res://Core/Instrumentation/Handlers/GateActionHandler.gd")
 const CampaignFixture = preload("res://Core/Campaign/CampaignFixture.gd")
+
+## The verbs a past (playhead back) still answers: they only read, or they become player
+## input (which meets QII's door), or they run the session. Anything not listed is
+## refused until someone rules it read-only.
+const PAST_OK := [
+	# reads
+	"action_cost", "action_preflight", "active_quests", "atom_diversity", "balance_snapshot",
+	"batcher_metrics", "berry_state", "biome_positions", "biome_slots", "board_market",
+	"board_state", "board_visible", "bridge_list", "bubble_state", "clickables", "clock",
+	"confirm_state", "control_rect", "dispatch_ledger", "energy_variance", "entropy_snapshot",
+	"farm_variable_graph", "flag_progress", "full_snapshot", "get_timescale",
+	"get_timescale_objective", "grid_snapshot", "guide_step", "hamiltonian_stats",
+	"hat_keys", "hat_table", "hint_ledger", "hud_snapshot", "instrument_state", "known_icons",
+	"lindblad_snapshot", "market_quote", "menu_pages", "nb_probe", "node_children", "overlay_snapshot",
+	"overlay_text", "parity_state", "parity_targets", "plot_glance", "plot_register_map",
+	"policy_snapshot", "predicate_score", "probability_map", "quest_ledger",
+	"quest_pred_scores", "quest_projection", "realization_debug", "recommend_timescale",
+	"resource_mutations", "resource_snapshot", "save_info", "story_chatter", "story_flags",
+	"story_offers", "story_shelf", "submenu_state", "terminal_state", "timescale_projection", "ui_lint_dump",
+	"ui_stack", "ui_unlocks", "viz_bloch", "waterfall_state", "widget_snapshot", "witness_forecast",
+	"witness_gauge", "witness_graph", "world_tree",
+	# player input
+	"hover_probe", "key_sequence", "multi_select", "press_key", "scroll", "show_page", "tap",
+	# session
+	"load_game", "load_game_path", "perf", "ping", "presentation", "save_game",
+	"save_game_path", "screenshot", "set_window_size", "stop",
+]
 # PlayerInputMacroRunner removed — macro input not available in headless mode
 
 signal action_executed(turn_id: int, action: String, result: Dictionary)
@@ -360,7 +388,6 @@ func _ensure_snapshot_service() -> bool:
 
 func _requires_snapshot_service(action: String) -> bool:
 	return action in [
-		"open_overlay",
 		"resource_snapshot",
 		"policy_snapshot",
 		"grid_snapshot",
@@ -411,7 +438,6 @@ func _requires_quantum_instrument(action: String) -> bool:
 		"recommend_timescale",
 		"auto_timescale",
 		"configure_economy",
-		"configure_discovery",
 		"balance_snapshot",
 		"balance_patch",
 		"balance_reset",
@@ -424,10 +450,9 @@ func _requires_quantum_instrument(action: String) -> bool:
 		"action_preflight",
 		"configure_seed_state",
 		"probe_cycle",
-		"discover_biome",
-	"enter_icon",
-	"ascend_fractal",
-	"fractal_atlas",
+		"chart",
+		"ascend",
+		"world_tree",
 		"victory_lap",
 		"victory_lap_partial",
 	]
@@ -507,14 +532,33 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 
 	var result: Dictionary = {"ok": true, "turn": turn_id, "action": action}
 
+	# The second past door: the rig's direct verbs (player input meets QII's).
+	if _farm and _farm.has_method("is_past") and _farm.is_past() and not PAST_OK.has(action):
+		return {"ok": false, "turn": turn_id, "action": action, "error": "past",
+				"line": _farm.past_refusal_line(), "duration_ms": Time.get_ticks_msec() - started}
+
 	match action:
-		"open_overlay":
-			var _name = cmd.get("name", "")
-			var opened = _snapshot_service.open_quest_board() if _name == "quests" \
-				else _snapshot_service.open_icon_panel() if _name == "atlas" \
-				else _snapshot_service.open_controls_panel() if _name == "controls" \
-				else false
-			result["opened"] = opened
+		"show_page":
+			var om = _shell.overlay_manager if _shell != null and "overlay_manager" in _shell else null
+			if om == null:
+				result["ok"] = false
+				result["error"] = "no_overlay_manager"
+			else:
+				result["opened"] = om.show_page(str(cmd.get("page", "")))
+				result["page"] = om.page_id()
+
+		"menu_pages":
+			var om = _shell.overlay_manager if _shell != null and "overlay_manager" in _shell else null
+			if om == null:
+				result["ok"] = false
+				result["error"] = "no_overlay_manager"
+			else:
+				result["hat"] = ToolConfig.get_current_frame()
+				result["pages"] = om.step_list()
+				result["page"] = om.page_id()
+				result["next_key"] = MenuRegistry.STEP_NEXT_KEY
+				result["prev_key"] = MenuRegistry.STEP_PREV_KEY
+				result["close_key"] = load("res://Core/Campaign/SurfaceGraph.gd").close_key()
 
 		"entropy_snapshot":
 			# Read-only balance probe: per-biome von Neumann entropy S, purity, the
@@ -922,15 +966,27 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 						"", str(cmd.get("route", "")))
 				result["shown"] = true
 
+		"waterfall_state":
+			# Read-only. The waterfall as the field last drew it (rig_waterfall_state).
+			var ws_field: Node = null
+			var ws_stack: Array = [get_root()]
+			while ws_field == null and not ws_stack.is_empty():
+				var ws_n: Node = ws_stack.pop_back()
+				if ws_n.has_method("rig_waterfall_state"):
+					ws_field = ws_n
+				ws_stack.append_array(ws_n.get_children())
+			await _wait_settle_frames(int(cmd.get("settle_frames", 2)))
+			if ws_field == null:
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_field"}
+			else:
+				result["waterfall"] = ws_field.rig_waterfall_state()
+
 		"bubble_state":
 			if int(cmd.get("settle_frames", 0)) > 0:
 				await _wait_settle_frames(int(cmd["settle_frames"]))
 			# Read-only: per-plot bubble visibility (reveal-on-first-touch) + the farm's
 			# persisted revealed set. Drives automated asserts for the attendance reveal.
-			# Renderer-agnostic: the 2D force graph exposes quantum_nodes_by_grid_pos; the 3D
-			# field exposes rig_bubble_state(). Exactly one renderer is live. Prefer the 2D
-			# node if present (default), else fall through to the 3D field's rig surface.
-			var bs_fg: Node = null
+			# The source is the field's rig_bubble_state().
 			var bs_field3d: Node = null
 			var bs_field_paths: Array = []
 			var bs_stack: Array = [get_root()]
@@ -938,45 +994,26 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				var bs_n: Node = bs_stack.pop_back()
 				for bs_ch in bs_n.get_children():
 					bs_stack.push_back(bs_ch)
-				if "quantum_nodes_by_grid_pos" in bs_n:
-					bs_fg = bs_n
-					break
 				if bs_n.has_method("rig_bubble_state"):
 					bs_field_paths.append(str(bs_n.get_path()))
 					if bs_field3d == null:
 						bs_field3d = bs_n
-			if bs_fg == null and bs_field3d == null:
-				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_force_graph"}
+			if bs_field3d == null:
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_field"}
 			else:
 				var bs_bubbles: Array = []
 				var bs_visible := 0
-				if bs_fg != null:
-					var bs_by_pos: Dictionary = bs_fg.quantum_nodes_by_grid_pos
-					for bs_pos in bs_by_pos:
-						var bs_node = bs_by_pos[bs_pos]
-						if bs_node == null:
-							continue
-						var bs_vis: bool = bool(bs_node.visible)
-						if bs_vis:
-							bs_visible += 1
-						bs_bubbles.append({
-							"pos": [bs_pos.x, bs_pos.y], "visible": bs_vis, "attended": bs_node.terminal != null,
-							"biome": str(bs_node.biome_name), "register_id": int(bs_node.register_id),
-							"axis": "%s%s" % [str(bs_node.emoji_north), str(bs_node.emoji_south)],
-							"screen_pos": [int(bs_node.position.x), int(bs_node.position.y)],
-						})
-				else:
-					bs_bubbles = bs_field3d.rig_bubble_state()
-					for bs_bb in bs_bubbles:
-						if bool(bs_bb.get("visible", false)):
-							bs_visible += 1
-					# WHICH biome the field is drawing, vs which one the player is
-					# standing in. bubble_count alone cannot tell "empty field" from
-					# "field showing the wrong country" — #519 hid behind exactly that.
-					if bs_field3d.has_method("rig_field_status"):
-						var bs_fs: Dictionary = bs_field3d.rig_field_status()
-						bs_fs["nodes"] = bs_field_paths
-						result["field"] = bs_fs
+				bs_bubbles = bs_field3d.rig_bubble_state()
+				for bs_bb in bs_bubbles:
+					if bool(bs_bb.get("visible", false)):
+						bs_visible += 1
+				# WHICH biome the field is drawing, vs which one the player is
+				# standing in. bubble_count alone cannot tell "empty field" from
+				# "field showing the wrong country" — #519 hid behind exactly that.
+				if bs_field3d.has_method("rig_field_status"):
+					var bs_fs: Dictionary = bs_field3d.rig_field_status()
+					bs_fs["nodes"] = bs_field_paths
+					result["field"] = bs_fs
 				result["bubbles"] = bs_bubbles
 				result["bubble_count"] = bs_bubbles.size()
 				result["visible_count"] = bs_visible
@@ -1002,28 +1039,19 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 					tap_screen = Vector2(float(ts[0]), float(ts[1]))
 			elif cmd.has("pos"):
 				var tp: Array = cmd["pos"]
-				# Renderer-agnostic grid_pos → screen: 2D reads the node's live position; the
-				# 3D field unprojects its orb via rig_screen_pos_for_grid(). Either way the
-				# synthetic press+release below injects a real tap the live renderer handles.
-				var tap_fg: Node = null
+				# The field unprojects its orb via rig_screen_pos_for_grid(); the synthetic
+				# press+release below injects a real tap it handles.
 				var tap_field3d: Node = null
 				var tap_stack: Array = [get_root()]
 				while not tap_stack.is_empty():
 					var tap_n: Node = tap_stack.pop_back()
 					for tap_ch in tap_n.get_children():
 						tap_stack.push_back(tap_ch)
-					if "quantum_nodes_by_grid_pos" in tap_n:
-						tap_fg = tap_n
-						break
 					if tap_field3d == null and tap_n.has_method("rig_screen_pos_for_grid"):
 						tap_field3d = tap_n
 				if tp.size() == 2:
 					var tap_key := Vector2i(int(tp[0]), int(tp[1]))
-					if tap_fg != null:
-						var tap_node = tap_fg.quantum_nodes_by_grid_pos.get(tap_key)
-						if tap_node != null:
-							tap_screen = tap_node.position
-					elif tap_field3d != null:
+					if tap_field3d != null:
 						tap_screen = tap_field3d.rig_screen_pos_for_grid(tap_key)
 			if tap_screen.x < 0.0:
 				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_tap_target"}
@@ -1265,6 +1293,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 						"biome": pg_bname,
 						"revealed": pg_is_revealed,
 						"attended": (pg_plot.terminal != null and bool(pg_plot.terminal.is_bound)) if pg_plot else false,
+						"held_by_chart": (pg_plot.terminal != null and bool(pg_plot.terminal.held_by_chart)) if pg_plot else false,
 						"focused": pg_col == pg_focus_col and pg_bname == pg_focus_biome,
 						"checked": pg_checked.has(pg_pos),
 					}
@@ -1296,7 +1325,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 		"plot_register_map":
 			# Diagnostic: per assigned plot, compare what the DISPLAY renders
 			# (register = grid column, the plot_idx ≡ register_id law in
-			# QuantumForceGraph._ensure_register_bubbles) with what the GATE
+			# QuantumField3D._rebuild) with what the GATE
 			# path would hit (GateActionHandler._resolve_biome_register).
 			# Any row where display != gate is a druid wrong-target bug.
 			var prm_grid = _farm.grid if _farm else null
@@ -1362,6 +1391,31 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				if bool(cmd.get("clear", false)):
 					_shell.hint_ledger.clear()
 
+		"clock":
+			# Read-only: the session clock and the transport. `paused` is the player's
+			# own bit; `held` is whether the world is held (world_held).
+			if _farm == null:
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_farm"}
+			else:
+				result["session_clock_s"] = float(_farm.session_clock_s)
+				result["playhead_s"] = float(_farm.time_history.playhead_s)
+				result["rate"] = float(_farm.time_history.rate)
+				result["past"] = bool(_farm.is_past())
+				result["held"] = bool(_farm.world_held())
+				result["paused"] = bool(_shell.paused) if _shell != null and ("paused" in _shell) else false
+
+		"story_shelf":
+			# Read-only: this run's story saves, oldest clock first.
+			var shelf_gsm = get_root().get_node_or_null("GameStateManager")
+			if _farm == null or shelf_gsm == null:
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_farm"}
+			else:
+				result["run_id"] = str(_farm.run_id)
+				result["rows"] = SaveStore.list_story_shelf(str(shelf_gsm.current_scenario_id), str(_farm.run_id))
+				# The disk path too, so a harness can copy a snapshot out or load it in another lane.
+				for shelf_row in result["rows"]:
+					shelf_row["abs"] = ProjectSettings.globalize_path(str(shelf_row.get("path", "")))
+
 		"parity_state":
 			# Read-only: the UI state a key/click pair must start from — hat, mode,
 			# biome, picked plot, pause, open menu. parity_reset puts it back.
@@ -1380,6 +1434,9 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			var ps_gsm = get_root().get_node_or_null("GameStateManager")
 			var ps_farm = ps_gsm.get_active_farm() if ps_gsm != null and ps_gsm.has_method("get_active_farm") else _farm
 			result["flags_fired"] = ps_farm.story_flags_fired.size() if ps_farm != null and is_instance_valid(ps_farm) and "story_flags_fired" in ps_farm else 0
+			var ps_live: bool = ps_farm != null and is_instance_valid(ps_farm) and ps_farm.has_method("is_past")
+			result["session_clock_s"] = float(ps_farm.session_clock_s) if ps_live else 0.0
+			result["past"] = bool(ps_farm.is_past()) if ps_live else false
 
 		"parity_reset":
 			# Test support for the key/click parity check: put the UI back to a
@@ -1497,24 +1554,19 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				var pt_orbs: Dictionary = {}
 				for pt_p in pt_field.rig_portals():
 					pt_orbs[str(pt_p.get("name", ""))] = pt_p
-				var pt_letters: Array = ["T", "Y", "U", "I", "O", "P"]
-				for pt_s in range(pt_letters.size()):
-					var pt_bn := str(pt_abm.get_biome_for_slot(pt_s))
-					if pt_bn != "" and pt_orbs.has(pt_bn):
+				var pt_ring: Array = _farm.parent_ring() if _farm != null and _farm.has_method("parent_ring") else []
+				for pt_e in pt_ring:
+					var pt_bn := str(pt_e.get("name", ""))
+					if bool(pt_e.get("charted", false)) and pt_orbs.has(pt_bn) and str(pt_e.get("key", "")) != "":
 						var pt_sp: Array = pt_orbs[pt_bn].get("screen_pos", [-1, -1])
 						if int(pt_sp[0]) >= 0:
-							pt[pt_letters[pt_s]] = {"screen": pt_sp, "label": pt_bn}
+							pt[str(pt_e.get("key", ""))] = {"screen": pt_sp, "label": pt_bn}
 				var pt_status: Dictionary = pt_field.rig_field_status()
 				var pt_plot_keys: Array = ["G", "H", "J", "K", "L", ";"]
 				for pt_pl in pt_status.get("plots", []):
 					var pt_x := int(pt_pl["pos"][0])
 					if pt_x >= 0 and pt_x < pt_plot_keys.size() and float(pt_pl["screen_pos"][0]) >= 0.0:
 						pt[pt_plot_keys[pt_x]] = {"pos": pt_pl["pos"], "label": str(pt_pl.get("key", ""))}
-				var pt_here := str(pt_abm.get_active_biome())
-				for pt_d in pt_field.rig_fractal_portals().get("descend", []):
-					if str(pt_d.get("biome", "")) == pt_here:
-						pt["]"] = {"screen": pt_d["screen_pos"], "label": "descend %d" % int(pt_d["register_id"])}
-						break
 			result["targets"] = pt
 
 		"control_rect":
@@ -1751,19 +1803,23 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			result["count"] = ul_out.size()
 
 		"biome_slots":
-			# Read-only: the TYUIOP slot → biome mapping. grid_snapshot lists biomes in a
-			# different (sorted) order, so a driver must use THIS to press the right biome key.
-			# Each slot also carries `orb_center` — the live screen point of that biome's rail
-			# orb (the 3D field's portal rail, the MOUSE path to a biome switch; the rail is
-			# 3D meshes, so the Control-walking `clickables` verb cannot list it by design).
-			# `portals` appends any non-slot orbs (fractal children). orb_center is absent for
-			# the ACTIVE biome (its orb leaves the rail) and for a slot with no live orb.
-			var bsl_abm = get_root().get_node_or_null("/root/ActiveBiomeManager")
-			if bsl_abm == null:
-				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_active_biome_manager"}
+			# Read-only: where the player stands in the world tree and what it can press.
+			#   active       the biome name you stand in
+			#   path         names from the root to here
+			#   here         {name, register, key} (key is the G ring plot key for a place with a register)
+			#   parent_ring  one entry per register of the ring beside you (the T Y U I O P keys):
+			#                {register, key, name, charted, built, here, orb_center?, orb_placeholder?}
+			#   inside_ring  the ring of the place you stand in: {register, key (plot key), name, charted, built}
+			#   parents      {charted or seated name: its parent name}
+			#   charted      every charted name, in tree order
+			#   seated       every name whose hanging pair is a register of a charted graph (what a
+			#                player can see: the charted places and the doors on their rings)
+			# orb_center is the live screen point of that sibling's rail orb (the MOUSE path).
+			var bsl_tree = _farm.world_tree if _farm != null and "world_tree" in _farm else null
+			if bsl_tree == null:
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_world_tree"}
 			else:
 				var bsl_orbs: Dictionary = {}
-				var bsl_extra: Array = []
 				var bsl_stack: Array = [get_root()]
 				while not bsl_stack.is_empty():
 					var bsl_n: Node = bsl_stack.pop_back()
@@ -1773,29 +1829,59 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 						for bsl_p in bsl_n.rig_portals():
 							bsl_orbs[str(bsl_p.get("name", ""))] = bsl_p
 						break
-				var bsl_slots: Array = []
-				var n_slots: int = InputBindingRegistry.get_biome_keys().size()
-				for si in range(n_slots):
-					var bn := str(bsl_abm.get_biome_for_slot(si)) if bsl_abm.has_method("get_biome_for_slot") else ""
-					var sk := str(bsl_abm.get_slot_key(si)) if bsl_abm.has_method("get_slot_key") else ""
-					if bn != "":
-						var bsl_row := {"slot": si, "key": sk, "biome": bn}
-						if bsl_orbs.has(bn):
-							bsl_row["orb_center"] = bsl_orbs[bn].get("screen_pos", [-1, -1])
-							bsl_row["orb_placeholder"] = bool(bsl_orbs[bn].get("placeholder", false))
-						bsl_slots.append(bsl_row)
-				for bsl_nm in bsl_orbs.keys():
-					var bsl_in_slot := false
-					for bsl_row2 in bsl_slots:
-						if str(bsl_row2.get("biome", "")) == str(bsl_nm):
-							bsl_in_slot = true
-							break
-					if not bsl_in_slot:
-						bsl_extra.append(bsl_orbs[bsl_nm])
-				result["slots"] = bsl_slots
-				if not bsl_extra.is_empty():
-					result["portals"] = bsl_extra
-				result["active"] = str(bsl_abm.get_active_biome()) if bsl_abm.has_method("get_active_biome") else ""
+				var bsl_ring: Array = []
+				for bsl_e in _farm.parent_ring():
+					var bsl_row: Dictionary = {
+						"register": int(bsl_e.get("register", -1)),
+						"key": str(bsl_e.get("key", "")),
+						"name": str(bsl_e.get("name", "")),
+						"charted": bool(bsl_e.get("charted", false)),
+						"built": _farm.grid != null and _farm.grid.get_biome(str(bsl_e.get("name", ""))) != null,
+						"here": str(bsl_e.get("node_id", "")) == bsl_tree.current(),
+					}
+					var bsl_nm: String = bsl_row["name"]
+					if bsl_orbs.has(bsl_nm):
+						bsl_row["orb_center"] = bsl_orbs[bsl_nm].get("screen_pos", [-1, -1])
+						bsl_row["orb_placeholder"] = bool(bsl_orbs[bsl_nm].get("placeholder", false))
+					bsl_ring.append(bsl_row)
+				var bsl_path: Array = []
+				for bsl_id in bsl_tree.path:
+					bsl_path.append(str(bsl_tree.nodes[bsl_id].get("name", "")))
+				var bsl_here_reg: int = bsl_tree.register_of(bsl_tree.current())
+				var bsl_plot_keys: Array = InputBindingRegistry.get_plot_keys()
+				result["active"] = str(bsl_path.back()) if not bsl_path.is_empty() else ""
+				result["path"] = bsl_path
+				result["here"] = {"name": result["active"], "register": bsl_here_reg,
+					"key": str(bsl_plot_keys[bsl_here_reg]) if bsl_here_reg >= 0 and bsl_here_reg < bsl_plot_keys.size() else ""}
+				result["parent_ring"] = bsl_ring
+				result["charted"] = bsl_tree.charted_names()
+				var bsl_inside: Array = []
+				for bsl_i in bsl_tree.ring(bsl_tree.current()):
+					var bsl_reg: int = int(bsl_i.get("register", -1))
+					bsl_inside.append({
+						"register": bsl_reg,
+						"key": str(bsl_plot_keys[bsl_reg]) if bsl_reg >= 0 and bsl_reg < bsl_plot_keys.size() else "",
+						"name": str(bsl_i.get("name", "")),
+						"charted": bool(bsl_i.get("charted", false)),
+						"built": _farm.grid != null and _farm.grid.get_biome(str(bsl_i.get("name", ""))) != null,
+					})
+				# Seated: a charted place, or a place that hangs from a register of a charted graph.
+				var bsl_parents: Dictionary = {}
+				var bsl_seated: Array = []
+				for bsl_cid in bsl_tree.charted_ids():
+					var bsl_gname: String = str(bsl_tree.nodes[bsl_cid].get("name", ""))
+					var bsl_pid: String = bsl_tree.parent(bsl_cid)
+					bsl_parents[bsl_gname] = str(bsl_tree.nodes[bsl_pid].get("name", "")) if bsl_pid != "" else ""
+					if bsl_gname not in bsl_seated:
+						bsl_seated.append(bsl_gname)
+					for bsl_door in bsl_tree.ring(bsl_cid):
+						var bsl_dname: String = str(bsl_door.get("name", ""))
+						bsl_parents[bsl_dname] = bsl_gname
+						if bsl_dname not in bsl_seated:
+							bsl_seated.append(bsl_dname)
+				result["seated"] = bsl_seated
+				result["inside_ring"] = bsl_inside
+				result["parents"] = bsl_parents
 
 		"board_visible":
 			# Read-only: the live QuestBoard market's SORTED visible offers (the order the plot
@@ -2171,7 +2257,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			# ToolConfig (the one table the game reads). {hat, verb} where verb is
 			# the action id ("measure", "pop", ...). Reports hat_key, verb_key, mode
 			# (name, index, the 1/2/3 key that selects it) and chord ("" | "shift" |
-			# "ctrl+shift"), plus every press that reaches the verb in "presses".
+			# "shift+hold"), plus every press that reaches the verb in "presses".
 			var hk_hat := str(cmd.get("hat", ""))
 			var hk_verb := str(cmd.get("verb", ""))
 			var hk_hat_key := ""
@@ -2190,7 +2276,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 					var hk_acts: Dictionary = hk_def.get("actions", {}).get(str(hk_modes[hk_mi]), {})
 					for hk_key in ["Q", "E", "R", "F"]:
 						var hk_a: Dictionary = hk_acts.get(hk_key, {})
-						for hk_slot in [["action", ""], ["shift_action", "shift"], ["ctrl_shift_action", "ctrl+shift"]]:
+						for hk_slot in [["action", ""], ["shift_action", "shift"], ["shift_hold_action", "shift+hold"]]:
 							if str(hk_a.get(hk_slot[0], "")) == hk_verb and hk_verb != "":
 								hk_presses.append({"mode": str(hk_modes[hk_mi]), "mode_index": hk_mi,
 									"mode_key": str(hk_mi + 1), "key": hk_key, "chord": hk_slot[1]})
@@ -2198,8 +2284,8 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 					result = {"ok": false, "turn": turn_id, "action": action, "error": "unknown_verb",
 						"hat": hk_hat, "verb": hk_verb}
 				else:
-					# Prefer a plain press, then shift, then ctrl+shift.
-					var hk_rank := {"": 0, "shift": 1, "ctrl+shift": 2}
+					# Prefer a plain press, then shift, then shift+hold.
+					var hk_rank := {"": 0, "shift": 1, "shift+hold": 2}
 					hk_presses.sort_custom(func(a, b): return int(hk_rank[a["chord"]]) < int(hk_rank[b["chord"]]))
 					var hk_first: Dictionary = hk_presses[0]
 					result["verb"] = hk_verb
@@ -2231,6 +2317,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 					ts_rows.append({
 						"pos": [int(ts_p.x), int(ts_p.y)],
 						"biome": str(ts_grid.get_plot_biome_assignments()[ts_p]),
+						"register": int(ts_t.bound_register_id),
 						"bound": bool(ts_t.is_bound),
 						"strikes": ts_t.strikes.duplicate(true),
 						"north_emoji": str(ts_t.north_emoji),
@@ -2260,7 +2347,7 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 						ht_verbs.append({"key": ht_vk, "verb": str(ht_a.get("action", "")),
 							"label": str(ht_a.get("label", "")),
 							"shift_verb": str(ht_a.get("shift_action", "")),
-							"ctrl_shift_verb": str(ht_a.get("ctrl_shift_action", ""))})
+							"shift_hold_verb": str(ht_a.get("shift_hold_action", ""))})
 					ht_modes_out.append({"mode": str(ht_modes[ht_mi]), "mode_index": ht_mi,
 						"mode_key": str(ht_mi + 1), "verbs": ht_verbs})
 				ht_hats.append({"hat": str(ht_id), "hat_key": ht_key, "modes": ht_modes_out})
@@ -2321,8 +2408,11 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				var br = bs_qc.berry_register
 				var per: Array = []
 				for qi in range(bs_n):
+					var bs_axis: Dictionary = bs_qc.register_map.axis(qi)
 					per.append({
 						"qubit": qi,
+						"north": str(bs_axis.get("north", "")),
+						"south": str(bs_axis.get("south", "")),
 						"tracked": br.is_tracked(qi),
 						"phase": br.get_phase(qi),
 						"ripe": br.is_ripe(qi),
@@ -2486,25 +2576,27 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				result["offdiag_norm_per_bit"] = per_out
 
 
-		"enter_icon":
-			var ei_biome := str(cmd.get("biome", ""))
-			var ei_reg := int(cmd.get("register_id", cmd.get("qubit", -1)))
-			if _instrument.has_method("action_enter_icon"):
-				result["enter_icon"] = _instrument.action_enter_icon(ei_biome, ei_reg)
+		"chart":
+			# The one way in: Chart the icon at {biome, register} (the node the
+			# Captain's R would chart with the cursor there). Same path as the key.
+			var ch_biome := str(cmd.get("biome", ""))
+			var ch_reg := int(cmd.get("register_id", cmd.get("register", cmd.get("qubit", -1))))
+			if _instrument.has_method("action_chart"):
+				result["chart"] = _instrument.action_chart(ch_biome, ch_reg)
 			else:
-				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_enter_icon"}
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_chart"}
 
-		"ascend_fractal":
-			if _instrument.has_method("action_ascend_fractal"):
-				result["ascend_fractal"] = _instrument.action_ascend_fractal()
+		"ascend":
+			if _instrument.has_method("action_ascend"):
+				result["ascend"] = _instrument.action_ascend()
 			else:
-				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_ascend_fractal"}
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_ascend"}
 
-		"fractal_atlas":
-			if _instrument.has_method("action_fractal_atlas"):
-				result["fractal_atlas"] = _instrument.action_fractal_atlas()
+		"world_tree":
+			if _instrument.has_method("action_world_tree"):
+				result["world_tree"] = _instrument.action_world_tree()
 			else:
-				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_fractal_atlas"}
+				result = {"ok": false, "turn": turn_id, "action": action, "error": "no_world_tree"}
 
 		"inject_icon":
 			# Optional north/south pick a SPECIFIC icon pair (duplicates are legal:
@@ -2724,16 +2816,6 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			else:
 				result["configured"] = _instrument.configure_economy(overrides)
 
-		"configure_discovery":
-			var weights = cmd.get("weights", {})
-			if weights is Dictionary and not weights.is_empty():
-				BiomeDiscoveryForecastService.configure(weights)
-				result["ok"] = true
-				result["weights"] = weights
-			else:
-				result["ok"] = false
-				result["error"] = "empty_weights"
-
 		"configure_seed_state":
 			result["seed_state"] = _instrument.configure_seed_state(cmd)
 
@@ -2747,50 +2829,6 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			result["probe"] = probe_data if full_probe else _slim_probe_result(probe_data)
 			if _snapshot_service and _snapshot_service.has_method("show_probe_cycle_status"):
 				_snapshot_service.show_probe_cycle_status(biome_name, probe_data)
-
-		"discover_biome":
-			if _instrument.has_method("action_discover_biome"):
-				result["discover_biome"] = _instrument.action_discover_biome()
-			# Attach discovery forecast to result
-			if _farm and _farm.has_method("compute_discovery_forecast"):
-				result["discovery_forecast"] = _farm.compute_discovery_forecast()
-
-		"pressure_debug":
-			# Trace _biomes_under_pressure piece by piece against the LIVE farm/qm.
-			var pd_farm = _live_farm()
-			var pdq = InstrumentLocator.resolve_quest_manager(pd_farm, pd_farm) if pd_farm != null else null
-			result["qm_found"] = pdq != null
-			if pdq != null and pd_farm != null:
-				result["n_flags"] = pdq.get_all_story_flags().size() if pdq.has_method("get_all_story_flags") else -1
-				result["fired"] = pd_farm.story_flags_fired.keys() if "story_flags_fired" in pd_farm else []
-				var trace: Dictionary = {}
-				for fl in pdq.get_all_story_flags():
-					if not (fl is Dictionary):
-						continue
-					var fid := str(fl.get("id", ""))
-					if fid not in ["chain_ends", "the_crossing", "ledger_opens", "spring_connects"]:
-						continue
-					var row := {"unfired": not pd_farm.story_flags_fired.has(fid), "preds": []}
-					for pr in fl.get("predicates", []):
-						if pr is Dictionary:
-							row["preds"].append({"type": pr.get("type"), "id": pr.get("id", ""), "biome": pr.get("biome", "")})
-					trace[fid] = row
-				result["trace"] = trace
-				result["pressured"] = BiomeDiscoveryForecastService._biomes_under_pressure(pd_farm)
-				result["projection"] = pdq.get_state_projection_snapshot() if pdq.has_method("get_state_projection_snapshot") else {}
-
-		"discovery_forecast":
-			# Read-only discovery diagnostic: the forecast the KEY PATH would draw
-			# from, plus farm-identity forensics across the three authorities that
-			# can diverge after a load (rig _farm, GSM active_farm, and the shell's
-			# QuantumInstrumentInput.farm — the farm real key presses act through).
-			var df_farm = _live_farm()
-			if df_farm and df_farm.has_method("compute_discovery_forecast"):
-				result["forecast"] = df_farm.compute_discovery_forecast()
-				result["pressured"] = BiomeDiscoveryForecastService._biomes_under_pressure(df_farm)
-				result["farms"] = _discovery_farm_identities()
-			else:
-				result = {"ok": false, "turn": turn_id, "action": action, "error": "forecast_unavailable"}
 
 		"victory_lap":
 			result["victory_lap"] = _instrument.victory_lap()
@@ -3010,16 +3048,6 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 			result["draw_calls"] = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 			result["video_mem_mb"] = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / (1024.0 * 1024.0)
 			result["cpp_engine_loaded"] = ClassDB.class_exists("MultiBiomeLookaheadEngine")
-			# Force-graph stage breakdown (it keeps its own rolling samples).
-			var fg_stack: Array = [root]
-			while not fg_stack.is_empty():
-				var fg_n: Node = fg_stack.pop_back()
-				for fg_ch in fg_n.get_children():
-					fg_stack.push_back(fg_ch)
-				if fg_n.has_method("get_perf_averages") and fg_n.has_method("get_stats"):
-					result["force_graph_ms"] = fg_n.get_perf_averages()
-					result["force_graph_stats"] = fg_n.get_stats()
-					break
 
 		"toggle_process":
 			# Perf bisection: enable/disable _process on every node whose name contains
@@ -3157,7 +3185,8 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 				result["slots"] = slots
 
 		"press_key":
-			# "ctrl+f" names a Ctrl chord (Reap is Ace Ctrl+Shift+F).
+			# "ctrl+f" names a Ctrl press (Ctrl is not a chord key: it does what the plain
+			# key does). "hold": true keeps the key down past the game's hold time.
 			var pk_cmd: Dictionary = cmd.duplicate()
 			var pk_ctrl := bool(cmd.get("ctrl", false))
 			if str(pk_cmd.get("key", "")).to_lower().begins_with("ctrl+"):
@@ -3171,7 +3200,8 @@ func _execute_command(cmd: Dictionary) -> Dictionary:
 					keycode,
 					bool(cmd.get("shift", false)),
 					int(cmd.get("settle_frames", 2)),
-					pk_ctrl
+					pk_ctrl,
+					bool(cmd.get("hold", false))
 				)
 
 		"key_sequence":
@@ -3492,9 +3522,6 @@ func _probe_cycle(biome_name: String) -> Dictionary:
 	var active_biome_manager = get_root().get_node_or_null("ActiveBiomeManager")
 	if active_biome_manager and active_biome_manager.has_method("set_active_biome"):
 		active_biome_manager.set_active_biome(biome_name)
-	var obs = get_root().get_node_or_null("ObservationFrame")
-	if obs and obs.has_method("set_neutral_biome"):
-		obs.set_neutral_biome(biome_name)
 
 	var attend = ProbeActions.action_attend(_farm.terminal_pool, biome, _farm.economy)
 	if not attend.get("success", false):
@@ -3513,75 +3540,6 @@ func _probe_cycle(biome_name: String) -> Dictionary:
 	var out = {"success": true, "attend": attend, "measure": measure, "pop": pop, "active_biome": biome_name}
 	if _snapshot_service and _snapshot_service.has_method("show_probe_cycle_status"):
 		_snapshot_service.show_probe_cycle_status(biome_name, out)
-	return out
-
-
-func _configure_seed_state(cmd: Dictionary) -> Dictionary:
-	var out: Dictionary = {"ok": true}
-	var gsm = get_root().get_node_or_null("GameStateManager")
-	if not gsm or not gsm.current_state:
-		return {"ok": false, "error": "no_game_state"}
-
-	var known_icons = _sanitize_known_icons(cmd.get("known_icons", []))
-	if not known_icons.is_empty():
-		if _farm and _farm.has_method("set_known_icons"):
-			_farm.set_known_icons(known_icons)
-		gsm.current_state.known_icons = known_icons.duplicate(true)
-		out["known_icons"] = known_icons
-
-	var unlocked_biomes = _sanitize_biomes(cmd.get("unlocked_biomes", []))
-	if not unlocked_biomes.is_empty():
-		gsm.current_state.unlocked_biomes = unlocked_biomes.duplicate()
-		if unlocked_biomes.size() > 0 and str(gsm.current_state.active_biome_name) == "":
-			gsm.current_state.active_biome_name = str(unlocked_biomes[0])
-		out["unlocked_biomes"] = unlocked_biomes
-		var default_pool: Array[String] = []
-		var obs = get_root().get_node_or_null("ObservationFrame")
-		if obs and obs.has_method("get_loadable_biomes"):
-			default_pool = obs.get_loadable_biomes()
-		else:
-			default_pool = ["StarterForest", "Village", "BioticFlux", "StellarForges", "FungalNetworks", "VolcanicWorlds"]
-		var pool: Array[String] = []
-		for biome_name in default_pool:
-			if biome_name not in unlocked_biomes:
-				pool.append(biome_name)
-		gsm.current_state.unexplored_biome_pool = pool
-		var active_biome_manager = get_root().get_node_or_null("ActiveBiomeManager")
-		if active_biome_manager and active_biome_manager.has_method("set_biome_order"):
-			active_biome_manager.set_biome_order(unlocked_biomes)
-
-	var unexplored_biomes = _sanitize_biomes(cmd.get("unexplored_biomes", []))
-	if not unexplored_biomes.is_empty():
-		gsm.current_state.unexplored_biome_pool = unexplored_biomes.duplicate()
-		out["unexplored_biomes"] = unexplored_biomes
-
-	var active_biome = str(cmd.get("active_biome", ""))
-	if active_biome != "":
-		gsm.current_state.active_biome_name = active_biome
-		var obs2 = get_root().get_node_or_null("ObservationFrame")
-		if obs2 and obs2.has_method("set_neutral_biome"):
-			obs2.set_neutral_biome(active_biome)
-		var active_biome_manager2 = get_root().get_node_or_null("ActiveBiomeManager")
-		if active_biome_manager2 and active_biome_manager2.has_method("set_active_biome"):
-			active_biome_manager2.set_active_biome(active_biome)
-		out["active_biome"] = active_biome
-
-	var policy_graph_path = str(cmd.get("policy_graph_path", ""))
-	if policy_graph_path != "":
-		gsm.current_state.policy_graph_path = policy_graph_path
-		out["policy_graph_path"] = policy_graph_path
-
-	var policy_graph_jsonl = cmd.get("policy_graph_jsonl", [])
-	if policy_graph_jsonl is Array:
-		var typed_lines: Array[String] = []
-		for raw_line in policy_graph_jsonl:
-			var line = str(raw_line).strip_edges()
-			if line != "":
-				typed_lines.append(line)
-		gsm.current_state.policy_graph_jsonl = typed_lines
-		if not typed_lines.is_empty():
-			out["policy_graph_jsonl"] = typed_lines
-
 	return out
 
 
@@ -3775,6 +3733,8 @@ func _keycode_from_name(key_name: String) -> int:
 			return KEY_PERIOD
 		"/", "SLASH":
 			return KEY_SLASH
+		"`", "BACKQUOTE", "QUOTELEFT":
+			return KEY_QUOTELEFT
 		"[", "BRACKETLEFT":
 			return KEY_BRACKETLEFT
 		"]", "BRACKETRIGHT":
@@ -3821,16 +3781,24 @@ func _wait_settle_frames(count: int = 2) -> void:
 		await process_frame
 
 
-func _press_key(keycode: int, shift: bool = false, settle_frames: int = 2, ctrl: bool = false) -> Dictionary:
+func _press_key(keycode: int, shift: bool = false, settle_frames: int = 2, ctrl: bool = false, hold: bool = false) -> Dictionary:
 	if not _push_key_event(keycode, true, shift, ctrl):
 		return {"ok": false, "error": "unknown_keycode", "keycode": keycode}
 	await process_frame
+	if hold:
+		# Keep the key down past the game's own hold time (the pointer's hold-to-gather
+		# time), counted on the game's clock, one frame at a time so the game sees it.
+		var hold_from := Time.get_ticks_msec()
+		var hold_for_msec := int((PlotTile.LONG_PRESS_TIME + 0.15) * 1000.0)
+		while Time.get_ticks_msec() - hold_from < hold_for_msec:
+			await process_frame
 	_push_key_event(keycode, false, shift, ctrl)
 	await _wait_settle_frames(settle_frames)
 	return {
 		"ok": true,
 		"keycode": keycode,
 		"shift": shift,
+		"hold": hold,
 		"settle_frames": max(1, settle_frames),
 	}
 
@@ -3842,25 +3810,6 @@ func _close_player_overlays_via_input(max_presses: int = 4) -> void:
 		if not _shell._any_menu_open():
 			return
 		await _press_key(KEY_ESCAPE, false, 2)
-
-
-# Map tool group numbers to the current archetype-hat keycodes.
-func _tool_group_keycode(group_num: int) -> int:
-	match group_num:
-		1:
-			return KEY_0
-		2:
-			return KEY_4
-		3:
-			return KEY_8
-		4:
-			return KEY_7
-	return KEY_UNKNOWN
-
-
-func _ensure_tool_group_mode(group_num: int, mode_name: String = "") -> Dictionary:
-	# ToolConfig group API replaced by frame API — tool group mode unavailable in headless.
-	return {"ok": false, "error": "tool_group_mode_unavailable_headless", "group": group_num}
 
 
 func _sort_vec2i(a: Vector2i, b: Vector2i) -> bool:
@@ -3913,16 +3862,17 @@ func _select_biome_via_input(biome_name: String) -> Dictionary:
 		return {"ok": false, "error": "no_active_biome_manager", "biome": biome_name}
 	if str(active_biome_mgr.get_active_biome()) == biome_name:
 		return {"ok": true, "biome": biome_name, "already_active": true}
-	for slot_idx in range(int(active_biome_mgr.get_slot_count())):
-		if str(active_biome_mgr.get_biome_for_slot(slot_idx)) != biome_name:
+	var ring: Array = _farm.parent_ring() if _farm != null and _farm.has_method("parent_ring") else []
+	for entry in ring:
+		if str(entry.get("name", "")) != biome_name or not bool(entry.get("charted", false)):
 			continue
-		var key_name = str(active_biome_mgr.get_slot_key(slot_idx))
+		var key_name := str(entry.get("key", ""))
 		var keycode = _keycode_from_name(key_name)
 		if keycode == KEY_UNKNOWN:
 			return {"ok": false, "error": "unknown_biome_key", "biome": biome_name, "key": key_name}
 		await _press_key(keycode, false, 2)
 		return {"ok": str(active_biome_mgr.get_active_biome()) == biome_name, "biome": biome_name, "key": key_name}
-	return {"ok": false, "error": "biome_not_on_slot_bar", "biome": biome_name}
+	return {"ok": false, "error": "biome_not_on_ring", "biome": biome_name}
 
 
 func _select_plot_via_input(plot_idx: int) -> Dictionary:
@@ -3935,18 +3885,6 @@ func _select_plot_via_input(plot_idx: int) -> Dictionary:
 		return {"ok": false, "error": "unknown_plot_key", "plot_idx": plot_idx, "key": key_label}
 	await _press_key(keycode, false, 2)
 	return {"ok": true, "plot_idx": plot_idx, "key": key_label}
-
-
-func _open_quest_board_via_input() -> Dictionary:
-	await _close_player_overlays_via_input()
-	var overlay_manager = _resolve_overlay_manager()
-	var board = overlay_manager.get_overlay("quests") if overlay_manager and overlay_manager.has_method("get_overlay") else null
-	if board and board.visible:
-		return {"ok": true, "already_open": true}
-	await _press_key(KEY_C, false, 2)
-	board = overlay_manager.get_overlay("quests") if overlay_manager and overlay_manager.has_method("get_overlay") else null
-	return {"ok": board != null and board.visible, "opened": board != null and board.visible}
-
 
 
 ## Sibling: ReelRunner._positions — intentionally divergent (arrays-only,
@@ -3983,7 +3921,7 @@ func _allow_rig_resource_injection() -> bool:
 
 
 ## A load swaps in a FRESH farm (SaveLoadCoordinator._attach_state_to_fresh_farm),
-## so every cached reference here goes stale — story_flags/discovery_forecast/etc.
+## so every cached reference here goes stale — story_flags/world_tree/etc.
 ## would silently read the shut-down pre-load farm (empty flags, no pressure).
 ## Rebind everything the way boot did.
 func _rebind_after_load(gsm) -> void:
@@ -4018,32 +3956,6 @@ func _live_farm():
 	if af != null and is_instance_valid(af):
 		_farm = af
 	return af
-
-
-## Farm-identity forensics for the discovery diagnostics (read-only). After a
-## load, three farm refs can silently diverge: the rig's _farm, GSM's
-## active_farm, and the shell's QuantumInstrumentInput.farm (the one real key
-## presses dispatch through). Discovery served off the wrong one is invisible
-## without this readout.
-func _discovery_farm_identities() -> Dictionary:
-	var out: Dictionary = {}
-	out["rig_farm"] = _farm_identity(_farm)
-	var gsm = get_root().get_node_or_null("GameStateManager")
-	var gsm_farm = gsm.active_farm if gsm and "active_farm" in gsm else null
-	out["gsm_farm"] = _farm_identity(gsm_farm)
-	var shell = InstrumentLocator.resolve_player_shell(get_root())
-	var qii = shell.instrument_input if shell and "instrument_input" in shell else null
-	var qii_farm = qii.farm if qii != null and is_instance_valid(qii) and "farm" in qii else null
-	out["keypath_farm"] = _farm_identity(qii_farm)
-	var shell_instrument = shell.quantum_instrument if shell and "quantum_instrument" in shell else null
-	var si_farm = shell_instrument.farm if shell_instrument != null and is_instance_valid(shell_instrument) and "farm" in shell_instrument else null
-	out["shell_instrument_farm"] = _farm_identity(si_farm)
-	out["converged"] = (
-		out["rig_farm"].get("id", -1) == out["gsm_farm"].get("id", -2)
-		and out["gsm_farm"].get("id", -1) == out["keypath_farm"].get("id", -2)
-		and out["gsm_farm"].get("id", -1) == out["shell_instrument_farm"].get("id", -2)
-	)
-	return out
 
 
 func _farm_identity(f) -> Dictionary:

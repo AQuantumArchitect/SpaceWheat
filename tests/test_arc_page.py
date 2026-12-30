@@ -6,28 +6,32 @@ Charge tab, no old builders, key hints from the keymap.
 """
 import json
 import re
-import shutil
 import subprocess
 
 import pytest
 
-from conftest import ROOT, read_source
-from test_glyph_language import check_form
+from conftest import ROOT, godot_or_fail, read_source
+from test_glyph_language import check_form, check_path
 
 SMOKE = "tests/arc_page_smoke.gd"
 OVERLAY = "UI/Overlays/ControlsOverlay.gd"
 
 
+class Drawn(list):
+    """The lines the page draws; `notes` holds the section notes' paths."""
+
+
 @pytest.fixture(scope="module")
 def drawn():
-    if shutil.which("godot") is None:
-        pytest.skip("godot not available on PATH")
+    godot_or_fail("cannot boot the real game")
     r = subprocess.run(["godot", "--headless", "--script", SMOKE], cwd=ROOT, capture_output=True,
                        text=True, encoding="utf-8", timeout=300)
     tail = (r.stdout + r.stderr)[-3000:]
     assert r.returncode == 0, tail
     assert " 0 failed" in r.stdout and "SCRIPT ERROR" not in r.stdout + r.stderr, tail
-    return [l[len("ARC_PAGE_LINE "):] for l in r.stdout.splitlines() if l.startswith("ARC_PAGE_LINE ")]
+    lines = Drawn(l[len("ARC_PAGE_LINE "):] for l in r.stdout.splitlines() if l.startswith("ARC_PAGE_LINE "))
+    lines.notes = [l[len("ARC_PAGE_NOTE "):] for l in r.stdout.splitlines() if l.startswith("ARC_PAGE_NOTE ")]
+    return lines
 
 
 def test_every_line_the_page_prints_parses(drawn):
@@ -46,9 +50,19 @@ def test_the_first_breath_line_names_the_word_it_wants(drawn):
 def test_the_page_groups_by_compiled_arc():
     runtime = json.loads(read_source("Core/Quests/data/campaign_runtime.json"))
     arcs = {a["id"]: a for a in runtime["arcs"]}
-    assert "first_breath" in arcs["first_breath"]["beats"]
+    holder = arcs[runtime["beat_arcs"]["first_breath"]["arc"]]
+    assert "first_breath" in holder["beats"]
+    forest = [r for r in runtime["world_tree"]["nodes"] if r["name"] == "StarterForest"]
+    assert holder["at"] == forest[0]["path"]
     src = read_source("Core/Story/ArcPage.gd")
-    assert "CampaignRuntime.arc_of(" in src and "CampaignRuntime.arc(" in src
+    for call in ("CampaignRuntime.lesson_arc(", "CampaignRuntime.arc_of(", "CampaignRuntime.arc(", "pairs_to("):
+        assert call in src, call
+
+
+def test_the_note_is_a_path_the_reference_parser_reads(drawn):
+    assert drawn.notes, "the smoke printed no note"
+    for path in drawn.notes:
+        check_path(path)
 
 
 def test_one_tab_replaces_arc_and_charge():
@@ -59,16 +73,26 @@ def test_one_tab_replaces_arc_and_charge():
         assert gone not in overlay, gone
     assert not re.search(r"\b_arc_rows\(", overlay)
     assert "func _build_arc_page" in overlay
-    keymap = json.loads(read_source("Core/Campaign/campaign.json"))["guide"]["keymap"]
-    ids = [t["id"] for t in keymap["surfaces"]["X"]["tabs"]]
-    assert ids == ["self", "arc", "guide", "story"], ids
+    pages = re.findall(r'(?m)^\t"(controls/\w+)": \{"label"', read_source("UI/Core/MenuRegistry.gd"))
+    assert pages == ["controls/arc", "controls/guide", "controls/self", "controls/story"], pages
+
+
+def test_the_arc_tabs_verbs_and_footer_follow_the_selected_row():
+    godot_or_fail("cannot boot the real game")
+    r = subprocess.run(["godot", "--headless", "--script", "tests/arc_tab_verbs_smoke.gd"], cwd=ROOT,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+    tail = (r.stdout + r.stderr)[-3000:]
+    assert r.returncode == 0, tail
+    assert " 0 failed" in r.stdout and "SCRIPT ERROR" not in r.stdout + r.stderr, tail
 
 
 def test_the_footer_and_key_hints_come_from_the_keymap():
     overlay = read_source(OVERLAY)
-    footer = overlay.split("func _make_arc_footer")[1].split("\nfunc ")[0]
+    footer = overlay.split("func _fill_arc_footer")[1].split("\nfunc ")[0]
     assert "_verb_cue(" in footer
+    assert "ArcFooterAccept" in footer and "ArcFooterClaim" not in footer, "a story charge has no Claim"
     assert not re.search(r'text = "\[[A-Z]\]', footer), "a footer label spells its key by hand"
+    assert "tabs" not in overlay.split("_close_hint.text = ")[1].split("\n")[0], "the footer names a tab key"
     verbs = json.loads(read_source("Core/Campaign/campaign.json"))["guide"]["keymap"]["verbs"]
     assert verbs["dismiss"] == "Q" and verbs["accept"] == "R" and verbs["claim"] == "R"
 

@@ -6,7 +6,6 @@ compare the rig's answer to ToolConfig.gd parsed as text, never to a key typed b
 hand, and then drive the Hats helper (🍄/🧪/hat_keys.py) through a fake rig.
 """
 import os
-import re
 import sys
 from pathlib import Path
 
@@ -14,16 +13,11 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "🍄" / "🧪"))
+sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+import spec as S  # noqa: E402
 
 from hat_keys import Hats  # noqa: E402
 
-TOOLCONFIG = (ROOT / "Core" / "GameState" / "ToolConfig.gd").read_text(encoding="utf-8")
-
-
-def _hat_keys_from_source():
-    block = TOOLCONFIG.split("const HAT_KEY_TO_FRAME", 1)[1].split("}", 1)[0]
-    names = dict(re.findall(r"const (FRAME_[A-Z]+) := \"([a-z]+)\"", TOOLCONFIG))
-    return {names[f]: k for k, f in re.findall(r'"(\d)": (FRAME_[A-Z]+)', block)}
 
 
 class FakeRig:
@@ -111,14 +105,14 @@ def test_the_rig_reports_what_toolconfig_declares(rig_boot):
 
     hats = Hats(run)
     table = hats.table()
-    want = _hat_keys_from_source()
+    want = S.hat_keys()
     assert {h["hat"]: h["hat_key"] for h in table} == want
     checked = 0
     for h in table:
         for m in h["modes"]:
             for v in m["verbs"]:
                 for verb, chord in ((v["verb"], ""), (v["shift_verb"], "shift"),
-                                    (v["ctrl_shift_verb"], "ctrl+shift")):
+                                    (v["shift_hold_verb"], "shift+hold")):
                     if not verb:
                         continue
                     info = hats.keys(h["hat"], verb)

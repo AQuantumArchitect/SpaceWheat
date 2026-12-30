@@ -2,7 +2,8 @@ extends SceneTree
 
 ## Issue #87: out of the gather fee, the Guide's cue follows STATE, not path.
 ## Boots the real game (fresh demos_normal, Act 0 core loop) and:
-##   1. drains 🧺: the banner turns to the 🧺 trade at once, before any press;
+##   1. drains 🧺: while Deals is locked the fee is lent; once it is open the
+##      banner turns to the 🧺 trade at once, before any press;
 ##   2. opens the Village Market and leaves without buying: the cue stands,
 ##      and a stale "trade not on the ring" mark does not hide it;
 ##   3. restores 🧺: the cue clears and the lap (Attend) is back;
@@ -66,7 +67,7 @@ func _run() -> void:
 		var gsm = root.get_node_or_null("/root/GameStateManager")
 		farm = gsm.get_active_farm() if gsm and gsm.has_method("get_active_farm") else null
 		if shell != null and farm != null and farm.economy != null and farm.grid != null \
-				and farm.grid.has_biome("Village") and shell.quest_manager != null \
+				and farm.grid.has_biome("TheDemos") and shell.quest_manager != null \
 				and shell.overlay_manager != null and shell.overlay_manager.get_overlay("quests") != null:
 			break
 		await process_frame
@@ -74,10 +75,18 @@ func _run() -> void:
 		_fail("no farm/economy/shell")
 		_finish()
 		return
+	preload("res://tests/chart_opening.gd").charge(farm)
 	await _frames(30)
 	var econ = farm.economy
 	var om = shell.overlay_manager
 	var abm = root.get_node_or_null("/root/ActiveBiomeManager")
+	# The playtest's lesson is the loop: finish the first lesson (it signed itself),
+	# and the loop lesson signs itself.
+	for id in shell.quest_manager.active_quests.keys():
+		if str(shell.quest_manager.active_quests[id].get("tutorial_teaches", "")) == "wayfinding":
+			shell.quest_manager._finalize_quest_completion(id, shell.quest_manager.active_quests[id], null, {})
+			break
+	await _frames(30)
 	_out["tutorial_step"] = UIProgression.current_tutorial_step()
 	var home := str(abm.get_active_biome()) if abm != null else ""
 
@@ -86,6 +95,23 @@ func _run() -> void:
 	if Guide.shortage != "":
 		_fail("full wallet already reads short: %s" % str(base.get("text", "")))
 	_put(econ, "🧺", 0)
+	await _frames(2)
+	# Deals opens from the contracts lesson, tutorial step 4. Before it no trade can be taken, so the
+	# fee is lent, nothing walks to the locked page, and the supply door stays shut.
+	if int(_out["tutorial_step"]) != 1:
+		_fail("the probe did not start at the loop lesson, tutorial step 1: %s" % str(_out["tutorial_step"]))
+	var shut := _cue("locked")
+	if not StapleRescue.stranded("🧺", 1, econ) or econ.get_action_cost("pop").has("🧺"):
+		_fail("Deals locked, 0🧺: the gather fee is not lent: %s" % str(econ.get_action_cost("pop")))
+	if Guide.shortage != "" or "free" not in str(shut.get("text", "")):
+		_fail("Deals locked, 0🧺: the cue walks to a locked page: %s" % str(shut.get("text", "")))
+	om.open_board_on_supply("🧺")
+	await _frames(5)
+	if om.page_id() != MenuRegistry.FARM:
+		_fail("the supply door opened a locked page: %s" % om.page_id())
+	for q in shell.quest_manager.active_quests.values() + shell.quest_manager.story_offers.values():
+		if str(q.get("category", "")) == "TUTORIAL":
+			q["tutorial_step"] = 4
 	await _frames(2)
 	var g1 := _cue("drained")
 	if Guide.shortage != "🧺":
@@ -109,6 +135,8 @@ func _run() -> void:
 	await _frames(5)
 	om.open_board_on_supply("🧺")
 	await _frames(5)
+	if om.page_id() != MenuRegistry.PAGE_DEALS:
+		_fail("the supply door did not open Deals at step 4: %s" % om.page_id())
 	var g2 := _cue("on_market")
 	if Guide.shortage != "🧺":
 		_fail("on the Market the cue lost the basket walk: %s" % str(g2.get("text", "")))
@@ -117,7 +145,7 @@ func _run() -> void:
 	# A stale path mark ("not on the ring") must not hide a guaranteed rescue.
 	Guide._no_trade_until["🧺|Village"] = Time.get_ticks_msec() + 600000
 	var board = om.get_overlay("quests")
-	if om._overlay_is_open("quests"):
+	if om.page_id() == MenuRegistry.PAGE_DEALS:
 		om.toggle_overlay("quests")
 	await _frames(5)
 	if abm != null and home != "":

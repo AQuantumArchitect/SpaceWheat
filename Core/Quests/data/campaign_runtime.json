@@ -249,10 +249,6 @@
         "village_stirs",
         "first_breath"
       ],
-      "captain": [
-        "woodlot_door",
-        "spring_door"
-      ],
       "spark": [
         "edge_of_the_enclave"
       ]
@@ -283,22 +279,268 @@
     }
   },
   "menu_steps": {
-    "quests": 1
+    "quests": 4
   },
-  "charts": {
-    "woodlot_door": "Woodlot",
-    "spring_door": "FreshwaterSpring",
-    "ledger_opens": "BloodLedger",
-    "lantern_door": "Lanternfall",
-    "the_crossing": "GildedRot",
-    "watching_keeps": "ZenoLatch",
-    "the_basin": "ShrineOfAshes",
-    "the_chain_tested": "Lanternfall",
-    "hiding_in_the_light": "NullingChamber"
+  "verb_unlocks": {
+    "attend": {
+      "step": 0
+    },
+    "measure": {
+      "step": 0
+    },
+    "pop": {
+      "step": 0
+    },
+    "play_forward": {
+      "step": 0
+    },
+    "reap": {
+      "step": 5
+    },
+    "cull": {
+      "flags": [
+        "woodlot_door",
+        "spring_door"
+      ]
+    },
+    "hadamard": {
+      "step": 2
+    },
+    "build_gate": {
+      "step": 3
+    },
+    "gauge_flip": {
+      "step": 3
+    },
+    "rotate_down": {
+      "step": 6
+    },
+    "rotate_up": {
+      "step": 6
+    },
+    "remove_gates": {
+      "step": 6
+    },
+    "gauge_fix": {
+      "step": 6
+    },
+    "inspect_qubit": {
+      "step": 6
+    },
+    "inject_icon": {
+      "step": 6
+    },
+    "incorporate_icon": {
+      "step": 6
+    },
+    "toggle_berry_track": {
+      "step": 6
+    },
+    "unmark_reference": {
+      "step": 6
+    },
+    "interfere": {
+      "step": 6
+    },
+    "mark_reference": {
+      "step": 6
+    },
+    "mirror_noop": {
+      "step": 6
+    }
   },
-  "chart_cost": {
-    "📜": 5,
-    "_doc": "Captain [7] Chart: the deliberate, non-random way to reach a story biome while its door beat is open. Same price as a random Add Biome pull (action_costs.discover_biome). Paid in 📜: the Carrion Throne's paperwork commissions the Captain; 🦅 stays the Throne's emblem. One Village 📜 trade (13🍞 → 5📜) is one commission."
+  "world_tree": {
+    "generated": {
+      "depth_cap": 3,
+      "incorporate_gate": true,
+      "max_charted": 6
+    },
+    "nodes": [
+      {
+        "name": "TheDemos",
+        "path": [
+          "👥/🌾"
+        ],
+        "seat": "boot",
+        "door": [
+          "boot"
+        ],
+        "price": {},
+        "depth": 0,
+        "parent": ""
+      },
+      {
+        "name": "StarterForest",
+        "path": [
+          "👥/🌾",
+          "🦅/🐇"
+        ],
+        "seat": "boot",
+        "door": [
+          "boot"
+        ],
+        "price": {},
+        "depth": 0,
+        "parent": "TheDemos"
+      },
+      {
+        "name": "Village",
+        "path": [
+          "👥/🌾",
+          "💰/⚙"
+        ],
+        "seat": "boot",
+        "door": [
+          "boot"
+        ],
+        "price": {},
+        "depth": 0,
+        "parent": "TheDemos"
+      },
+      {
+        "name": "Woodlot",
+        "path": [
+          "👥/🌾",
+          "💰/⚙",
+          "👥/🍞"
+        ],
+        "seat": "boot",
+        "door": [
+          "woodlot_door"
+        ],
+        "price": {
+          "📜": 5
+        },
+        "depth": 0,
+        "parent": "Village"
+      },
+      {
+        "name": "FreshwaterSpring",
+        "path": [
+          "👥/🌾",
+          "💰/⚙",
+          "🔥/❄"
+        ],
+        "seat": "boot",
+        "door": [
+          "spring_door"
+        ],
+        "price": {
+          "📜": 5
+        },
+        "depth": 0,
+        "parent": "Village"
+      },
+      {
+        "name": "BloodLedger",
+        "path": [
+          "👥/🌾",
+          "🦅/🩸"
+        ],
+        "seat": "ledger_opens",
+        "door": [
+          "ledger_opens"
+        ],
+        "price": {
+          "📜": 5
+        },
+        "depth": 0,
+        "parent": "TheDemos"
+      },
+      {
+        "name": "Lanternfall",
+        "path": [
+          "👥/🌾",
+          "💰/⚙",
+          "🪔/🗼"
+        ],
+        "seat": "lantern_door",
+        "door": [
+          "lantern_door",
+          "the_chain_tested"
+        ],
+        "price": {
+          "📜": 5
+        },
+        "depth": 0,
+        "parent": "Village"
+      },
+      {
+        "name": "GildedRot",
+        "path": [
+          "👥/🌾",
+          "💰/⚙",
+          "🪔/🗼",
+          "🌹/🥀"
+        ],
+        "seat": "the_crossing",
+        "door": [
+          "the_crossing"
+        ],
+        "price": {
+          "📜": 5
+        },
+        "depth": 0,
+        "parent": "Lanternfall"
+      },
+      {
+        "name": "ZenoLatch",
+        "path": [
+          "👥/🌾",
+          "💰/⚙",
+          "🪔/🗼",
+          "🌹/🥀",
+          "🪔/📯"
+        ],
+        "seat": "watching_keeps",
+        "door": [
+          "watching_keeps"
+        ],
+        "price": {
+          "📜": 5
+        },
+        "depth": 0,
+        "parent": "GildedRot"
+      },
+      {
+        "name": "ShrineOfAshes",
+        "path": [
+          "👥/🌾",
+          "💰/⚙",
+          "🪔/🗼",
+          "🌹/🥀",
+          "🪔/📯",
+          "💀/⚱"
+        ],
+        "seat": "the_basin",
+        "door": [
+          "the_basin"
+        ],
+        "price": {
+          "📜": 5
+        },
+        "depth": 0,
+        "parent": "ZenoLatch"
+      },
+      {
+        "name": "NullingChamber",
+        "path": [
+          "👥/🌾",
+          "💰/⚙",
+          "🪔/🗼",
+          "🔭/📍"
+        ],
+        "seat": "hiding_in_the_light",
+        "door": [
+          "hiding_in_the_light"
+        ],
+        "price": {
+          "📜": 5
+        },
+        "depth": 0,
+        "parent": "Lanternfall"
+      }
+    ]
   },
   "resources": {
     "👥": {
@@ -478,70 +720,6 @@
       300
     ],
     "keymap": {
-      "hats": {
-        "spark": "4",
-        "icon": "5",
-        "merchant": "6",
-        "captain": "7",
-        "ace": "8",
-        "operator": "9",
-        "druid": "0"
-      },
-      "hat_names": {
-        "spark": "Spark",
-        "icon": "Icon",
-        "merchant": "Merchant",
-        "captain": "Captain",
-        "ace": "Ace",
-        "operator": "Operator",
-        "druid": "Druid"
-      },
-      "surfaces": {
-        "_doc": "The UI as a graph. A menu opens with `open` onto `reopens` (or the tab it last showed, when absent); its tabs are reached by their keys; `close` from any menu returns to the field. Guide.gd and every toast compute key paths from here and from the surface that is open right now (SurfaceGraph.gd), never by hand.",
-        "X": {
-          "open": "X",
-          "name": "📖",
-          "tabs": [
-            {
-              "id": "self",
-              "key": "T",
-              "name": "Self"
-            },
-            {
-              "id": "arc",
-              "key": "Y",
-              "name": "Arc"
-            },
-            {
-              "id": "guide",
-              "key": "I",
-              "name": "Guide"
-            },
-            {
-              "id": "story",
-              "key": "O",
-              "name": "Story"
-            }
-          ]
-        },
-        "C": {
-          "open": "C",
-          "name": "board",
-          "reopens": "deals",
-          "tabs": [
-            {
-              "id": "manifold",
-              "key": "T",
-              "name": "Manifold"
-            },
-            {
-              "id": "deals",
-              "key": "Y",
-              "name": "Deals"
-            }
-          ]
-        }
-      },
       "rows": [
         "G",
         "H",
@@ -558,6 +736,7 @@
         "L",
         ";"
       ],
+      "parent_ring": "TYUIOP",
       "close": "ESC",
       "page_next": "D",
       "page_prev": "A",
@@ -567,9 +746,11 @@
         "gather": "Q",
         "track": "F",
         "incorporate": "R",
-        "plant": "R",
         "pick_word": "E",
         "chart": "R",
+        "grow": "R",
+        "cull": "Q",
+        "up": "E",
         "accept": "R",
         "claim": "R",
         "dismiss": "Q",
@@ -643,7 +824,6 @@
         "strike:TheDemos"
       ],
       "lesson:contracts": [
-        "attend_charge",
         "deliver_to"
       ],
       "lesson:wayfinding": [
@@ -725,69 +905,110 @@
   },
   "arcs": [
     {
-      "id": "first_harvest",
-      "title": "First Harvest",
+      "id": "demos",
+      "title": "The Demos",
       "campaign": "demos",
+      "at": [
+        "👥/🌾"
+      ],
       "act": 0,
       "parent": "",
       "steps": [
+        [
+          {
+            "arc": "season"
+          },
+          {
+            "arc": "milk"
+          },
+          {
+            "arc": "voice"
+          },
+          {
+            "arc": "forest"
+          },
+          {
+            "arc": "village"
+          },
+          {
+            "arc": "ledger"
+          }
+        ]
+      ],
+      "peak": 0,
+      "depth": 3,
+      "beats": [
+        "first_harvest",
+        "arc_handover",
+        "milk_runs_out",
+        "find_the_milk",
+        "milk_at_home",
+        "new_voices",
+        "island_stops_asking",
+        "edge_of_the_enclave",
+        "druid_opens",
+        "loom_opens",
+        "first_breath",
+        "spiral_breaks",
+        "forest_evolving",
+        "forest_listener",
+        "forest_communion",
+        "loop_remembers",
+        "serfs_ledger",
+        "village_stirs",
+        "mill_wakes",
+        "mill_master",
+        "five_doors",
+        "village_path_commons",
+        "village_path_industrial",
+        "village_path_artisan",
+        "village_path_watched",
+        "village_path_cemetery",
+        "island_lives",
+        "village_identity",
+        "eagle_overhead",
+        "island_free",
+        "woodlot_door",
+        "woodlot_contact",
+        "lumber_flows",
+        "woodlot_wakes",
+        "timber_rhythm",
+        "spring_door",
+        "spring_contact",
+        "spring_connects",
+        "spring_wakes",
+        "pond_depths",
+        "pond_breathes",
+        "two_tables",
+        "ledger_opens",
+        "empire_imposes"
+      ]
+    },
+    {
+      "id": "season",
+      "title": "First Fruits",
+      "campaign": "demos",
+      "at": [
+        "👥/🌾"
+      ],
+      "act": 0,
+      "parent": "demos",
+      "steps": [
+        [
+          {
+            "lesson": "core_loop"
+          }
+        ],
+        [
+          {
+            "lesson": "reap_season"
+          }
+        ],
         [
           {
             "beat": "first_harvest"
           }
-        ]
-      ],
-      "peak": 0,
-      "depth": 1,
-      "beats": [
-        "first_harvest"
-      ]
-    },
-    {
-      "id": "loom_opens",
-      "title": "The Loom Opens",
-      "campaign": "demos",
-      "act": 0,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "loom_opens"
-          }
-        ]
-      ],
-      "peak": 0,
-      "depth": 1,
-      "beats": [
-        "loom_opens"
-      ]
-    },
-    {
-      "id": "druid_opens",
-      "title": "The Druid Answers",
-      "campaign": "demos",
-      "act": 0,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "druid_opens"
-          }
-        ]
-      ],
-      "peak": 0,
-      "depth": 1,
-      "beats": [
-        "druid_opens"
-      ]
-    },
-    {
-      "id": "arc_handover",
-      "title": "The Wheel Is Yours",
-      "campaign": "demos",
-      "act": 1,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "arc_handover"
@@ -797,54 +1018,154 @@
       "peak": 1,
       "depth": 1,
       "beats": [
+        "first_harvest",
         "arc_handover"
       ]
     },
     {
-      "id": "village_stirs",
-      "title": "The Village Stirs",
+      "id": "milk",
+      "title": "The Milk Runs Out",
       "campaign": "demos",
+      "at": [
+        "👥/🌾"
+      ],
       "act": 1,
-      "parent": "",
+      "parent": "demos",
       "steps": [
         [
           {
-            "beat": "village_stirs"
+            "beat": "milk_runs_out"
+          }
+        ],
+        [
+          {
+            "beat": "find_the_milk"
+          }
+        ],
+        [
+          {
+            "beat": "milk_at_home"
           }
         ]
       ],
       "peak": 1,
       "depth": 1,
       "beats": [
-        "village_stirs"
+        "milk_runs_out",
+        "find_the_milk",
+        "milk_at_home"
       ]
     },
     {
-      "id": "first_breath",
+      "id": "voice",
+      "title": "New Voices",
+      "campaign": "demos",
+      "at": [
+        "👥/🌾"
+      ],
+      "act": 1,
+      "parent": "demos",
+      "steps": [
+        [
+          {
+            "beat": "new_voices"
+          }
+        ],
+        [
+          {
+            "beat": "island_stops_asking"
+          },
+          {
+            "beat": "edge_of_the_enclave"
+          }
+        ]
+      ],
+      "peak": 2,
+      "depth": 1,
+      "beats": [
+        "new_voices",
+        "island_stops_asking",
+        "edge_of_the_enclave"
+      ]
+    },
+    {
+      "id": "forest",
+      "title": "The Forest Listens",
+      "campaign": "demos",
+      "at": [
+        "👥/🌾",
+        "🦅/🐇"
+      ],
+      "act": 0,
+      "parent": "demos",
+      "steps": [
+        [
+          {
+            "lesson": "wayfinding"
+          }
+        ],
+        [
+          {
+            "beat": "druid_opens"
+          }
+        ],
+        [
+          {
+            "lesson": "superposition"
+          }
+        ],
+        [
+          {
+            "beat": "loom_opens"
+          }
+        ],
+        [
+          {
+            "lesson": "entanglement"
+          }
+        ],
+        [
+          {
+            "arc": "breath"
+          },
+          {
+            "arc": "druids_loop"
+          },
+          {
+            "beat": "serfs_ledger"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 2,
+      "beats": [
+        "druid_opens",
+        "loom_opens",
+        "first_breath",
+        "spiral_breaks",
+        "forest_evolving",
+        "forest_listener",
+        "forest_communion",
+        "loop_remembers",
+        "serfs_ledger"
+      ]
+    },
+    {
+      "id": "breath",
       "title": "First Breath",
       "campaign": "demos",
+      "at": [
+        "👥/🌾",
+        "🦅/🐇"
+      ],
       "act": 1,
-      "parent": "",
+      "parent": "forest",
       "steps": [
         [
           {
             "beat": "first_breath"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "first_breath"
-      ]
-    },
-    {
-      "id": "spiral_breaks",
-      "title": "The Spiral Breaks",
-      "campaign": "demos",
-      "act": 1,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "spiral_breaks"
@@ -854,109 +1175,99 @@
       "peak": 1,
       "depth": 1,
       "beats": [
+        "first_breath",
         "spiral_breaks"
       ]
     },
     {
-      "id": "milk_runs_out",
-      "title": "The Milk Runs Out",
+      "id": "druids_loop",
+      "title": "The Druid's Loop",
       "campaign": "demos",
-      "act": 1,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "milk_runs_out"
-          }
-        ]
+      "at": [
+        "👥/🌾",
+        "🦅/🐇"
       ],
-      "peak": 0,
-      "depth": 1,
-      "beats": [
-        "milk_runs_out"
-      ]
-    },
-    {
-      "id": "find_the_milk",
-      "title": "Find the Milk",
-      "campaign": "demos",
-      "act": 1,
-      "parent": "",
+      "act": 3,
+      "parent": "forest",
       "steps": [
         [
           {
-            "beat": "find_the_milk"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "find_the_milk"
-      ]
-    },
-    {
-      "id": "milk_at_home",
-      "title": "Milk at Home",
-      "campaign": "demos",
-      "act": 1,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "milk_at_home"
-          }
-        ]
-      ],
-      "peak": 0,
-      "depth": 1,
-      "beats": [
-        "milk_at_home"
-      ]
-    },
-    {
-      "id": "new_voices",
-      "title": "New Voices",
-      "campaign": "demos",
-      "act": 1,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "new_voices"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "new_voices"
-      ]
-    },
-    {
-      "id": "act2_two_countries",
-      "title": "Two Countries",
-      "campaign": "demos",
-      "act": 2,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "arc": "a2_timber"
-          },
-          {
-            "arc": "a2_spring"
+            "beat": "forest_evolving"
           }
         ],
         [
+          {
+            "beat": "forest_listener"
+          }
+        ],
+        [
+          {
+            "beat": "forest_communion"
+          }
+        ],
+        [
+          {
+            "beat": "loop_remembers"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "forest_evolving",
+        "forest_listener",
+        "forest_communion",
+        "loop_remembers"
+      ]
+    },
+    {
+      "id": "village",
+      "title": "The Village",
+      "campaign": "demos",
+      "at": [
+        "👥/🌾",
+        "💰/⚙"
+      ],
+      "act": 0,
+      "parent": "demos",
+      "steps": [
+        [
+          {
+            "arc": "mill"
+          },
+          {
+            "arc": "paths"
+          },
+          {
+            "arc": "character"
+          },
+          {
+            "arc": "timber"
+          },
+          {
+            "arc": "spring"
+          },
           {
             "beat": "two_tables"
           }
         ]
       ],
-      "peak": 2,
+      "peak": 0,
       "depth": 2,
       "beats": [
+        "village_stirs",
+        "mill_wakes",
+        "mill_master",
+        "five_doors",
+        "village_path_commons",
+        "village_path_industrial",
+        "village_path_artisan",
+        "village_path_watched",
+        "village_path_cemetery",
+        "island_lives",
+        "village_identity",
+        "eagle_overhead",
+        "island_free",
         "woodlot_door",
         "woodlot_contact",
         "lumber_flows",
@@ -972,11 +1283,138 @@
       ]
     },
     {
-      "id": "a2_timber",
+      "id": "mill",
+      "title": "Apprentice to the Mill",
+      "campaign": "demos",
+      "at": [
+        "👥/🌾",
+        "💰/⚙"
+      ],
+      "act": 0,
+      "parent": "village",
+      "steps": [
+        [
+          {
+            "lesson": "contracts"
+          }
+        ],
+        [
+          {
+            "beat": "village_stirs"
+          }
+        ],
+        [
+          {
+            "beat": "mill_wakes"
+          }
+        ],
+        [
+          {
+            "beat": "mill_master"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "village_stirs",
+        "mill_wakes",
+        "mill_master"
+      ]
+    },
+    {
+      "id": "paths",
+      "title": "The Village Chooses",
+      "campaign": "demos",
+      "at": [
+        "👥/🌾",
+        "💰/⚙"
+      ],
+      "act": 4,
+      "parent": "village",
+      "steps": [
+        [
+          {
+            "beat": "five_doors"
+          },
+          {
+            "beat": "village_path_commons"
+          },
+          {
+            "beat": "village_path_industrial"
+          },
+          {
+            "beat": "village_path_artisan"
+          },
+          {
+            "beat": "village_path_watched"
+          },
+          {
+            "beat": "village_path_cemetery"
+          }
+        ]
+      ],
+      "peak": 6,
+      "depth": 1,
+      "beats": [
+        "five_doors",
+        "village_path_commons",
+        "village_path_industrial",
+        "village_path_artisan",
+        "village_path_watched",
+        "village_path_cemetery"
+      ]
+    },
+    {
+      "id": "character",
+      "title": "The Island Wakes",
+      "campaign": "demos",
+      "at": [
+        "👥/🌾",
+        "💰/⚙"
+      ],
+      "act": 4,
+      "parent": "village",
+      "steps": [
+        [
+          {
+            "beat": "island_lives"
+          }
+        ],
+        [
+          {
+            "beat": "village_identity"
+          }
+        ],
+        [
+          {
+            "beat": "eagle_overhead"
+          },
+          {
+            "beat": "island_free"
+          }
+        ]
+      ],
+      "peak": 2,
+      "depth": 1,
+      "beats": [
+        "island_lives",
+        "village_identity",
+        "eagle_overhead",
+        "island_free"
+      ]
+    },
+    {
+      "id": "timber",
       "title": "Timber Country",
       "campaign": "demos",
+      "at": [
+        "👥/🌾",
+        "💰/⚙",
+        "👥/🍞"
+      ],
       "act": 2,
-      "parent": "act2_two_countries",
+      "parent": "village",
       "steps": [
         [
           {
@@ -1015,11 +1453,16 @@
       ]
     },
     {
-      "id": "a2_spring",
+      "id": "spring",
       "title": "Spring Country",
       "campaign": "demos",
+      "at": [
+        "👥/🌾",
+        "💰/⚙",
+        "🔥/❄"
+      ],
       "act": 2,
-      "parent": "act2_two_countries",
+      "parent": "village",
       "steps": [
         [
           {
@@ -1064,321 +1507,21 @@
       ]
     },
     {
-      "id": "a3_forest",
-      "title": "The Forest Listens",
+      "id": "ledger",
+      "title": "The Blood Ledger",
       "campaign": "demos",
-      "act": 3,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "forest_evolving"
-          }
-        ],
-        [
-          {
-            "beat": "forest_listener"
-          }
-        ],
-        [
-          {
-            "beat": "forest_communion"
-          }
-        ],
-        [
-          {
-            "beat": "loop_remembers"
-          }
-        ]
+      "at": [
+        "👥/🌾",
+        "🦅/🩸"
       ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "forest_evolving",
-        "forest_listener",
-        "forest_communion",
-        "loop_remembers"
-      ]
-    },
-    {
-      "id": "a3_mill",
-      "title": "The Mill Wakes",
-      "campaign": "demos",
-      "act": 3,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "mill_wakes"
-          }
-        ],
-        [
-          {
-            "beat": "mill_master"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "mill_wakes",
-        "mill_master"
-      ]
-    },
-    {
-      "id": "island_lives",
-      "title": "Your Village — The Island Wakes",
-      "campaign": "demos",
-      "act": 4,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "island_lives"
-          }
-        ]
-      ],
-      "peak": 0,
-      "depth": 1,
-      "beats": [
-        "island_lives"
-      ]
-    },
-    {
-      "id": "village_identity",
-      "title": "Your Village — A Character",
-      "campaign": "demos",
-      "act": 4,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "village_identity"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "village_identity"
-      ]
-    },
-    {
-      "id": "five_doors",
-      "title": "Your Village — Five Keys",
-      "campaign": "demos",
-      "act": 4,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "five_doors"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "five_doors"
-      ]
-    },
-    {
-      "id": "eagle_overhead",
-      "title": "The Eagle Overhead",
-      "campaign": "demos",
-      "act": 4,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "eagle_overhead"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "eagle_overhead"
-      ]
-    },
-    {
-      "id": "serfs_ledger",
-      "title": "The Serfs' Ledger",
-      "campaign": "demos",
-      "act": 4,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "serfs_ledger"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "serfs_ledger"
-      ]
-    },
-    {
-      "id": "island_stops_asking",
-      "title": "The Island Stops Asking",
-      "campaign": "demos",
-      "act": 4,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "island_stops_asking"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "island_stops_asking"
-      ]
-    },
-    {
-      "id": "village_path_commons",
-      "title": "Village Path — The Blessed Commons",
-      "campaign": "demos",
       "act": 5,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "village_path_commons"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "village_path_commons"
-      ]
-    },
-    {
-      "id": "village_path_industrial",
-      "title": "Village Path — The Manufactory",
-      "campaign": "demos",
-      "act": 5,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "village_path_industrial"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "village_path_industrial"
-      ]
-    },
-    {
-      "id": "village_path_artisan",
-      "title": "Village Path — The Artisan Guild",
-      "campaign": "demos",
-      "act": 5,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "village_path_artisan"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "village_path_artisan"
-      ]
-    },
-    {
-      "id": "village_path_watched",
-      "title": "Village Path — The Eagle's Gaze",
-      "campaign": "demos",
-      "act": 5,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "village_path_watched"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "village_path_watched"
-      ]
-    },
-    {
-      "id": "village_path_cemetery",
-      "title": "Village Path — The Cemetery",
-      "campaign": "demos",
-      "act": 5,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "village_path_cemetery"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "village_path_cemetery"
-      ]
-    },
-    {
-      "id": "ledger_opens",
-      "title": "The Ledger Opens",
-      "campaign": "demos",
-      "act": 5,
-      "parent": "",
+      "parent": "demos",
       "steps": [
         [
           {
             "beat": "ledger_opens"
           }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "ledger_opens"
-      ]
-    },
-    {
-      "id": "edge_of_the_enclave",
-      "title": "The Edge of the Enclave",
-      "campaign": "demos",
-      "act": 5,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "edge_of_the_enclave"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "edge_of_the_enclave"
-      ]
-    },
-    {
-      "id": "empire_imposes",
-      "title": "The Ledger Imposes One Shape",
-      "campaign": "demos",
-      "act": 6,
-      "parent": "",
-      "steps": [
+        ],
         [
           {
             "beat": "empire_imposes"
@@ -1388,32 +1531,19 @@
       "peak": 1,
       "depth": 1,
       "beats": [
+        "ledger_opens",
         "empire_imposes"
-      ]
-    },
-    {
-      "id": "island_free",
-      "title": "The Demos — Free",
-      "campaign": "demos",
-      "act": 6,
-      "parent": "",
-      "steps": [
-        [
-          {
-            "beat": "island_free"
-          }
-        ]
-      ],
-      "peak": 1,
-      "depth": 1,
-      "beats": [
-        "island_free"
       ]
     },
     {
       "id": "fades_five_lights",
       "title": "Five Lights",
       "campaign": "lanternfall",
+      "at": [
+        "👥/🌾",
+        "💰/⚙",
+        "🪔/🗼"
+      ],
       "act": 1,
       "parent": "",
       "steps": [
@@ -1457,6 +1587,12 @@
       "id": "fades_wet_country",
       "title": "What Fades",
       "campaign": "lanternfall",
+      "at": [
+        "👥/🌾",
+        "💰/⚙",
+        "🪔/🗼",
+        "🌹/🥀"
+      ],
       "act": 2,
       "parent": "",
       "steps": [
@@ -1472,12 +1608,12 @@
         ],
         [
           {
-            "beat": "watching_keeps"
+            "arc": "fades_watching"
           }
         ]
       ],
       "peak": 1,
-      "depth": 1,
+      "depth": 2,
       "beats": [
         "the_crossing",
         "the_gray",
@@ -1485,9 +1621,40 @@
       ]
     },
     {
+      "id": "fades_watching",
+      "title": "Watching Keeps",
+      "campaign": "lanternfall",
+      "at": [
+        "👥/🌾",
+        "💰/⚙",
+        "🪔/🗼",
+        "🌹/🥀",
+        "🪔/📯"
+      ],
+      "act": 2,
+      "parent": "fades_wet_country",
+      "steps": [
+        [
+          {
+            "beat": "watching_keeps"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "watching_keeps"
+      ]
+    },
+    {
       "id": "fades_open_water",
       "title": "Verbs of the Open",
       "campaign": "lanternfall",
+      "at": [
+        "👥/🌾",
+        "💰/⚙",
+        "🪔/🗼"
+      ],
       "act": 3,
       "parent": "",
       "steps": [
@@ -1500,12 +1667,11 @@
           }
         ]
       ],
-      "peak": 2,
-      "depth": 2,
+      "peak": 0,
+      "depth": 3,
       "beats": [
         "the_verbs_come_home",
         "the_first_contract",
-        "the_basin",
         "the_chain_tested",
         "hiding_in_the_light"
       ]
@@ -1514,6 +1680,11 @@
       "id": "fades_verbs",
       "title": "The Verbs Come Home",
       "campaign": "lanternfall",
+      "at": [
+        "👥/🌾",
+        "💰/⚙",
+        "🪔/🗼"
+      ],
       "act": 3,
       "parent": "fades_open_water",
       "steps": [
@@ -1536,22 +1707,75 @@
       ]
     },
     {
-      "id": "fades_basin",
-      "title": "The Basin and the Chain",
+      "id": "fades_deep",
+      "title": "The Basin",
       "campaign": "lanternfall",
+      "at": [
+        "👥/🌾",
+        "💰/⚙",
+        "🪔/🗼",
+        "🌹/🥀",
+        "🪔/📯",
+        "💀/⚱"
+      ],
       "act": 3,
-      "parent": "fades_open_water",
+      "parent": "",
       "steps": [
         [
           {
             "beat": "the_basin"
           }
-        ],
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "the_basin"
+      ]
+    },
+    {
+      "id": "fades_basin",
+      "title": "The Basin and the Chain",
+      "campaign": "lanternfall",
+      "at": [
+        "👥/🌾",
+        "💰/⚙",
+        "🪔/🗼"
+      ],
+      "act": 3,
+      "parent": "fades_open_water",
+      "steps": [
         [
           {
             "beat": "the_chain_tested"
           }
         ],
+        [
+          {
+            "arc": "fades_light"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 2,
+      "beats": [
+        "the_chain_tested",
+        "hiding_in_the_light"
+      ]
+    },
+    {
+      "id": "fades_light",
+      "title": "Hiding in the Light",
+      "campaign": "lanternfall",
+      "at": [
+        "👥/🌾",
+        "💰/⚙",
+        "🪔/🗼",
+        "🔭/📍"
+      ],
+      "act": 3,
+      "parent": "fades_basin",
+      "steps": [
         [
           {
             "beat": "hiding_in_the_light"
@@ -1561,8 +1785,6 @@
       "peak": 1,
       "depth": 1,
       "beats": [
-        "the_basin",
-        "the_chain_tested",
         "hiding_in_the_light"
       ]
     },
@@ -1570,12 +1792,17 @@
       "id": "fades_door",
       "title": "The Door Stays Open",
       "campaign": "lanternfall",
+      "at": [
+        "👥/🌾",
+        "💰/⚙",
+        "🪔/🗼"
+      ],
       "act": 4,
       "parent": "",
       "steps": [
         [
           {
-            "beat": "the_rite"
+            "arc": "fades_rite"
           }
         ],
         [
@@ -1585,16 +1812,45 @@
         ]
       ],
       "peak": 1,
-      "depth": 1,
+      "depth": 2,
       "beats": [
         "the_rite",
         "the_door_stays_open"
       ]
     },
     {
+      "id": "fades_rite",
+      "title": "The Rite",
+      "campaign": "lanternfall",
+      "at": [
+        "👥/🌾",
+        "💰/⚙",
+        "🪔/🗼",
+        "🌹/🥀"
+      ],
+      "act": 4,
+      "parent": "fades_door",
+      "steps": [
+        [
+          {
+            "beat": "the_rite"
+          }
+        ]
+      ],
+      "peak": 1,
+      "depth": 1,
+      "beats": [
+        "the_rite"
+      ]
+    },
+    {
       "id": "loom_braids",
       "title": "Words You Were Never Given",
       "campaign": "loom",
+      "at": [
+        "👥/🌾",
+        "🦅/🐇"
+      ],
       "act": 1,
       "parent": "",
       "steps": [
@@ -1607,7 +1863,7 @@
           }
         ]
       ],
-      "peak": 3,
+      "peak": 0,
       "depth": 2,
       "beats": [
         "braid_order",
@@ -1621,6 +1877,10 @@
       "id": "loom_braid",
       "title": "The Braid Cares About Order",
       "campaign": "loom",
+      "at": [
+        "👥/🌾",
+        "🦅/🐇"
+      ],
       "act": 1,
       "parent": "loom_braids",
       "steps": [
@@ -1646,6 +1906,10 @@
       "id": "loom_loops",
       "title": "The Second Loop",
       "campaign": "loom",
+      "at": [
+        "👥/🌾",
+        "🦅/🐇"
+      ],
       "act": 1,
       "parent": "loom_braids",
       "steps": [
@@ -1675,6 +1939,10 @@
       "id": "loom_span",
       "title": "The Span and the Compass",
       "campaign": "loom",
+      "at": [
+        "👥/🌾",
+        "🦅/🐇"
+      ],
       "act": 2,
       "parent": "",
       "steps": [
@@ -1698,6 +1966,10 @@
       "id": "loom_holds",
       "title": "What Holds",
       "campaign": "loom",
+      "at": [
+        "👥/🌾",
+        "🦅/🐇"
+      ],
       "act": 3,
       "parent": "",
       "steps": [
@@ -1710,7 +1982,7 @@
           }
         ]
       ],
-      "peak": 2,
+      "peak": 0,
       "depth": 2,
       "beats": [
         "braid_alphabet",
@@ -1723,6 +1995,10 @@
       "id": "loom_alphabet",
       "title": "The Braid Alphabet",
       "campaign": "loom",
+      "at": [
+        "👥/🌾",
+        "🦅/🐇"
+      ],
       "act": 3,
       "parent": "loom_holds",
       "steps": [
@@ -1748,6 +2024,10 @@
       "id": "loom_fence",
       "title": "The Fence Remembers",
       "campaign": "loom",
+      "at": [
+        "👥/🌾",
+        "🦅/🐇"
+      ],
       "act": 3,
       "parent": "loom_holds",
       "steps": [
@@ -1773,6 +2053,10 @@
       "id": "loom_upstairs",
       "title": "Close It Upstairs",
       "campaign": "loom",
+      "at": [
+        "👥/🌾",
+        "🦅/🐇"
+      ],
       "act": 4,
       "parent": "",
       "steps": [
@@ -1791,180 +2075,180 @@
   ],
   "beat_arcs": {
     "first_harvest": {
-      "arc": "first_harvest",
-      "step": 0
-    },
-    "loom_opens": {
-      "arc": "loom_opens",
-      "step": 0
-    },
-    "druid_opens": {
-      "arc": "druid_opens",
-      "step": 0
+      "arc": "season",
+      "step": 2
     },
     "arc_handover": {
-      "arc": "arc_handover",
-      "step": 0
-    },
-    "village_stirs": {
-      "arc": "village_stirs",
-      "step": 0
-    },
-    "first_breath": {
-      "arc": "first_breath",
-      "step": 0
-    },
-    "spiral_breaks": {
-      "arc": "spiral_breaks",
-      "step": 0
+      "arc": "season",
+      "step": 3
     },
     "milk_runs_out": {
-      "arc": "milk_runs_out",
+      "arc": "milk",
       "step": 0
     },
     "find_the_milk": {
-      "arc": "find_the_milk",
-      "step": 0
+      "arc": "milk",
+      "step": 1
     },
     "milk_at_home": {
-      "arc": "milk_at_home",
-      "step": 0
+      "arc": "milk",
+      "step": 2
     },
     "new_voices": {
-      "arc": "new_voices",
-      "step": 0
-    },
-    "two_tables": {
-      "arc": "act2_two_countries",
-      "step": 1
-    },
-    "woodlot_door": {
-      "arc": "a2_timber",
-      "step": 0
-    },
-    "woodlot_contact": {
-      "arc": "a2_timber",
-      "step": 1
-    },
-    "lumber_flows": {
-      "arc": "a2_timber",
-      "step": 2
-    },
-    "woodlot_wakes": {
-      "arc": "a2_timber",
-      "step": 3
-    },
-    "timber_rhythm": {
-      "arc": "a2_timber",
-      "step": 4
-    },
-    "spring_door": {
-      "arc": "a2_spring",
-      "step": 0
-    },
-    "spring_contact": {
-      "arc": "a2_spring",
-      "step": 1
-    },
-    "spring_connects": {
-      "arc": "a2_spring",
-      "step": 2
-    },
-    "spring_wakes": {
-      "arc": "a2_spring",
-      "step": 3
-    },
-    "pond_depths": {
-      "arc": "a2_spring",
-      "step": 4
-    },
-    "pond_breathes": {
-      "arc": "a2_spring",
-      "step": 5
-    },
-    "forest_evolving": {
-      "arc": "a3_forest",
-      "step": 0
-    },
-    "forest_listener": {
-      "arc": "a3_forest",
-      "step": 1
-    },
-    "forest_communion": {
-      "arc": "a3_forest",
-      "step": 2
-    },
-    "loop_remembers": {
-      "arc": "a3_forest",
-      "step": 3
-    },
-    "mill_wakes": {
-      "arc": "a3_mill",
-      "step": 0
-    },
-    "mill_master": {
-      "arc": "a3_mill",
-      "step": 1
-    },
-    "island_lives": {
-      "arc": "island_lives",
-      "step": 0
-    },
-    "village_identity": {
-      "arc": "village_identity",
-      "step": 0
-    },
-    "five_doors": {
-      "arc": "five_doors",
-      "step": 0
-    },
-    "eagle_overhead": {
-      "arc": "eagle_overhead",
-      "step": 0
-    },
-    "serfs_ledger": {
-      "arc": "serfs_ledger",
+      "arc": "voice",
       "step": 0
     },
     "island_stops_asking": {
-      "arc": "island_stops_asking",
+      "arc": "voice",
+      "step": 1
+    },
+    "edge_of_the_enclave": {
+      "arc": "voice",
+      "step": 1
+    },
+    "druid_opens": {
+      "arc": "forest",
+      "step": 1
+    },
+    "loom_opens": {
+      "arc": "forest",
+      "step": 3
+    },
+    "serfs_ledger": {
+      "arc": "forest",
+      "step": 5
+    },
+    "first_breath": {
+      "arc": "breath",
+      "step": 0
+    },
+    "spiral_breaks": {
+      "arc": "breath",
+      "step": 1
+    },
+    "forest_evolving": {
+      "arc": "druids_loop",
+      "step": 0
+    },
+    "forest_listener": {
+      "arc": "druids_loop",
+      "step": 1
+    },
+    "forest_communion": {
+      "arc": "druids_loop",
+      "step": 2
+    },
+    "loop_remembers": {
+      "arc": "druids_loop",
+      "step": 3
+    },
+    "two_tables": {
+      "arc": "village",
+      "step": 0
+    },
+    "village_stirs": {
+      "arc": "mill",
+      "step": 1
+    },
+    "mill_wakes": {
+      "arc": "mill",
+      "step": 2
+    },
+    "mill_master": {
+      "arc": "mill",
+      "step": 3
+    },
+    "five_doors": {
+      "arc": "paths",
       "step": 0
     },
     "village_path_commons": {
-      "arc": "village_path_commons",
+      "arc": "paths",
       "step": 0
     },
     "village_path_industrial": {
-      "arc": "village_path_industrial",
+      "arc": "paths",
       "step": 0
     },
     "village_path_artisan": {
-      "arc": "village_path_artisan",
+      "arc": "paths",
       "step": 0
     },
     "village_path_watched": {
-      "arc": "village_path_watched",
+      "arc": "paths",
       "step": 0
     },
     "village_path_cemetery": {
-      "arc": "village_path_cemetery",
+      "arc": "paths",
       "step": 0
+    },
+    "island_lives": {
+      "arc": "character",
+      "step": 0
+    },
+    "village_identity": {
+      "arc": "character",
+      "step": 1
+    },
+    "eagle_overhead": {
+      "arc": "character",
+      "step": 2
+    },
+    "island_free": {
+      "arc": "character",
+      "step": 2
+    },
+    "woodlot_door": {
+      "arc": "timber",
+      "step": 0
+    },
+    "woodlot_contact": {
+      "arc": "timber",
+      "step": 1
+    },
+    "lumber_flows": {
+      "arc": "timber",
+      "step": 2
+    },
+    "woodlot_wakes": {
+      "arc": "timber",
+      "step": 3
+    },
+    "timber_rhythm": {
+      "arc": "timber",
+      "step": 4
+    },
+    "spring_door": {
+      "arc": "spring",
+      "step": 0
+    },
+    "spring_contact": {
+      "arc": "spring",
+      "step": 1
+    },
+    "spring_connects": {
+      "arc": "spring",
+      "step": 2
+    },
+    "spring_wakes": {
+      "arc": "spring",
+      "step": 3
+    },
+    "pond_depths": {
+      "arc": "spring",
+      "step": 4
+    },
+    "pond_breathes": {
+      "arc": "spring",
+      "step": 5
     },
     "ledger_opens": {
-      "arc": "ledger_opens",
-      "step": 0
-    },
-    "edge_of_the_enclave": {
-      "arc": "edge_of_the_enclave",
+      "arc": "ledger",
       "step": 0
     },
     "empire_imposes": {
-      "arc": "empire_imposes",
-      "step": 0
-    },
-    "island_free": {
-      "arc": "island_free",
-      "step": 0
+      "arc": "ledger",
+      "step": 1
     },
     "lantern_door": {
       "arc": "fades_five_lights",
@@ -1995,8 +2279,8 @@
       "step": 1
     },
     "watching_keeps": {
-      "arc": "fades_wet_country",
-      "step": 2
+      "arc": "fades_watching",
+      "step": 0
     },
     "the_verbs_come_home": {
       "arc": "fades_verbs",
@@ -2007,24 +2291,24 @@
       "step": 1
     },
     "the_basin": {
-      "arc": "fades_basin",
+      "arc": "fades_deep",
       "step": 0
     },
     "the_chain_tested": {
       "arc": "fades_basin",
-      "step": 1
+      "step": 0
     },
     "hiding_in_the_light": {
-      "arc": "fades_basin",
-      "step": 2
-    },
-    "the_rite": {
-      "arc": "fades_door",
+      "arc": "fades_light",
       "step": 0
     },
     "the_door_stays_open": {
       "arc": "fades_door",
       "step": 1
+    },
+    "the_rite": {
+      "arc": "fades_rite",
+      "step": 0
     },
     "braid_order": {
       "arc": "loom_braid",
@@ -2072,6 +2356,32 @@
     },
     "close_it_upstairs": {
       "arc": "loom_upstairs",
+      "step": 0
+    }
+  },
+  "lesson_arcs": {
+    "core_loop": {
+      "arc": "season",
+      "step": 0
+    },
+    "reap_season": {
+      "arc": "season",
+      "step": 1
+    },
+    "wayfinding": {
+      "arc": "forest",
+      "step": 0
+    },
+    "superposition": {
+      "arc": "forest",
+      "step": 2
+    },
+    "entanglement": {
+      "arc": "forest",
+      "step": 4
+    },
+    "contracts": {
+      "arc": "mill",
       "step": 0
     }
   }

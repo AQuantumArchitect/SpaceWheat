@@ -109,10 +109,10 @@ func _run() -> void:
 	visible = overlay.get_visible_data()
 	assert_eq(int(visible.get("axis_page", -1)), 0, "W returns axis_page to 0")
 
-	# Y — Eigenstate
-	overlay._on_unhandled_key(KEY_Y, InputEventKey.new())
+	# Eigenstate
+	overlay.show_page(MapMetaOverlay.FRAME_EIGEN)
 	visible = overlay.get_visible_data()
-	assert_eq(visible.get("frame_label", ""), "Eigenstate", "Y switches to Eigenstate")
+	assert_eq(visible.get("frame_label", ""), "Eigenstate", "show_page reaches Eigenstate")
 	assert_eq(visible.get("eigen_sort_mode", ""), "System", "Eigenstate defaults to System sort")
 
 	# Sort mode is DERIVED from pinned-faction state — no chord (the design
@@ -146,15 +146,15 @@ func _run() -> void:
 	assert_eq(visible.get("frame_label", ""), "Bits", "E on Eigen jumps to Bits")
 	assert_true(str(visible.get("selected_faction_b", "")).length() > 0, "B faction set after Eigen E")
 
-	# U — Drift
-	overlay._on_unhandled_key(KEY_U, InputEventKey.new())
+	# Drift
+	overlay.show_page(MapMetaOverlay.FRAME_DRIFT)
 	visible = overlay.get_visible_data()
-	assert_eq(visible.get("frame_label", ""), "Drift", "U switches to Drift")
+	assert_eq(visible.get("frame_label", ""), "Drift", "show_page reaches Drift")
 
-	# O — Atlas (preserved zoom/rot)
-	overlay._on_unhandled_key(KEY_O, InputEventKey.new())
+	# Atlas (preserved zoom/rot)
+	overlay.show_page(MapMetaOverlay.FRAME_ATLAS)
 	visible = overlay.get_visible_data()
-	assert_eq(visible.get("frame_label", ""), "Atlas", "O switches to Atlas")
+	assert_eq(visible.get("frame_label", ""), "Atlas", "show_page reaches Atlas")
 	assert_true(visible.has("cluster_snapshot"), "Atlas cluster snapshot present")
 	assert_true(visible.has("atlas_state"), "Atlas state present")
 

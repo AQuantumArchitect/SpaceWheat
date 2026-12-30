@@ -47,11 +47,28 @@ class ArcQMStub:
 		accepted.append(q)
 		return true
 
-	func tutorial_auto_advances(quest: Dictionary) -> bool:
+	func pays_itself(quest: Dictionary) -> bool:
 		if str(quest.get("category", "")) != "TUTORIAL":
 			return false
 		var preds = quest.get("state_predicates", [])
 		return preds is Array and not preds.is_empty()
+
+
+## Records where the page sends the player for a held charge.
+class OverlayManagerStub:
+	extends Node
+	var went: Array = []
+
+	func scoot_toward(biome: String) -> void:
+		went.append(biome)
+
+
+class SpyOverlay:
+	extends ControlsOverlay
+	var om: Node = null
+
+	func _arc_overlay_manager():
+		return om
 
 
 class FarmStub:
@@ -64,6 +81,27 @@ class FarmStub:
 	var terminal_pool = null
 	var grid = null
 	var faction_density = null
+
+
+## The footer's verbs are the chips' verbs, word for word, and no others.
+func _check_footer(overlay, kind: String, how: String) -> void:
+	var want: Dictionary = {}
+	var names := {"ArcFooterAccept": "", "ArcFooterDismiss": "", "ArcFooterGo": ""}
+	var r := "[%s] %s" % [overlay._verb_key("accept"), str(overlay.get_action_info("R").get("label", ""))]
+	if kind == "offered":
+		want = {"ArcFooterAccept": r, "ArcFooterDismiss": "[%s] %s" % [
+			overlay._verb_key("dismiss"), str(overlay.get_action_info("Q").get("label", ""))]}
+	else:
+		want = {"ArcFooterGo": r}
+	var got: Dictionary = {}
+	for n in names:
+		var found: Array = overlay._body_box.find_children(n, "Label", true, false)
+		if found.size() == 1:
+			got[n] = found[0].text
+		elif found.size() > 1:
+			got[n] = "%d copies" % found.size()
+	_check(overlay._selected_arc_kind() == kind and got == want,
+		"footer matches the chips (%s, %s row)" % [how, kind], str(got))
 
 
 func _init() -> void:
@@ -137,22 +175,85 @@ func _run() -> void:
 	overlay._accept_selected_arc()
 	_check(qm.accepted.size() == 1, "Accept [R] is the only door that commits")
 
-	# A held, ready charge: R claims it, Q has nothing to dismiss.
+	# A held charge: no Claim, nothing to dismiss; it pays itself.
 	qm.story_offers.clear()
 	qm.active_quests = {22: {
 		"id": 22, "category": "TUTORIAL", "tutorial_teaches": "core_loop",
-		"status": "ready", "body": "strike", "source_flag": "",
+		"status": "active", "body": "strike", "source_flag": "",
 		"state_predicates": [{"type": "gate_sequence_contains", "gate": "measure", "count": 1}],
 	}}
 	overlay._show_tab(ControlsOverlay.Tab.ARC)
 	await process_frame
 	overlay._select_item_in_tab(0)
 	await process_frame
-	_check(overlay._selected_arc_kind() == "ready", "a ready held charge is a ready row")
-	_check(str(overlay.get_action_info("R").get("label", "")) == "Claim", "ready row declares R = Claim")
+	_check(overlay._selected_arc_kind() == "held", "a held charge is a held row")
+	_check(str(overlay.get_action_info("R").get("label", "")) == "Go there", "held row declares R = go to the work")
 	_check(str(overlay.get_action_info("Q").get("label", "")) == "—", "held row has no Dismiss")
-	overlay._claim_selected_charge()
-	_check(qm.claimed == [22], "R on the ready row claims it")
+	_check(overlay._body_box.find_child("ArcFooterAccept", true, false) == null,
+		"held row renders no Accept footer")
+	# The footer says what R does in the chip's own words, with the keymap's key.
+	var go = overlay._body_box.find_child("ArcFooterGo", true, false)
+	var want_go := "[%s] %s" % [overlay._verb_key("accept"), str(overlay.get_action_info("R").get("label", ""))]
+	_check(go != null and go.text == want_go, "held footer says the chip's words",
+		"<none>" if go == null else go.text)
+
+	# The footer follows the selection: by key, by click and back again.
+	overlay.queue_free()
+	await process_frame
+	var held_quest: Dictionary = qm.active_quests[22]
+	qm.story_offers = {3: {"id": 3, "category": "ARC", "faction": "Hearth Keepers",
+		"body": "an offer", "state_predicates": []}}
+	overlay = ControlsOverlay.new()
+	root.add_child(overlay)
+	await process_frame
+	overlay._show_tab(ControlsOverlay.Tab.ARC)
+	await process_frame
+	var kinds: Array = []
+	for i in range(overlay._arc_charges().size()):
+		kinds.append("held" if bool(overlay._arc_charges()[i].get("held", false)) else "offered")
+	_check(kinds.size() == 2 and kinds.has("held") and kinds.has("offered"),
+		"one held row and one offered row", str(kinds))
+	for step in [["key", 0], ["key", 1], ["key", 0], ["click", 1], ["click", 0], ["page", 1]]:
+		match str(step[0]):
+			"key": overlay._select_item_in_tab(int(step[1]))
+			"click": overlay._arc_page_node.row_activated.emit(int(step[1]))
+			"page": overlay._arc_page_node.select_row(int(step[1]))
+		await process_frame
+		_check_footer(overlay, str(kinds[int(step[1])]), "%s %d" % [step[0], step[1]])
+	# And back from the empty selection an accept leaves.
+	overlay._select_item_in_tab(kinds.find("offered"))
+	overlay._accept_selected_arc()
+	await process_frame
+	_check(overlay._arc_selected_idx == -1
+		and overlay._body_box.find_child("ArcFooterAccept", true, false) == null
+		and overlay._body_box.find_child("ArcFooterGo", true, false) == null,
+		"no verb in the footer with nothing selected")
+	overlay._select_item_in_tab(kinds.find("held"))
+	await process_frame
+	_check_footer(overlay, "held", "after an accept")
+	qm.accepted.clear()
+	qm.story_offers.clear()
+	qm.active_quests = {22: held_quest}
+
+	# R on the held row goes to the work, through the same door a key or a tap uses.
+	overlay.queue_free()
+	await process_frame
+	var om := OverlayManagerStub.new()
+	root.add_child(om)
+	qm.active_quests[22]["biome"] = "Village"
+	overlay = SpyOverlay.new()
+	overlay.om = om
+	root.add_child(overlay)
+	await process_frame
+	overlay.activate()
+	overlay._show_tab(ControlsOverlay.Tab.ARC)
+	await process_frame
+	overlay._select_item_in_tab(0)
+	await process_frame
+	var accepted_before := qm.accepted.size()
+	overlay.handle_action("R")
+	_check(om.went == ["Village"], "R on a held row goes to the work", str(om.went))
+	_check(qm.accepted.size() == accepted_before and qm.claimed.is_empty(), "going there accepts and claims nothing")
 
 	qm.story_offers = {3: {"id": 3, "category": "ARC", "faction": "Hearth Keepers",
 		"body": "an offer", "state_predicates": []}}

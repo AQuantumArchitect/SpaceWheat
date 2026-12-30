@@ -48,7 +48,7 @@ var _story_flags: Array = []    # All flag definitions loaded from story_flags.j
 var _unfired_flags: Array = []  # Subset not yet in farm.story_flags_fired
 var _signature_baseline: int = -1  # Seeded signature size snapshot (-1 = not captured)
 var _baseline_farm_id: int = 0     # Farm instance the baseline was captured from (restart ⇒ recapture)
-var _tutorial_steps: Array = [] # Act-0 onboarding chain (tutorial_arc.json), linked into a chain
+var _tutorial_steps: Array = [] # Act-0 lessons (tutorial_arc.json), offered in tutorial_step order
 var guidance_dismissed: Dictionary = {}  # flag_id -> true; player chose not to resume this teacher
 
 # =============================================================================
@@ -62,6 +62,11 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var t0 = Time.get_ticks_usec()
+	# A held world is worth no time to anything that accumulates it (the lesson's
+	# wait, a timed commitment's clock). The rest of this pass reads, it does not count.
+	var farm = _get_active_farm()
+	if farm != null and farm.has_method("world_held") and farm.world_held():
+		delta = 0.0
 	# Story flags don't require a biome — evaluate unconditionally.
 	_evaluate_story_flags()
 	_tick_wayfinding_lesson(delta)
@@ -178,6 +183,21 @@ func connect_to_farm(farm: Node) -> void:
 	var story_engine = get_node_or_null("/root/StoryEngine")
 	if story_engine != null and story_engine.has_method("connect_to_farm_and_quests"):
 		story_engine.connect_to_farm_and_quests(farm, self)
+	_pay_ready_charges()
+
+
+## A save made with a ready charge comes back paid. It is claimed here, not in
+## the restore: the reward and the `done` beat need the loaded farm's wallet and
+## a started story engine, and both come after the restore. A path load binds the
+## farm once before its story engine is restarted; that call pays nothing.
+func _pay_ready_charges() -> void:
+	var story_engine = get_node_or_null("/root/StoryEngine")
+	if economy == null or (story_engine != null and story_engine.get("graph") == null):
+		return
+	for qid in active_quests.keys():
+		var q: Dictionary = active_quests.get(qid, {})
+		if str(q.get("status", "")) == "ready" and _pays_itself(q):
+			claim_quest(int(qid))
 
 
 # =============================================================================
@@ -340,13 +360,12 @@ func _refresh_unfired_flags(farm) -> void:
 			_unfired_flags.append(flag)
 
 
-## Load the Act-0 onboarding chain and link each step to unlock the next (linear chain via
-## chain_unlocks; dicts are references, so the nesting is built in one pass).
 ## Act at which an un-satisfied Act-0 tutorial step stops being a commitment
 ## (owner ruling 2026-08-10). Two acts of grace, then it retires itself.
 const TUTORIAL_RETIRE_ACT := 2
 
 
+## Load the Act-0 lessons. Their order is the `tutorial_step` number (_next_lesson).
 func _load_tutorial_arc() -> void:
 	var path := "res://Core/Quests/data/tutorial_arc.json"
 	# One JSON-load authority (slop knot #7); a missing file keeps the old
@@ -365,17 +384,38 @@ func _load_tutorial_arc() -> void:
 		steps = parsed["steps"]
 	elif parsed is Array:
 		steps = parsed
-	for i in steps.size():
-		steps[i]["chain_unlocks"] = [steps[i + 1]] if i + 1 < steps.size() else []
 	_tutorial_steps = steps
 
 
+## The lesson to teach next: the lowest `tutorial_step` whose lesson is in no completed,
+## live or offered TUTORIAL quest. {} when there is none.
+func _next_lesson() -> Dictionary:
+	var taken := {}
+	for pool in [completed_quests, active_quests.values(), story_offers.values()]:
+		for q in pool:
+			if q is Dictionary and str(q.get("category", "")) == "TUTORIAL":
+				taken[str(q.get("tutorial_teaches", ""))] = true
+	var next: Dictionary = {}
+	for step in _tutorial_steps:
+		if not (step is Dictionary) or taken.has(str(step.get("tutorial_teaches", ""))):
+			continue
+		if next.is_empty() or int(step.get("tutorial_step", 0)) < int(next.get("tutorial_step", 0)):
+			next = step
+	return next
+
+
+func _offer_next_lesson() -> void:
+	var step := _next_lesson()
+	if not step.is_empty():
+		offer_tutorial_quest(step)
+
+
 ## Load heal (2026-11-09 soft-lock): offers are session state, so a save made
-## while a SIGNED tutorial step waited on the Arc for Accept [R] (The Loom,
-## the Millwright contract) came back with no active step and no offer —
+## while a SIGNED lesson waited on the Arc for Accept [R] (The Loom,
+## the Millwright contract) came back with no live lesson and no offer —
 ## tutorial_seen blocks maybe_start_tutorial, so the lane was dead for the
-## rest of the run. Re-offer the step after the highest completed one when
-## the lane holds nothing live. No-op on a fresh game or a mid-step save.
+## rest of the run. Offer the next lesson when the lane holds nothing live
+## or offered. No-op on a fresh game or a mid-lesson save.
 func _heal_tutorial_lane(farm) -> void:
 	if farm == null or _tutorial_steps.is_empty() or not ("story_flags_fired" in farm):
 		return
@@ -387,23 +427,12 @@ func _heal_tutorial_lane(farm) -> void:
 	for q in story_offers.values():
 		if q is Dictionary and str(q.get("category", "")) == "TUTORIAL":
 			return
-	var done := {}
-	var top := -1
-	for q in completed_quests:
-		if q is Dictionary and str(q.get("category", "")) == "TUTORIAL":
-			done[str(q.get("tutorial_teaches", ""))] = true
-			top = maxi(top, int(q.get("tutorial_step", -1)))
-	if top < 0:
-		return
-	for step in _tutorial_steps:
-		if step is Dictionary and int(step.get("tutorial_step", -99)) == top + 1 				and not done.has(str(step.get("tutorial_teaches", ""))):
-			offer_tutorial_quest(step)
-			return
+	_offer_next_lesson()
 
 
 ## Offer the first Act-0 quest on a fresh game. Gated by a persisted marker in story_flags_fired
-## ("tutorial_seen") so it never re-offers on a loaded save. Completing each step unlocks the next
-## via _process_chain_unlocks. New games start with this empty; the marker survives save/load.
+## ("tutorial_seen") so it never re-offers on a loaded save. Completing a lesson offers the next
+## one (_offer_next_lesson). New games start with this empty; the marker survives save/load.
 func maybe_start_tutorial(farm) -> void:
 	if farm == null or _tutorial_steps.is_empty():
 		return
@@ -420,7 +449,7 @@ func maybe_start_tutorial(farm) -> void:
 ## this value. (Replaces the old hard per-predicate firing path — soft continuous geometry is
 ## always >>> hard rules. A consequence: wide-width predicates fire at high confidence, a touch
 ## past their nominal threshold; this constant is the single dial for earlier/later firing.)
-const FLAG_FIRE_THRESHOLD: float = 0.85
+const FLAG_FIRE_THRESHOLD: float = QuestMath.COMPLETION_BAR
 
 
 ## Wayfinding (issue #83): attend every bubble by hand, look around, then Mass
@@ -431,9 +460,52 @@ const ORBIT_GRACE_SEC: float = 25.0
 var _orbit_wait: float = 0.0
 
 
-## Lifetime count of a recorded gate (the durable ledger gate_sequence_contains reads).
-func gate_count(gate: String) -> int:
-	return int(_state_projection.gate_counters.get(gate, 0)) if _state_projection != null else 0
+## What a count gate has counted: the gate ledger's hits, or the market contracts kept
+## for a faction. A lesson's predicate carries the `baseline` it had when the lesson
+## was offered, and counts from there; any other predicate counts everything. null
+## when the predicate is a state (a place charted, a flag set), not a count.
+func count_since_offer(pred: Dictionary):
+	match str(pred.get("type", "")):
+		"gate_sequence_contains":
+			return _state_projection.gate_hits(pred)
+		"contracts_kept_gte":
+			var kept := 0
+			for cq in completed_quests:
+				if cq is Dictionary and is_market_hold(cq) and str(cq.get("category", "")) != "TUTORIAL" \
+						and str(cq.get("faction", "")) == str(pred.get("faction", "")):
+					kept += 1
+			return maxi(0, kept - int(pred.get("baseline", 0)))
+	return null
+
+
+## A lesson's count gates count from its offer: stamp each with what the ledgers
+## hold now. The stamp is part of the quest, so it is saved with it; a quest saved
+## without one counts from zero.
+func _stamp_baselines(preds: Array) -> Array:
+	var out: Array = preds.duplicate(true)
+	for pred in out:
+		if pred is Dictionary:
+			var now = count_since_offer(pred)
+			if now != null:
+				pred["baseline"] = now
+	return out
+
+
+## The baselines `preds` carry, carried over to `fresh` (the same asks, re-read from
+## the current lesson).
+static func _keep_baselines(preds: Array, fresh: Array) -> void:
+	var held := {}
+	for pred in preds:
+		if pred is Dictionary and pred.has("baseline"):
+			held[_count_key(pred)] = pred["baseline"]
+	for pred in fresh:
+		if pred is Dictionary and held.has(_count_key(pred)):
+			pred["baseline"] = held[_count_key(pred)]
+
+
+static func _count_key(pred: Dictionary) -> String:
+	return "|".join(PackedStringArray([str(pred.get("type", "")), str(pred.get("gate", "")),
+			str(pred.get("biome", "")), str(pred.get("faction", ""))]))
 
 
 func _wayfinding_def(quest: Dictionary) -> Dictionary:
@@ -458,8 +530,9 @@ func _tick_wayfinding_lesson(delta: float) -> void:
 		var def := _wayfinding_def(q)
 		if def.is_empty():
 			continue
-		if int(_state_projection.gate_counters.get("orbit", 0)) > 0:
-			return
+		for pred in q.get("state_predicates", []):
+			if str(pred.get("gate", "")) == "orbit" and count_since_offer(pred) > 0:
+				return
 		var biome := str(def.get("biome", ""))
 		var explored := evaluate_predicate_score({"type": "biome_explored", "biome": biome}) >= 1.0
 		if not explored:
@@ -533,26 +606,6 @@ const FLAG_PREDICATE_TYPES := [
 	"biome_eigenvalue_gap_gte", "biome_purity_trending",
 ]
 
-## Per-type soft_gate widths — SINGLE SOURCE, read by both _check_flag_predicate below and
-## predicate_fire_target. Types not listed use QuestMath.soft_gate's default 0.05.
-const PREDICATE_SOFT_WIDTH := {
-	"berry_consumed_count_gte": 1.5,
-	"berry_total_phase_gte": 0.1,
-	"signature_size_gte": 2.0,
-	"atom_count_gte": 1.5,
-	"atom_diversity_gte": 2.0,
-	"biome_eigenvalue_gap_gte": 0.02,
-	# H-gap scale is O(0.1–0.3) (rig: StarterForest 0.21, Village 0.25); width is the
-	# chaos↔stability transition band. Starting estimate — co-tuned with thresholds on the rig.
-	"biome_spectral_gap_gte": 0.03,
-	"biome_spectral_gap_lte": 0.03,
-	# Var(H) scale depends on the biome's H (self-energies ~0.2–0.5, rabi ~0.3–0.6); width is
-	# the disturbance band. Starting estimate — co-tuned with thresholds on the rig.
-	"biome_energy_variance_gte": 0.1,
-	"biome_energy_variance_lte": 0.1,
-}
-
-
 ## Unified per-predicate score for QUEST completion: flag-vocabulary predicates (state outcomes)
 ## resolve via _check_flag_predicate; everything else via the state-projection service (observables
 ## + recorded action history). Soft continuous geometry throughout.
@@ -572,7 +625,7 @@ func _quest_predicate_score(pred: Dictionary, farm) -> float:
 ## penalty is docked. Outgrowing an Act-0 tutorial step is not a broken promise.
 ##
 ## Both pools are swept. active_quests is the one that actually reaches act 8 —
-## offer_tutorial_quest auto-accepts the whole Act-0 lane, so a step whose
+## offer_tutorial_quest signs every Act-0 lesson, so a step whose
 ## predicate the player never satisfies sits in the ledger forever, survives
 ## save/load, and (via UIProgression._objective_rank, where any TUTORIAL entry
 ## outranks every arc quest) hijacks the objective banner and the spotlight for
@@ -653,18 +706,6 @@ func _evaluate_quest_state_predicates(predicates: Array) -> float:
 	return QuestMath.smooth_and(scores)
 
 
-## Integer-count predicate types — evaluated with QuestMath.count_gate so they fire
-## exactly AT the authored count ("≥ 3" means 3, not 3 + width·atanh). Displays and
-## physics must quote the same number.
-# Integer counts fire AT the authored N. The bridge and loop counts used the
-# centred soft_gate, so "fuse 1 bridge" scored 0.5 after the one fusion a
-# bridge allows — The Fusion could never fire (dx3, 2026-11-11).
-const COUNT_GATE_TYPES: Array[String] = [
-	"berry_consumed_count_gte", "signature_size_gte", "atom_count_gte", "atom_diversity_gte",
-	"bridge_built_gte", "bridge_braids_gte", "bridge_fused_gte",
-]
-
-
 ## NAMED-biome resolver shared by the gauge/holonomy predicate arms: the biome
 ## from pred.biome, or null unless it carries a live quantum_computer.
 func _pred_biome_qc(farm, pred: Dictionary):
@@ -676,41 +717,10 @@ func _pred_biome_qc(farm, pred: Dictionary):
 	return b
 
 
-## Public: the value the player must actually reach for `pred` to fire. soft_gate is only
-## 0.5 at the stated `value`; it crosses FLAG_FIRE_THRESHOLD near value + width·atanh(2·t−1).
-## Count gates fire at the authored value itself.
+## Public: the value the player must actually reach for `pred` to fire
+## (QuestMath.fire_target: the scorer's own widths and completion bar).
 func predicate_fire_target(pred: Dictionary) -> float:
-	var t := str(pred.get("type", ""))
-	var w: float = _pred_width(pred, t)
-	var center := float(pred.get("value", 0.0))
-	if t in COUNT_GATE_TYPES:
-		return center
-	var target := QuestMath.fire_value(center, w, FLAG_FIRE_THRESHOLD)
-	if t.ends_with("_lte"):
-		# "at most" predicates fire BELOW center — mirror the soft_gate offset.
-		return 2.0 * center - target
-	return target
-
-
-## Soft-gate width for a predicate: a per-instance `width` override (campaign-pacing knob)
-## falling back to the per-type default in PREDICATE_SOFT_WIDTH, then to QuestMath's 0.05.
-## Lets a single beat fire crisply (e.g. first_breath at the first incorporation) without
-## moving the global width that other flags of the same type rely on.
-func _pred_width(pred: Dictionary, t: String) -> float:
-	return float(pred.get("width", PREDICATE_SOFT_WIDTH.get(t, 0.05)))
-
-
-## Public: the width _pred_width would use for `pred` — PredicateGloss.formula reads this
-## to print the actual soft-gate width alongside the target, instead of duplicating the
-## per-instance-override → per-type-default → QuestMath-default fallback chain.
-func predicate_width(pred: Dictionary) -> float:
-	return _pred_width(pred, str(pred.get("type", "")))
-
-
-## Public: true if `pred`'s type fires on QuestMath.count_gate (integer counts, exact-at-N)
-## rather than plain soft_gate. PredicateGloss.formula uses this to label the formula.
-func predicate_is_count_gate(pred: Dictionary) -> bool:
-	return str(pred.get("type", "")) in COUNT_GATE_TYPES
+	return QuestMath.fire_target(pred)
 
 
 func _signature_baseline_size(farm) -> int:
@@ -786,7 +796,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			return _state_projection.evaluate_predicate(pred) if _state_projection else 0.0
 		"home_biome_has_emoji":
 			# A planted icon carrying this emoji stands in one of the player
-			# faction's home biomes (governing_biome_slots). The milk win
+			# faction's home biomes (governs). The milk win
 			# (#123) rides it. Structural 1/0, read from the live registers.
 			return 1.0 if StapleRescue.home_biome_with(farm, str(pred.get("emoji", ""))) != "" else 0.0
 		"biome_explored":
@@ -817,7 +827,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			if biome == null or biome.get("quantum_computer") == null:
 				return 0.0
 			var count := float(biome.quantum_computer.berry_register.get_consumed_count())
-			return QuestMath.count_gate(count, float(pred.get("value", 0)), PREDICATE_SOFT_WIDTH["berry_consumed_count_gte"], FLAG_FIRE_THRESHOLD)
+			return QuestMath.count_gate(count, float(pred.get("value", 0)), QuestMath.width_of(pred), FLAG_FIRE_THRESHOLD)
 		"berry_total_phase_gte":
 			if farm.grid == null:
 				return 0.0
@@ -825,16 +835,11 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			if biome == null or biome.get("quantum_computer") == null:
 				return 0.0
 			var phase: float = biome.quantum_computer.berry_register.get_consumed_phase()
-			return QuestMath.soft_gate(phase, float(pred.get("value", 0.0)), PREDICATE_SOFT_WIDTH["berry_total_phase_gte"])
+			return QuestMath.soft_gate(phase, float(pred.get("value", 0.0)), QuestMath.width_of(pred))
 		"contracts_kept_gte":
 			# Market contracts kept (delivered) for a faction — the board loop
 			# itself, counted, so a lesson can ask the player to run it.
-			var kept := 0
-			for cq in completed_quests:
-				if cq is Dictionary and is_market_hold(cq) and str(cq.get("category", "")) != "TUTORIAL" \
-						and str(cq.get("faction", "")) == str(pred.get("faction", "")):
-					kept += 1
-			return 1.0 if kept >= int(pred.get("value", 1)) else 0.0
+			return 1.0 if count_since_offer(pred) >= int(pred.get("value", 1)) else 0.0
 		"standing_gte":
 			var standing = farm.faction_standings.get(str(pred.get("faction", "")))
 			if standing == null:
@@ -848,9 +853,8 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			# N means N: plain soft_gate is 0.5 AT the authored value, so the
 			# mill tutorial's access 0.02 left village_stirs stuck at ~84%
 			# (smooth_and of 1,1,1,0.5) and Arc empty after the Wheel.
-			var width := _pred_width(pred, "standing_gte")
 			var center := float(pred.get("value", 0.0))
-			return QuestMath.count_gate(current, center, width, FLAG_FIRE_THRESHOLD)
+			return QuestMath.count_gate(current, center, QuestMath.width_of(pred), FLAG_FIRE_THRESHOLD)
 		"biome_state_gte":
 			if farm.grid == null:
 				return 0.0
@@ -868,7 +872,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 				return 0.0
 			var snap: Dictionary = biome.viz_cache.get_snapshot(qubit)
 			var marginal: float = float(snap.get("p1" if pole == 1 else "p0", 0.0))
-			return QuestMath.soft_gate(marginal, float(pred.get("value", 0.0)))
+			return QuestMath.soft_gate(marginal, float(pred.get("value", 0.0)), QuestMath.width_of(pred))
 		"biome_state_lte":
 			# "At most" twin of biome_state_gte — score rises as the atom's marginal falls
 			# BELOW value (e.g. draining 📜 below the ledger's autocatalytic threshold).
@@ -888,36 +892,36 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 				return 0.0
 			var snap: Dictionary = biome.viz_cache.get_snapshot(qubit)
 			var marginal: float = float(snap.get("p1" if pole == 1 else "p0", 0.0))
-			return QuestMath.soft_gate_inv(marginal, float(pred.get("value", 0.0)))
+			return QuestMath.soft_gate_inv(marginal, float(pred.get("value", 0.0)), QuestMath.width_of(pred))
 		"soul_purity_gte":
 			# The player's OWN concept state: purity of the faction-alignment ρ — the
 			# enclave's one open system (τ=300s decay pulls it toward the mixed state
 			# unless choices keep renewing it; see Core/Documentation/glossary/enclave.md). Starts
 			# maximally mixed (~1/n), so this can only fire through deliberate living.
-			# Width 0.1: identity resolves gradually — the Arc tab should feel it coming.
+			# Its width is wide: identity resolves gradually — the Arc tab should feel it coming.
 			if not ("faction_density" in farm) or farm.faction_density == null \
 					or not farm.faction_density.has_method("get_purity"):
 				return 0.0
 			return QuestMath.soft_gate(float(farm.faction_density.get_purity()),
-					float(pred.get("value", 0.5)), 0.1)
+					float(pred.get("value", 0.5)), QuestMath.width_of(pred))
 		"bridge_built_gte":
 			# What Connects: lifetime Majorana spans raised (farm-wide BridgeRegister).
 			if not ("bridge_register" in farm) or farm.bridge_register == null:
 				return 0.0
 			return QuestMath.count_gate(float(farm.bridge_register.built_total),
-					maxf(1.0, float(pred.get("value", 1))), 0.75)
+					maxf(1.0, float(pred.get("value", 1))), QuestMath.width_of(pred))
 		"bridge_braids_gte":
 			# Lifetime braid operations — the Clifford alphabet, drilled.
 			if not ("bridge_register" in farm) or farm.bridge_register == null:
 				return 0.0
 			return QuestMath.count_gate(float(farm.bridge_register.braids_total),
-					maxf(1.0, float(pred.get("value", 1))), 1.0)
+					maxf(1.0, float(pred.get("value", 1))), QuestMath.width_of(pred))
 		"bridge_fused_gte":
 			# Lifetime fusions — bridges read, collapsed, and spent.
 			if not ("bridge_register" in farm) or farm.bridge_register == null:
 				return 0.0
 			return QuestMath.count_gate(float(farm.bridge_register.fused_total),
-					maxf(1.0, float(pred.get("value", 1))), 0.75)
+					maxf(1.0, float(pred.get("value", 1))), QuestMath.width_of(pred))
 		"biome_frozen_loops_gte":
 			# Closed Berry walks banked in the NAMED biome's record (a loop record
 			# freezes when a tracked walk returns to its seed vertex having
@@ -929,7 +933,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 					or loop_biome.quantum_computer.berry_register == null:
 				return 0.0
 			return QuestMath.count_gate(float(loop_biome.quantum_computer.berry_register.frozen_loop_count()),
-					maxf(1.0, float(pred.get("count", 1))), 0.75)
+					maxf(1.0, float(pred.get("count", 1))), QuestMath.width_of(pred))
 		"biome_loops_linked":
 			# Two frozen loops in the NAMED biome whose mutual winding is nonzero —
 			# the knot invariant (KnotRegister). Below two loops, halfway credit
@@ -942,9 +946,9 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 				return 0.0
 			var frozen: Array = knot_biome.quantum_computer.berry_register.frozen_loops()
 			if frozen.size() < 2:
-				return QuestMath.soft_gate(float(frozen.size()), 2.0, 0.75) * 0.5
+				return QuestMath.soft_gate(float(frozen.size()), 2.0, QuestMath.SOFT_WIDTH["frozen_loops_gte"]) * 0.5
 			var winding := float(absi(KnotRegister.max_mutual_winding(frozen)))
-			return QuestMath.soft_gate(winding, maxf(1.0, float(pred.get("value", 1))), 0.5)
+			return QuestMath.soft_gate(winding, maxf(1.0, float(pred.get("value", 1))), QuestMath.width_of(pred))
 		"biome_betti_gte":
 			# Independent cycles in the NAMED biome's coupling graph — the count
 			# of places gauge-invariant information can live (β₁ = E − V + C).
@@ -954,7 +958,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			var gf = gauge_biome.quantum_computer.get_gauge_field()
 			if gf == null:
 				return 0.0
-			return QuestMath.count_gate(float(gf.betti_1()), maxf(1.0, float(pred.get("count", 1))), 0.75)
+			return QuestMath.count_gate(float(gf.betti_1()), maxf(1.0, float(pred.get("count", 1))), QuestMath.width_of(pred))
 		"biome_loop_closed_upstairs":
 			# A stitched Berry walk in the NAMED biome whose S³ lift genuinely
 			# closes (Ω ≡ 0 mod 4π — walk the loop again; the loose ends meet).
@@ -996,14 +1000,12 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 				return 0.0
 			# Cached read (invalidated on H mutation) — the evaluators run every
 			# flag tick and were paying a dim³ eigensolve each. Width honors a
-			# per-flag override via _pred_width, same as the count gates —
-			# PREDICATE_SOFT_WIDTH-direct made the Arc tab's printed fire point
-			# (predicate_width-aware) disagree with the actual evaluator.
+			# per-flag override (QuestMath.width_of), as the gloss does.
 			var g_gte: float = float(biome.spectral_gap_now()) if biome.has_method("spectral_gap_now") \
 					else float(biome.quantum_computer.get_hamiltonian_spectral_gap())
 			if g_gte < 0.0:
 				return 0.0  # unmeasurable (solver failure sentinel) is never satisfaction
-			return QuestMath.soft_gate(g_gte, float(pred.get("value", 0.0)), _pred_width(pred, "biome_spectral_gap_gte"))
+			return QuestMath.soft_gate(g_gte, float(pred.get("value", 0.0)), QuestMath.width_of(pred))
 		"biome_spectral_gap_lte":
 			# "chaotic / near-degenerate" — score rises as H's gap falls below value (competing
 			# modes, no single rest configuration). The empire's restlessness is this, by composition.
@@ -1016,7 +1018,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 					else float(biome.quantum_computer.get_hamiltonian_spectral_gap())
 			if g_lte < 0.0:
 				return 0.0  # a broken solver must not read as "chaotic" and hand out the ending
-			return QuestMath.soft_gate_inv(g_lte, float(pred.get("value", 0.0)), _pred_width(pred, "biome_spectral_gap_lte"))
+			return QuestMath.soft_gate_inv(g_lte, float(pred.get("value", 0.0)), QuestMath.width_of(pred))
 		"biome_energy_variance_gte":
 			# "restless / chaotic" — score rises as Var(H) = ⟨H²⟩−⟨H⟩² climbs above value.
 			# Var(H) is the closed-native chaos measure (a broad energy superposition swings
@@ -1027,7 +1029,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			if biome == null or biome.get("quantum_computer") == null:
 				return 0.0
 			var v_gte: float = float(biome.quantum_computer.get_energy_variance())
-			return QuestMath.soft_gate(v_gte, float(pred.get("value", 0.0)), PREDICATE_SOFT_WIDTH["biome_energy_variance_gte"])
+			return QuestMath.soft_gate(v_gte, float(pred.get("value", 0.0)), QuestMath.width_of(pred))
 		"biome_energy_variance_lte":
 			# "settled / stable" — score rises as Var(H) falls below value (the state nears an
 			# H-eigenstate: eternal stillness). The closed-native "stable attractor" goal.
@@ -1037,16 +1039,16 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			if biome == null or biome.get("quantum_computer") == null:
 				return 0.0
 			var v_lte: float = float(biome.quantum_computer.get_energy_variance())
-			return QuestMath.soft_gate_inv(v_lte, float(pred.get("value", 0.0)), PREDICATE_SOFT_WIDTH["biome_energy_variance_lte"])
+			return QuestMath.soft_gate_inv(v_lte, float(pred.get("value", 0.0)), QuestMath.width_of(pred))
 		"signature_size_gte":
-			return QuestMath.count_gate(float(farm.known_icons.size()), float(pred.get("value", 0)), _pred_width(pred, "signature_size_gte"), FLAG_FIRE_THRESHOLD)
+			return QuestMath.count_gate(float(farm.known_icons.size()), float(pred.get("value", 0)), QuestMath.width_of(pred), FLAG_FIRE_THRESHOLD)
 		"signature_growth_gte":
 			# Growth of the signature PAST the seeded boot baseline — i.e. how many icons
 			# the player has actually incorporated THIS run. The scenario's starting
 			# signature (e.g. The Demos) is the baseline, so this reads 0 at boot and only
 			# crosses on a real incorporation. This is what makes first_breath fire from a
 			# human action instead of from the seeded start (#5).
-			return QuestMath.soft_gate(float(maxi(0, farm.known_icons.size() - _signature_baseline_size(farm))), float(pred.get("value", 0)), _pred_width(pred, "signature_growth_gte"))
+			return QuestMath.soft_gate(float(maxi(0, farm.known_icons.size() - _signature_baseline_size(farm))), float(pred.get("value", 0)), QuestMath.width_of(pred))
 		"atom_count_gte":
 			if farm.grid == null:
 				return 0.0
@@ -1054,7 +1056,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 			if biome == null or biome.get("quantum_computer") == null:
 				return 0.0
 			var count := float(biome.quantum_computer.register_map.coordinates.size())
-			return QuestMath.count_gate(count, float(pred.get("value", 0)), PREDICATE_SOFT_WIDTH["atom_count_gte"], FLAG_FIRE_THRESHOLD)
+			return QuestMath.count_gate(count, float(pred.get("value", 0)), QuestMath.width_of(pred), FLAG_FIRE_THRESHOLD)
 		"atom_in_biome":
 			if farm.grid == null:
 				return 0.0
@@ -1075,7 +1077,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 					continue
 				for atom in b.quantum_computer.register_map.coordinates.keys():
 					seen[str(atom)] = true
-			return QuestMath.count_gate(float(seen.size()), float(pred.get("value", 0)), PREDICATE_SOFT_WIDTH["atom_diversity_gte"], FLAG_FIRE_THRESHOLD)
+			return QuestMath.count_gate(float(seen.size()), float(pred.get("value", 0)), QuestMath.width_of(pred), FLAG_FIRE_THRESHOLD)
 		"biome_attractor_emoji_gte":
 			if farm.grid == null:
 				return 0.0
@@ -1084,7 +1086,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 				return 0.0
 			var attractor: Dictionary = biome.get_attractor_state()
 			return QuestMath.soft_gate(attractor.get(str(pred.get("emoji", "")), 0.0),
-					float(pred.get("value", 0.5)))
+					float(pred.get("value", 0.5)), QuestMath.width_of(pred))
 		"biome_eigenvalue_gap_gte":
 			if farm.grid == null:
 				return 0.0
@@ -1093,7 +1095,7 @@ func _check_flag_predicate(pred: Dictionary, farm) -> float:
 				return 0.0
 			var attractor: Dictionary = biome.get_attractor_state()
 			return QuestMath.soft_gate(attractor.get("eigenvalue_gap", 0.0),
-					float(pred.get("value", 0.15)), PREDICATE_SOFT_WIDTH["biome_eigenvalue_gap_gte"])
+					float(pred.get("value", 0.15)), QuestMath.width_of(pred))
 		"biome_purity_trending":
 			if farm.grid == null:
 				return 0.0
@@ -1155,6 +1157,10 @@ func _fire_story_flag(flag: Dictionary, farm) -> void:
 
 	story_flag_fired.emit(flag_id, flag)
 
+	# A door beat seats its word in the graph that holds the place it opens.
+	if farm.has_method("seat_due_doors"):
+		farm.seat_due_doors()
+
 	if _verbose:
 		_verbose.info("quest", "📖", "Story flag fired: %s (act %d)" % [flag_id, int(flag.get("act", 0))])
 
@@ -1171,67 +1177,69 @@ func offer_story_quest(quest_def: Dictionary, source_flag: String) -> int:
 	if not _announced_offers.has(quest_id):
 		_announced_offers[quest_id] = true
 		quest_offered.emit(q)
+	# A story charge is taken as it is offered; only a branch beat waits.
+	if _signs_itself(q):
+		accept_quest(q)
 	return quest_id
 
 
 ## Offer a tutorial-chain quest (Act-0 onboarding). Parallel to offer_story_quest; routes through
-## the pipeline's tutorial source. Used by _process_chain_unlocks for linear tutorial progression.
+## the pipeline's tutorial source. Used by _offer_next_lesson.
 func offer_tutorial_quest(quest_def: Dictionary) -> int:
 	if quest_def.is_empty():
 		return -1
 	var quest_id := next_quest_id
 	next_quest_id += 1
 	var q := QuestPipeline.from_tutorial_def(quest_def, quest_id)
+	q["state_predicates"] = _stamp_baselines(q.get("state_predicates", []))
 	story_offers[quest_id] = q
 	if not _announced_offers.has(quest_id):
 		_announced_offers[quest_id] = true
 		quest_offered.emit(q)
-	# The 1D lane auto-accepts EVERY tutorial step, mill included. Optional
-	# work (story-flag offers, later arcs) waits on the Arc for Accept [R].
-	# Predicate steps also auto-claim (the bar is the teacher). The mill is
-	# a real DELIVERY: it is accepted for you, then filled on Commitments.
-	if _tutorial_auto_accepts(q):
+	# A lesson is a charge like any story beat: it signs itself.
+	if _signs_itself(q):
 		accept_quest(q)
 	return quest_id
 
 
-## The one-dimensional lane. Every TUTORIAL step is taken for the player so
-## the banner is already the live ask. Story offers never match.
-func _tutorial_auto_accepts(quest: Dictionary) -> bool:
-	# A "signed" lesson teaches the handshake itself (Arc → Charge → claim):
-	# the player accepts it and claims it. Nothing is done for them.
-	return str(quest.get("category", "")) == "TUTORIAL" and not bool(quest.get("signed", false))
+## Story charges (lessons, arc quests, story beats) sign themselves. A market
+## deal waits for the player, and so does a beat that is one branch of a choice:
+## the difference is data on the beat (`branch_group`).
+func _signs_itself(quest: Dictionary) -> bool:
+	return _is_story_charge(quest) \
+			and str(_story_flag_by_id(str(quest.get("source_flag", ""))).get("branch_group", "")) == ""
 
 
-func tutorial_auto_accepts(quest: Dictionary) -> bool:
-	return _tutorial_auto_accepts(quest)
-
-
-## Auto-claim = the bar is the teacher. Predicate-driven tutorial steps
-## claim themselves. The mill (a DELIVERY, no predicates) is held on
-## Commitments and filled on purpose. Optional arcs never match.
-func _tutorial_auto_advances(quest: Dictionary) -> bool:
-	if not _tutorial_auto_accepts(quest):
+## Story charges pay themselves when their predicates fill the bar. A branch
+## beat pays itself too once taken: claiming was never the choice.
+func _pays_itself(quest: Dictionary) -> bool:
+	if not _is_story_charge(quest):
 		return false
 	var preds = quest.get("state_predicates", [])
 	return preds is Array and not preds.is_empty()
 
 
-## Public face of auto-claim. PlayerEventBridge keeps "ready to claim"
-## advice off steps that claim themselves; commitment_quests() excludes
-## them. One home; no drift-prone duplicates.
-func tutorial_auto_advances(quest: Dictionary) -> bool:
-	return _tutorial_auto_advances(quest)
+func _is_story_charge(quest: Dictionary) -> bool:
+	if int(quest.get("market_offer_id", -1)) >= 0:
+		return false
+	var cat := str(quest.get("category", ""))
+	return cat == "TUTORIAL" or cat == "ARC" or str(quest.get("source", "")) == Quest.SOURCE_STORY
 
 
-func tutorial_auto_claims(quest: Dictionary) -> bool:
-	return _tutorial_auto_advances(quest)
+func signs_itself(quest: Dictionary) -> bool:
+	return _signs_itself(quest)
+
+
+## Public face of self-payment. PlayerEventBridge keeps "ready to claim" advice
+## off charges that claim themselves; commitment_quests() excludes them.
+func pays_itself(quest: Dictionary) -> bool:
+	return _pays_itself(quest)
 
 
 ## Ready toasts and the C board stay quiet for anything that claims itself:
 ## the 1D lane's predicate steps, and handshake arcs (Accept is the beat).
 func silent_auto_claims(quest: Dictionary) -> bool:
-	return _tutorial_auto_advances(quest) or _handshake_auto_claims(quest)
+	return _pays_itself(quest) or _handshake_auto_claims(quest)
 
 
 ## Pair-less story/arc with no delivery ask whose predicates are empty or
@@ -1291,41 +1299,24 @@ func _leftover_still_field_work(quest: Dictionary) -> bool:
 
 
 ## The quests that belong on the C board's Commitments tab (and the HUD
-## ContractChip): everything the player holds to FILL — market contracts,
-## arc quests, and the mill DELIVERY. Verb-lesson tutorial steps are
-## excluded (they accept and claim themselves; a panel titled CONTRACTS
-## is not "press this key"). Insertion order is preserved.
+## ContractChip): the market contracts the player holds to FILL. Story charges
+## are held on the Arc and pay themselves. Insertion order is preserved.
 func commitment_quests() -> Array:
 	var out: Array = []
 	for q in active_quests.values():
-		if q is Dictionary and not _tutorial_auto_advances(q) and is_market_hold(q):
+		if q is Dictionary and not _pays_itself(q) and is_market_hold(q):
 			out.append(q)
 	return out
 
 
 ## Held work splits by where it came from (UI/Core/SurfaceRooms.gd): a market
 ## hold is a contract taken on a board (C → Commitments); a charge hold is a
-## signed story beat (X → Charge). Act 0 lessons stay with the board — they
-## teach the board.
+## story charge, lessons included (X → Charge).
 func is_charge_hold(q: Dictionary) -> bool:
 	if str(q.get("category", "")) == "TUTORIAL":
-		return bool(q.get("signed", false))
+		return true
 	return str(q.get("category", "")) == "ARC" or str(q.get("source", "")) == "story" \
 			or str(q.get("source_flag", "")) != ""
-
-
-## The player has opened Charge at least once (X → U). Act 0 asks them to
-## attend to it right after the first Accept; the Guide reads this flag.
-const CHARGE_ATTENDED_FLAG := "charge_attended"
-
-
-func note_charge_attended(farm) -> void:
-	if farm != null and "story_flags_fired" in farm and not farm.story_flags_fired.has(CHARGE_ATTENDED_FLAG):
-		farm.story_flags_fired[CHARGE_ATTENDED_FLAG] = Engine.get_physics_frames()
-
-
-func charge_attended(farm) -> bool:
-	return farm != null and "story_flags_fired" in farm and farm.story_flags_fired.has(CHARGE_ATTENDED_FLAG)
 
 
 func is_market_hold(q: Dictionary) -> bool:
@@ -1464,12 +1455,13 @@ func _grant_icon_rewards(reward, faction_name: String) -> void:
 		var was_new = _discover_icon(north, south)
 		if was_new:
 			icon_learned.emit(north, south, faction_name)
-			# The Millwright's lesson word takes a seat in the home country too.
+			# The Millwright's lesson word takes a seat in the home country (the root) too.
 			var seat_farm = _get_active_farm()
 			if faction_name == "Millwright's Union" and seat_farm != null \
 					and seat_farm.get("instrument") != null \
-					and seat_farm.instrument.has_method("seat_icon_in_demos"):
-				seat_farm.instrument.seat_icon_in_demos(str(north), str(south))
+					and seat_farm.get("world_tree") != null \
+					and seat_farm.instrument.has_method("seat_icon"):
+				seat_farm.instrument.seat_icon(seat_farm.world_tree.root_name(), str(north), str(south))
 			if _verbose:
 				_verbose.info("quest", "📖", "%s taught you: %s/%s axis" % [faction_name, north, south])
 		else:
@@ -1928,18 +1920,19 @@ func _finalize_quest_completion(quest_id: int, quest: Dictionary, reward, grante
 	completed_quests.append(quest)
 	quest_completed.emit(quest_id, _build_reward_payload(reward, granted_resources))
 	active_quests_changed.emit()
-	# Break #2 — hand the story spine off FROM the tutorial before unlocking the next step, so
-	# the hat/menu the next step teaches is already surfaced (load-bearing: step 3 fires
-	# forest_listener → the Operator hat, before the entanglement step needs it).
+	# Break #2 — hand the story spine off FROM the tutorial before offering the next lesson, so
+	# the hat/menu the next lesson teaches is already surfaced (load-bearing: superposition fires
+	# loom_opens → the Operator hat, before the entanglement lesson needs it).
 	_fire_tutorial_unlock_flags(quest)
-	_process_chain_unlocks(quest)
+	if str(quest.get("category", "")) == "TUTORIAL":
+		_offer_next_lesson()
 	_process_chain_branch(quest)
 
 
 ## Break #2 — tutorial ↔ story-spine handoff. A completed tutorial step FIRES the spine flags it
 ## hands off to (its authored `unlock_flags`), so the spine advances FROM the tutorial instead of
-## racing it on a separate clock. The load-bearing case: step 3 fires `forest_listener`, which
-## unlocks the Operator hat (campaign spec: loom_opens on_open.unlock) that the entanglement step (4) then
+## racing it on a separate clock. The load-bearing case: superposition fires `loom_opens`, which
+## unlocks the Operator hat (campaign spec: loom_opens on_open.unlock) that the entanglement lesson then
 ## tells the player to use — without this, a player with progressive-disclosure enforcement ON
 ## hits a locked hat the tutorial is pointing them at. Idempotent: _fire_story_flag no-ops a flag
 ## the spine already fired from the tutorial's own mechanics (first_breath from signature growth,
@@ -1964,18 +1957,6 @@ func _story_flag_by_id(flag_id: String) -> Dictionary:
 		if f is Dictionary and str(f.get("id", "")) == flag_id:
 			return f
 	return {}
-
-
-## On completion, offer any quests this one unlocks (linear tutorial chains, arc continuations).
-## chain_unlocks is an Array of quest spec dicts; each spec's "source" routes it (tutorial default).
-func _process_chain_unlocks(quest: Dictionary) -> void:
-	var unlocks = quest.get("chain_unlocks", [])
-	if not (unlocks is Array):
-		return
-	for spec in unlocks:
-		if not (spec is Dictionary) or spec.is_empty():
-			continue
-		_offer_chain_spec(spec, quest)
 
 
 ## Faction-siding branch: pick the branch whose condition scores HIGHEST (soft continuous
@@ -2080,7 +2061,7 @@ func _settle_piece(quest_id: int, quest: Dictionary, piece: String, qty: int) ->
 			push_error("QuestManager: market lattice exercise failed for quest %d: %s" % [
 				quest_id, str(exer.get("error", "unknown"))])
 			last_complete_error = "%s can't price %s here (%s)" % [
-				faction_name, piece, str(exer.get("error", "unknown"))]
+				FactionRegistry.display_name(faction_name), piece, str(exer.get("error", "unknown"))]
 			return false
 		if not economy.remove_resource(piece, qty, "quest_completion"):
 			var player_has = economy.get_resource(piece)
@@ -2249,9 +2230,8 @@ func mark_quest_ready(quest_id: int, completion_reason: String = "conditions_met
 	quest_ready_to_claim.emit(quest_id)
 	active_quests_changed.emit()
 
-	# Predicate tutorial steps auto-claim when the bar fills. Handshake
-	# arcs (Accept is the beat) claim here too. The mill is a DELIVERY —
-	# it completes via complete_quest on Commitments, not here.
+	# Story charges pay themselves when the bar fills; handshake arcs (Accept is
+	# the beat) claim here too. A market deal is claimed by the player.
 	if silent_auto_claims(quest):
 		claim_quest(quest_id)
 
@@ -2600,8 +2580,11 @@ func has_completed_flag(flag_id: String) -> bool:
 
 func is_guidance_dismissed(flag_id: String) -> bool:
 	# A dismissal recorded for a beat on the road no longer counts (saves made
-	# before the road was protected heal on load).
+	# before the road was protected heal on load). Only a beat that waits for
+	# a choice can be dismissed: any other signs itself.
 	if _flag_is_on_the_road(flag_id):
+		return false
+	if str(_story_flag_by_id(flag_id).get("branch_group", "")) == "":
 		return false
 	return bool(guidance_dismissed.get(flag_id, false))
 
@@ -2767,14 +2750,19 @@ func restore_from_save_dict(data: Dictionary) -> void:
 	var saved_failed = data.get("failed", [])
 	failed_quests = saved_failed.duplicate(true) if saved_failed is Array else []
 	# Tutorial re-sync (2026-08-17 reorder): a saved TUTORIAL quest embeds its
-	# authored fields verbatim — tutorial_step index, predicates, and the whole
-	# welded remaining chain (chain_unlocks) — from whatever tutorial_arc.json
-	# shipped when the save was written. UIProgression's verb/menu tables key on
-	# the CURRENT indices, so a stale save can point the funnel at the wrong
-	# step, or at one that no longer exists (vocabulary/vocab_escape moved to
-	# the act-3 chapter). Re-key each restored step by its tutorial_teaches name
-	# against the loaded _tutorial_steps; a step with no current counterpart
-	# RETIRES (the same third terminal the act-2 sweep uses — never a fail).
+	# authored fields verbatim — tutorial_step index and predicates — from
+	# whatever tutorial_arc.json shipped when the save was written.
+	# UIProgression's verb/menu tables key on the CURRENT indices, so a stale
+	# save can point the funnel at the wrong step, or at one that no longer
+	# exists (vocabulary/vocab_escape moved to the act-3 chapter). Re-key each
+	# restored step by its tutorial_teaches name against the loaded
+	# _tutorial_steps; a step with no current counterpart RETIRES (the same
+	# third terminal the act-2 sweep uses — never a fail). Saves written while
+	# lessons were welded into a chain carry `chain_unlocks`; nothing reads it.
+	for pool in [active_quests.values(), completed_quests, failed_quests]:
+		for rq0 in pool:
+			if rq0 is Dictionary:
+				rq0.erase("chain_unlocks")
 	var _stale_tutorial_ids: Array = []
 	for rqid in active_quests:
 		var rq: Dictionary = active_quests[rqid]
@@ -2789,29 +2777,27 @@ func restore_from_save_dict(data: Dictionary) -> void:
 		if cur.is_empty():
 			_stale_tutorial_ids.append(rqid)
 			continue
-		for field in ["tutorial_step", "state_predicates", "chain_unlocks",
-				"body", "tutorial_hint", "math_note", "biome", "unlock_flags"]:
+		var saved_preds: Array = rq.get("state_predicates", [])
+		for field in ["tutorial_step", "state_predicates",
+				"body", "tutorial_hint", "math_note", "biome", "unlock_flags", "hat"]:
 			if cur.has(field):
 				var v = cur[field]
 				rq[field] = v.duplicate(true) if (v is Dictionary or v is Array) else v
 			elif rq.has(field):
 				rq.erase(field)
+		_keep_baselines(saved_preds, rq.get("state_predicates", []))
 	for rqid in _stale_tutorial_ids:
 		retire_quest(rqid, "step left the tutorial (campaign reorder)")
-	# Reorder healing: a re-keyed step may now sit at a LATER index than when the
-	# save was written (reap moved from step 1 to the capstone), which silently
-	# skips the steps in between — and any spine flag those steps hand off
-	# (loom_opens → Operator hat) would never fire, deadlocking the run. Fire
-	# every earlier current step's unlock_flags; _fire_story_flag no-ops flags
-	# the save already carries, so the happy path is untouched.
-	for rqid in active_quests:
-		var rq2: Dictionary = active_quests[rqid]
-		if str(rq2.get("category", "")) != "TUTORIAL":
-			continue
-		var restored_idx := int(rq2.get("tutorial_step", 0))
-		for step in _tutorial_steps:
-			if step is Dictionary and int(step.get("tutorial_step", 99)) < restored_idx:
-				_fire_tutorial_unlock_flags(step)
+	# Reorder healing: a COMPLETED lesson's hand-offs (unlock_flags) have fired, so
+	# fire any the save is missing; a lesson not yet done hands off nothing.
+	# _fire_story_flag no-ops flags the save already carries.
+	var done_lessons := {}
+	for cq in completed_quests:
+		if cq is Dictionary and str(cq.get("category", "")) == "TUTORIAL":
+			done_lessons[str(cq.get("tutorial_teaches", ""))] = true
+	for step in _tutorial_steps:
+		if step is Dictionary and done_lessons.has(str(step.get("tutorial_teaches", ""))):
+			_fire_tutorial_unlock_flags(step)
 	# Reorder healing: an ARC quest restored from a save can outlive its author —
 	# if the flag it came from no longer spawns an arc_quest (first_harvest's
 	# duplicate reap quest was deleted), the banked copy is asking for something
@@ -2848,7 +2834,7 @@ func restore_from_save_dict(data: Dictionary) -> void:
 		var cur4 = _story_flag_by_id(src4).get("arc_quest")
 		if not (cur4 is Dictionary) or (cur4 as Dictionary).is_empty():
 			continue
-		for field in ["state_predicates", "hint", "body", "math_note"]:
+		for field in ["state_predicates", "hint", "body", "math_note", "hat"]:
 			if (cur4 as Dictionary).has(field):
 				var v4 = cur4[field]
 				rq4[field] = v4.duplicate(true) if (v4 is Dictionary or v4 is Array) else v4

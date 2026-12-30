@@ -28,11 +28,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import spec as S  # noqa: E402
 
-# Biomes a fresh demos_normal run already holds, and the number of biome slots
-# (InputBindingRegistry.BIOME_KEYS = T Y U I O P).
-SEED_BIOMES = ("TheDemos", "Village", "StarterForest")
-BIOME_SLOTS = 6
-
 
 def _folded(spec: dict | None = None) -> dict:
     """The spec as the game reads it: arc step order folded into `requires`
@@ -57,6 +52,7 @@ def plan(beat_id: str, spec: dict | None = None) -> dict:
         raise KeyError(beat_id)
     anc = S.ancestors(spec, beat_id, idx)
     beat = idx[beat_id][3]
+    door_of = S.door_charts(spec)
     hats, menus, viz, charted, teachings, doors = [], [], [], [], [], []
     for bid in anc + [beat_id]:
         b = idx[bid][3]
@@ -67,8 +63,8 @@ def plan(beat_id: str, spec: dict | None = None) -> dict:
                     out.append(name)
         if bid == beat_id:
             continue
-        if b.get("chart") and b["chart"] not in charted:
-            charted.append(b["chart"])
+        if bid in door_of and door_of[bid] not in charted:
+            charted.append(door_of[bid])
         if b.get("offer") is not None:
             doors.append(bid)
             t = b["offer"].get("teaches")
@@ -98,12 +94,9 @@ def plan(beat_id: str, spec: dict | None = None) -> dict:
 
 
 def expected_loaded(charted: list, reads: list | None = None) -> list:
-    """The charted biomes the fixture can fit in the free slots — those the
-    beat reads first, then the most recently charted (CampaignFixture's rule)."""
-    free = BIOME_SLOTS - len(SEED_BIOMES)
-    order = [b for b in (reads or []) if b in charted]
-    order += [b for b in reversed(charted) if b not in order]
-    return [b for b in charted if b in order[:free]]
+    """The charted biomes the fixture loads: every one of them, in story order
+    (authored places are bounded by the tree, so no slot can run out)."""
+    return list(charted)
 
 
 def representative_beats(spec: dict | None = None) -> list:

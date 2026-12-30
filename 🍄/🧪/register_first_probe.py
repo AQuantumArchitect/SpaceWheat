@@ -22,6 +22,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
+from hat_keys import Hats  # noqa: E402
+import tree_walk  # noqa: E402
 
 _t = [0]
 
@@ -72,9 +74,7 @@ def main():
         # Make the registers visually interesting (spread), then select plot 0.
         # demos_normal boots active in TheDemos — walk to StarterForest by its
         # live slot key so the gate and the selection address the same biome.
-        slots = t("biome_slots").get("slots", [])
-        forest_key = next(str(sl["key"]).lower() for sl in slots if sl["biome"] == "StarterForest")
-        press(forest_key, settle=8)
+        tree_walk.walk_to(tree_walk.Walker(lambda a, **kw: t(a, **kw), lambda k, settle=8, **kw: press(k, settle=settle), Hats(lambda a, **kw: t(a, **kw))), "StarterForest")
         hg = t("gate_inject", gate="hadamard", biome="StarterForest", positions=[])
         print("hadamard ok:", hg.get("ok"))
         press("g", settle=6)

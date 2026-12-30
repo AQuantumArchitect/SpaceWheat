@@ -41,24 +41,34 @@ A **beat** is one story step:
 - It **opens** when every beat in `requires` is complete. Choice beats, such as
   the five village paths, also carry a `trigger`: the world condition that picks
   that path.
-- An **offered** beat (one with `offer`) appears on the Arc tab and waits for the
-  player to **Accept** it; it completes when its **`objective`** holds and is
-  claimed. Accepting stays manual so alternative routes can be added later.
+- An **offered** beat (one with `offer`) appears on the Arc page in the arc of its
+  place and signs itself; it completes when its **`objective`** holds and pays
+  itself. A beat with a `branch_group` (the five village paths) is one branch of a
+  choice: it waits on the Arc for the player's **Accept**, then pays itself.
 - A beat with no `offer` is a milestone. It completes the moment it opens and its
   objective holds.
 - **`on_open`** effects apply when the beat opens: `standing` grants, `unlock`
   (`hats`, `menus`, `viz`), `regime_changes`, `physics_changes`.
-- `offer.teaches: [north, south]` is the word the claim teaches.
+- `offer.teaches: [north, south]` is the word the beat teaches when it pays.
 - **`beat`** is read when the beat opens, so it sets the scene and poses the
   ask; it must not describe the deed as already done. The optional **`done`**
-  is read when the player claims (compiled to `arc_quest.done_beat`; the Story
+  is read when the beat pays (compiled to `arc_quest.done_beat`; the Story
   tab logs it as `<id>:done` and a 📜 toast carries its first sentence). Write
   the payoff there.
-- `chart: <Biome>` marks a **door**. While it is open, the Captain can chart that
-  biome deliberately (not a random pull) for `chart_cost` (5📜, the Carrion
-  Throne's paperwork; the random Add Biome charges the same). A chart beat's
-  hint that names a price ("Need 5📜") must match `chart_cost`; the
-  validator checks it.
+- A **door** is a beat named in a `world_tree` row's `door` list (a beat carries no
+  chart key). While it is open, the Captain can chart that row's biome
+  deliberately for the row's `price` (5📜, the Carrion Throne's paperwork).
+  A door beat's hint that names a price ("Need 5📜") must match the row's
+  price; the validator checks it.
+- **`world_tree`** is the world as one tree of graphs, the only place a node's
+  parent, hanging icon, seat, door and price are written. `path` is the icon
+  pairs from the top (the first row is the root); a row hangs from the register
+  of its parent graph that holds the last pair; `seat` is when that pair is
+  written into the parent ('boot' or a beat id). Readers go through
+  `tools/campaign/spec.py` (`tree_rows`, `parent_row`, `door_charts`,
+  `start_biomes`, `door_price`). `build.py` compiles it into
+  `campaign_runtime.json`; the runtime reads the tree (`CampaignRuntime.tree_rows`)
+  and no other chart table.
 
 An objective may carry `"lead": true`. While it is open the Guide walks it
 before the beat's other objectives (`Guide._across`); `spiral_breaks` uses it to
@@ -98,9 +108,12 @@ resource it gives:
   - The market is how south poles are earned: 🪓 at the Woodlot, 🌊 at the
     Spring, 🔨 and 🧺 in the Village.
   - Every resource also has a Village trade that a broke player can afford.
-    That is the rescue: an empty wallet is never a dead end.
-  - Ordinary market contracts and descending the fractal atlas (`]`) into an
-    incorporated word's world are also legitimate sources. The validator
+    That is the rescue: an empty wallet is never a dead end. While the Deals
+    page is still locked no trade can be taken, so a verb whose staple you are
+    short of is lent free (`StapleRescue.stranded`).
+  - Ordinary market contracts and charting an
+    incorporated word's inside and culling it (the Cull pays out its flux and
+    mass) are also legitimate sources. The validator
     leaves them out on purpose, so a campaign that passes is playable even
     without them.
 - `low_water`: the objective banner switches to the supply walk before a spend
@@ -108,74 +121,69 @@ resource it gives:
 
 ## Arcs (the grouping layer)
 
-*Built: the data, the compiler and the validator, plus a read-only accessor.
-The Arc page (`Core/Story/ArcPage.gd`) groups charges under their arc; Accept
-is still one beat at a time. Design and the build order:
-[design/ARC_CHARGE_STRUCTURE.md](design/ARC_CHARGE_STRUCTURE.md).*
+*Design history: [design/ARC_CHARGE_STRUCTURE.md](design/ARC_CHARGE_STRUCTURE.md).
+The Arc page (`Core/Story/ArcPage.gd`) reads the compiled arcs.*
 
 An **arc** is an ordered list of **steps**; a step is a list of 1 to 6
 **charges** open together; a charge is `{"beat": id}`, `{"arc": id}` (a nested
-arc), `{"lesson": id}` or `{"branch": group}`. An offered beat takes one Charge
-slot, a milestone none, a nested arc its peak. The allotment is 6 slots, steps
-are at most 6 charges wide, arcs nest at most 3 deep.
+arc), `{"lesson": id}` or `{"branch": group}`. Arcs nest as places nest, at most
+3 deep. An offered beat or a lesson takes one slot of its own arc's step, a
+milestone none, and a nested arc none: its charges are counted on its own place.
 
-Each campaign carries an `arcs` list next to `acts`:
+Each campaign carries an `arcs` list next to `acts`, and the table lives there,
+in `campaign.json`:
 
 ```json
-{ "id": "a1_wheel", "title": "The Wheel and the Mill", "act": 1,
-  "steps": [ [ {"beat": "arc_handover"} ], [ {"beat": "village_stirs"} ] ] }
+{ "id": "mill", "title": "Apprentice to the Mill", "at": ["👥/🌾", "💰/⚙"],
+  "steps": [ [ {"lesson": "contracts"} ], [ {"beat": "village_stirs"} ],
+             [ {"beat": "mill_wakes"} ], [ {"beat": "mill_master"} ] ] }
 ```
 
-Demos Acts 2 and 3 (#95) and the two post-game campaigns (#97) are regrouped
-(the arc lines under each table below). Every other Demos beat, milestones
-included, is still its own one-step arc with the beat's id. No regroup changes
-the opening order: the compiled flags and requires are identical to the spec
-without arcs (`tests/test_campaign_arcs.py` pins it). Act 0's six lessons are
-not beats and are in no arc yet.
-
-**The grouping rule** the regroups follow:
-
-- One top-level arc per act, titled after the act or its chapter.
-- A thread (a chapter, or a run of beats inside one) is an arc. Its beats
-  are its steps in `requires` order; beats that `requires` lets run together
-  share a step.
-- Threads that run in parallel inside an act are nested arcs side by side in
-  one step of the act's arc, **if they open together**. Once `accept_arc` is
-  built (design step 3), one Accept of the act's arc takes the open step of
-  each thread at once. This is the #201 merge: both Act 2 doors open on
-  `new_voices`, so they land together and neither country waits for the other.
-- Threads that open at different times stay separate top-level arcs. A step
-  opens only when every charge in it has its outside `requires`, so wrapping
-  them would make the early one wait. Demos Act 3's forest and mill are two
-  arcs for this reason.
-- A milestone that joins threads (`two_tables`) sits in the step after them.
-  Milestones never wait for a step, so it still fires on its own `requires`.
-- Keep step order no stricter than `requires`, unless the owner asks for it.
-- Single-charge arcs only for a big event, such as an ending alone in its act.
+`at` is the arc's place: the `path` of a `world_tree` row. A lesson's place is
+its arc's place (`build.py` writes it as the compiled step's `biome`). An arc's
+act is not authored: it is the least act of the beats it holds (a lesson counts
+as 0). Every beat and lesson also carries `hat`, the frame id of the hat that
+moves it.
 
 **Editing.** Regroup by editing `arcs` in `campaign.json` (never the compiled
 files), then `python3 tools/campaign/build.py` and `validate.py`. Rules:
 
-- Every offered beat is in exactly one arc, a milestone in at most one. One
-  campaign and one act per arc.
-- Arc order may be stricter than `requires`, never looser. `build.py` folds the
-  step order into each offered beat's `requires` (a step waits for the one
-  before; milestones never wait), so the runtime needs no new rule. A
-  `requires` edge that points at the same step or a later one is an error.
-- `validate.py` warns where the charges of one step open at different times
-  (`spec.step_open_waits`). The game opens each beat on its own `requires`
-  today, but once Accept takes a whole arc the early charge would wait for the
-  others, so each warning is a place the arc is stricter than `requires`.
-- `validate.py` also warns above 3 arcs on offer at once, and prints (as
-  information) every point where more than 6 offered charges would be open at
-  once, plus any beat that opens more than 6. That is the worklist for the
-  regroup PRs.
+- Every offered beat and every lesson is in exactly one arc, a milestone in at
+  most one. One campaign per arc.
+- An arc sits on an authored place; a nested arc sits on its parent's place or
+  directly under it; a door beat sits on its door's place.
+- A `hat` is a frame id, one of the hats the objective needs; `demos` only where
+  it needs none. It is open by then: the compiled unlock table has it at that
+  beat, or from the hand-offs of the lessons before that lesson.
+- Every place on an arc's path is a boot place, or its door beat is, or comes
+  before, each beat of the arc.
+- Lessons are taught one at a time: no two share a `tutorial_step`, and an arc
+  holds its own in that order, one to an arc step.
+- A lesson's count gates (the gate ledger's counts, kept contracts) count from
+  the moment the lesson is offered (a `baseline` saved with the quest); state
+  gates read the world as it is.
+- An arc's peak is its own widest step (at most 6). At every open point at most
+  6 charges are open on one place.
+- Arc order may be stricter than `requires`, never looser. A `requires` edge
+  that points at a later step is an error, and so is one inside a step unless
+  either end is a charge of a nested arc (places side by side are not one
+  moment).
+- `build.py` folds the step order into each offered beat's `requires` (a step
+  waits for the one before; milestones never wait), adding only waits that
+  `requires` does not already imply, so the runtime needs no new rule.
+- `validate.py` warns for every beat the step order holds back in play: one whose
+  folded `requires` carry more than its author wrote (`spec.arc_order_waits`).
+  Charges that share a step never wait for each other; each opens on its own
+  `requires`.
+- `validate.py` also warns above 3 innermost arcs on offer at once, and prints
+  (as information) every point where more than 6 offered charges would be open
+  at once, plus any beat that opens more than 6.
 
-Compiled into `campaign_runtime.json`: `arcs` (steps, peak, depth, member
-beats, parent) and `beat_arcs` (beat id to its innermost arc and step).
-`CampaignRuntime.arc_of(beat)`, `arc(id)` and `arcs_open(state)` read them; the
-open step is derived from fired flags and the quest ledger, so no save field
-exists.
+Compiled into `campaign_runtime.json`: `arcs` (at, act, steps, peak, depth, member
+beats, parent), `beat_arcs` (beat id to its innermost arc and step) and
+`lesson_arcs` (the same for lessons). `CampaignRuntime.arc_of(beat)`,
+`lesson_arc(teaches)`, `arc(id)` and `arcs_open(state)` read them; the open step
+is derived from fired flags and the quest ledger, so no save field exists.
 
 ## What the validator proves
 
@@ -188,6 +196,10 @@ It fails when any of these is true:
 - a post-game beat doesn't wait on the main ending
 - an objective needs a hat that isn't unlocked yet
 - an objective names a biome that isn't loaded, or a story biome has no chart beat
+- the world tree is not one tree: two roots, a row whose hanging pair is not a
+  register of its parent when its door opens, a parent charted after its child,
+  a graph with more than six registers, a row that is not a biome, or a beat
+  that names a biome with no row
 - a planted word isn't known, or its 🌱 or south-pole cost has no plot or trade
   by then
 - berries are counted before Incorporate is taught (`first_breath`, Act 1)
@@ -203,6 +215,26 @@ It fails when any of these is true:
 walls.
 
 ## Current structure
+
+The Demos' arcs, on their places (each line is an arc; indented arcs are its
+nested charges; the steps are in `campaign.json`):
+
+```
+The Demos 👥🌾
+  First Fruits 👥🌾
+  The Milk Runs Out 👥🌾
+  New Voices 👥🌾
+  The Forest Listens 👥🌾›🦅🐇
+    First Breath 👥🌾›🦅🐇
+    The Druid's Loop 👥🌾›🦅🐇
+  The Village 👥🌾›💰⚙
+    Apprentice to the Mill 👥🌾›💰⚙
+    The Village Chooses 👥🌾›💰⚙
+    The Island Wakes 👥🌾›💰⚙
+    Timber Country 👥🌾›💰⚙›👥🍞
+    Spring Country 👥🌾›💰⚙›🔥❄
+  The Blood Ledger 👥🌾›🦅🩸
+```
 
 ### The Demos — ending: `island_free`
 
@@ -225,15 +257,11 @@ walls.
 | 5 Five Keys | The Blood Ledger | ledger_opens, edge_of_the_enclave |
 | 6 The Empire | The Empire Imposes | empire_imposes, island_free |
 
-Arcs (`>` is the next step, `( | )` nested arcs side by side in one step), Acts
-2 and 3 only: `act2_two_countries` Two Countries: (`a2_timber` Timber Country
-woodlot_door > woodlot_contact > lumber_flows > woodlot_wakes > timber_rhythm |
-`a2_spring` Spring Country spring_door > spring_contact > spring_connects >
-spring_wakes > pond_depths > pond_breathes) > two_tables (milestone).
-Act 3 is two top-level arcs, because its threads open at different times:
-`a3_forest` The Forest Listens: forest_evolving > forest_listener >
-forest_communion > loop_remembers. `a3_mill` The Mill Wakes: mill_wakes >
-mill_master.
+The threads of Acts 2 and 3 are arcs of the tree above, each a run of steps:
+Timber Country and Spring Country (the two countries, both in the Village),
+The Druid's Loop (The Forest Listens, in the Forest) and Apprentice to the
+Mill (The Mill Wakes is its last two steps). `two_tables` sits in the Village's
+own step, beside the countries.
 
 ### What Fades — post-game, opens after `island_free`, ending: `the_door_stays_open`
 
@@ -244,13 +272,28 @@ mill_master.
 | 3 Open Water | Verbs of the Open | the_verbs_come_home, the_first_contract, the_basin, the_chain_tested, hiding_in_the_light |
 | 4 The Door | The Door Stays Open | the_rite, the_door_stays_open |
 
-Arcs (`>` is the next step, `( | )` nested arcs side by side in one step):
-`fades_five_lights` Five Lights: lantern_door > chain_ends > lantern_teaching >
-lantern_wakes > chain_flipped. `fades_wet_country` What Fades: the_crossing >
-the_gray > watching_keeps. `fades_open_water` Verbs of the Open: (`fades_verbs`
-the_verbs_come_home > the_first_contract | `fades_basin` the_basin >
-the_chain_tested > hiding_in_the_light). `fades_door` The Door Stays Open:
-the_rite > the_door_stays_open.
+Its arcs, on their places (`>` is the next step, a space between names is one
+step, indented arcs are nested in the arc above):
+
+- `fades_five_lights` Five Lights, in Lanternfall: lantern_door > chain_ends >
+  lantern_teaching > lantern_wakes > chain_flipped.
+- `fades_wet_country` What Fades, in the Gilded Rot: the_crossing > the_gray >
+  `fades_watching`.
+  - `fades_watching` Watching Keeps, in the Zeno Latch: watching_keeps.
+- `fades_open_water` Verbs of the Open, in Lanternfall, one step: `fades_verbs`
+  and `fades_basin`.
+  - `fades_verbs` The Verbs Come Home, in Lanternfall: the_verbs_come_home >
+    the_first_contract.
+  - `fades_basin` The Basin and the Chain, in Lanternfall: the_chain_tested >
+    `fades_light`.
+    - `fades_light` Hiding in the Light, in the Nulling Chamber:
+      hiding_in_the_light.
+- `fades_deep` The Basin, in the Shrine of Ashes: the_basin. It is three places
+  under Lanternfall, so it cannot nest in `fades_basin`; `the_chain_tested`
+  still waits on it through `requires`.
+- `fades_door` The Door Stays Open, in Lanternfall: `fades_rite` >
+  the_door_stays_open.
+  - `fades_rite` The Rite, in the Gilded Rot: the_rite.
 
 ### The Loom — post-game, opens after `island_free`, ending: `close_it_upstairs`
 
@@ -261,12 +304,17 @@ the_rite > the_door_stays_open.
 | 3 What Holds | What Holds | braid_alphabet, the_fusion, fence_remembers, the_number_lied |
 | 4 Upstairs | Close It Upstairs | close_it_upstairs |
 
-Arcs: `loom_braids` Words You Were Never Given: (`loom_braid` braid_order >
-braid_word | `loom_loops` second_loop > the_knot, loop_came_home). `loom_span`
-The Span and the Compass: the_span, turned_compass. `loom_holds` What Holds:
-(`loom_alphabet` braid_alphabet > the_fusion | `loom_fence` fence_remembers >
-the_number_lied). `loom_upstairs` Close It Upstairs: close_it_upstairs (the
-ending, the act's only beat).
+The whole of The Loom happens in the Forest:
+
+- `loom_braids` Words You Were Never Given, one step: `loom_braid` and
+  `loom_loops`.
+  - `loom_braid` The Braid Cares About Order: braid_order > braid_word.
+  - `loom_loops` The Second Loop: second_loop > the_knot loop_came_home.
+- `loom_span` The Span and the Compass, one step: the_span turned_compass.
+- `loom_holds` What Holds, one step: `loom_alphabet` and `loom_fence`.
+  - `loom_alphabet` The Braid Alphabet: braid_alphabet > the_fusion.
+  - `loom_fence` The Fence Remembers: fence_remembers > the_number_lied.
+- `loom_upstairs` Close It Upstairs: close_it_upstairs.
 
 ## Testing and jumping to a beat
 
@@ -286,10 +334,20 @@ Three tiers, none of which tops up resources or forces unlocks:
    - Save a fixture as a `.tres`: `tools/campaign/mint_fixture_save.py`.
    - `tests/test_campaign_fixtures.py` opens one beat per chapter across all
      three campaigns.
-3. **Honest drive** (`🍄/🧪/honest_opening.py`, run by
-   `tests/test_honest_opening.py`): fresh boot, `RIG_UNLOCK_ALL=0`, no resource
-   injection, keys and screen reads only. It plays from Act 0 into Act 3
-   (`forest_listener` offered). Skip it with `SW_SKIP_LONG=1`.
+3. **Honest drive** (`🍄/🧪/honest_opening.py`): fresh boot,
+   `RIG_UNLOCK_ALL=0`, no resource injection, keys and screen reads only, time
+   passing only on the session clock. It plays Act 0 to `island_free` and banks
+   one story-shelf snapshot per act.
+   - `python 🍄/🧪/honest_opening.py --through island_free` is the one
+     end-to-end run, with no resume.
+   - `tests/test_honest_opening.py` plays the opening;
+     `tests/test_honest_campaign.py` plays the rest act by act from the shelf.
+     Skip both with `SW_SKIP_LONG=1`.
+   - Not on its road: the milk arc, four of the five village paths, and
+     `island_stops_asking` (its purity bar is 0.55; the drive's runs read
+     below 0.08, and the only route shown to reach it is forgetting a word and
+     relearning it:
+     `docs/history/2026-12-28-island-stops-asking-reach.md`).
 
 **Dev jump:** Escape menu (Z) → Dev → "start at beat…" → campaign → act →
 beat. It starts a fresh `demos_normal` game at that beat. The rig verb is

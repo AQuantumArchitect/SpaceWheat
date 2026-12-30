@@ -1,28 +1,12 @@
 class_name SurfaceRooms
 extends Object
 
-## One grammar for C and X.
-##   T  identity of the surface (Manifold / Self)
-##   Y  the board of offers (Deals / Arc; Arc also holds what you took on)
-##   U  unused on both surfaces (held deals sit on Deals, lit; held charges sit on Arc)
-##   I  information (Guide, on X)
-##   O  the world's chatter (Story, on X)
+## The names of the board's and the playthrough surface's frames, and the item nouns.
 ##
-## The keys mirror guide.keymap.surfaces in Core/Campaign/campaign.json,
-## which SurfaceGraph walks to compute every menu path; a test holds the two
-## equal. Text that only NAMES a place uses these; text that tells you how
-## to get there asks SurfaceGraph.path().
-##
-## C has two tabs: Manifold, and Deals (offers and the deals you hold, one page of glyph
-## lines). Arc holds offered and signed teachings on one page, grouped by arc.
-## The item noun is Contract on C, Teaching on X — toasts, tabs, and
-## Accept/Claim gold compose from this file.
-
-const KEY_IDENTITY := "T"
-const KEY_OFFERS := "Y"
-const KEY_HELD := "U"
-const KEY_INFO := "I"
-const KEY_STORY := "O"
+## The board has two frames: Manifold, and Deals (offers and the deals you hold, one page
+## of glyph lines). Arc holds offered and signed teachings on one page, grouped by arc.
+## The item noun is Contract on the board ("C"), Teaching on the playthrough surface ("X")
+## — toasts and Accept/Claim gold compose from this file.
 
 const ROOM_MANIFOLD := "manifold"
 const ROOM_DEALS := "deals"
@@ -41,21 +25,6 @@ const NOUN_C := "Contract"
 const NOUN_X := "Teaching"
 
 
-static func c_tabs() -> Array:
-	return [
-		{"key": KEY_IDENTITY, "frame": ROOM_MANIFOLD, "name": NAME_MANIFOLD},
-		{"key": KEY_OFFERS, "frame": ROOM_DEALS, "name": NAME_DEALS},
-	]
-
-
-static func x_tabs() -> Array:
-	return [
-		{"key": KEY_IDENTITY, "frame": ROOM_SELF, "name": NAME_SELF},
-		{"key": KEY_OFFERS, "frame": ROOM_ARC, "name": NAME_ARC},
-		{"key": KEY_INFO, "frame": ROOM_GUIDE, "name": NAME_GUIDE},
-	]
-
-
 static func item_noun(surface: String) -> String:
 	if str(surface) == "C":
 		return NOUN_C
@@ -68,39 +37,3 @@ static func row_item_cue(surface: String, verb_cue: String, key: String = "") ->
 	if k != "":
 		return "▸ %s the [%s] %s" % [verb_cue, k, item_noun(surface)]
 	return "▸ %s" % verb_cue
-
-
-static func tab_cue(key: String, name: String) -> String:
-	return "[%s]%s" % [str(key), str(name)]
-
-
-static func offers_cue(surface: String) -> String:
-	if str(surface) == "C":
-		return tab_cue(KEY_OFFERS, NAME_DEALS)
-	return tab_cue(KEY_OFFERS, NAME_ARC)
-
-
-static func held_cue(surface: String) -> String:
-	if str(surface) == "C":
-		return tab_cue(KEY_OFFERS, NAME_DEALS)   # held deals are lit lines on the same page
-	return tab_cue(KEY_OFFERS, NAME_ARC)
-
-
-static func walk_open_offers(surface: String) -> String:
-	if str(surface) == "C":
-		return "▸ [C]ontracts then %s" % offers_cue("C")
-	return "▸ [X] then Arc [%s]" % KEY_OFFERS
-
-
-static func walk_open_held(surface: String) -> String:
-	if str(surface) == "C":
-		return "▸ [C]ontracts then %s" % held_cue("C")
-	return "▸ [X] then Arc [%s]" % KEY_OFFERS
-
-
-static func self_pointer_with_doors() -> String:
-	return "this is Self [%s]  ·  open doors live on Arc [%s]" % [KEY_IDENTITY, KEY_OFFERS]
-
-
-static func self_pointer_banner() -> String:
-	return "this is Self [%s]  ·  the live door is the banner" % KEY_IDENTITY

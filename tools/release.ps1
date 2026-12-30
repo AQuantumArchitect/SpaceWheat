@@ -72,6 +72,7 @@ try {
   $Out = Join-Path $Root $C.Out
   Write-Host "== $ItchTarget`:$Channel  version $Version"
   & (Join-Path $PSScriptRoot 'build.ps1') -Preset $C.Preset -Out $Out
+  if ($LASTEXITCODE -ne 0) { Fail "build.ps1 exited $LASTEXITCODE" }
 
   Set-Content -Path (Join-Path $Out 'VERSION.txt') -Value "$Version`n$(git rev-parse HEAD)"
 

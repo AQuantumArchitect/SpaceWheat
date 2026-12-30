@@ -53,7 +53,6 @@ SMOKE_TESTS=(
     faction_icon_adoption_smoke
     registry_shared_mutator_smoke
     semantica_explorer_load_proof
-    sun_qubit_renderer_smoke
     tool_config_strict_frame_smoke
     test_icon_relations
     test_faction_signature_gate

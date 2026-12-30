@@ -1,4 +1,5 @@
-"""Compare real Ace and Druid chip quotes with wallet deltas on the same field."""
+"""Compare real Captain, Ace and Druid chip quotes with wallet deltas on the same field.
+Every mass verb is pressed by its verb name, on the hat and key the table gives it."""
 import json
 import os
 import shutil
@@ -46,7 +47,7 @@ def test_mass_attend_spends_the_sum_of_fresh_plot_quotes(attend_rows):
 
 
 def test_shift_f_on_held_fogged_plot_heals_for_free(attend_rows):
-    # Shift+F on Ace is mass attend, so the quote that matters is attend's.
+    # Shift+F on the Captain is mass attend, so the quote that matters is attend's.
     row = attend_rows["heal"]
     assert row["revealed"]
     assert row["healed"]
@@ -54,11 +55,12 @@ def test_shift_f_on_held_fogged_plot_heals_for_free(attend_rows):
     assert row["mass_cost"] == row["attend_quote"] == {}
 
 
-def test_plain_f_chip_on_held_fogged_plot_is_honest_fast_forward(attend_rows):
-    # Plain F there is Fast-Fwd, which honestly quotes 1 bread (#207).
+def test_plain_f_chip_on_held_fogged_plot_is_attend_and_free(attend_rows):
+    # Stage 1b: plain F on the Captain is Attend, and attending a plot that is already attended
+    # is a free no-op, so the chip quotes nothing. (Measured: chip cost {} on that plot.)
     chip = attend_rows["heal"]["chip"]
-    assert chip["action"] == "fast_forward"
-    assert chip["cost"] == {"🍞": 1}
+    assert chip["action"] == "attend"
+    assert chip["cost"] == {}
 
 
 def test_strike_and_gather_charge_only_the_payable_checks(attend_rows):

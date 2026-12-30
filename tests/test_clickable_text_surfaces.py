@@ -1,10 +1,11 @@
-"""Frame tabs and reference-surface rows/pagers use ClickableText (#294).
+"""The page pager and reference-surface rows/pagers use ClickableText (#294).
 
-Source contract in the style of test_click_wire_touch.py: the shared tab
-builder and the V, M and Inspector row/pager sites attach through
-ClickableText (tabs as LINK, row select and page arrows as ACTION), keep
-their callbacks, and none of these files wires a bare ClickWire.attach.
-The runtime half (group, cursor, style tag, one release = one step) lives in
+Source contract in the style of test_click_wire_touch.py: the pager every
+panel carries (the pointer door to the page host) and the V, M and Inspector
+row/pager sites attach through ClickableText (the page pager as LINK, row
+select and card page arrows as ACTION), keep their callbacks, and none of the
+surface files wires a bare ClickWire.attach. The runtime half (group, cursor,
+style tag, one release = one step) lives in
 tests/click_ladder_smoke.gd::_check_v_surface_clickable_text.
 """
 import re
@@ -14,6 +15,8 @@ import pytest
 from conftest import read_source
 
 SURFACE = "UI/Core/Surface.gd"
+CHROME = "UI/Core/OverlayChrome.gd"
+BASE = "UI/Core/OverlayBase.gd"
 ATLAS = "UI/Overlays/QubitAtlasOverlay.gd"
 INSPECTOR = "UI/Overlays/InspectorOverlay.gd"
 MAP_META = "UI/Overlays/MapMetaOverlay.gd"
@@ -22,7 +25,6 @@ MIGRATED = [SURFACE, ATLAS, INSPECTOR, MAP_META]
 
 # (file, target variable, kind, callback) for every migrated attach site.
 SITES = [
-    (SURFACE, "lbl", "LINK", "on_frame"),
     (ATLAS, "prev_lbl", "ACTION", "_step_page"),
     (ATLAS, "next_lbl", "ACTION", "_step_page"),
     (ATLAS, "card", "ACTION", "_select_card"),
@@ -82,14 +84,25 @@ def test_site_attaches_through_clickable_text(path, target, kind, callback) -> N
     assert _top_level_arg_count(call) == 3, call
 
 
-def test_frame_tab_row_is_a_link_to_the_same_frame_callable() -> None:
-    body = _func_body(read_source(SURFACE), "_build_frame_tab_row")
-    call = _attach_call(body, "lbl")
-    assert "ClickableText.Kind.LINK" in call
-    assert 'opts.get("on_frame", set_frame)' in body
-    assert 'opts.get("name_prefix", "Tab_")' in body
-    assert 'opts.get("font_size", 14)' in body
-    assert 'entry.get("frame", "")' in call
+def test_page_pager_is_a_link_to_the_page_host() -> None:
+    body = _func_body(read_source(CHROME), "page_button")
+    call = _attach_call(body, "chip")
+    assert "ClickableText.Kind.LINK" in call, call
+    assert "action.unbind(1)" in call, call
+    assert _top_level_arg_count(call) == 3, call
+    assert "ClickWire.attach" not in body
+    base = read_source(BASE)
+    nav = _func_body(base, "install_menu_navigation")
+    for button in ('"‹", "Previous page", step.bind(-1)', '"Farm", "Return to Farm", go_home',
+                   '"›", "Next page", step.bind(1)'):
+        assert f"OverlayChrome.page_button({button})" in nav, button
+
+
+def test_no_surface_grows_a_tab_row_again() -> None:
+    # Pages open through the page host only; no frame tab row or tab key returns.
+    for path in (SURFACE, ATLAS, INSPECTOR, MAP_META):
+        src = read_source(path)
+        assert "_build_frame_tab_row" not in src and "TAB_ROW" not in src, path
 
 
 def test_row_and_pager_sites_live_in_their_builders() -> None:
@@ -113,23 +126,10 @@ def test_clickable_text_keeps_release_edge_and_shared_dedupe() -> None:
     assert "ClickWire.is_release(event)" in src and "ClickWire.is_press(event)" in src
 
 
-def test_frame_tabs_owners_keep_their_styling() -> None:
-    # Each surface still passes its own historical name_prefix and font_size.
-    for path, prefix, size in [
-        (ATLAS, "AtlasTab_", 14),
-        (INSPECTOR, "InspTab_", 14),
-        (MAP_META, "MapTab_", 15),
-    ]:
-        src = read_source(path)
-        assert f'"name_prefix": "{prefix}", "font_size": {size}' in src, path
-    # V routes tab clicks through its own frame authority, not set_frame.
-    assert '"on_frame": _switch_frame' in read_source(ATLAS)
-
-
 def test_design_doc_marks_these_done_and_keeps_the_rest_open() -> None:
     doc = read_source("docs/design/CLICKABLE_TEXT.md")
     done = [ln for ln in doc.split("\n- ") if ln.startswith("[x]")]
-    assert any("_build_frame_tab_row" in d and "QubitAtlasOverlay" in d
+    assert any("page_button" in d and "QubitAtlasOverlay" in d
                and "InspectorOverlay" in d and "MapMetaOverlay" in d for d in done)
     open_menus = [ln for ln in doc.split("\n- ") if ln.startswith("[ ] Menus and panels")]
     assert open_menus, "menus and panels item stays open for the rest"

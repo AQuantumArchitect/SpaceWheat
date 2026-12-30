@@ -13,17 +13,17 @@ extends Node
 # Unified overlay stack system
 const OverlayBaseClass = preload("res://UI/Core/OverlayBase.gd")
 const UIProgression = preload("res://UI/Core/UIProgression.gd")
+const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 
 # Overlay instances
 var quest_board: QuestBoard  # New modal 4-slot quest board (primary interface)
 var escape_menu: EscapeMenu
-# keyboard_hint_button REMOVED - controls/help now lives on Z
 var biome_inspector: BiomeInspectorOverlay  # Biome inspection overlay
 var map_meta_overlay: MapMetaOverlay  # Biome × faction map overlay
 
 # Unified overlay registry
 var overlays: Dictionary = {}  # _name → OverlayBase instance
-var _pending_pair_scope: Array = []  # [biome_a_name, biome_b_name] passed from N → C
+var _pending_pair_scope: Array = []  # [biome_a_name, biome_b_name] from the Network page to Deals
 # Active overlay is tracked by OverlayStackManager
 var inspector_overlay = null  # Density matrix inspector
 var controls_overlay = null  # Keyboard controls reference
@@ -43,6 +43,8 @@ signal menu_resumed()
 
 # Overlay stack signals
 signal overlay_changed(overlay_name: String, is_open: bool)
+## The page on screen, its badge or the worn hat changed (the menu row's captions).
+signal page_changed()
 
 # Once-per-lifetime latch for create_overlays(); a second call is a boot bug.
 var _overlays_created: bool = false
@@ -69,9 +71,9 @@ func _get_current_biome(farm_ref):
 		return null
 
 	var current_biome_name := ""
-	var observation = farm_ref.observation_frame if "observation_frame" in farm_ref else null
-	if observation and observation.has_method("get_neutral_biome"):
-		current_biome_name = observation.get_neutral_biome()
+	var active_manager = get_node_or_null("/root/ActiveBiomeManager")
+	if active_manager and active_manager.has_method("get_active_biome"):
+		current_biome_name = active_manager.get_active_biome()
 	elif farm_ref and farm_ref.has_method("get_current_biome"):
 		var biome = farm_ref.get_current_biome()
 		if biome and "biome_name" in biome:
@@ -161,10 +163,10 @@ func create_overlays(parent: Control) -> void:
 	quest_board.quest_accepted.connect(_on_quest_board_quest_accepted)
 	quest_board.quest_completed.connect(_on_quest_board_quest_completed)
 	quest_board.quest_abandoned.connect(_on_quest_board_quest_abandoned)
-	_verbose.info("ui", "📋", "Quest Board created (C key)")
+	_verbose.info("ui", "📋", "Quest Board created")
 	_setup_visibility_processing(quest_board)
 
-	# SimStatsOverlay merged into InspectorOverlay (N key) — perf stats live there.
+	# SimStatsOverlay merged into InspectorOverlay — perf stats live there.
 
 	# Create Escape Menu
 	escape_menu = EscapeMenu.new()
@@ -177,17 +179,15 @@ func create_overlays(parent: Control) -> void:
 
 	# Connect escape menu signals
 	escape_menu.resume_pressed.connect(_on_menu_resume)
-	_verbose.info("ui", "🎮", "Escape menu created (ESC to toggle)")
+	_verbose.info("ui", "🎮", "Escape menu created")
 	_setup_visibility_processing(escape_menu)
-
-	# KeyboardHintButton removed - controls/help now lives on the Z shell menu
 
 	# Create Biome Inspector Overlay (now extends Control with internal CanvasLayer)
 	biome_inspector = BiomeInspectorOverlay.new()
 	# z_index managed by OverlayStackManager via overlay_tier property
 	parent.add_child(biome_inspector)
 	biome_inspector.overlay_closed.connect(_on_biome_inspector_closed)
-	_verbose.info("ui", "🌍", "Biome inspector overlay created (B to toggle)")
+	_verbose.info("ui", "🌍", "Biome inspector overlay created")
 	_setup_visibility_processing(biome_inspector)
 
 	# Create unified overlays
@@ -208,10 +208,6 @@ func update_positions() -> void:
 func _on_biome_inspector_closed() -> void:
 	# Handle biome inspector overlay closed signal
 	pass
-
-
-# _create_keyboard_hint_button REMOVED
-# Z opens ControlsOverlay via PlayerShell, and M is the biome × faction map.
 
 
 # ============================================================================
@@ -271,7 +267,7 @@ func _create_overlays(parent: Control) -> void:
 		parent, WelcomeOverlay.new(), "welcome",
 		{"z_index": 14, "visibility_processing": false})
 
-	# Atom Atlas (V — atoms / icons / signature / affinity)
+	# Atom Atlas (atoms / icons / signature / affinity)
 	atlas_overlay = _spawn_registered_overlay(
 		parent, QubitAtlasOverlay.new(), "atlas", {"z_index": 11})
 
@@ -283,15 +279,16 @@ func _create_overlays(parent: Control) -> void:
 	if biome_inspector:
 		register_overlay("biome_detail", biome_inspector)
 
-	# M surface — biome × faction relationships
+	# Biome × faction relationships
 	map_meta_overlay = _spawn_registered_overlay(
 		parent, MapMetaOverlay.new(), "map_meta")
 
 	# Neighborhood Graph — GraphEdit cluster view of the active biome's reservoir.
-	# No top-level keybind yet (ZXCVBNM is full + in flux); reachable as a menu
-	# button via MenuRegistry (keycode -1). Assign a key when the keymap settles.
 	_spawn_registered_overlay(
 		parent, NeighborhoodGraphOverlay.new(), "neighborhood_graph")
+
+	# The Ace's time page: the story and strike marks as rows.
+	_spawn_registered_overlay(parent, TimePage.new(), "time", {"z_index": 11})
 
 	_verbose.info("ui", "📊", "Overlay stack created with %d overlays" % overlays.size())
 
@@ -331,6 +328,17 @@ func register_overlay(_name: String, overlay) -> void:
 		var close_callable = Callable(self, "_on_registered_overlay_closed").bind(_name)
 		if not overlay.overlay_closed.is_connected(close_callable):
 			overlay.overlay_closed.connect(close_callable)
+	if MenuRegistry.is_page_overlay(_name) and overlay.has_method("install_menu_navigation"):
+		overlay.install_menu_navigation(step_page, close_all_overlays)
+	# A render re-declares the action chips; a page's badge is re-read with it.
+	if overlay and overlay.has_signal("action_labels_changed"):
+		var labels_callable = Callable(self, "_refresh_page_title").bind(overlay)
+		if not overlay.action_labels_changed.is_connected(labels_callable):
+			overlay.action_labels_changed.connect(labels_callable)
+	if overlay and overlay.has_signal("frame_changed"):
+		var frame_callable = Callable(self, "_on_page_frame_changed").bind(overlay)
+		if not overlay.frame_changed.is_connected(frame_callable):
+			overlay.frame_changed.connect(frame_callable)
 	_verbose.info("ui", "📋", "Registered overlay: %s" % _name)
 
 
@@ -341,15 +349,8 @@ func unregister_overlay(_name: String) -> void:
 		_verbose.info("ui", "📋", "Unregistered overlay: %s" % _name)
 
 
-## Open the C surface (quests) scoped to a tensor pair. Call this instead of
-## open_overlay("quests") when transferring scope from the N network frame.
-func open_overlay_with_pair(_name: String, biome_a_name: String, biome_b_name: String) -> bool:
-	_pending_pair_scope = [biome_a_name, biome_b_name]
-	return open_overlay(_name)
-
-
-## Write a pair scope without opening an overlay. N calls this on GHJKL selection
-## so that when the player presses C (ZXCVBNM ring), the scope is already set.
+## Write a pair scope without opening an overlay. The Network page calls this on row
+## selection, so that when Deals opens the scope is already set.
 func set_pending_pair_scope(biome_a_name: String, biome_b_name: String) -> void:
 	_pending_pair_scope = [biome_a_name, biome_b_name]
 
@@ -380,8 +381,8 @@ func open_overlay(_name: String) -> bool:
 			var biome = _get_current_biome(farm_ref)
 			if biome:
 				overlay.set_biome(biome)
-		# Pair-mode scope (N → C handoff). Cleared after read so reopening the
-		# C surface without explicit scope returns to single-biome mode.
+		# Pair-mode scope (Network → Deals). Cleared after read so reopening Deals
+		# without an explicit scope returns to single-biome mode.
 		if _pending_pair_scope.size() == 2 and overlay.has_method("set_pair_scope"):
 			var scope_a: String = str(_pending_pair_scope[0])
 			var scope_b: String = str(_pending_pair_scope[1])
@@ -400,8 +401,8 @@ func open_overlay(_name: String) -> bool:
 			if biome:
 				overlay.set_biome(biome)
 
-	# BiomeInspectorOverlay needs farm reference
-	if _name == "biome_detail":
+	# The microscope and the time page read the farm
+	if _name == "biome_detail" or _name == "time":
 		if farm_ref:
 			overlay.farm = farm_ref
 
@@ -414,6 +415,7 @@ func open_overlay(_name: String) -> bool:
 
 	_verbose.info("ui", "📖", "Opened overlay: %s" % _name)
 	_log_overlay_open_next_frame(_name, overlay)
+	_refresh_page_title(overlay)
 	overlay_changed.emit(_name, true)
 	_raise_toast_column()
 	return true
@@ -422,7 +424,7 @@ func open_overlay(_name: String) -> bool:
 func _announce_contract_scope(biome_a_name: String, biome_b_name: String) -> void:
 	var shell = InstrumentLocator.resolve_player_shell(self)
 	if shell and shell.has_method("show_hint"):
-		shell.show_hint("[color=#cfe6ff]N → C scope:[/color] %s × %s" % [biome_a_name, biome_b_name])
+		shell.show_hint("[color=#cfe6ff]Deals scope:[/color] %s × %s" % [biome_a_name, biome_b_name])
 
 
 func warm_shell_surfaces(force_refresh: bool = false) -> void:
@@ -524,13 +526,13 @@ func close_all_overlays() -> void:
 		var overlay = overlays[overlay_key]
 		if overlay_stack.has_overlay(overlay):
 			overlay_stack.pop_overlay(overlay)
-			overlay_changed.emit(name, false)
+			overlay_changed.emit(overlay_key, false)
 
 
 func reset() -> void:
 	# Deactivate all overlays and drop farm-scoped refs for the new session.
 	# Overlay nodes and overlay_stack are app-lifetime (same as PlayerShell)
-	# and stay registered so ESC / ZXCVBNM keep working after a restart.
+	# and stay registered so ESC and the step keys keep working after a restart.
 	close_all_overlays()
 	if escape_menu:
 		if escape_menu.has_method("deactivate"):
@@ -542,22 +544,126 @@ func reset() -> void:
 	quest_manager = null
 
 
-## The objective portal's tap (ActFilament): the LINK half of tracker +
-## link. Opens the playthrough surface landed on the Arc tab — X → I in
-## one touch, the mouse/touch door the parity audits kept flagging.
-## Radio-button semantics like toggle_overlay, but never CLOSES: re-tapping
-## the portal re-asserts the Arc instead of bouncing the overlay shut.
-func open_controls_on_arc() -> void:
-	open_event_home("arc")
+# ============================================================================
+# PAGES
+# ============================================================================
+# Every page is opened here. A page id is MenuRegistry's "<overlay>/<frame>".
+
+## Can this page open now: a page, its overlay here and unlocked, its frame mounted.
+func can_show_page(page: String) -> bool:
+	if not MenuRegistry.is_page(page):
+		return false
+	var reg := MenuRegistry.page_overlay(page)
+	if not overlays.has(reg) or not UIProgression.is_menu_active(reg):
+		return false
+	var frame := MenuRegistry.page_frame(page)
+	if frame == "":
+		return true
+	return overlays[reg] is Surface and frame in overlays[reg].frame_ids
 
 
-## Open (never close) the menu a notification's path chip names.
-## Path is the breadcrumb on the toast (`[XY]`, `[V]`, `[C]`); route ids
-## (`arc`, `commitments:12`) share this door so a body-tap never expands
-## in place — it goes where the information is stored.
-func open_event_home(key: String, quest_id: int = -1) -> void:
-	var k := str(key).strip_edges()
-	var ku := k.to_upper()
+## Open (never close) one page. A locked page raises the lock line; false = not shown.
+func show_page(page: String) -> bool:
+	var reg := MenuRegistry.page_overlay(page)
+	if not can_show_page(page):
+		if MenuRegistry.is_page(page) and overlays.has(reg) and not UIProgression.is_menu_active(reg):
+			UIProgression.redirect_locked()
+		return false
+	var overlay = overlays[reg]
+	_close_other_overlays(overlay)
+	if not (overlay_stack and overlay_stack.has_overlay(overlay)) and not open_overlay(reg):
+		return false
+	overlay.show_page(MenuRegistry.page_frame(page))
+	overlay.scroll_menu_to_top()
+	_refresh_page_title(overlay)
+	return true
+
+
+## The farm and the worn hat's pages that can open now, in step order.
+func step_list() -> Array[String]:
+	var pages: Array[String] = [MenuRegistry.FARM]
+	for page in MenuRegistry.pages_for_hat(ToolConfig.get_current_frame()).slice(1):
+		if can_show_page(page):
+			pages.append(page)
+	return pages
+
+
+## One page on (+1) or back (-1) through step_list(), wrapping; the farm closes what is
+## open. A page the worn hat does not list counts as the farm. False when something that
+## is not a page is on top: Escape stays apart.
+func step_page(direction: int) -> bool:
+	var here := page_id()
+	if direction == 0 or here == "" or overlay_stack == null:
+		return false
+	var page := page_beside(direction)
+	if page == MenuRegistry.FARM:
+		close_all_overlays()
+		return true
+	return show_page(page)
+
+
+## The page one step from the one on screen, the farm included.
+func page_beside(direction: int) -> String:
+	var pages := step_list()
+	var at := maxi(0, pages.find(page_id()))
+	return pages[posmod(at + signi(direction), pages.size())]
+
+
+## The page on screen: the farm, a page id, or "" (the system menu, welcome or a debug
+## panel is on top).
+func page_id() -> String:
+	if overlay_stack == null or overlay_stack.is_empty():
+		return MenuRegistry.FARM
+	var top = overlay_stack.get_top()
+	var reg = overlays.find_key(top)
+	if reg == null:
+		return ""
+	var page: String = "%s/%s" % [reg, top.frame_id] if top is Surface else str(reg)
+	return page if MenuRegistry.is_page(page) else ""
+
+
+func page_badge(page: String) -> String:
+	var overlay = overlays.get(MenuRegistry.page_overlay(page))
+	if overlay == null or not overlay.has_method("page_badge"):
+		return ""
+	return str(overlay.page_badge(MenuRegistry.page_frame(page)))
+
+
+func _on_page_frame_changed(_new_frame: String, _prev_frame: String, overlay) -> void:
+	_refresh_page_title(overlay)
+
+
+## The worn hat changed under an open page: retitle it.
+func refresh_page() -> void:
+	_refresh_page_title(get_active_overlay())
+	page_changed.emit()
+
+
+## "<hat> · <page> <badge>" on the page on screen, and the page's face over the field. Every
+## door to a page passes here.
+func _refresh_page_title(overlay) -> void:
+	var page := page_id()
+	if page == MenuRegistry.FARM or page == "" or overlays.get(MenuRegistry.page_overlay(page)) != overlay:
+		return
+	overlay.set_see_through(MenuRegistry.is_see_through(page))
+	var title := MenuRegistry.page_label(page)
+	var hat := ToolConfig.get_current_frame()
+	if hat != "":
+		title = "%s · %s" % [ToolConfig.get_frame_name_label(hat), title]
+	var badge := page_badge(page)
+	if badge != "":
+		title = "%s %s" % [title, badge]
+	if title == str(overlay.panel_title):
+		return
+	overlay.set_title(title)
+	page_changed.emit()
+
+
+## A route (a toast tap, a banner tap, a path chip) is a page id, or one of
+## "commitments[:<qid>]" / "commitments_history" (Deals with a row or History selected),
+## "supply:<emoji>" (Deals on the rescue trade) and "biome:<name>" (walk there).
+func open_event_home(route: String, quest_id: int = -1) -> void:
+	var k := str(route).strip_edges()
 	# Do not flatten the toast that sent us here. The card stays above the
 	# menu so its text rides with the player (wave 8 literalist lost the
 	# Arc instruction the moment X opened).
@@ -576,73 +682,15 @@ func open_event_home(key: String, quest_id: int = -1) -> void:
 			qid = int(parts[1])
 		open_board_on_commitments(qid, view)
 		return
-	# X's tabs share C's grammar (SurfaceRooms): XT Self, XY Arc,
-	# XI Guide, XO Story.
-	var x_tab := _x_tab_for(ku)
-	if x_tab != "":
-		_ensure_open("controls")
-		var controls = overlays.get("controls")
-		if controls != null and controls.has_method("show_tab_named"):
-			controls.show_tab_named(x_tab)
-		return
-	if ku == "V" or ku == "ATLAS":
-		_ensure_open("atlas")
-		return
-	if ku == "Q" or ku == "C" or ku == "QUESTS" or ku == "BOARD":
-		open_board_on_commitments()
-		return
-	if ku == "N" or ku == "INSPECTOR":
-		_ensure_open("inspector")
-		return
-	if ku == "M" or ku == "MAP":
-		_ensure_open("map_meta")
-		return
-	if ku == "B" or ku == "BIOME":
-		_ensure_open("biome_detail")
-		return
-	if ku == "Z" or ku == "SYSTEM":
-		_ensure_open("escape_menu")
-		return
-	if ku == "X" or ku == "CONTROLS":
-		_ensure_open("controls")
+	show_page(k)
 
 
-## X tab named by a home key: a tab name ("ARC") or X plus its key ("XY").
-static func _x_tab_for(ku: String) -> String:
-	if ku == "ARC" or ku == "XY":
-		return "arc"
-	if ku == "GUIDE" or ku == "XI":
-		return "guide"
-	if ku == "STORY" or ku == "XO":
-		return "story"
-	if ku == "SELF" or ku == "XT":
-		return "self"
-	return ""
-
-
-func is_event_home_open(key: String) -> bool:
-	var k := str(key).strip_edges()
-	var ku := k.to_upper()
+func is_event_home_open(route: String) -> bool:
+	var k := str(route).strip_edges()
 	if k.begins_with("supply:"):
 		return false  # the walk can be needed while the board is open on another biome/tab
-	if k.begins_with("commitments") or ku == "Q" or ku == "C" or ku == "QUESTS" or ku == "BOARD":
-		return _overlay_is_open("quests")
-	var x_tab := _x_tab_for(ku)
-	if x_tab != "":
-		if not _overlay_is_open("controls"):
-			return false
-		var controls = overlays.get("controls")
-		return controls != null and controls.has_method("is_on_tab") and bool(controls.is_on_tab(x_tab))
-	if ku == "V" or ku == "ATLAS":
-		return _overlay_is_open("atlas")
-	return false
-
-
-func _overlay_is_open(overlay_name: String) -> bool:
-	if not overlays.has(overlay_name):
-		return false
-	var overlay = overlays[overlay_name]
-	return overlay != null and overlay_stack != null and overlay_stack.has_overlay(overlay)
+	var page := MenuRegistry.page_for_route(k)
+	return page != "" and page_id() == page
 
 
 func _flatten_toasts_for_home(key: String) -> void:
@@ -657,32 +705,20 @@ func _raise_toast_column() -> void:
 		shell.raise_notification_column()
 
 
-func _ensure_open(overlay_name: String) -> void:
-	if not overlays.has(overlay_name):
-		return
-	var overlay = overlays[overlay_name]
-	if not (overlay_stack and overlay_stack.has_overlay(overlay)):
-		toggle_overlay(overlay_name)
-
-
-## The commitments door — same semantics as open_controls_on_arc but for the
-## quest board: open (never close) landed on Commitments, optionally with one
-## quest's row selected. ContractChip's ready-glow taps here; toast routes
-## will share it.
+## The commitments door: Deals with a held deal's row (or History) selected.
+## ContractChip's ready-glow taps here; toast routes share it.
 func open_board_on_commitments(quest_id: int = -1, view: String = "active") -> void:
-	if not overlays.has("quests"):
+	if not show_page(MenuRegistry.PAGE_DEALS):
 		return
 	var overlay = overlays["quests"]
-	if not (overlay_stack and overlay_stack.has_overlay(overlay)):
-		toggle_overlay("quests")
 	if overlay.has_method("show_commitments_focused"):
 		overlay.show_commitments_focused(quest_id, view)
 
 
 ## The supply door (toast route "supply:<emoji>", owner ruling 2026-10-29):
 ## stand in the biome whose board carries the rescue trade for `emoji` (the
-## Village), open the board on Market, and select that trade's row. Navigation
-## ONLY — the row is left disarmed, so the player's own two taps (or R) accept.
+## Village), open Deals, and select that trade's row. Navigation ONLY — the row
+## is left disarmed, so the player's own two taps (or R) accept.
 func open_board_on_supply(emoji: String) -> void:
 	var e := str(emoji).strip_edges()
 	var biome := ""
@@ -695,14 +731,11 @@ func open_board_on_supply(emoji: String) -> void:
 			biome = b
 	if biome != "":
 		var abm = get_node_or_null("/root/ActiveBiomeManager")
-		if abm != null and abm.has_method("get_slot_for_biome") \
-				and int(abm.get_slot_for_biome(biome)) >= 0 and abm.has_method("set_active_biome"):
+		if abm != null and UIProgression._biome_charted(biome) and abm.has_method("set_active_biome"):
 			abm.set_active_biome(biome)
-	if not overlays.has("quests"):
+	if not show_page(MenuRegistry.PAGE_DEALS):
 		return
 	var overlay = overlays["quests"]
-	if not (overlay_stack and overlay_stack.has_overlay(overlay)):
-		toggle_overlay("quests")
 	if overlay.has_method("show_supply_focused"):
 		overlay.show_supply_focused(e)
 
@@ -717,21 +750,19 @@ func scoot_toward(biome: String = "") -> void:
 		target = str(UIProgression.objective_target().get("biome", "")).strip_edges()
 	if target != "":
 		var abm = get_node_or_null("/root/ActiveBiomeManager")
-		# Only stand in a country that's already on the rail. Woodlot is in
-		# BIOME_ORDER, so set_active_biome would dump a player into an empty
-		# field before Captain has discovered it — the loom-then-lumber-yard
-		# stall. Close the catalog anyway; the spotlight names the tool.
-		var on_rail := true
-		if abm != null and abm.has_method("get_slot_for_biome"):
-			on_rail = int(abm.get_slot_for_biome(target)) >= 0
+		# Only stand in a country that is already charted: set_active_biome
+		# would refuse an uncharted one anyway. Close the catalog regardless;
+		# the spotlight names the tool.
+		var on_rail := UIProgression._biome_charted(target)
 		if on_rail and abm != null and abm.has_method("set_active_biome"):
 			var previous: String = abm.get_active_biome()
+			var rail_key := UIProgression._rail_key_for(target)
 			abm.set_active_biome(target)
 			if target != previous and abm.get_active_biome() == target:
 				var shell = InstrumentLocator.resolve_player_shell(self)
 				var input = shell.instrument_input if shell != null else null
 				if input != null:
-					input.confirm_biome_switch(previous, target, abm.get_slot_key(abm.get_slot_for_biome(target)))
+					input.confirm_biome_switch(previous, target, rail_key)
 	close_all_overlays()
 
 
@@ -743,7 +774,7 @@ func toggle_overlay(_name: String) -> void:
 	# - If another overlay is open → close it, then open this one
 	# - If no overlay is open → open this one
 
-	# This gives "radio button" behavior for ZXCVBN keys.
+	# This gives "radio button" behavior across overlays.
 	if not overlays.has(_name):
 		# Overlays may not be created yet (early input) or were torn down
 		# by reset(). Silently no-op rather than spam the log.
@@ -758,16 +789,19 @@ func toggle_overlay(_name: String) -> void:
 		overlay_changed.emit(_name, false)
 		return
 
-	# Close any other registered overlay that's currently open (radio button behavior)
-	if overlay_stack:
-		for other_name in overlays.keys():
-			var other_overlay = overlays[other_name]
-			if overlay_stack.has_overlay(other_overlay):
-				overlay_stack.pop_overlay(other_overlay)
-				overlay_changed.emit(other_name, false)
-
-	# Open the requested overlay
+	_close_other_overlays(overlay)
 	open_overlay(_name)
+
+
+## One page or menu at a time (radio buttons).
+func _close_other_overlays(keep) -> void:
+	if not overlay_stack:
+		return
+	for other_name in overlays.keys():
+		var other_overlay = overlays[other_name]
+		if other_overlay != keep and overlay_stack.has_overlay(other_overlay):
+			overlay_stack.pop_overlay(other_overlay)
+			overlay_changed.emit(other_name, false)
 
 
 func is_overlay_active() -> bool:

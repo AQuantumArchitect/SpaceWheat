@@ -4,57 +4,22 @@ extends Object
 ## One grammar for the QERF dock, MULTI, and Reap.
 ##
 ## QERF is one bar. MULTI (or Shift held) swaps that bar to the batch verbs
-## so the chips name what a click fires. Reap is not a QERF verb — it lives
-## on the season button (Ctrl+Shift+Space). Toasts, chips, unlock keys, and
-## tests read this file.
+## so the chips name what a click fires; holding Shift on a key that carries a hold
+## verb swaps its chip to the hold verb (Reap). Toasts, chips and tests read this file.
 
 const BalanceService = preload("res://Core/GameMechanics/BalanceService.gd")
+const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 
-const REAP_KEYCODE := KEY_SPACE
-const REAP_CHORD := "Ctrl+Shift+F"
 const REAP_LABEL := "Reap"
-const REAP_PULSE := "REAP"
-const REAP_UNLOCK_KEY := "reap"
-
-const MASS_ATTEND_TOAST := "SHIFT [F] to multi attend"
-const MASS_ATTEND_WALK := "▸ SHIFT [F] to multi attend"
-const MASS_STRIKE_WALK := "▸ SHIFT [R] to multi strike"
-const MASS_MARK_WALK := "▸ MULTI or Shift+G H marks plots"
-const MASS_GATHER_LABEL := "Mass Gather"
-const MASS_ATTEND_LABEL := "Mass Attend"
-const MASS_STRIKE_LABEL := "Mass Strike"
 
 
-static func mass_attend_toast() -> String:
-	return MASS_ATTEND_TOAST
-
-
-static func mass_attend_walk() -> String:
-	return MASS_ATTEND_WALK
-
-
-static func mass_strike_walk() -> String:
-	return MASS_STRIKE_WALK
-
-
-static func mass_mark_walk() -> String:
-	return MASS_MARK_WALK
-
-
+## The chord that runs Reap, spelled from the hat table ("hold Shift+<key>").
 static func reap_chord() -> String:
-	return REAP_CHORD
+	return ToolConfig.verb_phrase("reap")
 
 
 static func reap_walk() -> String:
-	return "▸ %s %s" % [REAP_CHORD, REAP_LABEL]
-
-
-static func is_reap_chord(event: InputEvent) -> bool:
-	if not (event is InputEventKey):
-		return false
-	var k := event as InputEventKey
-	return k.pressed and not k.echo and k.keycode == REAP_KEYCODE \
-			and k.ctrl_pressed and k.shift_pressed
+	return "▸ %s %s" % [reap_chord(), REAP_LABEL]
 
 
 static func is_multi_live(qii, window_focused: bool = true) -> bool:
@@ -63,24 +28,42 @@ static func is_multi_live(qii, window_focused: bool = true) -> bool:
 	return window_focused and Input.is_key_pressed(KEY_SHIFT)
 
 
-static func project_chip(action_info: Dictionary, multi_live: bool) -> Dictionary:
+## The chord the chips show right now (ToolConfig.CHORD_*): Shift while
+## multi-select is live (Shift held, or Multi latched on the pointer), else the plain
+## keys. A key held down shows its hold verb on its own chip while it is down
+## (QuantumInstrumentInput.hold_armed_key). One rule for every key; the verb on each
+## chip comes from the entry's own chord fields.
+static func live_chord(multi_live: bool) -> String:
+	return ToolConfig.chord_of(multi_live)
+
+
+## The chip for `action_info` under `chord`: the entry's plain verb, its Shift
+## (batch) verb or its hold-Shift verb, or {} where the entry has none for the
+## chord. The chord fields themselves are stripped from the projected chip.
+static func project_chip(action_info: Dictionary, chord: String = ToolConfig.CHORD_PLAIN) -> Dictionary:
 	if action_info.is_empty():
 		return action_info
 	var out: Dictionary = action_info.duplicate(true)
 	var shift_action := str(out.get("shift_action", "")).strip_edges()
 	var shift_label := str(out.get("shift_label", "")).strip_edges()
-	out.erase("shift_action")
-	out.erase("shift_label")
-	if not multi_live:
+	var hold_action := str(out.get("shift_hold_action", "")).strip_edges()
+	var hold_label := str(out.get("shift_hold_label", "")).strip_edges()
+	for field in ["shift_action", "shift_label", "shift_hold_action", "shift_hold_label"]:
+		out.erase(field)
+	if chord == ToolConfig.CHORD_SHIFT_HOLD:
+		if hold_action == "":
+			return {}
+		out["action"] = hold_action
+		out["label"] = hold_label if hold_label != "" else str(out.get("label", hold_action))
+		out.erase("submenu")
+		out.erase("chip_resolver")
 		return out
-	if shift_action != "":
-		out["action"] = shift_action
-	if shift_label != "":
-		out["label"] = shift_label
-	elif str(out.get("action", "")).strip_edges() != "":
-		var base := str(out.get("label", "")).strip_edges()
-		if base != "" and base != "-" and base != "—" and not base.begins_with("Mass "):
-			out["label"] = "Mass %s" % base
+	if chord != ToolConfig.CHORD_SHIFT:
+		return out
+	if shift_action == "":
+		return {}
+	out["action"] = shift_action
+	out["label"] = shift_label if shift_label != "" else "Mass %s" % str(out.get("label", shift_action))
 	return out
 
 

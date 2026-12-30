@@ -15,7 +15,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 
 FARM = ROOT / "Core/Farm.gd"
-FRAME = ROOT / "Core/GameState/ObservationFrame.gd"
+TREE = ROOT / "Core/Instrumentation/WorldTree.gd"
 QUEST = ROOT / "Core/Quests/Quest.gd"
 QM = ROOT / "Core/Quests/QuestManager.gd"
 PIPELINE = ROOT / "Core/Quests/QuestPipeline.gd"
@@ -28,78 +28,65 @@ def src(p: Path) -> str:
 
 # ── Ruling (a): you cannot cull your own home ───────────────────────────────
 
-def test_identity_biome_has_one_accessor() -> None:
+def test_the_root_has_one_accessor_and_one_refusal() -> None:
+    """The place the run began in is the root of the world tree: one accessor, and Cull refuses it
+    through the tree's own code (step 2d retired `identity_biome_name`: the root is not a special
+    case of a name, it is the one node nothing hangs from)."""
     farm = src(FARM)
-    assert "func identity_biome_name() -> String:" in farm, (
-        "Farm.identity_biome_name() is the single authority for 'where did this run begin'. "
-        "Without it every guard re-derives home differently, which is how the old "
-        "faction-proxy guard ended up a no-op in new_game_easy."
-    )
-    # Derived from the scenario, so no GameState field and no save_version bump.
-    assert "SaveStore.load_scenario(" in farm, (
-        "identity must be derived from the scenario the run started from"
-    )
+    assert "identity_biome_name" not in farm, "the identity accessor is retired with the old cull gate"
+    tree = src(TREE)
+    assert "func root_name() -> String:" in tree
+    code = tree.split("func cull_code(")[1].split("\nfunc ")[0]
+    assert "node_id == root" in code and '"cull_root"' in code
+    assert "\"cull_root\": \"The root cannot be culled.\"" in tree
+    assert "SaveStore.load_scenario(" not in farm
 
 
-def test_cull_gate_refuses_the_identity_biome() -> None:
+def test_cull_gate_refuses_the_root_and_every_kept_register_by_one_rule() -> None:
     farm = src(FARM)
-    can = farm.split("func can_remove_biome()")[1].split("\nfunc ")[0]
-    assert "_cull_gate_for(" in can, (
-        "can_remove_biome must consult the identity rule through _cull_gate_for. "
-        "It is the ONE gate both the keyboard and mouse paths reach "
-        "(ActionValidator pre-press) and that remove_biome re-checks."
+    can = farm.split("func can_cull(")[1].split("\nfunc ")[0]
+    assert "world_tree.cull_code(" in can, (
+        "can_cull consults the tree's one rule. It is the ONE gate both the keyboard and mouse "
+        "paths reach (ActionValidator pre-press) and that action_cull re-checks."
     )
-    gate = farm.split("func _cull_gate_for(")[1].split("\nfunc ")[0]
-    assert "identity_biome_name()" in gate, (
-        "the identity rule belongs in _cull_gate_for so named_cull_target "
-        "cannot pick a home biome when slots are full"
-    )
-    assert "cannot cull your own home" in gate, "the refusal must say why, in player words"
-    assert 'biome_name == "Woodlot"' in gate, "Woodlot is mill-protected timber country"
-    assert "never cull Woodlot" in gate
-    named = farm.split("func named_cull_target()")[1].split("\nfunc ")[0]
-    assert "_cull_gate_for(" in named, "the picker must reuse the same cull rule"
+    assert "Woodlot" not in can and "identity" not in can, "no name in the gate: one rule, not a list"
+    assert "named_cull_target" not in farm, "the picker is retired with the slot row"
+    inst = src(ROOT / "Core/Instrumentation/QuantumInstrument.gd").split("func action_cull(")[1].split("\nfunc ")[0]
+    assert "farm.can_cull(" in inst
 
 
-def test_seed_biomes_are_declared_once() -> None:
-    frame = src(FRAME)
-    assert "const SEED_BIOMES" in frame, "the seed pair needs one declaration"
-    assert "func is_seed_biome(" in frame, (
-        "Farm.can_remove_biome asks ObservationFrame rather than keeping its own copy"
-    )
-    # The pair was spelled out four times and was free to drift; three of those were
-    # replaced by SEED_BIOMES and the fourth (lock_biome's veto) by is_seed_biome().
-    literal_pairs = frame.count('"StarterForest", "Village"')
-    assert literal_pairs <= 1, (
-        f'"StarterForest", "Village" appears {literal_pairs}x — it must live only in '
-        "SEED_BIOMES, or the lists drift apart again"
-    )
+def test_seed_places_have_no_list_of_their_own() -> None:
+    tree = src(TREE)
+    assert "func is_seed(" not in tree, "the seed predicate retired: a place an authored row hangs from is kept"
+    code = tree.split("func cull_code(")[1].split("\nfunc ")[0]
+    assert "is_authored(node_id)" in code and '"cull_kept"' in code
+    assert '"StarterForest", "Village"' not in tree, "no second list of the seed pair"
+    assert "SEED_BIOMES" not in src(FARM)
 
 
-def test_nothing_irreversible_happens_before_the_frame_agrees() -> None:
-    """The ordering bug: liquidation used to run BEFORE lock_biome's veto, so a
-    refused cull still banked the payout and released the biome's terminals."""
-    body = src(FARM).split("func remove_biome()")[1].split("\nfunc ")[0]
-    lock_at = body.find("lock_biome(")
-    liquidate_at = body.find("_liquidate_biome_resources(")
-    release_at = body.find("_release_terminals_in_biome(")
-    assert lock_at != -1 and liquidate_at != -1 and release_at != -1, "remove_biome shape changed"
-    assert lock_at < liquidate_at, (
-        "lock_biome must be consulted BEFORE credits are liquidated — otherwise a refusal "
-        "leaves a half-destroyed biome and a paid-out player"
+def test_nothing_irreversible_happens_before_the_gate_agrees() -> None:
+    """The ordering bug: liquidation used to run BEFORE the veto, so a refused cull
+    still banked the payout and released the biome's terminals. Now the gate is read
+    first, the cost is paid second, and only then is the place closed."""
+    body = src(ROOT / "Core/Instrumentation/QuantumInstrument.gd").split("func action_cull(")[1].split("\nfunc ")[0]
+    gate_at = body.find("farm.can_cull(")
+    cost_at = body.find('commit_action_cost("cull"')
+    close_at = body.find("close_inside(")
+    assert gate_at != -1 and cost_at != -1 and close_at != -1, "action_cull shape changed"
+    assert gate_at < cost_at < close_at, (
+        "the gate must be consulted BEFORE the cost is paid, and the cost is paid BEFORE the place is closed"
     )
-    assert lock_at < release_at, (
-        "lock_biome must be consulted BEFORE terminals are released"
-    )
+    close = src(FARM).split("func close_inside(")[1].split("\nfunc ")[0]
+    assert "_liquidate_biome_resources(" in close or "_unbuild_biome(" in close
 
 
 def test_cull_refusal_quotes_the_real_reason() -> None:
     """A rule refusal that says 'nothing valid to act on here' reads as 'no guard
     exists' — which is how a tester files the hard rule as missing."""
     qii = src(QII)
-    assert '"remove_biome":' in qii, "remove_biome needs its own block-reason arm"
-    arm = qii.split('"remove_biome":')[1].split('"inject_icon"')[0]
-    assert "can_remove_biome()" in arm, (
+    assert '\t\t"cull":\n' in qii, "cull needs its own block-reason arm"
+    arm = qii.split('\t\t"cull":\n')[1].split('"inject_icon"')[0]
+    assert "farm.can_cull(" in arm, (
         "the toast must quote Farm's own gate message, not the generic fallback"
     )
 

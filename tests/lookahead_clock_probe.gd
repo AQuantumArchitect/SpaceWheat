@@ -57,6 +57,7 @@ func _run() -> void:
 		printerr("CLOCK_PROBE boot did not yield a farm")
 		quit(1)
 		return
+	preload("res://tests/chart_opening.gd").charge(farm)
 	var b = farm.biome_evolution_batcher
 	# This probe is about the lookahead/market plumbing, not attention (#75):
 	# keep the world awake with every plot dark.

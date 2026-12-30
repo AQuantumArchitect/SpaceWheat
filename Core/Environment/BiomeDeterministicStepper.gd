@@ -373,7 +373,7 @@ func run_native_biome_cycle(biome, dt: float, max_dt_override: float = -1.0) -> 
 	# Silent-twin guard: evolving against an engine slot registered at a different
 	# dimension makes evolve_single_biome return nothing — the biome silently
 	# freezes. Surface it loudly instead (re-register should have landed in
-	# run_time_skip_cycles → _process_pending_reregisters before we got here).
+	# the batcher's _ready_engine_for_direct_steps before we got here).
 	var engine_dim = int(batcher._biome_engine_dims.get(biome_name, -1))
 	var qc_dim = int(biome.quantum_computer.register_map.dim()) if biome.quantum_computer and biome.quantum_computer.register_map else -1
 	if engine_dim >= 0 and qc_dim > 0 and engine_dim != qc_dim:

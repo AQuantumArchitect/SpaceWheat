@@ -101,7 +101,7 @@ func _refresh() -> void:
 		child.queue_free()
 
 	# Same list, same order, as the COMMITMENTS board: commitment_quests()
-	# filters out auto-advancing tutorial steps (contract purity), which was
+	# filters out self-paying story charges (contract purity), which was
 	# the real cause of the old "oldest quest pinned here forever" problem —
 	# the reverse() that papered over it made the chip's "quest two" a
 	# DIFFERENT row than the board's row H. One list, one order, shared
@@ -130,7 +130,7 @@ func _refresh() -> void:
 
 	if quests.size() > MAX_ROWS:
 		var more := Label.new()
-		more.text = "+%d more — [C]" % (quests.size() - MAX_ROWS)
+		more.text = "+%d more on Deals" % (quests.size() - MAX_ROWS)
 		more.add_theme_font_size_override("font_size", 12)
 		more.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8, 0.8))
 		_rows_box.add_child(more)
@@ -151,7 +151,7 @@ func _build_row(quest: Dictionary, key_str: String = "") -> Control:
 		head.add_child(key_lbl)
 
 	var ready: bool = str(quest.get("status", "")) == "ready"
-	var faction := str(quest.get("faction", ""))
+	var faction := FactionRegistry.display_name(str(quest.get("faction", "")))
 	var resource := str(quest.get("resource", ""))
 	var label := Label.new()
 	if not Deal.ask_of(quest).is_empty() and not Deal.pay_of(quest).is_empty():
@@ -274,9 +274,8 @@ func _ladder_for(qid: int, plant: bool = false) -> ClickLadder:
 	if not _ladders.has(qid):
 		var ladder := ClickLadder.new()
 		ladder.home_name = "the board"
-		ladder.home_key = "C"
 		ladder.has_detail = false
-		# Board does not plant. Mill/standing still climb to C.
+		# Board does not plant. Mill/standing still climb to Deals.
 		ladder.has_home = (not plant) and _overlay_manager != null \
 				and _overlay_manager.has_method("open_board_on_commitments")
 		ladder.has_scoot = not plant

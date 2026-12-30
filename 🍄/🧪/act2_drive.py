@@ -10,14 +10,14 @@ B) Village: incorporate + the village_stirs apprentice arc → new_voices fires 
 C) Captain-hat discover Woodlot (story-pressured by the door's beats; costs 📜).
 D) Millwright contracts at Village: door grant + ~2 deliveries × access 0.02 clears
    woodlot_contact (0.02 w.008) then the teaching gate on lumber_flows (0.05 w.01).
-E) CLAIM the timber teaching (🪵/🪓) on the Arc tab — the claim IS the teaching.
+E) earn the timber teaching (🪵/🪓) — its charge pays itself, and that IS the teaching.
 F) plant 🪵/🪓 into Woodlot, then into Village (woodlot_wakes + its DELIVER).
-G) Woodlot berries ≥2 → timber_rhythm (the deepening; ⚙/🏭 waits on its claim).
+G) Woodlot berries ≥2 → timber_rhythm (the deepening; ⚙/🏭 waits on its payment).
 H) spring chapter (Hearth Keepers — their gate channel is TRUST, banked ~0.30
    from act 1): spring_door fires off lumber_flows → discover FreshwaterSpring
    (story pressure ranks it #1 now — the stagger) → Hearth deliveries ×2-3
    (trust +0.05 each) clear spring_contact (0.35 w.02) then the teaching gate
-   (0.42 w.02) → CLAIM the water teaching (💧/🌊; readiness = StarterForest
+   (0.42 w.02) → earn the water teaching (💧/🌊; readiness = StarterForest
    berries ≥8) → plant 💧 into the spring, then the Village (the mill pond
    DELIVER) → Spring berries ≥2 → pond_depths (pond_breathes chains).
 
@@ -33,7 +33,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
-from hat_keys import MenuKeys, hats_from  # noqa: E402
+from hat_keys import MenuKeys, hats_from
+import tree_walk  # noqa: E402
 
 os.environ.setdefault("RIG_DISABLE_LOOKAHEAD", "0")
 PLOT = ["G", "H", "J", "K", "L", "SEMICOLON"]
@@ -90,12 +91,12 @@ def main():
         return f"{fid} fired={fp.get('fired')} comb={fp.get('combined', 0):.2f} [{','.join(parts)}]"
 
     hats = hats_from(go, press)
-    menu = MenuKeys(lambda k, settle=6: press(k, settle))
+    menu = MenuKeys(lambda k, settle=6: press(k, settle), read=go)
 
     def ensure_hat(h):
         """Don hat `h` (a hat NAME: the key comes from ToolConfig via the rig). Pressing
         a different hat first makes this work whether or not `h` is already worn."""
-        other = "captain" if h != "captain" else "ace"
+        other = next(x["hat"] for x in hats.table() if x["hat"] != h)
         hats.wear(other, settle=2, force=True)
         hats.wear(h, settle=2, force=True)
 
@@ -103,10 +104,14 @@ def main():
         """Press `verb` on the worn hat: the key comes from ToolConfig via the rig."""
         hats.verb(hat, verb, settle=settle, wear=False)
 
+    def chart_node(name):
+        """Chart `name` from the graph that holds it (cursor on its pair, Captain Chart)."""
+        return tree_walk.chart_here(tree_walk.Walker(go, press, hats), name, settle=6)
+
     def biome_key(name):
-        # Use the TRUE slot→key map (grid_snapshot is sorted differently).
-        for s in go("biome_slots").get("slots", []):
-            if s.get("biome") == name:
+        # The ring beside where you stand (grid_snapshot is sorted differently).
+        for s in go("biome_slots").get("parent_ring", []):
+            if s.get("charted") and s.get("name") == name:
                 return s.get("key")
         return None
 
@@ -138,7 +143,7 @@ def main():
                 press(pk, 3); hv("icon", "toggle_berry_track", 3)
         go("time_skip", phrames=ripen)
         for pk in plots:  # Icon R resolves to incorporate_icon only when ripe
-            press(pk, 3); hv("icon", "inject_icon", 4)
+            press(pk, 3); hv("icon", "incorporate_icon", 4)
 
     def _arc_row_key_for(snippet):
         """Find the Arc-tab row key ([G]/[H]/…) whose body contains `snippet`.
@@ -156,11 +161,9 @@ def main():
         return None
 
     def claim_teaching(north, south, work_biome, accept_snippet):
-        """Learn a faction word via a story ARC claim (contracts never teach).
-        Accept ONLY the teaching's row on the Arc tab (X → I) — a blind accept-all
-        buries the claim past the COMMITMENTS tab's 6-row render cap (idx=8 was
-        READY but unclaimable). Then work berries in `work_biome` until READY and
-        claim the arc's EXACT commitments row (by its reward pair)."""
+        """Learn a faction word from a story ARC charge (contracts never teach).
+        The charge signs itself and pays itself; work berries in `work_biome`
+        until the word is known."""
         wb_key = biome_key(work_biome)
 
         def arc_commitment():
@@ -171,7 +174,7 @@ def main():
 
         def accept_arc():
             # Keyboard first: the row may be on the visible Arc tab.
-            menu.open_arc(); menu.pick_tab("i", 4)
+            menu.open_arc(4)
             row = _arc_row_key_for(accept_snippet)
             if row:
                 menu.pick_row(row, 3); menu.accept_row(4)
@@ -199,7 +202,7 @@ def main():
             print(f"  [claim {north}/{south} #{attempt}] arc idx={idx} status={st} berry={berry(work_biome)}")
             if st == "ready":
                 if 0 <= idx < len(PLOT):
-                    menu.open_market(); menu.pick_tab("u", 4)      # COMMITMENTS tab
+                    menu.open_market()                              # held deals are on Deals
                     menu.pick_row(PLOT[idx], 3); menu.accept_row(4)
                     menu.close(3)
                 if not word_known(north, south) and qid >= 0:
@@ -230,7 +233,7 @@ def main():
         for cyc in range(1, max_cycles + 1):
             press(["ESCAPE", "ESCAPE"], 2)  # clear any stale overlay before opening fresh
             press(kb)                       # active = the biome where this faction speaks
-            menu.open_market(); menu.pick_tab("y", 3)
+            menu.open_market(3)
             bstate = go("board_state")
             pick = None
             seen = []
@@ -250,7 +253,7 @@ def main():
                 continue
             menu.pick_row(PLOT[pick["index"]], 2); menu.accept_row(3); menu.close(3)
             go("time_skip", phrames=40)
-            menu.open_market(); menu.pick_tab("u", 3)
+            menu.open_market(3)
             for pk in PLOT:
                 menu.pick_row(pk, 2); menu.accept_row(4)
             menu.close(3)
@@ -298,17 +301,15 @@ def main():
         print("  ", fprog("new_voices"))
         print("  ", fprog("woodlot_door"))
 
-        # ---- C: discover Woodlot (story-pressured) ----
-        # NOTE: a successful keyboard discovery auto-switches the hat to Ace, so RE-SELECT
-        # Captain before each discover. FreshwaterSpring waits for ITS door (the stagger:
-        # one pressured biome at a time).
-        print("\n== C: discover Woodlot ==")
+        # ---- C: chart Woodlot (story-pressured) ----
+        # NOTE: a successful keyboard Chart switches the hat, so chart_node wears Captain
+        # again. FreshwaterSpring waits for ITS door.
+        print("\n== C: chart Woodlot ==")
         for d in range(1, 9):
             if "Woodlot" in grid():
                 break
-            ensure_hat("captain")  # re-select Captain each time
-            hv("captain", "discover_biome", 6)    # discover (pressure-biased)
-            print(f"  discover #{d}: grid={grid()} 📜={res().get('📜', 0)}")
+            chart_node("Woodlot")
+            print(f"  chart #{d}: grid={grid()} 📜={res().get('📜', 0)}")
 
         # ---- D: Millwright contracts → woodlot_contact → lumber_flows ----
         print("\n== D: Millwright contracts (contact → teaching) ==")
@@ -344,13 +345,12 @@ def main():
         go("time_skip", phrames=120)  # let lumber_flows → spring_door cascade fire
         print("  ", fprog("spring_door"))
 
-        # Beat 1 (door): discover FreshwaterSpring — the compass pressures it #1 now.
+        # Beat 1 (door): chart FreshwaterSpring from the Village.
         for d in range(1, 9):
             if "FreshwaterSpring" in grid():
                 break
-            ensure_hat("captain")
-            hv("captain", "discover_biome", 6)
-            print(f"  discover #{d}: grid={grid()} 📜={res().get('📜', 0)}")
+            chart_node("FreshwaterSpring")
+            print(f"  chart #{d}: grid={grid()} 📜={res().get('📜', 0)}")
 
         # Beats 2+3 (contact → teaching gate): Hearth deliveries at Village. Their
         # channel is TRUST (banked ~0.30 from act 1); +0.05/delivery clears contact

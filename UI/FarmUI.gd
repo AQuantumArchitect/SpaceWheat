@@ -106,7 +106,7 @@ func setup_farm(farm_ref: Node) -> void:
 
 	# Wire instrument input (will be set by BootManager after creation)
 	if farm and instrument_input:
-		instrument_input.farm = farm
+		instrument_input.inject_farm(farm)
 		instrument_input.inject_plot_grid_display(plot_grid_display)
 
 	# Wire plot selection changes

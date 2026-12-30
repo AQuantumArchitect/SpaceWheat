@@ -97,7 +97,7 @@ These terms are **locked** — use them exactly. The authority is `Core/Document
 | **signature** | **A set of icons.** The icon side of a faction or neighborhood. This is the player's growing "vocabulary of physics." |
 | **family** | All atoms reachable by (open-system) Lindblad transfers — the weak-coupling graph. |
 | **neighborhood** | A configured `(biome, induced signature)` cluster. **Factions own neighborhoods.** |
-| **faction** | A named agent = a signature (icons) + a cloud (atoms) + alignment couplings + standing. The player is one: **The Demos** (`👥🌾`). |
+| **faction** | A named agent = a signature (icons) + a cloud (atoms) + alignment couplings + standing. The player is one: **The Demos** `'🌾👥'`. A faction is written as its name and its own pair, south then north (`docs/GLYPH_LANGUAGE.md` section 17). |
 | **webway** | See `Core/Documentation/glossary/webway.md` — inter-node coherent edge concept. |
 
 Traps a fresh reviewer will hit:
@@ -167,8 +167,10 @@ information, which `BiomeEvolutionBatcher` plays back into ρ one phrame at a ti
 It keeps its own copy of the builders' H/L: every write to `hamiltonian` or
 `lindblad_operators` stamps `QuantumComputer.operator_epoch`, and the batcher
 re-registers a biome whose epoch moved (holding it still, frames dropped, until
-the engine is free to take the new operators). A physics-signature check is the
-backstop.
+the engine is free to take the new operators). A time skip steps at once, so it
+first discards the packet being computed and re-registers: a Cull or a Grow just
+before it never leaves the engine at the old size (`tests/test_cull_steps.py`). A
+physics-signature check is the backstop.
 
 Everything else that writes ρ (a strike, a gate, a Spark jolt, a standing
 contract's tick, a load, a rig driver) stamps `QuantumComputer.state_epoch`. When
@@ -187,6 +189,25 @@ a biome's state depends only on how long it has run, not on which biomes shared
 its packet or which lane ran it: a state can be found again
 (`tests/test_shared_clock.py`; owner ruling 2026-11-13).
 
+### 4.7 The world tree
+
+The world is one tree of graphs (`Core/Instrumentation/WorldTree.gd`, saved whole as
+`world_tree` in save version 12). Every icon in a graph is a door to the graph inside it.
+The **root** (the Demos) is the only place charted on a fresh boot; the Forest and the
+Village are its first doors, charted by the player, free. **Chart** (Captain R) charts the
+icon under the cursor and steps in; **Up** (Captain E) steps out to the graph that holds
+you. The authored places (`world_tree` in `campaign.json`: name, the chain of icon pairs
+from the root, the beat that seats the pair, the beats that open the door, the price in 📜)
+are **kept**: a register an authored place hangs from can never be culled. Every other icon
+is a **generated inside**, minted once from the register's live axis and stored; it opens
+only to an incorporated word, costs by its depth from the nearest authored graph (the one
+entry formula), goes no deeper than `depth_cap` (3), and no more than `max_charted` (6) are
+open at once (Cull one to chart another). Charting a place **holds a probe** on the
+register of its parent that it hangs from, so a charted place and the graph above it keep
+evolving while you are elsewhere; Gather pays a held probe's bank and leaves it held, and
+Cull closes an inside, pays its bank and lets the probe go. A plot's column is its register, so the probes, fog, picks and
+records right of a culled column move one left with their registers.
+
 ---
 
 ## 5. UI: surfaces, archetype frames, QERF
@@ -200,36 +221,38 @@ A four-layer cylinder; the active layer decides what a letter row selects.
 
 | Layer | Ring | Keys | Selects |
 |------:|------|------|---------|
-| 0 | surface | `Z X C V B N M` | which overlay |
-| 1 | frame | `4 5 6 7 8 9 0` | which archetype hat |
-| 2 | biome | `T Y U I O P` | which biome |
+| 0 | surface | `,` `.` | which page of the worn hat (the farm is one stop) |
+| 1 | frame | ``4 5 6 7 8 9 0 ` `` | which archetype hat |
+| 2 | parent ring | `T Y U I O P` | which icon of the graph above you (a charted one moves you there) |
 | 3 | plot | `G H J K L ;` | which plot/qubit |
 
-`W/S` change layers and `A/D` step within a layer. Entering the plot ring
-with `W/S` and no focus selects plot 0. Direct plot keys pick the requested
-plot first. From a fresh start, `G` focuses plot 0, a second `G` checks it,
-and `Shift+G` toggles its check without moving focus. Leaving the ring clears
-the live cursor. `QuantumInstrumentInput` keeps `last_selected_position`
+Direct plot keys pick the requested plot first. From a fresh start, `G`
+focuses plot 0, a second `G` checks it, and `Shift+G` toggles its check
+without moving focus. Leaving the ring clears the live cursor.
+`QuantumInstrumentInput` keeps `last_selected_position`
 for single-plot actions.
 
 ### 5.2 The archetype frames (the hats)
-Hat row `4–0` selects a tool; `1/2/3` pick a sub-mode; `Q/E/R/F` are the verbs.
-Re-pressing the active hat returns to Ace. No hat = **Ace** (default).
+Hat row `4–0` and backquote selects a hat, from the personal to the abstract; `1/2/3` pick a sub-mode; `Q/E/R/F` are the verbs.
+Re-pressing the active hat returns to the Captain (`0`). No hat = **Captain** (default, worn on the first frame).
 
 | Key | Hat | Q / E / R / F | Notes |
 |----:|-----|---------------|-------|
-| 4 | **Spark** ⚡ | pole shift (Lindblad jolt) | unlocks in Act 5 (`edge_of_the_enclave`); fires only on open ground |
-| 5 | **Icon** 📖 | Trim / Inspect / **Add-or-Incorporate** / **Track** (Berry) | the progression tool |
-| 6 | **Merchant** 🤝 | Export / Price (order book) / Import / Settle — channels, wet ground only | unlocks in Act 1 (`village_stirs`) |
-| 7 | **Captain** ✳ | Cull / Compass / Add Biome (**Chart** a story door's biome, 5📜 bought on the Village board) / — | biome lifecycle |
-| 8 | **Ace** ○ | Gather (🧺, never measures) / Pause / **Strike (measure, 👥; plot stays attended)** / Attend (🍞) · Fast-Fwd | player vantage; works in every mode |
-| 9 | **Operator** ⚙ | Break / Inspect / Build gate / — | entangling gates |
-| 0 | **Druid** V | rot− / **Hadamard** / rot+ / — | single-qubit unitary; `1/2/3` = X/Y/Z axis |
+| 4 | **Icon** 📖 | Loops (inspect) / **Incorporate** / **Track** (Berry) | the progression tool |
+| 5 | **Merchant** 🤝 | Export / Price (order book) / Import / Settle — channels, wet ground only | unlocks in Act 1 (`village_stirs`) |
+| 6 | **Druid** V | rot− / **Hadamard** / rot+ / — | single-qubit unitary; `1/2/3` = X/Y/Z axis |
+| 7 | **Operator** ⚙ | Break / Inspect / Build gate / — | entangling gates |
+| 8 | **Spark** ⚡ | pole shift (Lindblad jolt) | unlocks in Act 5 (`edge_of_the_enclave`); fires only on open ground |
+| 9 | **Ace** ○ | **Back** (free) / **Pause** / **Strike (measure, 👥; plot stays attended; Shift+R mass)** / **Play** (Fast-Fwd at the present, 🍞) | the vantage over time; works in every mode |
+| 0 | **Captain** ✳ | Mode 1 (tending): **Gather** (🧺, never measures; Shift+Q mass, hold Shift+Q **Reap**) / **Up** (to the graph above) / **Chart** (the icon under the cursor opens the graph inside it: a story door once its beat opens it, 5📜; any other icon only once it is incorporated) / **Attend** (🍞; Shift+F mass). Mode 2 (shaping): **Cull** (the icon under the cursor and every place charted inside it, one liquidation, the Trim price) / **Up** / **Grow** (a new icon in the graph you stand in, the Add Icon price) / **Attend** | tends the field; biome lifecycle |
+| `` ` `` | **The Demos** 👥 | — / — / — / — (no verbs) | the hat that reads the world |
+
+**One chord rule for Q, E, R, F** (`ToolConfig.chord_of`, `chord_verb`, `has_hold`): the plain key runs the entry's `action`, Shift runs its `shift_action` (the batch over the marked plots), and Shift held past the pointer's hold-to-gather time (`PlotTile.LONG_PRESS_TIME`, half a second) runs its `shift_hold_action`. An entry with a hold verb the player has (`QuantumInstrumentInput.hold_verb_live`: the entry names one and `UIProgression.is_verb_active` says it is unlocked) fires its Shift verb on key release (a tap) and its hold verb once at the threshold; an entry without one, or whose hold verb is still locked (Reap before its tutorial step), fires on press and shows its tap verb. The threshold is counted in frame time: the hold fires from `_process`, on the `delta` accumulated while the key is down (the frame the key went down adds nothing), and only if the key is still down at that tick. A release that arrives before it fired is always the tap, so one slow frame between press and release cannot turn Mass Gather into Reap; the chip's pointer hold counts the same way. A hold also ends, firing nothing, when its Shift, hat or mode changes under it, when a menu or overlay opens (`PlayerShell.menu_owns_gameplay_keys`), or when a submenu opens. Gather's entry carries `shift_hold_action: reap`, so Q gathers one, Shift+Q gathers the marked batch, and holding Shift+Q reaps the season. On the pointer the same: hold a chip under Shift or Multi. Ctrl is not a chord key (browsers own the Ctrl-modified letters).
 
 **Hats unlock with the story.** The unlock table is compiled from
 `Core/Campaign/campaign.json` (`on_open.unlock.hats`) into
-`campaign_runtime.json`; a new game starts with Ace, Icon and Druid and earns the
-rest. A hat that is still locked on a fresh save is the campaign, not a bug.
+`campaign_runtime.json`; a new game starts with Captain, Ace, Icon and Druid and earns the
+rest. Verbs unlock separately (`verb_unlocks`, by action id): Chart and Up are always live (a place's door is what its first Chart waits on: the beat that opens it), Cull waits on the first story door (`woodlot_door` or `spring_door`), Reap on tutorial step 5. A hat that is still locked on a fresh save is the campaign, not a bug.
 
 ### 5.3 The QERF cross (ACTION)
 ```
@@ -241,8 +264,17 @@ rest. A hat that is still locked on a fresh save is the campaign, not a bug.
 ```
 - **Q** = gather / withdraw. **R** = invest / commit.
 - **E** = pause + inspect. **F** = play + advance (also confirms armed destructive
-  actions, and closes submenus).
+  actions, and closes submenus). Only the Ace's E stops the clock; while the
+  playhead is in the past it holds or plays the playhead.
 Meaning is contextual: the active **hat** and **surface** decide what Q/E/R/F do.
+
+Beside the chips the bottom strip reads one line of the glyph language: what the
+worn hat cares about (`Core/UI/HatReadings.gd`, named per hat in ToolConfig as
+`reading`). Captain, Ace, Druid and Spark read the focused register of the graph
+you stand in; the Operator its marked registers, at most six; the Icon the words
+you know; the Merchant the deals and channels you hold; The Demos the story beats
+remembered. An unattended register is dark (`👥🍞?`), never a number. In the past a
+register reads what the record held at the playhead, dark where it holds no row.
 
 **Shift or MULTI** shows the full price at the current state of the field.
 Five checked, measurable plots cost 5👥 to strike. If one of them is dark,
@@ -250,24 +282,31 @@ the same press costs 4👥. Gathering releases an empty bank for free. With
 no marks or tapped plot, Mass Attend sweeps the current biome. A partial
 batch reports how many plots ran and what the whole batch would have cost.
 
-### 5.4 Surfaces (the ZXCVBNM ring)
+### 5.4 Surfaces and pages
 All extend `UI/Core/Surface.gd` and emit one snapshot contract the action bar reads.
+No page has a letter: `.` steps forward and `,` back through the worn hat's list,
+with the farm on the walk, and the menu row and every panel carry the same arrows
+(`UI/Core/MenuRegistry.gd`, `OverlayManager.step_page`). Arc, Deals and Guide are
+on every hat; locked pages are skipped.
 
-| Key | Surface | Tabs / purpose |
-|----:|---------|----------------|
-| *(base)* | **Farm** | live gameplay: plot grid + biome spindle |
-| Z | **EscapeMenu** (system) | Now / Save / New / **Balance** / Dev |
-| X | **ControlsOverlay** (playthrough) | Self / Story / · / **Arc** / Guide |
-| C | **QuestBoard** | Manifold / Market / Commitments |
-| V | **Qubit Atlas** | Lexicon / Affinity / Alignment / Coverage / Hints / Subspace |
-| B | **Biome Microscope** | single-plot detail; *transparent overlay* (keys pass through) |
-| N | **Inspector** | Network / Bridges / Selector / Live / Whole / Matrix |
-| M | **MapMeta** (affinity hypercube) | Vectors / Eigenstate / Drift / Bits / Atlas / Graph |
+**Pages per hat** (after the shared Arc / Deals / Guide):
 
-*(The recent menu re-org moved Arc C→X and Balance X→Z; both kept key `I`.)*
+| Hat | Its own pages |
+|-----|---------------|
+| Icon | Self, atlas (Lexicon / Affinity / Alignment / Coverage / Hints) |
+| Merchant | (leads with Deals) |
+| Druid | Microscope, Subspace, Whole, Matrix |
+| Operator | Manifold, Bridges |
+| Spark | Bridges |
+| Ace | Time |
+| Captain | Network, Selector, Map atlas, Map graph, Neighborhood graph |
+| Demos | Vectors, Eigenstate, Drift, Bits, Story, Live |
+
+The **system menu** (Now / Save / New / Balance / Dev) is not a page: `Z` opens it
+anywhere, `ESC` closes a page first and opens the system menu on the bare farm.
 
 ### 5.5 Input path (one decoder)
-`PlayerShell._input` peeks side-effects (E/F), forwards ring-nav to
+`PlayerShell._input` takes F for a toast that offers a page, forwards the cursor anchor to
 `QuantumInstrumentInput`, and routes to an open overlay or the shell. Otherwise it
 falls through to `QuantumInstrumentInput._unhandled_key_input`, the single decoder:
 hat / sub-mode / biome / plot / subspace / QERF. A QERF press →
@@ -277,24 +316,40 @@ override, e.g. Icon-R "Add" vs "Incorporate") → `_run_action` →
 
 ### 5.6 Renderer, the Witness, and the transparency instrument
 
-- **The default renderer is the 3D cognifold field.** `scenes/GameRoot.gd`
-  (`_field3d_enabled`) mounts `Core/Visualization/QuantumField3D.gd` by default;
-  the legacy 2D force graph survives one release behind `--classic-2d` /
-  `SW_CLASSIC_2D` (an explicit 2D request wins over an explicit 3D one). Each
+- **The renderer is the 3D cognifold field**,
+  `Core/Visualization/QuantumField3D.gd`, mounted by `scenes/GameRoot.gd`. There is
+  no other renderer and no switch. Each
   assigned plot has a place on the 3D shell. Occupied plots draw orbs and empty
   plots draw labeled rings. Both tap through `handle_bubble_tap`.
   **The game starts at NULL** (`current_plot_idx = -1`, no selection circle);
   G H J K L ; or a tap brings the circle back, and `'` returns to NULL (clears
   checks and multi-select too; Shift+`'` is the bulk-check).
   **Taps are two-step:** the first tap focuses the plot. Further taps on that
-  focus walk the hat's `tap_cycle` (Ace: Attend, Strike, Attend...) on an occupied
+  focus walk the pointer's `tap_cycle` (Attend, Strike, Attend...) on an occupied
   plot. On empty ground a second tap toggles the check, like a second key press.
   Holding the button for half a second, or a right click, fires the hat's `hold`
-  verb (Ace: Gather); middle click is the E key (Pause). Both lists live in
-  `ToolConfig.POINTER_GRAMMAR`; a hat with no row inherits Ace's. Shift-tap or
+  verb (Gather); middle click is the Pause verb. Both lists live in
+  `ToolConfig.POINTER_GRAMMAR` and are the same on every hat: the tap dispatches each verb by its action id, so the pointer loop needs no hat switch. Shift-tap or
   MULTI can toggle a check in one tap. Moving focus by key or switching biomes
   disarms the second tap.
   Authority: `UI/Core/QuantumInstrumentInput.gd`, `_tap_armed_pos`.
+- **The waterfall.** `Core/Visualization/FieldWaterfall.gd` draws the graph you
+  stand in with its past extruded along one fixed axis (the camera's home view
+  direction). Each register, known by its pair of poles, is a vine through its
+  recorded layout positions: half-width from its north population, brightness from
+  its purity, a diamond where it was struck (coloured by the pole), and a thin dark
+  strand wherever it was unattended or unrecorded (before its first attendance,
+  between, after its last; a register never recorded is one dark line at its orb).
+  Depth per second follows FieldHistory's thinning tiers, so the whole session
+  fits. Thinning never drops the edges of an attended stretch or the frame a
+  strike was read from, so dark stays dark and a short visit keeps its vine; only
+  the per-graph cap drops frames outright, oldest first. Entering a graph draws
+  its newest stretch at once and the older blocks one a frame. Orbit turns the
+  graph, never the axis. In the past the view travels down
+  the vines to the playhead; live, the vines end on the orbs. The Ace's time page
+  lists the story and strike marks over the field, see-through, so the vines show
+  behind the list; a story mark at a moment the graph on screen was not recorded
+  is a dark row (`?`).
 - **The Witness organ** (`Core/Witness/WitnessOrgan.gd`, autoload) is an
   advisory belief field: one small density-matrix cluster per discovered biome
   plus a self cluster, relaxing toward uncertainty and moved only by weak
@@ -314,25 +369,33 @@ override, e.g. Icon-R "Add" vs "Incorporate") → `_run_action` →
 
 ## 6. The core loop (minute to minute)
 
-**The immediate verb triad (Ace, on a plot) is an attention loop.** A plot is
+**The immediate verb triad (Attend and Gather on the Captain, Strike on the Ace, on a plot) is an attention loop.** A plot is
 either *attended* (a probe is bound to it) or *unattended*; unattended is the resting
 state and reads dark (`?`). The bank (what strikes have collected) is separate from
 attention, and there is no third state.
-1. **F = Attend** — point a terminal at a qubit; a bubble
-   appears showing its icon-pair. F on an attended plot is Fast-Fwd, not Attend.
-2. **R = Measure (Strike)** — Born-sample the qubit; it collapses to one emoji;
+1. **F = Attend** (Captain) — point a terminal at a qubit; a bubble
+   appears showing its icon-pair. Attending an attended plot is a free no-op. On the Ace, F plays; at the present, running, it fast-forwards.
+2. **R = Measure (Strike)** (Ace) — Born-sample the qubit; it collapses to one emoji;
    the probability bar shows how rare that outcome was. Closed mode projects
    (purity stays 1). The yield is **banked on the plot** and the plot **stays
    attended**: strike again to bank another, or gather.
-3. **Q = Gather (`pop`)** — pay the bank out; reward is the surprisal
+3. **Q = Gather (`pop`)** (Captain) — pay the bank out; reward is the surprisal
    `−kT·log p`, scaled by the vocabulary tier described below.
    Gather **never touches ρ**: no
    measurement, no projection. Gather on an attended plot with a bank pays
    the bank for 1🧺 and **releases the probe**; with an empty bank it releases the
-   probe and charges nothing. Gather never leaves the probe bound, so the plot returns
-   to fog. Reap pays every bank, runs its rite, then releases every probe.
+   probe and charges nothing. Gather never leaves a probe it releases bound, so the plot
+   returns to fog; a probe the chart holds (below) is paid and stays bound, and Gather
+   on a held plot with an empty bank does nothing. Reap (Captain, hold Shift+Q) pays every bank, runs its rite, then releases every probe the player attended that the chart does not hold. The keyboard loop crosses hats twice (attend on the Captain, strike on the Ace, gather on the Captain); the pointer loop crosses none.
 
-**Nothing attended = dormant.** When no plot anywhere is attended, the batcher stops stepping
+**A charted icon stays attended.** Charting a place (Captain R) makes the chart hold a probe on the
+register of the parent graph that the icon hangs from (`Terminal.held_by_chart`, `Farm.hold_chart_probe`;
+derived on every chart and load, never saved). Gather and Reap pay a held probe's bank and leave it on,
+and a graph attended only by held probes is not in Reap's season. A held plot wears the glyph 📌 (the glyph language's verb commit) under its ball. Only closing the place (Cull) lets a
+held probe go, and it pays the bank out first.
+
+**Nothing attended = dormant** (a fresh boot, before anything is charted: a charted world is never
+dormant unless paused). When no plot anywhere is attended, the batcher stops stepping
 ρ (`BiomeEvolutionBatcher.is_attention_dormant`), so the world parks exactly
 where you left it (and stays parked across save/load). Music follows one
 signal only, `BiomeEvolutionBatcher.evolution_running(bool)`: it plays while ρ
@@ -374,7 +437,21 @@ touches ρ or the economy.
   `signature_growth` predicate rises → story flags fire. (On an *empty* plot, Icon-R
   instead injects a new icon into the biome — that is how you compose a biome.)
 
-**Time:** `Reap` fast-forwards biome evolution (coherences build, populations
+**Time:** one session clock counts every simulated second the world has run; it
+never wraps and is saved (`Farm.session_clock_s`). The renderer records what the
+attended registers of the drawn graph read (`FieldHistory`, memory only, never
+saved), and the Ace's Back and Play, or the bar along the top, move a playhead over
+that record. A register nobody attended at that time, or in a graph not being drawn, is dark there. The
+field shows the record as the waterfall (§5.6). The past is
+read-only: the world holds (`Farm.world_held`), live pages are veiled, and every
+verb but the transport refuses (`Farm.refusal_in_past`). Each story flag leaves one
+full save on a shelf outside the autosave ring, listed on the Save page and marked
+on the bar; the first 🍼 the player learns leaves one there too. A save the game
+makes on its own goes to the ring or the shelf, never to a slot the player saves to.
+The system menu's save-and-resume and save-and-quit buttons write the run's own slot (the one it
+loaded or saved), else the first empty one; with neither, they write nothing and open the Save page.
+
+**Seasons:** `Reap` fast-forwards biome evolution (coherences build, populations
 shift) and mass-measures for a seasonal payout. Story counters advance on real
 harvests, not on Reap.
 
@@ -436,7 +513,7 @@ Predicate families (`QuestManager.gd`):
   `signature_size_gte`, `signature_growth_gte`.
 - **Composition/ecology:** `atom_in_biome`, `atom_count_gte`, `atom_diversity_gte`,
   `home_biome_has_emoji` (a planted icon with that pole in one of the player
-  faction's `governing_biome_slots` biomes; the demo's 🍼 win rides it).
+  faction's `governs` biomes; the demo's 🍼 win rides it).
 - **Quantum observables (composition-intrinsic):** `biome_spectral_gap_gte/_lte`
   (the `H`'s own gap `E₁−E₀` — wide = one rigid attractor, small = many competing
   modes), `biome_energy_variance_gte/_lte` (Var(H), state restlessness).
@@ -446,8 +523,10 @@ Predicate families (`QuestManager.gd`):
 ### 7.2 The arc (The Demos playthrough)
 
 [CAMPAIGN.md](CAMPAIGN.md) lists the current acts, chapters and beats from
-`Core/Campaign/campaign.json`. Act 0 (*The Loop*) teaches the farm verbs and
-contracts. Act 1 (*The Village*) teaches Berry tracking and incorporation in
+`Core/Campaign/campaign.json`. Act 0 (*The Loop*) starts with exploring (Chart the Forest from home), then teaches
+the farm verbs, superposition, entanglement, contracts in the Village and the reap.
+Its lessons are charges in the arcs of the places they happen; story charges sign and
+pay themselves, while deals and the village paths stay a choice. Act 1 (*The Village*) teaches Berry tracking and incorporation in
 *First Breath* (`first_breath`). The next beat, `spiral_breaks`, asks for a
 strike on a glowing word and a second incorporation. The vocabulary payout is
 **×4** for a known word and **×2** for a shared emoji, as described in §6.
@@ -479,7 +558,7 @@ engaging and Acts 4–5 grindy. The most valuable fresh perspective would probe:
    ETA — waiting is legible. Deliberately NOT auto-paced (an untested heuristic
    would be silent hindrance). Still open: whether a macro affordance is wanted.
 2. **Is composition felt?** *(The premise here was wrong — planting was never a
-   DELIVER side-effect; it has always been the deliberate Icon-hat (5) R verb.
+   DELIVER side-effect; it has always been the deliberate Icon-hat (4) R verb.
    DELIVER quests teach icons; a learned icon is then planted separately.)*
    *Addressed:* the picker now shows the slot budget ("Village: 4/6 axes"),
    "+N new atoms" per candidate, and the what-if gap ("0.61→0.54 ▼"); the

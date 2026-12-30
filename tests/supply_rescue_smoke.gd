@@ -43,6 +43,13 @@ func _record_warning(shell: Node, stage: String) -> void:
 	_out[stage] = label.text if label != null and label.is_visible_in_tree() else ""
 
 
+## Stand the live lesson at tutorial step `n` (Deals opens at step 4).
+func _lesson_step(qm: Node, n: int) -> void:
+	for q in qm.active_quests.values() + qm.story_offers.values():
+		if q is Dictionary and str(q.get("category", "")) == "TUTORIAL":
+			q["tutorial_step"] = n
+
+
 func _run() -> void:
 	var main = load("res://scenes/Main.tscn").instantiate()
 	root.add_child(main)
@@ -56,7 +63,7 @@ func _run() -> void:
 	for _i in range(600):
 		var gsm = root.get_node_or_null("/root/GameStateManager")
 		farm = gsm.get_active_farm() if gsm and gsm.has_method("get_active_farm") else null
-		if farm != null and farm.economy != null and farm.grid != null and farm.grid.has_biome("Village") \
+		if farm != null and farm.economy != null and farm.grid != null and farm.grid.has_biome("TheDemos") \
 				and shell.quest_manager != null and shell.overlay_manager != null \
 				and shell.overlay_manager.get_overlay("quests") != null:
 			break
@@ -65,6 +72,7 @@ func _run() -> void:
 		_fail("no farm/economy")
 		_finish()
 		return
+	preload("res://tests/chart_opening.gd").charge(farm)
 	for _i in range(30):
 		await process_frame
 	var econ = farm.economy
@@ -103,7 +111,14 @@ func _run() -> void:
 
 	_record_warning(shell, "warning_drained")
 
-	# --- refusal + banner name the trade walk -------------------------------
+	# --- while Deals is locked the gather is lent, not refused ----------------
+	_out["locked_price"] = UIProgression.gather_price()
+	_out["locked_refusal"] = UIProgression.supply_refusal("🧺", UIProgression.gather_price(), true)
+	if int(_out["locked_price"]) != 0 or str(_out["locked_refusal"]) != "":
+		_fail("Deals locked, 0🧺: the gather is not lent: %d %s" % [_out["locked_price"], _out["locked_refusal"]])
+
+	# --- Deals open: refusal + banner name the trade walk -------------------
+	_lesson_step(qm, 4)
 	var refusal: String = UIProgression.supply_refusal("🧺", UIProgression.gather_price(), true)
 	_out["refusal"] = refusal
 	if "Village" not in refusal or "🧺 trade" not in refusal:
@@ -117,6 +132,7 @@ func _run() -> void:
 	if abm != null and str(abm.get_active_biome()) != "Village":
 		if "Village" not in walk_far:
 			_fail("away from the Village the walk does not name it: %s" % walk_far)
+	_lesson_step(qm, 0)
 
 	# --- cross to the Village and open the board on Market ------------------
 	_out["starting_biome"] = str(abm.get_active_biome())
@@ -126,11 +142,44 @@ func _run() -> void:
 		await process_frame
 	_out["village_biome"] = str(abm.get_active_biome())
 	_record_warning(shell, "warning_village")
+	# Before the contracts step Deals is locked: the line says so and names no key.
+	_out["locked_step"] = UIProgression.current_tutorial_step()
+	_out["walk_locked"] = UIProgression._basket_pay_line()
+	_out["claim_locked"] = UIProgression._claim_walk_line({})
+	_out["route_claim_locked"] = UIProgression.route_claim()
+	if int(_out["locked_step"]) != 0 or "quests/deals" in om.step_list():
+		_fail("the fresh game does not start with Deals locked: step %d" % int(_out["locked_step"]))
+	if not str(_out["walk_locked"]).begins_with("▸ Deals is not open yet — the 🧺 trade") \
+			or "[" in str(_out["walk_locked"]):
+		_fail("locked Deals: the walk is not a clean line: %s" % str(_out["walk_locked"]))
+	if str(_out["claim_locked"]) != "▸ Deals is not open yet":
+		_fail("locked Deals: the claim walk names a verb or nothing: %s" % str(_out["claim_locked"]))
+	if str(_out["route_claim_locked"]) != "Deals is not open yet":
+		_fail("locked Deals: the claim route is wrong: %s" % str(_out["route_claim_locked"]))
+
+	# The contracts step opens Deals; the walk then names the step keys, and they land there.
+	_lesson_step(qm, 4)
 	_out["walk_village"] = UIProgression._basket_pay_line()
-	if "[C]" not in str(_out["walk_village"]):
-		_fail("in the Village the walk does not name [C]: %s" % str(_out["walk_village"]))
+	var keys: Array = []
+	for found in RegEx.create_from_string("\\[(.)\\]").search_all(str(_out["walk_village"])):
+		keys.append(found.get_string(1))
+	_out["walk_keys"] = keys
+	_out["step_next_key"] = MenuRegistry.STEP_NEXT_KEY
+	if keys.is_empty() or keys.any(func(k): return k != MenuRegistry.STEP_NEXT_KEY):
+		_fail("in the Village the walk does not name the step key: %s" % str(_out["walk_village"]))
+	for k in keys:
+		var event := InputEventKey.new()
+		event.keycode = InputBindingRegistry.KEY_LABEL_TO_KEYCODE[k]
+		event.physical_keycode = event.keycode
+		event.pressed = true
+		shell._input(event)
+		await process_frame
+	if om.page_id() != MenuRegistry.PAGE_DEALS:
+		_fail("the walk's keys do not land on Deals: %s" % om.page_id())
+	om.close_all_overlays()
+	await process_frame
 	var board = om.get_overlay("quests")
-	if not om._overlay_is_open("quests"):
+	if om.page_id() != MenuRegistry.PAGE_DEALS:
 		om.toggle_overlay("quests")
 	for _i in range(5):
 		await process_frame

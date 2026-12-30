@@ -36,12 +36,11 @@ const GlyphLineScript := preload("res://UI/Widgets/GlyphLine.gd")
 const GlyphPageScript := preload("res://UI/Widgets/GlyphPage.gd")
 const GlyphLanguage := preload("res://Core/Story/GlyphLanguage.gd")
 
-## C and X share one grammar (SurfaceRooms; the campaign keymap mirrors it
-## for SurfaceGraph): T identity, Y offers. On C the deals you hold are lit lines on the
-## same page as the offers — signed story beats live on X → Charge.
+## The board's two frames. The deals you hold are lit lines on the same page as the offers
+## — signed story beats live on the Arc.
 const TAB_ROW := [
-	{"key": SurfaceRooms.KEY_IDENTITY, "frame": FRAME_MANIFOLD, "name": SurfaceRooms.NAME_MANIFOLD},
-	{"key": SurfaceRooms.KEY_OFFERS,   "frame": FRAME_DEALS,    "name": SurfaceRooms.NAME_DEALS},
+	{"frame": FRAME_MANIFOLD, "name": SurfaceRooms.NAME_MANIFOLD},
+	{"frame": FRAME_DEALS,    "name": SurfaceRooms.NAME_DEALS},
 ]
 
 # Item labels (G-;); keycode→slot via InputBindingRegistry.plot_index_for_keycode.
@@ -103,8 +102,6 @@ var _deals_view: String = "open"   # "open" | "history"
 # UI nodes
 var _status_line: Label = null
 var _scope_line: Label = null
-var _tab_row_box: HBoxContainer = null
-var _tab_labels: Dictionary = {}
 var _body_box: VBoxContainer = null
 var _verb_palette: PanelContainer = null
 var _verb_chip_box: HBoxContainer = null
@@ -155,6 +152,15 @@ func set_biome(biome: Node) -> void:
 		if visible:
 			_sync_market_pool()
 			_render_all()
+
+## Deals opens on the live deals: History is a look back you chose on the page, not a
+## state the next visit inherits.
+func show_page(frame: String) -> void:
+	if frame == FRAME_DEALS:
+		_deals_view = "open"
+	set_frame(frame)
+	_render_all()
+
 
 ## The supply door (OverlayManager.open_board_on_supply): land on Deals with
 ## the trade that pays `emoji` selected. Navigation ONLY — the row is
@@ -209,8 +215,6 @@ func _build_content(container: Control) -> void:
 	_scope_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	container.add_child(_scope_line)
 
-	_build_tab_row(container)
-
 	var sep := HSeparator.new()
 	sep.add_theme_color_override("color", Color(0.4, 0.35, 0.5, 0.5))
 	container.add_child(sep)
@@ -228,17 +232,6 @@ func _build_content(container: Control) -> void:
 	_build_verb_chips(container)
 	_build_close_hint(container)
 	_render_all()
-
-func _build_tab_row(container: Control) -> void:
-	# Shared frame-tab builder (slop knot #17); ClickWire replaces the old
-	# hand-rolled gui_input handler — same release edge and accept-then-
-	# set_frame order, plus the pointing-hand cursor the other tab rows had.
-	var row := _build_frame_tab_row(container, TAB_ROW,
-		{"name_prefix": "BoardTab_", "font_size": 15})
-	_tab_row_box = row["box"]
-	_tab_labels = row["labels"]
-	for tab_key in _tab_labels:
-		ObjectiveTargets.register(str(tab_key), _tab_labels[tab_key])
 
 func _build_verb_chips(container: Control) -> void:
 	_verb_palette = PanelContainer.new()
@@ -301,9 +294,6 @@ func _build_close_hint(container: Control) -> void:
 # =============================================================================
 
 func _on_unhandled_key(keycode: int, event: InputEvent) -> bool:
-	if super._on_unhandled_key(keycode, event):
-		_on_frame_changed_local()
-		return true
 	# A/D = step INNER (the item page inside the active tab), the same layer
 	# ControlsOverlay/EscapeMenu/QubitAtlasOverlay bind. Before this the board's
 	# six-key ring could only ever address the first six rows of any list.
@@ -334,8 +324,8 @@ func _on_unhandled_key(keycode: int, event: InputEvent) -> bool:
 
 ## The first absolute row the six-key ring addresses right now: the page being shown.
 func _page_first_row() -> int:
-	if frame_id == FRAME_DEALS and _deals_page != null and is_instance_valid(_deals_page):
-		return _deals_page.first_row_of_page()
+	if frame_id == FRAME_DEALS:
+		return _ensure_deals_page().first_row_of_page()
 	return _item_page * MAX_VISIBLE_ITEMS
 
 
@@ -677,7 +667,6 @@ func _render_all() -> void:
 	# showing six empty slots over a non-empty list.
 	_item_page = clampi(_item_page, 0, _item_page_count(_rc) - 1)
 	_refresh_status()
-	_refresh_tab_row()
 	_refresh_body()
 	_refresh_verb_chips()
 	_refresh_close_hint()
@@ -688,9 +677,9 @@ func _refresh_close_hint() -> void:
 	var paging_hint := "  ·  A/D page" if _current_row_count() > MAX_VISIBLE_ITEMS else ""
 	if frame_id == FRAME_DEALS:
 		var sort_label := str(MARKET_SORT_LABELS.get(_market_sort_mode, "?"))
-		_close_hint.text = "tap a row — again to act  ·  prices move live, [F] locks one  ·  ESC close  ·  T Y tabs%s  ·  [1] Comfort↓  [2] Magnitude↓  [3] Tension↓  [4] history  ·  active: %s" % [paging_hint, sort_label]
+		_close_hint.text = "tap a row — again to act  ·  prices move live, [F] locks one  ·  ESC close%s  ·  [1] Comfort↓  [2] Magnitude↓  [3] Tension↓  [4] history  ·  active: %s" % [paging_hint, sort_label]
 	else:
-		_close_hint.text = "tap a row  ·  ESC close   ·   T Y tabs%s" % paging_hint
+		_close_hint.text = "tap a row  ·  ESC close%s" % paging_hint
 
 func _refresh_status() -> void:
 	if not _status_line:
@@ -721,9 +710,6 @@ func _current_tab_label() -> String:
 			return str(entry.get("name", frame_id))
 	return str(frame_id)
 
-func _refresh_tab_row() -> void:
-	_refresh_frame_tab_row(TAB_ROW, _tab_labels)
-
 func _refresh_body() -> void:
 	if not _body_box:
 		return
@@ -732,7 +718,10 @@ func _refresh_body() -> void:
 		# frame with the same names, so name-based lookups (probes, tools)
 		# would race the freed twin of the row they meant.
 		_body_box.remove_child(child)
-		child.queue_free()
+		# The Deals page is one node kept across renders: freed here it would be re-added in
+		# this same frame and gone at its end, so the rows would show on alternate heartbeats.
+		if child != _deals_page:
+			child.queue_free()
 	match frame_id:
 		FRAME_MANIFOLD:    _build_manifold_body()
 		FRAME_DEALS:       _build_deals_body()
@@ -1247,7 +1236,7 @@ func _deal_entries() -> Array:
 		return seq
 	# Insertion (dict) order of the held list is a CONTRACT: the arc claim flow
 	# re-selects index 0 after a list shift, and reordering broke the campaign.
-	# commitment_quests() filters out auto-advancing tutorial steps (contract
+	# commitment_quests() filters out self-paying story charges (contract
 	# purity); the fallback keeps test mocks and older stubs working unfiltered.
 	if quest_manager and quest_manager.has_method("commitment_quests"):
 		for q in quest_manager.commitment_quests():
@@ -1458,7 +1447,7 @@ func _build_deals_body() -> void:
 		var pending: int = quest_manager.story_offers.size()
 		_body_box.add_child(_make_muted_label(
 			"📜 %d story offer%s waiting on the ARC, not this board — %s"
-			% [pending, "s" if pending > 1 else "", SurfaceRooms.walk_open_offers("X")], 11))
+			% [pending, "s" if pending > 1 else "", Guide.page_walk(MenuRegistry.PAGE_ARC)], 11))
 	if _deals_view == "history":
 		_body_box.add_child(_make_muted_label("history  ·  [4] back to the open deals", 11))
 	else:
@@ -1518,6 +1507,13 @@ func _ensure_deals_page():
 		_deals_page.selection_changed.connect(_on_page_selection)
 		_deals_page.page_changed.connect(func(_p: int) -> void: _disarm_abandon(true))
 	return _deals_page
+
+
+## The kept page is out of the tree while the Manifold frame shows, so nothing else owns it.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _deals_page != null and is_instance_valid(_deals_page) \
+			and _deals_page.get_parent() == null:
+		_deals_page.free()
 
 
 func _on_page_selection(row: int) -> void:
@@ -1687,7 +1683,7 @@ func _deal_inspect_text() -> String:
 		return _channel_inspect_text(offer)
 	var proj: Dictionary = offer.get("market_projection", {})
 	var lines: Array[String] = []
-	lines.append("%s · %s" % [str(offer.get("faction", "?")), Deal.operator_text(offer, false)])
+	lines.append("%s · %s" % [FactionRegistry.display_name(str(offer.get("faction", "?"))), Deal.operator_text(offer, false)])
 	lines.append("[M %.2f s%.2f a%.2f e%+.2f]" % [
 		float(proj.get("market_score", 0.0)),
 		float(proj.get("scarcity", 0.0)),
@@ -1751,7 +1747,7 @@ func _held_inspect_text(quest: Dictionary) -> String:
 	var farm = InstrumentLocator.resolve_active_farm(self)
 	# Face is the operator line. E holds the what, the how, and the math.
 	var lines: Array[String] = []
-	lines.append("%s · %s" % [str(quest.get("faction", "?")), _commitment_ask_text(quest, true)])
+	lines.append("%s · %s" % [FactionRegistry.display_name(str(quest.get("faction", "?"))), _commitment_ask_text(quest, true)])
 	var body_text := str(quest.get("body", "")).strip_edges()
 	if body_text != "":
 		lines.append(body_text)
@@ -1826,7 +1822,7 @@ func _selected_label_for_tab() -> String:
 				return ""
 			if str(row.get("kind", "")) == "offer":
 				var line := Deal.operator_text(data, false)
-				return line if line != "" else str(data.get("faction", ""))
+				return line if line != "" else FactionRegistry.display_name(str(data.get("faction", "")))
 			return _commitment_ask_text(data, true)
 	return ""
 
@@ -1844,17 +1840,16 @@ func _current_row_count() -> int:
 ## For the Guide's key chords: where row `i` of the deals page sits. A page is one
 ## issuer's slice of at most six lines, so the page and slot are the page's own, not i / 6.
 func deal_page() -> int:
-	return _deals_page.page() if _deals_page != null and is_instance_valid(_deals_page) else 0
+	return _ensure_deals_page().page()
 
 
 func deal_page_of(i: int) -> int:
-	return _deals_page.page_of(i) if _deals_page != null and is_instance_valid(_deals_page) else i / MAX_VISIBLE_ITEMS
+	return _ensure_deals_page().page_of(i)
 
 
 func deal_slot_of(i: int) -> int:
-	if _deals_page != null and is_instance_valid(_deals_page):
-		return i - _deals_page.first_row_of_page(_deals_page.page_of(i))
-	return i % MAX_VISIBLE_ITEMS
+	var page = _ensure_deals_page()
+	return i - page.first_row_of_page(page.page_of(i))
 
 
 ## Row index of the held deal `quest_id` on the open-deals page, -1 when it is not there.
@@ -1892,7 +1887,7 @@ func board_walk_cue(q: Dictionary) -> String:
 	if held_cue != "":
 		return held_cue
 	if frame_id != FRAME_DEALS:
-		return "▸ %s" % SurfaceRooms.tab_cue(SurfaceRooms.KEY_OFFERS, SurfaceRooms.NAME_DEALS).trim_prefix("▸ ")
+		return "▸ " + SurfaceRooms.NAME_DEALS
 	var rows: Array = _deal_rows()
 	for i in range(rows.size()):
 		var entry: Dictionary = rows[i]
@@ -1911,7 +1906,7 @@ func board_walk_cue(q: Dictionary) -> String:
 			return "▸ [R] Accept"
 		return "▸ [%s] for details, [R] Accept" % key
 	if want != "":
-		return "▸ no %s offer yet — walk the market, or [Y] to look again" % want
+		return "▸ no %s offer yet — walk the market to look again" % FactionRegistry.display_name(want)
 	return "▸ [E] Refresh"
 
 
@@ -1939,7 +1934,7 @@ func _held_walk_cue(want: String) -> String:
 			return "▸ ESC closes — gather %s %d of %d" % [res, need, have]
 		var verb := "Claim" if str(data.get("status", "")).to_lower() == "ready" else "Deliver"
 		if frame_id != FRAME_DEALS:
-			return "▸ [Y] then [R] %s" % verb
+			return Guide.page_walk(MenuRegistry.PAGE_DEALS, [[verb, "R"]])
 		if i == _selected_index:
 			return "▸ [R] %s" % verb
 		var key := _row_key(i)
@@ -1952,7 +1947,7 @@ func _held_walk_cue(want: String) -> String:
 ## READY claim on this page (wave 15 literalist).
 func claim_walk_cue(q: Dictionary) -> String:
 	if frame_id != FRAME_DEALS:
-		return "▸ [Y] then [R] Claim"
+		return Guide.page_walk(MenuRegistry.PAGE_DEALS, [["Claim", "R"]])
 	var want_id := int(q.get("id", -1))
 	var want := str(q.get("faction", "")).strip_edges()
 	var rows: Array = _deal_rows()
@@ -1973,17 +1968,17 @@ func claim_walk_cue(q: Dictionary) -> String:
 		if key == "":
 			return "▸ [R] Claim"
 		return "▸ [%s] then [R] Claim" % key
-	return "▸ [Y] then [R] Claim"
+	return Guide.page_walk(MenuRegistry.PAGE_DEALS, [["Claim", "R"]])
 
 
 ## Supply walk while this board is open (UIProgression._supply_walk_line):
-## ONE next key toward the trade that pays `emoji`: the Deals tab [Y],
+## ONE next key toward the trade that pays `emoji`: the Deals page,
 ## the row key, then [R] Accept / [R] Deliver. "" when this board does not
 ## carry that trade. Never accepts or delivers for them.
 func supply_walk_cue(emoji: String) -> String:
 	var tag := "the %s trade" % emoji
 	if frame_id != FRAME_DEALS or _deals_view == "history":
-		return "▸ Deals [Y] — %s" % tag
+		return "▸ Deals — %s" % tag
 	var rows: Array = _deal_rows()
 	for i in range(rows.size()):
 		var data = rows[i].get("data", {})
@@ -2170,7 +2165,7 @@ func _sign_channel_offer(offer: Dictionary) -> void:
 	var inst = InstrumentLocator.resolve_quantum_instrument(self)
 	var pos: Vector2i = offer.get("plot_pos", GridSentinel.INVALID_POSITION)
 	if inst == null or pos == GridSentinel.INVALID_POSITION:
-		_toast_feedback("✗ no plot carries this register — sign it from the Merchant hat [6]")
+		_toast_feedback("✗ no plot carries this register — sign it from the Merchant hat [%s]" % ToolConfig.hat_key("merchant"))
 		return
 	var ps: Array[Vector2i] = [pos]
 	var kind := str(offer.get("channel_kind", "thermal"))
@@ -2182,7 +2177,7 @@ func _sign_channel_offer(offer: Dictionary) -> void:
 	if bool(result.get("success", false)):
 		_drop_from_pool(offer.get("id", -1))
 		_render_all()
-		_toast_feedback("✓ channel signed — %s. It runs on Commitments [U] until you close it" % _channel_line(offer))
+		_toast_feedback("✓ channel signed — %s. It runs on Deals until you close it" % _channel_line(offer))
 	else:
 		_toast_feedback("✗ %s" % str(result.get("message", "couldn't sign this channel")))
 
@@ -2216,14 +2211,14 @@ func _close_channel_row(q: Dictionary) -> void:
 
 func _channel_inspect_text(q: Dictionary) -> String:
 	var lines: Array[String] = []
-	lines.append("%s · %s channel" % [str(q.get("faction", "?")), str(q.get("channel_kind", "?"))])
+	lines.append("%s · %s channel" % [FactionRegistry.display_name(str(q.get("faction", "?"))), str(q.get("channel_kind", "?"))])
 	lines.append(_channel_line(q))
 	if _is_channel_offer(q):
 		lines.append("signing takes %s · the stake moves with p (−kT·log p × standing)" % _cost_words(q.get("cost", {})))
 	else:
 		lines.append("signed for %s · rate %.2f · closing is free and leaves standing alone" % [
 			_cost_words(q.get("signed_cost", {})), float(q.get("rate", 0.0))])
-	lines.append("the physics is a Lindblad channel to the Bath; %s issues the contract" % str(q.get("faction", "?")))
+	lines.append("the physics is a Lindblad channel to the Bath; %s issues the contract" % FactionRegistry.display_name(str(q.get("faction", "?"))))
 	return "\n".join(lines)
 
 
@@ -2237,7 +2232,7 @@ func _faction_card_tooltip(quest_name: String, farm) -> String:
 	var cloud_arr: Array = card.get("cloud", [])
 	var biomes_arr: Array = card.get("biomes_of_presence", [])
 	var lines: Array[String] = []
-	lines.append("%s  ·  standing %+.2f" % [quest_name, standing])
+	lines.append("%s  ·  standing %+.2f" % [FactionRegistry.display_name(quest_name), standing])
 	if not cloud_arr.is_empty():
 		lines.append("speaks: " + " ".join(cloud_arr))
 	if not biomes_arr.is_empty():
@@ -2334,7 +2329,7 @@ func _supply_offers() -> Array:
 		if not _rescue_open(str(offer.get("supply_emoji", ""))):
 			continue
 		out.append(offer)
-	# A signed lesson that teaches the board loop guarantees its own contract:
+	# A held lesson that teaches the board loop guarantees its own contract:
 	# while it is held, its lesson_offer stands on the lesson's board.
 	for lo in _lesson_offers(bname):
 		if quest_manager and "active_quests" in quest_manager \
@@ -2674,7 +2669,7 @@ func fill_shortfall_cue(q: Dictionary) -> String:
 		var have := int(s.get("have", 0))
 		var need := int(s.get("need", 0))
 		if have * 2 < need:
-			return "▸ [C] then [Q] Abandon — the ask is %s %d of %d" % [res, need, have]
+			return "%s — the ask is %s %d of %d" % [Guide.page_walk(MenuRegistry.PAGE_DEALS, [["Abandon", "Q"]]), res, need, have]
 		return "▸ gather %s %d of %d — [F] Attend then [R] Strike" % [res, need, have]
 	return ""
 
@@ -2824,14 +2819,12 @@ func _ensure_biome() -> void:
 	var abm = (Engine.get_main_loop().root.get_node_or_null("/root/ActiveBiomeManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
 	if abm and abm.has_method("get_active_biome"):
 		bname = str(abm.get_active_biome())
-	# Fallbacks: instrument's selected biome, then the farm's neutral/current biome.
+	# Fallback: the instrument's selected biome.
 	if bname == "":
 		var inst = InstrumentLocator.resolve_quantum_instrument(self)
 		if inst and "current_biome" in inst:
 			bname = str(inst.current_biome)
-	var obs = farm.observation_frame if "observation_frame" in farm else null
-	if bname == "" and obs and obs.has_method("get_neutral_biome"):
-		bname = str(obs.get_neutral_biome())
+
 	if bname != "" and farm.grid and farm.grid.has_biome(bname):
 		current_biome = farm.grid.get_biome(bname)
 
@@ -3009,7 +3002,7 @@ func _abandon_selected() -> void:
 				% _channel_line(quest))
 	else:
 		_toast_feedback("⚠ abandon %s — counts as FAILED. F confirms · any other key cancels" \
-				% str(quest.get("faction", "this commitment")))
+				% FactionRegistry.display_name(str(quest.get("faction", "this commitment"))))
 	_refresh_verb_chips()
 
 
@@ -3081,11 +3074,12 @@ func _item_page_start(total: int) -> int:
 ## chips never act on a row the player can no longer see.
 func _step_item_page(step: int) -> void:
 	var total := _current_row_count()
-	if frame_id == FRAME_DEALS and _deals_page != null and is_instance_valid(_deals_page):
+	if frame_id == FRAME_DEALS:
 		# The page decides its own slices (a section never straddles a line budget).
 		_disarm_abandon(true)
-		_deals_page.step_page(step)
-		_selected_index = clampi(_deals_page.first_row_of_page(), 0, maxi(0, total - 1))
+		var page = _ensure_deals_page()
+		page.step_page(step)
+		_selected_index = clampi(page.first_row_of_page(), 0, maxi(0, total - 1))
 		_pin_selection()
 		_render_all()
 		return
@@ -3276,11 +3270,11 @@ func _scope_counterparty_name() -> String:
 
 func _scope_source_label() -> String:
 	if _pair_a_name != "" and _pair_b_name != "":
-		return "N handoff"
+		return "Network handoff"
 	if _nb_name != "" and _nb_auto_scoped:
-		return "auto (N to choose)"
+		return "auto (choose on Network)"
 	if _nb_name != "":
-		return "N handoff"
+		return "Network handoff"
 	return "current biome"
 
 func _scope_mode_label() -> String:

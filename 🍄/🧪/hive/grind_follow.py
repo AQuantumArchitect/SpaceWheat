@@ -27,13 +27,20 @@ HERE = Path(__file__).resolve().parent
 SEAT = HERE.parent
 sys.path.insert(0, str(SEAT))
 import player_seat as ps  # noqa: E402
+sys.path.insert(0, str(HERE.parent.parent.parent / "tools" / "campaign"))
+import spec as campaign_spec  # noqa: E402
+sys.path.insert(0, str(HERE))
+from spine_recipe import walks_to  # noqa: E402
+
+HAT_KEYS = campaign_spec.hat_keys()
+ICON_SNIP = "[%s] icon" % HAT_KEYS["icon"]
 
 KEY_RE = re.compile(r"\[([A-Z0-9;,'\.\-\]]+)\]")
 LIE_SNIPS = (
     "empty plot",
     "gather to empty",
     "then arc",
-    "[5] icon",
+    ICON_SNIP,
     "plant the mill",
     "cull woodlot",
 )
@@ -111,7 +118,7 @@ def farm_gold(blob: str) -> str:
     """Prefer a field mill line over leftover 📜 Arc toasts.
 
     After the Captain cull chord, Chart GildedRot was honest; leftover
-    [X] then Arc toasts still matched LIE_SNIPS 'then arc' and aborted.
+    Arc toasts still matched LIE_SNIPS 'then arc' and aborted.
     """
     raw = str(blob or "")
     parts = [p.strip() for p in raw.replace("\n", " | ").split("|")]
@@ -131,7 +138,7 @@ def farm_gold(blob: str) -> str:
     # Leftover unsigned Arc wait uses 📜 not ▸. Still followable.
     for p in parts:
         pl = p.lower()
-        if p.startswith("📜") and ("[x]" in pl or "accept" in pl):
+        if p.startswith("📜") and (walks_to(p, "Arc") or "accept" in pl):
             return p
     return ""
 
@@ -150,7 +157,7 @@ def gold_is_lie(blob: str, seated: bool, flags: list | None = None) -> str:
             if snip in low and not live_factory:
                 # After island_free, lanternfall fade may plant a pole
                 # into GildedRot. Village ⚙ must not brand that a lie.
-                if snip == "[5] icon" and "island_free" in flags:
+                if snip == ICON_SNIP and "island_free" in flags:
                     continue
                 return "banner_plant_while_mill_seated:" + snip
     if "empty plot" in low and seated:
@@ -228,7 +235,7 @@ def grind_one(checkpoint: str, budget: int, bank: str) -> dict:
             farm0 = _lines(t("overlay_text", under="ActFilament"))
             blob0 = " | ".join(farm0)
             if "ACCEPT" in blob0.upper() or (
-                "ARC" in blob0.upper() and "[I]" in blob0.upper()
+                "ARC" in blob0.upper() and walks_to(blob0, "Arc")
             ):
                 pass
             else:
@@ -236,11 +243,11 @@ def grind_one(checkpoint: str, budget: int, bank: str) -> dict:
 
         for i in range(max(1, budget)):
             # Do not ESC every turn — that closes Market and freezes farm
-            # gold on [C]ontracts (w417 grind). Follow ActFilament in-room.
+            # gold on Deals (w417 grind). Follow ActFilament in-room.
             farm = _lines(t("overlay_text", under="ActFilament"))
             blob = farm_gold(" | ".join(farm))
             # Load toasts leftover unsigned Arc before the banner poll
-            # paints READY Claim. Wait one beat rather than mill [X].
+            # paints READY Claim. Wait one beat rather than mill the Arc walk.
             if i == 0 and (
                 not farm or "THEN ARC" in blob.upper()
             ) and "CLAIM" not in blob.upper():
@@ -261,9 +268,6 @@ def grind_one(checkpoint: str, budget: int, bank: str) -> dict:
                 stop = "lie"
                 break
             key, shift = first_press(blob)
-            if key == "escape" and presses and presses[-1] == "x":
-                # X opened Story. Arc chord is I then R, not ESC ping-pong.
-                key, shift = "i", False
             if key == "r" and "accept" in blob.lower() \
                     and "claim" not in blob.lower():
                 # Arc [R] Accept needs the OPEN row (GHJKL;). Gold names
@@ -281,18 +285,18 @@ def grind_one(checkpoint: str, budget: int, bank: str) -> dict:
                     and "urn" in blob.lower() \
                     and "e" in presses:
                 # One Superpose seeds the urn gate. Remashing E is H²=I.
-                key, shift = "8", False
+                key, shift = HAT_KEYS["ace"], False
             if not key:
                 t("press_key", key="escape", settle_frames=8)
                 stop = "no_followable_key"
                 break
             if (
                 len(presses) >= 8
-                and set(presses[-8:]) <= {"c", "escape"}
-                and "c" in presses[-8:]
+                and set(presses[-8:]) <= {".", "escape"}
+                and "." in presses[-8:]
                 and "escape" in presses[-8:]
             ):
-                lie = "banner_c_esc_pong"
+                lie = "banner_step_esc_pong"
                 stop = "lie"
                 break
             if blob == last_gold:

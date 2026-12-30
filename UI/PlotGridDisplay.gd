@@ -64,7 +64,6 @@ var _skip_next_click: bool = false  # Skip click handler after multi-plot drag
 # Signals for selection state changes
 signal selection_count_changed(count: int)
 signal plot_selection_changed(position: Vector2i, is_selected: bool)  # NEW: individual plot selection
-signal plot_positions_changed(positions: Dictionary, biome_name: String)
 
 # Rejection effects (for visual feedback when actions are rejected)
 var rejection_effects: Array[Dictionary] = []  # [{grid_pos, start_time, reason}]
@@ -173,7 +172,6 @@ func inject_layout_calculator(calculator: BiomeLayoutCalculator) -> void:
 	# Inject shared BiomeLayoutCalculator (SINGLE source of truth)
 	#
 	# Can be called before OR after inject_biomes() - will trigger calculation when ready.
-	# The calculator instance should come from QuantumForceGraph.layout_calculator.
 	layout_calculator = calculator
 	if _verbose:
 		_verbose.info("ui", "💉", "BiomeLayoutCalculator injected into PlotGridDisplay")
@@ -455,7 +453,6 @@ func _update_layout_for_active_biome(biome_name: String) -> void:
 		return
 
 	# Apply positions to tiles
-	var biome_positions: Dictionary = {}
 	for i in range(plots_in_biome.size()):
 		if i >= screen_positions.size():
 			break
@@ -465,7 +462,6 @@ func _update_layout_for_active_biome(biome_name: String) -> void:
 
 		# Store in classical_plot_positions
 		classical_plot_positions[grid_pos] = screen_pos
-		biome_positions[grid_pos] = screen_pos
 
 		# If tile exists, reposition it (handles biome switching)
 		if tiles.has(grid_pos):
@@ -476,7 +472,6 @@ func _update_layout_for_active_biome(biome_name: String) -> void:
 			tile.position = local_pos - tile_size / 2.0
 
 	_verbose.debug("ui", "✅", "Positioned %d plots for '%s'" % [plots_in_biome.size(), biome_name])
-	plot_positions_changed.emit(biome_positions, biome_name)
 
 
 func _get_biome_plot_layout_positions(biome_name: String, plot_count: int, viewport_size: Vector2) -> Array[Vector2]:
@@ -610,7 +605,7 @@ func inject_farm(farm_ref: Node) -> void:
 		update_tile_from_farm(pos)
 
 	# PHASE 4: Connect to farm signals so PlotGridDisplay updates when plots change
-	# PlotGridDisplay is plot/topology only; QuantumForceGraph owns the bubble visuals.
+	# PlotGridDisplay is plot/topology only; the field owns the bubble visuals.
 	# We keep these connections for tile state, selection, and plot-side feedback.
 	# NOTE: _verbose may be null if called before node is in tree (pre-injection)
 	if farm.has_signal("plot_planted"):
@@ -782,6 +777,10 @@ func set_plot_checked(pos: Vector2i, is_checked: bool) -> void:
 	# Args:
 	# pos: Grid position of the plot
 	# is_checked: Whether the plot should show as checked
+	if is_checked:
+		selected_plots[pos] = true
+	else:
+		selected_plots.erase(pos)
 	if tiles.has(pos):
 		tiles[pos].set_checkbox_selected(is_checked)
 		_verbose.debug("ui", "☑" if is_checked else "☐", "Checkbox: %s" % pos)
@@ -1241,17 +1240,7 @@ func _get_quad_screen_positions() -> Array[Vector2]:
 	return positions
 
 
-## PARAMETRIC POSITIONING - PUBLIC API FOR QUANTUM GRAPH
-
-func get_classical_plot_positions() -> Dictionary:
-	# Get parametric plot positions for QuantumForceGraph tethering
-	#
-	# Returns: Dictionary mapping Vector2i (grid position) → Vector2 (screen position)
-	#
-	# This allows QuantumForceGraph to read plots as the foundation and tether
-	# quantum bubbles to fixed plot positions.
-	return classical_plot_positions.duplicate()
-
+## PARAMETRIC POSITIONING - PUBLIC API
 
 func get_plot_position(grid_pos: Vector2i) -> Vector2:
 	# Get parametric screen position for a specific plot
@@ -1288,7 +1277,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
-			# Right click = the hat's hold verb (Ace: Q, gather). Consume press AND
+			# Right click = the hat's hold verb (gather). Consume press AND
 			# release so nothing else (menus, other handlers) sees the right button
 			# over a plot.
 			var rpos = _get_plot_at_screen_position(event.global_position)
@@ -1297,11 +1286,10 @@ func _input(event: InputEvent) -> void:
 					instrument_input.handle_bubble_hold(rpos)
 				get_viewport().set_input_as_handled()
 		elif event.button_index == MOUSE_BUTTON_MIDDLE:
-			# Middle click = the E key (Pause), through the key's own route.
+			# Middle click = the Pause verb, by its action id on any hat.
 			if event.pressed:
-				var mid_shell = InstrumentLocator.resolve_player_shell(self)
-				if mid_shell != null and mid_shell.has_method("_route_action_key"):
-					mid_shell._route_action_key("E")
+				if instrument_input != null and instrument_input.has_method("invoke_verb"):
+					instrument_input.invoke_verb("pause")
 				get_viewport().set_input_as_handled()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:

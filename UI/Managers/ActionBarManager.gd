@@ -151,12 +151,12 @@ func _on_parent_resized() -> void:
 
 ## Layout: top → bottom (re-banded 2026-08-24: hats+mode moved to the bottom,
 ## "close to the actions" — owner ask; was top idx 0)
-##   top idx 0: menu (ZXCVBNM surface ring, RIGHT — left half now empty
+##   top idx 0: menu (Farm, page arrows, System; RIGHT — left half now empty
 ##              transparent space, not a styled box: SelectionButtonRow's
 ##              dressing tray only ever hugs its own chip hull, never the full
 ##              band, so an empty half reads as open space, not the old muck)
 ##   [TimeBar band — not a chip band: the timeline strip PlayerShell owns.
-##              ClockSpeedRow (⏪ ⏸ ⏩) rides its LEFT end; MultiSelectToggle
+##              ClockSpeedRow (− ⏸ +) rides its LEFT end; MultiSelectToggle
 ##              (one / MULTI) rides the RIGHT. TYUIOP biomes = the field's
 ##              portal rail + keyboard ring.]
 ##   [open farm view / game space — PlotTile cyan border is plot selection UI]
@@ -266,7 +266,7 @@ func _position_clock_row() -> void:
 func _position_multi_select_row() -> void:
 	# SAME TimeBar band as the transport, RIGHT end. MultiSelectToggle's own
 	# ALIGNMENT_END hugs that edge; the row itself is full-width IGNORE so
-	# it never steals clicks from the ⏪⏸⏩ chips on the left.
+	# it never steals clicks from the −⏸+ chips on the left.
 	if not multi_select_row:
 		return
 	var parent = multi_select_row.get_parent()

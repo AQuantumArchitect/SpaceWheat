@@ -21,6 +21,41 @@ extends RefCounted
 ## pending-confirmation guard), and open/close/input-swallow wiring
 ## (per-overlay, with z-order/input-routing regression history #197/#243).
 
+## A pager button: at least 44 rendered pixels square, however the window is stretched.
+class PageButton extends Label:
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_ENTER_TREE:
+			fit_touch()
+			var port := get_viewport()
+			if not port.size_changed.is_connected(fit_touch):
+				port.size_changed.connect(fit_touch)
+
+	func fit_touch() -> void:
+		var hit: float = OverlayChrome.touch_hit(self)
+		custom_minimum_size = Vector2(maxf(60.0, hit), hit)
+
+
+## 44 rendered pixels in `node`'s canvas units (the canvas is stretched to the window).
+static func touch_hit(node: Control) -> float:
+	var port := node.get_viewport()
+	var scale: float = port.get_stretch_transform().get_scale().y if port != null else 1.0
+	return ceilf(44.0 / clampf(scale, 0.25, 1.0))
+
+
+## Kept in the fixed title row so a long body never scrolls the exit away.
+static func page_button(text: String, hint: String, action: Callable) -> Label:
+	var chip := PageButton.new()
+	chip.text = text
+	chip.tooltip_text = hint
+	chip.custom_minimum_size = Vector2(60, 44)
+	chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	chip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	chip.add_theme_font_size_override("font_size", 18)
+	chip.add_theme_stylebox_override("normal", UIStyleFactory.create_card_style())
+	ClickableText.attach(chip, ClickableText.Kind.LINK, action.unbind(1))
+	return chip
+
+
 ## "[K]" key chip label.
 static func key_chip(
 	key_str: String,

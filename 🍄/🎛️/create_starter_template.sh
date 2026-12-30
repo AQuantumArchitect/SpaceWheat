@@ -93,7 +93,7 @@ while IFS= read -r biome; do
   if [[ -n "$biome" ]]; then
     BIOME_ARGS+=(--unlock-biome "$biome")
   fi
-done < <(python3 -c "import json; data=json.load(open('$CONFIG_FILE')); [print(b) for b in data.get('unlocked_biomes', [])]")
+done < <(python3 -c "import json; data=json.load(open('$CONFIG_FILE')); [print(b) for b in data.get('charted', [])]")
 
 ACTIVE_BIOME=$(python3 -c "import json; print(json.load(open('$CONFIG_FILE')).get('active_biome', 'Village'))")
 

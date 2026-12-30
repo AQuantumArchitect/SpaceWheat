@@ -203,9 +203,9 @@ def cmd_look(seat: str) -> dict:
     return {"ok": True, "screen_text": screen, "field": field, "plots": plots,
             "wearing_hat": frame,
             "wallet": rs.get("resources", rs.get("snapshot", {})),
-            "biome_tabs": [{"key": s.get("key"), "biome": s.get("biome"),
+            "biome_tabs": [{"key": s.get("key"), "biome": s.get("name"),
                             "orb_center": s.get("orb_center")}
-                           for s in slots.get("slots", []) if s.get("biome")],
+                           for s in slots.get("parent_ring", []) if s.get("charted")],
             "active_biome": slots.get("active", ""),
             "buttons": buttons}
 

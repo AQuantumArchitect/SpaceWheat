@@ -64,6 +64,7 @@ func _run() -> void:
 		_fail("boot did not yield a farm")
 		return
 	var farm = app_root.game_root.farm
+	preload("res://tests/chart_opening.gd").charge(farm)
 	# This probe is about the lookahead/market plumbing, not attention (#75):
 	# keep the world awake with every plot dark.
 	farm.biome_evolution_batcher.attention_gate_enabled = false
@@ -92,8 +93,9 @@ func _run() -> void:
 	var lattice = farm._ensure_market_lattice()
 
 	# offers: the Market tab on open ground lists channels.
-	await _press(KEY_C, 5)
-	await _press(KEY_Y, 5)
+	shell.overlay_manager.show_page("quests/deals")
+	for _f in range(5):
+		await process_frame
 	var board = get_root().get_tree().get_first_node_in_group("quest_board")
 	if board == null or not board.visible or board.frame_id != "deals":
 		_fail("the board did not open on Deals")

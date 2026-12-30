@@ -34,13 +34,14 @@ const DEFAULT_TIMESCALE_OBJECTIVE: Dictionary = {
 
 signal action_performed(action: String, result: Dictionary)
 signal plot_check_changed(position: Vector2i, is_checked: bool)
+## The remembered pick moved with its row (a Cull packed the rows); INVALID_POSITION when its place is gone.
+signal selected_position_moved(position: Vector2i)
 
 # ============================================================================
 # STATE
 # ============================================================================
 
 var farm: Node = null
-var fractal_world = null
 
 ## Terminal pool (instrument owns its measurement probes)
 var terminal_pool = null
@@ -59,7 +60,7 @@ var current_submenu_data: Dictionary = {}
 var submenu_page: int = 0
 
 ## Active archetype frame (hat row 4-0). Empty string (FRAME_NULL) = no hat.
-var current_frame: String = ToolConfig.FRAME_ACE
+var current_frame: String = ToolConfig.DEFAULT_FRAME
 var _timescale_objective: Dictionary = DEFAULT_TIMESCALE_OBJECTIVE.duplicate(true)
 
 ## Cached autoload references
@@ -155,6 +156,16 @@ func clear_checked_plots() -> void:
 
 func get_checked_plots() -> Array[Vector2i]:
 	return checked_plots.duplicate()
+
+
+## The plots moved under the selection: the picks follow, and say so, so every view keyed by
+## position (the rack's checkboxes and ring, the field's marks) follows too.
+func follow_moved_positions(selected: Vector2i, checked: Array) -> void:
+	clear_checked_plots()
+	set_checked_plots(checked)
+	if selected != last_selected_position:
+		last_selected_position = selected
+		selected_position_moved.emit(selected)
 
 
 func set_checked_plots(positions: Array) -> void:
@@ -579,12 +590,13 @@ func action_pop(grid_pos: Vector2i) -> Dictionary:
 
 	_detach_terminal_from_plot(terminal)
 	var result = ProbeActions.action_pop(terminal, terminal_pool, economy, farm)
-	if not result.get("success", false) or bool(result.get("noop", false)):
+	if not result.get("released", false):
 		# The probe was not released: a refused gather (short 🧺, cost commit
-		# failure, …) or a no-op. Left detached, the plot is dead — Attend
-		# says "already attended" (pool still binds the register), Strike
-		# says "Unattended", Gather says "No terminal" (playtest
-		# 2026-10-29). Put the probe back.
+		# failure, …), a no-op, or a probe the chart holds (its bank is paid
+		# and it stays on). Left detached, the plot is dead — Attend says
+		# "already attended" (pool still binds the register), Strike says
+		# "Unattended", Gather says "No terminal" (playtest 2026-10-29). Put
+		# the probe back.
 		_reattach_terminal_to_plot(terminal)
 	if bool(result.get("noop", false)):
 		return result
@@ -607,7 +619,7 @@ func _open_market_commitments() -> Array:
 		var what := GlyphLanguage.count(str(q.get("resource", "")), qty) if qty > 1 else str(q.get("resource", ""))
 		var faction := str(q.get("faction", ""))
 		if faction != "":
-			what = "%s for %s" % [what, faction]
+			what = "%s for %s" % [what, FactionRegistry.display_name(faction)]
 		what = what.strip_edges()
 		out.append(what if what != "" else str(q.get("display_name", "a commitment")))
 	return out
@@ -623,7 +635,7 @@ func action_reap() -> Dictionary:
 		var result_blocked := {
 			"success": false,
 			"error": "commitments_outstanding",
-			"message": "Reap is blocked — %s still open. Fill or drop them on the Deals page (C)." % ", ".join(open_holds),
+			"message": "Reap is blocked — %s still open. Fill or drop them on the Deals page." % ", ".join(open_holds),
 		}
 		_emit_farm_action("reap", result_blocked)
 		return result_blocked
@@ -699,31 +711,18 @@ func action_remove_gates(positions: Array[Vector2i]) -> Dictionary:
 # GROUP 4: META ACTIONS
 # ============================================================================
 
-func _register_is_bound(biome, qid: int) -> bool:
-	if terminal_pool == null or biome == null:
-		return false
-	var bname := BiomeBase.type_name(biome)
-	for terminal in terminal_pool.get_all_terminals():
-		if terminal.is_bound and str(terminal.bound_biome_name) == bname \
-				and int(terminal.bound_register_id) == qid:
-			return true
-	return false
-
-
 func _blank_register_id(biome) -> int:
-	# Gathered-empty seats stay inside nq. Plant reuses an unbound register.
+	# The first register that carries no word (an axis with a pole missing). Only
+	# such a register is written over by Grow: a seated word is never relabelled,
+	# probed or not, so a full ring of words refuses and Cull makes the room.
 	if biome == null or biome.quantum_computer == null \
 			or biome.quantum_computer.register_map == null:
 		return -1
 	var rm = biome.quantum_computer.register_map
-	var qid := int(current_plot_idx)
-	if qid < 0 or qid >= int(rm.num_qubits):
-		return -1
-	var ax: Dictionary = rm.axis(qid) if rm.has_method("axis") else {}
-	if str(ax.get("north", "")) == "" or str(ax.get("south", "")) == "":
-		return qid
-	if not _register_is_bound(biome, qid):
-		return qid
+	for qid in range(int(rm.num_qubits)):
+		var ax: Dictionary = rm.axis(qid) if rm.has_method("axis") else {}
+		if str(ax.get("north", "")) == "" or str(ax.get("south", "")) == "":
+			return qid
 	return -1
 
 
@@ -797,16 +796,11 @@ func action_inject_icon_pair(biome_name: String, icon: Dictionary) -> Dictionary
 			return {"success": false, "error": "cost_commit_failed", "message": "Icon injection failed: unable to spend cost."}
 		if farm and farm.has_method("discover_icon"):
 			farm.discover_icon(north_emoji, south_emoji)
-		# Fractal: latent child world for this qubit axis
+		# The register was written: a stored inside bound to its old pair is discarded.
 		var _qid := int(result.get("qubit_index", -1))
 		if _qid < 0 and biome.quantum_computer and biome.quantum_computer.register_map:
 			_qid = max(0, biome.quantum_computer.register_map.num_qubits - 1)
-		var _icon_name := "%s/%s" % [north_emoji, south_emoji]
-		var _fw = _fractal()
-		if _fw:
-			var _fr = _fw.on_inject(biome_name, _qid, _icon_name, north_emoji, south_emoji)
-			result["fractal_child_id"] = _fr.get("child_id", "")
-			result["fractal"] = _fr
+		result["fractal_child_id"] = _note_register_written(biome_name, _qid, north_emoji, south_emoji)
 		result["north_emoji"] = north_emoji
 		result["south_emoji"] = south_emoji
 		result["biome"] = biome_name
@@ -827,14 +821,15 @@ func action_inject_icon_pair(biome_name: String, icon: Dictionary) -> Dictionary
 	return result
 
 
-## A word the player has just earned (incorporated, or taught by the Millwright)
-## takes a seat in TheDemos, the home country: a new register while there is
-## room, else it replaces the 6th location. No cost: the ritual already paid.
-func seat_icon_in_demos(north_emoji: String, south_emoji: String) -> Dictionary:
-	const HOME := "TheDemos"
+## A word the player has just earned (incorporated, or taught by the Millwright),
+## or one a door of the tree promises, takes a seat in a graph: a new register
+## while there is room, else it replaces the last register that is neither kept
+## by an authored place nor holds a charted inside. No cost: the ritual or the
+## door already paid. Refuses with no_free_seat when every register is spoken for.
+func seat_icon(biome_name: String, north_emoji: String, south_emoji: String) -> Dictionary:
 	if not farm or north_emoji == "" or south_emoji == "" or north_emoji == south_emoji:
 		return {"success": false, "error": "invalid_icon"}
-	var biome = _resolve_biome(HOME)
+	var biome = _resolve_biome(biome_name)
 	if biome == null or biome.quantum_computer == null or biome.quantum_computer.register_map == null:
 		return {"success": false, "error": "no_home"}
 	var rm = biome.quantum_computer.register_map
@@ -843,25 +838,43 @@ func seat_icon_in_demos(north_emoji: String, south_emoji: String) -> Dictionary:
 		var a := str(ax.get("north", ""))
 		var b := str(ax.get("south", ""))
 		if (a == north_emoji and b == south_emoji) or (a == south_emoji and b == north_emoji):
-			return {"success": true, "already_seated": true, "biome": HOME, "qubit_index": q}
+			return {"success": true, "already_seated": true, "biome": biome_name, "qubit_index": q}
 	var count := int(rm.num_qubits)
+	var target := -1
 	var result: Dictionary
 	if count < _get_max_biome_qubits():
 		result = biome.expand_quantum_system(north_emoji, south_emoji)
 	else:
-		result = biome.relabel_axis(mini(5, count - 1), north_emoji, south_emoji)
+		var graph_id: String = farm.world_tree.node_for_biome(biome_name)
+		target = farm.world_tree.seat_target(graph_id)
+		if target < 0:
+			return {"success": false, "error": "no_free_seat", "biome": biome_name,
+				"message": "Every register of %s holds a place or a charted inside. Cull one to make room." % biome_name}
+		result = biome.relabel_axis(target, north_emoji, south_emoji)
 	if not result.get("success", false):
 		return result
 	var qid := int(result.get("qubit_index", -1))
 	if qid < 0:
-		qid = int(rm.num_qubits) - 1 if count < _get_max_biome_qubits() else mini(5, count - 1)
-	var fw = _fractal()
-	if fw:
-		fw.on_inject(HOME, qid, "%s/%s" % [north_emoji, south_emoji], north_emoji, south_emoji)
-	_reveal_injected_register(HOME, qid)
-	result["biome"] = HOME
+		qid = int(rm.num_qubits) - 1 if target < 0 else target
+	result["fractal_child_id"] = _note_register_written(biome_name, qid, north_emoji, south_emoji)
+	_reveal_injected_register(biome_name, qid)
+	result["biome"] = biome_name
 	result["qubit_index"] = qid
 	return result
+
+
+## A register of a graph was written: the tree forgets an uncharted inside it
+## held under another pair (bound to the register, not to the word).
+func _note_register_written(biome_name: String, register_id: int, north_emoji: String, south_emoji: String) -> String:
+	if farm == null or farm.world_tree == null:
+		return ""
+	var graph_id: String = farm.world_tree.node_for_biome(biome_name)
+	if graph_id == "":
+		return ""
+	farm.world_tree.on_register_written(graph_id, register_id, WorldTree.pair_of(north_emoji, south_emoji))
+	# The inside this register now holds (minted latent, not charted): the story bridge
+	# explains its door the first time one opens.
+	return farm.world_tree.node_at(graph_id, register_id)
 
 
 func _reveal_injected_register(biome_name: String, qubit_index: int) -> void:
@@ -881,7 +894,13 @@ func _reveal_injected_register(biome_name: String, qubit_index: int) -> void:
 		return
 
 
-func action_remove_icon(biome_name: String, grid_pos: Vector2i) -> Dictionary:
+## Cull: remove the node under the cursor and everything charted inside it.
+## The gate is data (Farm.can_cull: the root, the place you stand on, a register
+## an authored place hangs from, the last icon). It costs the Trim price, pays
+## out the liquidation of every inside it closes (Farm.close_inside, the one
+## liquidation function), lets go of the probe the chart held on the register,
+## and takes the register out of the graph.
+func action_cull(biome_name: String, grid_pos: Vector2i) -> Dictionary:
 	if not farm:
 		return {"success": false, "error": "no_farm", "message": "Farm not initialized"}
 
@@ -892,50 +911,60 @@ func action_remove_icon(biome_name: String, grid_pos: Vector2i) -> Dictionary:
 	var qc = biome.quantum_computer
 	var rm = qc.register_map
 
-	if rm.num_qubits < 2:
-		return {"success": false, "error": "minimum_reached", "message": "Cannot remove last icon"}
-
-	# THE slot→qubit law (PlotRegisterResolver) picks the trim target. The old
-	# path defaulted to the LAST qubit whenever the focused plot's terminal
-	# check failed, so trims removed Beacon / Lumber / the just-planted Eagle
-	# instead of the selected plot (scout run 2026-07-16 — three trims, zero
-	# hit their target). Removing the wrong plot is worse than refusing:
-	# refusal is loud, same law as gate targeting.
+	# THE slot→qubit law (PlotRegisterResolver) picks the target. Removing the
+	# wrong plot is worse than refusing: refusal is loud, same law as gate targeting.
 	var res: Dictionary = PlotRegisterResolver.resolve(farm, grid_pos)
-	if int(res.get("register_id", -1)) < 0 or res.get("biome") != biome:
-		return {"success": false, "error": "no_target",
-				"message": "Trim needs a focused plot in this biome — G H J K L ; picks one."}
-	var target_qubit: int = int(res.get("register_id"))
+	var target_qubit := int(res.get("register_id", -1))
+	if res.get("biome") != biome:
+		target_qubit = -1
+	var gate: Dictionary = farm.can_cull(biome_name, target_qubit)
+	if not bool(gate.get("ok", false)):
+		return {"success": false, "blocked": true, "error": str(gate.get("error", "blocked")),
+			"message": str(gate.get("message", "Cull blocked"))}
+	var node_id := str(gate.get("node_id", ""))
 	var icon_to_remove: Dictionary = _get_icon_for_qubit(rm, target_qubit)
+	if icon_to_remove.is_empty():
+		return {"success": false, "error": "no_icon_found", "message": "Could not find icon to remove"}
 
 	var removal_context = {"north_emoji": icon_to_remove.get("north", ""), "south_emoji": icon_to_remove.get("south", "")}
-	var cost_gate = preflight_action_cost("remove_icon", removal_context)
+	var cost_gate = preflight_action_cost("cull", removal_context)
 	if not cost_gate.get("ok", true):
 		var cost = cost_gate.get("cost", {})
 		return {
 			"success": false,
 			"error": "insufficient_resources",
-			"message": "Need %d %s to remove signature." % [cost.values()[0], cost.keys()[0]] if not cost.is_empty() else "Insufficient resources"
+			"message": "Need %d %s to cull." % [cost.values()[0], cost.keys()[0]] if not cost.is_empty() else "Insufficient resources"
 		}
+	# Pay before anything is closed: a Cull that cannot pay changes nothing.
+	if not bool(commit_action_cost("cull", removal_context, "cull").get("ok", false)):
+		return {"success": false, "error": "cost_commit_failed", "message": "Cull failed: unable to spend cost."}
 
-	if icon_to_remove.is_empty():
-		return {"success": false, "error": "no_icon_found", "message": "Could not find icon to remove"}
-
+	var closed: Dictionary = {}
+	if bool(gate.get("charted", false)):
+		closed = farm.close_inside(node_id)
+		if not bool(closed.get("success", false)):
+			return closed
 	_unbind_terminals_for_register(biome, target_qubit)
+	farm.world_tree.remove(node_id)
 
 	var result = _shrink_quantum_system(biome, target_qubit, icon_to_remove)
-
 	if result.get("success", false):
-		if not bool(commit_action_cost("remove_icon", removal_context, "remove_icon").get("ok", false)):
-			return {"success": false, "error": "cost_commit_failed", "message": "Remove signature failed: unable to spend cost."}
 		_reindex_bound_terminals(biome, target_qubit)
-		_log("info", "instrument", "-", "Removed icon %s/%s from %s" % [
+		farm.pack_register_columns(biome_name, target_qubit)
+		farm.world_tree.reindex_after_shrink(str(gate.get("graph_id", "")), target_qubit)
+		farm.world_tree_changed.emit()
+		result["node_id"] = node_id
+		result["closed"] = closed.get("closed", [])
+		result["liquidation"] = closed.get("liquidation", {})
+		result["cost"] = cost_gate.get("cost", {})
+		result["biome"] = biome_name
+		_log("info", "instrument", "-", "Culled icon %s/%s from %s" % [
 			icon_to_remove.get("north", "?"), icon_to_remove.get("south", "?"), biome_name
 		])
 		# Emojis withdrawn from the social fabric — tell the story substrate.
 		_notify_story([icon_to_remove.get("north", ""), icon_to_remove.get("south", "")], "remove")
 
-	action_performed.emit("remove_icon", result)
+	action_performed.emit("cull", result)
 	return result
 
 
@@ -1007,7 +1036,7 @@ func action_incorporate(qubit_idx: int = -1) -> Dictionary:
 	# `already_known`: the Berry-phase entry was genuinely consumed either
 	# way, that's the real "ritual completed" signal — but NOT on the
 	# north-conflict silent-fail branch below, where the word was never
-	# learned. Gates fractal descent (FractalWorldService.enter_icon).
+	# learned. Gates charting a generated inside (WorldTree.can_chart).
 	if (added or already_known) and farm.has_method("mark_icon_incorporated"):
 		farm.mark_icon_incorporated(north, south)
 
@@ -1020,7 +1049,7 @@ func action_incorporate(qubit_idx: int = -1) -> Dictionary:
 	else:
 		_log("info", "instrument", "🧬", "Berry counted; %s/%s NOT learned — north %s already anchors a signature word" % [north, south, north])
 	if added or already_known:
-		seated = seat_icon_in_demos(north, south)
+		seated = seat_icon(farm.world_tree.root_name(), north, south)
 	var result := {
 		"success": true,
 		"new_icon": added,
@@ -1166,42 +1195,6 @@ func action_set_active_icon_slot(slot_idx: int, icon_idx: int) -> void:
 		return
 	farm.set_active_icon_slot(slot_idx, icon_idx)
 	action_performed.emit("set_active_icon_slot", {"slot": slot_idx, "icon": icon_idx})
-
-
-func action_discover_biome() -> Dictionary:
-	if not farm:
-		return {"success": false, "error": "no_farm", "message": "Farm not ready"}
-	if not farm.has_method("discover_biome"):
-		return {"success": false, "error": "no_method", "message": "Farm cannot discover biomes"}
-
-	var result = farm.discover_biome()
-	action_performed.emit("discover_biome", result)
-	return result
-
-
-func action_remove_biome() -> Dictionary:
-	if not farm:
-		return {"success": false, "error": "no_farm", "message": "Farm not ready"}
-	if not farm.has_method("remove_biome"):
-		return {"success": false, "error": "no_method", "message": "Farm cannot remove biomes"}
-
-	var result = farm.remove_biome()
-	action_performed.emit("remove_biome", result)
-	return result
-
-
-func action_cycle_biome() -> Dictionary:
-	var active_biome_mgr = _get_autoload("ActiveBiomeManager")
-	if not active_biome_mgr:
-		return {"success": false, "error": "no_biome_manager", "message": "ActiveBiomeManager not available"}
-
-	var old_biome = active_biome_mgr.get_active_biome()
-	active_biome_mgr.cycle_next()
-	var new_biome = active_biome_mgr.get_active_biome()
-
-	var result = {"success": true, "old_biome": old_biome, "new_biome": new_biome}
-	action_performed.emit("cycle_biome", result)
-	return result
 
 
 # ============================================================================
@@ -1691,7 +1684,7 @@ func probe_cycle(biome_name: String, register_id: int = -1) -> Dictionary:
 		return {"success": false, "error": "unknown_biome"}
 
 	_notify_autoload("ActiveBiomeManager", "set_active_biome", [biome_name])
-	_notify_autoload("ObservationFrame", "set_neutral_biome", [biome_name])
+
 
 	var attend = ProbeActions.action_attend(terminal_pool, biome, economy, register_id)
 	if not attend.get("success", false):
@@ -1714,7 +1707,7 @@ func probe_cycle(biome_name: String, register_id: int = -1) -> Dictionary:
 
 	_detach_terminal_from_plot(terminal)
 	var pop = ProbeActions.action_pop(terminal, terminal_pool, economy, farm)
-	if not pop.get("success", false):
+	if not pop.get("released", false):
 		_reattach_terminal_to_plot(terminal)
 	_emit_farm_action("pop", pop)
 
@@ -1797,11 +1790,12 @@ func victory_lap() -> Dictionary:
 			continue
 		_detach_terminal_from_plot(terminal)
 		var pop = ProbeActions.action_pop(terminal, terminal_pool, economy, farm)
+		if not pop.get("released", false):
+			_reattach_terminal_to_plot(terminal)
 		if pop.get("success", false):
 			harvest_total += 1
 			_emit_farm_action("pop", pop)
 		else:
-			_reattach_terminal_to_plot(terminal)
 			harvest_failures.append({
 				"terminal": terminal.terminal_id,
 				"error": str(pop.get("error", "unknown")),
@@ -1881,11 +1875,12 @@ func victory_lap_partial(selected_biomes: Array[String] = [], max_registers: int
 		_emit_farm_action("measure", measure)
 		_detach_terminal_from_plot(terminal)
 		var pop = ProbeActions.action_pop(terminal, terminal_pool, economy, farm)
+		if not pop.get("released", false):
+			_reattach_terminal_to_plot(terminal)
 		if pop.get("success", false):
 			popped_total += 1
 			_emit_farm_action("pop", pop)
 		else:
-			_reattach_terminal_to_plot(terminal)
 			pop_failures.append({"biome": t_biome, "error": str(pop.get("error", "unknown"))})
 
 	var milk_amount = 0.0
@@ -1918,6 +1913,15 @@ func configure_seed_state(cmd: Dictionary) -> Dictionary:
 			qm.clear_all_quests()
 			out["quests_cleared"] = true
 
+	# A name the world tree has no row for is not in this campaign: refuse the whole seed, naming it.
+	if farm and farm.world_tree != null:
+		var no_row: Array[String] = []
+		for seeded_name in _sanitize_biomes(cmd.get("charted", [])) + _sanitize_biomes([str(cmd.get("active_biome", ""))]):
+			if seeded_name != "" and farm.world_tree.node_for_biome(seeded_name) == "":
+				no_row.append(seeded_name)
+		if not no_row.is_empty():
+			return {"ok": false, "error": "not_in_tree", "not_in_tree": no_row}
+
 	var known_icons = _sanitize_known_icons(cmd.get("known_icons", []))
 	if not known_icons.is_empty():
 		if farm and farm.has_method("set_known_icons"):
@@ -1925,32 +1929,29 @@ func configure_seed_state(cmd: Dictionary) -> Dictionary:
 		gsm.current_state.known_icons = known_icons.duplicate(true)
 		out["known_icons"] = known_icons
 
-	var unlocked_biomes = _sanitize_biomes(cmd.get("unlocked_biomes", []))
-	if not unlocked_biomes.is_empty():
-		gsm.current_state.unlocked_biomes = unlocked_biomes.duplicate()
-		if unlocked_biomes.size() > 0 and str(gsm.current_state.active_biome_name) == "":
-			gsm.current_state.active_biome_name = str(unlocked_biomes[0])
-		out["unlocked_biomes"] = unlocked_biomes
-		var default_pool: Array[String] = []
-		var obs = _get_autoload("ObservationFrame")
-		if obs and obs.has_method("get_loadable_biomes"):
-			default_pool = obs.get_loadable_biomes()
-		var pool: Array[String] = []
-		for biome_name in default_pool:
-			if biome_name not in unlocked_biomes:
-				pool.append(biome_name)
-		gsm.current_state.unexplored_biome_pool = pool
-		_notify_autoload("ActiveBiomeManager", "set_biome_order", [unlocked_biomes])
-
-	var unexplored_biomes = _sanitize_biomes(cmd.get("unexplored_biomes", []))
-	if not unexplored_biomes.is_empty():
-		gsm.current_state.unexplored_biome_pool = unexplored_biomes.duplicate()
-		out["unexplored_biomes"] = unexplored_biomes
+	# Charted places are restored through the tree, in list order, with no gate and
+	# no price. A name the tree has no row for, or whose parent is not charted, is
+	# reported and not loaded.
+	var charted = _sanitize_biomes(cmd.get("charted", []))
+	if not charted.is_empty() and farm and farm.world_tree != null:
+		var restored: Array[String] = []
+		var not_in_tree: Array[String] = []
+		for biome_name in charted:
+			var node_id: String = farm.world_tree.node_for_biome(biome_name)
+			var up: String = farm.world_tree.parent(node_id)
+			if node_id == "" or (up != "" and not farm.world_tree.is_charted(up)):
+				not_in_tree.append(biome_name)
+				continue
+			if bool(farm.restore_charted(node_id).get("success", false)):
+				restored.append(biome_name)
+			else:
+				not_in_tree.append(biome_name)
+		out["charted"] = restored
+		if not not_in_tree.is_empty():
+			out["not_in_tree"] = not_in_tree
 
 	var active_biome = str(cmd.get("active_biome", ""))
 	if active_biome != "":
-		gsm.current_state.active_biome_name = active_biome
-		_notify_autoload("ObservationFrame", "set_neutral_biome", [active_biome])
 		_notify_autoload("ActiveBiomeManager", "set_active_biome", [active_biome])
 		out["active_biome"] = active_biome
 
@@ -2071,10 +2072,7 @@ func _resolve_current_biome_for_quests():
 		var active_biome_mgr = _get_autoload("ActiveBiomeManager")
 		if active_biome_mgr and active_biome_mgr.has_method("get_active_biome"):
 			biome_name = str(active_biome_mgr.get_active_biome())
-	if biome_name == "":
-		var obs = _get_autoload("ObservationFrame")
-		if obs and obs.has_method("get_neutral_biome"):
-			biome_name = str(obs.get_neutral_biome())
+
 	if farm and farm.grid and farm.grid.has_biomes():
 		if biome_name != "" and farm.grid.has_biome(biome_name):
 			return farm.grid.get_biome(biome_name)
@@ -2389,6 +2387,8 @@ func _shrink_quantum_system(biome, qubit_to_remove: int, icon: Dictionary) -> Di
 	if biome.viz_cache:
 		biome.viz_cache.clear_metadata()
 	biome._seed_viz_metadata()
+	# H changed: the cached gap and Var(H) are stale, as after an expand.
+	biome._mark_lookahead_dirty()
 	biome.notify_icons_changed()
 
 	return {
@@ -2597,57 +2597,45 @@ func _log(level: String, category: String, emoji: String, message: String) -> vo
 	VerboseHelper.log(level, category, emoji, message)
 
 
-func _fractal():
+## Chart: the one way into a graph. The register names the node under the cursor
+## (the G ring of the biome you stand in); Farm.chart pays, builds and stands in.
+func action_chart(biome_name: String = "", register_id: int = -1) -> Dictionary:
 	if farm == null:
 		var resolved = InstrumentLocator.resolve_active_farm_main_loop()
 		if resolved:
 			farm = resolved
-	if fractal_world == null:
-		var FWS = load("res://Core/Instrumentation/FractalWorldService.gd")
-		if FWS == null:
-			push_error("FractalWorldService failed to load")
-			return null
-		fractal_world = FWS.new()
-	if fractal_world and farm:
-		fractal_world.bind_farm(farm)
-	return fractal_world
-
-
-func action_enter_icon(biome_name: String = "", register_id: int = -1) -> Dictionary:
-	var fw = _fractal()
-	if fw == null:
-		return {"success": false, "error": "no_fractal", "message": "FractalWorldService unavailable"}
+	if farm == null or farm.world_tree == null:
+		return {"success": false, "error": "no_farm", "message": "Farm not ready"}
 	var bname := biome_name
 	if bname == "":
 		var abm = _get_autoload("ActiveBiomeManager")
 		if abm and abm.has_method("get_active_biome"):
 			bname = str(abm.get_active_biome())
-	if register_id < 0:
-		# default: last qubit of biome
-		var biome = _resolve_biome(bname)
-		if biome and biome.quantum_computer and biome.quantum_computer.register_map:
-			register_id = max(0, biome.quantum_computer.register_map.num_qubits - 1)
-	if bname == "" or register_id < 0:
-		return {"success": false, "error": "no_target", "message": "enter_icon needs biome and register_id"}
-	var result = fw.enter_icon(bname, register_id)
-	action_performed.emit("enter_icon", result)
+	var graph_id: String = farm.world_tree.node_for_biome(bname)
+	if bname == "" or graph_id == "" or register_id < 0:
+		return {"success": false, "error": "no_target", "message": "chart needs a biome and a register"}
+	var node_id: String = farm.world_tree.node_at(graph_id, register_id)
+	if node_id == "":
+		return {"success": false, "error": "no_child", "message": "Nothing opens inside register %d" % register_id}
+	var result: Dictionary = farm.chart(node_id)
+	action_performed.emit("chart", result)
 	return result
 
 
-func action_ascend_fractal() -> Dictionary:
-	var fw = _fractal()
-	if fw == null:
-		return {"success": false, "error": "no_fractal", "message": "FractalWorldService unavailable"}
-	var result = fw.ascend()
-	action_performed.emit("ascend_fractal", result)
+## Up: a free step out to the graph that holds this one.
+func action_ascend() -> Dictionary:
+	if farm == null:
+		var resolved = InstrumentLocator.resolve_active_farm_main_loop()
+		if resolved:
+			farm = resolved
+	if farm == null:
+		return {"success": false, "error": "no_farm", "message": "Farm not ready"}
+	var result: Dictionary = farm.go_up()
+	action_performed.emit("ascend", result)
 	return result
 
 
-func action_fractal_atlas() -> Dictionary:
-	var fw = _fractal()
-	if fw == null:
-		return {"success": false, "error": "no_fractal", "message": "FractalWorldService unavailable"}
-	fw.ensure_root_from_active()
-	var snap = fw.snapshot()
-	var exp = fw.export_all()
-	return {"success": true, "atlas": snap, "export": exp}
+func action_world_tree() -> Dictionary:
+	if farm == null or farm.world_tree == null:
+		return {"success": false, "error": "no_tree", "message": "The world tree is not built"}
+	return {"success": true, "world_tree": farm.world_tree.to_dict()}

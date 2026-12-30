@@ -5,7 +5,6 @@ extends RefCounted
 ##
 ## Owns:
 ## - Boot request normalization (slot/scenario/headless argument shapes)
-## - Initial biome name resolution from GameState.unlocked_biomes
 ## - Biome loadability checks against the BiomeRegistry
 ##
 ## Pure-data; no Node side effects. BootManager constructs one and delegates.
@@ -33,27 +32,6 @@ func normalize_boot_request(load_slot, scenario_id, headless: bool) -> Dictionar
 		"scenario_id": scenario_id,
 		"headless": headless,
 	})
-
-
-func resolve_initial_biome_names(state = null) -> Dictionary:
-	var names: Array[String] = []
-	if state and "unlocked_biomes" in state:
-		for raw_name in state.unlocked_biomes:
-			var biome_name := str(raw_name)
-			if biome_name != "" and biome_name not in names:
-				names.append(biome_name)
-
-	if names.is_empty():
-		return {"success": false, "error": "no_biomes", "message": "GameState.unlocked_biomes is empty"}
-
-	for biome_name in names:
-		if not is_loadable_biome(biome_name):
-			return {
-				"success": false,
-				"error": "unknown_biome",
-				"message": "Unknown initial biome '%s'" % biome_name
-			}
-	return {"success": true, "biomes": names}
 
 
 func is_loadable_biome(biome_name: String) -> bool:

@@ -42,8 +42,8 @@ var _content: Control = null
 ## True when the flag that spawned us is the demo's win (`win`, #123).
 var _won_demo: bool = false
 
-## The live cognifold field renderer (2D force graph OR 3D field), shown drifting
-## behind the ceremony. Null in 2D-absent/headless setups → opaque backdrop fallback.
+## The live cognifold field (QuantumField3D), shown drifting
+## behind the ceremony. Null in headless setups → opaque backdrop fallback.
 var _field: Node = null
 var _field_prev_process_mode: int = -1
 
@@ -71,7 +71,7 @@ func begin(farm: Node, shell: Node, flag: Dictionary = {}) -> void:
 	add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	# Let the live cognifold field (2D force graph or 3D field) drift behind the
+	# Let the live cognifold field (QuantumField3D) drift behind the
 	# ceremony instead of a near-opaque wall. If no renderer is reachable (headless
 	# / no viz), keep the original opaque backdrop — no crash, no regression.
 	var backdrop_target_a := 0.93

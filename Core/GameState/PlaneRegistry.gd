@@ -20,6 +20,8 @@ extends RefCounted
 # PLANES
 # =============================================================================
 
+const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
+
 const PLANE_COHERENT := "coherent"
 const PLANE_DISSIPATIVE := "dissipative"
 const PLANE_PROBE := "probe"
@@ -218,15 +220,9 @@ static func cycle_frame(plane_id: String, current_frame_id: String, step: int = 
 	return frames[posmod(idx + step, frames.size())]
 
 
-## Map active archetype frame to surface plane (post 2026-04-28 redistribution).
-## - Druid / Operator → coherent (unitary gates + entangling-gate craft)
-## - Spark → dissipative (Lindblad drain / transfer / pump)
-## - Ace → probe (attend / measure / harvest)
-## - Icon / Captain / Merchant → "" (meta / quest layer, owned by M / C)
-## - Null hat ("") → ""
+## Map the worn archetype frame to its surface plane. The plane is the hat's own
+## `plane` field in ToolConfig's table ("" for a hat in none of the three planes,
+## and for no hat), not a name listed here.
 static func plane_id_from_frame(frame_name: String) -> String:
-	match frame_name:
-		"druid", "operator": return PLANE_COHERENT
-		"spark": return PLANE_DISSIPATIVE
-		"ace": return PLANE_PROBE
-		_: return ""
+	var plane := ToolConfig.frame_plane(frame_name)
+	return plane if plane in PLANE_IDS else ""

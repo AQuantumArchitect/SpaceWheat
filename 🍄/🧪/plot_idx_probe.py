@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 os.environ.setdefault("RIG_DISABLE_LOOKAHEAD", "0")
 PLOT = ["G", "H", "J", "K", "L", "SEMICOLON"]
@@ -34,12 +35,14 @@ def main():
 
     press = _driver.make_press(c, settle_frames=PRESS_SETTLE_FRAMES, timeout_s=PRESS_TIMEOUT_S)
 
+    hats = hats_from(go, press)
+
     def qstate(bn):
         return go("berry_state", biome=bn).get("qubits", [])
 
     def biome_key(name):
-        for s in go("biome_slots").get("slots", []):
-            if s.get("biome") == name:
+        for s in go("biome_slots").get("parent_ring", []):
+            if s.get("charted") and s.get("name") == name:
                 return s.get("key")
         return None
 
@@ -48,15 +51,14 @@ def main():
         return f"plot_idx={s.get('current_plot_idx')} cursor_layer={s.get('cursor_layer')} biome={s.get('current_biome')} in_submenu={s.get('in_submenu')}"
 
     def ensure_hat(h):
-        other = "7" if h != "7" else "8"
-        press(other, 2); press(h, 2)
+        hats.wear(h, settle=2)
 
     try:
         c.wait_for_ready(proc, timeout_s=180)
         vk = biome_key("Village") or "Y"
         press(vk, 4)
         print(f"Village qubits: {len(qstate('Village'))}")
-        ensure_hat("5")  # Icon hat
+        ensure_hat("icon")  # Icon hat
         print("Icon hat. Pressing each plot key, reading cursor:")
         for pk in PLOT:
             press(pk, 4)

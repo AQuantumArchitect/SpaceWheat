@@ -186,7 +186,7 @@ Tests affected:
 | `tests/test_harvest_balloons.py` | gather semantics | must still pass. Current pass status: not verified |
 | `tests/test_two_step_tap.py` | as above | as above |
 
-Whether `ActionValidator` allows attend on a struck plot with an unpopped bank: not verified. The Ace description says F attends again after a strike, so the cycle should work. Read the validator before the work order.
+Whether `ActionValidator` allows attend on a struck plot with an unpopped bank: not verified. The Captain's Attend verb attends again after a strike (the Ace strikes, the Captain attends), so the cycle should work. Read the validator before the work order.
 
 ## 4. The cage
 
@@ -250,7 +250,7 @@ Rig checks: tied pairs sit closer than untied; unattended plots are on the shelf
 
 Built as `Core/Visualization/FieldForceLayout.gd` (pure maths, tested on synthetic readings in `tests/test_field_force_graph.gd`) and driven from `QuantumField3D._apply_force_layout`. It is not the section's equation table: the form is simpler and the deviations are these.
 
-- **Four dependences, one mark each** (rows in `ProjectionTable`): body size is `p * r` (the ball, `_smooth_bloch`); centrality is `target` (a pull to the middle, `K_CENTRE * target`; no forecast reads as one half, `CENTRE_UNKNOWN`); distance is `ties` (a spring per tie, rest length falling from `TIE_SPAN_R` radii to touching as the tie's bits rise to `MI_FULL`, strength `K_TIE * share`); agitation is `news` (a force `K_AGITATE * news` turning with the Bloch phase). Plus a `K_REPEL / d^2` repulsion, a hard no-overlap floor, and the centre of mass pinned (the mean force is taken out of every step).
+- **Four dependences, one mark each** (rows in `ProjectionTable`): body size is `p * r` (the ball, `_smooth_bloch`); centrality is `target` (a pull to the middle, `K_CENTRE * target`; no forecast reads as one half, `CENTRE_UNKNOWN`); distance is `ties` (a spring on every pair, tied or not: rest length falling from `TIE_SPAN_R` radii to touching as the tie's bits rise to `MI_FULL`, stiffness `K_TIE * (TIE_FLOOR + (1 - TIE_FLOOR) * share)`, so a pair that shares nothing is held apart at the untied rest length at `TIE_FLOOR` of a Bell pair's stiffness; `K_TIE` is bounded by the step, `MOBILITY` times the summed stiffness on a node staying under 2); agitation is `news` (a force `K_AGITATE * news` turning with the Bloch phase). Plus a `K_REPEL / d^2` repulsion, a hard no-overlap floor, and the centre of mass pinned (the mean force is taken out of every step).
 - **Overdamped, not drag-and-smooth.** Each step moves a node by `force * MOBILITY` (at most `MAX_MOVE`); there is no velocity, no `DRAG` and no `DRIFT_SMOOTH`. The motion is the glide.
 - **Clock.** The field accumulates its own time (`dt * time flow`, capped at 1) and takes whole `STEP_S` (1/30 s) steps, at most `MAX_STEPS_PER_FRAME` a frame. It is not the phrame clock: the field does not know phrames. A lit register that joins the graph is placed at once (`settle`, to rest or `SETTLE_STEPS`); after that only fixed steps move it.
 - **Seed.** A new node starts `1.5` radii from the middle along a direction hashed from the biome name and register id (`seed_dir`). No RNG.
@@ -303,7 +303,7 @@ B before C (same file). D before E before F (same file). B and D can run togethe
 
 Step C builds on [HAT_POINTER_GESTURES.md](HAT_POINTER_GESTURES.md) (see section 3). The Druid drag and its pricing are part of that doc's work, not this note's first PR.
 
-Floor for every PR: `SW_SKIP_LONG=1 python3 -m pytest tests/ -q`. Godot tests need `godot` on PATH or they skip.
+Floor for every PR: `SW_SKIP_LONG=1 python3 -m pytest tests/ -q`. Godot tests need `godot` on PATH: rig-backed ones fail without it (`SW_ALLOW_NO_GODOT=1` skips them instead).
 
 ## 8. Open for the owner
 

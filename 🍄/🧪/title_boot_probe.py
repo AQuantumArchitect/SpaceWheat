@@ -6,6 +6,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 _t = [0]
 def t(): _t[0] += 1; return _t[0]
@@ -17,6 +18,7 @@ def main():
                             extra_env={"RIG_DRIVE_TITLE": "1", "RIG_SKIP_WELCOME": "0",
                                        "RIG_DISABLE_LOOKAHEAD": "0"})
     def go(a, **k): k.pop("timeout_s", None); return c.run_turn(t(), a, timeout_s=120, **k)
+    hats = hats_from(go, lambda k, s: go("press_key", key=k, settle_frames=s))
     def shot(n):
         s = go("screenshot", path="user://rig/tb_%s.png" % n).get("screenshot", {})
         print("SHOT %-14s saved=%s -> %s" % (n, s.get("saved"), s.get("abs")))
@@ -27,8 +29,7 @@ def main():
         st = go("start_from_title", keys=["F"], settle_frames=10)
         print("start_from_title:", st.get("start_from_title"))
         shot("01_welcome")
-        for k in ("press_key",):
-            c.run_turn(t(), "press_key", key="5", settle_frames=8, timeout_s=30)
+        hats.press(hats.hat_key("icon"), settle=8)
         shot("02_after_dismiss")
         gs = go("grid_snapshot").get("grid", {})
         print("GRID:", gs.get("biomes", gs))

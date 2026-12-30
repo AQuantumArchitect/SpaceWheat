@@ -19,7 +19,7 @@ can beat this game through the rig; this makes that a number, not an anecdote.
 Sources, read (not guessed) before writing this:
     Core/Farm.gd:31-32            story_log Array + story_flags_fired Dictionary
     Core/Story/StoryEngine.gd:143-154  _on_story_flag_fired appends {id, act,
-                                   display_name, arc_beat, fired_at} to story_log
+                                   display_name, arc_beat, clock_s} to story_log
     🍄/🎛️/rig_listener.gd:817-824  "story_flags" action (read-only, exists already)
     🍄/🎛️/rig_listener.gd:723-724  "resource_snapshot" action (read-only, exists already)
     Core/Instrumentation/QuantumInstrument.gd:1044-1055  get_resource_snapshot()

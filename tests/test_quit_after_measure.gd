@@ -23,25 +23,8 @@ func _run() -> void:
 		quit(3)
 		return
 
-	state.unlocked_biomes.clear()
-	state.unlocked_biomes.append("StarterForest")
-	state.unexplored_biome_pool.clear()
-	state.active_biome_name = "StarterForest"
 	gsm.current_state = state
 	gsm.current_scenario_id = "new_game_easy"
-
-	var observation_frame = root.get_node_or_null("/root/ObservationFrame")
-	if observation_frame:
-		observation_frame.BIOME_ORDER.clear()
-		observation_frame.BIOME_ORDER.append("StarterForest")
-		if observation_frame.has_method("set_neutral_biome"):
-			observation_frame.set_neutral_biome("StarterForest")
-
-	var active_biome_manager = root.get_node_or_null("/root/ActiveBiomeManager")
-	if active_biome_manager and active_biome_manager.has_method("set_biome_order"):
-		active_biome_manager.set_biome_order(["StarterForest"])
-		if active_biome_manager.has_method("set_active_biome"):
-			active_biome_manager.set_active_biome("StarterForest")
 
 	gsm.active_farm = gsm.session_lifecycle.create_farm()
 	var farm = gsm.active_farm

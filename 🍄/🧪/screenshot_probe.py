@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 os.environ.setdefault("RIG_DISABLE_LOOKAHEAD", "0")
 # Historical per-script driver timeouts — deliberately NOT unified (SLOP_PATROL knot #8).
@@ -33,6 +34,7 @@ def main():
                             extra_env={"RIG_DISABLE_LOOKAHEAD": "0"})
     go = _driver.make_go(c, timeout_s=GO_TIMEOUT_S)
     press = _driver.make_press(c, settle_frames=PRESS_SETTLE_FRAMES, timeout_s=PRESS_TIMEOUT_S)
+    hats = hats_from(go, press)
     def shot(name):
         r = go("screenshot", path="user://rig/shot_%s.png" % name)
         s = r.get("screenshot", {})
@@ -44,13 +46,13 @@ def main():
         print("READY (headed)")
         paths = {}
         paths["boot"] = shot("boot")
-        press("5", 5)                 # Icon hat
+        hats.wear("icon")
         paths["icon_hat"] = shot("icon_hat")
         press("G", 4)                 # select a plot (so Add Icon chip resolves in context)
         paths["icon_plot"] = shot("icon_plot")
-        press("8", 5)                 # Ace hat (the reported overlap)
+        hats.wear("ace")            # the reported overlap
         paths["ace_hat"] = shot("ace_hat")
-        press("B", 6)                 # B microscope (plot still selected)
+        go("show_page", page="biome_detail/supports")  # microscope (plot still selected)
         paths["b_inspect"] = shot("b_inspect")
         print("\nPATHS:")
         for k, v in paths.items():

@@ -30,8 +30,8 @@ signal session_ending(next_phase: int)
 # external callers via `gsm.<field>`).
 var current_state: GameState = null
 var current_scenario_id: String = SaveStore.DEFAULT_SCENARIO_ID
-var last_active_slot: int = -1  # Most recent slot saved OR loaded — drives "continue" / restart targeting.
-var session_load_slot: int = -1  # Slot loaded at session start; -1 = fresh game. Used by EscapeMenu to avoid clobbering the boot slot during restart autosave.
+var last_active_slot: int = -1  # The run's own slot (saved OR loaded), -1 = none. The save buttons write it; "continue" / restart read it.
+var session_load_slot: int = -1  # Slot loaded at session start; -1 = fresh game. Shown on the Now page.
 var pending_boot = null  # SessionLifecycle.BootRequest; initialized in _ready()
 var active_farm = null
 var phase: int = SessionPhase.IDLE
@@ -46,10 +46,6 @@ var scenario_ledger: ScenarioLedgerClass = null
 # Serializer for capture/apply (lazy; kept on GSM since both capture and apply
 # orchestrate across multiple sub-modules + the FarmView).
 var _serializer: GameStateSerializer = null
-
-# Milk autosave bookkeeping (PlayerProgress.handle_milk_autosave reads/writes these).
-var _milk_autosave_done := false
-var last_milk_autosave_path: String = ""
 
 
 func _ready():
@@ -78,6 +74,7 @@ func _apply_loaded_state_deferred(state: GameState) -> void:
 	if not active_farm or not state:
 		return
 	await session_lifecycle.await_farm_ready(active_farm)
+	_adopt_shell_instrument(active_farm)
 	await apply_state_to_game(state)
 	# Announce the new farm exactly like the boot lane (complete_session_boot
 	# emits AFTER state application). Without this, every farm_ready listener
@@ -86,6 +83,17 @@ func _apply_loaded_state_deferred(state: GameState) -> void:
 	session_baseline = session_lifecycle._capture_session_baseline(active_farm)
 	farm_ready.emit(active_farm, state)
 	_refresh_runtime_bindings()
+
+
+## This lane swaps the Farm under a live shell, and no boot runs to hand the new
+## farm an instrument. The shell's instrument takes it on here, before the state is
+## applied, so the save's probes bind into the one pool the player's verbs read.
+func _adopt_shell_instrument(farm: Node) -> void:
+	var shell = InstrumentLocator.resolve_player_shell(self)
+	if not shell or not ("quantum_instrument" in shell) or not shell.quantum_instrument:
+		return
+	shell.quantum_instrument.setup(farm)
+	farm.set_instrument(shell.quantum_instrument)
 
 
 func _refresh_runtime_bindings() -> void:
@@ -101,6 +109,7 @@ func _refresh_runtime_bindings() -> void:
 
 	if "farm" in shell:
 		shell.farm = farm
+		RuntimeMount.bind_farm_listeners(farm, shell, self)
 
 	var farm_ui = shell.get_farm_ui() if shell.has_method("get_farm_ui") else null
 	if farm_ui and farm_ui.has_method("setup_farm"):
@@ -122,19 +131,6 @@ func _refresh_runtime_bindings() -> void:
 		farm_surface.bind(shell.quantum_instrument, active_biome_mgr)
 		if farm_surface.has_method("bind_tool_input") and "instrument_input" in shell and shell.instrument_input:
 			farm_surface.bind_tool_input(shell.instrument_input)
-
-	# Re-assert the loaded signature after runtime/UI rebinding. Some bootstrap
-	# helpers still touch farm-facing defaults during mount, so the persisted
-	# signature is written back here as the final authoritative state.
-	if current_state:
-		if farm.has_method("set_known_icons") and current_state.known_icons is Array:
-			farm.set_known_icons(current_state.known_icons)
-		if farm.has_method("set_incorporated_icons") and current_state.incorporated_icons is Array:
-			farm.set_incorporated_icons(current_state.incorporated_icons)
-		if "active_icon_slots" in farm and current_state.active_icon_slots is Array:
-			farm.active_icon_slots = (current_state.active_icon_slots as Array).duplicate()
-			if farm.has_method("normalize_active_icon_slots"):
-				farm.normalize_active_icon_slots()
 
 
 # Capture/apply own a back-reference to the lazy serializer + the FarmView

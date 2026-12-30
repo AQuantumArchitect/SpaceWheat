@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # 🏋️‍♀️ - Performance & Frame Budget Analysis with GPU Offload Verification
-# Detailed performance metrics and stress testing with emoji atlas GPU verification
+# Detailed performance metrics and stress testing
 
 # Source shared test library for DRY utilities
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -18,7 +18,7 @@ PROFILER_OUTPUT=$(godot --scene Tests/FrameBudgetProfilerScene.tscn 2>&1 || true
 EXIT_CODE=$?
 
 # Display relevant performance data
-echo "$PROFILER_OUTPUT" | grep -E "fps|ms|budget|offload|atlas" || true
+echo "$PROFILER_OUTPUT" | grep -E "fps|ms|budget|offload" || true
 
 if [ $EXIT_CODE -eq 0 ]; then
     echo ""
@@ -28,7 +28,7 @@ else
     echo -e "${YELLOW}⚠️  Analysis exited with code: $EXIT_CODE${NC}"
 fi
 
-# Validate GPU offload (emoji atlas and native renderer)
+# Say which GPU claims this run can carry
 verify_gpu_offload "$PROFILER_OUTPUT"
 
 exit $EXIT_CODE

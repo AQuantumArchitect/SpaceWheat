@@ -53,7 +53,7 @@ c.clear_rig_files(preserve_live_sentinel=False)
 proc = c.start_listener(scenario_id="demos_normal")   # boots 🍄/🎛️/rig_listener.gd headless
 c.wait_for_ready(proc, timeout_s=300)
 
-c.run_turn(1, "press_key", key="5", settle_frames=5)  # press '5' → Icon hat, let 5 frames pass
+c.run_turn(1, "press_key", key="4", settle_frames=5)  # press '4' → Icon hat, let 5 frames pass
 c.run_turn(2, "press_key", key="G", settle_frames=4)  # 'G' → select plot 0
 state = c.run_turn(3, "instrument_state")             # read back the cursor/hat/plot state
 bloch = c.run_turn(4, "viz_bloch", biome="StarterForest")  # per-qubit live Bloch-z
@@ -80,7 +80,7 @@ Every turn is one JSON dict on `queue.jsonl`; the reply is one dict on `results.
 
 | Action | What it does |
 |---|---|
-| `press_key` | 🎹 Press one key (`key`, optional `shift`, `settle_frames`) — hats `4–0`, sub-mode `1/2/3`, biomes `TYUIOP`, plots `GHJKL;`, the **QERF** cross, overlays `ZXCVBNM` |
+| `press_key` | 🎹 Press one key (`key`, optional `shift`, `settle_frames`) — hats `4–0` and backquote, sub-mode `1/2/3`, biomes `TYUIOP`, plots `GHJKL;`, the **QERF** cross, pages `,` `.`, the system menu `Z` |
 | `key_sequence` | ⌨️ Press several keys in order |
 | `start_from_title` | ▶️ Dismiss the title / welcome and enter play |
 

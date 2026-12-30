@@ -2,7 +2,7 @@ extends Node
 
 ## TouchInputManager - Unified Touch/Mouse Input Manager for SpaceWheat
 ## Registered as autoload singleton - access globally via TouchInputManager
-## Handles tap, swipe, and drag gestures - mouse and touch unified
+## Handles tap and swipe gestures - mouse and touch unified
 ## Designed for Godot 4 with clean, minimal complexity
 
 # Gesture detection thresholds (following iOS HIG and Material Design)
@@ -13,9 +13,6 @@ const SWIPE_MIN_DISTANCE: float = 30.0   # 30px minimum swipe distance
 # Signals for game systems to connect to
 signal tap_detected(grid_pos: Vector2)
 signal swipe_detected(start_pos: Vector2, end_pos: Vector2, direction: Vector2)
-signal drag_started(grid_pos: Vector2)
-signal drag_moved(grid_pos: Vector2)
-signal drag_ended(start_pos: Vector2, end_pos: Vector2)
 
 # Single touch tracking (simplified - no multi-touch)
 var touch_start_pos: Vector2 = Vector2.ZERO
@@ -46,14 +43,9 @@ func _input(event: InputEvent) -> void:
 		else:
 			_handle_touch_end(event.position)
 
-	# Track drag motion while touching
-	if is_touching:
-		if event is InputEventMouseMotion:
-			touch_current_pos = event.position
-			drag_moved.emit(event.position)
-		elif event is InputEventScreenDrag:
-			touch_current_pos = event.position
-			drag_moved.emit(event.position)
+	# Track the position while touching
+	if is_touching and (event is InputEventMouseMotion or event is InputEventScreenDrag):
+		touch_current_pos = event.position
 
 
 func _handle_touch_start(grid_pos: Vector2) -> void:
@@ -62,7 +54,6 @@ func _handle_touch_start(grid_pos: Vector2) -> void:
 	touch_current_pos = grid_pos
 	touch_start_time = Time.get_ticks_msec() / 1000.0
 	is_touching = true
-	drag_started.emit(grid_pos)
 
 
 func _handle_touch_end(end_pos: Vector2) -> void:
@@ -80,7 +71,6 @@ func _handle_touch_end(end_pos: Vector2) -> void:
 		var direction = (end_pos - touch_start_pos).normalized()
 		swipe_detected.emit(touch_start_pos, end_pos, direction)
 
-	drag_ended.emit(touch_start_pos, end_pos)
 	is_touching = false
 
 

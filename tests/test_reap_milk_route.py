@@ -25,7 +25,7 @@ def test_milk_short_reads_the_wallet_against_the_reap_cost():
     assert "get_resource(MILK)" in body
     src = SR.read_text(encoding="utf-8")
     assert 'const MILK := "🍼"' in src
-    assert 'const MILK_ROUTE := "arc"' in src
+    assert "const MILK_ROUTE := MenuRegistry.PAGE_ARC" in src
     # 🍼 is never lent: it is not a fee-waived staple.
     assert "🍼" not in src.split("const VERB_STAPLE := ")[1].split("\n")[0]
 
@@ -39,16 +39,17 @@ def test_reap_refusal_routes_to_the_arc_while_short():
     run = _fn(QII, "_run_action")
     assert "_toast_refusal(action_label, result, _supply_route_for(action_name" in run
     assert "show_hint(\"[color=#ff9966]✗ %s[/color]\" % msg, 3" in _fn(QII, "_toast_refusal")
-    # PlayerShell resolves "arc" to the Arc door.
-    assert 'route == "arc"' in _fn(SHELL, "_route_to_callable")
+    # PlayerShell hands every route to the one door, which shows the page it names.
+    assert '"open_event_home").bind(route)' in _fn(SHELL, "_route_to_callable")
 
 
 def test_guide_reap_step_walks_to_the_arc_while_short():
     body = _fn(GUIDE, "_reap")
     i_short = body.index("StapleRescue.milk_short(farm)")
-    i_reap = body.index('"Reap the season", "ctrl+shift+F"')
+    # The chord's key is read off the table (the carrier hat's Reap slot), never typed.
+    i_reap = body.index('"Reap the season", "hold+shift+" + ToolConfig.verb_key(_carrier("reap"), "reap"')
     assert i_short < i_reap, "the 🍼 check must come before the reap chord"
-    assert '_short_of(StapleRescue.MILK, _chord(_go("X/arc")' in body
+    assert '_short_of(StapleRescue.MILK, _chord(_go(MenuRegistry.PAGE_ARC)' in body
 
 
 def test_refused_reap_records_milk_short_and_opens_find_the_milk():

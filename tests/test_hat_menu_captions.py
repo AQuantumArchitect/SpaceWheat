@@ -1,6 +1,6 @@
 """Hats and menus name themselves. Ace never does Druid things.
 
-Superpose is Druid E. Ace E is Pause, always. The banner names [0] Druid
+Superpose is Druid E. Ace E is Pause, always. The banner names the Druid
 then [E] Superpose — the player walks that door. No auto-wear, no Ace
 chip that advertises Superpose.
 """
@@ -22,16 +22,16 @@ def test_druid_e_is_superpose_not_h_gate() -> None:
 
 def test_ace_e_is_always_pause_never_superpose() -> None:
     cfg = _read("Core/GameState/ToolConfig.gd")
-    ace = _read("Core/UI/AceChipResolvers.gd")
+    ace_chips = _read("Core/UI/AceChipResolvers.gd") + _read("Core/UI/CaptainChipResolvers.gd")
     qii = _read("UI/Core/QuantumInstrumentInput.gd")
     registry = _read("Core/UI/ChipResolverRegistry.gd")
     assert '"label": "Pause"' in cfg
     assert "ace.e_superpose" not in cfg
     assert "ace.e_superpose" not in registry
-    assert "func resolve_e" not in ace
+    assert "func resolve_e" not in ace_chips
     assert "_maybe_wear_live_hat" not in qii
     ctx = _read("UI/Managers/UIContextController.gd")
-    assert "AceChipResolvers.resolve_e" not in ctx
+    assert "resolve_e" not in ctx
 
 
 def test_operator_r_is_gate_not_weave() -> None:
@@ -44,7 +44,7 @@ def test_operator_r_is_gate_not_weave() -> None:
     assert '"submenu": "gate_selection"' in op
     qii = _read("UI/Core/QuantumInstrumentInput.gd")
     assert "_maybe_wear_live_hat" not in qii
-    ace = _read("Core/UI/AceChipResolvers.gd")
+    ace = cfg.split("FRAME_ACE: {")[1].split("FRAME_OPERATOR:")[0]
     assert "weave" not in ace.lower()
     assert "bell" not in ace.lower()
 
@@ -58,6 +58,5 @@ def test_hat_and_menu_chips_carry_a_caption_box() -> None:
     menus = _read("UI/Widgets/MenuSelectionRow.gd")
     assert '"caption": caption' in menus
     registry = _read("UI/Core/MenuRegistry.gd")
-    assert '"caption": "Board"' in registry
-    assert '"caption": "Story"' in registry
     assert '"caption": "Farm"' in registry
+    assert '"caption": "System"' in registry

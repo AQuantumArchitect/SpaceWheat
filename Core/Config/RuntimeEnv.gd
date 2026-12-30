@@ -112,8 +112,8 @@ static func tristate(key: String) -> int:
 # Display capability — "is there a screen / audio device?" The single source.
 # ============================================================================
 
-## True when running without a display (CI, the headless rig, `--headless`). Rendering, the
-## emoji atlas, the force graph and audio are no-ops here. NOT a proxy for "is the rig" — a
+## True when running without a display (CI, the headless rig, `--headless`). Rendering and
+## audio are no-ops here. NOT a proxy for "is the rig" — a
 ## headed rig (RIG_DISPLAY_MODE=headed) is NOT headless and runs the player's full pipeline.
 static func is_headless() -> bool:
 	return OS.has_feature("headless") or DisplayServer.get_name() == "headless"
@@ -233,16 +233,6 @@ static func autostart() -> bool:
 static func load_path() -> String:
 	return env_str("SW_LOAD_PATH", "")
 
-## Force the legacy 2D force-graph renderer. Desktop: SW_CLASSIC_2D=1.
-## Web: ?sw_classic_2d=1. Used to isolate the 3D SubViewport submit.
-static func classic_2d() -> bool:
-	return flag("SW_CLASSIC_2D", false)
-
-## Force the 3D field even if something else asked for 2D. 2D still wins ties
-## in GameRoot — this is the explicit "I mean the cognifold" switch.
-static func field_3d_forced() -> bool:
-	return flag("SW_FIELD_3D", false)
-
 ## Seconds of boot churn kept out of the steady-state percentiles. Sampled and
 ## reported separately rather than dropped — boot cost is real, it just isn't
 ## the number an fps floor is about.
@@ -271,10 +261,6 @@ static func perf_snapshot_interval_seconds() -> float:
 ## kit runs both and the report says which it was.
 static func uncap_frame_rate() -> bool:
 	return flag("SW_UNCAP_FPS", false)
-
-## "" | "low" | "medium"/"med" | "high" — bubble graphics quality override.
-static func bubble_quality_override() -> String:
-	return OS.get_environment("SW_BUBBLE_QUALITY").strip_edges().to_lower()
 
 static func force_operator_rebuild() -> bool:
 	return flag("SW_FORCE_OPERATOR_REBUILD", false)
@@ -318,10 +304,7 @@ static func describe() -> Dictionary:
 		"perf_duration_seconds": perf_duration_seconds(),
 		"autostart": autostart(),
 		"load_path": load_path(),
-		"classic_2d": classic_2d(),
-		"field_3d_forced": field_3d_forced(),
 		"uncap_frame_rate": uncap_frame_rate(),
-		"bubble_quality_override": bubble_quality_override(),
 		"force_operator_rebuild": force_operator_rebuild(),
 		"skip_operator_rebuild": skip_operator_rebuild(),
 		"semantica_explorer": semantica_explorer(),

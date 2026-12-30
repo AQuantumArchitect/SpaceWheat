@@ -425,7 +425,7 @@ static func apply(quest: Dictionary) -> void:
 			str(quest.get("quantity", 0)), biome]))
 	var prefix := _variant(v, "prefixes", "prefix", seed_i)
 	var suffix := _variant(v, "suffixes", "suffix", seed_i / 7)
-	var who := faction if faction != "" else "A faction"
+	var who := FactionRegistry.display_name(faction) if faction != "" else "A faction"
 	var t = quest.get("type", QuestTypes.Type.DELIVERY)
 	var ti := int(t) if (typeof(t) == TYPE_INT or typeof(t) == TYPE_FLOAT) else QuestTypes.Type.DELIVERY
 	if ti == QuestTypes.Type.DELIVERY:

@@ -12,7 +12,9 @@
 
   Needs Godot 4.6.2 with its export templates. Refuses to build when a native binary the
   preset ships is missing, untracked, or modified: only committed binaries ship.
-  Godot's exit code is unreliable for export failures, so the output-file checks are the gate.
+  Waits for the export to finish, windowless Godot binary or console one, and exits with Godot's
+  exit code when that is not 0. Godot can also exit 0 on a failed export, so the output files
+  are checked as well.
   Rebuilding the binaries themselves is scripts/build-all-platforms.{sh,ps1}, not this.
 #>
 param(
@@ -66,8 +68,11 @@ try {
   Write-Host "== $($P.Name)  (Godot $ver)  ->  $dest"
 
   & $bin --headless --path $Root --import 2>&1 | Out-Null
-  & $bin --headless --path $Root --export-release $P.Name (Join-Path $dest $P.File)
-  if ($LASTEXITCODE -ne 0) { Write-Warning "Godot exited $LASTEXITCODE during export" }
+  # The pipe is what makes PowerShell wait: a windowless godot.exe is otherwise left running
+  # and $LASTEXITCODE never becomes its exit code.
+  & $bin --headless --path $Root --export-release $P.Name (Join-Path $dest $P.File) | Out-Host
+  $code = $LASTEXITCODE
+  if ($code -ne 0) { Write-Warning "build.ps1: Godot's export exited $code"; exit $code }
 
   foreach ($f in $P.Check) {
     if (-not (Test-Path (Join-Path $dest $f))) { Fail "build output is missing $f" }

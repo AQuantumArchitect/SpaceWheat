@@ -54,6 +54,9 @@ func _run() -> void:
 		printerr("ATTN boot did not yield a farm")
 		quit(1)
 		return
+	# The root alone: a charted place is held attended by the chart (stage 2c), so a world with
+	# nothing attended is the fresh boot. The loop is walked on the root's own plots.
+	var home: String = farm.world_tree.root_name()
 	shell = app_root.get_player_shell()
 	inst = InstrumentLocator.resolve_quantum_instrument(shell)
 	for e in ["🍞", "👥", "🧺"]:
@@ -70,11 +73,11 @@ func _run() -> void:
 		"running": batcher.is_evolution_running(), "music": music.is_music_playing(),
 		"steps": batcher.evolution_step_total - steps0, "rho_same": _rho() == rho0})
 
-	# attend: F attends a StarterForest plot.
-	var positions: Array = farm.grid.get_plot_positions_for_biome("StarterForest")
+	# attend: F attends a plot of the root.
+	var positions: Array = farm.grid.get_plot_positions_for_biome(home)
 	var pos_a: Vector2i = positions[0]
 	var pos_b: Vector2i = positions[1]
-	var ex: Dictionary = inst.action_attend("StarterForest", pos_a)
+	var ex: Dictionary = inst.action_attend(home, pos_a)
 	var steps1: int = batcher.evolution_step_total
 	await _physics(40)
 	_emit("attend", {"ok": bool(ex.get("success", false)), "attended": farm.terminal_pool.get_attended_count(),
@@ -138,7 +141,7 @@ func _run() -> void:
 		"steps": batcher.evolution_step_total - steps4, "music": music.is_music_playing()})
 
 	# empty bank: F attends plot B, Q at once: the probe is released, nothing is charged.
-	inst.action_attend("StarterForest", pos_b)
+	inst.action_attend(home, pos_b)
 	var wallet_b: Dictionary = _wallet()
 	var rho5: Dictionary = _rho()
 	var q2: Dictionary = inst.action_pop(pos_b)
@@ -149,7 +152,7 @@ func _run() -> void:
 		"attended": farm.terminal_pool.get_attended_count()})
 
 	# save attended, with a bank, then load: still attended, bank kept.
-	inst.action_attend("StarterForest", pos_b)
+	inst.action_attend(home, pos_b)
 	inst.action_measure(pos_b)
 	await _physics(30)
 	var saved_a: bool = gsm.save_load.save_game(0)
@@ -196,7 +199,7 @@ func _run() -> void:
 	for bname in biomes_r:
 		for gp in farm.grid.get_plot_positions_for_biome(str(bname)):
 			inst.action_attend(str(bname), gp)
-	var struck_pos: Vector2i = farm.grid.get_plot_positions_for_biome("StarterForest")[0]
+	var struck_pos: Vector2i = farm.grid.get_plot_positions_for_biome(home)[0]
 	inst.action_measure(struck_pos)
 	var attended_before_reap: int = farm.terminal_pool.get_attended_count()
 	var banked_total := 0

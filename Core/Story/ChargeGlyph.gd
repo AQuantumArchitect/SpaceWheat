@@ -171,12 +171,13 @@ static func line(pred: Dictionary, reading: Dictionary = {}) -> Dictionary:
 			var atom := str(pred.get("atom", ""))
 			var op := ">=" if t == "biome_state_gte" else "<="
 			var kind := "measured" if _num(have) else "dark"
-			var th := GlyphLanguage.threshold(atom, op, _f(target), have, kind)
+			var bar := QuestMath.toward_completion(_f(target), op == "<=")
+			var th := GlyphLanguage.threshold(atom, op, bar, have, kind)
 			return _scoped(t, biome, reading, [th], [atom], met)
 		"biome_attractor_emoji_gte":
 			var emo := str(pred.get("emoji", ""))
 			var kind2 := "forecast"
-			var th2 := GlyphLanguage.threshold(emo, ">=", _f(target), have, kind2)
+			var th2 := GlyphLanguage.threshold(emo, ">=", QuestMath.toward_completion(_f(target)), have, kind2)
 			return _scoped(t, biome, reading, [th2], [emo], met)
 		"atom_in_biome":
 			var word := str(pred.get("atom", ""))
@@ -201,8 +202,9 @@ static func line(pred: Dictionary, reading: Dictionary = {}) -> Dictionary:
 			return _ledger(t, biome + " loops", [LOOP],
 					[_cmp(LOOP, have, ">=", pred.get("count", 1))], met)
 		"biome_loops_linked":
+			# A soft gate: the winding that completes is past the authored one.
 			return _ledger(t, biome + " linked", [BRIDGE],
-					[_cmp(BRIDGE, have, ">=", pred.get("value", 1))], met)
+					[_cmp(BRIDGE, have, ">=", QuestMath.fire_target(pred))], met)
 		"biome_loop_closed_upstairs":
 			return _ledger(t, biome + " lift", [LOOP], [_cmp(LOOP, have, ">=", 1)], met)
 		"biome_linking_valid":
@@ -281,9 +283,9 @@ static func read(pred: Dictionary, qm, farm) -> Dictionary:
 		"berry_consumed_count_gte":
 			if biome != null and biome.quantum_computer.berry_register != null:
 				have = int(biome.quantum_computer.berry_register.get_consumed_count())
-		"gate_sequence_contains":
-			if qm != null and qm.has_method("gate_count"):
-				have = int(qm.gate_count(str(pred.get("gate", ""))))
+		"gate_sequence_contains", "contracts_kept_gte":
+			if qm != null and qm.has_method("count_since_offer"):
+				have = qm.count_since_offer(pred)
 		"biome_state_gte", "biome_state_lte":
 			have = _marginal(biome, str(pred.get("atom", "")))
 		"biome_attractor_emoji_gte":
@@ -314,14 +316,6 @@ static func read(pred: Dictionary, qm, farm) -> Dictionary:
 						have = absi(KnotRegister.max_mutual_winding(frozen)) if frozen.size() >= 2 else 0
 					_:
 						have = KnotRegister.closed_lift_curves(frozen).size()
-		"contracts_kept_gte":
-			if qm != null:
-				var kept := 0
-				for cq in qm.completed_quests:
-					if cq is Dictionary and qm.is_market_hold(cq) and str(cq.get("category", "")) != "TUTORIAL" \
-							and str(cq.get("faction", "")) == str(pred.get("faction", "")):
-						kept += 1
-				have = kept
 		"biome_explored":
 			var seen := _explored(farm, biome, biome_name)
 			if not seen.is_empty():
@@ -347,7 +341,7 @@ static func _structural(t: String) -> bool:
 static func _score_met(pred: Dictionary, qm):
 	if qm == null or not qm.has_method("evaluate_predicate_score"):
 		return null
-	return float(qm.evaluate_predicate_score(pred)) >= 0.85
+	return float(qm.evaluate_predicate_score(pred)) >= QuestMath.COMPLETION_BAR
 
 
 static func _target(pred: Dictionary, qm):

@@ -97,6 +97,7 @@ func _run() -> void:
 		_fail("boot did not yield a farm")
 		return
 	var farm = app_root.game_root.farm
+	preload("res://tests/chart_opening.gd").charge(farm)
 	var shell = app_root.get_player_shell()
 	var inst = InstrumentLocator.resolve_quantum_instrument(shell)
 	var sfx = get_root().get_node_or_null("SFXRegistry")

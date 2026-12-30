@@ -67,12 +67,12 @@ static func can_execute_action_name(
 			return _can_execute_pop(farm, selected_plots)
 		"inject_icon":
 			return _can_execute_inject_icon(farm, current_selection)
-		"remove_icon":
-			return _can_execute_remove_icon(farm, current_selection)
-		"discover_biome":
-			return _can_execute_discover_biome(farm)
-		"remove_biome":
-			return _can_execute_remove_biome(farm)
+		"cull":
+			return _can_execute_cull(farm, current_selection)
+		"chart":
+			return _can_execute_chart(farm, current_selection)
+		"ascend":
+			return _can_execute_ascend(farm)
 		"hadamard", "rotate_up", "rotate_down":
 			# Gate family was previously unvalidated (fell through to `true`) —
 			# the keyboard path fired on register-less slots and refused after.
@@ -208,16 +208,15 @@ static func _can_execute_tool_action(
 		# ═══════════════════════════════════════════════════════════════
 		"inject_icon":
 			return _can_execute_inject_icon(farm, current_selection)
-		"remove_icon":
-			return _can_execute_remove_icon(farm, current_selection)
-		"discover_biome":
-			return _can_execute_discover_biome(farm)
-		"remove_biome":
-			return _can_execute_remove_biome(farm)
+		"cull":
+			return _can_execute_cull(farm, current_selection)
+		"chart":
+			return _can_execute_chart(farm, current_selection)
+		"ascend":
+			return _can_execute_ascend(farm)
 		"cycle_mode":
 			return true
-		"toggle_view", "cycle_biome":
-			return true  # Available if plots selected
+
 		"system_reset", "system_snapshot", "system_debug":
 			return true  # Available if plots selected
 
@@ -435,49 +434,50 @@ static func _can_execute_icon_assign(farm, selected_plots: Array[Vector2i], acti
 	# Duplicate emojis are legal: an icon already in the biome can be injected
 	# again as a degenerate instance — no presence gate.
 	return true
-static func _can_execute_remove_icon(farm, current_selection: Vector2i) -> bool:
-	# Check if there is at least 2 qubits (minimum to remove one) and player can afford it.
-	var grid = farm.get("grid") if farm else null
-	if not grid or not farm.get("economy"):
+static func _can_execute_cull(farm, current_selection: Vector2i) -> bool:
+	# Cull removes the icon under the cursor: the world's own gate (Farm.can_cull)
+	# and the Trim price, as one answer.
+	if not farm or farm.get("world_tree") == null or not farm.get("economy"):
 		return false
-
-	var biome = grid.get_biome_for_plot(current_selection)
-	if not biome:
+	var binding := PlotRegisterResolver.resolve(farm, current_selection)
+	if binding.register_id < 0:
 		return false
-	if not biome.viz_cache or not biome.viz_cache.has_metadata():
+	if not bool(farm.can_cull(binding.biome_name, binding.register_id).get("ok", false)):
 		return false
-
-	if _get_qubit_count(biome) < 2:
+	var rm = binding.biome.quantum_computer.register_map if binding.biome != null and binding.biome.quantum_computer != null else null
+	if rm == null:
 		return false
-
-	var gate = ActionCostRuntime.preflight_action(farm, "remove_icon")
+	var ax: Dictionary = rm.axis(binding.register_id)
+	var gate = ActionCostRuntime.preflight_action(farm, "cull",
+			{"north_emoji": str(ax.get("north", "")), "south_emoji": str(ax.get("south", ""))})
 	return bool(gate.get("ok", false))
 
 
-static func _can_execute_discover_biome(farm) -> bool:
-	# Check if player can afford to explore a new biome.
-	if not farm:
+static func _can_execute_chart(farm, current_selection: Vector2i) -> bool:
+	# Chart opens the graph inside the icon under the cursor: the tree's gate
+	# (door, depth, incorporation), the slots and the price, as one answer.
+	if not farm or farm.get("world_tree") == null:
 		return false
-	var economy = farm.get("economy")
-	if not economy:
+	var binding := PlotRegisterResolver.resolve(farm, current_selection)
+	if binding.register_id < 0:
 		return false
-
-	if farm.has_method("can_discover_biome"):
-		var gate = farm.can_discover_biome()
-		return gate.get("ok", false)
-
-	var gate = ActionCostRuntime.preflight_action(farm, "discover_biome")
-	return bool(gate.get("ok", false))
-
-
-static func _can_execute_remove_biome(farm) -> bool:
-	# Check if the currently active biome can be liquidated and removed.
-	if not farm:
+	var node_id: String = farm.node_at_cursor(binding.biome_name, binding.register_id)
+	if node_id == "":
 		return false
-	if farm.has_method("can_remove_biome"):
-		var gate = farm.can_remove_biome()
-		return bool(gate.get("ok", false))
-	return false
+	return bool(farm.can_chart(node_id).get("ok", false))
+
+
+static func _can_execute_ascend(farm) -> bool:
+	# Up is free; it only needs a graph above the one you stand in.
+	if not farm or farm.get("world_tree") == null:
+		return false
+	return farm.world_tree.parent(farm.world_tree.node_for_biome(_active_biome_name())) != ""
+
+
+static func _active_biome_name() -> String:
+	var loop = Engine.get_main_loop()
+	var abm = loop.root.get_node_or_null("/root/ActiveBiomeManager") if loop and loop.root else null
+	return str(abm.get_active_biome()) if abm != null else ""
 
 
 static func _get_qubit_count(biome) -> int:

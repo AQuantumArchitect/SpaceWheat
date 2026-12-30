@@ -9,8 +9,8 @@ class StubOM:
 	extends Node
 	var homes: Array = []
 	var scoots: Array = []
-	func open_controls_on_arc() -> void:
-		homes.append("arc")
+	func open_event_home(route: String, _quest_id: int = -1) -> void:
+		homes.append(route)
 	func open_board_on_commitments(quest_id: int = -1, view: String = "active") -> void:
 		homes.append(["board", quest_id, view])
 	func scoot_toward(biome: String = "") -> void:
@@ -81,12 +81,12 @@ func _check_ladder_unit() -> void:
 	var board := ClickLadder.new()
 	board.has_detail = false
 	board.home_name = "the board"
-	_check(board.prompt() == "[C] opens the board",
-		"board home names the C key for keyboard players")
+	_check(board.prompt() == "tap to open the board",
+		"board home says tap, not a letter")
 	_check(ClickLadder.tap_home("the Arc") == "tap to open the Arc",
-		"Arc (unmapped) keeps the tap line")
-	_check(ClickLadder.tap_home("the board") == "[C] opens the board",
-		"tap_home('the board') resolves to C")
+		"Arc keeps the tap line")
+	_check(ClickLadder.tap_home("the board") == "tap to open the board",
+		"tap_home('the board') keeps the tap line")
 
 
 func _check_banner() -> void:
@@ -269,14 +269,18 @@ func _release_pair(target: Control) -> void:
 	target.gui_input.emit(touch)
 
 
-## #294: the V surface's frame tabs (shared Surface._build_frame_tab_row) are
-## ClickableText LINKs and its Lexicon pager glyphs are ACTION chips.
+## #294: the page pager (the pointer door to the page host) is ClickableText
+## LINKs and the V Lexicon's card pager glyphs are ACTION chips.
 func _check_v_surface_clickable_text() -> void:
 	var atlas := QubitAtlasOverlay.new()
 	root.add_child(atlas)
 	await process_frame
 	atlas.activate()
 	await process_frame
+	var steps: Array = []
+	var homes: Array = []
+	atlas.install_menu_navigation(func(direction: int) -> void: steps.append(direction),
+		func() -> void: homes.append(true))
 	# At least three Lexicon pages, so a doubled step (+2) cannot hide behind
 	# wrap-around. Undiscovered probe pairs render as plain "?" cards.
 	var need: int = QubitAtlasOverlay.CARDS_PER_PAGE * 3 - atlas._get_display_items().size()
@@ -285,21 +289,26 @@ func _check_v_surface_clickable_text() -> void:
 	atlas._rebuild_display()
 	await process_frame
 
-	var tab := atlas.find_child("AtlasTab_Y", true, false) as Control
+	var page_prev := atlas.find_child("PagerPrev", true, false) as Control
+	var page_home := atlas.find_child("PagerHome", true, false) as Control
+	var page_next := atlas.find_child("PagerNext", true, false) as Control
 	var prev := atlas.find_child("NavPagerPrev", true, false) as Control
 	var next := atlas.find_child("NavPagerNext", true, false) as Control
-	_check(tab != null and prev != null and next != null,
-		"V surface shows its [Y] tab and both NavPager arrows")
-	if tab == null or prev == null or next == null:
+	var found := page_prev != null and page_home != null and page_next != null \
+		and prev != null and next != null
+	_check(found, "V surface shows the page pager and both NavPager arrows")
+	if not found:
 		atlas.queue_free()
 		return
 	var targets := get_nodes_in_group(ClickableText.GROUP)
-	for target: Control in [tab, prev, next]:
+	for target: Control in [page_prev, page_home, page_next, prev, next]:
 		_check(targets.has(target), "%s is in the ClickableText group" % target.name)
 		_check(target.mouse_filter == Control.MOUSE_FILTER_STOP, "%s stops GUI propagation" % target.name)
 		_check(target.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND,
 			"%s has a hand cursor" % target.name)
-	_check(tab.get_meta(ClickableText.STYLE_TAG, -1) == ClickableText.Kind.LINK, "V frame tab is a link")
+	for target: Control in [page_prev, page_home, page_next]:
+		_check(target.get_meta(ClickableText.STYLE_TAG, -1) == ClickableText.Kind.LINK,
+			"%s is a link" % target.name)
 	_check(prev.get_meta(ClickableText.STYLE_TAG, -1) == ClickableText.Kind.ACTION
 		and next.get_meta(ClickableText.STYLE_TAG, -1) == ClickableText.Kind.ACTION,
 		"V page arrows are chips")
@@ -314,24 +323,13 @@ func _check_v_surface_clickable_text() -> void:
 		"one finger lift on the V page arrow steps exactly one page")
 
 	await process_frame
-	_release_pair(tab)
-	_check(atlas.frame_id == QubitAtlasOverlay.FRAME_AFFINITY,
-		"one finger lift on [Y] switches V to Affinity")
-
-	# A frame switch is idempotent, so count dispatches through the same shared
-	# builder with a recording on_frame to pin "exactly once" for tabs too.
-	var hits: Array = []
-	var probe_box := VBoxContainer.new()
-	atlas.add_child(probe_box)
-	var probe: Dictionary = atlas._build_frame_tab_row(probe_box, QubitAtlasOverlay.TAB_ROW,
-		{"name_prefix": "ProbeTab_", "on_frame": func(frame: String) -> void: hits.append(frame)})
-	var probe_tab: Label = probe["labels"]["U"]
-	probe_tab.text = "[U] Alignment"
-	_check(probe_tab.get_meta(ClickableText.STYLE_TAG, -1) == ClickableText.Kind.LINK,
-		"shared tab builder makes LINK tabs")
+	_release_pair(page_next)
+	_check(steps == [1], "one finger lift on the pager's next steps the host once")
 	await process_frame
-	_release_pair(probe_tab)
-	_check(hits == [QubitAtlasOverlay.FRAME_ALIGNMENT],
-		"one finger lift on a shared-builder tab dispatches on_frame once")
+	_release_pair(page_prev)
+	_check(steps == [1, -1], "one finger lift on the pager's previous steps the host once")
+	await process_frame
+	_release_pair(page_home)
+	_check(homes == [true], "one finger lift on Farm goes home once")
 	atlas.queue_free()
 	await process_frame

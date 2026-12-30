@@ -1,5 +1,7 @@
 # Arc and Charge structure
 
+*2026-12-25: stage 7 changed three rules below. A nested arc takes no slot in its parent (peak is an arc's own widest step, with 6 open charges per place), an arc's act is derived, and a step may wait on a nested arc beside it. The live rules are in [CAMPAIGN.md](../CAMPAIGN.md).*
+
 *Dated 2026-12-10. Part built (2026-12-12): Arc and Charge are one page, X then Y (`Core/Story/ArcPage.gd`, `Core/Story/ChargeGlyph.gd`). There is no Charge room and no `[U]` on X. Section 3 below is the proposal: where it names `ρ.coh`, `H.gap` or a hundredths count, the pinned forms in GLYPH_LANGUAGE.md §15 ("Pinned ledger forms") replace it, and readings with no pinned form are shown as prose. Live docs: [CAMPAIGN.md](../CAMPAIGN.md),
 [GLYPH_LANGUAGE.md](../GLYPH_LANGUAGE.md).*
 
@@ -70,8 +72,8 @@ open together. A **charge** is a beat or another arc. That is the fractal.
 
 The Charge allotment is **6 slots**. A slot is one held offered beat.
 
-- **A step opens** when the previous step is closed and each charge has its outside
-  `requires`. Step 1 needs only outside `requires`.
+- **A step opens** when the previous step is closed. Its charges do not wait for each
+  other: each opens on its own `requires`.
 - **A step closes** when every charge is complete: offered beats claimed or dismissed (the
   door rule), milestones fired, nested arcs complete.
 - **An arc is complete** when its last step closes. It has no state of its own. It is
@@ -312,6 +314,10 @@ Each step is a separate PR with its own tests, in order.
    (b) landed next, 2026-12-21, with the grouping rule in `CAMPAIGN.md` and a
    validator warning for steps whose charges open at different times:
    [history note](../history/2026-12-21-demos-acts-2-3-arcs-and-playtest-read.md).
+   The tree's nesting (stage 7) replaces both groupings: the Act 2 and 3 threads are
+   arcs of the Demos tree. (d)'s post-game groups are back on the tree (2026-12-28): the same
+   ids, titles and beat order, with a nested arc wherever a beat happens on another place
+   than its group. The table is in [CAMPAIGN](../CAMPAIGN.md).
 
 **Saves.** Version 11, a clean break (the owner ruled old saves may break). Arc state is
 derived, so v11 adds no field; the bump lands with 5(a). `test_save_format_freeze.py` needs

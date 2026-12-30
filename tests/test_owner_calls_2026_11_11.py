@@ -4,9 +4,14 @@ Each test names the call it pins. Source-level, like the 11-09 pins: the live
 proof for each is in the hive ledger (strict follower runs from sk32_end).
 """
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+import spec as campaign_spec  # noqa: E402
+
+HK = campaign_spec.hat_keys()
 
 
 def _read(rel: str) -> str:
@@ -14,7 +19,9 @@ def _read(rel: str) -> str:
 
 
 def _campaign() -> dict:
-    return json.loads(_read("Core/Campaign/campaign.json"))
+    """The spec as the player reads it: {$...} references filled in."""
+    raw = campaign_spec.load()
+    return campaign_spec.resolve(raw, raw["params"])
 
 
 def _beat(cid: str) -> dict:
@@ -39,7 +46,7 @@ def test_fill_the_urn_names_its_lever():
     # Druid Superpose lifts the urn off its 💀 pole past the tipping point;
     # the basin fills itself (urn11: ⚱ 0% → 100%, held hands-off).
     hint = _beat("the_basin")["offer"]["hint"]
-    assert "Druid [0]" in hint and "Superpose [E]" in hint
+    assert "Druid [%s]" % HK["druid"] in hint and "Superpose [E]" in hint
     guide = _read("Core/Campaign/Guide.gd")
     assert "static func _lift_off_pole(" in guide
     steer = guide.split("static func _steer(", 1)[1].split("\nstatic func ", 1)[0]
@@ -72,7 +79,8 @@ def test_gate_walks_lock_the_clock_first():
     for fn in ("_gate_word(", "_entangle("):
         body = guide.split("static func " + fn, 1)[1].split("\nstatic func ", 1)[0]
         assert "_hold_clock(q)" in body
-    assert "− (⏪)" in _find_by_body("Two Chores, One Thread")["offer"]["hint"]
+    hint = _find_by_body("Two Chores, One Thread")["offer"]["hint"]
+    assert "Slow the Forest first: − until" in hint and "⏪" not in hint
 
 
 def _find_by_body(prefix: str) -> dict:
@@ -103,21 +111,19 @@ def test_walkless_rituals_have_walks():
     assert '"fence", "braid", "fuse"' in validate
 
 
-def test_cull_is_the_players_choice():
-    farm = _read("Core/Farm.gd")
-    assert "func cullable_biomes() -> Array[String]:" in farm
-    cull = _read("Core/Campaign/Guide.gd").split("static func _cull(", 1)[1].split("\nstatic func ", 1)[0]
-    assert "pick one to let go" in cull
-    assert "farm.cullable_biomes()" in cull
-
-
-def test_ace_f_on_a_struck_plot_is_fast_forward_not_attend():
-    ace = _read("Core/UI/AceChipResolvers.gd")
-    f = ace.split("static func resolve_f(", 1)[1].split("\nstatic func ", 1)[0]
-    # A struck plot stays attended: ctx.register_bound is true, so F is not Attend.
+def test_captain_f_on_an_attended_plot_stays_attend_and_says_where_the_plot_goes_next():
+    # Stage 1b: F is Attend on the Captain and fast-forward alone on the Ace. A struck plot stays
+    # attended, and attending an attended plot is a free no-op, so the chip keeps the verb
+    # (it is true) and the hint names the strike and gather keys, read off the table.
+    cap = _read("Core/UI/CaptainChipResolvers.gd")
+    f = cap.split("static func resolve_f(", 1)[1].split("\nstatic func ", 1)[0]
     assert "_plot_measured(" not in f and "register_lit" not in f
-    assert "if ctx.register_bound:" in f
-    assert '"shift_label": "Mass Attend · Ctrl+⇧ Reap Season"' in f
+    assert "not ctx.register_bound" in f
+    assert '"label"' not in f and '"hint"' in f
+    assert 'hat_for_action("measure")' in f and 'hat_for_action("pop")' in f
+    ace = _read("Core/GameState/ToolConfig.gd").split("FRAME_ACE: {")[1].split("FRAME_OPERATOR:")[0]
+    ace_f = ace.split('"F":')[1]
+    assert '"action": "play_forward"' in ace_f and '"attend"' not in ace_f
 
 
 def test_lamp_oil_has_a_resources_entry():
@@ -133,15 +139,16 @@ def test_literalist_text_fixes():
     assert '"%s %d of %d held"' in _read("UI/Overlays/QuestBoard.gd")
     assert "the next door hasn't opened" in _read("UI/Overlays/ControlsOverlay.gd")   # the Charge room is gone; an empty Arc says so
     spec = _read("Core/Campaign/campaign.json")
-    assert "Claim the weave and it leaves you a 🍼" in spec
-    assert "Accept here, take one of their contracts on the Deals page" in spec
+    assert "The weave leaves you a 🍼" in spec
+    assert "In the Village, take one of their contracts on the Deals page" in spec
 
 
 def test_loom_post_game_soft_locks():
     # The Fusion: one fusion spends the bridge, and the centred soft gate
     # scored "fuse ≥ 1" at 0.5 — it could never fire (dx3).
     qm = _read("Core/Quests/QuestManager.gd")
-    count_types = qm.split("const COUNT_GATE_TYPES", 1)[1].split("\n]", 1)[0]
+    math = _read("Core/Quests/QuestMath.gd")
+    count_types = math.split("const COUNT_GATE_TYPES", 1)[1].split("\n]", 1)[0]
     for t in ("bridge_built_gte", "bridge_braids_gte", "bridge_fused_gte"):
         assert '"%s"' % t in count_types
     assert "QuestMath.count_gate(float(farm.bridge_register.fused_total)" in qm

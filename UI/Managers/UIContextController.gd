@@ -9,6 +9,7 @@ extends Node
 
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const UIProgression = preload("res://UI/Core/UIProgression.gd")
+const HatReadings = preload("res://Core/UI/HatReadings.gd")
 
 var action_bar_manager = null
 var overlay_stack = null
@@ -27,6 +28,10 @@ const ACTION_KEYS = ["Q", "E", "R", "F"]
 const HEARTBEAT_S := 0.5
 var _heartbeat_accum: float = 0.0
 var _multi_live: bool = false
+## The chord the chips show (ToolConfig.CHORD_*): "" plain, "shift" while multi-select
+## is live; one rule for every key. A key held down for its hold verb shows that verb.
+var _chord_live: String = ToolConfig.CHORD_PLAIN
+var _hold_armed_live: String = ""
 var _window_focused: bool = true
 var _awaiting_shift_event: bool = false
 
@@ -48,8 +53,14 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	var allow_shift := _window_focused and not _awaiting_shift_event
 	var multi_live := is_instance_valid(quantum_input) and VerbGrammar.is_multi_live(quantum_input, allow_shift)
-	var multi_changed := multi_live != _multi_live
+	var chord_live := VerbGrammar.live_chord(multi_live) if multi_live or allow_shift else ToolConfig.CHORD_PLAIN
+	# The chip that shows the hold verb follows the key going down, firing and being
+	# dropped, so the arming key is part of what makes the chips rebuild.
+	var hold_armed_live: String = quantum_input.hold_armed_key() if is_instance_valid(quantum_input) and quantum_input.has_method("hold_armed_key") else ""
+	var multi_changed := multi_live != _multi_live or chord_live != _chord_live or hold_armed_live != _hold_armed_live
+	_hold_armed_live = hold_armed_live
 	_multi_live = multi_live
+	_chord_live = chord_live
 	if action_bar_manager:
 		var multi_row = action_bar_manager.get_multi_select_row()
 		if multi_row:
@@ -166,7 +177,7 @@ func bind_quantum_input(instrument_input) -> void:
 		# lands on the identical pair. Before this the biome clock had NO
 		# pointer path — and Act 0's own icon ritual needs real time to ripen
 		# (a mouse-only leg measured ~6% per 15s at ×1), while the tracking hint
-		# told the player "⏩ = speeds this biome's clock" about a control they
+		# told the player "= speeds this biome's clock" about a control they
 		# could not reach.
 		var clock_row = action_bar_manager.get_clock_row()
 		if clock_row and clock_row.has_signal("speed_step_requested"):
@@ -232,7 +243,7 @@ func _apply_pointer_bleed_guard() -> void:
 	# CHIPS must not win clicks either. GUI picking ignores z_index: without
 	# this, the tool/biome chip strips (later in the tree) silently stole
 	# clicks aimed at modal content drawn above them (playtest 2: quest-board
-	# tabs unclickable by mouse). The menu row (ZXCVBNM ring) is guarded too
+	# tabs unclickable by mouse). The menu row is guarded too
 	# (#98: clicking a menu chip through the Job Board toggled overlays from
 	# behind) — an open overlay closes by its own control, Esc, or its toggle
 	# key. Only the bottom QERF chips stay live: they route overlay-first,
@@ -343,7 +354,10 @@ func _build_action_projection() -> Dictionary:
 		"context": "frame",
 		"frame": current_frame,
 		"submenu_name": "",
-		"actions": {}
+		"actions": {},
+		# The strip's one line: what the worn hat cares about.
+		"reading": HatReadings.line(
+				str(ToolConfig.get_frame(current_frame).get("reading", "")), _build_chip_context())
 	}
 
 	var top_overlay = overlay_stack.get_top() if overlay_stack else null
@@ -395,21 +409,19 @@ func _build_frame_actions(frame_name: String) -> Dictionary:
 			}, chip_ctx)
 			continue
 		var action_info = ToolConfig.get_action(frame_name, action_key)
-		# Q/E/R batch the frame verb directly. F needs an explicit Shift binding,
-		# since some hats give F a contextual single action or just resume time.
-		var batch_chip: bool = _multi_live and (action_key != "F" or action_info.has("shift_action"))
-		if chip_ctx != null and not batch_chip:
+		# One chord rule for all four keys: the chip shows the entry's verb for the
+		# chord held (plain, Shift, hold-Shift); a key with no verb for it shows none.
+		var chord := _chord_live
+		# A key held for its hold verb shows that verb while it is down (Reap arming).
+		if quantum_input != null and quantum_input.has_method("hold_armed_key") and quantum_input.hold_armed_key() == action_key:
+			chord = ToolConfig.hold_chord_of(chord) if ToolConfig.hold_chord_of(chord) != "" else chord
+		var chip_action := str(ToolConfig.chord_verb(frame_name, action_key, chord).get("action", ""))
+		if chip_ctx != null and chord == ToolConfig.CHORD_PLAIN:
 			action_info = ChipResolverRegistry.resolve(action_info, chip_ctx)
-		action_info = VerbGrammar.project_chip(action_info, batch_chip)
-		# Honest chips for the E/F side-effect peek (PlayerShell._input): in
-		# frames with no E/F verb the keys STILL pause/resume the sim, so a
-		# dash chip is a lie ("[F] - but F resumes play" — fleet playtest).
+		action_info = VerbGrammar.project_chip(action_info, chord)
 		if action_info.is_empty():
-			if action_key == "F":
-				action_info = {"action": "", "label": "▶ Play", "emoji": ""}
-			elif action_key == "E":
-				action_info = {"action": "", "label": "⏸ Pause", "emoji": ""}
-		elif not UIProgression.is_verb_active(frame_name, action_key):
+			pass  # a key with no verb shows no chip and does nothing
+		elif not UIProgression.is_verb_active(chip_action):
 			# Progressive disclosure (phase-3 funnel, Act-0 only): a verb this hat
 			# HAS but the tutorial hasn't taught yet renders locked — same visual
 			# language the closed-mode DLC teaser uses below (🔒 prefix + disabled
@@ -420,8 +432,9 @@ func _build_frame_actions(frame_name: String) -> Dictionary:
 				action_info.label = "🔒 " + str(action_info.get("label", ""))
 		var batch := {}
 		var verb := str(action_info.get("action", ""))
-		if batch_chip and verb != "" and quantum_input and quantum_input.has_method("batch_positions"):
-			batch = ActionCostRuntime.quote_batch(chip_ctx.farm, verb, quantum_input.batch_positions(verb),
+		# The Shift chip prices the whole batch the press will fire, on any hat's mass verb.
+		if chip_ctx != null and chord == ToolConfig.CHORD_SHIFT and verb != "" and quantum_input and quantum_input.has_method("batch_positions"):
+			batch = ActionCostRuntime.quote_batch(chip_ctx.farm, verb, quantum_input.batch_positions(frame_name, action_key),
 				str(chip_ctx.cost_target.get("channel_kind", "damp")))
 			# Even {} is authoritative. No targets must never inherit the cursor's fee.
 			action_info["cost"] = batch.cost
@@ -429,7 +442,7 @@ func _build_frame_actions(frame_name: String) -> Dictionary:
 		if not batch.is_empty():
 			actions[action_key]["batch_available"] = batch.available
 
-	if not _multi_live and frame_name == ToolConfig.FRAME_ACE and ToolConfig.get_frame_mode_name(frame_name) == "probe":
+	if not _multi_live:
 		_apply_probe_preview(actions)
 		_apply_tap_preview_highlight(actions)
 
@@ -633,11 +646,14 @@ func _apply_probe_preview(actions: Dictionary) -> void:
 	if not biome:
 		return
 
-	# R = Strike: preview the live odds you're about to collapse (top QC probability).
+	# The chip that runs Strike previews the live odds you're about to collapse
+	# (top QC probability), on whichever hat and key carries it.
 	var attend_preview = ProbeActions.get_attend_preview(farm.terminal_pool, biome)
-	if attend_preview.can_attend and not attend_preview.top_probabilities.is_empty() and actions.has("R"):
+	if attend_preview.can_attend and not attend_preview.top_probabilities.is_empty():
 		var top = attend_preview.top_probabilities[0]
-		actions["R"].label = "Strike (%s %.0f%%)" % [top.get("emoji", "?"), top.get("probability", 0.0) * 100.0]
+		for key in actions:
+			if str(actions[key].get("action", "")) == "measure":
+				actions[key].label = "Strike (%s %.0f%%)" % [top.get("emoji", "?"), top.get("probability", 0.0) * 100.0]
 
 
 ## Which chip would a tap on the FOCUSED plot fire right now? Deliberately

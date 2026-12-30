@@ -21,6 +21,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))  # 🍄/🎛️
+sys.path.insert(0, str(HERE))
+from hat_keys import Hats, page_ids  # noqa: E402
 from rig_client import RigClient  # noqa: E402
 
 SHOTS = HERE / "playthrough_shots"
@@ -48,6 +50,11 @@ def keys(c, label, seq, shot=True, settle=4):
             errors.append((label, f"press {kspec}: {r}"))
     if shot:
         screenshot(c, label)
+
+
+def show(c, page) -> bool:
+    r = c.run_turn(step(c), "show_page", timeout_s=20, page=page)
+    return bool(r.get("opened"))
 
 
 def screenshot(c, label):
@@ -79,6 +86,7 @@ def snap(c, label, action, **kw):
 
 def main():
     c = RigClient()
+    hats = Hats(lambda action, **kw: c.run_turn(step(c), action, timeout_s=30, **kw))
     c.clear_rig_files(preserve_live_sentinel=False)
     log_path = c.runner_root / "logs" / "rig_listener.log"
     try:
@@ -111,67 +119,55 @@ def main():
         snap(c, "hud", "full_snapshot")
 
         # ============ PHASE 1: surface tour ============
-        # M global map + all 6 pages + BroadGraph drill
-        keys(c, "M_map_open", ["M"])
-        snap(c, "M_overlay", "overlay_snapshot", overlay="map_meta")
-        for pg, name in zip("TYUIOP", ["vectors", "eigenstate", "drift", "bits", "atlas", "graph"]):
-            keys(c, f"M_page_{name}", [pg])
-        # BroadGraph (P page) drill: pick a biome (G), drill into neighborhood (E), return (F)
+        # every page, by id (a locked one does not open)
+        for page in page_ids():
+            label = page.replace("/", "_")
+            if show(c, page):
+                screenshot(c, f"{label}_open")
+                snap(c, f"{label}_overlay", "overlay_snapshot", overlay=page.split("/")[0])
+                keys(c, f"{label}_close", ["ESCAPE"], shot=False)
+        # BroadGraph drill: pick a biome (G), drill into neighborhood (E), return (F)
+        show(c, "map_meta/graph")
         keys(c, "M_graph_pickbiome", ["G"])
         keys(c, "M_graph_drill_E", ["E"])
         keys(c, "M_graph_return_F", ["F"])
         keys(c, "M_close_esc", ["ESCAPE"])
 
-        # surface key -> (label, registered overlay name) for overlay_snapshot
-        for k, surf, ov in [("N", "network", "inspector"), ("V", "atlas", "atlas"),
-                            ("B", "microscope", "biome_detail"), ("C", "quest", "quests"),
-                            ("X", "self", "controls")]:
-            keys(c, f"{surf}_open", [k])
-            snap(c, f"{surf}_overlay", "overlay_snapshot", overlay=ov)
-            keys(c, f"{surf}_close", ["ESCAPE"], shot=False)
-
-        # X self sub-frames
-        keys(c, "X_open2", ["X"])
-        for pg in "TYUIO":
-            keys(c, f"X_frame_{pg}", [pg])
-        keys(c, "X_close", ["ESCAPE"], shot=False)
-
         # ============ PHASE 2: hats ============
-        # cycle hats via Tab, then direct-select, verifying disabled Spark(4)/Merchant(6)
-        for i in range(7):
+        # cycle hats via Tab, then direct-select, verifying the sealed Spark and Merchant
+        for i in range(len(hats.table())):
             keys(c, f"tab_hat_{i}", ["TAB"], shot=(i in (0, 3, 6)))
-        for hatkey, hatname in [("8", "ace"), ("0", "druid"), ("9", "operator"),
-                                ("7", "captain"), ("5", "icon")]:
-            keys(c, f"hat_{hatname}", [hatkey])
+        for entry in hats.table():
+            keys(c, "hat_" + entry["hat"], [entry["hat_key"]])
         # Lindblad hats — always selectable; their verbs grey on closed ground
-        keys(c, "hat_spark_sealed_ground", ["4"])
+        keys(c, "hat_spark_sealed_ground", [hats.hat_key("spark")])
         snap(c, "spark_policy", "policy_snapshot")
-        keys(c, "hat_merchant_sealed_ground", ["6"])
+        keys(c, "hat_merchant_sealed_ground", [hats.hat_key("merchant")])
         # Druid sub-modes
-        keys(c, "druid_submodes", ["0", "1", "2", "3"])
+        keys(c, "druid_submodes", [hats.hat_key("druid"), "1", "2", "3"])
 
         # ============ PHASE 3: gameplay actions ============
         keys(c, "select_biome_T", ["T"], shot=False)
         keys(c, "select_plot_G", ["G"], shot=False)
-        keys(c, "ace_hat", ["8"], shot=False)
-        # E = Measure (projective collapse + pause)
-        keys(c, "ace_measure_E", ["E"])
+        # The hat that strikes and the key of the Strike verb come from the table.
+        strike_hat = hats.carrier("measure")
+        keys(c, "strike_hat", [hats.hat_key(strike_hat)], shot=False)
+        keys(c, "strike", [hats.keys(strike_hat, "measure")["verb_key"]])
         snap(c, "after_measure_grid", "grid_snapshot")
         snap(c, "after_measure_resources", "resource_snapshot")
-        # F = resume
-        keys(c, "ace_resume_F", ["F"], shot=False)
-        # R = Plant (inert in closed system)
-        keys(c, "ace_plant_R_inert", ["R"])
-        # Q = Harvest → pending QF confirm; F confirms
-        keys(c, "ace_harvest_Q_pending", ["Q"])
-        keys(c, "ace_harvest_F_confirm", ["F"])
+        # The Ace's F: Play on a paused world, Fast-Fwd on a running one
+        keys(c, "ace_play_F", [hats.keys(strike_hat, "play_forward")["verb_key"]], shot=False)
+        # Gather what the strike banked: the hat and key come from the table
+        gather_hat = hats.carrier("pop")
+        keys(c, "gather_hat", [hats.hat_key(gather_hat)], shot=False)
+        keys(c, "gather", [hats.keys(gather_hat, "pop")["verb_key"]])
         snap(c, "after_harvest_resources", "resource_snapshot")
         # Druid Hadamard + rotations
-        keys(c, "druid_hat2", ["0"], shot=False)
+        keys(c, "druid_hat2", [hats.hat_key("druid")], shot=False)
         keys(c, "druid_hadamard_E", ["E"])
         keys(c, "druid_rotations", ["Q", "R"])
         # Operator gate
-        keys(c, "operator_hat", ["9"], shot=False)
+        keys(c, "operator_hat", [hats.hat_key("operator")], shot=False)
         keys(c, "operator_inspect_E", ["E"])
         # time scale
         keys(c, "timescale_faster", ["EQUAL", "EQUAL"])
@@ -188,22 +184,23 @@ def main():
         keys(c, "esc_spam", ["ESCAPE"] * 6, settle=2)
         # reserved keys — must be no-ops
         keys(c, "reserved_keys", ["BACKSPACE", "BRACKETLEFT", "BRACKETRIGHT",
-                                  "BACKSLASH", "SLASH", "QUOTELEFT", "COMMA", "PERIOD"], settle=2)
+                                  "BACKSLASH", "SLASH"], settle=2)
         # bulk select then mass harvest
         keys(c, "bulk_select_apostrophe", [{"key": "APOSTROPHE", "shift": True}])  # Shift+' bulk-checks; plain ' is NULL
         keys(c, "mass_harvest_shiftQ", [{"key": "Q", "shift": True}, {"key": "F"}])
         # rapid hat churn (incl. disabled)
-        keys(c, "rapid_hat_churn", ["4", "5", "6", "7", "8", "9", "0"], settle=1, shot=False)
+        keys(c, "rapid_hat_churn", [h["hat_key"] for h in hats.table()], settle=1, shot=False)
         screenshot(c, "after_hat_churn")
-        # surface teleport while overlay open (M then Z without ESC)
-        keys(c, "teleport_M", ["M"], shot=False)
+        # surface teleport while overlay open (a page, then Z, then another page, without ESC)
+        show(c, "map_meta/vectors")
         keys(c, "teleport_to_Z", ["Z"])
-        keys(c, "teleport_to_N", ["N"])
+        show(c, "inspector/network")
+        screenshot(c, "teleport_to_network")
         keys(c, "teleport_to_farm_esc", ["ESCAPE", "ESCAPE"], shot=False)
         # number hats while an overlay is open
-        keys(c, "open_V_then_hats", ["V"], shot=False)
-        keys(c, "hats_under_overlay", ["8", "0", "9"], settle=2)
-        keys(c, "close_V", ["ESCAPE"], shot=False)
+        show(c, "atlas/lexicon")
+        keys(c, "hats_under_overlay", [hats.hat_key(h) for h in ("ace", "druid", "operator")], settle=2)
+        keys(c, "close_atlas", ["ESCAPE"], shot=False)
         screenshot(c, "final_state")
 
         # final live state

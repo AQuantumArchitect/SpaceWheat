@@ -1,28 +1,23 @@
 class_name ControlsOverlay
 extends "res://UI/Core/Surface.gd"
 
-## X — playthrough surface (X key).
+## The playthrough surface: the Arc, Guide, Self and Story pages.
 ## This run's identity, narrative, economy, and how-to-play. Where Z holds
 ## save/system/identity ("which truth"), X holds the *current* truth: who you
 ## are in this playthrough, what's happened, what to do.
 ##
 ## Keyboard grammar matches the rest of the game (and Z):
-##   TYIO   = tabs (Self / Arc / Guide / Story), top row. Arc is the one page of
-##           charges grouped by arc: what is on offer and what you hold (the
-##           old Charge room is gone; U is only Commitments, on C)
-##   GHJKL; = items within the active tab, same row as plot slots
-##   [ / ]  = cycle tabs (surface frame cycle)
-##   , / .  = cycle top-level menus
+##   , / .  = step pages (PlayerShell; this surface claims no tab keys)
+##   GHJKL; = items within the page, same row as plot slots
 ##   Q ←   = screw-out / retreat / withdraw (depth axis, never list nav)
 ##   R →   = screw-in / commit / advance / assign  (depth axis, never list nav)
 ##   E ↓   = pause + inspect / refresh / observe (snapshot)
 ##   F ↑   = flatten: collapses whatever E opened. No open panel → no-op.
-##            F is never "back" and never navigation — those belong to ESC / [ ].
-##   W/S    = navigate items within the active tab (page / cycle action)
+##   A/D    = page / crawl within the page
 ##   1/2/3/4/5/6 = identity qubit on Self (biome plots, cap 6); Story 1/2/3 still picks expression icons.
 ##   Z/ESC  = close
 ##
-## frame_ids = [self, arc, guide, story] — one per tab.
+## frame_ids = [self, arc, guide, story] — one per page.
 
 const PredicateGloss = preload("res://Core/Quests/PredicateGloss.gd")
 const ChargeGlyph     = preload("res://Core/Story/ChargeGlyph.gd")
@@ -40,25 +35,14 @@ const IntroVoice      = preload("res://Core/Story/IntroVoice.gd")
 
 enum Tab { SELF, STORY, ARC, GUIDE }
 
-## X shares C's grammar (UI/Core/SurfaceRooms.gd): T identity, Y the arcs (what
-## is on offer and what you hold, one page), I information (Guide). Story — the
-## world's chatter — keeps O. The keys are the campaign keymap's
-## (guide.keymap.surfaces.X); tests/test_surface_graph.py holds them equal.
 const TAB_ROW := [
-	{"key": SurfaceRooms.KEY_IDENTITY, "tab": Tab.SELF,   "name": SurfaceRooms.NAME_SELF,   "frame": "self"},
-	{"key": SurfaceRooms.KEY_OFFERS,   "tab": Tab.ARC,    "name": SurfaceRooms.NAME_ARC,    "frame": "arc"},
-	{"key": SurfaceRooms.KEY_INFO,     "tab": Tab.GUIDE,  "name": SurfaceRooms.NAME_GUIDE,  "frame": "guide"},
-	{"key": SurfaceRooms.KEY_STORY,    "tab": Tab.STORY,  "name": SurfaceRooms.NAME_STORY,  "frame": "story"},
+	{"tab": Tab.SELF,   "name": SurfaceRooms.NAME_SELF,   "frame": "self"},
+	{"tab": Tab.ARC,    "name": SurfaceRooms.NAME_ARC,    "frame": "arc"},
+	{"tab": Tab.GUIDE,  "name": SurfaceRooms.NAME_GUIDE,  "frame": "guide"},
+	{"tab": Tab.STORY,  "name": SurfaceRooms.NAME_STORY,  "frame": "story"},
 ]
 
-const TAB_BY_KEYCODE := {
-	KEY_T: Tab.SELF,
-	KEY_Y: Tab.ARC,
-	KEY_I: Tab.GUIDE,
-	KEY_O: Tab.STORY,
-}
-
-# Left-to-right slot keys (same convention as X).
+# Left-to-right slot keys (the page's row keys).
 # 7-slot item labels (G-; plus '); keycode→slot via _item_index_for_keycode
 # (the shared ring for G-;, plus this overlay's own ' row).
 const ITEM_KEYS := ["G", "H", "J", "K", "L", ";", "'"]
@@ -81,7 +65,7 @@ const FRAME_TO_TAB := {
 	FRAME_GUIDE:   Tab.GUIDE,
 }
 
-# Arc tab (Y) — one page of glyph lines grouped by arc: offers and held charges.
+# Arc page — one page of glyph lines grouped by arc: offers and held charges.
 const MAX_VISIBLE_ITEMS := 6
 const COLOR_ARC_FIRED := Color(0.5, 0.75, 0.55, 0.85)
 const COLOR_ARC_UNFIRED := Color(0.85, 0.7, 0.4, 0.95)
@@ -94,8 +78,8 @@ const LANE_COLORS := {
 	"turns": Color(0.85, 0.7, 0.5, 0.95),
 }
 
-# Guide tab: 7 sections, GHJKL;' selects which. The Verbs section absorbs
-# what used to live on Z's I tab — the 7-hat × QERF reference.
+# Guide page: 7 sections, GHJKL;' selects which. The Verbs section absorbs
+# what used to live on the system menu — the 7-hat × QERF reference.
 # Glossary (') is the final section; projects Core/Documentation/glossary/*.md live.
 const GUIDE_ITEMS := [
 	{"id": "loop",     "title": "Core Loop"},
@@ -165,11 +149,10 @@ var _arc_signal_connected: bool = false
 var _arc_model: Dictionary = {}       # ArcPage.build: sections and charges, in page order
 var _arc_page_node = null             # the GlyphPage on screen
 var _arc_detail_box: VBoxContainer = null
+var _arc_footer: HBoxContainer = null
 
 # UI refs.
 var _status_line: Label = null
-var _tab_row_box: HBoxContainer = null
-var _tab_labels: Dictionary = {}  # key str → Label
 var _body_box: VBoxContainer = null
 var _close_hint: Label = null
 
@@ -200,8 +183,6 @@ func _build_content(container: Control) -> void:
 	_status_line.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
 	container.add_child(_status_line)
 
-	_build_tab_row(container)
-
 	var sep := HSeparator.new()
 	sep.add_theme_color_override("color", Color(0.4, 0.4, 0.3, 0.45))
 	container.add_child(sep)
@@ -212,10 +193,7 @@ func _build_content(container: Control) -> void:
 	container.add_child(_body_box)
 
 	_close_hint = Label.new()
-	var tab_keys: PackedStringArray = []
-	for entry in TAB_ROW:
-		tab_keys.append(str(entry.get("key", "")))
-	_close_hint.text = "tabs and rows are tappable   ·   ESC close   ·   %s tabs   ·   G H J K L ; ' items" % " ".join(tab_keys)
+	_close_hint.text = "rows are tappable   ·   ESC close   ·   G H J K L ; ' items"
 	_close_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_close_hint.add_theme_font_size_override("font_size", 11)
 	_close_hint.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
@@ -229,8 +207,8 @@ func _build_content(container: Control) -> void:
 # activation, or the badge is invisible exactly where it matters most:
 # the first open.
 func _on_activated() -> void:
-	# Reopening a menu shows the state as it is NOW: a beat that turned ready
-	# while the menu was shut must read ready, with its Claim chip live.
+	# Reopening a menu shows the state as it is NOW: a charge that was paid
+	# while the menu was shut is gone from the page.
 	_render_all()
 
 ## The Demos (Self tab) lists the biome's icons; the other tabs do not.
@@ -239,28 +217,12 @@ func _on_biome_icons_changed(_biome_name: String) -> void:
 		_refresh_body()
 
 
-func _build_tab_row(container: Control) -> void:
-	_tab_row_box = HBoxContainer.new()
-	_tab_row_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	_tab_row_box.add_theme_constant_override("separation", 18)
-	container.add_child(_tab_row_box)
-	_tab_labels.clear()
-	for entry in TAB_ROW:
-		var lbl := Label.new()
-		lbl.name = "XTab_%s" % str(entry.get("key", ""))
-		lbl.add_theme_font_size_override("font_size", 15)
-		ClickWire.attach(lbl, _show_tab.bind(int(entry.get("tab", 0))))
-		_tab_row_box.add_child(lbl)
-		_tab_labels[str(entry.get("key", ""))] = lbl
-		ObjectiveTargets.register(str(entry.get("key", "")), lbl)
-
 # =============================================================================
 # RENDER
 # =============================================================================
 
 func _render_all() -> void:
 	_refresh_status_line()
-	_refresh_tab_row()
 	_refresh_body()
 	_declare_tab_actions()
 
@@ -279,7 +241,7 @@ func _declare_tab_actions() -> void:
 				"F": {"label": "▶ Play"},
 			}
 		Tab.ARC:
-			# Row-kind honesty: Q (dismiss) and R (accept, claim) only act on the rows
+			# Row-kind honesty: Q (dismiss) and R (accept) only act on the rows
 			# they mean — a held charge took the keypress and silently refused while
 			# the chips promised Accept/Dismiss for the whole tab.
 			# Blank labels here make OverlayBase render "—" chips AND speak
@@ -288,14 +250,14 @@ func _declare_tab_actions() -> void:
 			var arc_kind := _selected_arc_kind()
 			if arc_kind == "offered":
 				infos = {
-					"Q": {"label": "Dismiss"},
+					"Q": {"label": ARC_VERB_WORDS["dismiss"]},
 					"E": {"label": "Flatten" if _arc_inspect_open else "Inspect"},
-					"R": {"label": "Accept"},
+					"R": {"label": ARC_VERB_WORDS["accept"]},
 				}
-			elif arc_kind == "ready":
+			elif arc_kind == "held":
 				infos = {
 					"E": {"label": "Flatten" if _arc_inspect_open else "Inspect"},
-					"R": {"label": "Claim"},
+					"R": {"label": ARC_VERB_WORDS["go"]},
 				}
 			else:
 				infos = {
@@ -326,36 +288,6 @@ func _refresh_status_line() -> void:
 		_:
 			_status_line.text = "this run"
 
-func _refresh_tab_row() -> void:
-	if _tab_labels.is_empty():
-		return
-	# Pending arc offers badge the Arc tab. The ACTIVITY line sends players
-	# to X, but both blind round-2 testers stalled there — the last hop to
-	# [I] needs its own glow (anti-gating: the door must LOOK like a door).
-	var arc_waiting := 0
-	var qm = _arc_quest_manager()
-	if qm != null and "story_offers" in qm and qm.story_offers is Dictionary:
-		arc_waiting = qm.story_offers.size()
-	for entry in TAB_ROW:
-		var key_str := str(entry.get("key", ""))
-		var tab_enum = int(entry.get("tab", Tab.SELF))
-		var name_str := str(entry.get("name", ""))
-		if tab_enum == Tab.ARC and arc_waiting > 0:
-			name_str = "%s 📜%d" % [name_str, arc_waiting]
-		if tab_enum == Tab.ARC:
-			var ready_n := _arc_ready_count()
-			if ready_n > 0:
-				name_str = "%s ✓%d" % [name_str, ready_n]
-		var lbl: Label = _tab_labels.get(key_str, null)
-		if lbl == null:
-			continue
-		if tab_enum == _current_tab:
-			lbl.text = "[%s] %s" % [key_str, name_str.to_upper()]
-			lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_TAB_ACTIVE)
-		else:
-			lbl.text = "[%s] %s" % [key_str, name_str]
-			lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_TAB_IDLE)
-
 func _refresh_body() -> void:
 	if not _body_box:
 		return
@@ -381,8 +313,7 @@ func _refresh_body() -> void:
 func _build_self_next_pointer() -> void:
 	# Navigation cue only — do not reprint the live ask (that's the banner).
 	var row := Label.new()
-	row.text = "open doors, and what you hold, are on %s [%s]  ·  tap" % [
-			SurfaceRooms.NAME_ARC, SurfaceRooms.KEY_OFFERS]
+	row.text = "open doors, and what you hold, are on the %s  ·  tap" % SurfaceRooms.NAME_ARC
 	row.add_theme_font_size_override("font_size", 13)
 	row.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -434,7 +365,7 @@ func _build_felt_weather(farm) -> void:
 	_body_box.add_child(line)
 	var pinned: String = farm.get_pinned_faction_name() if farm.has_method("get_pinned_faction_name") else ""
 	if pinned != "":
-		_body_box.add_child(_make_muted_label("you are %s" % pinned, 13))
+		_body_box.add_child(_make_muted_label("you are %s" % FactionRegistry.display_name(pinned), 13))
 	_add_standing_ledger(farm, standings)
 
 
@@ -538,7 +469,7 @@ func _render_faction_attachment_panel(farm) -> void:
 		tag.custom_minimum_size = Vector2(56, 0)
 		hbox.add_child(tag)
 		var name_lbl := Label.new()
-		name_lbl.text = String(row.name)
+		name_lbl.text = FactionRegistry.display_name(String(row.name))
 		name_lbl.add_theme_font_size_override("font_size", 12)
 		name_lbl.custom_minimum_size = Vector2(140, 0)
 		hbox.add_child(name_lbl)
@@ -602,7 +533,7 @@ func _build_lexicon_section(farm) -> void:
 		var factions: Array = lex.get_factions_for_pair(p0, p1)
 		var label_text := "%s↔%s  %s" % [p0, p1, icon_name]
 		if not factions.is_empty():
-			label_text += "  · %s" % ", ".join(factions)
+			label_text += "  · %s" % ", ".join(factions.map(func(n): return FactionRegistry.display_name(str(n))))
 		var row := Label.new()
 		row.text = label_text
 		row.add_theme_font_size_override("font_size", 11)
@@ -667,11 +598,7 @@ func _pick_known_icon(idx: int) -> void:
 
 func _build_our_faction_view(farm) -> void:
 	_body_box.add_child(_make_section_header("the demos"))
-	var biome_name := "TheDemos"
-	if farm != null and farm.has_method("identity_biome_name"):
-		var home := str(farm.identity_biome_name())
-		if home != "":
-			biome_name = home
+	var biome_name: String = farm.world_tree.root_name() if farm != null and farm.get("world_tree") != null else ""
 	var biome = null
 	if farm and farm.grid and farm.grid.has_method("get_biome"):
 		biome = farm.grid.get_biome(biome_name)
@@ -981,7 +908,7 @@ func _fill_story_static_mid(engine, _focus_id: String, _focus_node, outgoing: Ar
 	# === ACTION ROW (canonical Q E R F left-to-right) ===
 	box.add_child(_make_action_row("Q", "Harmonize", "yield self toward target — alignment drifts toward this chatter's emoji palette"))
 	var e_label := "flatten" if _story_inspect_open else "inspect ▾"
-	var e_desc := "close detail panel" if _story_inspect_open else "open chatter detail (pauses sim)"
+	var e_desc := "close detail panel" if _story_inspect_open else "open chatter detail"
 	box.add_child(_make_action_row("E", e_label, e_desc))
 	box.add_child(_make_action_row("R", "Express", "push self outward — strong commit: alignment + mass shift + phase rotation"))
 	var f_label := "flatten" if _story_inspect_open else "—"
@@ -1119,7 +1046,7 @@ func _make_story_inspect_panel() -> Control:
 
 	var faction: String = str(ev.get("faction", ""))
 	if faction != "":
-		box.add_child(_make_kv_row("speaker", faction))
+		box.add_child(_make_kv_row("speaker", FactionRegistry.display_name(faction)))
 		var farm = InstrumentLocator.resolve_active_farm(self)
 		if farm and "faction_standings" in farm:
 			var standings: Dictionary = farm.faction_standings
@@ -1263,9 +1190,8 @@ func _process(delta: float) -> void:
 		else:
 			_refresh_story_live()
 
-## The page is live: a beat turns ready while the tab is open, a reading moves, an
-## offer arrives. The lines, the light and the Claim chip must follow, or the banner
-## says Claim while R is gated off as "nothing on R here".
+## The page is live: a charge is paid while the tab is open, a reading moves, an
+## offer arrives. The lines and the light must follow.
 var _charge_live_accum: float = 0.0
 var _charge_live_sig: String = ""
 
@@ -1352,31 +1278,70 @@ func _guide_core_loop() -> void:
 	var gather_cost: Dictionary = ActionCostRuntime.get_action_cost(economy, "pop", {})
 	var gather_baskets := int(round(float(gather_cost.get("🧺", 1))))
 
-	_body_box.add_child(_make_section_header("the core loop: F · R · Q (tap · tap · tap)"))
-	_body_box.add_child(_make_body("Ace is your starting frame — tap its hat chip (or press 8) to return any time. Then:"))
-	_body_box.add_child(_make_action_row("F", "Attend", "Mount an expedition to an unattended plot — costs %d🍞 (breaking bread opens doors). Binds the register so it can be struck. A tap on an unattended plot does the same." % attend_bread))
-	_body_box.add_child(_make_action_row("R", "Strike", "Collapse the qubit (Born rule) — the game's one irreversible act; a social encounter, flat %d👥. The answer is banked on the plot and the plot stays attended: strike again once the state has spread back out. When nothing is attended the world sleeps: no music, no evolution. Reward = surprisal −kT·log p: rare pays more, a certain outcome pays the floor. A tap on a live bubble does the same." % strike_people))
-	_body_box.add_child(_make_action_row("Q", "Gather", "Gather everything banked on the plot — one flat %d🧺 for the whole bank, however many strikes. Gather never disturbs the state: no measurement, and an empty bank charges nothing. Gather always lets the probe go: the plot goes back to fog, and you attend it again for the next strike. Holding a banked bubble, or right-clicking it, does the same." % gather_baskets))
-	_body_box.add_child(_make_action_row("E", "Pause", "Stop time and look — E is the universal \"tell me more\" on every surface."))
+	# Which hat carries each verb, and its key, from the hat table (ToolConfig).
+	var tend: String = ToolConfig.hat_for_action("attend")
+	var tend_name: String = ToolConfig.get_frame_name_label(tend)
+	var tend_hat: String = ToolConfig.hat_key(tend)
+	var strike: String = ToolConfig.hat_for_action("measure")
+	var strike_name: String = ToolConfig.get_frame_name_label(strike)
+	var strike_hat: String = ToolConfig.hat_key(strike)
+	var k_attend: String = ToolConfig.verb_key(tend, "attend")
+	var k_gather: String = ToolConfig.verb_key(ToolConfig.hat_for_action("pop"), "pop")
+	var k_strike: String = ToolConfig.verb_key(strike, "measure")
+	var k_reap: String = ToolConfig.verb_phrase("reap")
+	var k_ff: String = ToolConfig.verb_key(ToolConfig.hat_for_action("play_forward"), "play_forward")
+	var k_pause: String = ToolConfig.verb_key(ToolConfig.hat_for_action("pause"), "pause")
+	var k_back: String = ToolConfig.verb_key(ToolConfig.hat_for_action("play_back"), "play_back")
+
+	_body_box.add_child(_make_section_header("the core loop: attend · strike · gather"))
+	_body_box.add_child(_make_body("The %s is your starting hat (press %s, or tap its hat chip, to return to it any time). On the %s press %s to attend, wear the %s (%s) and press %s to strike, return to the %s and press %s to gather:" % [tend_name, tend_hat, tend_name, k_attend, strike_name, strike_hat, k_strike, tend_name, k_gather]))
+	_body_box.add_child(_make_action_row(k_attend, "Attend (%s)" % tend_name, "Mount an expedition to an unattended plot — costs %d🍞 (breaking bread opens doors). Binds the register so it can be struck. A tap on an unattended plot does the same, on any hat." % attend_bread))
+	_body_box.add_child(_make_action_row(k_strike, "Strike (%s)" % strike_name, "Collapse the qubit (Born rule) — the game's one irreversible act; a social encounter, flat %d👥. The answer is banked on the plot and the plot stays attended: strike again once the state has spread back out. When nothing is attended the world sleeps: no music, no evolution. Reward = surprisal −kT·log p: rare pays more, a certain outcome pays the floor. A tap on a live bubble does the same, on any hat." % strike_people))
+	_body_box.add_child(_make_action_row(k_gather, "Gather (%s)" % tend_name, "Gather everything banked on the plot — one flat %d🧺 for the whole bank, however many strikes. Gather never disturbs the state: no measurement, and an empty bank charges nothing. Gather lets a probe you attended go (the plot goes back to fog, and you attend it again for the next strike); a probe the chart holds is paid and stays. Holding a banked bubble, or right-clicking it, does the same, on any hat." % gather_baskets))
+	_body_box.add_child(_make_action_row(k_pause, "Pause (%s)" % strike_name, "Stop time and look — press again to play on. On the %s, %s plays a paused world on, and fast-forwards a running one (costs 🍞)." % [strike_name, k_ff]))
+	_body_box.add_child(_make_action_row("%s / %s" % [k_back, k_ff], "Back / Play (%s)" % strike_name, "Move down the vines through what was recorded; the world holds while you look back. Free."))
 	_body_box.add_child(_make_body(
-		"F attends, R strikes, Q gathers — that's the farming heartbeat, and tapping a plot walks Attend and Strike; hold it or right-click to Gather. "
-		+ "On an attended plot F returns to its other meaning: play on / fast-forward (double down and let the odds spin). "
-		+ "Ctrl+Shift+F — or the season button — reaps the whole season: every plot settles and pays at once, the quantum state is spent, and the round ends. It costs 🍼, which only the loom (a Bell weave) leaves you."))
+		"Attend, strike, gather — that's the farming heartbeat. On the pointer it needs no hat: tap a plot to select it, tap it again to Attend, again to Strike; hold it or right-click to Gather. "
+		+ "%s on the %s reaps the whole season: every plot settles and pays at once, the quantum state is spent, and the round ends. It costs 🍼, which only the loom (a Bell weave) leaves you. On a pointer, latch Multi (or hold Shift) and hold the %s chip." % [k_reap, tend_name, tend_name]))
 
 func _guide_four_tools() -> void:
-	_body_box.add_child(_make_section_header("the seven archetype frames (4-0)"))
-	_body_box.add_child(_make_action_row("4", "Spark",     "One-shot Lindblad jolt — fires only on open (wet) ground; on closed ground the chips grey (openness is a place). The dissipative kick that re-purifies. E reads the gauge. Mode 2 (🌉): Majorana bridges — R spans, F braids, Q fuses, E reads the card — never sealed, any regime."))
-	_body_box.add_child(_make_action_row("5", "Icon",      "Inject a dual-emoji qubit from the neighborhood's installed signature."))
-	_body_box.add_child(_make_action_row("6", "Merchant", "Channels with the country you stand in (wet ground only), issued by its native faction; held ones show on the C board. 1/2/3 picks the channel: thermal ~ (keeps the field warm) · dephase . (sells phase for heat; no buying it back) · damp | (pins and pays). Q=Export, E=order book, R=Import, F=Settle. Price = −kT·log p."))
-	_body_box.add_child(_make_action_row("7", "Captain",   "Biome lifecycle: Q=cull, E=compass, R=discover."))
-	_body_box.add_child(_make_action_row("8", "Ace", "Measurement vantage: Q=gather the bank (🧺), E=pause+inspect, R=strike (collapse, banks), F=attend / fast-forward, Shift+F=attend all, Ctrl+Shift+F=reap the season."))
-	_body_box.add_child(_make_action_row("9", "Operator",  "Gate building: Q=break, E=inspect, R=gate."))
-	_body_box.add_child(_make_action_row("0", "Druid",     "Unitary rotations + Hadamard. 1/2/3 = X / Y / Z."))
+	_body_box.add_child(_make_section_header("the hats (4-0, `)"))
+	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_ICON), "Icon", "Inject a dual-emoji qubit from the neighborhood's installed signature."))
+	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_MERCHANT), "Merchant", "Channels with the country you stand in (wet ground only), issued by its native faction; held ones show on Deals. 1/2/3 picks the channel: thermal ~ (keeps the field warm) · dephase . (sells phase for heat; no buying it back) · damp | (pins and pays). Q=Export, E=order book, R=Import, F=Settle. Price = −kT·log p."))
+	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_DRUID), "Druid", "Unitary rotations + Hadamard. 1/2/3 = X / Y / Z."))
+	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_OPERATOR), "Operator", "Gate building: Q=break, E=inspect, R=gate."))
+	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_SPARK), "Spark", "One-shot Lindblad jolt — fires only on open (wet) ground; on closed ground the chips grey (openness is a place). The dissipative kick that re-purifies. E reads the gauge. Mode 2 (🌉): Majorana bridges — R spans, F braids, Q fuses, E reads the card — never sealed, any regime."))
+	var ace: String = ToolConfig.hat_for_action("measure")
+	var k_strike: String = ToolConfig.verb_key(ace, "measure")
+	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ace), "Ace", "Time and strike: %s=back through the record, %s=pause (again to play on), %s=strike (collapse, banks), %s=play (with time running, Fast-Fwd); Shift+%s=strike all marked." % [
+		ToolConfig.verb_key(ace, "play_back"), ToolConfig.verb_key(ace, "pause"), k_strike,
+		ToolConfig.verb_key(ace, "play_forward"), k_strike]))
+	var tend: String = ToolConfig.hat_for_action("attend")
+	var k_gather: String = ToolConfig.verb_key(tend, "pop")
+	_body_box.add_child(_make_action_row(ToolConfig.hat_key(tend), "Captain",   "The default hat. Mode 1 tends: %s=gather the bank (🧺), %s=up a graph, %s=chart the icon under the cursor, %s=attend a plot (🍞); Shift+%s=gather all marked, Shift+%s=attend every unattended plot, hold Shift+%s=reap the season. Mode 2 shapes: %s=cull the icon and what is inside it, %s=grow an icon." % [
+		k_gather, ToolConfig.verb_key(tend, "ascend"), ToolConfig.verb_key(tend, "chart"), ToolConfig.verb_key(tend, "attend"),
+		k_gather, ToolConfig.verb_key(tend, "attend"), k_gather,
+		ToolConfig.verb_key(tend, "cull"), ToolConfig.verb_key(tend, "inject_icon")]))
+	_body_box.add_child(_make_action_row(ToolConfig.hat_key(ToolConfig.FRAME_DEMOS), "The Demos", "No verbs: the hat that reads the world."))
 	_body_box.add_child(_make_spacer(4))
 	_body_box.add_child(_make_body(
-		"Re-press (or re-tap) the active hat to toggle back to Ace (default toolkit). "
-		+ "Mouse: click a plot to select it, click again to Attend, again to Strike, again to Attend. Hold the button (half a second) or right click = Q, gather the bank. Middle click = E, pause. "
-		+ "Hold Shift+Q/E/R — or Shift+click the chip — to apply the verb to every valid plot at once; Shift+F attends every plot in the country."))
+		"Re-press (or re-tap) the active hat to toggle back to the Captain (default toolkit). "
+		+ "Mouse, on any hat: click a plot to select it, click again to Attend, again to Strike. Hold the button (half a second) or right click = gather the bank. Middle click = pause. "
+		+ _mass_chord_line()))
+
+## The Shift line, read from the table for the hat worn right now: only the keys
+## of this hat (and mode) that have a Shift form are named, with that form's label.
+func _mass_chord_line() -> String:
+	var worn: String = ToolConfig.get_current_frame()
+	var forms: Array = []
+	for key in ["Q", "E", "R", "F"]:
+		var mass: Dictionary = ToolConfig.chord_verb(worn, key, ToolConfig.CHORD_SHIFT)
+		if not mass.is_empty():
+			forms.append("Shift+%s %s" % [key, mass["label"]])
+	var hat_name: String = ToolConfig.get_frame_name_label(worn)
+	if forms.is_empty():
+		return "On the %s no key has a Shift form: wear another hat to see which keys do." % hat_name
+	return "On the %s, %s — the same verb over the marked plots (or every plot a verb sweeps when none is marked). Other hats have their own Shift keys." % [hat_name, ", ".join(forms)]
 
 func _guide_biomes_economy() -> void:
 	_body_box.add_child(_make_section_header("biomes"))
@@ -1392,16 +1357,21 @@ func _guide_biomes_economy() -> void:
 		+ "pays ×4. A plot that only shares a vocabulary emoji has a faint highlight and pays ×2. "
 		+ "Your payout vocabulary includes your home biome's words and the words you've incorporated."))
 
+## A page named for a reader: "Matrix page (Druid)".
+func _page_words(page: String, hat: String) -> String:
+	return "%s page (%s)" % [MenuRegistry.page_label(page), ToolConfig.get_frame_name_label(hat)]
+
+
 func _guide_things_to_try() -> void:
 	_body_box.add_child(_make_section_header("a few experiments"))
-	_body_box.add_child(_make_body("Make a Bell pair: Operator (9) → pick two plots → R. Then Ace (8) → measure one, watch the other collapse."))
-	_body_box.add_child(_make_body("Hadamard everything: Druid (0) → E → measure. Repeat — watch 50/50 emerge."))
-	_body_box.add_child(_make_body("Open N: apply a Hadamard, watch off-diagonal terms appear; measure, watch them vanish."))
+	_body_box.add_child(_make_body("Make a Bell pair: Operator (%s) → pick two plots → R. Then Ace (%s) → measure one, watch the other collapse." % [ToolConfig.hat_key(ToolConfig.FRAME_OPERATOR), ToolConfig.hat_key(ToolConfig.hat_for_action("measure"))]))
+	_body_box.add_child(_make_body("Hadamard everything: Druid (%s) → E → measure. Repeat — watch 50/50 emerge." % ToolConfig.hat_key(ToolConfig.FRAME_DRUID)))
+	_body_box.add_child(_make_body("On the %s: apply a Hadamard, watch off-diagonal terms appear; measure, watch them vanish." % _page_words("inspector/matrix", ToolConfig.FRAME_DRUID)))
 	_body_box.add_child(_make_body("Build a GHZ: entangle A↔B, then B↔C. Measure any one — all collapse."))
 	_body_box.add_child(_make_body("Farm a Berry loop: track a qubit, steer it in a closed circle on its sphere, and when it ripens (Ω past 2π) incorporate the axis — a faction will mark the moment."))
-	_body_box.add_child(_make_body("Read a faction's mood: quest board (C) → E on any offer. Resonance is how the biome's live state sits with their axioms — court them by steering it."))
-	_body_box.add_child(_make_body("Watch yourself: M → Eigenstate shows You · Tr(ρ²). Idle five minutes and the fog reclaims you; act, and your identity resolves."))
-	_body_box.add_child(_make_body("See the loom: M → Graph → drill into a biome. Gold edges are the entanglement you wove; dark orange channels are the webway — sealed where the country runs closed, live where it runs wet."))
+	_body_box.add_child(_make_body("Read a faction's mood: on Deals, E on any offer. Resonance is how the biome's live state sits with their axioms — court them by steering it."))
+	_body_box.add_child(_make_body("Watch yourself: the %s shows You · Tr(ρ²). Idle five minutes and the fog reclaims you; act, and your identity resolves." % _page_words("map_meta/eigen", ToolConfig.FRAME_DEMOS)))
+	_body_box.add_child(_make_body("See the loom: the %s → drill into a biome. Gold edges are the entanglement you wove; dark orange channels are the webway — sealed where the country runs closed, live where it runs wet." % _page_words("map_meta/graph", ToolConfig.FRAME_CAPTAIN)))
 	_body_box.add_child(_make_body("Read the compass: same drill-down — 🧭 shows the biome's deep state and its gap. Evolve all you like, the depths never move; measure, and they jump. That's the campaign's second invariant."))
 	_body_box.add_child(_make_body("Spell a braid word: Hadamard then CNOT weaves a thread; CNOT then Hadamard weaves nothing. Same chores, opposite worlds — order is the point."))
 	_body_box.add_child(_make_body("Visit the wet country (post-story): some biomes run OPEN — the Bath drinks phase there and the world goes gray while nothing moves. Superpose something bright and stand witness."))
@@ -1414,31 +1384,29 @@ func _guide_things_to_try() -> void:
 func _guide_quick_reference() -> void:
 	_body_box.add_child(_make_section_header("verbs"))
 	_body_box.add_child(_make_action_row("Q", "Screw out",        "Retreat / shallower / safe variant / quit"))
-	_body_box.add_child(_make_action_row("E", "Pause + inspect", "Snapshot state; sim pauses as side-effect"))
+	_body_box.add_child(_make_action_row("E", "Inspect", "Read the state or open detail; on the Ace it pauses time"))
 	_body_box.add_child(_make_action_row("R", "Screw in",        "Commit / deeper / advance / resume"))
 	_body_box.add_child(_make_action_row("E ↓", "Drill in",     "Hadamard / Measure / open detail / open submenu"))
 	_body_box.add_child(_make_action_row("F ↑", "Flatten",      "Collapses whatever E opened. No-op if nothing is open."))
-	_body_box.add_child(_make_action_row("Tab", "Cycle hat",   "Advance the archetype frame (4-0)"))
+	_body_box.add_child(_make_action_row("Tab", "Cycle hat",   "Advance the archetype frame (4-0, `)"))
 	_body_box.add_child(_make_action_row("1/2/3", "Pick sub-mode", "Direct sub-mode select within current frame"))
-	_body_box.add_child(_make_action_row("4-0", "Frame hat",    "Pick archetype frame; re-press toggles to Ace"))
-	_body_box.add_child(_make_action_row("WASD", "Spin cylinder", "W/S rotate between rings (frame/biome/plot/surface), A/D step around the active ring"))
+	_body_box.add_child(_make_action_row("4-0, `", "Frame hat",    "Pick archetype frame; re-press toggles to the Captain"))
 	_body_box.add_child(_make_action_row("F12", "Postcard",    "Capture the view with the physics watermark in the pixels + a certificate. The toast names the folder."))
 	_body_box.add_child(_make_spacer(4))
 	_body_box.add_child(_make_section_header("rows"))
-	_body_box.add_child(_make_action_row("4-0",         "Frames",  ""))
+	_body_box.add_child(_make_action_row("4-0, `",      "Frames",  ""))
 	_body_box.add_child(_make_action_row("T-Y-U-I-O-P", "Biomes",  ""))
 	_body_box.add_child(_make_action_row("G-H-J-K-L-;", "Plots",   ""))
-	_body_box.add_child(_make_action_row("Z-X-C-V-B-N-M", "Surfaces", "Top-level menus (system / self / quests / atlas / biome / network / map)"))
+	_body_box.add_child(_make_action_row("%s %s" % [MenuRegistry.STEP_PREV_KEY, MenuRegistry.STEP_NEXT_KEY], "Pages", "Step back / forward through the worn hat's pages; the farm is one of them"))
+	_body_box.add_child(_make_action_row("Z", "System", "Save, load, settings (ESC on a bare farm)"))
 	_body_box.add_child(_make_action_row("'",            "Null",    "Let go: no plot focused, checks cleared, multi-select off. G or a tap brings the selection circle back"))
 	_body_box.add_child(_make_action_row("Shift+'",      "Bulk plots","Toggle: check all plots in active biome, or clear if any are checked"))
-	_body_box.add_child(_make_action_row("Shift+QER",    "Bulk",    "apply to all valid plots — Shift+click the chip does the same"))
+	_body_box.add_child(_make_action_row("Shift+key",    "Bulk",    "the key's mass form, on keys that have one (the Guide page names them for the hat you wear) — Shift+click the chip does the same"))
 
 # Verbs reference — moved here from EscapeMenu's old Verbs tab. Reads the
 # 7-hat × QERF table out of ToolConfig so it stays in sync with whatever the
 # active toolkit actually does.
-const _VERBS_HAT_KEYS := ["4", "5", "6", "7", "8", "9", "0"]
 const _CaptainChipResolvers = preload("res://Core/UI/CaptainChipResolvers.gd")
-const _VERBS_FRAME_ORDER := ["spark", "icon", "merchant", "captain", "ace", "operator", "druid"]
 
 func _guide_verbs_table() -> void:
 	_body_box.add_child(_make_section_header("hats and verbs"))
@@ -1447,12 +1415,14 @@ func _guide_verbs_table() -> void:
 		+ "surface, not here. 1/2/3 sub-modes (where shown) remap Q/R."))
 	_body_box.add_child(_make_spacer(4))
 
-	for i in range(_VERBS_FRAME_ORDER.size()):
-		var frame_name: String = _VERBS_FRAME_ORDER[i]
-		var hat_key: String = _VERBS_HAT_KEYS[i]
+	for frame_name in ToolConfig.FRAME_IDS:
+		var hat_key: String = ToolConfig.hat_key(frame_name)
 		var frame_def: Dictionary = ToolConfig.get_frame(frame_name)
 		var label_name: String = str(frame_def.get("name", frame_name))
 		_body_box.add_child(_make_section_header("[%s] %s" % [hat_key, label_name]))
+
+		if frame_def.get("actions", {}).values().all(func(actions): return actions.is_empty()):
+			_body_box.add_child(_make_body("no verbs; its pages read the world"))
 
 		var mode_name: String = ToolConfig.get_frame_mode_name(frame_name)
 		var mode_actions: Dictionary = frame_def.get("actions", {}).get(mode_name, {})
@@ -1486,7 +1456,7 @@ func _guide_glossary() -> void:
 	_body_box.add_child(_make_body("Locked vocabulary — one source of truth."))
 	_body_box.add_child(_make_spacer(4))
 	_body_box.add_child(_make_section_header("canonical terms"))
-	_body_box.add_child(_make_body("The core nouns used across X."))
+	_body_box.add_child(_make_body("The core nouns of the game."))
 	if _glossary_reg.size() == 0:
 		_body_box.add_child(_make_body("[no glossary terms loaded]"))
 		return
@@ -1609,7 +1579,7 @@ func _make_chatter_bubble(ev: Dictionary, selected: bool, key_str: String) -> Pa
 	header.add_child(key_label)
 
 	var speaker_label := Label.new()
-	speaker_label.text = "%s %s" % [str(ev.get("speaker", "")), str(ev.get("faction", ""))]
+	speaker_label.text = "%s %s" % [str(ev.get("speaker", "")), FactionRegistry.display_name(str(ev.get("faction", "")))]
 	speaker_label.add_theme_font_size_override("font_size", 13)
 	speaker_label.add_theme_color_override("font_color",
 		UIStyleFactory.COLOR_TAB_ACTIVE if selected else UIStyleFactory.COLOR_VALUE)
@@ -1727,8 +1697,9 @@ func _story_inspect_text() -> String:
 	var ev: Dictionary = recent[0]
 	var msg: String = str(ev.get("message", ""))
 	var path: String = str(ev.get("path", ""))
-	if path != "":
-		msg += "\n→ open via %s" % path
+	var page := MenuRegistry.page_label(path)
+	if page != "":
+		msg += "\n→ on %s" % page
 	return msg
 
 func _self_inspect_text() -> String:
@@ -1742,7 +1713,7 @@ func _self_inspect_text() -> String:
 	if spot != "":
 		var s = standings[spot]
 		var sc: float = s.scalar() if (s != null and s.has_method("scalar")) else 0.0
-		lines.append("%s · standing %+.2f" % [spot, sc])
+		lines.append("%s · standing %+.2f" % [FactionRegistry.display_name(spot), sc])
 		if s != null:
 			lines.append("trst %+.2f  dbt %+.2f  attn %+.2f  acc %+.2f  leg %+.2f  ent %+.2f" % [
 				float(s.trust), float(s.debt), float(s.attention),
@@ -1780,7 +1751,7 @@ func _self_inspect_text() -> String:
 					continue
 				var ov: float = float(player_ag.overlap(f.alignment))
 				var tag := "[pinned] " if str(f.name) == pinned_name else ""
-				lines.append("%s%s overlap %.2f" % [tag, str(f.name), ov])
+				lines.append("%s%s overlap %.2f" % [tag, FactionRegistry.display_name(str(f.name)), ov])
 	return "\n".join(lines)
 
 
@@ -1849,7 +1820,7 @@ func _on_action_e() -> void:
 func _on_action_r() -> void:
 	match _current_tab:
 		Tab.STORY:   _story_apply_verb("E")  # R label "Express" → engine E (strong commit / mass shift)
-		Tab.ARC:     _act_selected_arc()  # R = accept the offer, or claim the ready charge
+		Tab.ARC:     _act_selected_arc()  # R = accept the offer, or go to the held work
 		Tab.SELF:
 			# R = screw in = commit: assign cursor's icon to the selected icon slot.
 			var farm = InstrumentLocator.resolve_active_farm(self)
@@ -1895,8 +1866,8 @@ func _story_apply_verb(verb: String) -> void:
 
 # =============================================================================
 # BODY: ARC — one page of glyph lines, grouped by arc (X → Y).
-# Offers (what you may Accept) and held charges (what you carry, Claim when
-# ready) used to be two rooms, Arc and Charge. They are one page now: each arc
+# Offers (a branch beat you may Accept) and held charges (what you carry; each
+# pays itself when its bar fills) share one page: each arc
 # on offer or held is a section whose header is the arc's scope line; under it,
 # its open step's charges, one line each (Core/Story/ArcPage.gd,
 # Core/Story/ChargeGlyph.gd). Held lines are lit, offered ones are faded.
@@ -1935,6 +1906,10 @@ func _verb_cue(verb: String, word: String) -> String:
 	return "[%s] %s" % [k, word] if k != "" else word
 
 
+## The words for a row's verbs: the action chip and the footer both read them here.
+const ARC_VERB_WORDS := {"accept": "Accept", "dismiss": "Dismiss", "go": "Go there"}
+
+
 func _arc_charges() -> Array:
 	return _arc_model.get("charges", []) if _arc_model is Dictionary else []
 
@@ -1947,7 +1922,7 @@ func _selected_arc_charge() -> Dictionary:
 	return charges[_arc_selected_idx]
 
 
-## What R, Q and the footer mean for the selected row: "offered", "ready", "held" or "".
+## What R, Q and the footer mean for the selected row: "offered", "held", "ahead" or "".
 func _selected_arc_kind() -> String:
 	var it := _selected_arc_charge()
 	if it.is_empty():
@@ -1956,17 +1931,7 @@ func _selected_arc_kind() -> String:
 		return "ahead"   # a door not open yet: dark, nothing to accept
 	if not bool(it.get("held", false)):
 		return "offered"
-	return "ready" if bool(it.get("ready", false)) else "held"
-
-
-func _arc_ready_count() -> int:
-	var n := 0
-	var qm = _arc_quest_manager()
-	if qm != null and qm.has_method("charge_quests"):
-		for q in qm.charge_quests():
-			if q is Dictionary and str(q.get("status", "")) == "ready":
-				n += 1
-	return n
+	return "held"
 
 
 func _build_arc_page() -> void:
@@ -1975,15 +1940,15 @@ func _build_arc_page() -> void:
 	_arc_model = ArcPage.build(qm, farm)
 	_arc_page_node = null
 	_arc_detail_box = null
+	_arc_footer = null
 	var charges: Array = _arc_charges()
-	var any_held := false
-	for it in charges:
-		any_held = any_held or bool(it.get("held", false))
-	if any_held and qm != null and qm.has_method("note_charge_attended"):
-		qm.note_charge_attended(farm)
 	_body_box.add_child(_make_arc_chapter_header())
 	if charges.is_empty():
-		_body_box.add_child(_make_muted_label("the next door hasn't opened", 12))
+		# Charges on places the page does not show from here are not "not opened".
+		var elsewhere: bool = qm != null and qm.has_method("get_story_offers") \
+				and not (qm.get_story_offers() + qm.charge_quests()).is_empty()
+		_body_box.add_child(_make_muted_label(
+				"no door open here" if elsewhere else "the next door hasn't opened", 12))
 		_body_box.add_child(_make_spacer(6))
 		_body_box.add_child(_make_arc_footer())
 		return
@@ -1996,7 +1961,9 @@ func _build_arc_page() -> void:
 		for it in sec["charges"]:
 			lines.append(_arc_row_tokens(it))
 			dim.append(not bool(it.get("held", false)))
-			caps.append(str(it.get("title", "")))
+			var title := str(it.get("title", ""))
+			var hat := str(it.get("hat", ""))
+			caps.append("%s  %s" % [title, ToolConfig.get_frame_name_label(hat)] if hat != "" else title)
 		sections.append({"header": sec["header"], "note": sec["note"], "indent": sec["indent"],
 				"lines": lines, "dim": dim, "captions": caps})
 	var pg = GlyphPage.new()
@@ -2041,7 +2008,7 @@ func _register_arc_rows() -> void:
 
 
 ## One row's tokens: its line as the glyph language wrote it, with its light made a
-## target. A click on the light does what the row's key does (accept, claim, or go to
+## target. A click on the light does what the row's key does (accept, or go to
 ## the work); a click elsewhere on the row only selects it.
 func _arc_row_tokens(it: Dictionary) -> Array:
 	var toks: Array = GlyphLine.tokens_from_text(str(it["row_line"].get("sentence", "")))
@@ -2075,13 +2042,14 @@ func _act_on_row(row: int) -> void:
 	match _selected_arc_kind():
 		"offered":
 			_accept_selected_arc()
-		"ready":
-			_claim_selected_charge()
 		"held":
 			_go_to_the_work()
 
 
+## The selected row's detail and the footer under it: every change of selection
+## comes through here, so both follow the row the chips name.
 func _fill_arc_detail() -> void:
+	_fill_arc_footer()
 	if _arc_detail_box == null or not is_instance_valid(_arc_detail_box):
 		return
 	for c in _arc_detail_box.get_children():
@@ -2098,9 +2066,9 @@ func _fill_arc_detail() -> void:
 	head.add_theme_constant_override("separation", 10)
 	var badge := Label.new()
 	badge.name = "ArcBadge"
-	badge.text = {"offered": "OPEN", "ahead": "AHEAD", "ready": "READY", "held": "%d%%" % int(round(_charge_progress(q) * 100.0))}.get(kind, "")
+	badge.text = {"offered": "OPEN", "ahead": "AHEAD", "held": "%d%%" % int(round(_charge_progress(q) * 100.0))}.get(kind, "")
 	badge.add_theme_font_size_override("font_size", 11)
-	badge.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD if kind == "ready" else Color(0.5, 0.9, 0.55, 0.95))
+	badge.add_theme_color_override("font_color", Color(0.5, 0.9, 0.55, 0.95))
 	badge.custom_minimum_size = Vector2(52, 0)
 	head.add_child(badge)
 	var title := Label.new()
@@ -2187,26 +2155,36 @@ func _arc_inspect_text(it: Dictionary) -> String:
 		if not (p is Dictionary):
 			continue
 		lines.append("· %s" % PredicateGloss.summary(p, qm))
-		lines.append("    %s" % PredicateGloss.formula(p, qm))
-		if not bool(it.get("ready", false)):
-			var now_str := PredicateGloss.live(p, qm)
-			if now_str != "":
-				lines.append("    • " + now_str)
+		lines.append("    %s" % PredicateGloss.formula(p))
+		var now_str := PredicateGloss.live(p, qm)
+		if now_str != "":
+			lines.append("    • " + now_str)
 	return "\n".join(lines)
 
 
 ## The footer: the verbs the selected row has, labelled with the keymap's keys, each a
 ## target; with nothing selected, where the rest of the story is.
 func _make_arc_footer() -> Control:
-	var box := HBoxContainer.new()
-	box.name = "ArcFooter"
-	box.add_theme_constant_override("separation", 12)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_arc_footer = HBoxContainer.new()
+	_arc_footer.name = "ArcFooter"
+	_arc_footer.add_theme_constant_override("separation", 12)
+	_arc_footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	_fill_arc_footer()
+	return _arc_footer
+
+
+func _fill_arc_footer() -> void:
+	if _arc_footer == null or not is_instance_valid(_arc_footer):
+		return
+	var box := _arc_footer
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()
 	var kind := _selected_arc_kind()
 	if kind == "offered":
 		var accept_lbl := Label.new()
 		accept_lbl.name = "ArcFooterAccept"
-		accept_lbl.text = _verb_cue("accept", "Accept")
+		accept_lbl.text = _verb_cue("accept", ARC_VERB_WORDS["accept"])
 		accept_lbl.add_theme_font_size_override("font_size", 13)
 		accept_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD)
 		ClickWire.attach(accept_lbl, func() -> void: handle_action(_verb_key("accept")))
@@ -2214,29 +2192,26 @@ func _make_arc_footer() -> Control:
 		call_deferred("_start_hint_pulse", accept_lbl)
 		var dismiss_lbl := Label.new()
 		dismiss_lbl.name = "ArcFooterDismiss"
-		dismiss_lbl.text = _verb_cue("dismiss", "Dismiss")
+		dismiss_lbl.text = _verb_cue("dismiss", ARC_VERB_WORDS["dismiss"])
 		dismiss_lbl.add_theme_font_size_override("font_size", 11)
 		dismiss_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_MUTED)
 		ClickWire.attach(dismiss_lbl, func() -> void: handle_action(_verb_key("dismiss")))
 		box.add_child(dismiss_lbl)
-	elif kind == "ready":
-		var claim_lbl := Label.new()
-		claim_lbl.name = "ArcFooterClaim"
-		claim_lbl.text = _verb_cue("claim", "Claim")
-		claim_lbl.add_theme_font_size_override("font_size", 13)
-		claim_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD)
-		ClickWire.attach(claim_lbl, func() -> void: handle_action(_verb_key("claim")))
-		box.add_child(claim_lbl)
-		call_deferred("_start_hint_pulse", claim_lbl)
 	elif kind == "held":
-		box.add_child(_make_muted_label("the work is on the field  ·  tap the light to go there", 11))
+		# A held row's verb sits on the Accept key: go to the work.
+		var go_lbl := Label.new()
+		go_lbl.name = "ArcFooterGo"
+		go_lbl.text = _verb_cue("accept", ARC_VERB_WORDS["go"])
+		go_lbl.add_theme_font_size_override("font_size", 13)
+		go_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_ACCENT_GOLD)
+		ClickWire.attach(go_lbl, func() -> void: handle_action(_verb_key("accept")))
+		box.add_child(go_lbl)
 	elif kind == "ahead":
 		box.add_child(_make_muted_label("a door ahead  ·  dark until it opens", 11))
 	else:
 		var n := IntroVoice.remembered_count()
-		var remembered := ("%d beats remembered — %s [%s]" % [n, SurfaceRooms.NAME_STORY, SurfaceRooms.KEY_STORY]) if n > 0 else "pick a row"
+		var remembered := ("%d beats remembered — on %s" % [n, SurfaceRooms.NAME_STORY]) if n > 0 else "pick a row"
 		box.add_child(_make_muted_label(remembered, 13))
-	return box
 
 
 func _make_arc_chapter_header() -> Control:
@@ -2258,7 +2233,7 @@ func _arc_overlay_manager():
 	return null
 
 
-## A held charge that is not ready: the work is elsewhere. A market-shaped ask goes to
+## A held charge: the work is elsewhere. A market-shaped ask goes to
 ## Commitments, anything else to the biome it names.
 func _go_to_the_work() -> void:
 	var it := _selected_arc_charge()
@@ -2284,7 +2259,8 @@ func _charge_biome(q: Dictionary) -> String:
 
 
 func _start_hint_pulse(node: Control) -> void:
-	if node == null or not is_instance_valid(node):
+	# A footer label replaced before this deferred call is already out of the tree.
+	if node == null or not is_instance_valid(node) or not node.is_inside_tree():
 		return
 	if node.size != Vector2.ZERO:
 		node.pivot_offset = node.size / 2.0
@@ -2296,14 +2272,13 @@ func _start_hint_pulse(node: Control) -> void:
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
-## R on the selected row: Accept an offer, Claim a ready charge. A held charge that is
-## not ready has no R; the chip says so and a direct call speaks.
+## R on the selected row: Accept an offer, or go to the work of a held charge.
 func _act_selected_arc() -> void:
 	match _selected_arc_kind():
 		"offered":
 			_accept_selected_arc()
-		"ready", "held":
-			_claim_selected_charge()
+		"held":
+			_go_to_the_work()
 		_:
 			RefusalVoice.note("pick a charge first — G H J K L ; selects a row, then %s" % _verb_cue("accept", "Accept"))
 
@@ -2322,7 +2297,7 @@ func _accept_selected_arc() -> void:
 		RefusalVoice.note("not open yet — a door ahead has nothing to accept")
 		return
 	if bool(it.get("held", false)):
-		RefusalVoice.note("already yours — nothing to accept; Claim [R] works on a ready charge")
+		RefusalVoice.note("already yours — nothing to accept")
 		return
 	var data: Dictionary = it["q"]
 	if qm.has_method("accept_quest") and qm.accept_quest(data):
@@ -2357,32 +2332,8 @@ func _acknowledge_selected_arc() -> void:
 	_declare_tab_actions()
 
 
-func _claim_selected_charge() -> void:
-	var it := _selected_arc_charge()
-	if it.is_empty():
-		return
-	var q: Dictionary = it["q"]
-	var qm = _arc_quest_manager()
-	if qm == null:
-		return
-	if str(q.get("status", "")) != "ready":
-		RefusalVoice.note("not ready yet — %s" % str(IntroVoice.quest_postcard(q).get("title", "this beat")))
-		return
-	var ok := false
-	if qm.has_method("complete_or_claim"):
-		ok = bool(qm.complete_or_claim(int(q.get("id", -1))))
-	elif qm.has_method("claim_quest"):
-		ok = bool(qm.claim_quest(int(q.get("id", -1))))
-	if ok:
-		_arc_selected_idx = -1
-		_arc_inspect_open = false
-	_render_all()
-
-
-## Mean predicate score of a signed beat (0..1); 1.0 once ready.
+## Mean predicate score of a signed beat (0..1).
 func _charge_progress(q: Dictionary) -> float:
-	if str(q.get("status", "")) == "ready":
-		return 1.0
 	var qm = _arc_quest_manager()
 	var preds = q.get("state_predicates", [])
 	if qm == null or not qm.has_method("evaluate_predicate_score") or not (preds is Array) or preds.is_empty():
@@ -2432,32 +2383,30 @@ func _tab_label(tab: int) -> String:
 # SURFACE WIRING
 # =============================================================================
 
-## Public door for the objective portal (ActFilament tap): land this surface
-## on the Arc tab — X → I in one touch. Kept name-stable for has_method checks.
-func show_tab_arc() -> void:
-	show_tab_named("arc")
-
-
-## Notification / portal door: land this surface on a named tab
-## (self / story / arc / guide). Unknown names keep the current tab.
-func show_tab_named(tab_name: String) -> void:
-	var t := _tab_for_name(tab_name)
+## Land on one page (self / arc / guide / story). An unknown name keeps the current tab.
+func show_page(frame: String) -> void:
+	var t := _tab_for_name(frame)
 	if t >= 0:
 		_show_tab(t)
 
 
-## "arc" / "charge" / … or the tab's key letter ("Y", "U", …) → Tab, or -1.
+## The Arc's waiting offers, so its door looks like a door.
+func page_badge(frame: String) -> String:
+	if frame != FRAME_ARC:
+		return ""
+	var qm = _arc_quest_manager()
+	if qm != null and "story_offers" in qm and qm.story_offers is Dictionary and qm.story_offers.size() > 0:
+		return "📜%d" % qm.story_offers.size()
+	return ""
+
+
+## Frame name ("arc", "guide", ...) -> Tab, or -1.
 func _tab_for_name(tab_name: String) -> int:
 	var n := str(tab_name).strip_edges().to_lower()
 	for entry in TAB_ROW:
-		if n == str(entry.get("frame", "")) or n == str(entry.get("key", "")).to_lower():
+		if n == str(entry.get("frame", "")):
 			return int(entry.get("tab", -1))
 	return -1
-
-
-func is_on_tab(tab_name: String) -> bool:
-	var t := _tab_for_name(tab_name)
-	return t >= 0 and _current_tab == t
 
 
 func _show_tab(tab: int) -> void:
@@ -2483,7 +2432,7 @@ func _show_tab(tab: int) -> void:
 	if tab == Tab.ARC:
 		var shell = InstrumentLocator.resolve_player_shell(self)
 		if shell != null and shell.has_method("flatten_toasts_for_home"):
-			shell.flatten_toasts_for_home("arc")
+			shell.flatten_toasts_for_home(MenuRegistry.PAGE_ARC)
 	_render_all()
 
 
@@ -2515,9 +2464,6 @@ func _identity_digit_slot(keycode: int) -> int:
 
 
 func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
-	if TAB_BY_KEYCODE.has(keycode):
-		_show_tab(int(TAB_BY_KEYCODE[keycode]))
-		return true
 	# A/D = step INNER (items/pages within the active tab) — _on_navigate has
 	# always implemented this per-tab (Arc paging, Self icon paging, Story
 	# crawl, Guide paging) but was never wired to a keypress (wave-3 sensor
@@ -2550,12 +2496,7 @@ func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
 				_self_picker_slot = digit_slot
 				_refresh_body()
 			return true
-	if _item_index_for_keycode(keycode) >= 0:
-		return true
-	for kc in TAB_BY_KEYCODE.keys():
-		if kc == keycode:
-			return true
-	return false
+	return _item_index_for_keycode(keycode) >= 0
 
 ## G H J K L ; pick rows 0-5 (the shared plot ring). This modal surface keeps its
 ## own 7th row on ' — the gameplay ring no longer owns that key.
@@ -2569,7 +2510,7 @@ func _select_item_in_tab(slot: int) -> void:
 	match _current_tab:
 		Tab.ARC:
 			# GHJKL; picks a row of the CURRENT page (A/D pages). Picking shows its
-			# detail; only R accepts or claims.
+			# detail; only R accepts an offer or goes to the work.
 			if _arc_page_node != null and is_instance_valid(_arc_page_node) and slot < MAX_VISIBLE_ITEMS \
 					and slot < int(_arc_page_node.rows_on_page()):
 				_arc_page_node.select_row(int(_arc_page_node.first_row_of_page()) + slot)
@@ -2609,16 +2550,7 @@ func _select_item_in_tab(slot: int) -> void:
 			pass
 
 func _on_navigate(direction: Vector2i) -> void:
-	# Per KEYBOARD_GRAMMAR.md "Selection layer":
-	#   W/S = step OUTER (tabs)
-	#   A/D = step INNER (items / pages within active tab)
-	if direction.y != 0:
-		var order: Array = []
-		for entry in TAB_ROW:
-			order.append(int(entry.get("tab", 0)))
-		var at := maxi(0, order.find(_current_tab))
-		_show_tab(int(order[wrapi(at + signi(direction.y), 0, order.size())]))
-		return
+	# A/D = items / pages within the page.
 	if direction.x == 0:
 		return
 	var step: int = signi(direction.x)

@@ -70,35 +70,28 @@ func _input(event: InputEvent) -> void:
 	# Pre-boot title input splits in two: the no-brainer keys (F / R / Enter /
 	# Space / a click — "I just want to play") skip save detection entirely
 	# and boot a fresh Demos run directly. Mashing through the title must
-	# never land a player in someone else's mid-run save with no explanation
-	# — that fork used to live behind these same keys via the X menu's RUN
-	# tab, so two mashes of F could silently reload whatever save was newest
-	# on disk. X is the one deliberate "show me more" key: it still opens the
-	# full system menu (continue THIS save, pick a scenario, load a specific
-	# slot). Once X is open the player_shell handles everything (including
-	# ESC to close). Once a game has started, this handler stays out of the way.
+	# never land a player in someone else's mid-run save with no explanation.
+	# The deliberate "show me more" key is the system menu's own, which
+	# PlayerShell reads from MenuRegistry here as it does in play (continue THIS
+	# save, pick a scenario, load a specific slot). While the menu is open the
+	# shell handles everything (including ESC to close). Once a game has started,
+	# this handler stays out of the way.
 	if game_root:
 		return
 	if not player_shell:
 		return
-	if _x_is_open():
+	if _system_menu_open():
 		return
 
-	var open_menu := false
 	var start_fresh := false
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
-			KEY_X:
-				open_menu = true
 			KEY_F, KEY_R, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 				start_fresh = true
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		start_fresh = true
 
-	if open_menu:
-		get_viewport().set_input_as_handled()
-		_open_x_to_keep_tab()
-	elif start_fresh:
+	if start_fresh:
 		get_viewport().set_input_as_handled()
 		_start_fresh_demo()
 
@@ -220,38 +213,30 @@ func _consume_pending_boot_request() -> Dictionary:
 ## The title screen's no-brainer path. Bypasses save detection entirely — F,
 ## R, Enter, Space, or a click on the raw title always reaches a fresh "The
 ## Demos" run, never a leftover save. A player who wants to continue or load
-## a specific slot presses X for the full system menu instead.
+## a specific slot presses the system menu's key instead.
 func _start_fresh_demo() -> void:
 	var gsm = get_node_or_null("/root/GameStateManager")
 	if gsm and "session_lifecycle" in gsm:
 		gsm.session_lifecycle.request_fresh_restart(false, SaveStore.DEFAULT_SCENARIO_ID)
 
 
-func _open_x_to_keep_tab() -> void:
-	# Title-screen entrypoint: open the X system surface so the player can
-	# start a new game or load a save. Currently EscapeMenu serves as X.
-	if not player_shell:
-		return
-	player_shell._open_escape_menu()
-
-
-func _x_is_open() -> bool:
+func _system_menu_open() -> bool:
 	if not player_shell:
 		return false
 	var om = player_shell.get("overlay_manager")
 	if om == null:
 		return false
-	var x = om.get("escape_menu")
-	if x == null or not is_instance_valid(x):
+	var menu = om.get("escape_menu")
+	if menu == null or not is_instance_valid(menu):
 		return false
-	if "is_active" in x:
-		return bool(x.is_active)
-	return bool(x.visible)
+	if "is_active" in menu:
+		return bool(menu.is_active)
+	return bool(menu.visible)
 
 
 func _create_player_shell() -> void:
 	# PlayerShell is app-lifetime. It's instantiated here, before any GameRoot
-	# exists, so the X surface (and the rest of the shell-level overlays) are
+	# exists, so the system menu (and the rest of the shell-level overlays) are
 	# reachable from the title screen — no separate title menu needed.
 	# RuntimeMount.stage_ui later attaches farm-side things (FarmUI,
 	# QuantumInstrumentInput, FarmSurface, SnapshotService) to this same shell.
@@ -264,7 +249,7 @@ func _create_player_shell() -> void:
 func _build_title() -> void:
 	# Control sibling of PlayerShell. z_index 11 sits above PlayerShell's
 	# bare-Control z 10 (so the title shows even when farm chrome is hidden)
-	# but below OverlayLayer's effective z 40 (so X / Z overlays open above
+	# but below OverlayLayer's effective z 40 (so shell overlays open above
 	# the title when the player invokes them).
 	_title_layer = Control.new()
 	_title_layer.name = "TitleLayer"
@@ -326,7 +311,7 @@ func _build_title() -> void:
 	version_lbl.offset_bottom = -12
 
 	_title_hint = Label.new()
-	_title_hint.text = "Click — or F — to play  ·  X for menu"
+	_title_hint.text = "Click — or F — to play  ·  %s for menu" % MenuRegistry.system_menu_key_label()
 	_title_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_hint.add_theme_font_size_override("font_size", 24)
 	_title_hint.add_theme_color_override("font_color", Color(0.95, 0.97, 0.88, 1.0))

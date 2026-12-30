@@ -1,29 +1,26 @@
 """Player-facing contracts for Playthrough, Berry and knot progression."""
 
-import shutil
 import subprocess
 
 import pytest
 
-from conftest import ROOT, read_source as src
+from conftest import ROOT, godot_or_fail, read_source as src
 
 
-def test_contracts_name_arc_y_not_guide_i() -> None:
+def test_contracts_name_the_arc_page_by_its_walk() -> None:
     board = src("UI/Overlays/QuestBoard.gd")
     gloss = src("Core/Quests/PredicateGloss.gd")
     rooms = src("UI/Core/SurfaceRooms.gd")
     assert "[X→I]" not in board
     assert "Arc X→I" not in gloss
-    assert "SurfaceRooms.walk_open_offers" in board
-    assert 'return "▸ [X] then Arc [%s]" % KEY_OFFERS' in rooms
-    assert 'KEY_OFFERS := "Y"' in rooms
-    assert 'KEY_INFO := "I"' in rooms
+    assert "Guide.page_walk(MenuRegistry.PAGE_ARC" in board
+    assert "[X]" not in rooms
+    assert "KEY_" not in rooms   # no page has a letter to name
 
 
 @pytest.fixture(scope="module")
 def probe_output() -> str:
-    if shutil.which("godot") is None:
-        pytest.skip("godot not available on PATH")
+    godot_or_fail("cannot boot the real game")
     result = subprocess.run(
         ["godot", "--headless", "--audio-driver", "Dummy", "--script",
          "tests/arc_grammar_and_knot_honesty_smoke.gd"],

@@ -37,12 +37,12 @@ from banner_follow import Follower, RUNNER, parse_keys, check_surface  # noqa: E
 
 sys.path.insert(0, str(RUNNER))
 from rig_client import RigClient  # noqa: E402
-from hat_keys import Hats  # noqa: E402
+from hat_keys import Hats, MenuKeys  # noqa: E402
 
 PLOTS = list("ghjkl;")
 # Menu keys by action (not hats): one place to change when the menu moves.
-MENU = {"arc": "x", "market": "c", "accept": "r", "row": "g", "history": "u", "deals_tab": "y",
-        "tabs": "tyuio", "boards": "tyu", "clock_faster": "=", "clock_slower": "-",
+MENU = {"step_next": MenuKeys.STEP_NEXT, "step_prev": MenuKeys.STEP_PREV, "accept": "r", "row": "g",
+        "history": "4", "rail": "tyu", "clock_faster": "=", "clock_slower": "-",
         "clear_marks": "'", "close": "escape", "abandon": "q", "confirm": "f"}
 
 # Each deviation is a name and a list of (key, shift) presses.
@@ -51,34 +51,38 @@ def deviations(rng: random.Random, hats: Hats) -> list[tuple[str, list[tuple[str
     (`hats`); menu keys come from MENU."""
     p = lambda: rng.choice(PLOTS)
     hk = lambda hat: hats.hat_key(hat)
-    vk = lambda hat, verb, chord=None: hats.press_for(hat, verb, chord)
+    vk = lambda hat, verb, chord=None: bf.Press(*hats.press_how(hat, verb, chord))
     all_hats = [x["hat"] for x in hats.table()]
     h = lambda: hk(rng.choice(all_hats))
     row = hats.verb_row_keys()
     pause = hats.key_for_label("ace", "Pause").lower()
     druid_verbs = ["rotate_down", "hadamard", "rotate_up"]
+    # A page is stepped to: under the Captain the Arc is one step from the farm, Deals two.
+    arc = [(hk("captain"), False), (MENU["step_next"], False)]
+    deals = arc + [(MENU["step_next"], False)]
+    any_step = lambda: (rng.choice([MENU["step_next"], MENU["step_prev"]]), False)
     return [
-        ("attend_a_plot", [(hk("ace"), False), (p(), False), vk("ace", "fast_forward")]),
+        ("attend_a_plot", [(hk("captain"), False), (p(), False), vk("captain", "attend")]),
         ("strike_a_plot", [(hk("ace"), False), (p(), False), vk("ace", "measure")]),
-        ("gather_a_plot", [(hk("ace"), False), (p(), False), vk("ace", "pop")]),
-        ("mass_attend", [(hk("ace"), False), vk("ace", "attend", "shift")]),
+        ("gather_a_plot", [(hk("captain"), False), (p(), False), vk("captain", "pop")]),
+        ("mass_attend", [(hk("captain"), False), vk("captain", "attend", "shift")]),
         ("pause_time", [(hk("ace"), False), (pause, False)]),
         ("faster_clock", [(MENU["clock_faster"], False)]),
         ("slower_clock", [(MENU["clock_slower"], False)]),
         ("track_early", [(hk("icon"), False), (p(), False), vk("icon", "toggle_berry_track")]),
-        ("incorporate_try", [(hk("icon"), False), (p(), False), vk("icon", "inject_icon")]),
+        ("incorporate_try", [(hk("icon"), False), (p(), False), vk("icon", "incorporate_icon")]),
         ("druid_poke", [(hk("druid"), False), (p(), False), vk("druid", rng.choice(druid_verbs))]),
         ("wear_a_hat", [(h(), False)]),
         ("select_a_plot", [(p(), False)]),
         ("mark_two_plots", [(p(), True), (p(), True)]),
         ("clear_marks", [(MENU["clear_marks"], False)]),
-        ("open_x_menu", [(MENU["arc"], False), (rng.choice(list(MENU["tabs"])), False)]),
-        ("open_board", [(MENU["market"], False), (rng.choice(list(MENU["boards"])), False)]),
-        ("board_accept_first", [(MENU["market"], False), (MENU["deals_tab"], False), (MENU["row"], False), (MENU["accept"], False)]),
-        ("board_abandon_first", [(MENU["market"], False), (MENU["history"], False), (MENU["row"], False), (MENU["abandon"], False), (MENU["confirm"], False)]),
-        ("arc_accept_first", [(MENU["arc"], False), (MENU["deals_tab"], False), (MENU["row"], False), (MENU["accept"], False)]),
-        ("reap_season", [(hk("ace"), False), vk("ace", "reap")]),
-        ("travel_a_biome", [(rng.choice(list(MENU["boards"])), False)]),
+        ("open_arc_and_step", arc + [any_step()]),
+        ("open_board", deals + [any_step()]),
+        ("board_accept_first", deals + [(MENU["row"], False), (MENU["accept"], False)]),
+        ("board_abandon_first", deals + [(MENU["history"], False), (MENU["row"], False), (MENU["abandon"], False), (MENU["confirm"], False)]),
+        ("arc_accept_first", arc + [(MENU["row"], False), (MENU["accept"], False)]),
+        ("reap_season", [(hk("captain"), False), vk("captain", "reap")]),
+        ("travel_a_biome", [(rng.choice(list(MENU["rail"])), False)]),
         ("random_keys", [(rng.choice(row + PLOTS + [hk(x) for x in all_hats if x != "druid"]), False) for _ in range(3)]),
         ("escape", [(MENU["close"], False)]),
         # Anything a hat can do, sometimes with the confirm chord: Cull Biome,
@@ -88,9 +92,9 @@ def deviations(rng: random.Random, hats: Hats) -> list[tuple[str, list[tuple[str
         ("hat_verb_roulette", [(h(), False), (p(), False), (rng.choice(row), False),
                                (rng.choice(row), False)]),
         ("mode_switch", [(h(), False), (rng.choice(hats.mode_keys()), False)]),
-        ("arc_dismiss_first", [(MENU["arc"], False), (MENU["deals_tab"], False), (MENU["row"], False), (MENU["abandon"], False)]),
-        ("arc_dismiss_row", [(MENU["arc"], False), (MENU["deals_tab"], False), (p(), False), (MENU["abandon"], False), (MENU["confirm"], False)]),
-        ("charge_claim_row", [(MENU["arc"], False), (MENU["history"], False), (p(), False), (MENU["accept"], False)]),
+        ("arc_dismiss_first", arc + [(MENU["row"], False), (MENU["abandon"], False)]),
+        ("arc_dismiss_row", arc + [(p(), False), (MENU["abandon"], False), (MENU["confirm"], False)]),
+        ("charge_claim_row", arc + [(p(), False), (MENU["accept"], False)]),
     ]
 
 
@@ -121,16 +125,16 @@ def reads_wrong_check(f: Follower, line: str, ks: list, rep: dict) -> int:
     if not m or len(ks) < 2:
         return 0
     here = str(f.t("guide_step").get("surface", ""))
-    if not (here.startswith("X/") or here.startswith("C/")):
+    if not here.startswith(("controls/", "quests/")):
         return 0
     verb, vkey = m.group(1), m.group(2)
     if ks[-1][0] != vkey.lower():
         return 0
-    for key, shift in ks[:-1]:
-        f.t("press_key", key=key, shift=shift, settle_frames=12)
+    for p in ks[:-1]:
+        f.t("press_key", settle_frames=12, **bf.press_kw(p))
         rep["presses"] += 1
     time.sleep(0.5)
-    under = "ControlsOverlay" if here.startswith("X/") else "QuestBoard"
+    under = "ControlsOverlay" if here.startswith("controls/") else "QuestBoard"
     texts = [str(x.get("text", "")) for x in f.t("overlay_text", under=under).get("lines", [])]
     ok = any(verb.lower() in t.lower() and vkey in t for t in texts)
     rep["verb_checks"] = rep.get("verb_checks", 0) + 1
@@ -227,11 +231,11 @@ def walk(rig, seed: int, minutes: float, rate: float, until: str, start: str, sa
         if rng.random() < rate:
             name, keys = rng.choice(deviations(rng, hats))
             rep["deviations"].append({"press": rep["presses"], "t": round(time.time() - t0),
-                                      "name": name, "keys": " ".join(("shift+" if s else "") + k for k, s in keys),
+                                      "name": name, "keys": " ".join(("hold+" if getattr(p, "hold", False) else "") + ("shift+" if p[1] else "") + p[0] for p in keys),
                                       "banner": line[:90]})
             rep["n_dev"] += 1
-            for key, shift in keys:
-                f.t("press_key", key=key, shift=shift, settle_frames=10)
+            for p in keys:
+                f.t("press_key", settle_frames=10, **bf.press_kw(p))
                 rep["presses"] += 1
             time.sleep(0.1)
             banner = f.banner()
@@ -244,8 +248,8 @@ def walk(rig, seed: int, minutes: float, rate: float, until: str, start: str, sa
         done = reads_wrong_check(f, line, ks, rep)
         gs = f.t("guide_step")
         pre = {"line": line[:90], "surface": gs.get("surface"), "hat": gs.get("hat")}
-        for key, shift in ks[done:]:
-            f.t("press_key", key=key, shift=shift, settle_frames=12)
+        for p in ks[done:]:
+            f.t("press_key", settle_frames=12, **bf.press_kw(p))
             rep["presses"] += 1
         gs2 = f.t("guide_step")
         pre["after_surface"] = gs2.get("surface")

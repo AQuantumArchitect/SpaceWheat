@@ -19,9 +19,14 @@ grow the duplicate back.
 """
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+import spec as campaign_spec  # noqa: E402
+
+HK = campaign_spec.hat_keys()
 ARC = ROOT / "Core/Quests/data/tutorial_arc.json"
 PROGRESSION = ROOT / "UI/Core/UIProgression.gd"
 QII = ROOT / "UI/Core/QuantumInstrumentInput.gd"
@@ -75,7 +80,7 @@ def test_superpose_and_bell_name_the_verb_key() -> None:
     """Wave 5: Superpose named no key. Wave 6: `[E] Superpose` while Ace
     still labels `[E] Pause` is the dual-key wall.
 
-    Name the hat first (`[0] Druid` / `[9] Operator`). After they wear it,
+    Name the hat first (the Druid, the Operator). After they wear it,
     name the verb (`[E]` Superpose). Bell is a walk: mark two plots, then
     `[R] Gate` (the chip), then `[Q] Bell` (submenu Q, not R — R is CZ).
     Authored tutorial_hint stays English.
@@ -85,9 +90,8 @@ def test_superpose_and_bell_name_the_verb_key() -> None:
         "after travel, the banner must name Superpose/Bell"
     )
     body = src.split("static func _verb_line(")[1].split("\nstatic func ")[0]
-    assert "tutorial_step" in body
-    assert "step != 3" in body and "step != 4" in body
-    assert "step != 5" in body or "Shift+F" in body
+    assert "_lesson_gate(q)" in body
+    assert 'gate not in ["hadamard", "bell", "reap"]' in body
     assert "get_current_frame" in body, (
         "must read the worn hat — naming [E] on Ace collides with Pause"
     )
@@ -98,11 +102,11 @@ def test_superpose_and_bell_name_the_verb_key() -> None:
     assert "Shift+G then Shift+H" in body, "name the mark before Gate"
     assert "[R] Weave" not in body
     hints = {int(s["tutorial_step"]): s.get("tutorial_hint", "") for s in steps()}
-    superposition = hints[3].lower()
+    superposition = hints[2].lower()
     assert superposition.index("attend") < superposition.index("druid hat") < superposition.index("superpose")
-    assert "[E]" not in hints[3] and "[0]" not in hints[3]
-    assert "Bell pair" in hints[4]
-    assert "[R]" not in hints[4]
+    assert "[E]" not in hints[2] and "[%s]" % HK["druid"] not in hints[2]
+    assert "Bell pair" in hints[3]
+    assert "[R]" not in hints[3]
 
 
 def test_ace_never_does_druid_things() -> None:
@@ -110,7 +114,8 @@ def test_ace_never_does_druid_things() -> None:
     the hat, then the verb — the player walks it."""
     qii = (ROOT / "UI/Core/QuantumInstrumentInput.gd").read_text(encoding="utf-8")
     assert "_maybe_wear_live_hat" not in qii
-    ace = (ROOT / "Core/UI/AceChipResolvers.gd").read_text(encoding="utf-8")
+    ace = ((ROOT / "Core/UI/AceChipResolvers.gd").read_text(encoding="utf-8")
+           + (ROOT / "Core/UI/CaptainChipResolvers.gd").read_text(encoding="utf-8"))
     assert "func resolve_e" not in ace
     assert "reap_season" not in ace
     druid = (ROOT / "Core/GameState/ToolConfig.gd").read_text(encoding="utf-8")
@@ -260,7 +265,7 @@ def test_the_incorporation_teaching_survives_the_banner_and_names_the_wait() -> 
         "first_breath's hint lead is %d chars, over the %d-char banner — the one "
         "line a player reads would be a stump" % (len(first), max_chars())
     )
-    assert "5" in first, "the lead must name the Icon hat key"
+    assert HK["icon"] in first, "the lead must name the Icon hat key"
     assert re.search(r"\bF\b", first), "the lead must name the tracking verb F"
     assert re.search(r"\bR\b", hint), "the hint must name R (incorporate)"
     assert re.search(r"wait|orbit|ripe|clock|⏩", hint, re.I), (

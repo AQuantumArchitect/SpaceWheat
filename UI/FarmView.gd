@@ -4,34 +4,18 @@
 
 extends Control
 
-const BiomeBackgroundClass = preload("res://Core/Visualization/BiomeBackground.gd")
-
-const BACKGROUND_LAYER := -1
-const QUANTUM_VIZ_Z_INDEX := 40
-
 var shell = null  # PlayerShell — borrowed from AppRoot, never owned here
 var farm: Node = null
-var quantum_viz: QuantumForceGraph = null
-# The 3D cognifold renderer (SW_FIELD_3D). It implements the SAME renderer interface
-# as quantum_viz (connect_to_farm / node_clicked / chain_swiped / _on_plot_selection_changed
-# / selected_plot_positions / teardown) but is NOT a QuantumForceGraph, so it can't share
-# the typed `quantum_viz` slot. Exactly one renderer is live at a time; `_renderer()` picks it.
+# The field renderer (QuantumField3D), set by GameRoot.
 var field3d = null
-var biome_background: Control = null
 var performance_hud: Control = null
 
 @onready var _verbose = get_node_or_null("/root/VerboseConfig")
 
 
-## The single live field renderer (2D force graph XOR 3D cognifold field).
-func _renderer():
-	return quantum_viz if quantum_viz else field3d
-
-
-## Public accessor for the live renderer — lets widgets (e.g. FloatingRewardLayer) reach
-## the 3D field, which is not passed around as `quantum_viz`.
+## Public accessor for the field renderer — lets widgets (e.g. FloatingRewardLayer) reach it.
 func get_field_renderer():
-	return _renderer()
+	return field3d
 
 
 func _ready() -> void:
@@ -43,27 +27,24 @@ func _ready() -> void:
 # RUNTIME LIFECYCLE (called by GameRoot)
 # =============================================================================
 
-func attach_runtime(p_farm: Node, p_shell: Node, p_quantum_viz, is_headless: bool) -> void:
+func attach_runtime(p_farm: Node, p_shell: Node, is_headless: bool) -> void:
 	# Store runtime references. Called once (or twice — second call with real values).
 	farm = p_farm
 	if p_shell != null:
 		shell = p_shell
-	if p_quantum_viz != null:
-		quantum_viz = p_quantum_viz
 	if _verbose:
 		_verbose.info("ui", "🌾", "FarmView.attach_runtime (headless=%s)" % is_headless)
 
 
 func prepare_runtime_visuals(is_headless: bool) -> void:
-	# Create biome background and wire quantum visualization.
+	# Wire the field to the farm.
 	# Called by GameRoot after attach_runtime, before boot_ui.
 	if is_headless:
 		if _verbose:
 			_verbose.info("ui", "🎯", "FarmView headless — skipping visuals")
 		return
 
-	_create_biome_background_layer()
-	_connect_quantum_viz_to_farm()
+	_connect_field_to_farm()
 
 
 func finalize_runtime_mount(is_headless: bool = false) -> void:
@@ -78,9 +59,7 @@ func finalize_runtime_mount(is_headless: bool = false) -> void:
 
 func teardown_runtime() -> void:
 	# Called by GameRoot.teardown_visuals before queue_free.
-	quantum_viz = null
 	field3d = null
-	biome_background = null
 	performance_hud = null
 	farm = null
 	shell = null
@@ -90,27 +69,8 @@ func teardown_runtime() -> void:
 # VISUALIZATION SETUP
 # =============================================================================
 
-func _create_biome_background_layer() -> void:
-	# The 3D field's SubViewport is opaque (transparent_bg=false) and covers the full
-	# rect — a background behind it is dead pixels burning a CanvasLayer. 2D mode only.
-	if field3d != null:
-		if _verbose:
-			_verbose.info("ui", "🎯", "3D field is opaque — skipping biome background layer")
-		return
-	var bg_layer := CanvasLayer.new()
-	bg_layer.layer = BACKGROUND_LAYER
-	bg_layer.name = "BiomeBackgroundLayer"
-	add_child(bg_layer)
-
-	biome_background = BiomeBackgroundClass.new()
-	biome_background.name = "BiomeBackground"
-	bg_layer.add_child(biome_background)
-	if _verbose:
-		_verbose.info("ui", "✅", "Biome background created (CanvasLayer -1)")
-
-
-func _connect_quantum_viz_to_farm() -> void:
-	var renderer = _renderer()
+func _connect_field_to_farm() -> void:
+	var renderer = field3d
 	if renderer:
 		renderer.connect_to_farm(farm)
 		return
@@ -129,13 +89,13 @@ func rebind_farm(p_farm: Node) -> void:
 	if p_farm == null or not is_instance_valid(p_farm) or p_farm == farm:
 		return
 	farm = p_farm
-	_connect_quantum_viz_to_farm()
+	_connect_field_to_farm()
 	if _verbose:
 		_verbose.info("ui", "🔗", "FarmView re-pointed at the post-load farm")
 
 
 func _connect_visualization_ui_signals() -> void:
-	var renderer = _renderer()
+	var renderer = field3d
 	if renderer and shell:
 		# The rack lives at shell.current_farm_ui.plot_grid_display (FarmUI.tscn child) —
 		# the old "QuantumInstrument/PlotGridDisplay" lookup pointed at a node path that
@@ -207,7 +167,7 @@ func _bind_overlay_hud_proxies() -> void:
 func _on_quit_requested() -> void:
 	if _verbose:
 		_verbose.info("ui", "🛑", "Quit requested")
-	var renderer = _renderer()
+	var renderer = field3d
 	if renderer and renderer.has_method("teardown"):
 		renderer.teardown()
 	var gsm = get_node_or_null("/root/GameStateManager")
@@ -229,10 +189,11 @@ func _on_quantum_node_clicked(grid_pos: Vector2i, button_index: int, shift: bool
 	if _verbose:
 		_verbose.debug("ui", "🎯", "Bubble tap: %s button=%d shift=%s" % [grid_pos, button_index, shift])
 	if button_index == MOUSE_BUTTON_MIDDLE:
-		# Middle click = the E key (Pause), through the key's own route. It needs
-		# no plot, so it comes before the instrument lookup.
-		if shell and shell.has_method("_route_action_key"):
-			shell._route_action_key("E")
+		# Middle click = the Pause verb, by its action id on any hat. It needs no
+		# plot, so it comes before the instrument lookup.
+		var mid_input = shell.current_farm_ui.instrument_input if shell and shell.current_farm_ui else null
+		if mid_input != null and mid_input.has_method("invoke_verb"):
+			mid_input.invoke_verb("pause")
 		return
 	var instrument_input = shell.current_farm_ui.instrument_input if shell and shell.current_farm_ui else null
 	if not instrument_input:
@@ -260,17 +221,17 @@ func _on_biome_confirmed(old_biome: String, new_biome: String, key: String) -> v
 	instrument_input.confirm_biome_switch(old_biome, new_biome, key)
 
 
-## Fractal portal taps land on the SAME QII methods ] / Shift+] call (#241).
+## Portal taps land on the SAME QII methods the Captain's R (Chart) and E (Up) use.
 func _on_descend_requested(biome_name: String, register_id: int) -> void:
 	var instrument_input = shell.current_farm_ui.instrument_input if shell and shell.current_farm_ui else null
 	if instrument_input:
-		instrument_input.descend_into_register(biome_name, register_id)
+		instrument_input.chart_node(biome_name, register_id)
 
 
 func _on_ascend_requested() -> void:
 	var instrument_input = shell.current_farm_ui.instrument_input if shell and shell.current_farm_ui else null
 	if instrument_input:
-		instrument_input.ascend_fractal_level()
+		instrument_input.go_up()
 
 
 func _on_chain_swiped(positions: Array) -> void:

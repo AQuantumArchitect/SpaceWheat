@@ -21,7 +21,6 @@ const ACCENT := UIStyleFactory.COLOR_ACCENT_GOLD
 ## so ripe plots read at a glance; harvest stays the payoff.
 
 var _farm: Node = null
-var _quantum_viz: Node = null
 var _resource_panel: Node = null
 var _connected_instrument = null
 var _retry_accum: float = 0.0
@@ -39,9 +38,8 @@ var _music_ducking: bool = false
 var _music_duck_base_db: float = 0.0
 
 
-func setup(farm: Node, quantum_viz: Node, resource_panel: Node) -> void:
+func setup(farm: Node, resource_panel: Node) -> void:
 	_farm = farm
-	_quantum_viz = quantum_viz
 	_resource_panel = resource_panel
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -103,8 +101,6 @@ func _on_action_performed(action: String, result: Dictionary) -> void:
 		"measure":
 			# Measure snap: a quick converging tick — "the answer locked in."
 			var biome := str(result.get("biome_name", ""))
-			if biome == "" and _quantum_viz != null and "active_biome" in _quantum_viz:
-				biome = str(_quantum_viz.active_biome)
 			var pos := _station_position(biome, int(result.get("register_id", -1)))
 			if FeedbackTuning.motion() > 0.0:
 				_spawn_burst(pos, 0.0, Color(0.45, 0.95, 1.0, 0.9), true)
@@ -113,20 +109,10 @@ func _on_action_performed(action: String, result: Dictionary) -> void:
 						str(result.get("known_tier", "none")), pos)
 		"reap":
 			_cascade_reap(result)
-			_surge_flow()
-		"fast_forward":
-			_surge_flow()
-		"enter_icon":
+		"chart":
 			_punctuate_fractal_step(FeedbackTuning.FRACTAL_DESCEND_COLOR)
-		"ascend_fractal":
+		"ascend":
 			_punctuate_fractal_step(FeedbackTuning.FRACTAL_ASCEND_COLOR)
-
-
-func _surge_flow() -> void:
-	# Fast-forward/reap visibly spins the metro flow dots for a beat.
-	if _quantum_viz != null and is_instance_valid(_quantum_viz) \
-			and _quantum_viz.has_method("surge_time_flow"):
-		_quantum_viz.surge_time_flow()
 
 
 ## Big-moment punctuation — a rare hitstop + gold flash + Music-bus duck, fired
@@ -249,17 +235,13 @@ func _station_position(biome_name: String, register_id: int, centre_fallback: bo
 	return get_viewport_rect().size * 0.5 if centre_fallback else Vector2(-1, -1)
 
 
-## The live field renderer: the 2D force graph we were handed, or the 3D field
-## FarmView holds (that one is not passed around as quantum_viz).
+## The field renderer FarmView holds.
 func _live_renderer() -> Node:
-	var viz = _quantum_viz
-	if viz == null or not (is_instance_valid(viz) and viz.has_method("get_register_screen_position")):
-		# 3D field path: the live renderer is held by FarmView, not passed as quantum_viz.
-		var fvs = get_tree().get_nodes_in_group("farm_view")
-		if fvs.size() > 0 and fvs[0].has_method("get_field_renderer"):
-			viz = fvs[0].get_field_renderer()
-	if viz != null and is_instance_valid(viz):
-		return viz
+	var fvs = get_tree().get_nodes_in_group("farm_view")
+	if fvs.size() > 0 and fvs[0].has_method("get_field_renderer"):
+		var viz = fvs[0].get_field_renderer()
+		if viz != null and is_instance_valid(viz):
+			return viz
 	return null
 
 

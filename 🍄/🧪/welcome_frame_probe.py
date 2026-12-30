@@ -9,6 +9,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 os.environ.setdefault("RIG_DISABLE_LOOKAHEAD", "0")
 # Historical per-script driver timeouts — deliberately NOT unified (SLOP_PATROL knot #8).
@@ -26,6 +27,7 @@ def main():
                             extra_env={"RIG_DISABLE_LOOKAHEAD": "0", "RIG_SKIP_WELCOME": "0"})
     go = _driver.make_go(c, timeout_s=GO_TIMEOUT_S)
     press = _driver.make_press(c, settle_frames=PRESS_SETTLE_FRAMES, timeout_s=PRESS_TIMEOUT_S)
+    hats = hats_from(go, press)
     def shot(name):
         sh = go("screenshot", path="user://rig/wf_%s.png" % name).get("screenshot", {})
         print("SHOT %-18s -> %s" % (name, sh.get("abs")))
@@ -39,12 +41,12 @@ def main():
         print("READY (headed, welcome ON)")
         shot("01_welcome_up"); istate("welcome_up")
         # FIX CHECK: a NON-F key (the user pressed frame keys, got stuck) must dismiss the
-        # welcome. Press 5 — welcome should clear (any-key dismiss, consumed).
-        press("5", 6)
-        istate("after_5_dismiss"); shot("02_after_5_dismiss")
-        # Now the player plays normally: 5 → Icon frame, R → Add Icon, frames cycle freely.
-        for key, name in [("5","03_icon"), ("7","04_captain"), ("8","05_ace")]:
-            press(key, 5); shot(name); istate("after_%s" % name)
+        # welcome. The Icon hat key: welcome should clear (any-key dismiss, consumed).
+        hats.press(hats.hat_key("icon"), settle=6)
+        istate("after_icon_dismiss"); shot("02_after_icon_dismiss")
+        # Now the player plays normally: the hats change freely.
+        for hat, name in [("icon","03_icon"), ("captain","04_captain"), ("ace","05_ace")]:
+            hats.wear(hat, settle=5); shot(name); istate("after_%s" % name)
         press("G", 4); press("R", 4); istate("after_G_R_action"); shot("06_plot_action")
     finally:
         go("stop"); c.terminate_listener(proc)

@@ -13,7 +13,7 @@ const UIProgression = preload("res://UI/Core/UIProgression.gd")
 ##            so the off-screen action bar is never load-bearing)
 ##   Q ←   = less / retreat / screw-out — leaving goes left (quit, load, −value)
 ##   R →   = more / advance / screw-in  — entering goes right (resume, save, +value)
-##   E ↓   = inspect / open detail on focused item (also pauses sim globally)
+##   E ↓   = inspect / open detail on focused item
 ##   F ↑   = flatten: collapses whatever E opened. In quit-confirm: QF = quit
 ##            without saving (two deliberate keys, safer than a single confirm).
 ##            F is never "back" and never navigation — those belong to ESC / [ ].
@@ -81,9 +81,14 @@ const DEV_ACTIONS := [
 const ITEM_KEYS := ["G", "H", "J", "K", "L", ";"]
 
 const NUM_KEEP_SLOTS := 3
-# Save tab shows the 3 manual slots (rows 0-2) plus the 3-slot autosave ring
-# (virtual rows 3-5, load/inspect only — the game writes them).
-const NUM_KEEP_ROWS := NUM_KEEP_SLOTS + SaveStore.NUM_AUTO_SLOTS
+# Save tab shows the 3 manual slots (rows 0-2), the 3-slot autosave ring (rows 3-5)
+# and this run's story shelf (one row per beat, from row 6) — the last two are
+# load/inspect only, the game writes them.
+const FIRST_STORY_ROW := NUM_KEEP_SLOTS + SaveStore.NUM_AUTO_SLOTS
+## Shown on the Save page when a save button found no slot it may write unasked.
+const NO_SLOT_LINE := "nothing was saved: all %d slots are full. Pick the one this run replaces."
+# Story rows shown at once; the page follows the selection.
+const STORY_PAGE_ROWS := 4
 
 # The scenario a fresh player drops into when there's no save to continue: "The Demos" (the
 # guided tutorial). Kept in sync with SaveStore.DEFAULT_SCENARIO_ID so the menu default, a
@@ -124,6 +129,8 @@ var _pending_action: int = PendingAction.NONE
 # Tab-local selection indices.
 var _keep_slot: int = 0
 var _keep_peeking: bool = false  # E toggles expanded save-slot inspector
+var _story_rows: Array = []      # SaveStore.list_story_shelf of the live run
+var _no_slot: bool = false       # a save button sent the player here to pick a slot
 var _run_peeking: bool = false   # E toggles expanded run-stats inspector
 var _new_item: int = 0           # selected scenario index in New tab
 var _new_peeking: bool = false   # E toggles scenario detail panel
@@ -165,6 +172,7 @@ var _confirm_message: Label = null
 func _init() -> void:
 	name = "EscapeMenu"
 	overlay_name = "escape_menu"
+	reads_live_state = false   # system page: reads no world, and Save must work in the past
 	overlay_tier = 18
 	panel_title = "PAUSED"
 	panel_title_size = 22
@@ -343,8 +351,9 @@ func _refresh_status_line() -> void:
 		var st = gsm.current_state
 		if "seed" in st:
 			seed_text = str(st.seed)
-		if "game_time" in st:
-			time_text = _format_playtime(float(st.game_time))
+	# The running farm holds the clock; current_state only has it as of the last load.
+	if gsm and gsm.get("active_farm") != null and is_instance_valid(gsm.active_farm):
+		time_text = _format_clock(gsm.active_farm.session_clock_s)
 	_status_line.text = "PAUSED  ·  seed %s  ·  %s" % [seed_text, time_text]
 
 func _refresh_tab_row() -> void:
@@ -491,21 +500,90 @@ func _build_run_body() -> void:
 
 func _build_keep_body() -> void:
 	_body_box.add_child(_make_section_header("save slots"))
+	if _no_slot:
+		var why := _make_muted_label(NO_SLOT_LINE % NUM_KEEP_SLOTS, 13)
+		why.name = "MenuNoSlotLine"
+		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		why.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+		_body_box.add_child(why)
 	for i in range(NUM_KEEP_SLOTS):
 		_body_box.add_child(_make_keep_slot_row(i))
 	_body_box.add_child(_make_spacer(4))
 	_body_box.add_child(_make_section_header("autosaves"))
 	for i in range(SaveStore.NUM_AUTO_SLOTS):
 		_body_box.add_child(_make_auto_slot_row(i))
+	_refresh_story_rows()
+	_add_story_section()
 	if _keep_peeking:
 		_body_box.add_child(_make_spacer(6))
 		if _keep_slot < NUM_KEEP_SLOTS:
 			_body_box.add_child(_make_keep_peek_panel(_keep_slot))
+		elif _keep_slot >= FIRST_STORY_ROW:
+			_body_box.add_child(_make_story_peek_panel(_keep_slot - FIRST_STORY_ROW))
 		else:
 			_body_box.add_child(_make_auto_peek_panel(_keep_slot - NUM_KEEP_SLOTS))
 	_body_box.add_child(_make_spacer(4))
-	var hint := _make_muted_label("GHJ slots · KL; autosaves  ·  Q load  ·  E inspect  ·  R save", 11)
+	var hint := _make_muted_label("GHJ slots · KL; autosaves  ·  A/D every row  ·  Q load  ·  E inspect  ·  R save", 11)
 	_body_box.add_child(hint)
+
+## Read from disk when the tab draws or is asked about; a run with no live farm has none.
+func _refresh_story_rows() -> void:
+	var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
+	_story_rows = []
+	if gsm and gsm.get("active_farm") != null and is_instance_valid(gsm.active_farm):
+		_story_rows = SaveStore.list_story_shelf(str(gsm.current_scenario_id), str(gsm.active_farm.run_id))
+	if _keep_slot >= _keep_row_count():
+		_keep_slot = _keep_row_count() - 1
+
+func _keep_row_count() -> int:
+	return FIRST_STORY_ROW + _story_rows.size()
+
+func _story_row_text(row: Dictionary) -> String:
+	return "%s  ·  %s" % [str(row.title), _format_clock(float(row.clock_s))]
+
+func _add_story_section() -> void:
+	if _story_rows.is_empty():
+		return
+	_body_box.add_child(_make_spacer(4))
+	_body_box.add_child(_make_section_header("story"))
+	var page := maxi(0, _keep_slot - FIRST_STORY_ROW) / STORY_PAGE_ROWS
+	var start := page * STORY_PAGE_ROWS
+	for i in range(start, mini(start + STORY_PAGE_ROWS, _story_rows.size())):
+		_body_box.add_child(_make_story_slot_row(i))
+	var pages := (_story_rows.size() + STORY_PAGE_ROWS - 1) / STORY_PAGE_ROWS
+	if pages > 1:
+		_body_box.add_child(_make_nav_pager("page %d/%d · A/D" % [page + 1, pages]))
+
+func _make_story_slot_row(story_idx: int) -> Control:
+	var virtual_idx := FIRST_STORY_ROW + story_idx
+	var row := HBoxContainer.new()
+	row.name = "StoryRow_%d" % story_idx
+	ClickWire.attach(row, _select_item_in_tab.bind(virtual_idx))
+	row.add_theme_constant_override("separation", 10)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_make_key_chip("·"))
+	var name_lbl := Label.new()
+	name_lbl.text = _story_row_text(_story_rows[story_idx])
+	name_lbl.add_theme_font_size_override("font_size", 12)
+	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var selected := virtual_idx == _keep_slot
+	name_lbl.add_theme_color_override("font_color",
+			UIStyleFactory.COLOR_TAB_ACTIVE if selected else UIStyleFactory.COLOR_ITEM_IDLE)
+	if selected:
+		name_lbl.text = "▸ " + name_lbl.text
+	row.add_child(name_lbl)
+	return row
+
+func _make_story_peek_panel(story_idx: int) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	if story_idx < 0 or story_idx >= _story_rows.size():
+		return box
+	var entry: Dictionary = _story_rows[story_idx]
+	box.add_child(_make_kv_row("story beat", str(entry.title)))
+	box.add_child(_make_kv_row("session clock", _format_clock(float(entry.clock_s))))
+	box.add_child(_make_kv_row("file", str(entry.path).get_file()))
+	return box
 
 func _toggle_keep_peek() -> void:
 	_keep_peeking = not _keep_peeking
@@ -598,9 +676,9 @@ func _make_keep_peek_panel(slot: int) -> Control:
 	box.add_child(sep)
 
 	box.add_child(_make_kv_row("scenario", str(info.get("scenario", "—"))))
-	var playtime_raw = info.get("playtime", -1.0)
-	var playtime_str := _format_playtime(float(playtime_raw)) if float(playtime_raw) >= 0.0 else "—"
-	box.add_child(_make_kv_row("playtime", playtime_str))
+	var clock_raw = info.get("clock_s", -1.0)
+	var clock_str := _format_clock(float(clock_raw)) if float(clock_raw) >= 0.0 else "—"
+	box.add_child(_make_kv_row("session clock", clock_str))
 	box.add_child(_make_kv_row("grid", str(info.get("grid_size", "—"))))
 	var credits_val = info.get("credits", null)
 	var credits_str := "💰 %d" % int(credits_val) if credits_val != null else "—"
@@ -788,9 +866,7 @@ func _make_scenario_peek_panel(idx: int) -> Control:
 		credits_text = "  ".join(top)
 	panel.add_child(_make_kv_row("credits", credits_text if credits_text != "" else "—"))
 	panel.add_child(_make_kv_row("grid", "%d×%d" % [state.grid_width, state.grid_height]))
-	panel.add_child(_make_kv_row("biomes", "%d unlocked  ·  %d in pool" % [
-		state.unlocked_biomes.size(), state.unexplored_biome_pool.size()
-	]))
+	panel.add_child(_make_kv_row("biomes", "%d charted" % WorldTree.from_state(state).charted_names().size()))
 	return panel
 
 func _toggle_new_peek() -> void:
@@ -1389,20 +1465,22 @@ func _balance_setting_set_value(setting: Dictionary, value: Variant) -> void:
 	var gsm = get_node_or_null("/root/GameStateManager")
 	if not gsm or not ("current_state" in gsm) or not gsm.current_state:
 		return
-	if gsm.current_state.has_method("set_balance_config_value"):
-		gsm.current_state.set_balance_config_value(path, value)
 	# Apply LIVE to the running economy too — not just the saved config — so board edits
-	# take effect immediately. Builds the same nested patch the rig balance_patch uses and
-	# routes it through BalanceService.apply_patch → FarmEconomy overrides.
-	var farm = InstrumentLocator.resolve_active_farm(self)
-	if farm:
+	# take effect immediately. Builds the same nested patch the rig balance_patch uses; the
+	# instrument input applies it, and refuses it in the past (then nothing is written).
+	if InstrumentLocator.resolve_active_farm(self):
 		var patch: Dictionary = {}
 		var cursor: Dictionary = patch
 		for i in range(path.size() - 1):
 			cursor[str(path[i])] = {}
 			cursor = cursor[str(path[i])]
 		cursor[str(path[path.size() - 1])] = value
-		BalanceService.apply_patch(farm, patch)
+		var shell = InstrumentLocator.resolve_player_shell(self)
+		if shell == null or shell.instrument_input == null \
+				or not shell.instrument_input.apply_balance_patch(patch):
+			return
+	if gsm.current_state.has_method("set_balance_config_value"):
+		gsm.current_state.set_balance_config_value(path, value)
 
 func _balance_setting_format(setting: Dictionary) -> String:
 	var kind: String = str(setting.get("kind", "float"))
@@ -1521,6 +1599,7 @@ func _show_tab(tab: int) -> void:
 		return
 	_keep_peeking = false
 	_run_peeking = false
+	_no_slot = false
 	_beat_pick_level = 0
 	_current_tab = tab
 	var target_frame: String = TAB_TO_FRAME.get(tab, FRAME_RUN)
@@ -1676,7 +1755,7 @@ func _is_consumed_keyboard_row(keycode: int) -> bool:
 func _select_item_in_tab(slot: int) -> void:
 	match _current_tab:
 		Tab.KEEP:
-			if slot < NUM_KEEP_ROWS and _keep_slot != slot:
+			if slot < _keep_row_count() and _keep_slot != slot:
 				_keep_slot = slot
 				_refresh_body()
 				_refresh_verb_chips()  # R blanks on read-only autosave rows
@@ -1725,7 +1804,7 @@ func _on_navigate(direction: Vector2i) -> void:
 	var step: int = signi(direction.x)
 	match _current_tab:
 		Tab.KEEP:
-			_keep_slot = wrapi(_keep_slot + step, 0, NUM_KEEP_ROWS)
+			_keep_slot = wrapi(_keep_slot + step, 0, _keep_row_count())
 			_refresh_body()
 			_refresh_verb_chips()
 		Tab.NEW:
@@ -1886,8 +1965,8 @@ func _confirm_save_and_act() -> void:
 	var action := _pending_action
 	match action:
 		PendingAction.QUIT, PendingAction.RESTART:
-			if not _autosave_before_action(action):
-				return  # refusal already spoke; leave the confirm armed
+			if not _save_before_leaving():
+				return  # the Save page is open, or the refusal spoke and the confirm stays armed
 			_execute_pending_action()
 		PendingAction.DEV_RESTART:
 			_execute_pending_action()
@@ -1937,38 +2016,31 @@ func _execute_pending_action() -> void:
 			_dismiss_confirm()
 			_do_start_new_scenario()
 
-## Returns true when it is safe to go ahead with the quit/restart: either the
-## run was written, or there was no run to write. Returns false ONLY when a real
-## save was attempted and failed — quitting through a failed save would discard
-## the session silently, which is the one outcome this button must never have.
-func _autosave_before_action(action: int) -> bool:
+## The one writer behind "save & resume", "save & quit" and "save & restart". True when it
+## is safe to go on: the run was written, or there was no run to write. It never writes over
+## a save that is not this run's: with no slot it may write unasked it writes nothing, opens
+## the Save page and says why. A failed write is refused and nothing else happens.
+func _save_before_leaving() -> bool:
 	var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
 	if not gsm or not ("save_load" in gsm) or not _has_loaded_game():
 		return true
-	var slot := _pick_auto_save_slot(gsm, action)
+	var slot: int = gsm.save_load.writable_save_slot()
+	if slot < 0:
+		_ask_for_a_slot()
+		return false
 	if gsm.save_load.save_game(slot):
 		return true
 	RefusalVoice.refuse("Save", "slot %d could not be written — your run is still here" % (slot + 1))
 	return false
 
-## Both QUIT and RESTART autosave into the slot THIS RUN CAME FROM. One
-## resolution, no per-action special case.
-##
-## The QUIT branch used to read `gsm.get("last_saved_slot")` — a property no
-## GameStateManager has ever defined (it is `last_active_slot`). `get()` on a
-## missing property returns null, so the guard fell through to -1 and QUIT
-## always resolved to slot 0. A player who loaded slot 3, played, and chose
-## "save & quit" had that run written over slot 1, destroying an unrelated save.
-## `_action` is deliberately unused: QUIT and RESTART resolve identically now.
-## The parameter stays so callers and the smoke test keep one call shape.
-func _pick_auto_save_slot(gsm, _action: int) -> int:
-	var touched := _get_last_touched_slot(gsm)
-	if touched >= 0:
-		return touched
-	var checkpoint = gsm.get("session_load_slot") if gsm and gsm.get("session_load_slot") != null else -1
-	if int(checkpoint) >= 0:
-		return int(checkpoint)
-	return 0
+func _ask_for_a_slot() -> void:
+	if _pending_action != PendingAction.NONE:
+		_dismiss_confirm()
+	_show_tab(Tab.KEEP)
+	_no_slot = true
+	if _keep_slot >= NUM_KEEP_SLOTS:
+		_keep_slot = 0  # only a manual row takes a save
+	_render_all()
 
 # =============================================================================
 # ACTIONS PER TAB
@@ -2007,21 +2079,15 @@ func _continue_or_play() -> void:
 ## A save with zero story flags fired (nothing has happened yet — Act 0's
 ## first_harvest fires within a minute of real play) or an incompatible format
 ## this version can't really read reads as a stray quit, not a run worth
-## protecting. NOT playtime: GameState.game_time is exported but never
-## incremented anywhere in the codebase, so every save reads 0.0 there.
+## protecting. Not the session clock: it runs before anything has happened.
 func _save_looks_meaningful(peek: Dictionary) -> bool:
 	if not bool(peek.get("compatible", true)):
 		return false
 	return int(peek.get("flags_fired", 0)) > 0
 
 func _save_and_resume() -> void:
-	var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
-	if gsm and _has_loaded_game() and "save_load" in gsm:
-		var slot := _get_last_touched_slot(gsm)
-		if slot < 0:
-			slot = 0
-		gsm.save_load.save_game(slot)
-	_on_resume_pressed()
+	if _save_before_leaving():
+		_on_resume_pressed()
 
 func _has_loaded_game() -> bool:
 	var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
@@ -2032,6 +2098,9 @@ func _has_loaded_game() -> bool:
 func _save_to_selected_slot() -> void:
 	var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
 	if not gsm or not ("save_load" in gsm):
+		return
+	if _keep_slot >= FIRST_STORY_ROW:
+		RefusalVoice.note("story rows are written by the game — pick slot 1-%d to save" % NUM_KEEP_SLOTS)
 		return
 	if _keep_slot >= NUM_KEEP_SLOTS:
 		RefusalVoice.note("autosave rows are written by the game — pick slot 1-%d to save" % NUM_KEEP_SLOTS)
@@ -2056,6 +2125,7 @@ func _do_save_to_selected_slot() -> void:
 		RefusalVoice.refuse("Save", "slot %d could not be written" % (_keep_slot + 1))
 		return
 	_toast_shell("💾 saved to slot %d" % (_keep_slot + 1))
+	_no_slot = false
 	_refresh_body()
 
 ## Q on KEEP — arm path. Validity refusals speak FIRST (empty row, incompatible
@@ -2065,7 +2135,9 @@ func _load_from_selected_slot() -> void:
 	var gsm = (Engine.get_main_loop().root.get_node_or_null("/root/GameStateManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
 	if not gsm or not ("save_load" in gsm):
 		return
-	if _keep_slot >= NUM_KEEP_SLOTS:
+	if _keep_slot >= FIRST_STORY_ROW:
+		pass   # a story row is only there when its file is
+	elif _keep_slot >= NUM_KEEP_SLOTS:
 		if not SaveStore.auto_save_exists(_keep_slot - NUM_KEEP_SLOTS):
 			RefusalVoice.note("this autosave slot is empty")
 			return
@@ -2087,7 +2159,11 @@ func _do_load_from_selected_slot() -> void:
 	if not gsm or not ("save_load" in gsm):
 		return
 	var ok: bool
-	if _keep_slot >= NUM_KEEP_SLOTS:
+	if _keep_slot >= FIRST_STORY_ROW:
+		var story_idx := _keep_slot - FIRST_STORY_ROW
+		ok = story_idx < _story_rows.size() \
+				and await gsm.save_load.load_and_apply_path(str(_story_rows[story_idx].path))
+	elif _keep_slot >= NUM_KEEP_SLOTS:
 		ok = await gsm.save_load.load_and_apply_path(SaveStore.get_auto_save_path(_keep_slot - NUM_KEEP_SLOTS))
 	else:
 		ok = await gsm.save_load.load_and_apply(_keep_slot)
@@ -2121,7 +2197,7 @@ func _get_last_touched_info(gsm, slot: int) -> Dictionary:
 		return info
 	return {}
 
-func _format_playtime(seconds: float) -> String:
+func _format_clock(seconds: float) -> String:
 	var total := int(max(0.0, seconds))
 	var h := int(float(total) / 3600.0)
 	var m := int(float(total % 3600) / 60.0)
@@ -2140,6 +2216,7 @@ func _on_activated() -> void:
 		_dismiss_confirm()
 	_keep_peeking = false
 	_run_peeking = false
+	_no_slot = false
 	# Cursor stays where the user last left it; the last-saved slot is marked
 	# with ★ in its detail line so the player can see it without us moving
 	# focus under their hand.
@@ -2183,11 +2260,21 @@ func get_visible_data() -> Dictionary:
 			"selected": (NUM_KEEP_SLOTS + i) == _keep_slot,
 			"detail": _auto_slot_detail_text(i),
 		})
+	_refresh_story_rows()
+	var story_slots: Array = []
+	for i in range(_story_rows.size()):
+		story_slots.append({
+			"story_index": i,
+			"beat_id": str(_story_rows[i].beat_id),
+			"selected": (FIRST_STORY_ROW + i) == _keep_slot,
+			"detail": _story_row_text(_story_rows[i]),
+		})
 	return {
 		"tab": _current_tab,
 		"frame_label": frame_id,
 		"save_slots": save_slots,
 		"auto_slots": auto_slots,
+		"story_slots": story_slots,
 	}
 
 func get_transitions() -> Array:

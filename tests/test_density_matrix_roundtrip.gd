@@ -47,7 +47,7 @@ func _run() -> void:
 	target_biome.quantum_computer = QuantumComputer.new("RoundTripTarget")
 	target_biome.quantum_computer.register_map.clear()
 
-	await serializer._restore_single_biome_state(target_biome, state, "RoundTripTarget")
+	serializer._restore_single_biome_state(target_biome, state, "RoundTripTarget")
 
 	var qc: QuantumComputer = target_biome.quantum_computer
 	if qc == null:

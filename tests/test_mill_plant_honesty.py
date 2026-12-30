@@ -6,9 +6,14 @@ completed from that subsistence plant. Walk then kept saying plant because
 Q-Subsistence was affordable while Mill needed 🔨.
 """
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools" / "campaign"))
+import spec as campaign_spec  # noqa: E402
+
+HK = campaign_spec.hat_keys()
 FLAGS = ROOT / "Core" / "Quests" / "data" / "story_flags.json"
 PROG = ROOT / "UI" / "Core" / "UIProgression.gd"
 PICKER = ROOT / "UI" / "Core" / "Submenus" / "IconInjectionSubmenu.gd"
@@ -44,7 +49,7 @@ def test_new_voices_requires_mill_hammer_in_village() -> None:
     assert "Mill" in hint
     assert "🔨" in hint
     assert "[R] Plant" in hint
-    assert "[5]" in hint
+    assert "[%s]" % HK["icon"] in hint
     assert len(hint) <= 70
     body_txt = str(aq.get("body", ""))
     assert "🔨" in body_txt
@@ -76,21 +81,14 @@ def test_picker_pins_quest_atom_to_q() -> None:
 
 
 def test_icon_r_incorporate_when_tracked_ripe_unbound() -> None:
-    """w317: toast ripe Incorporate, chip Plant because unbound."""
+    """w317: toast ripe Incorporate, chip Plant because unbound. Icon R is Incorporate only now
+    (step 2d): tracked and ripe is Incorporate whether or not the plot is bound, and the chip
+    never says Plant."""
     icon = src(ROOT / "Core" / "UI" / "IconChipResolvers.gd")
-    assert "register_early" in icon
-    assert "incorporate_icon" in icon
-
-
-def test_icon_q_trim_disabled_when_wolf_short() -> None:
-    """w304: chip Trim while banner named Forest for 🐺 10/13."""
-    icon = src(ROOT / "Core" / "UI" / "IconChipResolvers.gd")
-    assert "func resolve_q" in icon
-    assert "needs 13🐺" in icon
-    reg = src(ROOT / "Core" / "UI" / "ChipResolverRegistry.gd")
-    assert "icon.q_trim" in reg
-    tools = src(ROOT / "Core" / "GameState" / "ToolConfig.gd")
-    assert "icon.q_trim" in tools
+    r = icon.split("static func resolve_r(")[1].split("\nstatic func ")[0]
+    assert "register.is_ripe(qid)" in r and '"action": "incorporate_icon"' in r
+    assert "register_bound" not in r, "a ripe loop is incorporated bound or not"
+    assert "register_early" not in icon and "Plant" not in r
 
 
 def test_walk_names_hammer_cost_before_q_plant() -> None:
@@ -152,20 +150,26 @@ def test_inject_reuses_blank_register_at_cap() -> None:
     pair = qi.split("func action_inject_icon_pair(")[1].split("\nfunc ")[0]
     assert "_blank_register_id" in pair
     assert "relabel_axis" in pair
+    # Only a register with no word on it is reused: a probe being off a register
+    # says nothing about the word there (tests/test_grow_cull.py runs it).
     blank = qi.split("func _blank_register_id(")[1].split("\nfunc ")[0]
-    assert "_register_is_bound" in blank
+    assert 'str(ax.get("north", "")) == ""' in blank and 'str(ax.get("south", "")) == ""' in blank
+    assert "bound" not in blank and "current_plot_idx" not in blank
     builder = src(ROOT / "Core" / "Environment" / "Components" / "BiomeQuantumSystemBuilder.gd")
     assert "func relabel_axis(" in builder
 
 
-def test_icon_r_blank_axis_falls_through_to_plant() -> None:
-    # w282 dump: Village G gathered-empty, banner Plant 🪵 vs chip Track first.
+def test_icon_r_never_plants_and_the_captain_grow_chip_names_cull_when_the_ring_is_full() -> None:
+    # w282 dump: Village G gathered-empty, banner Plant vs chip Track first. Adding a word is the
+    # Captain's Grow now; Icon R is Incorporate, and says where Grow is when nothing is tracked.
     resolvers = src(ROOT / "Core" / "UI" / "IconChipResolvers.gd")
     r = resolvers.split("static func resolve_r(")[1].split("\nstatic func ")[0]
-    assert "register_bound" in r
-    assert "focused_axis" in r
-    assert 'str(ax.get("north", "")) == ""' in r
-    assert "return {}" in r
+    assert "focused_axis" not in r and "plant_full_refusal" not in r
+    assert 'ToolConfig.verb_key(grow_hat, "inject_icon")' in r
+    grow = src(ROOT / "Core" / "UI" / "CaptainChipResolvers.gd").split("static func resolve_grow(")[1].split("\nstatic func ")[0]
+    assert "plant_full_refusal()" in grow and '"[%s] Cull"' in grow
+    assert '"captain.r_grow"' in src(ROOT / "Core" / "UI" / "ChipResolverRegistry.gd")
+    assert '"chip_resolver": "captain.r_grow"' in src(ROOT / "Core" / "GameState" / "ToolConfig.gd")
 
 
 def test_intro_voice_treats_mill_union_as_plant() -> None:

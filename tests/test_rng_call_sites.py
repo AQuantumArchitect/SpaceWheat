@@ -11,6 +11,9 @@ RNG_CALL_SITES = {
     "Core/Actions/ProbeActions.gd": (
         "sim", "Strike and Reap sample collapses that determine payouts.",
     ),
+    "Core/Farm.gd": (
+        "cosmetic", "Stamps the run id once; it names a run's saves and feeds no simulation draw.",
+    ),
     "Core/Gallery/ReelRunner.gd": (
         "sim", "Decides bridge-fusion parity in the gallery reel simulation.",
     ),
@@ -19,9 +22,6 @@ RNG_CALL_SITES = {
     ),
     "Core/GameMechanics/Terminal.gd": (
         "sim", "Creates fallback terminal IDs used by terminal pool lookup.",
-    ),
-    "Core/Gameplay/BiomeDiscoveryForecastService.gd": (
-        "sim", "Picks candidates for discovering new biomes.",
     ),
     "Core/Instrumentation/QuantumInstrument.gd": (
         "cosmetic", "Scrambles gauge conventions while preserving Wilson loops and evolution.",
@@ -49,12 +49,6 @@ RNG_CALL_SITES = {
     ),
     "Core/Story/SocialiteCluster.gd": (
         "cosmetic", "Picks ambient speakers' biomes and glyph details.",
-    ),
-    "Core/Visualization/QuantumEffectsRenderer.gd": (
-        "cosmetic", "Varies lightning paths and particle timing and placement.",
-    ),
-    "Core/Visualization/QuantumNodeManager.gd": (
-        "cosmetic", "Picks initial positions for visual nodes.",
     ),
 }
 

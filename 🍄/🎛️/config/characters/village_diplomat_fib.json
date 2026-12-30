@@ -23,10 +23,9 @@
       "south": "⚙"
     }
   ],
-  "unlocked_biomes": [
+  "charted": [
     "StarterForest",
-    "Village",
-    "MarketDistrict"
+    "Village"
   ],
   "active_biome": "Village",
   "policies": {

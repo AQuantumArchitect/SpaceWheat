@@ -242,19 +242,19 @@ func _rebuild_biome_row() -> void:
 	if not abm:
 		return
 	var active_name: String = abm.get_active_biome() if abm.has_method("get_active_biome") else ""
-	var slot_count: int = abm.get_slot_count() if abm.has_method("get_slot_count") else 0
-	const BIOME_KEYS: Array = ["T", "Y", "U", "I", "O", "P"]
-	for i in range(slot_count):
-		var bname: String = abm.get_biome_for_slot(i) if abm.has_method("get_biome_for_slot") else ""
-		if bname.is_empty():
+	var farm = InstrumentLocator.resolve_active_farm_main_loop()
+	var ring: Array = farm.parent_ring() if farm != null and farm.has_method("parent_ring") else []
+	for entry in ring:
+		if not bool(entry.get("charted", false)):
 			continue
+		var bname: String = str(entry.get("name", ""))
 		var lbl := Label.new()
 		lbl.add_theme_font_size_override("font_size", 12)
-		var key: String = BIOME_KEYS[i] if i < BIOME_KEYS.size() else "?"
-		lbl.text = "[%s] %s" % [key, bname]
+		lbl.text = "[%s] %s" % [str(entry.get("key", "?")), bname]
 		lbl.add_theme_color_override("font_color",
 			UIStyleFactory.COLOR_TAB_ACTIVE if bname == active_name else UIStyleFactory.COLOR_TAB_IDLE)
 		_biome_row_box.add_child(lbl)
+
 
 func _rebuild_icon_row() -> void:
 	if not _icon_row_box:
@@ -295,7 +295,7 @@ func _update_header() -> void:
 func _build_active_plot_view() -> void:
 	if not _active_biome:
 		_content_box.add_child(_muted_label(
-			"No active biome.\nSelect a biome on the farm and re-open B.", 13))
+			"No active biome.\nSelect a biome on the farm.", 13))
 		return
 	var nq = _get_num_qubits()
 	if nq == 0:
@@ -433,7 +433,7 @@ func _render_icon_card(card: Dictionary) -> void:
 	var speakers: Array = card.get("faction_speakers", [])
 	if not speakers.is_empty():
 		var sp_lbl := Label.new()
-		sp_lbl.text = "spoken by  " + ", ".join(speakers)
+		sp_lbl.text = "spoken by  " + ", ".join(speakers.map(func(n): return FactionRegistry.display_name(str(n))))
 		sp_lbl.add_theme_font_size_override("font_size", 11)
 		sp_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		_content_box.add_child(sp_lbl)
@@ -664,7 +664,7 @@ func _build_voices_section(north: String, south: String) -> void:
 		for d in ev.get("darks", []):
 			mentions = mentions or str(d).contains(n) or str(d).contains(s)
 		var lbl := Label.new()
-		lbl.text = "%s %s   %s" % [str(ev.get("speaker", "")), str(ev.get("faction", "")), short]
+		lbl.text = "%s %s   %s" % [str(ev.get("speaker", "")), FactionRegistry.display_name(str(ev.get("faction", ""))), short]
 		lbl.add_theme_font_size_override("font_size", 12)
 		lbl.add_theme_color_override("font_color", COLOR_VOICE if mentions else COLOR_MUTED)
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

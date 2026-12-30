@@ -1,6 +1,6 @@
 ## PlayerShell - Player-level UI layer
 ## Handles:
-## - Overlay/menu system (Z/X/C/V/B/N/M ring, ESC stack unwinds)
+## - Overlay/menu system (comma and period step the pages, Z and ESC the system menu)
 ## - Player inventory/resource panel
 ## - Keyboard help, settings
 ## - Farm loading/switching (when implemented)
@@ -13,7 +13,7 @@ extends Control
 # Access autoload safely (avoids compile-time errors)
 @onready var _verbose = get_node_or_null("/root/VerboseConfig")
 
-# QuantumHUDPanel REMOVED - content merged into InspectorOverlay (N key)
+# QuantumHUDPanel REMOVED - content merged into InspectorOverlay
 const CampaignRuntime = preload("res://Core/Campaign/CampaignRuntime.gd")
 const ToolConfig = preload("res://Core/GameState/ToolConfig.gd")
 const MenuSelectionRowClass = preload("res://UI/Widgets/MenuSelectionRow.gd")
@@ -39,42 +39,153 @@ var instrument_input = null  # Projection of current_farm_ui.instrument_input fo
 ## co-located with current_plot_idx. PlayerShell forwards the raw ring keys and
 ## paints from QII's cursor_layer_changed signal — it no longer holds the state.
 var advanced_mode_enabled: bool = false
-# quantum_hud_panel REMOVED - content merged into InspectorOverlay (N key)
-var menu_row: MenuSelectionRowClass = null  # Bottom-stack ZXCVBNM ring (owned by ActionBarManager)
+var menu_row: MenuSelectionRowClass = null  # Bottom-stack page arrows (owned by ActionBarManager)
 var fps_display: Control = null  # Top-left FPS projection display
 var chrome_frame: Control = null  # Decorative viewport frame + vignette (dressing pass)
-var time_bar: Control = null  # Inert full-width history-scrubber placeholder (2026-08-25)
+var time_bar: Control = null  # the record's slider (UI/Widgets/TimeBar.gd)
 var _notification_column: VBoxContainer
 var _critical_supply_label: Label
 var _warning_economy: FarmEconomy
 var _hint_toast_stack: VBoxContainer = null  # Bottom-right stack of ephemeral hint toasts
 var _quest_biome_connected: bool = false
-var _overlay_open_frame: Dictionary = {}  # overlay_name -> Engine frame opened
 
 ## Unified Overlay Stack Management (replaces modal_stack)
 var overlay_stack: OverlayStackManager = null
 ## Permanent bottom-of-stack sentinel. Makes gameplay a navigable surface-ring position.
 var play_base: PlayBaseOverlay = null  # stack sentinel — NOT the farm container (UI/FarmView.gd)
 
-## Global pause flag — driven by E (pause) / F (resume) peek in _input.
-## See UI/Core/KEYBOARD_GRAMMAR.md "Mechanics — side-effect peek".
-## Read by Farm._physics_process to short-circuit sim evolution.
+## The player's own pause — written by the pause and play verbs, the time-flow chip
+## (toggle_paused), the gold banner's detail card, and overlays/menus that hold the world
+## while they are up. The past never writes it, so leaving the past restores it. Whether
+## time flows is world_held() (this, or a playhead back in the record); paused_changed
+## carries that fact.
 var paused: bool = false
-signal paused_changed(is_paused: bool)
+signal paused_changed(is_held: bool)
+
+
+## Is time held: the player's pause, or the playhead back in the record.
+func world_held() -> bool:
+	if farm != null and is_instance_valid(farm) and farm.has_method("world_held"):
+		return bool(farm.world_held())
+	return paused
+
+
+## The farm's playhead moved onto or off the record (RuntimeMount connects it).
+func _on_transport_changed(_past: bool) -> void:
+	paused_changed.emit(world_held())
+
+
+func _past() -> bool:
+	return farm != null and is_instance_valid(farm) and farm.has_method("is_past") and farm.is_past()
+
+
+# ── the veil: a live page opened in the past ─────────────────────────────────
+var _past_veil: ColorRect = null
+var _past_veil_line: Label = null
+
+
+func _page_veiled() -> bool:
+	return _past_veil != null and _past_veil.visible
+
+
+## One rule: while the playhead is back, a top page that reads the live world (data on the
+## page, `reads_live_state`) is covered, and hears only the keys that close it; a tap on
+## the veil closes it too. It writes nothing.
+func _refresh_past_veil() -> void:
+	var top: Control = overlay_stack.get_top() if overlay_stack else null
+	var veil := _past() and top != null and top != play_base \
+			and (not ("reads_live_state" in top) or bool(top.reads_live_state))
+	if not veil:
+		if _past_veil != null:
+			_past_veil.visible = false
+		if overlay_stack:
+			overlay_stack.veil_keys = []
+		return
+	var layer: Node = get_node_or_null("OverlayLayer")
+	if layer == null:
+		return
+	if _past_veil == null:
+		_past_veil = ColorRect.new()
+		_past_veil.name = "PastVeil"
+		_past_veil.color = Color(0.02, 0.03, 0.06, 0.92)
+		_past_veil.mouse_filter = Control.MOUSE_FILTER_STOP
+		_past_veil.gui_input.connect(_on_past_veil_input)
+		_past_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_past_veil_line = Label.new()
+		_past_veil_line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_past_veil_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_past_veil_line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_past_veil_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_past_veil.add_child(_past_veil_line)
+		layer.add_child(_past_veil)
+	_past_veil_line.text = ToolConfig.PAST_PAGE_LINE
+	_past_veil.z_index = top.z_index + 1
+	_past_veil.visible = true
+	# Above the pages in tree order (that is what picks), under the notification column.
+	layer.move_child(_past_veil, -1)
+	_raise_notification_column()
+	# Escape closes it; a step leaves it for the next page.
+	var keys: Array = [KEY_ESCAPE,
+			InputBindingRegistry.get_keycode_for_label(MenuRegistry.STEP_NEXT_KEY),
+			InputBindingRegistry.get_keycode_for_label(MenuRegistry.STEP_PREV_KEY)]
+	overlay_stack.veil_keys = keys
+
+
+## The pointer's way out of a veiled page: a tap (the release, so nothing beneath gets
+## the other half) does what Escape does.
+func _on_past_veil_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_past_veil.accept_event()
+		_close_all_menus()
+
+
+## The hold changed what Ace F and the banner say.
+func _refresh_context_on_hold(_is_held: bool) -> void:
+	if _hint_toast_stack:
+		for child in _hint_toast_stack.get_children():
+			if child is HintToast:
+				child.refresh_cue()
+	if ui_context_controller:
+		ui_context_controller.refresh()
 
 # Debounce for the menu-swallow honesty toast (see the bleed-through guard).
 var _last_swallow_toast_ms: int = -10000
 
 
 ## Public pause toggle for pointer chrome (the time-flow chip) — the mouse's E/F.
+## In the past it holds or plays the playhead.
 func toggle_paused() -> void:
+	if _past():
+		farm.transport_toggle()
+		return
 	_set_global_paused(not paused)
+
+
+## The time-flow chip's face: what a press of it does (toggle_paused), in words. The hat
+## and keys are the table's.
+func pause_chip_face() -> Dictionary:
+	if _past():
+		if farm.time_history.rate != 0.0:
+			return {"text": "⏸", "tooltip": "Hold the playhead %s." % _hat_and_key("pause")}
+		return {"text": "▶", "tooltip": "Play the playhead forward %s — the world stays held until you are back at now."
+				% _hat_and_key("pause")}
+	if paused:
+		return {"text": "▶", "tooltip": "Let time run again %s — the world is frozen."
+				% _hat_and_key("play_forward")}
+	return {"text": "⏸", "tooltip": "Freeze time %s — look as long as you like; nothing ripens and nothing decays while it holds."
+			% _hat_and_key("pause")}
+
+
+func _hat_and_key(verb: String) -> String:
+	var hat := ToolConfig.hat_for_action(verb)
+	return "[%s] %s, [%s]" % [UIProgression._hat_key_carrying(verb),
+			ToolConfig.get_frame_name_label(hat), ToolConfig.verb_key(hat, verb)]
 
 ## Farm-attached state. False at title (PlayerShell exists but no Farm yet);
 ## true once BootManager finishes wiring the runtime. Toggled by AppRoot via
 ## set_farm_attached(). Farm-bound chrome (action bars, biome tab bar, FPS,
 ## quantum mode indicator, touch buttons, the FarmUIContainer itself) is only
-## visible when this is true. Shell-level overlays (X, Z) stay reachable
+## visible when this is true. Shell-level overlays (the system menu) stay reachable
 ## either way.
 var _farm_attached: bool = false
 
@@ -82,16 +193,13 @@ var _farm_attached: bool = false
 func _input(event: InputEvent) -> void:
 	# Layer 1: High-priority input routing (overlays + shell actions).
 
-	# Before the exclusive consume-or-fall-through chain runs, we peek at
-	# E and F as side-effects (pause / resume). The peek does NOT consume
-	# the event — primary verbs still fire through normal dispatch. See
-	# UI/Core/KEYBOARD_GRAMMAR.md "Mechanics — side-effect peek".
+	# Time is not a raw-key side effect: the pause and play verbs (the hat table's
+	# transport rows) own the pause flag, through pause_verb() and
+	# _set_global_paused(). Overlays and menus write it by their own calls
+	# (toggle_objective_more, EscapeMenu, EndingOverlay).
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 
-	# Side-effect peek: E pauses, F resumes. No set_input_as_handled,
-	# no return — fall through to normal dispatch so tools/menus still
-	# receive their primary E/F verb.
 	if event.keycode == KEY_ESCAPE and (overlay_stack == null or overlay_stack.is_empty()):
 		var open_banner = _objective_banner()
 		if open_banner != null and open_banner.is_expanded():
@@ -99,20 +207,12 @@ func _input(event: InputEvent) -> void:
 			_mark_input_handled()
 			return
 
-	if _time_peek(event.keycode):
-		return
-
 	# Live toast owns F only when it advertises a home ([F] opens …).
-	# Refusal / mark toasts have no home — Ace F is still Attend.
-	# Shift+F is mass attend, Ctrl+Shift+F is Reap — never intercept. Confirm/submenu still own E/F.
+	# Refusal / mark toasts have no home, and the Captain's F is always Attend.
+	# Shift+F is a chord (Mass Attend on the Captain) — never intercept. Confirm/submenu still own E/F.
 	if event.keycode == KEY_F and not event.is_shift_pressed():
-		var top_toast := _topmost_toast()
-		var modal_owns_ef: bool = instrument_input != null \
-				and instrument_input.has_method("owns_ef_keys") \
-				and bool(instrument_input.owns_ef_keys())
-		var toast_owns_f: bool = top_toast != null and not modal_owns_ef \
-				and top_toast.has_method("owns_f") and bool(top_toast.owns_f())
-		if toast_owns_f:
+		if _toast_owns_f():
+			var top_toast := _topmost_toast()
 			top_toast.follow()
 			_mark_input_handled()
 			return
@@ -124,6 +224,13 @@ func _input(event: InputEvent) -> void:
 	if overlay_stack and not overlay_stack.is_empty():
 		var top_overlay = overlay_stack.get_top()
 		_verbose.debug("input", "→", "Routing to overlay: %s" % top_overlay.name)
+		# A veiled page hears no key, so F on it takes the chip's path first
+		# (_route_action_key): it closes a page with no F verb of its own.
+		if _page_veiled() and event.keycode == KEY_F and not event.is_shift_pressed() \
+				and not event.ctrl_pressed and _flatten_surface():
+			_mark_input_handled()
+			return
+
 		var consumed = overlay_stack.route_input(event)
 		_verbose.debug("input", "→", "Overlay consumed: %s" % consumed)
 		if consumed:
@@ -142,9 +249,9 @@ func _input(event: InputEvent) -> void:
 		# main-game dispatcher and fire a phantom strike / plot-select / hat-switch.
 		# Transparent magnifier overlays (B / BiomeInspector) are the explicit
 		# exception: they pass QERF through to the plot beneath by design. ESC and
-		# ring navigation (ZXCVBNM / WSAD) are never gameplay-action keys, so
-		# back-out and surface-switching keep working while a menu is up.
-		if _any_menu_open() and not _overlay_is_transparent(top_overlay) and _is_gameplay_action_key(event.keycode):
+		# the step keys are never gameplay-action keys, so back-out and stepping
+		# keep working while a menu is up.
+		if menu_owns_gameplay_keys() and _is_gameplay_action_key(event.keycode):
 			_verbose.debug("input", "🚧", "Swallowed gameplay key %d — menu open, not a menu action" % event.keycode)
 			# Honest swallow (fleet: "pressed 5, nothing changed" — the guard
 			# ate it silently). Debounced so key-mash doesn't stack toasts.
@@ -160,12 +267,12 @@ func _input(event: InputEvent) -> void:
 	# plot 0 before the requested key reached the instrument.
 	if event is InputEventKey and instrument_input:
 		var kc = event.keycode
-		if kc in [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_N, KEY_M]:
+		if kc == KEY_Z or MenuRegistry.page_step(event) != 0:
 			instrument_input.set_cursor_layer(0)
-		# Hat row 4-0 is not anchored here. QII._select_frame_hat owns the
-		# layer write (keep_plot_selection) so a locked/redirected 9 cannot
+		# The hat row is not anchored here. QII._select_frame_hat owns the
+		# layer write (keep_plot_selection) so a locked or redirected hat cannot
 		# paint a plot-ring leave before the Operator chips exist.
-		# braid_order: KEY_9 after honest Druid Hadamard killed the seat
+		# braid_order: the Operator key after a Druid Hadamard killed the seat
 		# when this early set_cursor_layer ran first.
 		elif kc in [KEY_T, KEY_Y, KEY_U, KEY_I, KEY_O, KEY_P]:
 			# keep_plot_selection: the biome-switch handler re-maps the SAME
@@ -180,51 +287,44 @@ func _input(event: InputEvent) -> void:
 	# LAYER 3: Fall through to Farm._unhandled_input()
 
 
-## Side-effect peek: E pauses, F resumes (UI/Core/KEYBOARD_GRAMMAR.md,
-## "Mechanics — side-effect peek"). Never marks input handled. The ONE home of
-## that rule for both input paths: the key (_input) and the Q/E/R/F chip click
-## (_route_action_key) both call it, so the "⏸ Pause" chip pauses and says so
-## exactly like E does (#241: the chip used to say "nothing on E in this hat").
-## Returns true when the peek used the press up (E closing the open banner
-## detail): the caller stops there.
-func _time_peek(keycode: int) -> bool:
-	if keycode == KEY_E:
-		# Re-pressing E while already paused on the bare field is silent —
-		# blind round-1 testers read it as "stuck in pause". Re-show the way
-		# out. Only when no overlay is up AND no QII submenu/confirm owns E/F:
-		# there E is a real verb (Refresh/Inspect/picker select) and this
-		# would toast noise over it (sweep_main hit it mid plant-picker).
-		var qii_owns_ef: bool = instrument_input != null \
-				and instrument_input.has_method("owns_ef_keys") and bool(instrument_input.owns_ef_keys())
-		# Wave 24 lost-lamb: Druid E is Superpose. Peek still paused the sim,
-		# so E did two jobs. Ace E action is empty (Pause). A hat that names
-		# a verb on E must only do that verb.
-		var e_spec: Dictionary = ToolConfig.get_action(ToolConfig.get_current_frame(), "E")
-		var hat_e_is_verb: bool = not e_spec.is_empty() \
-				and str(e_spec.get("action", "")).strip_edges() != ""
-		# The gold banner's "[E] more about this": on the bare field E opens
-		# the detail (pausing); E again closes it and plays on.
-		var banner = _objective_banner()
-		if banner != null and (overlay_stack == null or overlay_stack.is_empty()) \
-				and not qii_owns_ef and not hat_e_is_verb:
-			if banner.is_expanded():
-				toggle_objective_more()
-				return true
-			if banner.has_more():
-				toggle_objective_more()
-		if paused and (overlay_stack == null or overlay_stack.is_empty()) \
-				and not qii_owns_ef and not hat_e_is_verb:
-			show_hint("⏸ time paused — F plays on", 2)
-		# The hint above was already suppressed when a submenu/confirm owns E/F
-		# (E is a real picker verb there, not pause) — but the actual pause
-		# side-effect below fired unconditionally regardless, silently
-		# stepping on the submenu's own E-slot interaction (sweep_main,
-		# first-arc pass). Gate it on the same check.
-		if not qii_owns_ef and not hat_e_is_verb:
-			_set_global_paused(true)
-	elif keycode == KEY_F:
+## Does the top toast take F? Not under a confirm or submenu; the toast's own
+## owns_f() says the rest (a menu, another hat's verb, a held or past world).
+func _toast_owns_f() -> bool:
+	var modal_owns_ef: bool = instrument_input != null \
+			and instrument_input.has_method("owns_ef_keys") \
+			and bool(instrument_input.owns_ef_keys())
+	var top_toast := _topmost_toast()
+	return top_toast != null and not modal_owns_ef \
+			and top_toast.has_method("owns_f") and bool(top_toast.owns_f())
+
+
+## The pause verb (the hat table's `pause`): toggles time. The gold banner's
+## "[E] more about this" rides it: with the detail open the verb closes it and
+## plays on; on the bare field with detail to read it opens the detail (which
+## pauses); else it flips the flag. Pointer chip and key reach it the same way
+## (QuantumInstrumentInput._execute_action("pause")).
+func pause_verb() -> void:
+	var banner = _objective_banner()
+	var field_bare: bool = overlay_stack == null or overlay_stack.is_empty()
+	if banner != null and field_bare and banner.is_expanded():
+		toggle_objective_more()
+	elif paused:
 		_set_global_paused(false)
-	return false
+	elif banner != null and field_bare and banner.has_more():
+		toggle_objective_more()
+	else:
+		_set_global_paused(true)
+
+
+## "E or F plays on": the keys of the verbs that end a pause, read from the hat
+## table (pause toggles, play resumes), for the paused-world hints.
+func _plays_on_words() -> String:
+	var keys: Array = []
+	for verb in ["pause", "play_forward"]:
+		var k := ToolConfig.verb_key(ToolConfig.hat_for_action(verb), verb)
+		if k != "" and not keys.has(k):
+			keys.append(k)
+	return "%s plays on" % " or ".join(keys) if not keys.is_empty() else "time is held"
 
 
 ## E with no verb on this hat, while a toast is live, holds that toast's decay
@@ -253,7 +353,8 @@ const MAX_LIVE_TOASTS := 5
 ## Every show_hint call, newest last, before any filter (importance, home,
 ## fold). Read by the rig's `hint_ledger` verb: the key/click parity check
 ## (tests/test_key_click_refusal_parity.py) compares what each input path
-## said. Bounded; costs one small dict per toast.
+## said. A line relayed from the event log also carries its `category`.
+## Bounded; costs one small dict per toast.
 const HINT_LEDGER_MAX := 64
 var hint_ledger: Array = []
 
@@ -350,7 +451,8 @@ func _bind_critical_supply(economy: FarmEconomy) -> void:
 
 
 ## Player-facing names of the farm verbs a staple feeds (keys: STAPLE_FOR_VERB).
-const _VERB_NAMES := {"pop": "Gather", "measure": "Strike", "attend": "Attend", "fast_forward": "Fast-Fwd"}
+const _VERB_NAMES := {"pop": "Gather", "measure": "Strike", "attend": "Attend", "fast_forward": "Fast-Fwd",
+		"play_forward": "Play", "play_back": "Back"}
 
 
 ## What running short of `emoji` blocks, in player words. Staples read off
@@ -396,49 +498,18 @@ func _route_to_callable(route: String) -> Callable:
 		return Callable()
 	if overlay_manager != null and overlay_manager.has_method("open_event_home"):
 		return Callable(overlay_manager, "open_event_home").bind(route)
-	# Fallback for partial boots / tests that stub only the named doors.
-	if route == "arc":
-		if overlay_manager != null and overlay_manager.has_method("open_controls_on_arc"):
-			return Callable(overlay_manager, "open_controls_on_arc")
-		return Callable()
-	if route == "commitments_history":
-		if overlay_manager != null and overlay_manager.has_method("open_board_on_commitments"):
-			return Callable(overlay_manager, "open_board_on_commitments").bind(-1, "history")
-		return Callable()
-	if route.begins_with("commitments"):
-		if overlay_manager != null and overlay_manager.has_method("open_board_on_commitments"):
-			var qid := -1
-			var parts := route.split(":")
-			if parts.size() == 2 and parts[1].is_valid_int():
-				qid = int(parts[1])
-			return Callable(overlay_manager, "open_board_on_commitments").bind(qid, "active")
-		return Callable()
 	return Callable()
 
 
 static func _home_name_for(key: String) -> String:
 	var k := key.strip_edges()
-	var ku := k.to_upper()
 	if k.begins_with("biome:"):
 		return k.substr(6).capitalize()
-	if ku.begins_with("SUPPLY:"):
+	if k.begins_with("supply:"):
 		return "the Village market"
-	if ku.begins_with("COMMITMENTS") or ku == "Q" or ku == "C" or ku == "QUESTS" or ku == "BOARD":
-		return "the board"
-	if ku == "V" or ku == "ATLAS":
-		return "the Atlas"
-	if ku == "STORY" or ku == "XO":
-		return "Story"
-	if ku == "SELF" or ku == "XT":
-		return "Self"
-	if ku == "GUIDE" or ku == "XI":
-		return "the Guide"
-	if ku == "N" or ku == "INSPECTOR":
-		return "the network"
-	if ku == "M" or ku == "MAP":
-		return "the map"
-	if ku == "B" or ku == "BIOME":
-		return "the inspector"
+	var page := MenuRegistry.page_for_route(k)
+	if page != "":
+		return "the " + MenuRegistry.page_label(page)
 	return "the Arc"
 
 
@@ -462,19 +533,11 @@ func _home_already_open(key: String) -> bool:
 	return false
 
 
+## A key's page when it lands on one, so every door to a page folds together.
 static func _normalize_home_key(key: String) -> String:
-	var k := str(key).strip_edges().to_lower()
-	if k.begins_with("commitments") or k in ["q", "c", "quests", "board"]:
-		return "board"
-	if k in ["arc", "xy"]:
-		return "arc"
-	if k in ["story", "xo"]:
-		return "story"
-	if k in ["self", "xt"]:
-		return "self"
-	if k in ["guide", "xi"]:
-		return "guide"
-	return k
+	var k := str(key).strip_edges()
+	var page := MenuRegistry.page_for_route(k)
+	return page if page != "" else k
 
 
 ## Overflow policy, one static home (smoke-testable without a shell): the
@@ -487,11 +550,10 @@ static func pick_toast_eviction_victim(stack: Node) -> Node:
 	return stack.get_child(0)
 
 
-## Ace F chip text while a toast owns F. Empty = leave Attend / Fast-Fwd.
+## F chip text while a toast owns F. Empty = leave the chip as the table has it.
 func toast_f_chip_label() -> String:
 	var t := _topmost_toast()
-	if t != null and t.has_method("owns_f") and bool(t.owns_f()) \
-			and t.has_method("f_chip_label"):
+	if _toast_owns_f() and t.has_method("f_chip_label"):
 		return str(t.f_chip_label())
 	return ""
 
@@ -547,20 +609,17 @@ func _set_global_paused(value: bool) -> void:
 	if paused == value:
 		return
 	paused = value
-	paused_changed.emit(paused)
+	paused_changed.emit(world_held())
 	_verbose.info("input", "⏸" if value else "▶", "Sim %s" % ("paused" if value else "resumed"))
-	# State change is player-visible in text too (fleet: "unclear if paused").
-	show_hint("⏸ time paused — F plays on" if value else "▶ time flows", 2)
+	# State change is player-visible in text too (fleet: "unclear if paused"). In the
+	# past time does not flow whatever this bit says, so nothing is claimed.
+	if not _past():
+		show_hint(("⏸ time paused — %s" % _plays_on_words()) if value else "▶ time flows", 2)
 
 
 func _handle_shell_action(event: InputEvent) -> bool:
 	# Handle shell-level actions (overlay toggles, menu)
 
-	# All menus are mutually exclusive - opening one closes others.
-
-	# Shell menus (Z, X, ESC): system-level panels
-	# Game overlays (C, V, B, N, M): game content overlays
-	# TAB: current-tool mode-cycle alias (only when no menu active)
 	var keycode = event.keycode
 
 	# E still pauses a toast's decay when the hat has no E verb. F is
@@ -583,38 +642,20 @@ func _handle_shell_action(event: InputEvent) -> bool:
 		_open_escape_menu()
 		return true
 
+	# The step keys walk the worn hat's pages (the open overlay has had first refusal).
+	var step := MenuRegistry.page_step(event)
+	if step != 0 and _farm_attached and overlay_manager != null:
+		return overlay_manager.step_page(step)
+
+	# The system menu (Z) is the one surface with a key of its own.
 	var menu_entry = MenuRegistry.get_menu_for_keycode(keycode)
 	if not menu_entry.is_empty():
-		# Progressive disclosure (phase-2 funnel): a locked menu's key redirects
-		# instead of acting. Z/X never lock. C ("quests") gates on tutorial step
-		# 2 (UIProgression.menu_unlock_step(), from the campaign spec) layered on its always-unlocked
-		# menu unlock entry; the 5 fully-gated surfaces (atlas V,
-		# biome_detail B, inspector N, map_meta M, neighborhood_graph [) gate on
-		# a story flag instead.
-		if not UIProgression.is_menu_active(str(menu_entry.get("id", ""))):
-			UIProgression.redirect_locked()
-			return true
-		var overlay_name = str(menu_entry.get("overlay_name", ""))
-		var menu_group = str(menu_entry.get("menu_group", ""))
-		if menu_group == "game":
-			_toggle_farm_overlay(overlay_name)
-		else:
-			_toggle_shell_menu(overlay_name)
+		_toggle_shell_menu(str(menu_entry.get("overlay_name", "")))
 		return true
-
-	# , / . are reserved per KEYBOARD_GRAMMAR.md "Selection layer (4 rings)" —
-	# the cylinder's outer ring (ZXCVBNM) is reachable via WASD spin to
-	# cursor_layer=0 + A/D, so ,/. would only duplicate that gesture.
-	# Intentionally unhandled.
 
 	# - / = (and Shift variants) — simulation stride/speed + resolution. Owned by
 	# QII._unhandled_key_input → GranularityController; PlayerShell must NOT claim
 	# them here or it shadows the real handler (the keys would go dead). Fall through.
-
-	# [ / ] are reserved per KEYBOARD_GRAMMAR.md — WASD already crawls the
-	# whole 4-0 / TYUIOP / GHJKL; selection block, so a separate cycle
-	# pair next to TYUIOP would gain no functionality. Intentionally
-	# unhandled here.
 
 	# TAB only works when no menu is active
 	if _any_menu_open():
@@ -624,12 +665,10 @@ func _handle_shell_action(event: InputEvent) -> bool:
 		_cycle_frame_hat(1)
 		return true
 
-	# WASD is handled by the early-pierce block in _input() — not here.
-
 	return false
 
 
-## Pin the crawl ring to the surface layer (0). Used when a menu opens. No-op if
+## Pin the cursor layer to the surface (0). Used when a menu opens. No-op if
 ## the instrument isn't wired yet (pre-boot).
 func _pin_cursor_surface() -> void:
 	if instrument_input and instrument_input.has_method("set_cursor_layer"):
@@ -638,11 +677,11 @@ func _pin_cursor_surface() -> void:
 
 ## Route a tapped/clicked action key (Q/E/R/F) to the same handler as the keyboard path.
 ## Connected to ActionPreviewRow.action_pressed for touch/mouse parity.
-func _route_action_key(action_key: String, shift: bool = false) -> void:
-	# The key's E-pause / F-resume peek runs first, exactly as in _input.
-	if _time_peek(KEY_E if action_key == "E" else (KEY_F if action_key == "F" else KEY_NONE)):
-		return
+func _route_action_key(action_key: String, shift: bool = false, held: bool = false) -> void:
 	if action_key == "F" and not shift and _flatten_surface():
+		return
+	# A veiled page takes no verb, and none falls through it.
+	if _page_veiled():
 		return
 	# Overlay first — mirrors the keyboard fallthrough order.
 	if overlay_stack and not overlay_stack.is_empty():
@@ -656,11 +695,13 @@ func _route_action_key(action_key: String, shift: bool = false) -> void:
 	# No overlay — route to instrument actions (gameplay Q/E/R/F).
 	if instrument_input and instrument_input.has_method("invoke_action"):
 		shift = shift or instrument_input.multi_select_mode
-		instrument_input.invoke_action(action_key, shift)
+		# The pointer's hold: a chip held past the hold time under Shift fires the
+		# key's hold verb, as holding the key does.
+		instrument_input.invoke_action(action_key, shift, shift and held)
 
 
-## Cursor-layer paint hook. The amber active-ring border died with the WASD
-## crawl (2026-07-08) — the only remaining render-side effect is the plot
+## Cursor-layer paint hook. The amber active-ring border is gone
+## (2026-07-08) — the only remaining render-side effect is the plot
 ## grid's ring state (selected-plot lifecycle visuals).
 func _paint_cursor_layer(layer: int) -> void:
 	var pgd = current_farm_ui.plot_grid_display if current_farm_ui and "plot_grid_display" in current_farm_ui else null
@@ -669,7 +710,7 @@ func _paint_cursor_layer(layer: int) -> void:
 
 
 func _cycle_frame_hat(delta: int) -> void:
-	# Used by TAB and by step_active_layer when WASD cursor is on the frame layer.
+	# Used by TAB.
 	if instrument_input and instrument_input.has_method("cycle_frame_hat"):
 		instrument_input.cycle_frame_hat(delta)
 
@@ -760,6 +801,13 @@ func _touch_back_mode() -> int:
 	return 1 if overlay_stack.size() - 1 == 1 else 2
 
 
+## True while a menu above the farm owns the gameplay keys: one is open and it is not
+## a transparent lens. The one reading of "an overlay is open" for key rules (the
+## bleed-through guard, and a held key's hold, which a menu opening ends).
+func menu_owns_gameplay_keys() -> bool:
+	return _any_menu_open() and not _overlay_is_transparent(overlay_stack.get_top())
+
+
 func _any_menu_open() -> bool:
 	# Check if any menu (shell or farm) is currently open.
 	# size() > 1 because FarmView is the permanent bottom (index 0) — it
@@ -772,19 +820,14 @@ func _any_menu_open() -> bool:
 ## Keys that drive the live farm loop. While a (non-transparent) menu is open
 ## these must never leak past the menu into the main-game dispatcher.
 ## QERF = item axis · GHJKL; = plot select · TYUIOP = biome select ·
-## 4-0 = hat frames · 1/2/3 = sub-mode. ZXCVBNM/WSAD/ESC are deliberately absent
-## (ring navigation + back-out stay live with a menu up).
+## 4-0 and ` = hats · 1/2/3 = sub-mode. comma, period, Z, WSAD and ESC are deliberately absent
+## (page stepping and back-out stay live with a menu up).
 const _GAMEPLAY_ACTION_KEYS: Array = [
 	KEY_Q, KEY_E, KEY_R, KEY_F,
 	KEY_G, KEY_H, KEY_J, KEY_K, KEY_L, KEY_SEMICOLON,
 	KEY_T, KEY_Y, KEY_U, KEY_I, KEY_O, KEY_P,
-	KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0,
+	KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0, KEY_QUOTELEFT,
 	KEY_1, KEY_2, KEY_3,
-	# ] / Shift+] = fractal descend / ascend. Listed here because descending
-	# SPENDS resources: without the gate an overlay that uses `]` for its own
-	# navigation (or a player following a stale "[ / ] cycle" hint) would charge
-	# a fractal dive from behind an open menu.
-	KEY_BRACKETRIGHT,
 ]
 
 
@@ -812,87 +855,12 @@ func _open_escape_menu() -> void:
 	_pin_cursor_surface()
 
 
+## Toggle the system menu (it closes any page on the way).
 func _toggle_shell_menu(menu_name: String) -> void:
-	# Toggle a shell menu (Z=escape_menu/system, X=controls/playthrough).
-
-	# Shell menus close all other menus when opening.
 	if not overlay_manager:
 		return
-
-	match menu_name:
-		"escape_menu":
-			overlay_manager.toggle_overlay("escape_menu")
-
-		"controls":
-			overlay_manager.toggle_overlay("controls")
-
+	overlay_manager.toggle_overlay(menu_name)
 	_pin_cursor_surface()
-
-
-func _toggle_farm_overlay(overlay_name: String) -> void:
-	# Toggle a farm overlay (C, V, B, N keys).
-
-	# Farm overlays close all other menus when opening.
-	if not overlay_manager:
-		return
-
-	# Pre-boot: there is no farm to inspect. Refuse rather than opening an
-	# overlay that would render against null data.
-	if not _farm_attached:
-		return
-
-	var overlay = overlay_manager.get_overlay(overlay_name) if overlay_manager.has_overlay(overlay_name) else null
-	if overlay and overlay_stack and overlay_stack.has_overlay(overlay):
-		var opened_frame = int(_overlay_open_frame.get(overlay_name, -999999))
-		var frame_delta = Engine.get_process_frames() - opened_frame
-		# Guard against duplicate key/touch events causing open-then-instant-close flash.
-		if frame_delta <= 1:
-			_verbose.debug("ui", "⏱️", "Ignoring rapid re-toggle for '%s' (frame delta=%d)" % [overlay_name, frame_delta])
-			return
-
-	overlay_manager.toggle_overlay(overlay_name)
-	if overlay and overlay_stack and overlay_stack.has_overlay(overlay):
-		_overlay_open_frame[overlay_name] = Engine.get_process_frames()
-	else:
-		_overlay_open_frame.erase(overlay_name)
-	_pin_cursor_surface()
-
-
-func _cycle_menu_overlay(delta: int) -> void:
-	# Cycle the surface ring: A/D on cursor_layer 0 (ZXCVBNM).
-	# Includes "play" (FarmView) at index 0 — the full ring now wraps.
-	if not overlay_manager or not overlay_stack:
-		return
-
-	var menus = MenuRegistry.get_top_level_menus()
-	if menus.is_empty():
-		return
-
-	# PlayBase at top → play (index 0). Otherwise find the open registered overlay.
-	var current_idx := 0
-	var top = overlay_stack.get_top()
-	if top and top != play_base:
-		for i in range(menus.size()):
-			var entry_name = str(menus[i].get("overlay_name", ""))
-			if entry_name == "" or not overlay_manager.has_overlay(entry_name):
-				continue
-			if overlay_manager.get_overlay(entry_name) == top:
-				current_idx = i
-				break
-
-	var n = menus.size()
-	var next_idx = (current_idx + delta + n) % n
-	var next_entry = menus[next_idx]
-	var next_group = str(next_entry.get("menu_group", ""))
-	var next_name  = str(next_entry.get("overlay_name", ""))
-
-	match next_group:
-		"play":
-			overlay_manager.close_all_overlays()
-		"game":
-			_toggle_farm_overlay(next_name)
-		_:
-			_toggle_shell_menu(next_name)
 
 
 func _ready() -> void:
@@ -933,12 +901,16 @@ func _ready() -> void:
 	# couldn't tick. When the last overlay closes onto a paused field, say
 	# so once (the pause-time hint expired minutes ago).
 	overlay_stack.stack_changed.connect(_refresh_flatten_label)
+	overlay_stack.stack_changed.connect(_refresh_past_veil)
+	paused_changed.connect(func(_held): _refresh_past_veil())
 	overlay_stack.overlay_pushed.connect(func(ov):
-		if ov and ov.has_signal("action_labels_changed"):
+		# The stack announces every push, repeats included.
+		if ov and ov.has_signal("action_labels_changed") \
+				and not ov.action_labels_changed.is_connected(_refresh_flatten_label):
 			ov.action_labels_changed.connect(_refresh_flatten_label))
 	overlay_stack.overlay_popped.connect(func(_ov):
 		if paused and overlay_stack.is_empty():
-			show_hint("⏸ time paused — F plays on", 2))
+			show_hint("⏸ time paused — %s" % _plays_on_words(), 2))
 
 	# Push the play sentinel as the permanent bottom of the stack. Makes
 	# gameplay a navigable surface-ring position. Never popped; never
@@ -954,7 +926,7 @@ func _ready() -> void:
 	var overlay_layer = get_node("OverlayLayer")
 	var action_bar_layer = get_node("ActionBarLayer")
 
-	# CRITICAL: FarmUIContainer must pass input through to PlotGridDisplay/QuantumForceGraph
+	# CRITICAL: FarmUIContainer must pass input through to PlotGridDisplay/the field
 	farm_ui_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_verbose.info("ui", "✅", "FarmUIContainer mouse_filter set to IGNORE for plot/bubble input")
 
@@ -1011,7 +983,7 @@ func _ready() -> void:
 	if overlay_stack:
 		overlay_manager.set_overlay_stack(overlay_stack)
 
-	# Initialize overlays (ZXCVBNM top-level menus; ESC opens/closes system menu)
+	# Initialize overlays (pages and the system menu; ESC opens/closes system menu)
 	overlay_manager.create_overlays(overlay_layer)
 
 	# Create logger config panel (debug tool, currently unbound from top-level keys)
@@ -1024,8 +996,9 @@ func _ready() -> void:
 	ui_context_controller = UIContextController.new()
 	add_child(ui_context_controller)
 	ui_context_controller.setup(action_bar_manager, overlay_stack, overlay_manager)
+	paused_changed.connect(_refresh_context_on_hold)
 
-	# QuantumHUDPanel REMOVED - content merged into InspectorOverlay (N key)
+	# QuantumHUDPanel REMOVED - content merged into InspectorOverlay
 
 	# MenuSelectionRow now lives at the bottom of the cylinder stack — owned
 	# by ActionBarManager alongside the other 3 selection rings. Wire its
@@ -1107,8 +1080,8 @@ func _ready() -> void:
 	chrome_frame = ChromeFrameClass.new()
 	add_child(chrome_frame)
 
-	# Inert full-width history-scrubber placeholder (2026-08-25) — sits
-	# between the resource strip and the first top chip band. Positioned in
+	# The time bar, the slider over the record: it sits between the resource strip
+	# and the first top chip band. Positioned in
 	# _apply_top_strip_layout, same as everything else that derives from the
 	# layout manager.
 	time_bar = TimeBarClass.new()
@@ -1351,12 +1324,10 @@ func connect_to_quantum_input() -> void:
 	var local_instrument_input = farm_ui.instrument_input
 	self.instrument_input = local_instrument_input
 
-	# Cylinder outer-ring step: when WASD A/D fires on cursor_layer=0
-	# (the ZXCVBNM surface ring), QII emits surface_ring_step_requested
-	# and we route it to the existing menu-overlay cycle.
-	if local_instrument_input.has_signal("surface_ring_step_requested"):
-		if not local_instrument_input.surface_ring_step_requested.is_connected(_cycle_menu_overlay):
-			local_instrument_input.surface_ring_step_requested.connect(_cycle_menu_overlay)
+	# A hat change under an open page retitles it and re-captions the arrows.
+	if local_instrument_input.has_signal("frame_changed"):
+		if not local_instrument_input.frame_changed.is_connected(_on_hat_changed_for_pages):
+			local_instrument_input.frame_changed.connect(_on_hat_changed_for_pages)
 
 	# QII owns cursor_layer; repaint the active ring whenever it changes.
 	if local_instrument_input.has_signal("cursor_layer_changed"):
@@ -1385,7 +1356,7 @@ func connect_to_quantum_input() -> void:
 	# ...and from every tutorial-step transition. The C chip's gate is a STEP
 	# condition (menu_unlock_step()), not a flag — with only the flag signal
 	# wired, the chip stayed hidden after its step unlocked until some
-	# unrelated flag happened to fire (while the banner said "press C").
+	# unrelated flag happened to fire (while the banner said to open the board).
 	# active_quests_changed covers accept/ready/claim/complete/expiry;
 	# quest_offered covers the offered-but-unaccepted contracts-step window.
 	if quest_manager:
@@ -1402,6 +1373,11 @@ func connect_to_quantum_input() -> void:
 		ui_context_controller.bind_quantum_input(instrument_input)
 		ui_context_controller.bind_farm_ui(farm_ui)
 		_verbose.info("ui", "✔", "UIContextController bound to QuantumInstrumentInput")
+
+
+func _on_hat_changed_for_pages(_frame: String) -> void:
+	if overlay_manager:
+		overlay_manager.refresh_page()
 
 
 func _on_progression_flag_fired(_flag_id: String, _flag_data: Dictionary) -> void:
@@ -1505,3 +1481,5 @@ func _on_player_event_added(entry: Dictionary) -> void:
 		return
 	show_hint(str(entry.get("message", "")), imp, str(entry.get("path", "")),
 			str(entry.get("route", "")), str(entry.get("detail", "")))
+	# The ledger says which lines the event log carried, and of what kind.
+	hint_ledger.back()["category"] = str(entry.get("category", ""))

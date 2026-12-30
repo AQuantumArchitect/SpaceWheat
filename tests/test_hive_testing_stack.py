@@ -67,7 +67,8 @@ def test_grind_follow_is_player_parity_and_raises_cap():
     assert 'kw["settle_frames"] = 60' in grind
     assert "collapse the rose" in grind
     assert "pole then superpose" not in grind
-    assert 'snip == "[5] icon"' in grind
+    assert 'ICON_SNIP = "[%s] icon" % HAT_KEYS["icon"]' in grind
+    assert "snip == ICON_SNIP" in grind
     assert '"island_free" in flags' in grind
     assert "add_resource" not in grind
     assert "inject_icon" not in grind
@@ -82,8 +83,9 @@ def test_grind_follow_is_player_parity_and_raises_cap():
     assert "cmd_bank" in grind
     assert "OFF_WALL_FLAGS" in grind
     assert "banner_abandon" in grind
-    assert 'presses[-1] == "x"' in grind
-    assert 'key, shift = "i", False' in grind
+    # The X-then-ESC escape hatch is retired with the Arc's letter; the pong guard
+    # watches the step key now.
+    assert "banner_step_esc_pong" in grind
     assert 'key, shift = "g", False' in grind
     assert '"claim" not in blob.lower()' in grind
     assert '"THEN ARC" in blob.upper()' in grind

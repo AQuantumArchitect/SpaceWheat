@@ -89,12 +89,12 @@ func _press(shell: PlayerShell, key: Key) -> void:
 func _arc_keyboard() -> void:
 	var shell := _mount_shell()
 	await process_frame
-	_press(shell, KEY_X)
+	shell._farm_attached = true
+	_press(shell, KEY_PERIOD)
 	var overlay = shell.overlay_stack.get_top()
-	_check(overlay is ControlsOverlay, "X opens Playthrough")
+	_check(overlay is ControlsOverlay, "period opens the first page")
 	if overlay is ControlsOverlay:
-		_press(shell, KEY_Y)
-		_check(overlay.get_snapshot()["frame_id"] == "arc", "Y selects Arc")
+		_check(overlay.get_snapshot()["frame_id"] == "arc", "and it is the Arc")
 
 
 func _berry_fast_forward() -> void:
@@ -103,11 +103,9 @@ func _berry_fast_forward() -> void:
 	fixtures.add_child(shell)
 	shell.add_to_group("player_shell")
 	root.get_node("ActiveBiomeManager").set_active_biome("StarterForest")
-	_check(not UIProgression.ace_f_keeps_fast_fwd(), "untracked plot has no Fast-Fwd override")
-	_check(UIProgression.ace_f_would_attend(), "Ace F would otherwise Attend the unbound plot")
+	_check(UIProgression.attend_key_would_attend(), "the Captain's F attends the unbound plot")
 	farm.grid.berry.start_tracking(0)
-	_check(UIProgression.ace_f_keeps_fast_fwd(), "tracking the focused plot preserves Fast-Fwd")
-	_check(not UIProgression.ace_f_would_attend(), "tracking the focused plot suppresses Attend")
+	_check(UIProgression.attend_key_would_attend(), "tracking the focused plot does not take F off Attend")
 
 
 func _loop_points(turns: int, z: float) -> PackedFloat64Array:
@@ -222,10 +220,6 @@ func _knot_accept() -> void:
 	if offer.is_empty():
 		return
 	qm.offer_story_quest(offer.duplicate(true), "the_knot")
-	var offers := qm.get_story_offers()
-	_check(offers.size() == 1, "Wind Twice is available to accept")
-	if offers.size() != 1:
-		return
-	_check(qm.accept_quest(offers[0]), "Wind Twice can be accepted")
-	_check(not qm.has_completed_flag("the_knot"), "accept does not complete Wind Twice")
+	_check(qm.get_story_offers().is_empty(), "Wind Twice signs itself: nothing waits for Accept")
+	_check(not qm.has_completed_flag("the_knot"), "signing does not complete Wind Twice")
 	_check(qm.charge_quests().size() == 1, "Wind Twice becomes held work")

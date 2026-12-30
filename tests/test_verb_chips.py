@@ -76,7 +76,7 @@ def probe(tmp_path_factory):
 
 def tool_config_verbs_from_source():
     src = read_source("Core/GameState/ToolConfig.gd")
-    return set(re.findall(r'"(?:action|shift_action|ctrl_shift_action)":\s*"([^"]*)"', src))
+    return set(re.findall(r'"(?:action|shift_action|shift_hold_action)":\s*"([^"]*)"', src))
 
 
 # --- the table --------------------------------------------------------------------
@@ -169,7 +169,7 @@ def test_shown_cost_is_the_quoted_cost_for_every_chip(probe):
     for c in probe["chips"]:
         quoted = {k: int(round(v)) for k, v in c["quoted"].items() if int(round(v)) > 0}
         shown = {e: int(n) for e, n in c["counts"]}
-        if c["action"] and c["action"] not in ("remove_icon", "inject_icon"):
+        if c["action"] and c["action"] not in ("inject_icon",):
             assert shown == quoted == {k: int(v) for k, v in c["cost"].items() if v}, c
         else:
             assert shown == {k: int(v) for k, v in c["cost"].items() if v}, c
@@ -193,15 +193,18 @@ def test_dynamic_cost_verbs_charge_what_the_chip_shows_in_a_live_state(probe):
     assert live["drain"]["glyph"].startswith("|") and re.search(r"-[0-9]", live["drain"]["glyph"])
 
 
-def test_the_F_chip_differs_between_Ace_and_Icon_and_each_names_what_it_does(probe):
+def test_the_F_chip_is_attend_on_the_Captain_fast_forward_on_the_Ace_and_track_on_the_Icon(probe):
     f = probe["f"]
-    before, after, icon = f["ace_before"], f["ace_after"], f["icon"]
+    before, after, ace, icon = f["captain_before"], f["captain_after"], f["ace"], f["icon"]
     assert before["action"] == "attend" and "Attend" in before["label"]
     assert before["counts"] == [["🍞", "1"]] and before["glyph"] == "-1🍞"
-    assert after["action"] == "fast_forward" and "Fast-Fwd" in after["label"]
+    # An attended plot keeps the Attend chip: attending again is a free no-op, so the
+    # chip is honest; its hint says where the plot goes next.
+    assert after["action"] == "attend" and "Attend" in after["label"]
+    assert ace["action"] == "fast_forward" and "Fast-Fwd" in ace["label"]
     assert icon["action"] == "toggle_berry_track" and "Track" in icon["label"]
     assert icon["counts"] == [] and icon["glyph"] == ""
-    assert before["label"] != icon["label"] and before["glyph"] != icon["glyph"]
+    assert len({before["label"], ace["label"], icon["label"]}) == 3
 
 
 def test_null_focus_shows_the_plot_verbs_unavailable(probe):
@@ -235,9 +238,11 @@ def test_no_chip_is_ellipsized_at_1280x720_in_any_hat_or_mode(probe):
 
 
 def test_the_four_chips_fit_the_row_in_every_hat_and_mode(probe, capsys):
-    """Summed minimum width of Q E R F against the width the row really has at 1280x720."""
+    """Summed minimum width of Q E R F against the width the four chips really have at 1280x720,
+    beside the hat's reading."""
     geom = probe["geom"]
-    row_w = geom["rects"]["row"][2] - 3 * 6.0     # the row's own width less its three separations
+    row_w = sum(chip[2] for chip in geom["chips"])
+    assert row_w < geom["rects"]["row"][2] - 250.0, "the hat's reading took no share of the row"
     table = {}
     for c in probe["chips"]:
         if c["state"] == "plot":

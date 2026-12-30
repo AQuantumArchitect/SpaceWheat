@@ -1,7 +1,7 @@
 class_name QuantumField3D
 extends SubViewportContainer
-# A 3D cognifold renderer for the live farm — the default renderer since the sprint
-# flip. It reads the SAME `biome.viz_cache` the 2D renderer reads — per-register Bloch
+# The 3D cognifold renderer for the live farm, the one renderer. It reads
+# `biome.viz_cache` — per-register Bloch
 # coords (theta/phi/r, p0/p1) — and draws each register as a legible BLOCH BALL:
 #   • a translucent biome-tinted state-space ball; a LIT register wears the CAGE: three
 #     thin great-circle rings (the XY, YZ and ZX planes), each carrying one bar, the
@@ -19,7 +19,7 @@ extends SubViewportContainer
 # evolution, force dynamics below) or the player's own camera drag — nothing spins on
 # its own. Mini-Metro clarity: flat vibrant colour, no bloom/glow.
 #
-# Mechanics input is wired through the SAME seam the 2D renderer uses: a TAP on an orb
+# Mechanics input is wired through FarmView's seam: a TAP on an orb
 # emits node_clicked(grid_pos) (FarmView → handle_bubble_tap), and a SWIPE across 2+ orbs
 # emits chain_swiped([grid_pos…]) (FarmView → apply_chain_gate → bell/cluster gate build).
 # A left-drag that begins on EMPTY space orbits the camera instead — that is how tap, chain,
@@ -36,16 +36,16 @@ extends SubViewportContainer
 #     ActiveBiomeManager then emits biome_confirmed, which FarmView routes to the shared
 #     QII.confirm_biome_switch tail (toast, Focus repoint, confirm-cancel — mouse parity);
 #   • descend/ascend (_rebuild_fractal_portals): a small indigo satellite per register
-#     (enter_icon — real recursive icon→world depth, FractalAtlas/FractalWorldService/
-#     ProceduralIconBiome) and a single cyan ascend portal shown only when the active
-#     biome is itself a materialized fractal child. Both call farm_ref.instrument directly,
+#     (Chart — real recursive icon→world depth, WorldTree/
+#     ProceduralIconBiome) and a single cyan ascend portal shown whenever the graph you
+#     stand in has a parent graph. Both call farm_ref.instrument directly,
 #     the same precedent the sibling rail already set.
 #
 # Three line/glyph channels, each a genuinely different physical quantity, never overlapping
 # (parallel-track offset on the edges; local, register-attached glyphs for the arrows):
 #   • MI edges (_recompute_mi_segs) — live measured correlation, symmetric, no direction.
 #   • metro lines (_recompute_metro_segs) — the PERMANENT Hamiltonian coupling (icons.json),
-#     static per biome, same authority + math as the 2D QuantumEdgeRenderer's metro lines.
+#     static per biome, from the biome's icon couplings.
 #   • Lindblad flow arrows (_rebuild_lindblad_glyphs) — directional pump/drain cones local to
 #     a register's own poles (BasePlot.lindblad_pump_active/lindblad_drain_active), not an
 #     edge between two registers.
@@ -58,8 +58,8 @@ signal biome_selected(biome_name: String)
 signal biome_confirmed(old_biome: String, new_biome: String, key: String)
 signal node_clicked(grid_pos: Vector2i, button_index: int, shift: bool)   # tap on an orb → handle_bubble_tap
 signal chain_swiped(positions: Array)                        # swipe across 2+ orbs → apply_chain_gate
-## Fractal portal taps (mouse parity, #241). FarmView routes them to the SAME QII
-## methods ] and Shift+] call, so a tap descends/ascends and speaks exactly like the key.
+## Portal taps (mouse parity, #241). FarmView routes them to the SAME QII
+## methods the Captain's R (Chart) and E (Up) call, so a tap speaks exactly like the key.
 signal descend_requested(biome_name: String, register_id: int)
 signal ascend_requested()
 
@@ -76,6 +76,7 @@ const CAGE_ALPHA_SPAN := 0.72       # added alpha at the most uncertain reading 
 const CAGE_MIN_BAR := 0.012         # a projected radius below this draws no bar (no direction to show)
 const DOT_PRIORITY := 20            # render_priority: the state dot draws after its bubble's pole emoji (#302)
 const GlyphReading = preload("res://Core/Story/GlyphReading.gd")
+const GlyphLanguage = preload("res://Core/Story/GlyphLanguage.gd")
 const CAGE_PLANES := ["XY", "YZ", "ZX"]
 const FFL = preload("res://Core/Visualization/FieldForceLayout.gd")
 const MI_STRIDE := 6                # recompute mutual-information correlations every N frames
@@ -102,12 +103,17 @@ const CENTRE_UNKNOWN := 0.5        # no attractor forecast: neither pole is favo
 const FOG_SAT := 0.16               # desaturate toward grey — hue survives, vibrancy does not
 const FOG_VAL := 0.44
 const FOG_ALPHA := 0.22             # vs 0.12 live: no dot inside, so the shell carries the shape
+const FACE_NORTH := Color(0.28, 0.94, 0.88)   # recorded face: toward north / toward south
+const FACE_SOUTH := Color(0.62, 0.52, 1.0)
+const FACE_DARK := Color(0.48, 0.52, 0.60)
 const PORTAL_LABEL_COLOR := Color(0.88, 0.93, 0.98, 0.85)   # UIStyleFactory.COLOR_HEADER family
 const SLOT_KEYS := ["G", "H", "J", "K", "L", ";"]
 const SLOT_LABEL_COLOR := Color(0.95, 0.97, 0.88, 0.95)
+## The verb of the glyph language the held mark draws (GlyphLanguage.VERBS).
+const HELD_MARK_VERB := "commit"
 const CHECK_CYAN := Color(0.0, 1.0, 1.0, 0.95)
 ## Hover lift on a rail orb — matches the HUD chips' hover_color (SelectionButtonRow 1.35)
-## so "the pointer is over something clickable" reads identically in 2D and 3D.
+## so "the pointer is over something clickable" reads identically on the chips and the rail.
 const RAIL_HOVER_LIFT := Color(1.35, 1.35, 1.35)
 ## Below this the reported free band is a layout still settling, not a real strip —
 ## fall back to the play-area centre rather than jam the cloud into a sliver.
@@ -125,6 +131,12 @@ var _field_blocked := ""
 var _sv: SubViewport
 var _world: Node3D
 var _pivot: Node3D
+## The drawn graph's live nodes (balls, labels, badges, webs), under the pivot. Hidden while
+## the playhead is back, when the reticle paints the recorded face instead.
+var _live: Node3D
+## The recorded face on show: one {reg, grid_pos, row, at} per register of the graph, `at`
+## pivot-local. A register with no row at the playhead is dark ({}), at its live position.
+var _face: Array = []
 const PIVOT_BASE := Vector3(0, -0.45, 0)
 var _cage_ring_mesh: ArrayMesh = null   # ONE shared unit circle (XY plane), reused by every ring
 var _cage_bar_mesh: ArrayMesh = null    # ONE shared unit segment (0,0,0)->(1,0,0), reused by every bar
@@ -138,18 +150,18 @@ var _rail_hover_name := ""          # rail orb under the pointer ("" = none) —
 var _spotlight_biome := ""          # rail orb the ObjectiveSpotlight wants breathing ("" = none)
 var _spot_t := 0.0                  # spotlight breath clock — reset on retarget so the cycle starts at 1.0
 const DESCEND_HUE_COLOR := Color(0.55, 0.35, 0.95)  # fixed indigo — "go deeper", never a biome hue
-var _descend_portals: Array = []    # {mesh, ring, sprite, biome_name, register_id} — per register, click to enter_icon
+var _descend_portals: Array = []    # {mesh, ring, sprite, biome_name, register_id} — per register, click to Chart
 var _ascend_portal = null           # {mesh, ring, sprite} or null — only present inside a fractal child world
 # QII.selection_changed → FarmView → set_focused_plot; the reticle follows the plot column.
 var _sel_plot_idx := -1
 var _sel_biome := ""
 var _sel_reticle: Control = null   # screen-space circle, child overlay — not a 3D mesh
 var _sel_pulse := 0.0
-# B-microscope contract (mirrors QuantumForceGraph.on_overlay_changed): the default view
+# B-microscope contract: the default view
 # is the clean metro map — deep-physics webs (live MI edges, state vectors + trails) draw
 # only while the B biome microscope is open. Wired in RuntimeMount.
 var show_inspection_layers: bool = false
-# E-pause contract (mirrors QuantumForceGraph.set_time_flow_scale): 0 freezes the
+# E-pause contract: 0 freezes the
 # live Bloch-state trail accumulation and force dynamics below.
 var _time_scale: float = 1.0
 var _edges: MeshInstance3D = null   # live MI correlation lines between orbs
@@ -180,8 +192,10 @@ var _press_moved := false
 var _chain_mode := false          # a left-drag that began on an orb builds a gate chain
 var _chain: Array = []            # orbs gathered by the current chain-swipe (bell/cluster)
 var _chain_mesh: MeshInstance3D = null  # live gold thread through the chained orbs
+var _waterfall: FieldWaterfall = null    # the drawn graph's past, extruded behind it
+var _wf_history: FieldHistory = null     # the record it reads; a load brings a new one
 var _pointer_pos := Vector2.ZERO
-var _cost_us := {"frames": 0, "tick": 0, "force": 0, "samples": 0, "sample_us": 0, "tick_max": 0, "force_max": 0}   # rig read: field cost per frame, mean and worst
+var _cost_us := {"frames": 0, "tick": 0, "force": 0, "samples": 0, "sample_us": 0, "tick_max": 0, "force_max": 0, "waterfall": 0, "waterfall_max": 0}   # rig read: field cost per frame, mean and worst
 var _mi_frame := 0                # MI stride counter (recompute correlations every MI_STRIDE)
 var _mi_segs: Array = []          # cached correlation segments: [posA, posB, color]
 var _mi_dirty := true             # force an MI recompute after a rebuild
@@ -219,15 +233,7 @@ func _ready() -> void:
 	stretch = true
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	# The rail is slot-ordered (TYUIOP): a slot rebind or unlock must reflow the orbs
-	# even while the active biome stays put. Blanking _last_biome forces the next tick's
-	# full rebuild (the fade-in guard reads _last_biome != "", so no spurious fade).
-	var abm_boot = get_node_or_null("/root/ActiveBiomeManager")
-	if abm_boot != null:
-		if abm_boot.has_signal("biome_order_changed"):
-			abm_boot.biome_order_changed.connect(func(_order): _last_biome = "")
-		if abm_boot.has_signal("slot_assignment_changed"):
-			abm_boot.slot_assignment_changed.connect(func(_i, _n): _last_biome = "")
+
 	_sv = SubViewport.new()
 	_sv.own_world_3d = true
 	_sv.transparent_bg = false
@@ -262,6 +268,13 @@ func _ready() -> void:
 	_pivot = Node3D.new()
 	_pivot.position = PIVOT_BASE   # sit the field below the top HUD chrome
 	_world.add_child(_pivot)
+	# A sibling of the pivot: it copies the pivot's turn each tick, and time runs along one fixed
+	# axis, the camera's home view direction, whatever the orbit or zoom.
+	_waterfall = FieldWaterfall.new()
+	_waterfall.time_axis = (CAM_LOOK_AT - CAM_BASE_POS).normalized()
+	_world.add_child(_waterfall)
+	_live = Node3D.new()
+	_pivot.add_child(_live)
 	_build_cage_meshes()
 
 	# manifold edges: live mutual-information correlation lines, rebuilt each frame
@@ -272,7 +285,7 @@ func _ready() -> void:
 	emat.vertex_color_use_as_albedo = true
 	emat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_edges.material_override = emat
-	_pivot.add_child(_edges)
+	_live.add_child(_edges)
 
 	# metro lines: static Hamiltonian-coupling edges — the biome's PERMANENT wiring
 	# (icons.json), distinct from the live MI overlay above. Offset onto its own parallel
@@ -285,7 +298,7 @@ func _ready() -> void:
 	mmat.vertex_color_use_as_albedo = true
 	mmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_metro_mesh.material_override = mmat
-	_pivot.add_child(_metro_mesh)
+	_live.add_child(_metro_mesh)
 
 	# live Bloch state-vector lines + fading trails (centre → the evolving state point),
 	# rebuilt every frame so the picture IS the physics simulation, not a decorative spin
@@ -296,10 +309,10 @@ func _ready() -> void:
 	vmat.vertex_color_use_as_albedo = true
 	vmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_vectors.material_override = vmat
-	_pivot.add_child(_vectors)
+	_live.add_child(_vectors)
 
 	# live chain-swipe thread: a gold line through the orbs the current drag has gathered
-	# (2+ orbs on release builds a bell/cluster gate — the 3D equivalent of the 2D swipe).
+	# (2+ orbs on release builds a bell/cluster gate).
 	_chain_mesh = MeshInstance3D.new()
 	_chain_mesh.mesh = ImmediateMesh.new()
 	var cmat := StandardMaterial3D.new()
@@ -307,7 +320,7 @@ func _ready() -> void:
 	cmat.vertex_color_use_as_albedo = true
 	cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_chain_mesh.material_override = cmat
-	_pivot.add_child(_chain_mesh)
+	_live.add_child(_chain_mesh)
 
 	# THE selection cursor: a circle on the CAMERA, not a mesh on the ball.
 	# A filled gold shell sat on the globe and hid the plot; a 3D torus
@@ -341,6 +354,16 @@ func _connect_reveal_signals(farm: Node) -> void:
 		farm.terminal_released.connect(_on_terminal_released)
 	if farm.has_signal("biome_icons_changed") and not farm.biome_icons_changed.is_connected(_on_biome_icons_changed):
 		farm.biome_icons_changed.connect(_on_biome_icons_changed)
+	# The rail is the parent ring (TYUIOP): charting or culling a place must reflow
+	# the orbs even while the active biome stays put. Blanking _last_biome forces the
+	# next tick's full rebuild (the fade-in guard reads _last_biome != "", so no
+	# spurious fade).
+	if farm.has_signal("world_tree_changed") and not farm.world_tree_changed.is_connected(_on_world_tree_changed):
+		farm.world_tree_changed.connect(_on_world_tree_changed)
+
+
+func _on_world_tree_changed() -> void:
+	_last_biome = ""
 
 
 ## A biome's icon set changed: forget what was drawn so the next tick redraws.
@@ -357,9 +380,11 @@ func _disconnect_reveal_signals(farm: Node) -> void:
 		farm.terminal_released.disconnect(_on_terminal_released)
 	if farm.has_signal("biome_icons_changed") and farm.biome_icons_changed.is_connected(_on_biome_icons_changed):
 		farm.biome_icons_changed.disconnect(_on_biome_icons_changed)
+	if farm.has_signal("world_tree_changed") and farm.world_tree_changed.is_connected(_on_world_tree_changed):
+		farm.world_tree_changed.disconnect(_on_world_tree_changed)
 
 
-## Cosmetic reveal state (mirrors QuantumForceGraph._is_plot_revealed). Fail OPEN
+## Cosmetic reveal state. Fail OPEN
 ## (visible) when no farm is connected — a bare field without a farm must never
 ## render empty by accident.
 func _is_plot_revealed(grid_pos: Vector2i) -> bool:
@@ -382,15 +407,13 @@ func _on_plot_unrevealed(grid_pos: Vector2i) -> void:
 	_update_selection_visuals()
 
 
-## HARVEST pops the bubble back to unattended fog (mirrors
-## QuantumForceGraph._on_terminal_released) — the register persists, only the
+## HARVEST pops the bubble back to unattended fog — the register persists, only the
 ## cosmetic reveal state resets.
 func _on_terminal_released(grid_pos: Vector2i, _terminal_id: String, _credits_earned: int) -> void:
 	# Farm.revealed_plots is the reveal authority _spawn()/_rebuild() read back from
 	# (see _is_plot_revealed above). Without clearing it here too, a later rebuild of
 	# this biome (switching the active-biome view to explore elsewhere and back) reads
-	# the still-true entry and re-paints full glow, undoing the grey — QuantumForceGraph
-	# already clears it on its own harvest path; this one silently didn't.
+	# the still-true entry and re-paints full glow, undoing the grey.
 	if farm_ref and farm_ref.has_method("unreveal_plot"):
 		farm_ref.unreveal_plot(grid_pos)
 	for b in _bubbles:
@@ -441,6 +464,7 @@ func _set_bubble_revealed(b: Dictionary, revealed: bool) -> void:
 
 
 func teardown() -> void:
+	_reset_waterfall()
 	_disconnect_reveal_signals(farm_ref)
 	_clear_bubbles()
 	_clear_portals()
@@ -448,7 +472,7 @@ func teardown() -> void:
 	farm_ref = null
 
 
-## Multi-select (checkbox) channel — same signature as QuantumForceGraph's handler, fed by
+## Multi-select (checkbox) channel, fed by
 ## PlotGridDisplay.plot_selection_changed via FarmView. The rack still owns checkbox STATE;
 ## the field just mirrors it so batch verbs read against a visible set.
 func _on_plot_selection_changed(grid_pos: Vector2i, is_selected: bool) -> void:
@@ -507,7 +531,7 @@ func _bubble_for_reg(reg: int) -> Dictionary:
 	return {}
 
 
-## B-microscope contract (same signature as QuantumForceGraph's): deep-physics webs
+## B-microscope contract: deep-physics webs
 ## (MI edges, state vectors + trails) draw only while B is open.
 func on_overlay_changed(overlay_name: String, is_open: bool) -> void:
 	if overlay_name == "biome_detail":
@@ -515,10 +539,15 @@ func on_overlay_changed(overlay_name: String, is_open: bool) -> void:
 		_mi_dirty = true
 
 
-## E-pause contract (same signature as QuantumForceGraph's): 0 freezes the live state
+## E-pause contract: 0 freezes the live state
 ## trail + force dynamics so a paused game LOOKS paused.
 func set_time_flow_scale(s: float) -> void:
 	_time_scale = s
+
+
+## The shell's hold, as a connection that goes with this renderer when it is freed.
+func set_world_held(is_held: bool) -> void:
+	set_time_flow_scale(0.0 if is_held else 1.0)
 
 
 ## Route a renderer-side refusal (e.g. the fractal depth cap) to the player as a toast —
@@ -767,9 +796,9 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 	mat.albedo_color = Color(_glow.r, _glow.g, _glow.b, 0.12)
 	mi.material_override = mat
 	mi.position = pos
-	_pivot.add_child(mi)
+	_live.add_child(mi)
 
-	# known-word halo (#105, QuantumVisualGrammar.CHANNEL_BUBBLE_KNOWN_WORD): a steady
+	# known-word halo (#105): a steady
 	# pale shell behind the ball when this register's word is in your vocabulary —
 	# ProbeActions.word_known, the same check that pays the strike multiplier.
 	var halo := MeshInstance3D.new()
@@ -785,7 +814,7 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 	halo.material_override = hmat
 	halo.position = pos
 	halo.visible = false
-	_pivot.add_child(halo)
+	_live.add_child(halo)
 
 	# poles: |0⟩ = north emoji (top), |1⟩ = south emoji (bottom) — the basis observables
 	var np := _pole_sprite(north_emoji, pos + Vector3(0, R + 0.12, 0), 0.5)
@@ -806,7 +835,7 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 	dmat.render_priority = DOT_PRIORITY
 	dot.material_override = dmat
 	dot.position = pos
-	_pivot.add_child(dot)
+	_live.add_child(dot)
 
 	var cage := _spawn_cage(pos)
 
@@ -817,8 +846,8 @@ func _spawn(reg: int, pos: Vector3, north_emoji: String, south_emoji: String, gr
 		"slot_lbl": slot_lbl}
 	_bubbles.append(b)
 	# Attend-on-action (owner ruling 2026-08-02): a register stays UNLABELLED until the
-	# player actually attends its plot — mirrors QuantumForceGraph's own reveal gate so
-	# 2D and 3D agree on what "attended" means. Since 2026-08-11 the ball itself always
+	# player actually attends its plot — the reveal gate is what
+	# "attended" means here. Since 2026-08-11 the ball itself always
 	# draws (dimmed), so the biome's shape is constant and every plot has a click target.
 	# The SLOT LETTER stays on unattended fog so G H J K L ; are findable.
 	_set_bubble_revealed(b, _is_plot_revealed(grid_pos))
@@ -881,7 +910,7 @@ func _spawn_slot_label(column: int, pos: Vector3) -> Label3D:
 	lbl.outline_size = 12
 	lbl.modulate = SLOT_LABEL_COLOR
 	lbl.position = pos
-	_pivot.add_child(lbl)
+	_live.add_child(lbl)
 	return lbl
 
 
@@ -920,7 +949,7 @@ func _update_bank_badge(b: Dictionary, bname: String) -> void:
 		lbl.outline_size = 12
 		lbl.modulate = SLOT_LABEL_COLOR
 		lbl.position = at + Vector3(0.28, 0, 0)
-		_pivot.add_child(lbl)
+		_live.add_child(lbl)
 		nodes.append(lbl)
 		row += 1
 	b["bank_nodes"] = nodes
@@ -929,8 +958,30 @@ func _update_bank_badge(b: Dictionary, bname: String) -> void:
 ## The record's gate (GlyphReading `lit`): a revealed register draws its reading.
 ## Attention is one state (a probe is bound), so nothing dims once it is struck.
 ## Fog is still fog (_set_bubble_revealed).
-func _update_attention_visual(b: Dictionary) -> void:
+func _update_attention_visual(b: Dictionary, bname: String) -> void:
 	b["lit"] = bool(b.get("revealed", false))
+	# The chart holds this register's probe (a charted icon hangs from it): the
+	# plot stays attended, marked as held rather than as the player's own.
+	var held := false
+	if farm_ref != null and is_instance_valid(farm_ref) and farm_ref.get("terminal_pool") != null:
+		var term = farm_ref.terminal_pool.get_terminal_for_register(int(b.reg), bname)
+		held = term != null and bool(term.held_by_chart)
+	b["held_by_chart"] = held
+	# The mark: a glyph of the glyph language under the ball, made on first need,
+	# shown only while the chart holds the probe. The chart commits a probe here and
+	# Gather pays it without letting it go: the verb commit, 📌 (docs/GLYPH_LANGUAGE.md,
+	# §7). No English word is drawn on the field; with no picture for the glyph the
+	# plot wears no mark (dark, never a stand-in word).
+	var mark = b.get("held_mark")
+	if held and (mark == null or not is_instance_valid(mark)):
+		var glyph: String = GlyphLanguage.VERBS[HELD_MARK_VERB]
+		var sp := _pole_sprite(glyph, b.pos + Vector3(0, -(R + 0.22), 0), 0.3)
+		if sp != null:
+			b["held_mark"] = sp
+			b["held_mark_glyph"] = glyph
+			mark = sp
+	if mark != null and is_instance_valid(mark):
+		mark.visible = held and _bubble_shown(b)
 
 
 func _queue_reticle_redraw() -> void:
@@ -950,7 +1001,7 @@ func _pole_sprite(e: String, at: Vector3, sz: float) -> Sprite3D:
 	sp.render_priority = 0   # below DOT_PRIORITY: the state dot always draws over its emoji (#302)
 	sp.pixel_size = sz / float(max(8, tex.get_width()))
 	sp.position = at
-	_pivot.add_child(sp)
+	_live.add_child(sp)
 	return sp
 
 
@@ -960,9 +1011,10 @@ func _clear_bubbles() -> void:
 		if not plot.has("reg") and is_instance_valid(plot.mesh):
 			plot.mesh.queue_free()
 	_plots.clear()
+	_face.clear()
 	for b in _bubbles:
 		for k in ["mesh", "halo", "np", "spr", "dot", "cage",
-				"slot_lbl"]:
+				"slot_lbl", "held_mark"]:
 			if b.get(k) != null and is_instance_valid(b[k]):
 				b[k].queue_free()
 		for n in b.get("bank_nodes", []):
@@ -996,20 +1048,19 @@ func _rebuild_portals(active_name: String) -> void:
 		var loaded_nm := str(bb.get_biome_type()) if bb != null and bb.has_method("get_biome_type") else ""
 		if loaded_nm != "":
 			by_name[loaded_nm] = bb
-	var abm = get_node_or_null("/root/ActiveBiomeManager")
 	var entries := []   # {name, key, biome (null → placeholder)}
 	var slotted := {}
-	if abm != null and abm.has_method("get_slot_count"):
-		for si in range(int(abm.get_slot_count())):
-			var nm := str(abm.get_biome_for_slot(si))
-			if nm == "":
-				continue
-			slotted[nm] = true
-			if nm == active_name:
-				continue
-			var bb2 = by_name.get(nm)
-			entries.append({"name": nm, "key": str(abm.get_slot_key(si)),
-				"biome": bb2 if _biome_ok(bb2) else null})
+	var ring: Array = farm_ref.parent_ring() if farm_ref != null and is_instance_valid(farm_ref) and farm_ref.has_method("parent_ring") else []
+	for entry in ring:
+		if not bool(entry.get("charted", false)):
+			continue
+		var nm := str(entry.get("name", ""))
+		slotted[nm] = true
+		if nm == active_name:
+			continue
+		var bb2 = by_name.get(nm)
+		entries.append({"name": nm, "key": str(entry.get("key", "")),
+			"biome": bb2 if _biome_ok(bb2) else null})
 	for nm3 in by_name.keys():
 		if str(nm3) == active_name or slotted.has(nm3):
 			continue
@@ -1033,23 +1084,24 @@ func _rebuild_portals(active_name: String) -> void:
 	_rebuild_fractal_portals(active_name)
 
 
-## Fractal icon→world nav (FractalAtlas/FractalWorldService/ProceduralIconBiome): a small
-## indigo "descend" satellite next to every register (enter_icon on tap, real recursive
-## depth — not the lateral sibling dive above), plus a single ascend portal when the active
-## biome is itself a materialized fractal child (ProceduralIconBiome stamps
-## biome.set_meta("fractal_world", true) on every world it builds). Descend satellites are
-## children of _pivot (they orbit WITH their register); the ascend portal is fixed on _world
+## Icon→world nav (WorldTree/ProceduralIconBiome): a small indigo "descend"
+## satellite next to every register (Chart on tap, real recursive depth — not the
+## lateral sibling dive above), plus a single ascend portal when the graph you stand
+## in has a parent graph (Up on tap). Descend satellites are
+## children of _live, under _pivot (they orbit WITH their register); the ascend portal is fixed on _world
 ## like the sibling rail, since "leave this world" isn't tied to any one register.
-## Depth-cap enforcement stays server-side in FractalAtlas/FractalWorldService — the
+## Depth-cap enforcement stays server-side in WorldTree — the
 ## renderer doesn't duplicate the cap check; a refused descend (success=false) surfaces
 ## the server's message as a toast in _try_pick (polish pass 2026-08-04).
 func _rebuild_fractal_portals(active_name: String) -> void:
 	for reg in _bubbles:
 		_spawn_descend_portal(int(reg.reg), reg.pos, active_name, str(reg.get("north_e", "")))
 
-	var biome = _get_active_biome()
-	if biome != null and biome.has_meta("fractal_world") and bool(biome.get_meta("fractal_world")):
-		_spawn_ascend_portal()
+	# An ascend portal whenever the graph you stand in has a parent graph.
+	if farm_ref != null and is_instance_valid(farm_ref) and ("world_tree" in farm_ref) and farm_ref.world_tree != null:
+		var here_id: String = farm_ref.world_tree.node_for_biome(active_name)
+		if here_id != "" and farm_ref.world_tree.parent(here_id) != "":
+			_spawn_ascend_portal()
 	# Satellites spawn hidden; selection + reveal state decide which one shows.
 	_update_selection_visuals()
 
@@ -1070,7 +1122,7 @@ func _spawn_descend_portal(register_id: int, base_pos: Vector3, biome_name: Stri
 	mi.material_override = mat
 	mi.position = pos
 	mi.visible = false   # selected-orb-only: _update_descend_visibility decides
-	_pivot.add_child(mi)
+	_live.add_child(mi)
 
 	var ring := MeshInstance3D.new()
 	var tm := TorusMesh.new(); tm.inner_radius = 0.10; tm.outer_radius = 0.125
@@ -1082,7 +1134,7 @@ func _spawn_descend_portal(register_id: int, base_pos: Vector3, biome_name: Stri
 	ring.material_override = rmat
 	ring.position = pos
 	ring.visible = false
-	_pivot.add_child(ring)
+	_live.add_child(ring)
 
 	# label the satellite with the register's icon so it reads as "descend into THIS
 	# register's world" instead of a meaningless indigo dot
@@ -1097,7 +1149,7 @@ func _spawn_descend_portal(register_id: int, base_pos: Vector3, biome_name: Stri
 		sp.pixel_size = 0.16 / float(max(8, tex.get_width()))
 		sp.position = pos
 		sp.visible = false
-		_pivot.add_child(sp)
+		_live.add_child(sp)
 
 	_descend_portals.append({"mesh": mi, "ring": ring, "sprite": sp, "pos": pos, "biome_name": biome_name, "register_id": register_id})
 
@@ -1371,12 +1423,15 @@ func _tick_field(dt: float) -> void:
 			_clear_bubbles()
 			_clear_portals()
 			_clear_fractal_portals()
+			_reset_waterfall()
 			_last_biome = ""
 			_field_blocked = "the farm this field was wired to is gone"
 		return
 
 	var biome = _get_active_biome()
 	if biome == null:
+		if is_instance_valid(_waterfall):
+			_waterfall.reset()
 		return
 	var bname := ""
 	if biome.has_method("get_biome_type"):
@@ -1406,6 +1461,22 @@ func _tick_field(dt: float) -> void:
 		if OS.has_environment("SW_FIELD_3D_DEBUG"):
 			print("[QF3D] rebuilt biome=", bname, " registers=", _bubbles.size(), " portals=", _portals.size())
 
+	# Null in the standalone cognifold scenes, which have no farm and keep no record.
+	var history: FieldHistory = farm_ref.get("time_history")
+	if history != _wf_history:
+		_reset_waterfall()
+		_wf_history = history
+	if history != null:
+		history.drawn_graph = _last_biome
+
+	# The past: nothing live is read, placed or recorded; the recorded face stands in.
+	if history != null and history.is_past():
+		_show_past_face(history)
+		_update_waterfall()
+		return
+	_live.visible = true
+	_face.clear()
+
 	var ksig := _ledger_sig()
 	if ksig != _known_sig:
 		_known_sig = ksig
@@ -1416,9 +1487,11 @@ func _tick_field(dt: float) -> void:
 	# ONE reading per register (docs/GLYPH_LANGUAGE.md), taken before anything is placed: the
 	# layout and every mark below read the same record.
 	for b in _bubbles:
-		_update_attention_visual(b)
+		_update_attention_visual(b, bname)
 		_read_bubble(b, vc)
 	_apply_force_layout(biome, vc, dt)
+	if history != null:
+		_record_field(history)
 	var t2 := Time.get_ticks_usec()
 	for b in _bubbles:
 		_update_bank_badge(b, bname)
@@ -1468,6 +1541,7 @@ func _tick_field(dt: float) -> void:
 	if (_lindblad_frame % LINDBLAD_STRIDE) == 0:
 		_rebuild_lindblad_glyphs()
 	var t7 := Time.get_ticks_usec()
+	_update_waterfall()
 	_cost_us["force"] += t2 - t1
 	_cost_us["force_max"] = maxi(int(_cost_us["force_max"]), t2 - t1)
 	FrameCostLedger.add_us("viz_field3d_force", t2 - t1)
@@ -1476,6 +1550,152 @@ func _tick_field(dt: float) -> void:
 	FrameCostLedger.add_us("viz_field3d_vectors", t5 - t4)
 	FrameCostLedger.add_us("viz_field3d_chain", t6 - t5)
 	FrameCostLedger.add_us("viz_field3d_lindblad", t7 - t6)
+
+
+## This frame's readings into the farm's record: one row per attended register of the drawn
+## graph. An unattended register writes no row, so it is dark at this time.
+func _record_field(history: FieldHistory) -> void:
+	var now: float = farm_ref.session_clock_s
+	if not history.due(_last_biome, now):
+		return
+	var pairs := _stamped_pairs()
+	var rows := {}
+	for i in range(_bubbles.size()):
+		var b: Dictionary = _bubbles[i]
+		var rec: Dictionary = b.get("reading", {})
+		if rec.is_empty() or not _is_plot_attended(b.grid_pos):
+			continue
+		var pos: Vector3 = b.pos
+		var bloch := _bloch_vector(rec)
+		rows[str(b.reg)] = {
+			"lx": pos.x, "ly": pos.y, "lz": pos.z,
+			"p0": float(rec.get("p0", 0.5)),
+			"x": bloch.x, "y": bloch.y, "z": bloch.z,
+			"north": pairs[i].north, "south": pairs[i].south,
+			"twin": pairs[i].twin, "twins": pairs[i].twins,
+			"lit": _lit_in_reading(b),
+		}
+	history.record(_last_biome, now, rows)
+
+
+## Every live node as its pair of poles, in `_bubbles` order (one node a register), with its
+## place among the registers holding that pair: attending one must not rename another.
+func _stamped_pairs() -> Array:
+	var pairs: Array = _bubbles.map(func(b):
+		return {"north": str(b.get("north_e", "")), "south": str(b.get("south_e", ""))})
+	FieldHistory.stamp_twins(pairs)
+	return pairs
+
+
+## The past behind the present: one reader of the farm's FieldHistory. Every tick, live or past,
+## it joins each node's last drawn point to its orb; in the past only the depth moves.
+func _update_waterfall() -> void:
+	if _wf_history == null or not is_instance_valid(_waterfall):
+		return
+	var began := Time.get_ticks_usec()
+	var heads := _stamped_pairs()
+	for i in range(heads.size()):
+		heads[i]["pos"] = _bubbles[i].pos
+		heads[i]["lit"] = _is_plot_attended(_bubbles[i].grid_pos)
+		heads[i]["grid_pos"] = _bubbles[i].grid_pos
+	_waterfall.update(_wf_history, float(farm_ref.session_clock_s), _pivot, _cam, heads)
+	var used := Time.get_ticks_usec() - began
+	_cost_us["waterfall"] += used
+	_cost_us["waterfall_max"] = maxi(int(_cost_us["waterfall_max"]), used)
+
+
+func _reset_waterfall() -> void:
+	_wf_history = null
+	if is_instance_valid(_waterfall):
+		_waterfall.reset()
+
+
+## The plot of a recorded row whose register no plot holds now.
+const NO_PLOT := Vector2i(-1, -1)
+
+
+## Hide the live graph and lay out what the record showed at the playhead: every recorded
+## row, and dark every live register with no row. A row is its pair of poles, not its place in
+## the register list (a Cull packs that list), so a row whose register has left the graph is
+## painted too, on no plot. The live bubbles are not touched, so they are as they were when the
+## playhead comes back to now.
+func _show_past_face(history: FieldHistory) -> void:
+	_live.visible = false
+	var rows := history.rows_at(_last_biome, history.playhead_s)
+	_face.clear()
+	var unplaced := {}   # row key -> the recorded register id
+	for key in rows:
+		unplaced[FieldWaterfall.key_of(rows[key])] = key
+	var pairs := _stamped_pairs()
+	for i in range(_bubbles.size()):
+		var b: Dictionary = _bubbles[i]
+		var row_key := FieldWaterfall.key_of(pairs[i])
+		if unplaced.has(row_key):
+			_face.append(_face_entry(unplaced[row_key], rows[unplaced[row_key]], b.grid_pos))
+			unplaced.erase(row_key)
+		else:
+			_face.append({"reg": int(b.reg), "grid_pos": b.grid_pos, "row": {}, "at": b.pos})
+	for key in unplaced.values():
+		_face.append(_face_entry(key, rows[key], NO_PLOT))
+	_sel_pulse += get_process_delta_time() * 5.2
+	_queue_reticle_redraw()
+
+
+func _face_entry(key: String, row: Dictionary, grid_pos: Vector2i) -> Dictionary:
+	return {"reg": int(key), "grid_pos": grid_pos, "row": row, "at": Vector3(row.lx, row.ly, row.lz)}
+
+
+func past_face() -> Array:
+	return _face
+
+
+## Where a plot is on screen now: its recorded place in the past, its live node otherwise.
+func _plot_world_pos(b: Dictionary) -> Vector3:
+	for entry in _face:
+		if entry.grid_pos == b.grid_pos:
+			return _pivot.global_transform * (entry.at as Vector3)
+	return b.mesh.global_position
+
+
+## The recorded face, in the reticle. A register that was dark at the playhead draws dark
+## with "?": never a live state, mark or badge in its place.
+func _paint_past_face() -> void:
+	var font := _sel_reticle.get_theme_default_font()
+	var focused := _selected_plot()
+	var focus_pos = focused.get("grid_pos", null)
+	for entry in _face:
+		var centre: Vector3 = _pivot.global_transform * (entry.at as Vector3)
+		if _cam.is_position_behind(centre):
+			continue
+		var screen := _cam.unproject_position(centre)
+		var edge := _cam.unproject_position(centre + _cam.global_transform.basis.x.normalized() * R)
+		var rad := maxf(12.0, screen.distance_to(edge))
+		var row: Dictionary = entry.row
+		var color := FACE_DARK
+		if not row.is_empty():
+			color = FACE_SOUTH.lerp(FACE_NORTH, float(row.p0))
+		_sel_reticle.draw_circle(screen, rad, Color(0.07, 0.09, 0.14, 0.72))
+		_sel_reticle.draw_arc(screen, rad, 0.0, TAU, 40, color, 1.8, true)
+		if selected_plot_positions.has(entry.grid_pos):
+			_sel_reticle.draw_arc(screen, rad + 9.0, 0.0, TAU, 40, CHECK_CYAN, 2.4, true)
+		var is_focus: bool = focus_pos != null and entry.grid_pos == focus_pos
+		if is_focus:
+			_sel_reticle.draw_arc(screen, rad + 5.0, 0.0, TAU, 40, Color.GOLD, 2.0, true)
+		if row.is_empty():
+			_sel_reticle.draw_string(font, screen + Vector2(-5, 6), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, color)
+			continue
+		var tip := _cam.unproject_position(centre
+				+ _pivot.global_transform.basis * Vector3(row.x, row.y, row.z) * R)
+		_sel_reticle.draw_line(screen, tip, color, 2.0, true)
+		_sel_reticle.draw_circle(tip, 3.5, Color.WHITE)
+		for north in [true, false]:
+			var tex := _emoji_tex(str(row.north if north else row.south))
+			if tex:
+				var pole := screen + Vector2(0, (-1 if north else 1) * (rad + 13.0))
+				_sel_reticle.draw_texture_rect(tex, Rect2(pole - Vector2.ONE * 10.0, Vector2.ONE * 20.0), false)
+		if is_focus:
+			_sel_reticle.draw_string(font, screen + Vector2(rad + 8.0, 6.0), "%.0f%% N" % (float(row.p0) * 100.0),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 
 
 # --- Bloch radius ball + the cage ----------------------------------------------
@@ -1546,7 +1766,7 @@ func _spawn_cage(pos: Vector3) -> Node3D:
 	root.set_meta("bars", bars)
 	root.set_meta("ring_mat", rmat)
 	root.set_meta("bar_mat", bmat)
-	_pivot.add_child(root)
+	_live.add_child(root)
 	return root
 
 
@@ -1933,12 +2153,15 @@ func _reposition_bubble_visuals(b: Dictionary) -> void:
 	var slot_lbl = b.get("slot_lbl")
 	if slot_lbl != null and is_instance_valid(slot_lbl):
 		slot_lbl.position = pos
+	var held_mark = b.get("held_mark")
+	if held_mark != null and is_instance_valid(held_mark):
+		held_mark.position = pos + Vector3(0, -(R + 0.22), 0)
 
 
 ## Rebuild the manifold edges from live mutual information: a line between two orbs whose
 ## registers are correlated, brightness ∝ MI. Product (uncorrelated) states draw nothing.
 ## get_mutual_information is O(n²) over registers, so the correlation set is recomputed only
-## every MI_STRIDE frames (the 2D renderer caches MI at a ~6-frame stride too); the cached
+## every MI_STRIDE frames; the cached
 ## segments still redraw every frame so orbit/drift stays smooth.
 func _update_edges(vc) -> void:
 	_mi_frame += 1
@@ -1974,7 +2197,7 @@ func _draw_segs(mesh: ImmediateMesh, segs: Array) -> void:
 
 ## A pair of edges between the SAME two orbs (one MI, one H-coupling) would otherwise render
 ## as one indistinguishable overlapping line. Push each line class onto its own small parallel
-## "track", perpendicular to the edge, the same fix the 2D metro renderer already uses.
+## "track", perpendicular to the edge.
 func _perp_offset(a: Vector3, b: Vector3) -> Vector3:
 	var dir := (b - a).normalized()
 	if dir.length() < 0.001:
@@ -2016,8 +2239,7 @@ func _bubble_shown(b: Dictionary) -> bool:
 
 
 ## Static Hamiltonian-coupling edges — the biome's PERMANENT wiring (icons.json), not a live
-## measurement. Same authority the 2D metro-line renderer uses (QuantumEdgeRenderer.gd):
-## viz_cache.get_hamiltonian_couplings(emoji).
+## measurement. Read from viz_cache.get_hamiltonian_couplings(emoji).
 ##
 ## One strand per coupling: orb-centre to orb-centre, qubit-pair aggregated.
 ## IconRegistry copies couplings onto BOTH pole atoms, so emoji-pair metro
@@ -2107,7 +2329,7 @@ func _coupling_magnitude(value) -> float:
 		return value.length()
 	if value is Array and value.size() == 2:
 		# JSON complex coupling [re, im] arrives as a raw Array — it scored
-		# 0.0 here (and still does in the 2D twin), silently hiding every
+		# 0.0 here, silently hiding every
 		# complex-valued line.
 		return Vector2(float(value[0]), float(value[1])).length()
 	if value is String and value.is_valid_float():
@@ -2159,7 +2381,7 @@ func _spawn_lindblad_glyph(tail: Vector3, tip: Vector3, color: Color, register_i
 	smat.albedo_color = color
 	shaft.material_override = smat
 	shaft.position = tail.lerp(tip, 0.3)
-	_pivot.add_child(shaft)
+	_live.add_child(shaft)
 
 	var head := MeshInstance3D.new()
 	var hcm := CylinderMesh.new()
@@ -2177,7 +2399,7 @@ func _spawn_lindblad_glyph(tail: Vector3, tip: Vector3, color: Color, register_i
 	# CylinderMesh's apex (top_radius=0) faces local +Y by default; flip to face `dir`.
 	if dir.y < 0:
 		head.rotation_degrees = Vector3(180, 0, 0)
-	_pivot.add_child(head)
+	_live.add_child(head)
 
 	_lindblad_glyphs.append({"shaft": shaft, "head": head, "register_id": register_id})
 
@@ -2312,7 +2534,7 @@ func _gui_input(ev: InputEvent) -> void:
 	elif ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed:
 		_try_pick(ev.position, ev.button_index, ev.shift_pressed)
 	elif ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_MIDDLE and ev.pressed:
-		# Middle click = the E key (Pause); FarmView routes it. No plot involved.
+		# Middle click = the Pause verb; FarmView dispatches it by action id. No plot involved.
 		node_clicked.emit(GridSentinel.INVALID_POSITION, ev.button_index, false)
 	elif ev is InputEventMouseMotion and ev.button_mask == 0:
 		# Plain hover (no button held): the rail answers with a lift + hand cursor.
@@ -2322,8 +2544,8 @@ func _gui_input(ev: InputEvent) -> void:
 			_press_moved = true
 			_hold_armed = false
 		if _chain_mode:
-			# extend the chain when the pointer crosses onto a NEW orb (dedup consecutive,
-			# matching the 2D drag-chain: a node re-enters only if it isn't the current tail)
+			# extend the chain when the pointer crosses onto a NEW orb (dedup consecutive:
+			# a node re-enters only if it isn't the current tail)
 			var hit := _plot_at(ev.position, _orb_hit_radius())
 			if hit.has("reg") and (_chain.is_empty() or int(hit.reg) != int((_chain.back() as Dictionary).reg)):
 				_chain.append(hit)
@@ -2350,8 +2572,7 @@ func _portal_hit_radius() -> float:
 
 ## Hover feedback for the portal rail only (a handful of orbs — cheap per-motion test).
 ## The lift matches the HUD chips' hover (modulate 1.35) and the cursor flips to the
-## hand, so the pointer itself says "clickable" — port of the 2D graph's
-## cursor-on-hover (QuantumForceGraph), which the 3D field never had.
+## hand, so the pointer itself says "clickable".
 func _update_rail_hover(screen_pos: Vector2) -> void:
 	if _cam == null:
 		return
@@ -2403,7 +2624,7 @@ func _plot_at(screen_pos: Vector2, radius: float) -> Dictionary:
 	for b in _plots:
 		if not is_instance_valid(b.mesh):
 			continue
-		var wp: Vector3 = b.mesh.global_position
+		var wp := _plot_world_pos(b)
 		if _cam.is_position_behind(wp):
 			continue
 		var d := _cam.unproject_position(wp).distance_to(screen_pos)
@@ -2433,9 +2654,8 @@ func _flash_orb(b: Dictionary) -> void:
 		b.dot.scale = Vector3.ONE * 1.8
 
 
-## Emit the gathered chain as an Array[Vector2i] of grid positions — the exact payload the
-## 2D renderer emits, so FarmView._on_chain_swiped → apply_chain_gate builds bell (2) / cluster
-## (3+) identically to a 2D swipe.
+## Emit the gathered chain as an Array[Vector2i] of grid positions — the exact payload
+## FarmView._on_chain_swiped expects: apply_chain_gate builds bell (2) / cluster (3+).
 func _emit_chain() -> void:
 	var positions: Array[Vector2i] = []
 	for b in _chain:
@@ -2480,22 +2700,24 @@ func _draw_chain() -> void:
 ## direct set_active_biome here switched SILENTLY — no "→ Village" toast, no Focus
 ## repoint, a pending destructive confirm left armed: byte-for-byte the wave-5
 ## defect the bar's biome_confirmed grammar was built to fix. The emit happens ONLY
-## when the switch actually landed (set_active_biome silently no-ops mid-transition,
-## and a click that does nothing must say so — anti-gating).
+## when the switch actually landed (a click that does nothing must say so —
+## anti-gating).
 func _dive_to_biome(nm: String) -> void:
 	var abm = get_node_or_null("/root/ActiveBiomeManager")
 	if abm == null or not abm.has_method("set_active_biome"):
 		return
 	var old := str(abm.get_active_biome()) if abm.has_method("get_active_biome") else ""
-	abm.set_active_biome(nm)
-	var now := str(abm.get_active_biome()) if abm.has_method("get_active_biome") else nm
-	if now == nm and nm != old:
-		var key := ""
-		if abm.has_method("get_slot_for_biome") and abm.has_method("get_slot_key"):
-			key = str(abm.get_slot_key(int(abm.get_slot_for_biome(nm))))
+	# The ring key is read before the move: the ring is the one beside where you stand now.
+	var key := ""
+	if farm_ref != null and is_instance_valid(farm_ref) and farm_ref.has_method("parent_ring"):
+		for entry in farm_ref.parent_ring():
+			if str(entry.get("name", "")) == nm:
+				key = str(entry.get("key", ""))
+	var res: Dictionary = abm.set_active_biome(nm)
+	if not bool(res.get("success", false)):
+		_toast(str(res.get("message", "")))
+	elif nm != old:
 		biome_confirmed.emit(old, nm, key)
-	elif now != nm:
-		_toast("mid-crossing — tap %s again in a moment" % nm)
 	biome_selected.emit(nm)
 
 
@@ -2510,7 +2732,7 @@ func _try_pick(screen_pos: Vector2, button: int, shift: bool = false) -> void:
 				ascend_requested.emit()
 			elif farm_ref != null and is_instance_valid(farm_ref) and ("instrument" in farm_ref) and farm_ref.instrument != null:
 				# No game shell (the standalone instrument): act directly, nothing to speak to.
-				var asc: Dictionary = farm_ref.instrument.action_ascend_fractal()
+				var asc: Dictionary = farm_ref.instrument.action_ascend()
 				if bool(asc.get("success", false)):
 					biome_selected.emit(str(asc.get("biome_name", "")))
 			_consume_tap()
@@ -2542,7 +2764,7 @@ func _try_pick(screen_pos: Vector2, button: int, shift: bool = false) -> void:
 	var bestd = null
 	var bestd_d := _portal_hit_radius() * 0.75
 	for dp2 in _descend_portals:
-		if not is_instance_valid(dp2.mesh) or not dp2.mesh.visible:
+		if not is_instance_valid(dp2.mesh) or not dp2.mesh.is_visible_in_tree():
 			continue
 		var wpd: Vector3 = dp2.mesh.global_position
 		if _cam.is_position_behind(wpd):
@@ -2552,12 +2774,12 @@ func _try_pick(screen_pos: Vector2, button: int, shift: bool = false) -> void:
 			bestd_d = dd
 			bestd = dp2
 	if bestd != null and bestd_d < best_d:
-		# Descend: enter_icon for that register — real recursive depth. In the game the
-		# key's authority (QII.descend_into_register) acts and speaks.
+		# Descend: Chart the icon in that register — real recursive depth. In the game the
+		# key's authority (QII.chart_node) acts and speaks.
 		if descend_requested.get_connections().size() > 0:
 			descend_requested.emit(str(bestd.biome_name), int(bestd.register_id))
 		elif farm_ref != null and is_instance_valid(farm_ref) and ("instrument" in farm_ref) and farm_ref.instrument != null:
-			var desc: Dictionary = farm_ref.instrument.action_enter_icon(str(bestd.biome_name), int(bestd.register_id))
+			var desc: Dictionary = farm_ref.instrument.action_chart(str(bestd.biome_name), int(bestd.register_id))
 			if bool(desc.get("success", false)):
 				biome_selected.emit(str(desc.get("biome_name", "")))
 		_consume_tap()
@@ -2608,7 +2830,7 @@ func has_pickable_target(screen_pos: Vector2) -> bool:
 	if not _plot_at(screen_pos, _orb_hit_radius()).is_empty():
 		return true
 	for dp2 in _descend_portals:
-		if not is_instance_valid(dp2.mesh) or not dp2.mesh.visible:
+		if not is_instance_valid(dp2.mesh) or not dp2.mesh.is_visible_in_tree():
 			continue
 		var wpd: Vector3 = dp2.mesh.global_position
 		if _cam.is_position_behind(wpd):
@@ -2647,7 +2869,7 @@ func has_pickable_target_near(screen_pos: Vector2, radius: float) -> bool:
 	if not _plot_at(screen_pos, minf(radius, _orb_hit_radius())).is_empty():
 		return true
 	for dp2 in _descend_portals:
-		if not is_instance_valid(dp2.mesh) or not dp2.mesh.visible:
+		if not is_instance_valid(dp2.mesh) or not dp2.mesh.is_visible_in_tree():
 			continue
 		var wpd2: Vector3 = dp2.mesh.global_position
 		if _cam.is_position_behind(wpd2):
@@ -2665,7 +2887,7 @@ func receive_deferred_tap(screen_pos: Vector2, button: int, shift: bool = false)
 	_try_pick(screen_pos, button, shift)
 
 
-## Join the tap-arbitration protocol the 2D handlers already speak: marking the tap consumed
+## Join the TouchInputManager tap-arbitration protocol: marking the tap consumed
 ## stops any later (deferred) handler — e.g. a hidden-but-listening rack — from dispatching
 ## the SAME click a second time against a different plot.
 func _consume_tap() -> void:
@@ -2717,9 +2939,9 @@ func dev_tap_register_edge(idx: int) -> Vector2i:
 
 
 ## ------------------------------------------------------ rig/harness surface
-## Renderer-agnostic mirror of the 2D rig's per-bubble read, so automated drives (the act
+## The rig's per-bubble read, so automated drives (the act
 ## campaign, tap_to_farm probe) can enumerate + target orbs under the 3D field. `visible`
-## mirrors the SAME reveal-on-first-touch state the 2D renderer's node.visible carries — the
+## mirrors the reveal-on-first-touch state — the
 ## 3D field used to report a blanket true here ("3D shows all registers"), which was true of
 ## the RENDER but not of the rig surface's honesty; fixed per task #405.
 ##
@@ -2747,6 +2969,10 @@ func rig_bubble_state() -> Array:
 			"axis": "%s%s" % [str(b.get("north_e", "")), str(b.get("south_e", ""))],
 			"screen_pos": [int(sp.x), int(sp.y)],
 			"lit": bool(b.get("lit", false)),
+			"held_by_chart": bool(b.get("held_by_chart", false)),
+			"held_mark_shown": b.get("held_mark") != null and is_instance_valid(b.get("held_mark")) and bool(b.get("held_mark").visible),
+			"held_mark_glyph": str(b.get("held_mark_glyph", "")),
+			"held_mark_class": str(b.get("held_mark").get_class()) if b.get("held_mark") != null and is_instance_valid(b.get("held_mark")) else "",
 			"bank_badge": _rig_bank_badge(b),
 			"cage": _rig_cage(b),
 			"marks": _rig_marks(b),
@@ -2942,7 +3168,47 @@ func rig_field_status() -> Dictionary:
 			"samples": int(_cost_us["samples"]),
 			"clock": {"sim_s": _sim_clock_s, "steps": _sim_steps, "pending_s": _sim_acc},
 			"sample_us_mean": float(_cost_us["sample_us"]) / float(maxi(int(_cost_us["samples"]), 1)),
+			"waterfall_us_mean": float(_cost_us["waterfall"]) / float(maxi(int(_cost_us["frames"]), 1)),
+			"waterfall_us_max": int(_cost_us["waterfall_max"]),
 		},
+	}
+
+
+## Rig read of the waterfall as drawn: where the view is in the record, the heads of the last
+## tick beside the orbs they were drawn to, and the last build's report. {} with no record.
+func rig_waterfall_state() -> Dictionary:
+	if _wf_history == null or not is_instance_valid(_waterfall):
+		return {}
+	var past := _wf_history.is_past()
+	var follows := _waterfall.transform.is_equal_approx(_pivot.transform)
+	var orbs := {}   # plot -> the node on it
+	for b in _bubbles:
+		orbs[b.grid_pos] = [b.pos.x, b.pos.y, b.pos.z]
+	var heads: Array = []
+	for line in _waterfall.head_log:
+		var head: Dictionary = (line as Dictionary).duplicate()
+		var plot: Vector2i = head.grid_pos
+		head.grid_pos = [plot.x, plot.y]
+		if orbs.has(plot):
+			head["orb"] = orbs[plot]
+		heads.append(head)
+	var axis: Vector3 = _waterfall.time_axis
+	return {
+		"graph": str(_waterfall.report.get("graph", "")),
+		"past": past,
+		"playhead_s": _wf_history.playhead_s,
+		"now_s": float(farm_ref.session_clock_s),
+		"camera_depth": _waterfall.camera_depth,
+		"locked": not past and _waterfall.camera_depth == 0.0 and _live.visible and follows,
+		"time_axis": [axis.x, axis.y, axis.z],
+		"transform_is_pivot": follows,
+		"live_visible": _live.visible,
+		"surfaces": _waterfall.surface_count(),
+		"heads": heads,
+		"builds": _waterfall.builds,
+		"build_us_last": _waterfall.build_us_last,
+		"build_us_max": _waterfall.build_us_max,
+		"report": _waterfall.report,
 	}
 
 
@@ -2968,7 +3234,7 @@ func _is_plot_attended(grid_pos: Vector2i) -> bool:
 
 ## Rig tap support: the live screen position of the orb at a grid position (or (-1,-1) if it
 ## has no visible orb). The rig injects a synthetic mouse press+release at this point, which
-## _gui_input picks up as a TAP → node_clicked → handle_bubble_tap, exactly like the 2D path.
+## _gui_input picks up as a TAP → node_clicked → handle_bubble_tap, exactly like a real tap.
 func rig_screen_pos_for_grid(grid_pos: Vector2i) -> Vector2:
 	if _cam == null:
 		return Vector2(-1, -1)
@@ -3036,6 +3302,9 @@ class CameraReticle extends Control:
 ## small fog circle.
 func _paint_camera_reticle() -> void:
 	if _sel_reticle == null or _cam == null:
+		return
+	if not _face.is_empty():
+		_paint_past_face()
 		return
 	var focused := _selected_plot()
 	var focus_pos = focused.get("grid_pos", null)

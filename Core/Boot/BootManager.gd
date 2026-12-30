@@ -171,6 +171,9 @@ func boot_session(request: Dictionary = {}, farm_parent: Node = null) -> Node:
 	# Core gameplay API must exist even without UI so headless runners and exports
 	# can drive real actions through the same surface as the player.
 	_world_builder.ensure_quantum_instrument(farm)
+	# The words the tree's doors promise sit in the graphs that hold them from the start.
+	if farm.has_method("seat_due_doors"):
+		farm.seat_due_doors()
 	_boot_timing("instrument ready")
 
 	# Stage 3D: Start Simulation
@@ -200,8 +203,8 @@ func boot_initial_biomes(farm: Node, state = null) -> Dictionary:
 
 
 ## Canonical runtime/UI mount entrypoint.
-func boot_runtime(farm: Node, shell: Node, quantum_viz: Node = null) -> void:
-	# Boot visualization + UI after core is ready.
+func boot_runtime(farm: Node, shell: Node) -> void:
+	# Boot the UI after core is ready.
 
 	if _ui_booted:
 		return
@@ -218,13 +221,11 @@ func boot_runtime(farm: Node, shell: Node, quantum_viz: Node = null) -> void:
 	_verbose.info("boot", "🚀", "======================================================================")
 	_boot_timing("boot_runtime start")
 
-	# Stage 3B: Visualization
-	_runtime_mount.stage_visualization(farm, quantum_viz)
-	_boot_timing("visualization initialized")
+	# Stage 3B: the field is mounted by GameRoot before this; the signal still marks the stage.
 	visualization_ready.emit()
 
 	# Stage 3C: UI (async - must await to ensure QuantumInstrumentInput is created)
-	_runtime_mount.stage_ui(farm, shell, quantum_viz, _world_builder)
+	_runtime_mount.stage_ui(farm, shell, _world_builder)
 	_boot_timing("ui initialized")
 	ui_ready.emit()
 
@@ -260,10 +261,24 @@ func _start_simulation(farm: Node) -> void:
 ##
 ## Public delegator. Called by:
 ## - BootManager.boot_initial_biomes() during boot (via WorldBuilder)
-## - Farm.discover_biome() at runtime (discover_biome action)
+## - Farm.build_inside() at runtime (Chart, load, fixture)
 
 func load_biome(biome_name: String, farm: Node) -> Dictionary:
 	return _world_builder.load_biome(biome_name, farm)
+
+
+## The install half of load_biome, for a biome built elsewhere (a generated
+## inside materialized from its seed).
+func install_biome(biome_name: String, biome: Node, farm: Node) -> Dictionary:
+	return _world_builder.install_biome(biome_name, biome, farm)
+
+
+## The farm's instrument, made if the lane has not made it yet (a save applied
+## before the lane stages its core systems still seats the tree's words at once).
+func ensure_instrument_for(farm):
+	if _world_builder == null:
+		return null
+	return _world_builder.ensure_quantum_instrument(farm)
 
 
 func stage_core_systems_for(farm) -> void:

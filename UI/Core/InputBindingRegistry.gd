@@ -13,7 +13,6 @@ const ACTION_KEYCODES := {
 
 const BIOME_KEYS := ["T", "Y", "U", "I", "O", "P"]
 const HOMEROW_KEYS := ["G", "H", "J", "K", "L", ";"]
-const SUBSPACE_KEYS := ["M", ",", ".", "/"]
 const QUEST_SLOT_KEYS := ["U", "I", "O", "P"]
 
 const KEY_LABEL_TO_KEYCODE := {
@@ -33,12 +32,12 @@ const KEY_LABEL_TO_KEYCODE := {
 	"M": KEY_M,
 	",": KEY_COMMA,
 	".": KEY_PERIOD,
-	"/": KEY_SLASH,
 	"Tab": KEY_TAB,
 	"Space": KEY_SPACE,
 	"-": KEY_MINUS,
 	"=": KEY_EQUAL,
-	# Digit row: sub-mode (1/2/3) + archetype hats (4-0).
+	# Digit row: sub-mode (1/2/3) + archetype hats (4-0, `).
+	"`": KEY_QUOTELEFT,
 	"0": KEY_0, "1": KEY_1, "2": KEY_2, "3": KEY_3, "4": KEY_4,
 	"5": KEY_5, "6": KEY_6, "7": KEY_7, "8": KEY_8, "9": KEY_9,
 }
@@ -59,13 +58,6 @@ const HOMEROW := {
 	"K": 3,
 	"L": 4,
 	";": 5,
-}
-
-const SUBSPACE_ROW := {
-	"M": 0,
-	",": 1,
-	".": 2,
-	"/": 3,
 }
 
 const BIOME_ACTIONS := ["biome_0", "biome_1", "biome_2", "biome_3", "biome_4", "biome_5"]
@@ -94,7 +86,6 @@ static func plot_keycodes(slots: int = 6) -> Array:
 ## Index of a biome-ring keycode (T Y U I O P), or -1.
 static func biome_index_for_keycode(keycode: int) -> int:
 	return BIOME_ROW_KEYCODES.find(keycode)
-const SUBSPACE_ACTIONS := ["subspace_0", "subspace_1", "subspace_2", "subspace_3"]
 const TOOL_GROUP_KEYS := ["1", "2", "3", "4"]
 const ACTION_KEYS := ["Q", "E", "R", "F"]
 const MENU_CONFIRM_KEYCODES := [KEY_Q, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
@@ -106,30 +97,15 @@ const MENU_PAGE_NEXT_KEYCODES := [KEY_PAGEDOWN, KEY_RIGHT, KEY_D, KEY_F]
 const GLOBAL_BINDINGS := [
 	# Descriptions state what the RUNTIME does (PlayerShell is the authority);
 	# a binding that is not wired must not be listed here.
-	{"key": "Tab", "label": "Cycle Hat", "description": "Advance the archetype frame (4-0)"},
+	{"key": "Tab", "label": "Cycle Hat", "description": "Advance the archetype frame (4-0, `)"},
 	{"key": "-", "label": "Time Down", "description": "Slow the active biome's clock (halves observation_stride; 0 locks it)"},
 	{"key": "=", "label": "Time Up", "description": "Speed the active biome's clock (doubles observation_stride, up to ×256)"},
 	{"key": "Shift+-", "label": "Resolution Down", "description": "Use finer substeps with a 10x smaller dt"},
 	{"key": "Shift+=", "label": "Resolution Up", "description": "Use coarser substeps with a 10x larger dt"},
 	{"key": "Shift+Q", "label": "Mass Gather", "description": "Gather every bound terminal in the checked set"},
-	{"key": "]", "label": "Descend", "description": "Enter the focused register's icon world (costs; needs the incorporation gate)"},
-	{"key": "Shift+]", "label": "Ascend", "description": "Surface one fractal level back toward the world above (free)"},
 	{"key": "F11", "label": "Fullscreen", "description": "Toggle fullscreen / windowed (saved; also Escape → Balance → Display)"},
 	{"key": "F12", "label": "Postcard", "description": "Capture the view with the physics watermark + sidecar certificate (user://postcards/)"},
 ]
-
-const OVERLAY_SHORTCUTS := {
-	"escape_menu": [
-		{"key": ",", "label": "Volume Down", "description": "Lower music volume while the system menu is open"},
-		{"key": ".", "label": "Volume Up", "description": "Raise music volume while the system menu is open"},
-		{"key": "/", "label": "Mute", "description": "Toggle music mute while the system menu is open"},
-	],
-	"balance_workbench": [
-		{"key": "T", "label": "Quest Ratio +", "description": "Raise quest reward base ratio in advanced mode"},
-		{"key": "Y", "label": "Quest Ratio -", "description": "Lower quest reward base ratio in advanced mode"},
-	],
-}
-
 
 static func get_biome_keys() -> Array[String]:
 	var keys: Array[String] = []
@@ -141,13 +117,6 @@ static func get_biome_keys() -> Array[String]:
 static func get_plot_keys() -> Array[String]:
 	var keys: Array[String] = []
 	for key_label in HOMEROW_KEYS:
-		keys.append(key_label)
-	return keys
-
-
-static func get_subspace_keys() -> Array[String]:
-	var keys: Array[String] = []
-	for key_label in SUBSPACE_KEYS:
 		keys.append(key_label)
 	return keys
 
@@ -179,18 +148,6 @@ static func get_plot_entries() -> Array[Dictionary]:
 			"slot": int(HOMEROW[key_label]),
 			"label": "Plot %d" % (int(HOMEROW[key_label]) + 1),
 			"description": "Highlight plot and toggle its batch checkbox on repeat press"
-		})
-	return entries
-
-
-static func get_subspace_entries() -> Array[Dictionary]:
-	var entries: Array[Dictionary] = []
-	for key_label in SUBSPACE_KEYS:
-		entries.append({
-			"key": key_label,
-			"slot": int(SUBSPACE_ROW[key_label]),
-			"label": "Subspace %d" % (int(SUBSPACE_ROW[key_label]) + 1),
-			"description": "Reserved for future subspace navigation"
 		})
 	return entries
 
@@ -253,6 +210,16 @@ static func is_menu_page_next_key(keycode: int) -> bool:
 	return keycode in MENU_PAGE_NEXT_KEYCODES
 
 
+## The letter a hint shows for a paging table: the first single-letter key in it that is not
+## one of the four verb keys (the verbs take R and F before a page key could).
+static func menu_page_key_label(keycodes: Array) -> String:
+	for kc in keycodes:
+		var label := OS.get_keycode_string(int(kc))
+		if label.length() == 1 and not ACTION_KEYS.has(label):
+			return label
+	return ""
+
+
 static func get_quest_slot_index_for_keycode(keycode: int) -> int:
 	for idx in range(QUEST_SLOT_KEYS.size()):
 		if get_keycode_for_label(QUEST_SLOT_KEYS[idx]) == keycode:
@@ -263,7 +230,6 @@ static func get_quest_slot_index_for_keycode(keycode: int) -> int:
 static func ensure_inputmap_actions() -> void:
 	_ensure_key_actions(BIOME_ACTIONS, BIOME_KEYS)
 	_ensure_key_actions(HOMEROW_ACTIONS, HOMEROW_KEYS)
-	_ensure_key_actions(SUBSPACE_ACTIONS, SUBSPACE_KEYS)
 
 
 static func _ensure_key_actions(action_names: Array, key_labels: Array) -> void:
@@ -293,21 +259,10 @@ static func _action_has_keycode(action_name: String, keycode: int) -> bool:
 
 
 static func get_global_bindings() -> Array[Dictionary]:
-	var entries: Array[Dictionary] = []
+	var entries: Array[Dictionary] = [
+		{"key": MenuRegistry.STEP_NEXT_KEY, "label": "Next page", "description": "Step forward through the worn hat's pages"},
+		{"key": MenuRegistry.STEP_PREV_KEY, "label": "Previous page", "description": "Step back through the worn hat's pages"},
+	]
 	for entry in GLOBAL_BINDINGS:
 		entries.append(entry.duplicate(true))
 	return entries
-
-
-static func get_overlay_shortcuts(overlay_name: String) -> Array[Dictionary]:
-	var entries: Array[Dictionary] = []
-	for entry in OVERLAY_SHORTCUTS.get(overlay_name, []):
-		entries.append(entry.duplicate(true))
-	return entries
-
-
-static func overlay_has_shortcut(overlay_name: String, keycode: int) -> bool:
-	for entry in OVERLAY_SHORTCUTS.get(overlay_name, []):
-		if get_keycode_for_label(str(entry.get("key", ""))) == keycode:
-			return true
-	return false

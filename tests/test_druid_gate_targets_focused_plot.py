@@ -32,11 +32,12 @@ def test_druid_hadamard_targets_focused_plot_after_hat_switch(rig_boot) -> None:
     )
 
     biome = "StarterForest"
-    # demos_normal boots active in TheDemos (owner's identity-first order) —
-    # switch to StarterForest by its live slot key, order-proof.
-    slots = rig.run_turn(1, "biome_slots", timeout_s=30.0).get("slots", [])
-    forest_key = next(str(s["key"]).lower() for s in slots if s["biome"] == biome)
-    rig.run_turn(2, "press_key", timeout_s=30.0, key=forest_key, settle_frames=8)
+    # demos_normal boots active in TheDemos (the root): walk to StarterForest by the
+    # presses a player makes (the plot that carries it, then Chart), read off the tree.
+    from honest_opening import HonestDrive
+    walker = HonestDrive(rig, log=lambda *_a, **_k: None)
+    walker.n = 5000  # the test's own turn ids below stay distinct from the walk's
+    walker.to_biome(biome)
     # Highlight plot 0 (key 'g') — cursor enters the plot ring.
     rig.run_turn(2, "press_key", timeout_s=30.0, key="g", settle_frames=4)
 

@@ -61,7 +61,7 @@ func _check_recap_and_flag_toast() -> void:
 	})
 	_check(str(toast.get("message", "")).contains("First Harvest"), "earned-flag toast is the title")
 	_check(str(toast.get("detail", "")) == "", "flag toast has no detail reprint")
-	_check(str(toast.get("route", "")) == "story", "flag toast routes to Story")
+	_check(str(toast.get("route", "")) == "controls/story", "flag toast routes to Story")
 	var handoff := IntroVoice.toast_for_flag("loom_opens", {
 		"display_name": "The Loom Opens",
 		"arc_beat": "You spread one qubit across both its poles.",

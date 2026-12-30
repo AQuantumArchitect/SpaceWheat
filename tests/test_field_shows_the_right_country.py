@@ -110,7 +110,7 @@ def test_the_lane_that_swaps_the_farm_is_the_lane_that_re_points_the_view() -> N
     assert "func rebind_farm" in VIEW.read_text(encoding="utf-8"), (
         "FarmView owns the renderer, so FarmView is where the re-point lands"
     )
-    assert "_connect_quantum_viz_to_farm()" in body(VIEW, "rebind_farm"), (
+    assert "_connect_field_to_farm()" in body(VIEW, "rebind_farm"), (
         "re-pointing must go through the same wiring boot uses — not a second path"
     )
 
@@ -160,11 +160,11 @@ def test_the_meta_state_gate_shows_a_number_and_names_a_verb() -> None:
     # LAST occurrence so this lands in summary()'s match arm, not the dict.
     seg = src.rsplit('"soul_purity_gte":', 1)[1].split('"biome_evolving"')[0]
     assert "soul_purity_now" in seg, "it must show where the player stands right now"
-    # 2026-08-13: reworded to "Icon (5)" (dropped "hat") to fit the banner's
-    # OBJECTIVE_MAX_CHARS budget while still naming the hat digit in (N) form
-    # (predicate_target_smoke pins the spotlight off that digit) — the verb
+    # 2026-08-13: reworded to "Icon (key)" (dropped "hat") to fit the banner's
+    # OBJECTIVE_MAX_CHARS budget while still naming the hat's key in (N) form
+    # (predicate_target_smoke pins the spotlight off that key) — the verb
     # is still named, just not with the word "hat".
-    assert "Icon (5)" in seg, (
+    assert 'Icon (%s)' in seg and 'ToolConfig.hat_key("icon")' in seg, (
         "and name the verb that moves it — incorporation pumps the owning faction "
         "(Farm._pump_for_icon), which is what sharpens ρ out of the fog"
     )

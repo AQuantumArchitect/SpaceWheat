@@ -60,8 +60,8 @@ func _run() -> void:
 	var rows := _quest_rows(chip)
 	_check(rows.size() == 2, "chip renders both quest rows", "got %d" % rows.size())
 	if rows.size() == 2:
-		_check(str(rows[0].tooltip_text).contains("[C] opens the board"),
-			"face names the C key, not tap", "got %s" % rows[0].tooltip_text)
+		_check(str(rows[0].tooltip_text).contains("tap to open the board"),
+			"face says tap, not a menu letter", "got %s" % rows[0].tooltip_text)
 		# Click 1: HOME — opens the board on this quest.
 		rows[0].gui_input.emit(_tap())
 		await process_frame

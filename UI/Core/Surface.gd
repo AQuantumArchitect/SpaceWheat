@@ -19,22 +19,12 @@ extends "res://UI/Core/OverlayBase.gd"
 ##   - get_available_actions() -> Array[Dictionary]
 ##   - get_transitions() -> Array[Dictionary]
 ##
-## Key bindings (post-refactor):
-##   - `[` / `]`  — cycle frame_ids (universal tab cycle; handled by PlayerShell
-##     when a surface is open). Surfaces may override `cycle_frame()` if they
-##     paginate within a single frame.
-##   - `,` / `.`  — cycle top-level menu overlays (PlayerShell).
-##   - TYUI...    — direct-jump to a specific frame, if the surface wires them
-##   - Q / E / R  — surface-specific verb actions
-##   - F          — optional 4th verb on the current item, parallel to Q/E/R.
-##                  Use only when an overlay legitimately needs a 4th mode
-##                  (rare; default empty). NEVER pagination, NEVER frame
-##                  cycling — that's `[`/`]` and `,`/`.`.
-##   - `'`        — Select / clear all (gameplay; reserved for surfaces that
-##                  expose a "select all" affordance — see project memory).
+## Pages open through show_page(frame) (OverlayManager is the one host); the comma and
+## period keys step between pages there. Q / E / R are surface verbs, F an optional 4th
+## verb on the current item (never pagination or frame cycling), ' select / clear all.
 ##
 ## Contract: `cycle_frame(step)` is the canonical frame-cycle entry point.
-## Key bindings call it; subclasses may call it programmatically. Subclasses
+## Subclasses may call it programmatically. Subclasses
 ## reacting to frame changes override `_on_frame_changed(new, prev)`.
 
 # =============================================================================
@@ -44,8 +34,7 @@ extends "res://UI/Core/OverlayBase.gd"
 ## Stable surface identifier. One of: farm | B | N | V | C | M | Z | X
 @export var surface_id: String = ""
 
-## Ordered list of page/frame ids for this surface. TYUIOP direct-jump maps
-## index-for-index onto this list; `[` / `]` cycle through the rest.
+## Ordered list of page/frame ids for this surface.
 @export var frame_ids: Array[String] = []
 
 ## Currently mounted frame. Must be an entry of frame_ids, or empty.
@@ -92,7 +81,7 @@ func get_visible_data() -> Dictionary:
 	return {}
 
 
-## Shared page metric helpers for overlays that expose TYUIOP pages.
+## Shared page metric helpers.
 func get_page_index() -> int:
 	if frame_ids.is_empty():
 		return 1
@@ -166,6 +155,10 @@ func set_frame(new_frame_id: String) -> void:
 	_emit_snapshot()
 
 
+func show_page(frame: String) -> void:
+	set_frame(frame)
+
+
 ## Advance to next frame in frame_ids (wraps). No-op if frame_ids is empty.
 func cycle_frame(step: int = 1) -> void:
 	if frame_ids.is_empty():
@@ -176,52 +169,6 @@ func cycle_frame(step: int = 1) -> void:
 	var n := frame_ids.size()
 	var next := frame_ids[posmod(idx + step, n)]
 	set_frame(next)
-
-
-## Shared tab-row builder for frame-keyed surfaces (slop knot #17): centered
-## HBox of "[key] Name" Labels, one per TAB_ROW entry. Each tab is a
-## ClickableText LINK (it goes to a frame) and fires on pointer release.
-## Each surface pins its EXACT historical styling through opts (name_prefix,
-## font_size, on_frame — defaults to set_frame). Returns {box, labels}.
-## ControlsOverlay/EscapeMenu key their tab rows off local enums, not
-## frame_id — deliberately NOT on this helper (SLOP_PATROL #17).
-func _build_frame_tab_row(container: Control, tab_row: Array, opts: Dictionary = {}) -> Dictionary:
-	var box := HBoxContainer.new()
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 18)
-	container.add_child(box)
-	var labels := {}
-	var on_frame: Callable = opts.get("on_frame", set_frame)
-	for entry in tab_row:
-		var lbl := Label.new()
-		lbl.name = "%s%s" % [str(opts.get("name_prefix", "Tab_")), str(entry.get("key", ""))]
-		lbl.add_theme_font_size_override("font_size", int(opts.get("font_size", 14)))
-		ClickableText.attach(lbl, ClickableText.Kind.LINK,
-			on_frame.bind(str(entry.get("frame", ""))).unbind(1))
-		box.add_child(lbl)
-		labels[str(entry.get("key", ""))] = lbl
-	return {"box": box, "labels": labels}
-
-
-## Shared refresher for _build_frame_tab_row rows: active tab renders
-## "[key] NAME" in active_color, the rest "[key] Name" in idle_color.
-func _refresh_frame_tab_row(tab_row: Array, labels: Dictionary, opts: Dictionary = {}) -> void:
-	if labels.is_empty():
-		return
-	var active_color = opts.get("active_color", UIStyleFactory.COLOR_TAB_ACTIVE)
-	var idle_color = opts.get("idle_color", UIStyleFactory.COLOR_TAB_IDLE)
-	for entry in tab_row:
-		var key_str := str(entry.get("key", ""))
-		var lbl: Label = labels.get(key_str, null)
-		if lbl == null:
-			continue
-		var name_str := str(entry.get("name", ""))
-		if str(entry.get("frame", "")) == frame_id:
-			lbl.text = "[%s] %s" % [key_str, name_str.to_upper()]
-			lbl.add_theme_color_override("font_color", active_color)
-		else:
-			lbl.text = "[%s] %s" % [key_str, name_str]
-			lbl.add_theme_color_override("font_color", idle_color)
 
 
 func set_context(new_context_id: String) -> void:
@@ -268,30 +215,6 @@ func _on_object_focus_changed(_new_focus: Dictionary, _prev_focus: Dictionary) -
 # =============================================================================
 # OVERLAYBASE OVERRIDES
 # =============================================================================
-
-## F is the optional 4th verb on the current item, parallel to Q/E/R.
-## Override `_on_action_f` only when an overlay legitimately needs more
-## than 3 verbs. Frame cycling is `[` / `]` (PlayerShell.cycle_active_surface_frame).
-## The old `_on_change_frame()` hook is gone; call `cycle_frame(±1)` directly
-## if you need to programmatically advance a frame.
-
-
-# =============================================================================
-# TYUIOP DIRECT-JUMP TO FRAMES
-# =============================================================================
-
-## Default unhandled-key handler: TYUIOP direct-jump to the frame at that
-## index (biome-row keycodes come from InputBindingRegistry, the shared ring
-## source). Surfaces with more than 6 pages fall back to `[ ]` cycling for the
-## rest. Subclasses that override this should call `super._on_unhandled_key`
-## first to preserve the direct-jump behavior, then handle their own keys.
-func _on_unhandled_key(keycode: int, _event: InputEvent) -> bool:
-	var idx: int = InputBindingRegistry.biome_index_for_keycode(keycode)
-	if idx >= 0 and idx < frame_ids.size():
-		set_frame(frame_ids[idx])
-		return true
-	return false
-
 
 ## Emit an initial snapshot when the surface activates and register with the
 ## SurfaceRegistry autoload so Z / headless consumers can track it.

@@ -12,7 +12,7 @@ all three campaigns, start_at_beat then assert
   * the hats / menus / overlays the spec unlocks are visible per UIProgression,
   * the charted ancestor biomes the fixture promises are loaded.
 
-Skip the slow half with SW_SKIP_LONG=1 (it also skips itself without godot).
+Skip the slow half with SW_SKIP_LONG=1 (without godot it fails).
 """
 import os
 import sys
@@ -58,10 +58,10 @@ def test_fixture_ancestors_are_a_topological_requires_closure(beat):
                 assert pos[r] < pos[b], "%s listed before its parent %s" % (b, r)
 
 
-def test_fixture_plan_keeps_charted_biomes_within_the_slot_row():
+def test_fixture_plan_loads_every_charted_biome():
     for _c, _a, _ch, b in S.iter_beats(S.load()):
         p = FO.plan(b["id"])
-        assert len(p["expected_loaded"]) <= FO.BIOME_SLOTS - len(FO.SEED_BIOMES)
+        assert p["expected_loaded"] == p["charted"], "the fixture loads every place its ancestors chart"
         for need in p["reads_biomes"]:
             if need in p["charted"]:
                 assert need in p["expected_loaded"], (
@@ -94,9 +94,19 @@ def test_start_at_beat_opens_the_beat(rig_boot, beat):
     assert not r["forced"]
     assert r["fired"], "%s did not open on its own evaluator (score %.3f)" % (beat, r.get("score", 0))
     if not plan["auto"]:
-        assert r["offer_present"], "%s fired but its arc offer is not on the board" % beat
+        node = S.beats_by_id(S.load())[beat][3]
         offers = rig.run_turn(2, "story_offers", timeout_s=60).get("story_offers", [])
-        assert any(o.get("source_flag") == beat for o in offers), offers
+        offered = any(o.get("source_flag") == beat for o in offers)
+        active = rig.run_turn(4, "active_quests", full=True, timeout_s=60).get("quests", [])
+        held = any(q.get("source_flag") == beat for q in active)
+        done = rig.run_turn(5, "quest_ledger", timeout_s=60).get("completed", [])
+        paid = any(q.get("source_flag") == beat for q in done)
+        if node.get("branch_group"):
+            assert offered and not held and not paid, "%s is one branch of a choice: it waits for Accept" % beat
+        else:   # signed as it opened; paid at once when the world already holds its objective
+            assert not offered and held != paid, "%s did not sign itself (held=%s paid=%s)" % (beat, held, paid)
+            if not node.get("objective"):
+                assert paid, "%s has nothing to fill and did not pay itself" % beat
 
     ui = rig.run_turn(3, "ui_unlocks", timeout_s=60)
     for kind in ("hats", "menus", "viz"):

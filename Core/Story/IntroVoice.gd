@@ -28,7 +28,7 @@ static func welcome_title() -> String:
 
 
 static func welcome_fiction() -> PackedStringArray:
-	# Identity only. The how lives on Guide. The 1D lane auto-accepts
+	# Identity only. The how lives on Guide. The first lesson signs itself
 	# onto the gold banner after dismiss — welcome does not send you
 	# to Arc for a door you already hold. Optional offers wait on Arc.
 	return PackedStringArray([
@@ -66,15 +66,19 @@ static func welcome_footer() -> String:
 	return "Tap anywhere (or press F) to begin."
 
 
-## True when this is the 1D lane — already accepted for the player.
+## True for a lesson, which is already taken for the player.
 ## Banner is the tracker; a toast here is a second gold card.
 static func is_auto_tutorial(quest: Dictionary, qm = null) -> bool:
-	if qm != null and qm.has_method("tutorial_auto_accepts"):
-		return bool(qm.tutorial_auto_accepts(quest))
-	return str(quest.get("category", "")) == "TUTORIAL"
+	if str(quest.get("category", "")) != "TUTORIAL":
+		return false
+	if qm != null and qm.has_method("signs_itself"):
+		return bool(qm.signs_itself(quest))
+	return true
 
 
-static func quest_title(quest: Dictionary) -> String:
+## `bare` keeps a faction fallback as the English name, for scope strings and lookups;
+## the default writes it with its icon for the player.
+static func quest_title(quest: Dictionary, bare: bool = false) -> String:
 	var named := str(quest.get("display_name", "")).strip_edges()
 	if named != "":
 		return named
@@ -91,7 +95,7 @@ static func quest_title(quest: Dictionary) -> String:
 		return StoryAtlas.sentence_cut(body, 42).trim_suffix(".")
 	var fac := str(quest.get("faction", "")).strip_edges()
 	if fac != "":
-		return fac
+		return fac if bare else FactionRegistry.display_name(fac)
 	return "A new door"
 
 
@@ -136,19 +140,21 @@ static func toast_for_offer(quest: Dictionary, qm = null) -> Dictionary:
 			"detail": "",
 			"importance": 3,
 			"icon": "📜",
-			"path": "X" + SurfaceRooms.KEY_OFFERS,
-			"route": "arc",
+			"path": MenuRegistry.PAGE_ARC,
+			"route": MenuRegistry.PAGE_ARC,
 		}
 	# Market: log only. Do not say "here" — there is no here to tap.
 	var fac := str(quest.get("faction", "")).strip_edges()
 	if fac == "":
 		fac = "the market"
+	else:
+		fac = FactionRegistry.display_name(fac)
 	return {
 		"message": "📜 New offer from %s" % fac,
 		"detail": "",
 		"importance": 1,
 		"icon": "📜",
-		"path": "Q",
+		"path": MenuRegistry.PAGE_DEALS,
 		"route": "",
 	}
 
@@ -187,7 +193,7 @@ static func quest_postcard(quest: Dictionary) -> Dictionary:
 
 ## The live-ask token the attention model and the spine lint share.
 ## One word the banner, toast, and Arc featured door must agree on
-## during Act-0 step 0: "strike" (the first irreversible tap).
+## during the core_loop lesson: "strike" (the first irreversible tap).
 static func live_ask_token(quest: Dictionary) -> String:
 	var teaches := str(quest.get("tutorial_teaches", "")).strip_edges()
 	match teaches:
@@ -219,7 +225,7 @@ static func live_ask_token(quest: Dictionary) -> String:
 ## sees a ledger delta (`trust +0.12 → 0.45`) on the face. Numbers live
 ## behind E on Self.
 static func felt_standing(faction: String, channel: String, delta: float) -> String:
-	var fac := faction.strip_edges()
+	var fac := FactionRegistry.display_name(faction.strip_edges())
 	if fac == "":
 		fac = "the island"
 	var ch := channel.strip_edges()
@@ -231,7 +237,7 @@ static func felt_standing(faction: String, channel: String, delta: float) -> Str
 
 ## Snapshot of who currently holds you, for the Self face (no delta).
 static func felt_standing_snapshot(faction: String, channel: String, value: float) -> String:
-	var fac := faction.strip_edges()
+	var fac := FactionRegistry.display_name(faction.strip_edges())
 	if fac == "":
 		return "No one has taken your measure yet"
 	var ch := channel.strip_edges()
@@ -445,8 +451,8 @@ static func toast_for_flag(flag_id: String, flag_data: Dictionary) -> Dictionary
 		"detail": "",
 		"importance": 3,
 		"icon": "✨",
-		"path": "X" + SurfaceRooms.KEY_STORY,
-		"route": "story",
+		"path": "controls/story",
+		"route": "controls/story",
 	}
 
 
@@ -485,7 +491,7 @@ static func chapter_line() -> String:
 
 
 static func murmur_caption(chatter_ev: Dictionary) -> String:
-	var faction := str(chatter_ev.get("faction", "")).strip_edges()
+	var faction := FactionRegistry.display_name(str(chatter_ev.get("faction", "")).strip_edges())
 	var biome := str(chatter_ev.get("biome", "")).strip_edges()
 	if faction != "" and biome != "":
 		return "%s, from the %s" % [faction, biome]
@@ -537,8 +543,6 @@ static func beat_from_quest(quest: Dictionary, tense: String) -> Dictionary:
 	var cat := str(quest.get("category", ""))
 	var status := str(quest.get("status", "")).strip_edges()
 	var kind := "live_tutorial" if cat == "TUTORIAL" and tense == "live" else "arc_quest"
-	if cat == "TUTORIAL" and status == "story":
-		kind = "arc_quest"
 	# READY / accepted live work is NOW. Arc G must not paint OPEN+[R] Accept
 	# on a quest accept_quest already holds (timber_rhythm handshake).
 	if tense == "live" and status != "" and status != "story":
@@ -760,7 +764,7 @@ static func _best_unsigned_offer(qm) -> Dictionary:
 		if not (q is Dictionary):
 			continue
 		var cat := str(q.get("category", ""))
-		if cat not in ["ARC", "TUTORIAL"]:
+		if cat != "ARC":
 			continue
 		var src := str(q.get("source_flag", ""))
 		if not _unsigned_still_open(q, qm):
@@ -771,12 +775,6 @@ static func _best_unsigned_offer(qm) -> Dictionary:
 			if qm.has_method("flag_door_is_resolved") \
 					and bool(qm.flag_door_is_resolved(src)):
 				continue
-		if cat == "TUTORIAL":
-			var trank := int(q.get("tutorial_step", 0))
-			if trank < best_rank:
-				best_rank = trank
-				best = q
-			continue
 		var rank := _catalog_rank(q, tables)
 		if rank < best_rank:
 			best_rank = rank

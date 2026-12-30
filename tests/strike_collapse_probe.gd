@@ -1,5 +1,8 @@
 extends SceneTree
 
+const ToolConfigScript = preload("res://Core/GameState/ToolConfig.gd")
+const InputBindingRegistryScript = preload("res://UI/Core/InputBindingRegistry.gd")
+
 ## strike_collapse_probe.gd — does a strike's collapse survive the next frames?
 ##
 ## Boots the real game headless (AppRoot path) and writes ρ three ways, reading
@@ -8,9 +11,9 @@ extends SceneTree
 ##
 ##   STRIKE_TRACE {"path", "lookahead", "biome", "register", "expect", "before", "trace": [[frame, p_north], …]}
 ##
-##   keys    the player's path: Ace (8), plot G, attend F, strike R, pushed
+##   keys    the player's path: the Ace hat, plot G, attend F, strike R, pushed
 ##           through the viewport exactly like a hardware key (TheDemos)
-##   druid   the player's rotation: Druid hat (0), Spin + (R), real keys again
+##   druid   the player's rotation: the Druid hat, Spin + (R), real keys again
 ##   direct  QuantumInstrument.action_measure called directly (rig drivers,
 ##           ReelRunner, anything that skips QuantumInstrumentInput)
 ##   gate    an X gate through GateInjector.inject_gate (p → 1 − p)
@@ -67,6 +70,7 @@ func _run() -> void:
 		quit(1)
 	var app = get_root().get_node_or_null("AppRoot")
 	var farm = app.game_root.farm
+	preload("res://tests/chart_opening.gd").charge(farm)
 	# This probe is about the lookahead/market plumbing, not attention (#75):
 	# keep the world awake with every plot dark.
 	farm.biome_evolution_batcher.attention_gate_enabled = false
@@ -91,9 +95,10 @@ func _run() -> void:
 	var lookahead: bool = not RuntimeEnv.disable_lookahead()
 
 	# keys: the player's strike in the active biome.
-	await _press(KEY_8)
+	await _press(_hat_kc(ToolConfigScript.FRAME_CAPTAIN))   # F attends
 	await _press(KEY_G)
 	await _press(KEY_F, 8)
+	await _press(_hat_kc(ToolConfigScript.FRAME_ACE))   # R strikes
 	await _press(KEY_R, 1)
 	var abm = get_root().get_node_or_null("/root/ActiveBiomeManager")
 	if strike.is_empty() or abm == null:
@@ -102,7 +107,7 @@ func _run() -> void:
 		return
 	await _trace("keys", lookahead, farm.grid.get_biome(str(abm.get_active_biome())), strike, -1.0, -1.0, float(at_write.get("p", -1.0)))
 
-	# druid: the player's rotation — hat 0 (Druid), mode 1 (X: a Z spin leaves the
+	# druid: the player's rotation — the Druid hat, mode 1 (X: a Z spin leaves the
 	# populations alone), plot G, R (Spin +). Druid R is locked in Act 0, so the
 	# runner sets RIG_UNLOCK_ALL. The written register is whichever moved across
 	# the key press; nothing else names it.
@@ -112,7 +117,7 @@ func _run() -> void:
 	if qii:
 		qii.action_performed.connect(func(a: String, r: Dictionary):
 			if a == "rotate_up": spins.merge(r, true))
-	await _press(KEY_0)
+	await _press(_hat_kc(ToolConfigScript.FRAME_DRUID))
 	await _press(KEY_1)
 	await _press(KEY_G)
 	for _f in range(5): await process_frame
@@ -239,6 +244,11 @@ func _push_key(keycode: int, pressed: bool) -> void:
 	ev.physical_keycode = keycode
 	ev.pressed = pressed
 	get_root().push_input(ev, true)
+
+
+## The key that wears `frame`, from the one hat table.
+func _hat_kc(frame: String) -> int:
+	return InputBindingRegistryScript.get_keycode_for_label(ToolConfigScript.hat_key(frame))
 
 
 func _press(keycode: int, settle: int = 3) -> void:

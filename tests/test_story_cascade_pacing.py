@@ -14,7 +14,7 @@ FLAGS = ROOT / "Core" / "Quests" / "data" / "story_flags.json"
 QM = ROOT / "Core" / "Quests" / "QuestManager.gd"
 INTRO = ROOT / "Core" / "Story" / "IntroVoice.gd"
 PROG = ROOT / "UI" / "Core" / "UIProgression.gd"
-ACE = ROOT / "Core" / "UI" / "AceChipResolvers.gd"
+CAPTAIN_CHIPS = ROOT / "Core" / "UI" / "CaptainChipResolvers.gd"
 
 
 def src(p: Path) -> str:
@@ -177,8 +177,8 @@ def test_empty_arc_copy_is_player_voice():
 
 def test_superposition_spotlight_is_e_not_the_druid_hat():
     target = src(PROG).split("static func objective_target()")[1].split("static func _hat_key_for_frame")[0]
-    assert 'step == 3' in target
-    assert '"E"' in target
+    assert 'gate == "hadamard"' in target
+    assert '_verb_key_of("hadamard")' in target  # E, read from the hat table (never the pause key)
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     assert "_maybe_wear_live_hat" not in qii
     verb = src(PROG).split("static func _verb_line(")[1].split("static func ")[0]
@@ -186,15 +186,15 @@ def test_superposition_spotlight_is_e_not_the_druid_hat():
 
 
 def test_f_on_operator_does_not_secretly_reap():
-    """No hat back doors. Reap is Ace Shift+F. Mash F on Operator must not
+    """No hat back doors. Reap is the Captain's held Shift+Q. Mash F on Operator must not
     swap to Ace and reap for them."""
     qii = src(ROOT / "UI" / "Core" / "QuantumInstrumentInput.gd")
     dispatch = qii.split("func _dispatch_action_key")[1].split("func _handle_biome_row_input")[0]
     assert "reap_season" not in dispatch
-    assert "AceChipResolvers.resolve_f" not in dispatch
+    assert "ChipResolvers.resolve_f" not in dispatch
     scoot = src(ROOT / "UI" / "Managers" / "OverlayManager.gd")
     toward = scoot.split("func scoot_toward")[1].split("func toggle_overlay")[0]
-    assert "get_slot_for_biome" in toward
+    assert "_rail_key_for" in toward  # the ring key of a sibling, read from the tree
 
 
 def _arc_titles(fired, completed, offers, live_tutorial=None, chapter_act=None):
@@ -278,7 +278,7 @@ def test_catalog_with_woodlot_offer_does_not_peek_the_mill():
 
 def test_reap_spotlight_is_the_f_chip_not_the_ace_hat():
     target = src(PROG).split("static func objective_target()")[1].split("static func _hat_key_for_frame")[0]
-    assert 'step == 5' in target
+    assert 'gate == "reap"' in target
     assert '"F"' in target
     assert '"hat"' in target
 
@@ -300,11 +300,11 @@ def test_superposition_is_a_hadamard_not_forest_weather():
 
 
 def test_ace_f_on_a_bound_plot_is_not_silently_reap():
-    """Ace F stays Attend/Fast-Fwd. Reap is Shift+F, named on the banner."""
-    ace = src(ACE)
-    resolve = ace.split("static func resolve_f")[1]
+    """Captain F stays Attend. Reap is a held Shift+Q, named on the banner."""
+    cap = src(CAPTAIN_CHIPS)
+    resolve = cap.split("static func resolve_f")[1].split("\nstatic func ")[0]
     assert "reap_season" not in resolve
     assert '"reap"' not in resolve
     prog = src(PROG)
     verb = prog.split("static func _verb_line(")[1].split("static func ")[0]
-    assert "Shift+F" in verb
+    assert "VerbGrammar.reap_chord()" in verb

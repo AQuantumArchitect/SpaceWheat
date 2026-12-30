@@ -21,9 +21,8 @@
       "south": "🧊"
     }
   ],
-  "unlocked_biomes": [
+  "charted": [
     "StarterForest",
-    "Village",
-    "ColdLab"
+    "Village"
   ]
 }

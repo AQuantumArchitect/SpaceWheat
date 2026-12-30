@@ -2,6 +2,7 @@
 import argparse
 import json
 import sys
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import milk_hunt_args
@@ -11,6 +12,20 @@ from profiles import load, list_all
 from policy_graph_runtime import profile_graph_path
 from milk_hunt_world_state import load_world_state
 from rig_client import RigClient
+
+
+CAMPAIGN = Path(__file__).resolve().parents[2] / "Core" / "Campaign" / "campaign.json"
+
+
+def tree_place_names() -> List[str]:
+    """The places the campaign's world tree has a row for (the campaign is its tree)."""
+    with open(CAMPAIGN, encoding="utf-8") as fh:
+        return [str(row["name"]) for row in json.load(fh)["world_tree"]["nodes"]]
+
+
+def names_without_a_row(names: List[str]) -> List[str]:
+    rows = set(tree_place_names())
+    return [n for n in names if n and n not in rows]
 
 
 def _parse_resource_pairs(values: List[str]) -> Dict[str, int]:
@@ -130,12 +145,6 @@ def _build_parser() -> argparse.ArgumentParser:
         default=[],
         help="Biome to unlock in seeded save (repeatable)",
     )
-    parser.add_argument(
-        "--unexplored-biome",
-        action="append",
-        default=[],
-        help="Explicit unexplored biome pool entry (repeatable)",
-    )
     parser.add_argument("--active-biome", type=str, default=None, help="Active biome to select before saving")
     parser.add_argument(
         "--save-path",
@@ -167,7 +176,7 @@ def main() -> int:
                     "description": profile.get("description", ""),
                     "scenario_id": profile.get("scenario_id", "default"),
                     "active_biome": profile.get("active_biome", ""),
-                    "unlocked_biomes": profile.get("unlocked_biomes", []),
+                    "charted": profile.get("charted", []),
                     "resource_mode": profile.get("resource_mode", "set"),
                     "strict_biome_economy": profile.get("strict_biome_economy", False),
                 }
@@ -220,21 +229,21 @@ def main() -> int:
         known_icons = _merge_known_icons(known_icons, profile.get("known_icons", []))
     known_icons = _merge_known_icons(known_icons, extra_icons)
 
-    unlocked_biomes: List[str] = []
+    charted_biomes: List[str] = []
     if profile:
-        unlocked_biomes = [str(x) for x in profile.get("unlocked_biomes", []) if str(x)]
+        charted_biomes = [str(x) for x in profile.get("charted", []) if str(x)]
     if args.unlock_biome:
-        unlocked_biomes = [str(x) for x in args.unlock_biome if str(x)]
-
-    unexplored_biomes: List[str] = []
-    if profile:
-        unexplored_biomes = [str(x) for x in profile.get("unexplored_biomes", []) if str(x)]
-    if args.unexplored_biome:
-        unexplored_biomes = [str(x) for x in args.unexplored_biome if str(x)]
+        charted_biomes = [str(x) for x in args.unlock_biome if str(x)]
 
     active_biome = args.active_biome
     if active_biome is None and profile:
         active_biome = str(profile.get("active_biome", "") or "")
+
+    # A name with no row in the world tree is not in this campaign: refuse it, naming it.
+    no_row = names_without_a_row(charted_biomes + ([active_biome] if active_biome else []))
+    if no_row:
+        safe_print("seed-save: REFUSED, no row in the world tree for: " + ", ".join(no_row))
+        return 2
 
     policy_graph_path_value = ""
     policy_graph_jsonl_value: List[str] = []
@@ -286,12 +295,10 @@ def main() -> int:
         snapshot = run_turn(turn, "resource_snapshot")
         history.append(snapshot)
         turn += 1
-        if unlocked_biomes or unexplored_biomes or known_icons or active_biome or policy_graph_path_value or policy_graph_jsonl_value or args.character:
+        if charted_biomes or known_icons or active_biome or policy_graph_path_value or policy_graph_jsonl_value or args.character:
             payload: Dict[str, Any] = {}
-            if unlocked_biomes:
-                payload["unlocked_biomes"] = unlocked_biomes
-            if unexplored_biomes:
-                payload["unexplored_biomes"] = unexplored_biomes
+            if charted_biomes:
+                payload["charted"] = charted_biomes
             if known_icons:
                 payload["known_icons"] = known_icons
             if active_biome:
@@ -304,8 +311,18 @@ def main() -> int:
             # a previous run's save slot from bleeding into the fresh character.
             if args.character:
                 payload["clear_quests"] = True
-            history.append(run_turn(turn, "configure_seed_state", **payload))
+            seeded = run_turn(turn, "configure_seed_state", **payload)
+            history.append(seeded)
             turn += 1
+            # The world tree charts only the places it has rows for; a name it cannot place is
+            # left out, and the character boots into a different world than its config says.
+            if (seeded or {}).get("seed_state", {}).get("ok") is False:
+                safe_print("seed-save: REFUSED by the listener: " + ", ".join(str(n) for n in seeded["seed_state"].get("not_in_tree", [])))
+                return 2
+            left_out = ((seeded or {}).get("seed_state") or {}).get("not_in_tree") or []
+            if left_out:
+                safe_print("seed-save: NOT CHARTED (no place in the world tree, or its parent is not charted): "
+                           + ", ".join(str(n) for n in left_out))
 
         if resource_mode == "add":
             for emoji, amount in resource_map.items():
@@ -352,8 +369,7 @@ def main() -> int:
             "resource_mode": resource_mode,
             "starter_resources": resource_map,
             "known_icons": known_icons,
-            "unlocked_biomes": unlocked_biomes,
-            "unexplored_biomes": unexplored_biomes,
+            "charted": charted_biomes,
             "active_biome": active_biome,
             "economy_overrides": economy_overrides if economy_overrides else None,
             "economy_configure_result": economy_configure_result,

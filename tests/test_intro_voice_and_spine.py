@@ -27,17 +27,19 @@ def src(p: Path) -> str:
 
 
 def test_arc_now_row_does_not_ask_accept():
-    """Only an offered row names Accept (pulsing, key from the keymap); a held row says where the work is."""
+    """Only an offered row names Accept (pulsing, key from the keymap); a held row names its own
+    verb, in the words its action chip reads."""
     footer = _make_arc_row_body()
-    assert '_verb_cue("accept", "Accept")' in footer
+    assert '_verb_cue("accept", ARC_VERB_WORDS["accept"])' in footer
     assert 'kind == "offered"' in footer
-    assert "the work is on the field" in footer and 'kind == "held"' in footer
+    assert '_verb_cue("accept", ARC_VERB_WORDS["go"])' in footer and 'kind == "held"' in footer
+    assert 'const ARC_VERB_WORDS := {"accept": "Accept", "dismiss": "Dismiss", "go": "Go there"}' in src(ARC)
 
 
 def _make_arc_row_body() -> str:
     text = src(ARC)
-    start = text.find("func _make_arc_footer(")
-    assert start != -1, "_make_arc_footer vanished"
+    start = text.find("func _fill_arc_footer(")
+    assert start != -1, "_fill_arc_footer vanished"
     nxt = text.find("\nfunc ", start + 1)
     return text[start:nxt]
 
@@ -104,7 +106,7 @@ def test_toast_is_tracker_plus_link():
     assert '"home"' in body and '"scoot"' in body
     ladder = src(ROOT / "UI" / "Core" / "ClickLadder.gd")
     assert "tap to open %s" in ladder
-    assert "[%s] opens %s" in ladder
+    assert "[%s] opens %s" not in ladder  # a page is not one key
     assert "tap again to go there" in ladder
     assert "[F] opens" in t
     assert "func follow(" in t
@@ -117,7 +119,7 @@ def test_arc_face_is_a_postcard_not_a_ledger():
     assert 'PredicateGloss.formula' not in row, "formula leaked onto the Arc face"
     assert '"act %d"' not in row and "act %d ·" not in row, "internal act numbers on the face"
     assert "0.00 / 0.85" not in row and "%.2f / 0.85" not in row
-    assert '"READY"' in row and '"OPEN"' in row, "the selected row wears its state"
+    assert '"OPEN"' in row and '"READY"' not in row, "the selected row wears its state"
 
 
 def test_arc_inspect_keeps_the_formula_for_the_literalist():
@@ -139,8 +141,8 @@ def test_arc_inspects_in_the_menu_not_a_toast():
     assert "accept_quest" not in select
     assert "_arc_inspect_open" in select
     assert "_go_to_the_work" in arc.split("func _act_on_row")[1].split("\nfunc ")[0]
-    assert 'accept_lbl.text = _verb_cue("accept", "Accept")' in arc
-    assert "COLOR_ACCENT_GOLD" in arc.split("func _make_arc_footer")[1].split("\nfunc ")[0]
+    assert 'accept_lbl.text = _verb_cue("accept", ARC_VERB_WORDS["accept"])' in arc
+    assert "COLOR_ACCENT_GOLD" in arc.split("func _fill_arc_footer")[1].split("\nfunc ")[0]
 
 
 def test_reap_formula_is_a_structural_count_not_a_soft_gate_at_zero():
@@ -158,8 +160,8 @@ def test_reap_formula_is_a_structural_count_not_a_soft_gate_at_zero():
 
 def test_tutorial_step0_and_first_harvest_are_different_doors():
     steps = json.loads(TUTORIAL.read_text(encoding="utf-8"))["steps"]
-    assert steps[0]["tutorial_teaches"] == "core_loop"
-    assert steps[0]["state_predicates"][0]["gate"] == "measure"
+    loop = next(s for s in steps if s["tutorial_teaches"] == "core_loop")
+    assert loop["state_predicates"][0]["gate"] == "measure"
     assert steps[-1]["tutorial_teaches"] == "reap_season"
     flags = json.loads(FLAGS.read_text(encoding="utf-8"))
     if isinstance(flags, dict):
@@ -169,7 +171,7 @@ def test_tutorial_step0_and_first_harvest_are_different_doors():
                 break
     harvest = next(f for f in flags if f.get("id") == "first_harvest")
     assert harvest["predicates"][0]["gate"] == "reap"
-    assert "The Demos sleeps" in steps[0]["body"]
+    assert "The Demos sleeps" in loop["body"]
     assert "attend, strike, gather, reap" in harvest["arc_beat"]
 
 

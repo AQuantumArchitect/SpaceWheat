@@ -35,6 +35,9 @@ signal action_labels_changed()
 var overlay_name: String = "overlay"
 var overlay_icon: String = ""
 var overlay_tier: int = 11  # Z_TIER_INFO=11, Z_TIER_MODAL=14, Z_TIER_SYSTEM=18
+## Does this page show the running world? While the playhead is back the shell veils such a
+## page (it would read the present). The system page sets it false.
+var reads_live_state: bool = true
 
 var action_labels: Dictionary = {
 	"Q": "",
@@ -61,6 +64,10 @@ var panel_border_color: Color = Color(0.3, 0.4, 0.5, 0.8)
 # Dimmer configuration (off by default - enable in subclass if needed)
 var show_dimmer: bool = false
 var dimmer_color: Color = Color(0, 0, 0, 0.7)
+
+## A see-through page (data on the page table) thins its panel so the field shows behind it.
+const SEE_THROUGH_ALPHA := 0.3
+var see_through: bool = false
 
 # Content configuration
 var use_scroll_container: bool = true
@@ -94,6 +101,8 @@ var _title_label: Label
 var _scroll_container: ScrollContainer
 var _content_container: VBoxContainer
 var _resolved_panel_size: Vector2 = Vector2.ZERO
+## The page row above the body, when the overlay carries one. The body then fills the rest.
+var _menu_navigation: Control = null
 
 # =============================================================================
 # STATE
@@ -258,6 +267,70 @@ func _stop_listening_for_biome_icons() -> void:
 func _on_biome_icons_changed(_biome_name: String) -> void:
 	# Override to redraw. Runs only while the overlay is open.
 	pass
+
+
+## Thin the panel and drop the dimmer, or put them back.
+func set_see_through(on: bool) -> void:
+	if on == see_through or _panel == null:
+		return
+	see_through = on
+	var bg := UIStyleFactory.COLOR_PANEL_BG
+	if on:
+		bg.a = SEE_THROUGH_ALPHA
+	_panel.add_theme_stylebox_override("panel", UIStyleFactory.create_panel_style(bg, panel_border_color))
+	if _dimmer:
+		_dimmer.visible = not on
+
+
+## Select one page of this overlay. A single-page overlay has nothing to select.
+func show_page(_frame: String) -> void:
+	pass
+
+
+## The count a page's title carries (what is waiting on it). "" = none.
+func page_badge(_frame: String) -> String:
+	return ""
+
+
+## The page row above the body: ‹, the title, Farm, ›. The farm's menu row is
+## pointer-blocked behind a modal, so a page carries its own way on.
+func install_menu_navigation(step: Callable, go_home: Callable) -> void:
+	if _title_label == null or _menu_navigation != null:
+		return
+	var row := HBoxContainer.new()
+	_menu_navigation = row
+	row.name = "MenuPages"
+	_main_vbox.add_child(row)
+	_main_vbox.move_child(row, 0)
+	var prev := OverlayChrome.page_button("‹", "Previous page", step.bind(-1))
+	prev.name = "PagerPrev"
+	row.add_child(prev)
+	_title_label.reparent(row, false)
+	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_label.clip_text = true
+	_title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var home := OverlayChrome.page_button("Farm", "Return to Farm", go_home)
+	home.name = "PagerHome"
+	row.add_child(home)
+	var next := OverlayChrome.page_button("›", "Next page", step.bind(1))
+	next.name = "PagerNext"
+	row.add_child(next)
+	if _scroll_container:
+		# The panel already owns the desired height. Let the body fill the
+		# remainder under the header instead of expanding the panel.
+		_scroll_container.custom_minimum_size.y = 0
+
+
+## The pager's ‹ (direction < 0) or › button; null on an overlay with no pager.
+func pager_arrow(direction: int) -> Control:
+	if _menu_navigation == null:
+		return null
+	return _menu_navigation.get_node_or_null("PagerPrev" if direction < 0 else "PagerNext")
+
+
+func scroll_menu_to_top() -> void:
+	if _scroll_container:
+		_scroll_container.scroll_vertical = 0
 
 
 func _on_activated() -> void:
@@ -518,7 +591,8 @@ func _apply_panel_size() -> void:
 		return
 	_panel.custom_minimum_size = _resolved_panel_size
 	if _scroll_container:
-		_scroll_container.custom_minimum_size = Vector2(_resolved_panel_size.x - 40, _resolved_panel_size.y - 80)
+		var body_height := 0.0 if _menu_navigation else _resolved_panel_size.y - 80
+		_scroll_container.custom_minimum_size = Vector2(_resolved_panel_size.x - 40, body_height)
 
 
 # =============================================================================

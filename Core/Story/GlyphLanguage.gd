@@ -46,6 +46,7 @@ const BRA_OPEN := "⟨"
 const BRA_CLOSE := "|"
 const DARK := "?"
 const PRODUCT := "⊗"
+const DESCENT := "›"
 const TIE := "⌢"
 const EPS := 1e-6
 const CLAUSE_SEP := "  "
@@ -87,6 +88,16 @@ static func canonical(glyph: String) -> String:
 			continue
 		out += glyph.substr(i, 1)
 	return out.strip_edges()
+
+
+## §4 a place: the registers from the root down to a graph. Each "N/S" pair is
+## written as its two poles, pole_0 first, the pairs joined by "›", no spaces.
+static func path(pairs: Array) -> String:
+	var parts: PackedStringArray = []
+	for pair in pairs:
+		var poles := str(pair).split("/")
+		parts.append(canonical(poles[0]) + canonical(poles[1]))
+	return DESCENT.join(parts)
 
 
 # --- scopes -----------------------------------------------------------------

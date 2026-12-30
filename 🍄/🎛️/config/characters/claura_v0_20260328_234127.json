@@ -19,10 +19,9 @@
       "south": "🌱"
     }
   ],
-  "unlocked_biomes": [
+  "charted": [
     "StarterForest",
-    "Village",
-    "PastoralCommons"
+    "Village"
   ],
   "active_biome": "Village",
   "policies": {

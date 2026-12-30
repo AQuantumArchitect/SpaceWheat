@@ -35,51 +35,49 @@ def test_arc_teaching_offer_reborn_on_load_and_claimed_pair_stays_claimed(rig_bo
         assert row.get("ok", False), row
         return {(i.get("north", ""), i.get("south", "")) for i in row.get("icons", [])}
 
-    def claim_arc(flag_id, faction, channel, value):
+    def held_flags():
+        row = step("active_quests", full=True)
+        return [str(q.get("source_flag", "")) for q in row.get("quests", [])]
+
+    def work_charge(flag_id, faction, channel, value):
         # 2026-08-17 reorder: village_stirs/spring_connects' arc_quest.state_predicates
-        # now gate on faction standing (access/trust), not berry consumption — the
-        # teachings-first road earns vocabulary via kept market contracts. Driving a
-        # real delivery grind here would test the market, not the load-contract this
-        # test pins, so grant_standing sets the channel directly (same role
-        # consume_berry played for the old berry-gated beats).
-        offer = offers_by_flag().get(flag_id)
-        assert offer is not None, "no offer for %s" % flag_id
-        quest_id = int(offer.get("id", -1))
-        acc = step("accept_quest", quest_id=quest_id)
-        assert acc.get("accepted", False), acc
+        # gate on faction standing (access/trust). Driving a real delivery grind here
+        # would test the market, not the load contract this test pins, so
+        # grant_standing sets the channel directly. The charge pays itself.
+        assert held_flags().count(flag_id) == 1, held_flags()
         gs = step("grant_standing", faction=faction, deltas={channel: value})
         assert gs.get("ok", True), gs
         # Readiness is polled by QuestManager._physics_process; give it frames.
         step("press_key", key="ESCAPE", settle_frames=30)
-        claimed = step("complete_or_claim", quest_id=quest_id)
-        assert claimed.get("completed_or_claimed", False), claimed
+        assert flag_id not in held_flags(), "%s did not pay itself" % flag_id
 
     # Fire two TEACHING flags through the real firing path.
     for flag_id in ("village_stirs", "spring_connects"):
         fired = step("fire_flag", id=flag_id)
         assert fired.get("ok", False) and fired.get("fired", False), fired
-    by_flag = offers_by_flag()
-    assert "village_stirs" in by_flag and "spring_connects" in by_flag, by_flag
+    held = held_flags()
+    assert "village_stirs" in held and "spring_connects" in held, held
 
-    # Claim village_stirs → 💨/🔨 joins the signature (the claim IS the teaching).
-    claim_arc("village_stirs", "Millwright's Union", "access", 0.2)
+    # Pay village_stirs → 💨/🔨 joins the signature (the payment IS the teaching).
+    work_charge("village_stirs", "Millwright's Union", "access", 0.2)
     assert ("💨", "🔨") in signature_icons()
 
     save_path = rig.xdg_root / "arc_rebirth.tres"
     assert step("save_game_path", path=str(save_path)).get("saved", False)
     assert step("load_game_path", path=str(save_path)).get("loaded", False)
 
-    # Post-load board: exactly the unclaimed teaching reborn. The claimed
-    # pair must not re-offer, and no offer leaks in from the old session.
-    post = offers_by_flag()
-    assert "spring_connects" in post, post
+    # Post-load: exactly the unpaid teaching comes back, held once. The paid pair
+    # must not return, and no offer leaks in from the old session.
+    post = held_flags()
+    assert post.count("spring_connects") == 1, post
     assert "village_stirs" not in post, post
+    assert not {"village_stirs", "spring_connects"} & set(offers_by_flag()), offers()
     assert all(str(o.get("source_flag", "")) != "" for o in offers()), \
         "session offer leaked across the load: %s" % offers()
     assert ("💨", "🔨") in signature_icons()
 
-    # The reborn offer completes the ritual: accept → work → claim → teach.
-    claim_arc("spring_connects", "Hearth Keepers", "trust", 0.8)
+    # The restored charge completes the ritual: work → pay → teach.
+    work_charge("spring_connects", "Hearth Keepers", "trust", 0.8)
     assert ("💧", "🌊") in signature_icons()
 
     # And a further roundtrip re-offers neither claimed teaching — both are
@@ -93,4 +91,5 @@ def test_arc_teaching_offer_reborn_on_load_and_claimed_pair_stays_claimed(rig_bo
     final_offers = offers_by_flag()
     assert "village_stirs" not in final_offers, final_offers
     assert "spring_connects" not in final_offers, final_offers
+    assert not {"village_stirs", "spring_connects"} & set(held_flags()), held_flags()
     assert {("💨", "🔨"), ("💧", "🌊")} <= signature_icons()

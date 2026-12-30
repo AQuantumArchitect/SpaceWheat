@@ -159,7 +159,7 @@ tail -1 .godot/godot/app_userdata/SpaceWheat\ -\ Quantum\ Farm/rig/results.jsonl
 attend: 1 🍞
 measure: 1 ❄️
 reap: 1 🍼
-discover_biome: 5 📜
+chart: 5 📜 (the tree's price for a place)
 vocab_injection: 100 [south_emoji] + 10 🌱
 ```
 

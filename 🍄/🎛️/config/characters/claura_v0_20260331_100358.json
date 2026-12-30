@@ -26,12 +26,11 @@
       "south": "👥"
     }
   ],
-  "unlocked_biomes": [
+  "charted": [
     "StarterForest",
-    "Village",
-    "PastoralCommons"
+    "Village"
   ],
-  "active_biome": "PastoralCommons",
+  "active_biome": "TheDemos",
   "policies": {
     "engine_policy": {
       "policy_kind": "ucb",

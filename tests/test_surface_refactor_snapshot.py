@@ -59,44 +59,17 @@ def test_surface_base_exposes_shared_chrome_helpers() -> None:
         assert token in src, token
 
 
-def test_top_level_menu_registry_includes_m_and_preserves_ring_order() -> None:
-    src = _read("UI/Core/MenuRegistry.gd")
-    for token in [
-        'KEY_Z',
-        'KEY_X',
-        'KEY_C',
-        'KEY_V',
-        'KEY_B',
-        'KEY_N',
-        'KEY_M',
-        '"overlay_name": "map_meta"',
-        '"description": "Biome x neighborhood relationships"',
-    ]:
-        assert token in src, f"MenuRegistry missing {token}"
-    order = [src.index(token) for token in [
-        'KEY_X',
-        'KEY_Z',
-        'KEY_C',
-        'KEY_V',
-        'KEY_B',
-        'KEY_N',
-        'KEY_M',
-    ]]
-    assert order == sorted(order), "MenuRegistry top-level ring must stay Z→M"
-
-
 def test_cn_docs_describe_the_current_handoff_loop() -> None:
     manifest = _read("UI/Core/SURFACE_MANIFEST.md")
     grammar = _read("UI/Core/KEYBOARD_GRAMMAR.md")
 
     for token in [
-        "C is the contract board. It consumes the N→C handoff when present and",
+        "Deals is the contract board. It consumes the Network page's handoff when present and",
         "falls back to current-biome scope when no handoff exists.",
-        "N is the biome network / dissipation surface. Its first page is the",
-        "network view; the selector page is a browseable biome atlas.",
-        "N now also carries",
-        "M is the biome × faction map, centered on the selected biome.",
-        "Q / R adjust the orbit and zoom on",
+        "The Network page is the biome network / dissipation view.",
+        "Its R opens Deals",
+        "Selector page is the charted places of the world tree",
+        "`OverlayManager.show_page` is the one door",
         "scope_mode",
         "scope_source",
         "scope_counterparty",
@@ -104,10 +77,10 @@ def test_cn_docs_describe_the_current_handoff_loop() -> None:
         assert token in manifest, token
 
     for token in [
-        "N → C",
-        "deliberate two-step loop",
+        "Network R → Deals",
         "consumes the pending scope on open",
         "scope source",
+        "pages per hat",
     ]:
         assert token in grammar, token
 
@@ -174,10 +147,9 @@ def test_macro_actions_routed_through_facade() -> None:
     # Structural actions must go through MacroActions, not direct instrument calls.
     src = _read("UI/Core/QuantumInstrumentInput.gd")
     for kind in [
-        "KIND_DISCOVER_BIOME",
-        "KIND_REMOVE_BIOME",
+        "KIND_CHART",
+        "KIND_CULL",
         "KIND_INJECT_ICON",
-        "KIND_REMOVE_ICON",
     ]:
         assert kind in src, f"QuantumInstrumentInput must reference MacroActions.{kind}"
 
@@ -196,7 +168,7 @@ def test_boot_manager_exposes_canonical_request_entrypoints() -> None:
     src = _read("Core/Boot/BootManager.gd")
     for token in [
         "func boot_session(request: Dictionary = {}, farm_parent: Node = null) -> Node:",
-        "func boot_runtime(farm: Node, shell: Node, quantum_viz: Node = null) -> void:",
+        "func boot_runtime(farm: Node, shell: Node) -> void:",
         "boot_session start",
         "boot_runtime start",
     ]:
@@ -209,7 +181,7 @@ def test_boot_callers_use_canonical_request_path() -> None:
     callers = {
         "scenes/GameRoot.gd": [
             "boot_session(boot_request, self)",
-            "boot_runtime(farm, player_shell, quantum_viz)",
+            "boot_runtime(farm, player_shell)",
         ],
         "tools/export_live_icon_map_live.gd": [
             "boot_session({",

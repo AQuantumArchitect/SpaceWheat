@@ -65,7 +65,7 @@ var home_key: String = ""
 var _surface_at_raise: String = ""
 var _surface_poll: float = 0.0
 const SURFACE_POLL_SEC := 0.25
-const KEY_CHORD := "\\[[A-Z;'=]{1,3}\\]|\\bESC\\b|SHIFT \\["
+const KEY_CHORD := "\\[[A-Z;'=.,`]{1,3}\\]|\\bESC\\b|SHIFT \\["
 var _key_rx: RegEx = null
 
 
@@ -136,14 +136,13 @@ func show_text(bbcode: String, importance: int = 1, path: String = "", on_tap: C
 	_ladder.has_home = _on_tap.is_valid()
 	_ladder.has_scoot = _on_scoot.is_valid()
 	_ladder.home_name = home_name if home_name != "" else "the Arc"
-	_ladder.home_key = ClickLadder.key_for_home(_ladder.home_name)
 	_refresh_body()
 	if _style:
 		_style.border_color = BORDER_COLORS.get(importance, BORDER_COLORS[1])
 		_style.set_border_width_all(2 if importance >= 3 else 1)
 	if _path_label:
-		if path != "":
-			_path_label.text = "[%s]" % path
+		if MenuRegistry.is_page(path):
+			_path_label.text = "%s %s" % [MenuRegistry.page_glyph(path), MenuRegistry.page_label(path)]
 			_path_label.visible = true
 		else:
 			_path_label.visible = false
@@ -189,10 +188,26 @@ func _follow_cue() -> String:
 		# A menu is open: its keys are the menu's, not ours. The toast is
 		# still a tap target.
 		return "tap to open %s" % _ladder.home_name
-	# Wave 19: do not print [F] opens Arc while Ace F is Attend.
+	# Only the hat whose F is Fast-Forward lends F to the toast.
 	if not owns_f():
 		return ""
 	return "[F] opens %s" % _ladder.home_name
+
+
+func _farm():
+	var ml := Engine.get_main_loop()
+	if not (ml is SceneTree):
+		return null
+	var shells := (ml as SceneTree).get_nodes_in_group("player_shell")
+	if shells.is_empty() or not ("farm" in shells[0]):
+		return null
+	var farm = shells[0].farm
+	return farm if farm != null and is_instance_valid(farm) else null
+
+
+## Time stopped or started: what F does changed, so the cue is written again.
+func refresh_cue() -> void:
+	_refresh_body()
 
 
 func _overlay_is_open() -> bool:
@@ -280,8 +295,9 @@ func pause_decay() -> void:
 
 
 ## True only when F would open this toast's named menu. Refusal toasts
-## ("F attends first") have no home — Ace F must still Attend
-## (wave 12 earnest: any live toast ate F and the first plot never woke).
+## ("F attends first") have no home. Only the hat that carries Play (Ace F) lends
+## its F to a toast; the Captain's F always Attends (wave 12 earnest: any live
+## toast ate F and the first plot never woke).
 func owns_f() -> bool:
 	# Wave 16: Market F is "—" and OverlayBase ate F before follow
 	# (`[F] opens Self` vs `nothing on F here`). While a menu is up, F is
@@ -289,24 +305,22 @@ func owns_f() -> bool:
 	if _overlay_is_open():
 		return false
 	# Wave 20 (distractible, Act 4): in the Icon hat the chip read "[F] Track"
-	# while a route toast took F and opened the Story memoir. Only the Ace chip
-	# relabels for a toast, so another hat's real F verb wins over the toast.
+	# while a route toast took F and opened the Story memoir. Only the chip of
+	# the hat that carries Play relabels for a toast, so another hat's real F
+	# verb wins over the toast.
+	# In the past F is the transport and a toast's home is a live page. On a held
+	# world the F of the hat that carries Play is the free Play.
 	var frame := str(ToolConfig.get_current_frame())
-	if frame != ToolConfig.FRAME_ACE and frame != ToolConfig.FRAME_NULL and str(ToolConfig.get_action(frame, "F").get("action", "")) != "":
+	var farm = _farm()
+	if farm != null and (farm.is_past() \
+			or (frame == ToolConfig.hat_for_action("play_forward") and farm.world_held())):
 		return false
-	# Wave 19: Arc toast [F] vs Ace [F] Attend on an unbound 🌱 plot.
-	# Field Attend wins; follow can wait. Do not steal the expedition.
-	var UIProgression = load("res://UI/Core/UIProgression.gd")
-	if UIProgression != null and UIProgression.ace_f_would_attend():
-		return false
-	# Fill the Urn: leftover Arc toasts still own F. Mill names Fast-Fwd
-	# so the gated 💀→⚱ basin can tick; follow can wait.
-	if UIProgression != null and UIProgression.ace_f_keeps_fast_fwd():
+	if frame != ToolConfig.hat_for_action("play_forward") and frame != ToolConfig.FRAME_NULL and str(ToolConfig.get_action(frame, "F").get("action", "")) != "":
 		return false
 	return _ladder.has_home and _ladder.rung != ClickLadder.Rung.HOME
 
 
-## Ace F chip must match the intercept (wave 13: [F] opens the Arc vs
+## The Fast-Fwd chip must match the intercept (wave 13: [F] opens the Arc vs
 ## [F] Fast-Fwd). Do not change what F fires — PlayerShell already follows.
 func f_chip_label() -> String:
 	if not owns_f():

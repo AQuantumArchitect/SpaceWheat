@@ -13,17 +13,16 @@ extends "res://UI/Core/Surface.gd"
 ##   Network  — biome×biome tensor edges (where stories live)
 ##   Bridges  — admitted-faction bridges + bell gates + dissipation links
 ##              (G/H/J sub-paginator within the frame)
-##   Selector — TYUIOP slot-binding editor (frame-local TYUIOP override)
+##   Map      — the charted places of the world tree, a read-only list (GHJKL; cursor)
 ##   Live     — biomes ranked by recent chatter activity
 ##   Whole    — active biome's whole-biome summary
 ##   Matrix   — active biome's density matrix ρ
 ##
-## Keyboard grammar (matches KEYBOARD_GRAMMAR.md):
-##   T Y U I O P = direct-jump to the six frames (Selector overrides TYUIOP)
+## Keys within a frame (the comma and period keys step pages):
 ##   GHJKL;      = pick the focused row within the frame
-##   Q ←         = screw out / retreat (clear pending C scope; clear slot on Selector)
+##   Q ←         = screw out / retreat (clear pending C scope)
 ##   E ↓         = pause + inspect inline detail (does NOT leave N)
-##   R →         = screw in / advance (open contracts; bind slot on Selector)
+##   R →         = screw in / advance (open contracts)
 ##   F ↑         = flatten any open E-snapshot
 ##
 ## N now carries the in-biome math views (Whole, Matrix) absorbed from B.
@@ -47,16 +46,6 @@ const FRAME_LABELS_LOCAL := {
 	FRAME_MATRIX: "Matrix",
 }
 
-# Visible tab row — TYUIOP slots: Network, Bridges, Selector, Live, Whole, Matrix.
-const TAB_ROW := [
-	{"key": "T", "frame": FRAME_NETWORK, "name": "Network"},
-	{"key": "Y", "frame": FRAME_BRIDGES, "name": "Bridges"},
-	{"key": "U", "frame": FRAME_MAP,     "name": "Selector"},
-	{"key": "I", "frame": FRAME_LIVE,    "name": "Live"},
-	{"key": "O", "frame": FRAME_WHOLE,   "name": "Whole"},
-	{"key": "P", "frame": FRAME_MATRIX,  "name": "Matrix"},
-]
-
 # Bridges sub-sections — paged via G/H/J on the home row.
 const BRIDGES_SECTION_BRIDGES := 0
 const BRIDGES_SECTION_GATES := 1
@@ -79,11 +68,7 @@ const NETWORK_KEYCODES := {
 }
 const NETWORK_MAX_VISIBLE: int = 6
 
-# TYUIOP slot keycodes — Map frame consumes these for slot selection
-# (frame-local override; see KEYBOARD_GRAMMAR.md "Action × Selection algebra").
-const SLOT_KEYCODES := {
-	KEY_T: 0, KEY_Y: 1, KEY_U: 2, KEY_I: 3, KEY_O: 4, KEY_P: 5,
-}
+
 const COLOR_MUTED := Color(0.55, 0.6, 0.7)
 const COLOR_HIGHLIGHT := Color(1.0, 0.95, 0.7)
 const COLOR_CARD_BG := Color(0.15, 0.17, 0.22, 0.85)
@@ -99,8 +84,6 @@ const COLOR_EDGE_AMBER := Color(1.0, 0.78, 0.45)
 var _frame_label: Label
 var _hint_label: Label
 var _body_box: VBoxContainer
-var _tab_row_box: HBoxContainer = null
-var _tab_labels: Dictionary = {}
 
 func _init() -> void:
 	overlay_name = "inspector"
@@ -126,8 +109,6 @@ func _build_content(container: Control) -> void:
 	_frame_label.add_theme_color_override("font_color", UIStyleFactory.COLOR_HEADER)
 	container.add_child(_frame_label)
 
-	_build_tab_row(container)
-
 	var sep := HSeparator.new()
 	sep.add_theme_color_override("color", Color(0.3, 0.4, 0.5, 0.4))
 	container.add_child(sep)
@@ -145,18 +126,7 @@ func _build_content(container: Control) -> void:
 	container.add_child(_body_box)
 
 	_refresh_label()
-	_refresh_tab_row()
 	_rebuild_body()
-
-func _build_tab_row(container: Control) -> void:
-	# Shared frame-tab builder (slop knot #17), styling pinned.
-	var row := _build_frame_tab_row(container, TAB_ROW,
-		{"name_prefix": "InspTab_", "font_size": 14})
-	_tab_row_box = row["box"]
-	_tab_labels = row["labels"]
-
-func _refresh_tab_row() -> void:
-	_refresh_frame_tab_row(TAB_ROW, _tab_labels)
 
 func _on_activated() -> void:
 	super._on_activated()
@@ -173,7 +143,6 @@ func _on_biome_icons_changed(_biome_name: String) -> void:
 func _on_frame_changed(_new_frame_id: String, _prev_frame_id: String) -> void:
 	_network_detail_open = false
 	_refresh_label()
-	_refresh_tab_row()
 	_update_action_labels()
 	_rebuild_body()
 
@@ -208,18 +177,11 @@ func _update_action_labels() -> void:
 		})
 		set_action_info("F", {"label": "—"})
 	elif frame_id == FRAME_MAP:
-		var has_cursor := _map_biome_idx >= 0 and _map_biome_idx < _map_unlocked_biomes.size()
-		set_action_info("Q", {
-			"label": "Clear slot",
-			"emoji": "✕",
-			"hint": "Remove biome from this selector slot",
-		})
+		# The Map is a list of the charted places. A place is reached through the
+		# register of its parent's graph (Chart, Up, a ring key), never from here.
+		set_action_info("Q", {"label": "—"})
 		set_action_info("E", {"label": "—"})
-		set_action_info("R", {
-			"label": "Bind to slot" if has_cursor else "—",
-			"emoji": "📌" if has_cursor else "",
-			"hint": "Assign selected biome to this selector slot",
-		})
+		set_action_info("R", {"label": "—"})
 		set_action_info("F", {"label": "—"})
 	else:
 		# FRAME_BRIDGES, FRAME_WHOLE, FRAME_MATRIX — no active QERF verbs yet
@@ -234,18 +196,18 @@ func _refresh_label() -> void:
 		var idx := frame_ids.find(frame_id)
 		var total := frame_ids.size()
 		var page_text := "%d/%d" % [idx + 1 if idx >= 0 else 1, total if total > 0 else 1]
-		var subtitle := "TYUIOP jump · ESC close"
+		var subtitle := "ESC close"
 		if frame_id == FRAME_NETWORK and _network_selected >= 0 and _network_selected < _network_edges.size():
 			var edge: Dictionary = _network_edges[_network_selected]
 			var edge_b := str(edge.get("b", ""))
 			if bool(edge.get("faction_edge", false)):
 				edge_b = "★%s" % edge_b
-			subtitle = "Selected %s ⊗ %s · C opens contracts" % [
+			subtitle = "Selected %s ⊗ %s · R opens Deals" % [
 				str(edge.get("a", "")),
 				edge_b,
 			]
 		elif frame_id == FRAME_MAP:
-			subtitle = "Bind biomes to TYUIOP · TYUIOP slot · GHJKL; biome · R bind · Q clear · ESC leave"
+			subtitle = "GHJKL; pick a place · ESC leave"
 		_frame_label.text = "[ %s ]  page %s  ·  %s" % [
 			FRAME_LABELS_LOCAL.get(frame_id, frame_id),
 			page_text,
@@ -258,7 +220,7 @@ func _refresh_label() -> void:
 			FRAME_BRIDGES:
 				_hint_label.text = "G bridges · H gates · J links  — three views of inter-qubit & inter-biome structure."
 			FRAME_MAP:
-				_hint_label.text = "Map binds biomes to TYUIOP keys — press the slot key (T..P), pick a biome (G..;), R binds, Q clears. ESC leaves Map (or click another tab)."
+				_hint_label.text = _map_hint_text()
 			FRAME_LIVE:
 				_hint_label.text = "Ranked by recent chatter activity. E opens the biome inspector."
 			FRAME_WHOLE:
@@ -284,112 +246,98 @@ func _rebuild_body() -> void:
 	_refresh_label()
 
 # =============================================================================
-# SELECTOR — biome cards / pair-scope handoff page
+# SELECTOR — the charted places, read-only
 # =============================================================================
 
-## Map frame: slot-binding editor for the TYUIOP biome row.
+## Map frame: the charted places of the world tree, read-only.
 ##
-## Mirrors how Network selects an inter-biome relation (an edge) — Map selects
-## which biome lives on each TYUIOP key (a vertex binding). Together they edit
-## the inter-biome topology: nodes here, edges there.
-##
-## Keys (Map frame only — TYUIOP is consumed for slot picking instead of
-## frame-jumping; see KEYBOARD_GRAMMAR.md "Frame-local TYUIOP override"):
-##   TYUIOP   pick the target slot (T = slot 0 .. P = slot 5)
-##   GHJKL;   cursor over the unlocked biome list
-##   W / S    page biomes (when more than 6 unlocked)
-##   R        bind cursor biome → target slot (commit)
-##   Q        clear target slot
-##   ESC      close N entirely (the only key exit — Map deliberately eats
-##            TYUIOP for slot picking, so the frame row is keyboard-dead here;
-##            click a tab to switch frames instead)
+## Keys (Map frame only):
+##   GHJKL;   cursor over the charted places (tree order)
+##   page keys (InputBindingRegistry.MENU_PAGE_*)   page the places (when more than 6 are charted)
+##   ESC      close N entirely
 func _build_map_view() -> void:
-	_ensure_slot_signal_wired()
 	var biomes := _get_all_biomes()
 	var abm = _resolve_abm()
+	var farm = InstrumentLocator.resolve_active_farm_main_loop()
 
-	# Cache unlocked biome list (biome rebinding only operates on unlocked).
-	_map_unlocked_biomes = []
-	if abm != null and abm.has_method("get_biome_order"):
-		_map_unlocked_biomes = abm.get_biome_order()
-	if _map_unlocked_biomes.is_empty():
-		# Fall back to anything BiomeRegistry knows about (covers headless).
-		var names: Array = biomes.keys()
-		names.sort()
-		for n in names:
-			_map_unlocked_biomes.append(str(n))
-	_map_biome_idx = clampi(_map_biome_idx, 0, maxi(0, _map_unlocked_biomes.size() - 1))
-	var slot_count: int = abm.get_slot_count() if abm != null and abm.has_method("get_slot_count") else 6
-	_map_target_slot = clampi(_map_target_slot, 0, maxi(0, slot_count - 1))
+	# The places the world tree has charted, parents before their insides.
+	_map_charted_biomes = []
+	if farm != null and farm.get("world_tree") != null:
+		_map_charted_biomes = farm.world_tree.charted_names()
+	_map_biome_idx = clampi(_map_biome_idx, 0, maxi(0, _map_charted_biomes.size() - 1))
 
 	var hdr := Label.new()
-	hdr.text = "TYUIOP bindings  ·  %d slots  ·  %d unlocked biomes" % [slot_count, _map_unlocked_biomes.size()]
+	hdr.text = "%d charted places" % _map_charted_biomes.size()
 	hdr.add_theme_font_size_override("font_size", 14)
 	hdr.add_theme_color_override("font_color", Color(0.9, 0.85, 0.5))
 	_body_box.add_child(hdr)
 
 	var sub := Label.new()
-	sub.text = "TYUIOP pick slot  ·  GHJKL; pick biome  ·  R bind  ·  Q clear  ·  ESC leave Map"
+	sub.text = _map_sub_text()
 	sub.add_theme_font_size_override("font_size", 11)
 	sub.add_theme_color_override("font_color", COLOR_MUTED)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body_box.add_child(sub)
 
-	# Slot strip — one row per TYUIOP slot, target highlighted.
-	_body_box.add_child(_map_make_spacer(4))
-	for s in range(slot_count):
-		_body_box.add_child(_make_map_slot_row(s, abm))
-
-	# Biome list — GHJKL; cursor.
+	# Place list — GHJKL; cursor.
 	_body_box.add_child(_map_make_spacer(8))
-	if _map_unlocked_biomes.is_empty():
+	if _map_charted_biomes.is_empty():
 		var empty := Label.new()
-		empty.text = "No unlocked biomes yet."
+		empty.text = "No charted places yet."
 		empty.add_theme_font_size_override("font_size", 12)
 		empty.add_theme_color_override("font_color", COLOR_MUTED)
 		_body_box.add_child(empty)
 		return
 
-	var visible_count: int = mini(_map_unlocked_biomes.size(), NETWORK_HOMEROW.size())
-	var page_start: int = int(float(_map_biome_idx) / float(NETWORK_HOMEROW.size())) * NETWORK_HOMEROW.size()
-	var page_end: int = mini(page_start + NETWORK_HOMEROW.size(), _map_unlocked_biomes.size())
-	visible_count = page_end - page_start
+	var page_start: int = _map_page_start()
+	var page_end: int = mini(page_start + NETWORK_HOMEROW.size(), _map_charted_biomes.size())
+	var visible_count: int = page_end - page_start
 	for i in range(visible_count):
 		var idx: int = page_start + i
 		_body_box.add_child(_make_map_biome_row(idx, NETWORK_HOMEROW[i], biomes, abm))
 
-func _make_map_slot_row(slot_idx: int, abm) -> Control:
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 10)
-	var is_target := (slot_idx == _map_target_slot)
-	var slot_key: String = abm.get_slot_key(slot_idx) if abm != null and abm.has_method("get_slot_key") else "?"
-	var bound: String = abm.get_biome_for_slot(slot_idx) if abm != null and abm.has_method("get_biome_for_slot") else ""
-	var key_lbl := Label.new()
-	key_lbl.text = "[%s]" % slot_key
-	key_lbl.add_theme_font_size_override("font_size", 12)
-	key_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_KEY_CHIP if is_target else COLOR_MUTED)
-	key_lbl.custom_minimum_size = Vector2(40, 0)
-	hbox.add_child(key_lbl)
-	var name_lbl := Label.new()
-	name_lbl.text = ("▸ " if is_target else "  ") + (bound if bound != "" else "—")
-	name_lbl.add_theme_font_size_override("font_size", 13)
-	if is_target:
-		name_lbl.add_theme_color_override("font_color", COLOR_HIGHLIGHT)
-	elif bound == "":
-		name_lbl.add_theme_color_override("font_color", COLOR_MUTED)
-	else:
-		name_lbl.add_theme_color_override("font_color", UIStyleFactory.COLOR_HEADER)
-	hbox.add_child(name_lbl)
-	return hbox
+func _map_page_count() -> int:
+	return maxi(1, ceili(float(_map_charted_biomes.size()) / float(NETWORK_HOMEROW.size())))
 
-func _make_map_biome_row(idx: int, slot_key: String, _biomes: Dictionary, abm) -> Control:
+
+## The first absolute place on the page the cursor is on.
+func _map_page_start() -> int:
+	return (_map_biome_idx / NETWORK_HOMEROW.size()) * NETWORK_HOMEROW.size()
+
+
+func _map_page_keys() -> String:
+	return "%s/%s" % [InputBindingRegistry.menu_page_key_label(InputBindingRegistry.MENU_PAGE_PREV_KEYCODES),
+		InputBindingRegistry.menu_page_key_label(InputBindingRegistry.MENU_PAGE_NEXT_KEYCODES)]
+
+
+func _map_sub_text() -> String:
+	var text := "GHJKL; pick place  ·  ESC leave Map"
+	if _map_page_count() > 1:
+		text += "  ·  %s page %d/%d" % [_map_page_keys(), _map_page_start() / NETWORK_HOMEROW.size() + 1, _map_page_count()]
+	return text
+
+
+func _map_hint_text() -> String:
+	var paging := ", %s pages" % _map_page_keys() if _map_charted_biomes.size() > NETWORK_HOMEROW.size() else ""
+	return "Map lists the charted places of the world tree — GHJKL; moves the cursor%s. ESC leaves Map." % paging
+
+
+## Step the page of places; the cursor lands on the page's first place.
+func _map_step_page(step: int) -> void:
+	var page: int = clampi(_map_page_start() / NETWORK_HOMEROW.size() + step, 0, _map_page_count() - 1)
+	var idx: int = page * NETWORK_HOMEROW.size()
+	if idx == _map_biome_idx or idx >= _map_charted_biomes.size():
+		return
+	_map_biome_idx = idx
+	_update_action_labels()
+	_rebuild_body()
+
+
+func _make_map_biome_row(idx: int, slot_key: String, _biomes: Dictionary, _abm) -> Control:
 	var hbox := HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 10)
 	var is_selected := (idx == _map_biome_idx)
-	var biome_name: String = str(_map_unlocked_biomes[idx])
-	var bound_to: int = -1
-	if abm != null and abm.has_method("get_slot_for_biome"):
-		bound_to = abm.get_slot_for_biome(biome_name)
+	var biome_name: String = str(_map_charted_biomes[idx])
 	var key_lbl := Label.new()
 	key_lbl.text = "[%s]" % slot_key
 	key_lbl.add_theme_font_size_override("font_size", 12)
@@ -403,13 +351,6 @@ func _make_map_biome_row(idx: int, slot_key: String, _biomes: Dictionary, abm) -
 	name_lbl.add_theme_color_override("font_color", COLOR_HIGHLIGHT if is_selected else UIStyleFactory.COLOR_HEADER)
 	name_lbl.custom_minimum_size = Vector2(220, 0)
 	hbox.add_child(name_lbl)
-	if bound_to >= 0:
-		var bound_lbl := Label.new()
-		var bound_key: String = abm.get_slot_key(bound_to) if abm != null and abm.has_method("get_slot_key") else "?"
-		bound_lbl.text = "(on %s)" % bound_key
-		bound_lbl.add_theme_font_size_override("font_size", 11)
-		bound_lbl.add_theme_color_override("font_color", COLOR_MUTED)
-		hbox.add_child(bound_lbl)
 	return hbox
 
 func _map_make_spacer(h: int) -> Control:
@@ -425,22 +366,6 @@ func _resolve_abm():
 	if Engine.get_main_loop() and Engine.get_main_loop().root:
 		return Engine.get_main_loop().root.get_node_or_null("ActiveBiomeManager")
 	return null
-
-func _ensure_slot_signal_wired() -> void:
-	if _map_slot_signal_connected:
-		return
-	var abm = _resolve_abm()
-	if abm == null:
-		return
-	if not abm.has_signal("slot_assignment_changed"):
-		return
-	if not abm.slot_assignment_changed.is_connected(_on_slot_assignment_changed):
-		abm.slot_assignment_changed.connect(_on_slot_assignment_changed)
-	_map_slot_signal_connected = true
-
-func _on_slot_assignment_changed(_slot_idx: int, _biome_name: String) -> void:
-	if frame_id == FRAME_MAP and is_active:
-		_rebuild_body()
 
 # =============================================================================
 # BRIDGES — factions admitted to multiple biomes (lateral structure)
@@ -518,7 +443,7 @@ func _make_bridge_row(faction_name: String, biomes_for_faction: Array) -> Contro
 	hbox.add_child(span_lbl)
 
 	var faction_lbl := Label.new()
-	faction_lbl.text = faction_name
+	faction_lbl.text = FactionRegistry.display_name(faction_name)
 	faction_lbl.add_theme_font_size_override("font_size", 13)
 	faction_lbl.add_theme_color_override("font_color", COLOR_BRIDGE_FACTION)
 	faction_lbl.custom_minimum_size = Vector2(180, 0)
@@ -677,7 +602,8 @@ func _build_whole_view() -> void:
 		]))
 	var admitted: Array = active.get_admitted_factions() if active.has_method("get_admitted_factions") else []
 	if not admitted.is_empty():
-		_body_box.add_child(_whole_kv("admitted factions", ", ".join(admitted)))
+		_body_box.add_child(_whole_kv("admitted factions",
+			", ".join(admitted.map(func(n): return FactionRegistry.display_name(str(n))))))
 	# Dissipation count. Openness is a place: read THIS biome's regime, not the
 	# global switch — a wet landmark runs live terms even while the world is
 	# sealed, and the island reports 0 forever.
@@ -782,13 +708,10 @@ var _network_detail_open: bool = false
 var _live_selected: int = 0
 var _live_sorted_biomes: Array = []
 
-# Map (Selector) frame: slot-binding editor for the TYUIOP biome row.
-# _map_biome_idx is the cursor position over the unlocked biome list;
-# _map_target_slot is which TYUIOP slot (0..5 = T..P) the next R/Q acts on.
+# Map frame: the charted places of the world tree. _map_biome_idx is the cursor
+# position over that list. The frame only reads the tree.
 var _map_biome_idx: int = 0
-var _map_target_slot: int = 0
-var _map_unlocked_biomes: Array = []  # cached during _build_map_view
-var _map_slot_signal_connected: bool = false
+var _map_charted_biomes: Array = []  # cached during _build_map_view
 
 # Bridges sub-section paginator (G=bridges, H=gates, J=links).
 var _bridges_section: int = BRIDGES_SECTION_BRIDGES
@@ -897,7 +820,7 @@ func _build_network_summary_card(live_count: int, faction_count: int) -> Control
 	row.add_child(network_lbl)
 
 	var handoff_text := "Ready" if (_network_selected >= 0 and _network_selected < _network_edges.size()) else "Pick a relation"
-	var handoff_lbl := _make_summary_block("C handoff", handoff_text)
+	var handoff_lbl := _make_summary_block("Deals handoff", handoff_text)
 	row.add_child(handoff_lbl)
 
 	return panel
@@ -942,7 +865,7 @@ func _build_network_selection_card() -> Control:
 	hint.add_theme_font_size_override("font_size", 10)
 	hint.add_theme_color_override("font_color", COLOR_MUTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.text = "C transfers the selected relation into the contract board. E opens or closes the detail panel."
+	hint.text = "R opens Deals with the selected relation. E opens or closes the detail panel."
 	vbox.add_child(hint)
 
 	return panel
@@ -986,7 +909,7 @@ func _network_hint_text() -> String:
 	var edge_b := str(edge.get("b", ""))
 	if bool(edge.get("faction_edge", false)):
 		edge_b = "★%s" % edge_b
-	return "Selected: %s ⊗ %s · C opens the contract board" % [
+	return "Selected: %s ⊗ %s · R opens Deals" % [
 		str(edge.get("a", "")),
 		edge_b,
 	]
@@ -1142,7 +1065,8 @@ func _make_network_detail_panel(edge: Dictionary) -> Control:
 					bridges_shared.append(str(f))
 			if not bridges_shared.is_empty():
 				var bridge_lbl := Label.new()
-				bridge_lbl.text = "  admitted bridges: %s" % ", ".join(bridges_shared)
+				bridge_lbl.text = "  admitted bridges: %s" % ", ".join(
+					bridges_shared.map(func(n): return FactionRegistry.display_name(str(n))))
 				bridge_lbl.add_theme_font_size_override("font_size", 11)
 				bridge_lbl.add_theme_color_override("font_color", COLOR_BRIDGE_FACTION)
 				bridge_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1172,7 +1096,7 @@ func _make_network_detail_panel(edge: Dictionary) -> Control:
 	vbox.add_child(score_lbl)
 
 	var hint := Label.new()
-	hint.text = "  F flattens · press C to open the contract board for this relation"
+	hint.text = "  F flattens · R opens Deals for this relation"
 	hint.add_theme_font_size_override("font_size", 10)
 	hint.add_theme_color_override("font_color", COLOR_MUTED)
 	vbox.add_child(hint)
@@ -1379,32 +1303,26 @@ func _on_unhandled_key(keycode: int, _event) -> bool:
 				_rebuild_body()
 			return true
 		elif frame_id == FRAME_MAP:
-			if idx < _map_unlocked_biomes.size():
-				_map_biome_idx = idx
+			var place: int = _map_page_start() + idx
+			if place < _map_charted_biomes.size():
+				_map_biome_idx = place
 				_update_action_labels()
 				_rebuild_body()
 			return true
-	# Map frame: TYUIOP is consumed for slot picking — frame-local override
-	# of the surface's normal frame-jump dispatch. Returning true keeps the
-	# press from reaching super._on_unhandled_key (which would jump frames).
-	# Players leave Map via ESC, or by clicking another tab in the frame row.
-	# NOT via [ or ]: [ opens the Neighborhood Graph and ] is a PAID fractal
-	# dive — four on-screen hints used to advertise "[/]" here (2026-08-10).
-	if frame_id == FRAME_MAP and SLOT_KEYCODES.has(keycode):
-		_map_target_slot = int(SLOT_KEYCODES[keycode])
-		_update_action_labels()
-		_rebuild_body()
-		return true
-	# Defer to base Surface for TYUIOP frame-jumping on every other frame.
-	return super._on_unhandled_key(keycode, _event)
+
+	if frame_id == FRAME_MAP:
+		if InputBindingRegistry.is_menu_page_prev_key(keycode):
+			_map_step_page(-1)
+			return true
+		if InputBindingRegistry.is_menu_page_next_key(keycode):
+			_map_step_page(1)
+			return true
+
+	return false
 
 func _on_action_q() -> void:
-	# Map frame: Q = screw-out / clear the target TYUIOP slot.
-	if frame_id == FRAME_MAP:
-		var abm = _resolve_abm()
-		if abm != null and abm.has_method("clear_slot"):
-			abm.clear_slot(_map_target_slot)
-		# Body rebuilds on slot_assignment_changed signal.
+	# Q has no verb on any frame here yet.
+	pass
 
 func _on_action_e() -> void:
 	# E = pause + inspect inline. Only opens panels; never closes them (F flattens).
@@ -1417,29 +1335,18 @@ func _on_action_e() -> void:
 			_rebuild_body()
 
 func _on_action_r() -> void:
-	# R = screw in. On Network: open contracts. On Live: drill into B. On Map:
-	# bind the cursor biome to the target TYUIOP slot (commit the binding).
+	# R = screw in. On Network: open contracts. On Live: drill into B.
 	if frame_id == FRAME_NETWORK:
-		# Advance to the contract board (C) with this edge already scoped.
+		# Open Deals with this edge already scoped.
 		if _network_selected < 0 or _network_selected >= _network_edges.size():
 			return
 		_update_pending_pair_scope()
-		var pair_scope_host = _resolve_pending_pair_scope_host()
-		if pair_scope_host != null and pair_scope_host.has_method("show_overlay"):
-			pair_scope_host.show_overlay("contracts")
-		elif pair_scope_host != null and pair_scope_host.has_method("toggle_overlay"):
-			pair_scope_host.toggle_overlay("contracts")
+		var host = _resolve_pending_pair_scope_host()
+		if host != null:
+			host.show_page(MenuRegistry.PAGE_DEALS)
 	elif frame_id == FRAME_LIVE:
 		if _live_selected < _live_sorted_biomes.size():
 			_activate_biome(str(_live_sorted_biomes[_live_selected]))
-	elif frame_id == FRAME_MAP:
-		if _map_biome_idx < 0 or _map_biome_idx >= _map_unlocked_biomes.size():
-			return
-		var biome_name := str(_map_unlocked_biomes[_map_biome_idx])
-		var abm = _resolve_abm()
-		if abm != null and abm.has_method("set_slot_assignment"):
-			abm.set_slot_assignment(_map_target_slot, biome_name)
-		# Body rebuilds on slot_assignment_changed signal.
 
 func _on_action_f() -> void:
 	if frame_id == FRAME_NETWORK and _network_detail_open:
@@ -1457,12 +1364,12 @@ func _update_pending_pair_scope() -> void:
 	if pair_scope_host != null and pair_scope_host.has_method("set_pending_pair_scope"):
 		pair_scope_host.set_pending_pair_scope(str(edge.a), str(edge.b))
 
+## The OverlayManager: the pair scope is handed to it, and it opens the page. It is the
+## overlays' sibling under the shell, not their parent.
 func _resolve_pending_pair_scope_host():
-	var n: Node = self
-	while n != null:
-		if n.has_method("set_pending_pair_scope"):
-			return n
-		n = n.get_parent()
+	var shell = InstrumentLocator.resolve_player_shell(self)
+	if shell != null and "overlay_manager" in shell:
+		return shell.overlay_manager
 	return null
 
 func _build_live_view() -> void:
@@ -1561,7 +1468,7 @@ func _build_between_lines(se) -> void:
 	for ev in lines:
 		var glyph = ev.get("glyph", {})
 		var lbl := Label.new()
-		lbl.text = "%s:  %s" % [str(ev.get("faction", "")), str(glyph.get("sentence", "")) if glyph is Dictionary else ""]
+		lbl.text = "%s:  %s" % [FactionRegistry.display_name(str(ev.get("faction", ""))), str(glyph.get("sentence", "")) if glyph is Dictionary else ""]
 		lbl.add_theme_font_size_override("font_size", 11)
 		lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1601,7 +1508,7 @@ func _make_live_row(biome_name: String, entry: Dictionary, is_selected: bool, ke
 
 	var faction_names: Array = entry.get("factions", {}).keys()
 	var faction_lbl := Label.new()
-	faction_lbl.text = ", ".join(faction_names)
+	faction_lbl.text = ", ".join(faction_names.map(func(n): return FactionRegistry.display_name(str(n))))
 	faction_lbl.add_theme_font_size_override("font_size", 11)
 	faction_lbl.add_theme_color_override("font_color", COLOR_BRIDGE_FACTION)
 	faction_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1652,7 +1559,7 @@ func get_visible_data() -> Dictionary:
 			"tension": float(edge.get("tension", 0.0)),
 			"shared_count": shared_list.size(),
 		}
-		payload["handoff_target"] = "C"
+		payload["handoff_target"] = MenuRegistry.PAGE_DEALS
 		payload["handoff_ready"] = true
 		payload["selected_edge_label"] = "%s ⊗ %s" % [
 			str(edge.get("a", "")),
@@ -1661,9 +1568,9 @@ func get_visible_data() -> Dictionary:
 		payload["selected_edge_summary"] = _network_relation_summary(edge)
 		payload["network_hint"] = _network_hint_text()
 	elif frame_id == FRAME_MAP:
-		payload["handoff_target"] = "C"
+		payload["handoff_target"] = MenuRegistry.PAGE_DEALS
 		payload["handoff_ready"] = false
-		payload["network_hint"] = "Browse biomes here; use Network to seed C with a relation."
+		payload["network_hint"] = "Browse biomes here; use Network to seed Deals with a relation."
 	elif frame_id == FRAME_BRIDGES:
 		payload["network_hint"] = "Bridges show which factions travel across multiple biomes."
 	if frame_id == FRAME_BRIDGES:

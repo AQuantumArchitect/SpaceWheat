@@ -12,12 +12,11 @@
         "⚙": 100,
         "🔥": 100
     },
-    "unlocked_biomes": [
+    "charted": [
         "StarterForest",
-        "Village",
-        "BioticFlux"
+        "Village"
     ],
-    "active_biome": "BioticFlux",
+    "active_biome": "TheDemos",
     "known_icons": [
         {
             "north": "🌾",

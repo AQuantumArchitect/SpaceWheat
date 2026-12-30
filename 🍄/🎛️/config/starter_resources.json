@@ -31,7 +31,7 @@
     {"north": "🌾", "south": "👥"}
   ],
 
-  "unlocked_biomes": ["StarterForest", "Village"],
+  "charted": ["StarterForest", "Village"],
   "active_biome": "Village",
 
   "economy_notes": {
@@ -51,7 +51,6 @@
     "attend": "1 🍞",
     "measure": "1 ❄️",
     "reap": "1 🍼",
-    "discover_biome": "4 🦅",
     "lindblad_pump": "8 ⚡",
     "lindblad_drain": "8 ⚡"
   }

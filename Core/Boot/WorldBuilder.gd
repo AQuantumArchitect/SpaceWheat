@@ -4,13 +4,12 @@ extends RefCounted
 ## Materializes the simulation world from a hydrated GameState.
 ##
 ## Owns:
-## - Initial biome loading loop (boot_initial_biomes)
-## - Single-biome load path used at boot AND runtime (load_biome — called by Farm.discover_biome)
+## - Initial biome loading loop (boot_initial_biomes): the charted places of the world tree
+## - Single-biome load path used at boot AND runtime (load_biome — called by Farm.build_inside)
 ## - Operator rebuild decisions and execution
 ## - Lookahead buffer priming
 ## - Quantum instrument creation
 ## - Simulation start
-## - BIOME_ORDER sync to ActiveBiomeManager / ObservationFrame
 ##
 ## Pure builder; no view-side concerns. BootManager owns orchestration; WorldBuilder owns materialization.
 
@@ -52,7 +51,7 @@ func should_rebuild_biome_operators(farm: Node) -> bool:
 	return false
 
 
-func boot_initial_biomes(farm: Node, state, session_loader) -> Dictionary:
+func boot_initial_biomes(farm: Node, state, _session_loader = null) -> Dictionary:
 	if not farm:
 		return {"success": false, "error": "farm_null", "message": "Farm not provided"}
 	if not state:
@@ -60,29 +59,35 @@ func boot_initial_biomes(farm: Node, state, session_loader) -> Dictionary:
 	if not farm.get("grid") or not farm.get("grid_config"):
 		return {"success": false, "error": "farm_uninitialized", "message": "Farm core systems not initialized"}
 
-	var resolve_result: Dictionary = session_loader.resolve_initial_biome_names(state)
-	if not bool(resolve_result.get("success", false)):
-		return resolve_result
-	var biome_names: Array[String] = resolve_result.get("biomes", [])
+	# The world tree says which places exist and which are charted: a saved tree
+	# whole, or the campaign's rows with the places an older save named.
+	var tree: WorldTree = WorldTree.from_state(state)
+	tree.bind_farm(farm)
+	farm.world_tree = tree
+	if tree.root == "":
+		return {"success": false, "error": "no_biomes", "message": "The world tree has no root"}
 
-	var active_biome := str(state.active_biome_name) if "active_biome_name" in state else ""
-	if active_biome == "":
-		return {"success": false, "error": "active_biome_empty", "message": "GameState.active_biome_name is empty"}
-	if active_biome not in biome_names:
-		return {
-			"success": false,
-			"error": "active_biome_not_loaded",
-			"message": "Active biome '%s' is not in unlocked_biomes" % active_biome
-		}
-
+	# The authored charted places boot parents first; the generated insides a
+	# saved tree holds are rebuilt from their seeds when the state is applied.
 	var loaded: Array[String] = []
 	var failures: Array[String] = []
-	for biome_name in biome_names:
+	for id in tree.charted_ids():
+		if not tree.is_authored(id):
+			continue
+		var biome_name := str(tree.nodes[id].get("name", ""))
 		var result = load_biome(biome_name, farm)
 		if result.get("success", false):
 			loaded.append(biome_name)
 		else:
 			failures.append("%s: %s" % [biome_name, result.get("message", "unknown error")])
+	# A place an older save charted that the world has no row for is built so its
+	# saved state has somewhere to land, then closed with its payout.
+	for biome_name in tree.unplaced:
+		if _biome_registry.get_by_name(biome_name) == null:
+			continue
+		var unplaced_result = load_biome(biome_name, farm)
+		if unplaced_result.get("success", false):
+			farm.note_unplaced_biome(biome_name)
 
 	if not failures.is_empty():
 		return {
@@ -91,37 +96,14 @@ func boot_initial_biomes(farm: Node, state, session_loader) -> Dictionary:
 			"message": "Initial biome load failed (%s)" % "; ".join(failures)
 		}
 
-	sync_biome_progression_autoloads(state)
+	var stood: Dictionary = farm.stand_in(tree.current())
+	if not bool(stood.get("success", false)):
+		push_warning("WorldBuilder: could not stand in %s at boot: %s" % [tree.current(), str(stood.get("message", ""))])
 	_verbose.info("boot", "✓", "Initial biomes loaded: %s" % ", ".join(loaded))
 	return {
 		"success": true,
 		"loaded": loaded,
 	}
-
-
-func sync_biome_progression_autoloads(state) -> void:
-	var loaded: Array[String] = state.unlocked_biomes.duplicate()
-	var active_biome := str(state.active_biome_name)
-
-	# RefCounted has no Node scope; resolve via main loop where available.
-	# ObservationFrame is the single authority for biome order (slop-patrol
-	# Tier 3); its biome_order_changed signal fans out to ActiveBiomeManager.
-	var observation_frame = (Engine.get_main_loop().root.get_node_or_null("/root/ObservationFrame") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
-	if observation_frame:
-		if observation_frame.has_method("set_biome_order"):
-			observation_frame.set_biome_order(loaded)
-		if observation_frame.has_method("set_neutral_biome"):
-			observation_frame.set_neutral_biome(active_biome)
-
-	var active_biome_manager = (Engine.get_main_loop().root.get_node_or_null("/root/ActiveBiomeManager") if Engine.get_main_loop() and Engine.get_main_loop().root else null)
-	if active_biome_manager:
-		if active_biome_manager.has_method("set_biome_order"):
-			# Idempotent: the mirror applies locally and only writes back to
-			# the authority if it has diverged (covers partial headless boots
-			# and the window before ABM's deferred signal connect).
-			active_biome_manager.set_biome_order(loaded)
-		if active_biome_manager.has_method("set_active_biome"):
-			active_biome_manager.set_active_biome(active_biome)
 
 
 func stage_core_systems(farm: Node) -> void:
@@ -228,7 +210,7 @@ func stage_start_simulation(farm: Node) -> void:
 	# The Gallery: postcards — F12 captures the view with a physics watermark
 	# strip in the pixels + a sidecar certificate (user://postcards/).
 	PostcardCapture.maybe_attach(farm)
-	# No boot keymap toast. The 1D lane auto-accepts onto the banner; optional
+	# No boot keymap toast. Lessons sign themselves onto the banner; optional
 	# doors wait on the Arc. A chip-legend signpost here was leftover chrome
 	# from before that law, and it doubled the first-minute cards.
 
@@ -246,7 +228,9 @@ func ensure_quantum_instrument(farm: Node):
 	return instrument
 
 
-## Unified biome loading - single source of truth for boot AND runtime (Farm.discover_biome).
+## Unified biome loading - single source of truth for boot AND runtime
+## (Farm.build_inside for an authored place). It is both halves: build the
+## biome from the registry, then install it.
 ## Order: 1. Load script & instantiate, 2. Register with grid, 3. Assign plots,
 ##        4. Rebuild quantum operators, 5. Register with batcher, 6. Emit signals.
 func load_biome(biome_name: String, farm: Node) -> Dictionary:
@@ -272,7 +256,15 @@ func load_biome(biome_name: String, farm: Node) -> Dictionary:
 				"already_loaded": true
 			}
 
-	# ====== STEP 1: LOAD & INSTANTIATE FROM REGISTRY ======
+	var built: Dictionary = _build_from_registry(biome_name, farm)
+	if not bool(built.get("success", false)):
+		return built
+	return install_biome(biome_name, built.get("biome"), farm)
+
+
+## STEP 1: load and instantiate an authored biome from the registry. Nothing is
+## registered: the biome is built off-tree and handed to install_biome.
+func _build_from_registry(biome_name: String, farm: Node) -> Dictionary:
 	var biome = null
 	var result = BiomeBuilder.build_from_registry(biome_name, farm.grid, {"skip_tree_add": true})
 
@@ -285,7 +277,13 @@ func load_biome(biome_name: String, farm: Node) -> Dictionary:
 	if not biome:
 		_verbose.error("boot", "❌", "Failed to load biome: %s" % biome_name)
 		return {"success": false, "error": "load_failed", "message": "Could not load biome for '%s'" % biome_name}
+	return {"success": true, "biome": biome}
 
+
+## Steps 2 to 7, shared by an authored place and a generated inside: attach the
+## built biome to the farm, register it with the grid, assign its plots, build
+## its operators, register it with the batcher, announce it.
+func install_biome(biome_name: String, biome: Node, farm: Node) -> Dictionary:
 	# Registry-built biomes are created off-tree. They still need a real owner so
 	# _exit_tree() runs and the runtime graph is released on session shutdown.
 	if biome.get_parent() == null:
@@ -310,7 +308,7 @@ func load_biome(biome_name: String, farm: Node) -> Dictionary:
 	_verbose.debug("boot", "✓", "Assigned plots for '%s'" % biome_name)
 
 	# ====== STEP 4: STORE METADATA ======
-	farm.set_meta(biome_name.to_lower() + "_biome", biome)
+	farm.set_meta(biome_meta_key(biome_name), biome)
 
 	# ====== STEP 5: REBUILD OPERATORS ======
 	# CRITICAL: Must happen BEFORE batcher registration.
@@ -380,3 +378,13 @@ func load_biome(biome_name: String, farm: Node) -> Dictionary:
 		"biome_ref": biome,
 		"already_loaded": false
 	}
+
+
+## Preserve old keys for simple names. Faction names can contain spaces and
+## apostrophes, and a generated inside is named FX_<hash>. Encode those names
+## losslessly without changing the grid id.
+static func biome_meta_key(biome_name: String) -> String:
+	var key := biome_name.to_lower() + "_biome"
+	if key.is_valid_identifier():
+		return key
+	return "world_" + biome_name.to_utf8_buffer().hex_encode() + "_biome"

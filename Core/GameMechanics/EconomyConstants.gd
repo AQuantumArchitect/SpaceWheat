@@ -26,7 +26,7 @@ const MIDWIFE_EMOJI: String = "🍼"
 ## Every FIXED cost now lives in the canonical Core/Config/FarmVariableGraph/default.jsonl
 ## (action_costs.* and gate_costs.*), loaded at boot and read via FarmEconomy's
 ## get_overridden_action_cost / get_overridden_gate_cost. There is deliberately NO static
-## cost table here — code holds only the DYNAMIC cost formulas below (inject / remove_icon /
+## cost table here — code holds only the DYNAMIC cost formulas below (inject / cull /
 ## spark / lindblad), whose cost depends on runtime context. One source of truth, no
 ## code-default fallback fighting the JSONL.
 
@@ -117,8 +117,8 @@ static func get_icon_injection_cost(south_emoji: String) -> Dictionary:
 
 
 static func get_icon_entry_cost(south_emoji: String, depth: int) -> Dictionary:
-	# Cost to DESCEND into a fractal child world (action_enter_icon →
-	# FractalWorldService.enter_icon). Same base formula as icon injection (4
+	# Cost to chart a generated inside (WorldTree.price → Farm.chart).
+	# Same base formula as icon injection (4
 	# south-pole emoji + 10 🌱), scaled by (depth + 1) so each deeper fractal
 	# layer costs proportionally more: depth 0 → 1×, depth 3 → 4× at the
 	# atlas's existing depth_cap. Ascending stays completely free.
@@ -280,7 +280,7 @@ static func get_action_cost(action: String, context: Dictionary = {}) -> Diction
 	# Get cost dictionary for an action.
 
 	# Args:
-	# action: Action name (attend, measure, reap, discover_biome, inject_icon, lindblad_pump, lindblad_drain)
+	# action: Action name (attend, measure, reap, chart, inject_icon, lindblad_pump, lindblad_drain)
 	# context: Optional context for dynamic costs (e.g., {south_emoji: "🌾"})
 
 	# Returns:
@@ -293,16 +293,15 @@ static func get_action_cost(action: String, context: Dictionary = {}) -> Diction
 	var normalized_action = normalize_action_id(action)
 	if normalized_action == ActionIds.INJECT_ICON:
 		return get_icon_injection_cost(context.get("south_emoji", ""))
-	if normalized_action == ActionIds.ENTER_ICON:
+	if normalized_action == ActionIds.CHART:
 		# HAZARD: FarmEconomy.get_overridden_action_cost checks the
 		# action_costs JSONL override table BEFORE this dynamic branch ever
-		# runs. If a future "enter_icon" row is ever added to that table, it
-		# will silently ignore context.south_emoji/depth and this per-depth
-		# scaling becomes dead code. Don't add that row without also teaching
-		# the override lookup to fall through for enter_icon (or updating
-		# this comment to explain why not).
-		return get_icon_entry_cost(context.get("south_emoji", ""), int(context.get("depth", 0)))
-	if normalized_action == "remove_icon":
+		# runs. If a future "chart" row is ever added to that table, it
+		# will silently ignore context.price and the tree's own prices
+		# (WorldTree.price) become dead code. Don't add that row.
+		var price = context.get("price", {})
+		return price.duplicate() if price is Dictionary else {}
+	if normalized_action == "cull":
 		# Always dynamic: get_icon_removal_cost("","") returns the base, context adds poles.
 		return get_icon_removal_cost(context.get("north_emoji", ""), context.get("south_emoji", ""))
 	if normalized_action in [ActionIds.LINDBLAD_PUMP, ActionIds.LINDBLAD_DRAIN]:

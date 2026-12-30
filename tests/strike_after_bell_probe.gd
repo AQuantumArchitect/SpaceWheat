@@ -4,11 +4,11 @@ extends SceneTree
 ##
 ## Boots the real game headless (AppRoot path), all by hardware-style keys:
 ##   U (its slot)     Starter Forest
-##   Ace (8) G F      attend plot G
-##   E                pause the world (the player's pause; the banner's "more")
+##   Captain G F      attend plot G
+##   Ace E            pause the world (the player's pause; the banner's "more")
 ##   (prep)           project registers 0 and 1 onto |0⟩, so H + CNOT makes Φ+
-##   9 ⇧G ⇧H R Q      Operator: mark G and H, Gate, Bell
-##   8 G R            Ace: strike G
+##   Operator ⇧G ⇧H R Q: mark G and H, Gate, Bell
+##   Ace G R          strike G
 ## and prints one line:
 ##
 ##   BELL_STRIKE {"paused", "bell": {...}, "strike": {...}, "after": {...}, "frames": [...]}
@@ -25,6 +25,8 @@ extends SceneTree
 ## locked until the lesson opens it).
 
 const BIOME := "StarterForest"
+const ToolConfigScript = preload("res://Core/GameState/ToolConfig.gd")
+const InputBindingRegistryScript = preload("res://UI/Core/InputBindingRegistry.gd")
 
 
 func _init() -> void:
@@ -57,6 +59,7 @@ func _run() -> void:
 		_fail("boot did not yield a farm")
 		return
 	var farm = app_root.game_root.farm
+	preload("res://tests/chart_opening.gd").charge(farm)
 	var shell = app_root.get_player_shell()
 	var inst = InstrumentLocator.resolve_quantum_instrument(shell)
 	for e in ["🍞", "👥", "🧺", "⛰", "🍼"]:
@@ -74,23 +77,16 @@ func _run() -> void:
 	if abm == null:
 		_fail("no ActiveBiomeManager")
 		return
-	# The biome's slot key (TYUIOP), pressed like a player.
-	var slot_key := ""
-	for si in range(InputBindingRegistry.get_biome_keys().size()):
-		if str(abm.get_biome_for_slot(si)) == BIOME:
-			slot_key = str(abm.get_slot_key(si))
-	if slot_key == "":
-		_fail("%s has no biome slot" % BIOME)
-		return
-	await _press(OS.find_keycode_from_string(slot_key), 10)
-	if str(abm.get_active_biome()) != BIOME:
-		_fail("slot key %s did not open %s" % [slot_key, BIOME])
+	# Stand in the biome: the tree's one mover, the same call a ring key or Chart ends in.
+	var stood: Dictionary = farm.stand_in(farm.world_tree.node_for_biome(BIOME))
+	if not bool(stood.get("success", false)) or str(abm.get_active_biome()) != BIOME:
+		_fail("could not stand in %s: %s" % [BIOME, str(stood)])
 		return
 	var forest = farm.grid.get_biome(BIOME)
 	var qc = forest.quantum_computer
 
-	# Ace: attend G (F also resumes play — attend before pausing).
-	await _press(KEY_8)
+	# Captain: attend G (attend before pausing).
+	await _press(_hat_kc(ToolConfigScript.FRAME_CAPTAIN))
 	await _press(KEY_G)
 	await _press(KEY_F, 8)
 	var gp: Vector2i = farm.grid.get_plot_positions_for_biome(BIOME)[0]
@@ -101,7 +97,8 @@ func _run() -> void:
 	var reg_a: int = int(plot.terminal.bound_register_id)
 	var reg_b: int = reg_a + 1
 
-	# Pause, the player's way.
+	# Pause, the player's way: the Ace's E.
+	await _press(_hat_kc(ToolConfigScript.FRAME_ACE))
 	await _press(KEY_E, 4)
 	if not bool(shell.paused):
 		_fail("E did not pause the world")
@@ -113,7 +110,7 @@ func _run() -> void:
 	forest.refresh_viz_projection()
 
 	# Operator: clear the marks ('), mark G and H, Gate (R), Bell (Q).
-	await _press(KEY_9)
+	await _press(_hat_kc(ToolConfigScript.FRAME_OPERATOR))
 	if not inst.checked_plots.is_empty():
 		await _press(KEY_APOSTROPHE)   # ' clears the marks
 	await _press(KEY_G, 3, true)
@@ -127,7 +124,7 @@ func _run() -> void:
 	var epoch_bell: int = int(qc.state_epoch)
 
 	# Ace: strike G, still paused.
-	await _press(KEY_8)
+	await _press(_hat_kc(ToolConfigScript.FRAME_ACE))
 	await _press(KEY_G)
 	await _press(KEY_R, 1)
 	if strike.is_empty():
@@ -181,6 +178,11 @@ func _reg(biome, q: int) -> Dictionary:
 func _fail(why: String) -> void:
 	printerr("BELL_STRIKE " + why)
 	quit(1)
+
+
+## The key that wears `frame`, from the one hat table.
+func _hat_kc(frame: String) -> int:
+	return InputBindingRegistryScript.get_keycode_for_label(ToolConfigScript.hat_key(frame))
 
 
 func _press(keycode: int, settle: int = 3, shift: bool = false) -> void:

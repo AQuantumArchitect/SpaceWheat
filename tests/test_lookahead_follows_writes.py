@@ -28,12 +28,11 @@ depended on callers remembering mark_for_reregister.
 import json
 import os
 import re
-import shutil
 import subprocess
 
 import pytest
 
-from conftest import ROOT, read_source
+from conftest import ROOT, godot_or_fail, read_source
 
 PROBE = "tests/strike_collapse_probe.gd"
 EPOCH_CHECK = "tests/rho_write_epoch_check.gd"
@@ -52,8 +51,7 @@ def _godot_env(tmp):
 
 
 def _run(script, tmp, timeout):
-    if shutil.which("godot") is None:
-        pytest.skip("godot not available on PATH")
+    godot_or_fail()
     result = subprocess.run(["godot", "--headless", "--script", script], cwd=ROOT,
                             capture_output=True, text=True, encoding="utf-8",
                             timeout=timeout, env=_godot_env(tmp))

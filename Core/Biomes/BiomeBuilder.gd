@@ -147,7 +147,7 @@ static func build_from_spec(
 		data_biome.set_meta("icons", {})
 		if neighborhood_faction != "":
 			data_biome.set_meta("neighborhood_faction", neighborhood_faction)
-		data_biome.set_meta("biome_def", biome_def)
+		data_biome.set_biome_def(biome_def)
 		var _pl = _spec_get(biome_def, "plot_layout", [])
 		if _pl is Array and not _pl.is_empty():
 			data_biome.set_meta("plot_layout", _pl)
@@ -207,7 +207,7 @@ static func build_from_spec(
 		biome.set_meta("neighborhood_faction", neighborhood_faction)
 
 	# Store biome definition for later reference
-	biome.set_meta("biome_def", biome_def)
+	biome.set_biome_def(biome_def)
 	var plot_layout = _spec_get(biome_def, "plot_layout", [])
 	if plot_layout and plot_layout is Array and plot_layout.size() > 0:
 		biome.set_meta("plot_layout", plot_layout)

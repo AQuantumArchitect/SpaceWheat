@@ -14,15 +14,16 @@ all describe bindings and any one of them can rot independently. See
 > Every input is **`ACTION × SELECTION`**.
 >
 > - **`ACTION`** = a verb (Q/E/R/F) along a sub-mode-selected axis (1/2/3).
-> - **`SELECTION`** = a position on a 4-ring selection cylinder
->   (ZXCVBNM surface / 4-0 hat / TYUIOP biome / GHJKL; plot).
-> - **WASD** spins the cylinder; **row keys teleport** to a slot directly.
+> - **`SELECTION`** = a position on three rows
+>   (hat row / TYUIOP biome / GHJKL; plot).
+> - **Row keys teleport** to a slot directly; **`,` / `.`** step through the
+>   worn hat's pages.
 > - **ESC** unwinds **one level** at a time (open overlay → gameplay modal:
 >   submenu → pending confirm → plot deselect → finally the system menu);
->   **Z/X/C/V/B/N/M** teleports between top-level surfaces.
+>   **Z** opens the system menu from anywhere.
 >
-> Eight keys (QERF + WASD) span four navigation axes. A fifth axis-selector
-> row (1/2/3) chooses which axis Q/R fires along.
+> Four verb keys (QERF) span depth and time. An axis-selector row (1/2/3)
+> chooses which axis Q/R fires along.
 
 > **Mouse:** left click on a plot = auto F/R (two-step tap); **right click = Q**
 > (gather the bank; silent no-op on empty or already-gathered plots). Touch is
@@ -36,8 +37,8 @@ Every player input composes two orthogonal layers:
 
 ```
   ACTION:    (axis: 1 2 3) (verb: Q E R F)
-  SELECTION: (outer: Z X C V B N M)
-             (upper: 4-0)
+  SELECTION: (outer: , . over the hat's pages)
+             (upper: 4-0 `)
              (lower: T Y U I O P)
              (bottom: G H J K L ;)
 ```
@@ -47,90 +48,59 @@ answers *what am I firing it at*. The composition reads "do X to Y."
 Both layers are sticky: pick once, then keep firing — only the verb
 needs a fresh keypress per action.
 
-### Eight keys, five axes
+### Four verb keys, three axes
 
 | Key block | Axis | Role |
 |---|---|---|
 | Q / R     | depth (z)              | screw out / screw in (right-hand rule). REMAPPED by sub-mode 1/2/3. |
-| E / F     | time (t)               | pause+inspect / play+flatten. INVARIANT across sub-modes. |
-| W / S     | ring-selection         | rotate cursor outwards/inwards across the cylinder rings. Wraps. |
-| A / D     | position-on-ring       | step prev/next around the active ring. |
+| E / F     | time (t)               | inspect (Ace: pause) / play+flatten. INVARIANT across sub-modes. |
 | 1 / 2 / 3 | axis-selector for Q/R  | which axis the depth verbs operate along inside the active hat. |
 
-The "4D + axis-selector" framing is deliberate: WASD covers the whole
-selection geometry; QERF covers depth and time; 1/2/3 chooses which
-axis Q/R fires along. No two keys do the same job.
+QERF covers depth and time; 1/2/3 chooses which axis Q/R fires along.
+Selection is picked on the rows below, and no two keys do the same job.
+W A S D do nothing on the farm; inside a page they move and page
+(`InputBindingRegistry.MENU_MOVE_*` / `MENU_PAGE_*`).
 
 ---
 
-## The 4-ring selection cylinder
+## The selection rows
 
 ```
-  Z X C V B N M   ← OUTER  ring: top-level surfaces
-  4 5 6 7 8 9 0   ← UPPER  ring: hat / archetype scope
-  T Y U I O P     ← LOWER  ring: biome row / surface frame slots
-  G H J K L ;     ← BOTTOM ring: plot row / surface item slots (transitional)
-  W A S D         ← spin pad: W/S rotate between rings (wraps),
-                                A/D step around the active ring
+  , .             ← PAGES: step through the worn hat's pages (the farm is one stop)
+  4 5 6 7 8 9 0   ← HAT row: hat / archetype scope
+  T Y U I O P     ← BIOME row: the charted siblings of the place you stand in
+  G H J K L ;     ← PLOT row: plot slots / item slots within a page
 ```
 
-The cylinder is **closed** — W/S wraps top-to-bottom (S past GHJKL; →
-ZXCVBNM; W past ZXCVBNM → GHJKL;). The naming (outer / upper / lower /
-bottom) is just descriptive convenience; geometrically there is no top
-or bottom.
-
-- **`Z-X-C-V-B-N-M`** — OUTER ring. Top-level surfaces (see *Surfaces*
-  below). Each key direct-jumps to its surface; WASD-with-cursor-on-outer
-  cycles between open surfaces.
-- **`4-0`** select the **archetype hat** (see `docs/design/ARCHETYPE_FRAMES.md`).
-  Two roles per key: *action role* (active toolkit verbs Q/E/R/F) and
-  *selection role* (upper cylinder ring; future will gate which biomes
-  appear in TYUIOP). Sticky. Re-pressing the active hat toggles back to
-  **Ace** (default toolkit).
-- **`T-Y-U-I-O-P`** — LOWER ring. At gameplay: biome slot 1–6. Inside
-  an open surface: frame slot 1–6.
-- **`G-H-J-K-L-;`** — BOTTOM ring. At gameplay: plot slot 1–6 in the
-  active biome. Inside a surface: item slots within the active frame.
-  Left-to-right ordering (`G`=plot 0 .. `;`=plot 5). Transitional — plot
-  information will eventually unify into other rings.
-- **`W A S D`** spins the cylinder:
-  - `W` / `S` rotate the cursor between rings (wraps both directions).
-  - `A` / `D` step prev/next around the active ring.
-
-Every direct row key is a **teleport**: jump to that ring + slot in one
-keystroke. WASD-crawl is the gradual alternative.
-
-### Surfaces may under-fill TYUIOP
-
-A surface is welcome to bind only the frame slots it actually
-populates; unbound row keys are no-ops on that surface, the same way
-an empty Q/R chip is honest. Six slots are *available*, not required.
-Slot ordering still matches the keyboard (T=first, P=sixth) so muscle
-memory carries across surfaces. An overlay that today binds only
-T/Y/U/O is making a real statement: "this surface has four frames; I
-and P are reserved for future content or are intentionally absent."
+- **`,` / `.`** step back / forward through `MenuRegistry.pages_for_hat(hat)`,
+  wrapping through the farm; locked pages are skipped. Arc, Deals and Guide are
+  on every hat (the Merchant leads with Deals), and there are further pages per hat:
+  the Icon hat the atlas, the Captain the network and map, and so on.
+  A page has no letter and no tab key.
+- **`4-0`** and backquote select the **archetype hat** (see `docs/design/ARCHETYPE_FRAMES.md`).
+  Two roles per key: *action role* (active toolkit verbs Q/E/R/F) and *selection
+  role* (which pages the step keys walk). Re-pressing the active hat toggles back to
+  the **Captain** (the default hat).
+- **`T-Y-U-I-O-P`** — at gameplay: the parent ring, the charted siblings of the
+  place you stand in (slot 1–6; the root has none). A hat does not gate it.
+- **`G-H-J-K-L-;`** — at gameplay: plot slot 1–6 in the active biome. Inside a
+  page: item slots. Left-to-right ordering (`G`=plot 0 .. `;`=plot 5).
 
 ### Pure visual overlays
 
-A surface may declare itself a magnifier-only overlay: all four QERF
-chips empty, no TYUIOP claims, no `[`/`]` cycling. Keys forward
-through to the surface beneath via
-`SurfaceRegistry.get_topmost_excluding(self)`. The B microscope is
-the canonical example — it reads the live plot selection from the
-instrument and renders a richer view, but it never changes selection,
-never owns verbs, and never blocks the hat. Pure overlays are exempt
-from the QERF "every chip is honest" framing because they have no
-chips at all.
+A surface may declare itself a magnifier-only overlay: all four QERF chips
+empty. Keys forward through to the surface beneath via
+`SurfaceRegistry.get_topmost_excluding(self)`. The microscope page is the
+canonical example — it reads the live plot selection from the instrument and
+renders a richer view, but it never changes selection, never owns verbs, and
+never blocks the hat.
 
-### Frame-local TYUIOP override
+### Long lists
 
-Most surfaces use TYUIOP for direct-jump between their frames (`T`=first
-frame, `Y`=second, etc.). A frame whose *purpose* is to manipulate the
-TYUIOP axis itself — currently only N's Map frame (binding biomes to
-TYUIOP slots) — consumes TYUIOP for content selection instead. To exit
-such a frame, use `W` to spin the cursor outwards to the surface-frame
-ring then `A`/`D` to step to a sibling frame, or `ESC` to close the
-surface entirely. This is the rare exception.
+The Selector page is a read-only list of the charted places of the world tree;
+`GHJKL;` moves its cursor and the paging keys step it when more than six places
+are charted (`InputBindingRegistry.MENU_PAGE_*`). A place is reached through its
+parent's register, never from that list.
 
 ---
 
@@ -157,27 +127,25 @@ Right-hand rule. Curl the fingers of your right hand around a screw.
 
 **Ace is the player-character vantage** (see *Hats and frames*). It is the
 one hat that works in every mode, because it uses the only operation all
-modes share: **measurement**. **F = Attend** on an unattended plot mounts
-the expedition (costs 🍞 — breaking bread opens doors; the bind is what
-makes the register strikeable); on an attended plot F keeps its other
-meaning, play/fast-forward (double down and let H spin the odds; **E**
-pauses to read them). **R = Strike** collapses the attended register to
-one classical outcome (the irreversible act, a social encounter that
-costs 👥), and **Q = Gather** cashes out the realized reward for 🧺
-(surprisal `−kT·log p` — a rare collapse pays more; a certain one pays
-the floor). Selection stays a free, transient cursor move that renders
-the live bubble straight from the QC — looking costs nothing, acting does.
+modes share: **measurement**. **R = Strike** collapses the attended register
+to one classical outcome (the irreversible act, a social encounter that costs
+👥) and banks what it pays. Its other three verbs are time: **Q = Back** plays
+the record backward, **E = Pause** freezes to read the odds, **F = Play** plays
+forward (with time running it is the paid Fast-Fwd: let H spin the odds).
+Attend and Gather are the Captain's. Selection stays a free, transient cursor
+move that renders the live bubble straight from the QC — looking costs
+nothing, acting does.
 
 > **Regimes (openness is a place).** On closed ground measure/strike is a
 > **full projective collapse** — measurement is the only irreversible act,
 > and the Hamiltonian re-spreads the collapsed qubit over the following
 > ticks (time + H is the "pump"). Every hat is always selectable, but the
-> Lindblad **verbs** — Spark's jolt (4) and Merchant's contracts (6) —
+> Lindblad **verbs** — Spark's jolt (8) and Merchant's contracts (5) —
 > refuse per-plot wherever the target biome's regime runs closed, and run
 > live wherever it leaks (the wet landmarks boot open before the endgame
 > door). **Plant** (the population drive) is gone from Ace entirely — it
-> lives only on Spark; Ace is the measurement vantage (Attend-Fast-Fwd / Gather /
-> Pause / Strike). See `docs/CLOSED_SYSTEM.md`.
+> lives only on Spark; Ace is the measurement vantage (Back / Pause / Strike /
+> Play). See `docs/CLOSED_SYSTEM.md`.
 
 #### The session is the axis, not the target
 
@@ -198,8 +166,8 @@ in the Dev tab), the other pole is honestly empty. Two-pole menus like
 ZT (quit / save & resume) are the target shape; one-pole menus are
 fine but indicate you have less to offer the player here.
 
-Q/R is **not list navigation.** Stepping between items belongs to WASD
-(A/D across the focused ring, W/S across rings). A surface that wires
+Q/R is **not list navigation.** Stepping between items belongs to the item
+row (G H J K L ;) and, inside a page, to its move and paging keys. A surface that wires
 Q/R to "previous / next item" is conflating depth with selection — fix
 the binding, not the doc.
 
@@ -216,28 +184,21 @@ directly. List-stepping on Q/R remains forbidden everywhere.
 E and F are exact opposites. Wherever E **opens** something, F **closes**
 it. Same gesture, flipped.
 
-**E — pause / inspect / expand / broker.** E is wired at PlayerShell:
-any E press pauses the live simulation. That's a global truth, not
-something each tool re-implements. Holding E shows hovertext / detail.
-The simulation stays paused until F unpauses it.
-
-E in a tool can mean *both* the verb the tool defines AND the global
-pause. Hadamard a qubit on Druid → world freezes so you can read the
-new state. Measure a register on Ace → time stops on the outcome.
+**E — pause / inspect / expand / broker.** Stopping time is a verb, not a
+side-effect of the key: the Ace's E (**Pause**) stops it and, pressed again,
+plays on. On other hats E is that hat's own verb and the clock keeps running
+(Hadamard on Druid, Up on the Captain).
 
 In menus, E **expands** the focused item — opens a detail panel,
-surfaces hovertext, drills one level in. Pause is the side-effect; the
-expansion is the primary verb.
+surfaces hovertext, drills one level in.
 
-A surface may legitimately leave E **empty** ("just pause, no
-expansion"). An empty E slot is honest.
+A surface may legitimately leave E **empty**. An empty E slot is honest.
 
 **F — play / forward / flatten / page.**
 
-- **Sim is paused** → F resumes normal-speed evolution.
-- **Sim is running** → F is a no-op at the shell level. A specific
-  surface may bind F to "pulse / fast-forward / advance one phrame" as
-  a view-level action.
+- **Ace F, sim paused** → resumes normal-speed evolution, free.
+- **Ace F, sim running** → the paid Fast-Fwd.
+- **Ace F, playhead in the past** → plays forward through the record.
 - **Text or dialogue overlay is open** → F pages forward. ("Press F to
   continue.") Per-overlay binding, not a shell primitive.
 - **E has opened a detail panel in a menu** → F **flattens** it
@@ -245,7 +206,7 @@ expansion"). An empty E slot is honest.
   when there is something to collapse; otherwise "—".
 
 **F is never "back," never "drill out," never "cancel," never
-navigation.** Those belong to ESC and the ZXCVBNM ring. F is always
+navigation.** Those belong to ESC and the step keys. F is always
 about the direction of time or the depth of information: forward,
 flowing, flat.
 
@@ -272,16 +233,17 @@ with. The chips advertise both.
 the active hat. The choice is sticky. Frames with fewer sub-modes
 ignore unused slots. E/F is invariant — sub-mode does **not** remap E/F.
 
-Three hats consume multi-mode: **Merchant** (1=thermal / 2=dephase /
-3=damp), **Druid** (1=X / 2=Y / 3=Z), and **Spark** (1=shift ⚡ /
-2=bridge 🌉 — Majorana spans). The other four hats (Icon, Captain,
-Ace, Operator) have a single sub-mode each, so 1/2/3 are no-ops there.
+Six hats consume multi-mode: **Merchant** (1=thermal / 2=dephase /
+3=damp), **Druid** (1=X / 2=Y / 3=Z), **Spark** (1=shift ⚡ /
+2=bridge 🌉 — Majorana spans), **Icon** (1=inject / 2=mirror), **Captain**
+(1=tending / 2=shaping) and **Operator** (1=gate / 2=compass). The Ace and
+The Demos have a single sub-mode, so 1/2/3 are no-ops there.
 
 Action-space size:
 
 ```
   3 sub-modes × 2 (Q vs R) per multi-mode hat   = 6 depth verbs
-  7 hats × up-to-6                              ≤ 42 archetypal verbs
+  8 hats × up-to-6                              ≤ 48 archetypal verbs
   + the always-on E/F pair on top of every one of them
 ```
 
@@ -295,13 +257,14 @@ still exists and the row still has four slots. Source of truth:
 
 | Hat | Frame    | Sub-mode (1/2/3 active?)  | Q (out/less)  | E (pause + inspect)   | R (in/more)   | F (play/flatten) |
 |----|-----------|--------------------------|---------------|-----------------------|---------------|------------------|
-| 4  | Spark     | shift ⚡ / bridge 🌉      | Spark S · Fuse | Gauge 🔍 · Bridge card | Spark N · Span | (global F) · Braid 🪢 |
-| 5  | Icon      | inject 📖 / mirror 🪞    | Trim Icon · Release | (open picker; pause) · Compare 🪞 | Add Icon · Stay Home ⌂ | Track ⌖ · (disabled) |
-| 6  | Merchant  | thermal / dephase / damp | Export 📤     | Order book !          | Import 📥 (dephase: refused) | Settle ✔  |
-| 7  | Captain   | biomes (single)          | Cull          | Compass               | Discover      | (global F)       |
-| 8  | Ace       | probe (single)           | Gather        | Pause ⏸               | Strike !      | Attend 🧭 / Fast-Fwd ⏩ |
-| 9  | Operator  | gate )( / compass 🧭     | Break gate · Comb 🪮 | Inspect · Loops 🔍 | Build gate · Turn 🧭 | (global F) · Shake 🎲 |
-| 0  | Druid     | X / Y / Z                | rot−          | Hadamard              | rot+          | (global F)       |
+| 4  | Icon      | inject 📖 / mirror 🪞    | (none) · Release | Loops 🔍 · Compare 🪞 | Incorporate 🧬 · Stay Home ⌂ | Track ⌖ · (disabled) |
+| 5  | Merchant  | thermal / dephase / damp | Export 📤     | Order book !          | Import 📥 (dephase: refused) | Settle ✔  |
+| 6  | Druid     | X / Y / Z                | rot−          | Hadamard              | rot+          | (global F)       |
+| 7  | Operator  | gate )( / compass 🧭     | Break gate · Comb 🪮 | Inspect · Loops 🔍 | Build gate · Turn 🧭 | (global F) · Shake 🎲 |
+| 8  | Spark     | shift ⚡ / bridge 🌉      | Spark S · Fuse | Gauge 🔍 · Bridge card | Spark N · Span | (global F) · Braid 🪢 |
+| 9  | Ace       | probe (single)           | Back ◀        | Pause ⏸               | Strike !      | Play ▶ (Fast-Fwd ⏩ at the present) |
+| 0  | Captain   | tending / shaping         | Gather · Cull | Up · Up               | Chart · Grow  | Attend           |
+| `` ` `` | The Demos | story (no verbs)          | —             | —                     | —             | —                |
 
 **What Turns modes (2026-08-10):** Icon mode 2 🪞 is the mirror — R holds a
 stay-home reference (a different plot), E interferes the focused traveler's Berry log against it. Key 2 opens the mirror; key 1 F tracks. Do not Incorporate before the compare — the frozen record still works if you did.
@@ -312,13 +275,11 @@ spanning tree flat, F scrambles every convention (red-team). All compass verbs
 are FREE: bookkeeping isn't physics, and pricing it would teach the opposite.
 
 🔒 = open-quantum DLC only; renders disabled (greyed + 🔒) in the closed (default) build.
-Ace's **E = Pause** and **F = Fast-Fwd** are the time-scrub pair (E freezes to read the
-odds, F advances so H spins them); on an UNATTENDED plot **F = Attend** (🍞) binds the
-register first; **R = Strike** (👥) is the collapse, **Q = Gather** the 🧺 cash-out.
+Ace's **Q = Back**, **E = Pause** and **F = Play** are the transport (the rows the
+past allows); **R = Strike** (👥) is the collapse, at the present only.
 
-F is handled globally by PlayerShell — frames don't define a per-mode F
-verb. The only way a per-frame F appears is if a frame has a verb that
-genuinely wants to ride the play-axis, which is rare by design.
+PlayerShell takes F first only to flatten an open surface or to follow a toast that
+offers a page; otherwise F is the worn hat's verb.
 
 ### Ripeness cue (Icon hat: Track → incorporate)
 
@@ -334,30 +295,18 @@ the feedback half of the Track/incorporate verbs.
 
 ---
 
-## Surfaces (🌾 + Z X C V B N M)
+## Pages (farm + the worn hat's list)
 
-The outer ring of the cylinder. Each key direct-jumps to its surface.
-ZXCVBNM swaps overlays unconditionally; ESC unwinds the stack one level.
-A/D on the surface ring cycle includes **FarmView** (index 0, no key) —
-the ring is now closed: ... M → FarmView → X → Z → C → V → B → N → M ...
+One list per hat, walked by `,` and `.` (the menu row and each panel carry the
+same two arrows). ESC unwinds the stack one level; Z opens the system menu, which
+is not a page and ignores the step keys. `OverlayManager.show_page` is the one
+door.
 
-| Key | Surface | What it is |
-|----|---------|------------|
-| *(none)* | **FarmView** | The game itself. Navigable via A/D only; no direct key. Permanent base of the overlay stack. |
-| **Z** | system (EscapeMenu) | Run / Keep / New / Levels / Dev. Save/load, scenarios, settings, dev tools. Also reachable via ESC. |
-| **X** | self / playthrough (ControlsOverlay) | Self / Story / Verbs / Chatter / Guide. Player faction posture, story trajectory, vocab, how-to-play. |
-| **C** | quest pipeline | Manifold / market / commitments / arc. Receives pair-scope handoffs from N's Network frame. |
-| **V** | vocab atlas | Atoms, icons, signatures, affinities, relations — context-free, stripped of biome-local execution. |
-| **B** | biome microscope | `supports` (single — pure visual overlay; keys forward to surface beneath). The magnifier lens. |
-| **N** | Lindbladian network | Network / Bridges (G/H/J: bridges/gates/links) / Selector (TYUIOP slot binding) / Live (chatter) / Whole / Matrix. |
-| **M** | global map | Biome × faction map. Cross-biome / cluster-scale views. `T`Vectors `Y`Eigenstate `U`Drift `I`Bits `O`Atlas `P`Graph. Atlas page allows Q/R for orbit / zoom (2D viewport exception). **`P` Graph** = the BroadGraph: a whole-world federation `GraphEdit` (one node per live biome, shared-vocabulary seams) — `GHJKL;`/`W·S` pick a biome, `E` drills into its neighborhood cluster (live population bars, coherent/webway/sink edges, 🌐 ports), `F` returns to the federation. |
-
-`N → C` is a deliberate two-step loop. N's Network frame selects a
-relation and seeds scope; C consumes the pending scope on open and shows
-the contract board for that relation, falling back to current-biome
-scope when no handoff exists. The N/C status readouts expose the
-selected edge and scope source so the player can tell handoff from
-fallback at a glance.
+`Network R → Deals` is a deliberate two-step loop. The Network page selects a
+relation and seeds scope; Deals consumes the pending scope on open and shows the
+contract board for that relation, falling back to current-biome scope when no
+handoff exists. The status readouts expose the selected edge and scope source so
+the player can tell handoff from fallback at a glance.
 
 ---
 
@@ -375,9 +324,8 @@ There is no QERF "back" key. Two paths instead:
   Each ESC peels one layer, so you can always feel where you are. The
   gameplay rungs (2–4) live in `QuantumInstrumentInput.try_escape_unwind()`;
   PlayerShell handles the overlay rung and the final system-menu open.
-- **The ZXCVBNM ring teleports.** Each key abandons the current
-  overlay and swaps to its surface unconditionally. No risk of being
-  trapped in a deep stack. Also reachable via WASD spin.
+- **The step keys walk on.** `,` / `.` replace the open page with its neighbour,
+  and the farm is on that walk. No risk of being trapped in a deep stack.
 
 ---
 
@@ -388,10 +336,10 @@ confirm.** The split is deliberate: making *every* Q-verb ask "are you
 sure?" trains the player to mash F reflexively, which defeats the guard
 on the verbs that actually matter.
 
-- **Safe / reversible** (Ace **Gather** — it only cashes out an
+- **Safe / reversible** (Captain **Gather** — it only cashes out an
   already-collapsed register; load/save slot menus; most navigation) →
   **fire on the first press**, no confirm.
-- **Destructive / irreversible** (Trim icon, Cull biome, Break gate, and
+- **Destructive / irreversible** (Cull an icon, Break gate, and
   the system verbs Quit / Restart / Reset) → **arm a confirm**: the verb
   enters a pending state and waits.
 
@@ -424,57 +372,43 @@ different keyboard regions — the physical reach encodes the weight.
 | Full reset    | confirm reset  | —                    | cancel    |
 | Reset settings| confirm reset  | —                    | cancel    |
 
+"Save & resume", "save & quit" and "save & restart" write the run's own slot
+(the one it loaded or saved), else the first empty one. With neither, they
+write nothing and open the Save page; the game does not resume, quit or
+restart.
+
 ---
 
-## Mechanics — side-effect peek (E and F)
+## Mechanics — pause, play and the past
 
-E and F are the only **overloaded** keys in the grammar: their primary
-meaning (the per-tool / per-menu verb) and their secondary meaning (the
-global pause / play side-effect) both have to fire from the same press.
+Time is not a raw-key side effect. The hat table's transport rows own it (the Ace's
+Back, Pause and Play): pause and play write `paused: bool` on **PlayerShell**; Back and
+the bar move a playhead over the record (`Farm.transport_*`) and never write that bit.
+`Farm.world_held()` is the one answer to "is time flowing" (paused, or the playhead is
+back); `paused_changed(is_held)` carries it, and `Farm._physics_process` checks it first.
+Whatever else moves the world on wall frames (composting, a timed commitment's clock, a
+biome's clock) asks it too: held by the pause or by the past, none of them moves.
 
-`PlayerShell._input` peeks at the event before the existing exclusive
-chain runs. The peek fires the side-effect (`paused = true` / `paused =
-false`) but does **not** call `set_input_as_handled()` and does **not**
-return. The event continues through the normal dispatch chain — overlay
-stack, shell actions, then `Farm._unhandled_input` →
-`QuantumInstrumentInput` — exactly as before. Whoever was going to
-handle E (a menu's `_on_action_e`, or the live tool's
-`_perform_action("E")`) still gets it.
-
-The peek lives in `PlayerShell._time_peek`, and the E and F chip clicks
-(`PlayerShell._route_action_key`) call it too, so the "⏸ Pause" chip pauses
-and speaks exactly like the E key (#241).
+While the playhead is back the past is read-only: `Farm.refusal_in_past(verb)` is the one
+rule, asked at two doors (the instrument input and the rig).
 
 ```
 PlayerShell._input(event):
-    # 1. Side-effect peek — observe E / F without consuming.
-    if e_pressed_this_event(event): _set_global_paused(true)
-    elif f_pressed_this_event(event): _set_global_paused(false)
-    # NO set_input_as_handled, NO return — keep going
-
-    # 2. Early-pierce ring nav: FORWARD the raw ring keys to QII, which
-    #    OWNS cursor_layer. W/S → instrument.change_cursor_layer; A/D →
-    #    step_active_layer; direct-pick (ZXCVBNM/4-0/TYUIOP/GHJKL;) →
-    #    instrument.set_cursor_layer (anchors the ring, does NOT consume).
-    # 3. Exclusive dispatch:
+    # Exclusive dispatch:
     if overlay_stack.route_input(event): consume → return
     if _handle_shell_action(event):     consume → return  # incl. ESC unwind
     # else falls to QuantumInstrumentInput._unhandled_key_input (the one decoder)
 ```
-
-The pause flag is `paused: bool` on **PlayerShell** with a
-`paused_changed(is_paused)` signal. `Farm._physics_process` checks
-`_is_globally_paused()` first and short-circuits when true.
 
 ### Dispatch ownership — one decoder, one cursor owner
 
 After the flatten sweep, input routing has a single owner per concern:
 
 - **PlayerShell** owns the overlay stack and shell actions, and *forwards*
-  the raw ring keys. It no longer holds cursor state; it paints the active
+  the raw row keys. It no longer holds cursor state; it paints the plot
   ring from QII's `cursor_layer_changed` signal.
 - **`QuantumInstrumentInput` (QII)** is the one gameplay decoder. It owns
-  `cursor_layer` **co-located with `current_plot_idx`**, so the crawl ring
+  `cursor_layer` **co-located with `current_plot_idx`**, so the cursor layer
   and the plot selection can never desync — entering/leaving the plot ring
   (layer 3) is the same mutation that selects/clears the plot, all routed
   through `set_cursor_layer()`. A single `_unhandled_key_input` decodes every
@@ -485,8 +419,8 @@ After the flatten sweep, input routing has a single owner per concern:
   ring source); QII, the overlays, and Surface read it rather than each
   re-hardcoding a row map.
 
-**Unpause discipline:** strict — only F unpauses. Other keys (Q, R,
-numbers, Tab, navigation) do not auto-unpause. Predictable; the
+**Unpause discipline:** strict — only the Ace's Pause (again) and Play unpause.
+Other keys (numbers, Tab, navigation) do not auto-unpause. Predictable; the
 alternative ("any non-E unpauses") creates surprises when pressing 1
 to switch sub-mode resumes the sim. Ship strict; relax later if
 playtesters get stuck.
@@ -512,8 +446,7 @@ playtesters get stuck.
   — these keys do nothing" long after the hookup landed.
 - **`Shift + -` / `Shift + =`** = simulation resolution (dt). Coarser /
   finer substeps, multiplicative jump.
-- **`Tab`** cycles the **hat** (4-0) — the same step WASD does when
-  the cursor is on the frame ring, but as a one-key shortcut.
+- **`Tab`** cycles the **hat** (4-0 and backquote), one step per press.
 
 ---
 
@@ -525,28 +458,21 @@ playtesters get stuck.
 | `Enter` / `Space` | Confirm / activate the selected item in menus. |
 | `Backspace` | Reserved (no binding). |
 | `F12` | Postcard — capture the view with the physics watermark + sidecar certificate (`user://postcards/`). |
-| `[` | **Bound** — Neighborhood Graph overlay (`MenuRegistry.gd`: ZXCVBNM was full, so the graph took the adjacent key). |
-| `]` | **Bound** — descend into the focused register's icon world; `Shift+]` ascends one level (`QuantumInstrumentInput._descend_into_focused_register`). |
-| `,` `.` `/` | **Bound** — subspace row, together with `M` (`InputBindingRegistry.SUBSPACE_KEYS = ["M", ",", ".", "/"]`). |
-| `` ` `` | Reserved (no binding). |
+| `,` `.` | **Bound** — step back / forward through the worn hat's pages (`MenuRegistry.STEP_PREV_KEY` / `STEP_NEXT_KEY`). |
+| `[` `]` `/` | Reserved (no binding). A place is entered by the Captain's Chart and left by Up. |
+| `` ` `` | **Bound** — The Demos' hat. |
 | `\` | Reserved (no binding). |
 
-`` ` `` and `\` (plus `Backspace`) are the remaining deliberate no-ops.
-WASD's spin + the row keys' direct-jump cover the entire 4-ring cylinder,
-so an extra *cycle* pair would either duplicate WASD or scatter navigation
-into a less-discoverable place. Future features that need a binding should
-claim from this reserved set rather than overloading an existing key —
-that is exactly how `[` (neighborhood graph) and `]` (fractal depth)
-were claimed. Depth is a genuinely separate axis from the cylinder, which
-is why it earned a key instead of an overload.
+`\` and `Backspace` are the remaining deliberate no-ops. Future
+features that need a binding should claim from this reserved set rather than
+overloading an existing key.
 
 ---
 
 ## Why this grammar
 
-**Eight keys, four navigation axes, one mental model on every surface.**
-WASD spins the 4-ring selection cylinder (W/S rotate between rings, A/D
-step around the active ring). Q/R drills depth (right-hand rule). E/F
+**Four verb keys, one mental model on every surface.** A row key picks the
+hat, the place or the plot; `,` and `.` step the pages. Q/R drills depth (right-hand rule). E/F
 flips the time axis (snapshot vs flow). Sub-mode 1/2/3 picks which axis
 Q/R fires along inside the active hat. No two keys do the same job.
 
@@ -555,8 +481,8 @@ unthreads you from the simulation; R threads you in. This is why "quit"
 lives on Q and "save and resume" lives on R: they are the screw-out
 and screw-in of the whole session.
 
-**E and F are genuinely symmetric.** E opens the world (snapshot,
-freeze, expand). F closes it (flatten, resume, page). The time axis
+**E and F are genuinely symmetric.** E opens (snapshot, freeze, expand).
+F closes (flatten, resume, page). The time axis
 is a toggle. You don't need to remember a separate "close detail"
 binding — F is already there.
 
@@ -569,7 +495,7 @@ forces the player to reach to execute the dangerous path. No explicit
 **Empty slots are honest.** The simulator is intentionally sparse —
 most plots are doing little or nothing at any given moment. The control
 scheme matches: empty Q / R / E slots are not bugs, they're
-communication. An empty E slot still pauses. An empty F slot means
+communication. An empty F slot means
 "there is nothing to flatten and nothing to page."
 
 ---
@@ -600,16 +526,12 @@ Until then, **a binding change must still update this file + the help text**
 
 ## Open questions
 
-1. **F pulse / fast-forward as a view-level action.** PlayerShell F is
-   classical (clear pause). "Pulse / fast-forward / advance one phrame"
-   is left for a specific view to wire — shape (tap vs hold, ramp vs
-   snap) decides at that point.
-2. **Hold-E hovertext window.** Hovertext appears after some hold
+1. **Hold-E hovertext window.** Hovertext appears after some hold
    duration — what threshold? Probably ~150ms.
-3. **F in dialogue vs F in sim.** When dialogue is open during a running
+2. **F in dialogue vs F in sim.** When dialogue is open during a running
    sim, does F page the text AND clear the pause, or only page? Lean
    toward page-only — text takes priority, sim pause is implicit while
    dialogue is up.
-4. **QF chord discoverability.** The force-quit path only appears as a
+3. **QF chord discoverability.** The force-quit path only appears as a
    verb chip in the quit-confirm screen. This is correct (it should be
    hard to find accidentally), but may need a one-time tutorial note.

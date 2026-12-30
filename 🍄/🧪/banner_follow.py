@@ -52,15 +52,29 @@ KEYNAMES = {"esc": "escape", "space": "space", "enter": "enter", "tab": "tab",
             "↑": "up", "↓": "down", "←": "left", "→": "right"}
 
 
+class Press(tuple):
+    """(key, shift), plus `hold`: the line said to hold the key down."""
+    def __new__(cls, key, shift, hold=False):
+        self = super().__new__(cls, (key, shift))
+        self.hold = hold
+        return self
+
+
+def press_kw(p) -> dict:
+    """The press_key arguments for one parsed press."""
+    return dict(key=p[0], shift=p[1], **({"hold": True} if getattr(p, "hold", False) else {}))
+
+
 def parse_keys(line: str) -> list:
     """Every pressable key the line names, in reading order — a literal
-    player reads "📖 [X], Arc [I], Accept [R]" as three presses."""
+    player reads "📖 [X], Arc [I], Accept [R]" as three presses, and
+    "HOLD SHIFT [Q]" as Q held down with Shift."""
     out, pos = [], 0
-    for m in re.finditer(r"((?:(?:ctrl|shift)\s*\+?\s*)*)\[([^\]\s]{1,8})\]", line, re.I):
+    for m in re.finditer(r"((?:(?:hold|shift)\s*\+?\s*)*)\[([^\]\s]{1,8})\]", line, re.I):
         t = KEYNAMES.get(m.group(2).strip().lower(), m.group(2).strip().lower())
         mods = m.group(1).lower()
         if len(t) == 1 or t in KEYNAMES.values():
-            out.append((("ctrl+" if "ctrl" in mods else "") + t, "shift" in mods))
+            out.append(Press(t, "shift" in mods, "hold" in mods))
     if not out and re.search(r"\bESC\b", line):
         out.append(("escape", False))
     return out
@@ -118,7 +132,9 @@ class Follower:
 # Keys that are honest as the FIRST press of a line on each kind of surface.
 # A line that starts with anything else names a key of a menu you don't
 # have open — the toast/menu mismatch the surface graph exists to prevent.
-MENU_KEYS = set("TYUIO") | set("GHJKL;'") | {"A", "D", "R", "Q", "E", "F", "C", "X", "ESCAPE", "1", "2", "3"}
+_STEPS = re.findall(r'STEP_(?:NEXT|PREV)_KEY := "(.)"',
+                    (ROOT / "UI" / "Core" / "MenuRegistry.gd").read_text(encoding="utf-8"))
+MENU_KEYS = set("GHJKL;'") | {"A", "D", "R", "Q", "E", "F", "ESCAPE", "1", "2", "3"} | set(_STEPS)
 SUBMENU_KEYS = {"Q", "E", "R", "F", "ESCAPE"}
 
 
@@ -134,7 +150,7 @@ def check_surface(f, line: str, rep: dict) -> None:
         return
     first = ks[0][0].upper()
     ok = True
-    if here.startswith("X/") or here.startswith("C/"):
+    if here.startswith(("controls/", "quests/")):
         ok = first in MENU_KEYS
     elif here.startswith("menu:"):
         ok = first == "ESCAPE"
@@ -226,12 +242,12 @@ def follow(rig, beat: str, cap: int = PRESS_CAP) -> dict:
             rep["why"] = " ⇄ ".join(sorted(set(recent)))
             break
         check_surface(f, line, rep)
-        for key, shift in ks:
-            f.t("press_key", key=key, shift=shift, settle_frames=12)
+        for p in ks:
+            f.t("press_key", settle_frames=12, **press_kw(p))
             rep["presses"] += 1
         if len(rep["trail"]) < 40:
             rep["trail"].append({"banner": line[:120],
-                                 "keys": " ".join(("shift+" if sh else "") + k for k, sh in ks)})
+                                 "keys": " ".join(("hold+" if getattr(p, "hold", False) else "") + ("shift+" if p[1] else "") + p[0] for p in ks)})
         time.sleep(0.15)
     rep["waits"] = waits
     if rep["outcome"] is None:
@@ -297,8 +313,8 @@ def journey(rig, start: str, minutes: float = 30.0, until: str = "") -> dict:
             rep["stopped"], rep["why"] = "stuck", line
             break
         check_surface(f, line, rep)
-        for key, shift in ks:
-            f.t("press_key", key=key, shift=shift, settle_frames=12)
+        for p in ks:
+            f.t("press_key", settle_frames=12, **press_kw(p))
             rep["presses"] += 1
         rep["lines"][line] = rep["lines"].get(line, 0) + 1
         rep["trail"] = (rep["trail"] + [line[:120]])[-80:]

@@ -13,6 +13,128 @@ extends RefCounted
 ##   Spectral gap (0–0.3)    — use width ≈ 0.02 (tighter, smaller range).
 
 
+## The score a predicate (or the smooth_and of several) must reach to complete
+## a quest or fire a flag.
+const COMPLETION_BAR := 0.85
+
+## Per-type soft_gate widths, the one table: both scorers (QuestManager's flag
+## arms and QuestStateProjectionService) and the gloss read it through width_of.
+## Types not listed use DEFAULT_SOFT_WIDTH.
+const DEFAULT_SOFT_WIDTH := 0.05
+const SOFT_WIDTH := {
+	"berry_consumed_count_gte": 1.5,
+	"berry_total_phase_gte": 0.1,
+	"signature_size_gte": 2.0,
+	"atom_count_gte": 1.5,
+	"atom_diversity_gte": 2.0,
+	"soul_purity_gte": 0.1,
+	"bridge_built_gte": 0.75,
+	"bridge_braids_gte": 1.0,
+	"bridge_fused_gte": 0.75,
+	"biome_frozen_loops_gte": 0.75,
+	"biome_loops_linked": 0.5,
+	"biome_betti_gte": 0.75,
+	"frozen_loops_gte": 0.75,
+	"loops_linked": 0.5,
+	"winding_gte": 0.75,
+	"dynamics_at_most": 0.08,
+	"dynamics_at_least": 0.08,
+	"mutual_information_at_least": 0.1,
+	"eigenvalue_gap_gte": 0.02,
+	"biome_eigenvalue_gap_gte": 0.02,
+	# H-gap scale is O(0.1–0.3) (rig: StarterForest 0.21, Village 0.25); width is the
+	# chaos↔stability transition band. Starting estimate — co-tuned with thresholds on the rig.
+	"biome_spectral_gap_gte": 0.03,
+	"biome_spectral_gap_lte": 0.03,
+	# Var(H) scale depends on the biome's H (self-energies ~0.2–0.5, rabi ~0.3–0.6); width is
+	# the disturbance band. Starting estimate — co-tuned with thresholds on the rig.
+	"biome_energy_variance_gte": 0.1,
+	"biome_energy_variance_lte": 0.1,
+}
+
+## Types scored by count_gate: they complete exactly AT the authored number
+## ("≥ 3" means 3, not 3 + width·atanh), so displays quote that number.
+# The bridge and loop counts used the centred soft_gate, so "fuse 1 bridge"
+# scored 0.5 after the one fusion a bridge allows — The Fusion could never
+# fire (dx3, 2026-11-11).
+const COUNT_GATE_TYPES: Array[String] = [
+	"berry_consumed_count_gte", "signature_size_gte", "atom_count_gte", "atom_diversity_gte",
+	"bridge_built_gte", "bridge_braids_gte", "bridge_fused_gte",
+	"biome_frozen_loops_gte", "biome_betti_gte", "standing_gte",
+]
+
+## Types whose authored number is floored at 1 by the scorer.
+const AT_LEAST_ONE_TYPES: Array[String] = [
+	"bridge_built_gte", "bridge_braids_gte", "bridge_fused_gte",
+	"biome_frozen_loops_gte", "biome_betti_gte", "frozen_loops_gte",
+	"biome_loops_linked", "loops_linked", "winding_gte",
+]
+
+## loops_linked also asks for this many banked loops (scored at the
+## frozen_loops_gte width).
+const LINKED_LOOPS := 2.0
+
+
+## Types whose scorer reads a predicate's own `width`. A `width` written on any
+## other type is not read: that type is scored at its width in the table.
+const WIDTH_OVERRIDE_TYPES: Array[String] = [
+	"standing_gte", "signature_size_gte", "signature_growth_gte",
+	"biome_spectral_gap_gte", "biome_spectral_gap_lte",
+]
+
+
+## The width the scorer uses for `pred`: its type's, or its own `width` where the
+## type reads one.
+static func width_of(pred: Dictionary) -> float:
+	var t := str(pred.get("type", ""))
+	var by_type := float(SOFT_WIDTH.get(t, DEFAULT_SOFT_WIDTH))
+	return float(pred.get("width", by_type)) if t in WIDTH_OVERRIDE_TYPES else by_type
+
+
+## A bar as printed: rounded to `places` toward the side that completes (up for
+## "at least", down for "at most"), so reaching the printed number is enough.
+static func toward_completion(x: float, falling: bool = false, places: int = 2) -> float:
+	var step := pow(10.0, places)
+	var units: float = floor(x * step + 0.000001) if falling else ceil(x * step - 0.000001)
+	return units / step
+
+
+## The authored number the scorer centres its gate on (`value`, or `count`).
+static func center_of(pred: Dictionary) -> float:
+	var t := str(pred.get("type", ""))
+	var fallback := 1.0 if t in AT_LEAST_ONE_TYPES else 0.0
+	var authored := float(pred.get("value", pred.get("count", fallback)))
+	if t == "frozen_loops_gte":
+		authored = float(pred.get("count", 1))
+	return maxf(1.0, authored) if t in AT_LEAST_ONE_TYPES else authored
+
+
+## True for "at most" types, scored on soft_gate_inv.
+static func is_falling(type_name: String) -> bool:
+	return type_name.ends_with("_lte") or type_name.ends_with("_at_most")
+
+
+## The x at which a rising gate reaches the completion bar.
+static func rising_bar(center: float, width: float) -> float:
+	return fire_value(center, width, COMPLETION_BAR)
+
+
+## The x at which a falling gate (soft_gate_inv) reaches the completion bar.
+static func falling_bar(center: float, width: float) -> float:
+	return 2.0 * center - rising_bar(center, width)
+
+
+## The value the player must actually reach for `pred` alone to complete.
+static func fire_target(pred: Dictionary) -> float:
+	var t := str(pred.get("type", ""))
+	var center := center_of(pred)
+	if t in COUNT_GATE_TYPES:
+		return center
+	if is_falling(t):
+		return falling_bar(center, width_of(pred))
+	return rising_bar(center, width_of(pred))
+
+
 static func soft_gate(x: float, center: float, width: float = 0.05) -> float:
 	## Smooth rising step: 0→1 as x crosses center, over a zone of ±width.
 	## At x = center: exactly 0.5.  Mathematically: σ(tanh).

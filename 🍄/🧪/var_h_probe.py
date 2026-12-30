@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
 from turn_driver import TurnDriver  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 os.environ.setdefault("RIG_DISABLE_LOOKAHEAD", "0")
 # Historical per-script driver timeouts — deliberately NOT unified (SLOP_PATROL knot #8).
@@ -37,6 +38,7 @@ def main():
     def ev(bn):
         return go("energy_variance", biome=bn)
     press = _driver.make_press(c, settle_frames=PRESS_SETTLE_FRAMES, timeout_s=PRESS_TIMEOUT_S)
+    hats = hats_from(go, press)
     def qn(bn):
         return len(go("berry_state", biome=bn).get("qubits", []) or [])
     def row(bn, tag=""):
@@ -67,8 +69,8 @@ def main():
             b0 = biomes[0]
             print("\n-- disturb %s (Druid-rotate all plots), then re-read --" % b0)
             press(b0[0] if False else "G", 2)  # ensure a plot context exists is handled below
-            # Select biome b0, Druid hat (0), rotate each plot to push the state off the eigenstate.
-            press("0", 2)
+            # Select biome b0, wear the Druid, rotate each plot to push the state off the eigenstate.
+            hats.wear("druid")
             for pk in PLOT[:qn(b0)]:
                 press(pk, 2); press("E", 2)
             go("time_skip", phrames=200)

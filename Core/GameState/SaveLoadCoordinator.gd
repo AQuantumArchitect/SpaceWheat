@@ -52,6 +52,38 @@ func autosave(reason: String = "") -> bool:
 	return false
 
 
+## A story flag fired: write the run as it stands onto the story shelf. Bound with the
+## farm's instance id (RuntimeMount.bind_farm_listeners), checked now and again when the
+## write runs, so a deferred beat is never written from another session's farm. The write
+## is deferred past StoryEngine's story_log append, which hangs on the same signal.
+func shelve_story_beat(flag_id: String, flag_data: Dictionary, farm_id: int) -> void:
+	if flag_id == "" or not _can_shelve(farm_id):
+		return
+	call_deferred("_write_story_shelf", flag_id, str(flag_data.get("display_name", flag_id)), farm_id)
+
+
+func _can_shelve(farm_id: int) -> bool:
+	var farm = _gsm.active_farm
+	return _gsm.phase == SessionLifecycle.SessionPhase.RUNNING \
+		and is_instance_valid(farm) and farm.get_instance_id() == farm_id \
+		and farm.is_boot_finalized()
+
+
+## Never touches the autosave throttle or last_active_slot.
+func _write_story_shelf(flag_id: String, title: String, farm_id: int) -> void:
+	if not _can_shelve(farm_id):
+		return
+	var state: GameState = _gsm.capture_state_from_game()
+	var result := SaveStore.save_story(state, flag_id, title)
+	if result != OK:
+		push_error("SaveLoadCoordinator: story shelf write failed for %s (%s)" % [flag_id, error_string(result)])
+
+
+## The autosave ring's story-beat hook. Deferred: the flag fires mid-action.
+func autosave_on_beat(_flag_id: String, _flag: Dictionary) -> void:
+	call_deferred("autosave", "story beat")
+
+
 func new_game(scenario_id: String = SaveStore.DEFAULT_SCENARIO_ID) -> GameState:
 	if _verbose:
 		_verbose.info("quest", "🎮", "Starting new game with scenario: " + scenario_id)
@@ -66,7 +98,6 @@ func new_game(scenario_id: String = SaveStore.DEFAULT_SCENARIO_ID) -> GameState:
 	_gsm.current_state = _gsm._hydrate_state_defaults(_gsm.current_state)
 
 	_gsm.current_state.save_timestamp = Time.get_unix_time_from_system()
-	_gsm.current_state.game_time = 0.0
 	return _gsm.current_state
 
 
@@ -83,6 +114,18 @@ func save_game(slot: int) -> bool:
 		return true
 	push_error("SaveLoadCoordinator: failed to save to slot " + str(slot))
 	return false
+
+
+## The manual slot a save button may write without asking: the run's own (the one it last
+## loaded or saved), else the first empty one. -1: every slot holds another run's save and
+## the player picks on the Save page. find_best_save_slot is for reading, never for this.
+func writable_save_slot() -> int:
+	if _gsm.last_active_slot >= 0:
+		return _gsm.last_active_slot
+	for s in range(SaveStore.NUM_SAVE_SLOTS):
+		if not SaveStore.save_exists(s):
+			return s
+	return -1
 
 
 func save_game_to_path(path: String) -> bool:
@@ -174,6 +217,14 @@ func load_and_apply(slot: int) -> bool:
 	return true
 
 
+## A load by path (autosave ring, story shelf) names no manual slot. The slot stays the
+## run's own only when the loaded state is that same run; another run's state has none.
+func _keep_own_slot_for(state: GameState) -> void:
+	var farm = _gsm.active_farm
+	if farm == null or str(farm.run_id) == "" or str(farm.run_id) != state.run_id:
+		_gsm.last_active_slot = -1
+
+
 func load_and_apply_path(save_path: String) -> bool:
 	if _gsm.active_farm:
 		_gsm.phase = SessionLifecycle.SessionPhase.BOOTING
@@ -181,6 +232,7 @@ func load_and_apply_path(save_path: String) -> bool:
 		if not state_pre:
 			_gsm.phase = SessionLifecycle.SessionPhase.IDLE
 			return false
+		_keep_own_slot_for(state_pre)
 		await _gsm.session_lifecycle.shutdown_session(true, false)
 		await _attach_state_to_fresh_farm(state_pre)
 		_gsm.phase = SessionLifecycle.SessionPhase.RUNNING
@@ -191,6 +243,7 @@ func load_and_apply_path(save_path: String) -> bool:
 	if not state:
 		_gsm.phase = SessionLifecycle.SessionPhase.IDLE
 		return false
+	_keep_own_slot_for(state)
 	await _attach_state_to_fresh_farm(state)
 	_gsm.phase = SessionLifecycle.SessionPhase.RUNNING
 	return true
@@ -221,14 +274,6 @@ func _attach_state_to_fresh_farm(state: GameState) -> void:
 	# plays on with "Story substrate not ready" (marathon #2).
 	if boot_mgr and boot_mgr.has_method("stage_core_systems_for"):
 		boot_mgr.stage_core_systems_for(_gsm.active_farm)
-	if _gsm.active_farm and _gsm.active_farm.has_method("set_known_icons") and state.known_icons is Array:
-		_gsm.active_farm.set_known_icons(state.known_icons)
-	if _gsm.active_farm and _gsm.active_farm.has_method("set_incorporated_icons") and state.incorporated_icons is Array:
-		_gsm.active_farm.set_incorporated_icons(state.incorporated_icons)
-	if _gsm.active_farm and "active_icon_slots" in _gsm.active_farm and state.active_icon_slots is Array:
-		_gsm.active_farm.active_icon_slots = (state.active_icon_slots as Array).duplicate()
-		if _gsm.active_farm.has_method("normalize_active_icon_slots"):
-			_gsm.active_farm.normalize_active_icon_slots()
 	# This lane builds a NEW Farm without rebuilding the view, so every UI holder is
 	# still pointing at the farm the player just left. Re-point them here — at the one
 	# place that swaps the farm — or the 3D field renders the old world forever (#519).

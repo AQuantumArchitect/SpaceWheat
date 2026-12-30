@@ -35,21 +35,26 @@ def test_gather_pays_a_bank_and_lets_an_empty_attended_plot_go() -> None:
 
 
 def test_gather_does_not_collapse_or_blank() -> None:
-    # Gather always releases the probe: it is never left bound.
+    # Gather releases the probe: it is never left bound, except the one the chart holds
+    # (its bank is paid, it stays on, only Cull lets it go).
     pop = body(PROBE, "action_pop")
     for gather_step in (pop, body(PROBE, "_prepare_pop_result"), body(PROBE, "_pay_bank")):
         for call in ("action_measure(", "_project_register(", "_drain_register("):
             assert call not in gather_step
     assert "terminal_pool.release_terminal(terminal)" in pop
     assert 'harvest_result["released"] = true' in pop
-    assert '["released"] = false' not in pop
+    # The one place a gather keeps the probe is the held one, ahead of the release.
+    assert pop.count('["released"] = false') == 1
+    held = pop[:pop.index('["released"] = false')]
+    assert "if bool(terminal.held_by_chart):" in held
+    assert pop.index('["released"] = false') < pop.index("terminal_pool.release_terminal(terminal)")
     assert "terminal.lit" not in pop
     assert "\n\t\t_reattach_terminal_to_plot(terminal)" in body(INST, "action_pop")
 
 
 def test_gather_cashes_focused_plot_only() -> None:
     dispatch = body(INPUT, "_dispatch_action_key")
-    assert re.search(r"elif shift:\s+_perform_shift_key_action\(key\)\s+else:", dispatch)
+    assert re.search(r"CHORD_SHIFT:\s+_perform_shift_key_action\(key\)\s+_:", dispatch)
     targets = body(INPUT, "_get_selected_positions")
     assert "positions.append(_get_grid_position())" in targets
     assert "checked_plots" not in targets

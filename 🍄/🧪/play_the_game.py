@@ -13,6 +13,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "\U0001F39B️"))
 from rig_client import RigClient  # noqa: E402
+from hat_keys import hats_from  # noqa: E402
 
 SHOTS = HERE / "playthrough_shots"
 SHOTS.mkdir(exist_ok=True)
@@ -33,6 +34,7 @@ def main():
     def cmd(action, **kw):
         return c.run_turn(nt(), action, timeout_s=kw.pop("timeout_s", 30), **kw)
     def key(k, **kw): cmd("press_key", key=k, settle_frames=kw.get("s", 4), shift=kw.get("shift", False))
+    hats = hats_from(cmd, lambda k, s: key(k, s=s))
     def shot(label):
         r = cmd("screenshot", path=f"user://rig/play_{t[0]:03d}_{label}.png")
         ab = (r.get("screenshot") or {}).get("abs")
@@ -67,7 +69,7 @@ def main():
             print("\n  raw offer[0]:", j(offers[0], 900))
 
         print("\n================ 3. QUEST BOARD via C key ================")
-        key("C"); shot("02_quest_board")
+        cmd("show_page", page="quests/deals"); shot("02_quest_board")
         ov = cmd("overlay_snapshot", overlay="quests")
         print("  quest board overlay ok:", ov.get("ok"), "snapshot keys:", list((ov.get("snapshot") or {}).keys()))
         key("ESCAPE", s=2)
@@ -81,7 +83,7 @@ def main():
 
         print("\n================ 5. PLAY THE LOOP (measure + harvest via keys) ================")
         before = totals("before play")
-        key("8")                       # Ace hat
+        hats.wear("ace")
         for plot in ["T", "G"]:        # biome T, plot G
             key(plot, s=2)
         key("E", s=5)                  # Measure (projective collapse -> resource)
@@ -103,11 +105,9 @@ def main():
         print("  claim_quest:", clm.get("claimed"))
         totals("after quest")
 
-        print("\n================ 7. DISCOVER a biome ================")
-        fc = cmd("discovery_forecast")
-        print("  forecast:", j(fc.get("discovery_forecast", fc.get("forecast", {})), 400))
-        disc = cmd("discover_biome")
-        print("  discover_biome:", j({k: v for k, v in disc.items() if k not in ('turn', 'request_id', 'action')}, 400))
+        print("\n================ 7. THE WORLD TREE ================")
+        wt = cmd("world_tree")
+        print("  world_tree:", j(wt.get("world_tree", wt), 400))
 
         print("\n================ 8. STORY BEATS ================")
         sf = cmd("story_flags")

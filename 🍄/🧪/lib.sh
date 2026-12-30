@@ -38,57 +38,6 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # =============================================================================
-# EMOJI ATLAS VALIDATION
-# =============================================================================
-
-# Capture and analyze emoji atlas building during test
-validate_emoji_atlas() {
-    local test_output="$1"
-    local test_name="${2:-Test}"
-
-    echo ""
-    echo -e "${BLUE}=== 🎨 EMOJI ATLAS VERIFICATION ===${NC}"
-
-    # Check if atlas was built
-    if echo "$test_output" | grep -q "Atlas built.*emojis"; then
-        local atlas_line=$(echo "$test_output" | grep "Atlas built")
-        echo -e "${GREEN}✓ Atlas building: $atlas_line${NC}"
-
-        # Extract emoji count
-        local emoji_count=$(echo "$atlas_line" | grep -oP '\d+(?= emojis)')
-        if [ -z "$emoji_count" ]; then
-            emoji_count=$(echo "$atlas_line" | grep -oP '\(\d+' | grep -oP '\d+')
-        fi
-
-        if [ ! -z "$emoji_count" ]; then
-            echo -e "${GREEN}✓ Emojis in atlas: $emoji_count${NC}"
-        fi
-    else
-        echo -e "${YELLOW}⚠ No atlas building detected${NC}"
-    fi
-
-    # Check if GPU batching is being used
-    if echo "$test_output" | grep -q "Using pre-built emoji atlas"; then
-        echo -e "${GREEN}✓ GPU batching ENABLED - emoji atlas in use${NC}"
-    elif echo "$test_output" | grep -q "emoji atlas"; then
-        echo -e "${YELLOW}⚠ Atlas mentioned but GPU batching status unclear${NC}"
-    else
-        echo -e "${YELLOW}⚠ GPU batching status unknown${NC}"
-    fi
-
-    # Check for missing emoji warnings (bad sign)
-    local missing_count=$(echo "$test_output" | grep -c "Missing emoji:" 2>/dev/null || echo "0")
-    missing_count=$(echo "$missing_count" | tr -d ' \t\n')  # Strip whitespace
-    if [ ! -z "$missing_count" ] && [ "$missing_count" -gt 0 ] 2>/dev/null; then
-        echo -e "${RED}✗ Missing emoji warnings detected: $missing_count${NC}"
-    else
-        echo -e "${GREEN}✓ No missing emoji warnings${NC}"
-    fi
-
-    echo ""
-}
-
-# =============================================================================
 # TEST RUNNER UTILITIES
 # =============================================================================
 
@@ -152,9 +101,6 @@ run_test_with_log() {
     # Read log file for analysis
     local output=$(cat "$log_file")
 
-    # Validate emoji atlas
-    validate_emoji_atlas "$output" "$test_name"
-
     # Verify GPU offload
     verify_gpu_offload "$output" "$headless"
 
@@ -174,7 +120,7 @@ run_test_scene() {
 # CPU/GPU OFFLOAD VERIFICATION
 # =============================================================================
 
-# Check if emoji rendering is GPU-accelerated
+# Say which GPU claims a run can carry
 verify_gpu_offload() {
     local test_output="$1"
     local headless_mode="${2:-false}"
@@ -189,23 +135,6 @@ verify_gpu_offload() {
         echo -e "${YELLOW}ℹ Headless mode: render-path FPS/GPU claims are not authoritative${NC}"
     fi
 
-    # Check for GPU-accelerated bubble rendering (atlas priority)
-    # With new optimization: Native C++ not instantiated when using atlas
-    if echo "$test_output" | grep -q "Using pre-built bubble atlas"; then
-        echo -e "${GREEN}✓ Bubble rendering: GPU-accelerated (atlas, C++ bypassed)${NC}"
-    elif echo "$test_output" | grep -q "Native renderer available"; then
-        echo -e "${GREEN}✓ Bubble rendering: GPU-accelerated (native C++)${NC}"
-    else
-        echo -e "${YELLOW}⚠ Bubble rendering: script-side path${NC}"
-    fi
-
-    # Check for batched emoji rendering
-    if echo "$test_output" | grep -q "Using pre-built emoji atlas"; then
-        echo -e "${GREEN}✓ Emoji rendering: GPU batched (1 draw call)${NC}"
-    else
-        echo -e "${YELLOW}⚠ Emoji rendering: Individual/fallback path${NC}"
-    fi
-
     if [ "$headless_mode" = "true" ]; then
         echo -e "${BLUE}ℹ Headless mode validates the live project runtime, not the archived compute-selector lane${NC}"
     fi
@@ -213,7 +142,6 @@ verify_gpu_offload() {
     echo ""
 }
 
-export -f validate_emoji_atlas
 export -f run_test_with_log
 export -f run_test_scene
 export -f verify_gpu_offload

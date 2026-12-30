@@ -53,6 +53,8 @@ class FarmFixture:
 	var grid := GridFixture.new()
 	var economy := WalletFixture.new()
 	var known_icons: Array = []
+	# The world tree is the one map of places: the fresh tree charts the root alone, so the run charts the Village before it stands there.
+	var world_tree := WorldTree.from_campaign(CampaignRuntime.tree_rows())
 
 	func get_known_icons() -> Array:
 		return known_icons
@@ -68,8 +70,6 @@ func _run() -> void:
 	var gsm := root.get_node("GameStateManager")
 	gsm.active_farm = farm
 	var rail := root.get_node("ActiveBiomeManager")
-	var slots: Array[String] = ["TheDemos", "Village", "", "", "", ""]
-	rail._slot_assignment = slots
 	var shell := ShellFixture.new()
 	var qm := QuestManager.new()
 	shell.quest_manager = qm
@@ -94,11 +94,20 @@ func _run() -> void:
 		# Sharing a pole is not the same thing as seating the word.
 		farm.grid.biomes[missing].seat({"north": word["north"], "south": "🌾"})
 		rail.active_biome = holding
+		farm.world_tree.mark_charted(farm.world_tree.node_for_biome("Village"))
+		# The fixture farm is no Farm: it stands the tree by its path, as the rail above is set by hand.
+		farm.world_tree.path = farm.world_tree.path_to(farm.world_tree.node_for_biome(holding))
 		var text := UIProgression.objective_text()
-		_check(text.contains(CampaignGuide.biome_label(missing)),
-				"New Voices directs the player to %s when only %s has the word" % [missing, holding])
-		var key := str(rail.get_slot_key(rail.get_slot_for_biome(missing))).to_upper()
-		_check(UIProgression.objective_target_key() == key, "spotlight points to the same biome as the banner")
+		# The banner walks the tree's route to the place that lacks the word: the first press of
+		# that route (Up out of the Village, Chart in from the Demos) is the key it names.
+		var tree: WorldTree = farm.world_tree
+		var route: Array = tree.route(tree.current(), tree.node_for_biome(missing))
+		_check(not route.is_empty(), "the tree has a route from %s to %s" % [holding, missing])
+		var first := str(route[0].get("verb", "")) if not route.is_empty() else ""
+		var want_key := UIProgression._verb_key_of("ascend" if first == "ascend" else "chart")
+		_check(UIProgression.objective_target_key() == want_key,
+				"New Voices directs the player to %s from %s by %s [%s]" % [missing, holding, first, want_key])
+		_check(text.contains("[%s]" % want_key), "the banner names that key: %s" % text)
 		_check(qm._quest_predicate_score(voices, farm) == 0.0, "planting is still needed")
 		farm.grid.biomes[missing].seat(word)
 		_check(qm._quest_predicate_score(voices, farm) == 1.0, "New Voices is complete on a saturated island")

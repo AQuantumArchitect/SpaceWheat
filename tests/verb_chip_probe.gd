@@ -9,6 +9,7 @@ extends SceneTree
 const VerbGlyph := preload("res://Core/Story/VerbGlyph.gd")
 const GlyphLine := preload("res://UI/Widgets/GlyphLine.gd")
 const ToolConfig := preload("res://Core/GameState/ToolConfig.gd")
+const HatReadings := preload("res://Core/UI/HatReadings.gd")
 
 var _out: Array = []
 
@@ -41,6 +42,7 @@ func _run() -> void:
 		return
 
 	var farm = app.game_root.farm
+	preload("res://tests/chart_opening.gd").charge(farm)
 	var shell = app.get_player_shell()
 	var input = shell.current_farm_ui.instrument_input
 	var controller = shell.ui_context_controller
@@ -58,28 +60,32 @@ func _run() -> void:
 	await _sample_all(controller, row, farm, "null")
 
 	# Focus plot 0.
-	input._select_frame_hat("ace")
+	input._select_frame_hat("captain")
 	input._select_plot(0, "G")
 	await process_frame
 	var ctx = input.build_chip_context()
 	print("VERB_CHIP_FOCUS ", JSON.stringify({"focused": ctx.has_focused_qubit(), "axis": ctx.focused_axis()}))
 	await _sample_all(controller, row, farm, "plot")
 
-	# Ace before and after attending: the F chip names a different verb, at a price.
-	input._select_frame_hat("ace")
-	ToolConfig.set_frame_mode("ace", 0)
-	var ace_f_before: Dictionary = await _chip(controller, row, "ace", "F")
+	# The Captain before and after attending: the F chip stays Attend (attending an attended plot
+	# is a free no-op), its hint says where the plot goes next. The Ace's F is fast-forward only.
+	input._select_frame_hat("captain")
+	ToolConfig.set_frame_mode("captain", 0)
+	var cap_f_before: Dictionary = await _chip(controller, row, "captain", "F")
 	var bread_before: int = economy.get_resource("🍞")
 	input.invoke_action("F")
 	var bread_after: int = economy.get_resource("🍞")
-	print("VERB_CHIP_CHARGE ", JSON.stringify({"verb": "attend", "shown": ace_f_before["cost"],
+	print("VERB_CHIP_CHARGE ", JSON.stringify({"verb": "attend", "shown": cap_f_before["cost"],
 		"spent": {"🍞": bread_before - bread_after}}))
-	var ace_f_after: Dictionary = await _chip(controller, row, "ace", "F")
+	var cap_f_after: Dictionary = await _chip(controller, row, "captain", "F")
+	var ace_f: Dictionary = await _chip(controller, row, "ace", "F", 0)
 	var icon_f: Dictionary = await _chip(controller, row, "icon", "F", 0)
-	print("VERB_CHIP_F ", JSON.stringify({"ace_before": ace_f_before, "ace_after": ace_f_after,
-		"icon": icon_f}))
+	print("VERB_CHIP_F ", JSON.stringify({"captain_before": cap_f_before, "captain_after": cap_f_after,
+		"ace": ace_f, "icon": icon_f}))
 
 	# A real strike: the chip's cost is what the wallet loses.
+	input._select_frame_hat("ace")
+	ToolConfig.set_frame_mode("ace", 0)
 	var strike: Dictionary = await _chip(controller, row, "ace", "R")
 	var people_before: int = economy.get_resource("👥")
 	input.invoke_action("R")
@@ -114,11 +120,11 @@ func _run() -> void:
 			"quoted": chip["quoted"], "spent": spent, "disabled": chip["disabled"]})
 	print("VERB_CHIP_DYNAMIC ", JSON.stringify(dynamic))
 	qc.regime_override = ""
-	input._select_frame_hat("ace")
-	ToolConfig.set_frame_mode("ace", 0)
+	input._select_frame_hat("captain")
+	ToolConfig.set_frame_mode("captain", 0)
 
 	# Gather after a strike: the bank is what Q's operator names.
-	var gather: Dictionary = await _chip(controller, row, "ace", "Q")
+	var gather: Dictionary = await _chip(controller, row, "captain", "Q")
 	print("VERB_CHIP_GATHER ", JSON.stringify({"glyph": gather["glyph"], "label": gather["label"]}))
 
 	# The wallet.
@@ -194,7 +200,10 @@ func _chip(controller, row, frame: String, key: String, mode_idx: int = -1) -> D
 		ToolConfig.set_frame_mode(frame, mode_idx)
 	await process_frame
 	var actions: Dictionary = controller._build_frame_actions(frame)
-	row.render_projection({"context": "frame", "frame": frame, "submenu_name": "", "actions": actions})
+	# The hat's reading takes its share of the row, so the chips are measured beside it.
+	row.render_projection({"context": "frame", "frame": frame, "submenu_name": "", "actions": actions,
+		"reading": HatReadings.line(str(ToolConfig.get_frame(frame).get("reading", "")),
+			controller._build_chip_context())})
 	var info: Dictionary = actions.get(key, {})
 	var btn: Dictionary = row.action_buttons[key]
 	var action := str(info.get("action", ""))

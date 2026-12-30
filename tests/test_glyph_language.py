@@ -23,6 +23,7 @@ import os
 import re
 import shutil
 import subprocess
+import unicodedata
 
 import pytest
 
@@ -36,6 +37,7 @@ PROBE = "tests/glyph_chatter_ingame_probe.gd"
 #              | dark { " " dark }                         (no scope: undefined)
 #   clause    := ket "  " pops | darks | asks              (in that order, each once)
 #   scope     := ("spacewheat" | "faction") "/" Name { "⊗" Name } "@" hex4
+#                                          Name is the bare name, never the quoted one (17)
 #   ket       := "|" glyph { ["⌢"] glyph } "⟩"             (⌢: these two are tied)
 #   pops      := "[" num "]" glyph { " " … }               (spell the ket, in order)
 #   darks     := glyphs "?" { " " … }                      (a pole, or a pole pair)
@@ -47,7 +49,10 @@ POP_RE = re.compile(r"^\[(" + NUM + r")\](.+)$")
 DARK_RE = re.compile(r"^(.+)\?$")
 KET_RE = re.compile(r"^\|(.+)⟩$")
 BRA_RE = re.compile(r"^⟨(.+)\|$")
-SCOPE_RE = re.compile(r"^(spacewheat|faction)/([^@]+)@([0-9a-f]{4})$")
+GL = r"[^\x00-\x7f⟨⟩⊗⌢›≥≤×▲▼](?:[\ufe0f\ufe0e\u20e3\U0001F3FB-\U0001F3FF])*(?:\u200d[^\x00-\x7f][\ufe0f\ufe0e]*)*"
+# A scope names a thing by its stored name: a quoted pair never stands inside one.
+SCOPE_NAME = rf"(?:(?!'(?:{GL})+')[^@])+"
+SCOPE_RE = re.compile(rf"^(spacewheat|faction)/({SCOPE_NAME})@([0-9a-f]{{4}})$")
 SUB_RE = re.compile(r"^\[(" + NUM + r")\](.+?)([₀-₉]+)$")
 NOT_CANONICAL = re.compile("[️︎\U0001F3FB-\U0001F3FF]")
 VERBS_BETWEEN = {"⚠", "🟰"}
@@ -190,7 +195,7 @@ def check_line(sentence: str) -> dict:
 #   now       := "now " ( "[" num ["~"] "]" | glyph "?" )               follows its gate
 #   compare   := count (" ≥ " | " ≤ ") count                            ledger scope only
 #   light     := "🚦" [ "✅" | "❌" ]                                   last, at most once
-GL = r"[^\x00-\x7f⟨⟩⊗⌢›≥≤×▲▼](?:[\ufe0f\ufe0e\u20e3\U0001F3FB-\U0001F3FF])*(?:\u200d[^\x00-\x7f][\ufe0f\ufe0e]*)*"
+#   path := pair { "›" pair }     pair := glyph glyph   (a register, pole_0 first; no "/", no spaces)
 CNT = rf"(?:[0-9]+~?|\?)(?:{GL})"
 TREND = r"[▲▼]"
 COUNTS_RE = re.compile(rf"^{CNT}(?: {TREND})?(?: {CNT}(?: {TREND})?)*$")
@@ -204,8 +209,9 @@ GATE_RE = re.compile(rf"^⟨({GL})\| ([≥≤]) \[({NUM})(~?)\]$")
 NOW_RE = re.compile(rf"^now (?:\[({NUM})(~?)\]|({GL})\?)$")
 COMPARE_RE = re.compile(rf"^({CNT}) ([≥≤]) ({CNT})$")
 LIGHT_RE = re.compile(r"^🚦(✅|❌)?$")
-SCOPE3_RE = re.compile(r"^(spacewheat|faction|ledger)/([^@]+)@([0-9a-f]{4})$")
+SCOPE3_RE = re.compile(rf"^(spacewheat|faction|ledger)/({SCOPE_NAME})@([0-9a-f]{{4}})$")
 GLYPH_ONE = re.compile(GL)
+PATH_RE = re.compile(rf"^(?:{GL}){{2}}(?:›(?:{GL}){{2}})*$")
 
 
 def glyphs_of(s: str) -> list:
@@ -218,6 +224,31 @@ def glyphs_of(s: str) -> list:
         out.append(m.group(0))
         pos = m.end()
     return out
+
+
+def parse_path(s: str) -> list:
+    """A written place back to its "N/S" pairs, root first."""
+    if NOT_CANONICAL.search(s):
+        raise ValueError("non-canonical glyph (variation selector or skin tone)")
+    if not PATH_RE.match(s):
+        raise ValueError(f"not a path: {s!r}")
+    pairs = []
+    for part in s.split("›"):
+        poles = glyphs_of(part)
+        if len(poles) != 2:
+            raise ValueError(f"a path step is one pair of poles: {part!r}")
+        pairs.append(f"{poles[0]}/{poles[1]}")
+    return pairs
+
+
+def render_path(pairs: list) -> str:
+    return "›".join("".join(NOT_CANONICAL.sub("", pole) for pole in pair.split("/")) for pair in pairs)
+
+
+def check_path(s: str) -> list:
+    pairs = parse_path(s)
+    assert render_path(pairs) == s, "round trip changed the path"
+    return pairs
 
 
 def _items(text: str):
@@ -724,3 +755,138 @@ def test_in_game_chatter_speaks_the_glyph_language(tmp_path):
     assert "orphaned_icons" not in speakers
     assert any(ev.get("story") for ev in lines), "the Story room heard nobody"
     assert re.search(r"^GLYPH_B \S+ [1-9]", result.stdout, re.M), "B found no connected faction's line"
+
+
+# --- the quoted faction name -------------------------------------------------
+#   fname  := [ Name " " ] fshort          without the Name it is the short form
+#   fshort := "'" glyph [WJ] glyph "'"     south pole first, then north pole,
+#                                          both canonical (no variation selector)
+#   Name  := letters, with ' and - and single spaces; it begins with a letter
+#   WJ    := U+2060, layout only: it holds the pair on one line, and only there
+# Inside the quotes the order is south then north; every bare pole pair elsewhere
+# stays north first. Name is the faction's stored English name.
+LETTER = r"[^\W\d_]"
+FNAME_RE = re.compile(rf"(?:({LETTER}(?:{LETTER}|['\-]| (?={LETTER}))*) )?'([^' ]+)'")
+WORD_JOINER = "\u2060"
+FACTION_NAME_PROBE = "tests/faction_name_probe.gd"
+
+
+def parse_faction_name(text: str) -> dict:
+    m = FNAME_RE.fullmatch(text)
+    if not m:
+        raise ValueError(f"not a quoted faction name: {text!r}")
+    if NOT_CANONICAL.search(m.group(2)):
+        raise ValueError(f"non-canonical glyph in a naming pair: {text!r}")
+    body = m.group(2)
+    if WORD_JOINER in body:
+        halves = [glyphs_of(h) for h in body.split(WORD_JOINER)]
+        if [len(h) for h in halves] != [1, 1]:
+            raise ValueError(f"a word joiner stands only between the two poles: {text!r}")
+        pair = halves[0] + halves[1]
+    else:
+        pair = glyphs_of(body)
+    if len(pair) != 2:
+        raise ValueError(f"a faction's naming pair is two glyphs, got {len(pair)}: {text!r}")
+    if any(unicodedata.category(g[0]) != "So" for g in pair):
+        raise ValueError(f"a pole is an emoji: {text!r}")
+    return {"name": m.group(1) or "", "south": pair[0], "north": pair[1]}
+
+
+def render_faction_name(p: dict) -> str:
+    pair = f"'{p['south']}{p['north']}'"
+    return f"{p['name']} {pair}" if p["name"] else pair
+
+
+def test_the_reference_parser_reads_the_quoted_faction_name():
+    p = parse_faction_name("Debt Wardens '\u26d3\U0001F4B8'")
+    assert p == {"name": "Debt Wardens", "south": "\u26d3", "north": "\U0001F4B8"}
+    assert render_faction_name(p) == "Debt Wardens '\u26d3\U0001F4B8'"
+    apostrophe = "Millwright's Union '\U0001F35E\U0001F465'"
+    assert parse_faction_name(apostrophe) == {
+        "name": "Millwright's Union", "south": "\U0001F35E", "north": "\U0001F465"}
+    assert render_faction_name(parse_faction_name(apostrophe)) == apostrophe
+    joined = "Debt Wardens '\u26d3\u2060\U0001F4B8'"
+    assert parse_faction_name(joined) == p
+    for bad in ["faction/Debt Wardens@0a1f '\u26d3\U0001F4B8'", "Debt Wardens  '\u26d3\U0001F4B8'",
+                "  '\u26d3\U0001F4B8'", "\u26d3 '\u26d3\U0001F4B8'", "Debt Wardens '\u26d3\U0001F4B8'\n",
+                "Debt Wardens '\u00e9\u00fc'", "Debt Wardens '\u2014\u2014'", "Debt Wardens '\u2019\u2018'",
+                "Debt Wardens '\u2060\u26d3\U0001F4B8'", "Debt Wardens '\u26d3\U0001F4B8\u2060'",
+                "Debt Wardens '\u26d3\u2060\u2060\U0001F4B8'", "Debt Wardens '\u26d3\u2060'",
+                "Debt\u2060 Wardens '\u26d3\U0001F4B8'",
+                "Debt Wardens", "Debt Wardens ''", "Debt Wardens '\u26d3'",
+                "Debt Wardens '\u26d3\U0001F4B8\U0001F4B8'", "Debt Wardens \u26d3\U0001F4B8",
+                "Debt Wardens 'ab'", "Debt Wardens '\u26d3\ufe0f\U0001F4B8'"]:
+        with pytest.raises(ValueError):
+            parse_faction_name(bad)
+
+
+def test_the_reference_parser_reads_the_quoted_pair_alone():
+    p = parse_faction_name("'\u26d3\U0001F4B8'")
+    assert p == {"name": "", "south": "\u26d3", "north": "\U0001F4B8"}
+    assert render_faction_name(p) == "'\u26d3\U0001F4B8'"
+    assert parse_faction_name("'\u26d3\u2060\U0001F4B8'") == p
+    for bad in ["''", "'\u26d3'", "'\u26d3\U0001F4B8\U0001F4B8'", "'ab'", "\u26d3\U0001F4B8",
+                "'\u26d3\U0001F4B8", "\u26d3\U0001F4B8'", "'\u26d3 \U0001F4B8'", "'\u26d3\ufe0f\U0001F4B8'",
+                "'\u2060\u26d3\U0001F4B8'", "'\u26d3\U0001F4B8\u2060'", "'\u26d3\u2060\u2060\U0001F4B8'",
+                "'\u26d3\u2060'", "\u2060'\u26d3\U0001F4B8'",
+                " '\u26d3\U0001F4B8'", "'\u26d3\U0001F4B8' ", "x'\u26d3\U0001F4B8'", "'\u26d3\U0001F4B8'x",
+                "'\u26d3\U0001F4B8'\n", "\u26d3 '\u26d3\U0001F4B8'"]:
+        with pytest.raises(ValueError):
+            parse_faction_name(bad)
+
+
+@pytest.mark.parametrize("name", ["Debt Wardens '\u26d3\U0001F4B8'", "Debt Wardens '\u26d3\u2060\U0001F4B8'",
+                                  "'\u26d3\U0001F4B8'"])
+def test_a_scope_refuses_a_dressed_name(name):
+    said = "  |\u26d3\u27e9  [1]\u26d3"
+    check_line("faction/Debt Wardens@0a1f" + said)
+    check_line("faction/Millwright's Union@0a1f" + said)
+    with pytest.raises(ValueError):
+        parse("faction/" + name + "@0a1f" + said)
+    for kind in ("faction", "ledger", "spacewheat"):
+        with pytest.raises(ValueError):
+            parse_form(kind + "/" + name + "@0a1f  \U0001F6A6")
+
+
+def test_every_faction_is_written_with_its_naming_pair_south_then_north():
+    result = _godot(FACTION_NAME_PROBE)
+    tail = (result.stdout + result.stderr)[-3000:]
+    assert result.returncode == 0, f"faction name probe failed:\n{tail}"
+    assert "SCRIPT ERROR" not in result.stdout + result.stderr, tail
+    rows = _rows(result.stdout, "FACTION_NAME")
+    data = json.loads((ROOT / "Core/Factions/data/factions.json").read_text(encoding="utf-8"))
+    real = [f for f in data if f["name"] != "orphaned_icons"]
+    by_name = {r["name"]: r["written"] for r in rows}
+    joined = {r["name"]: r["joined"] for r in rows}
+    for f in real:
+        written = by_name[f["name"]]
+        p = parse_faction_name(written)
+        assert render_faction_name(p) == written
+        assert p["name"] == f["name"]
+        assert p["south"] == NOT_CANONICAL.sub("", f["name_icon"]["pole_1"]), f["name"]
+        assert p["north"] == NOT_CANONICAL.sub("", f["name_icon"]["pole_0"]), f["name"]
+        # the form a wrapping label prints: the same name, one joiner between the poles
+        held = joined[f["name"]]
+        assert parse_faction_name(held) == p, f["name"]
+        assert held == written.replace(p["south"] + p["north"], p["south"] + WORD_JOINER + p["north"]), f["name"]
+        assert held.count(WORD_JOINER) == 1, f["name"]
+    assert by_name["orphaned_icons"] == "orphaned_icons"
+
+
+def _authored_rows() -> list:
+    return json.loads(read_source("Core/Campaign/campaign.json"))["world_tree"]["nodes"]
+
+
+def test_every_authored_place_writes_a_path_that_round_trips():
+    rows = _authored_rows()
+    assert rows
+    for row in rows:
+        canonical = [NOT_CANONICAL.sub("", pair) for pair in row["path"]]
+        assert parse_path(render_path(row["path"])) == canonical, row["name"]
+        assert check_path(render_path(row["path"])) == canonical, row["name"]
+
+
+@pytest.mark.parametrize("bad", ["👥", "👥/🌾", "👥🌾 › 💰⚙", "👥🌾›"])
+def test_a_path_refuses_a_lone_pole_a_slash_and_a_space(bad):
+    with pytest.raises(ValueError):
+        parse_path(bad)

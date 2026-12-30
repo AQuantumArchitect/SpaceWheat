@@ -7,7 +7,7 @@ action, R into the picker, R through campaign/act, R on the beat. Dev-only:
 the Dev tab keeps its gate (UIProgression.ESCAPE_TAB_LOCKED_UNTIL_ACT0_DONE);
 this lane runs with the rig's default RIG_UNLOCK_ALL=1, the dev setting.
 
-Skip with SW_SKIP_LONG=1 (also skipped without godot on PATH).
+Skip with SW_SKIP_LONG=1 (fails without godot on PATH).
 """
 import json
 import os
@@ -81,14 +81,14 @@ def test_dev_jump_starts_a_fresh_run_at_the_picked_beat(rig_boot):
         press("r", 12)
 
     deadline = time.time() + 120
-    fired, offers = {}, []
+    fired, held = {}, []
     while time.time() < deadline:
         time.sleep(1.0)
         fired = t("story_flags").get("flags_fired", {}) or {}
         if beat in fired:
-            offers = t("story_offers").get("story_offers", []) or []
-            if any(o.get("source_flag") == beat for o in offers):
+            held = t("active_quests", full=True).get("quests", []) or []
+            if any(q.get("source_flag") == beat for q in held):
                 break
     assert beat in fired, "dev jump never opened %s (fired: %s)" % (beat, sorted(fired))
-    assert any(o.get("source_flag") == beat for o in offers), offers
+    assert any(q.get("source_flag") == beat for q in held), "%s did not sign itself: %s" % (beat, held)
     assert "arc_handover" in fired and "first_harvest" in fired

@@ -103,9 +103,9 @@ func _compute_address() -> Array:
 
 	# Start from the end of the chain and work backwards to build the address
 	var current_biome = ""
-	var observation_frame = get_node_or_null("/root/ObservationFrame")
-	if observation_frame:
-		current_biome = observation_frame.get_neutral_biome()
+	var active_manager = get_node_or_null("/root/ActiveBiomeManager")
+	if active_manager:
+		current_biome = active_manager.get_active_biome()
 
 	# Add current neutral as the base
 	if current_biome:

@@ -1,20 +1,20 @@
 class_name MenuSelectionRow
 extends "res://UI/Widgets/SelectionButtonRow.gd"
 
-## MenuSelectionRow — Top bar that surfaces every surface-ring menu as a button,
-## using the same SelectionButtonRow chrome as the other action bar rows.
-## One button per entry in MenuRegistry.TOP_LEVEL_MENUS; clicking toggles
-## the corresponding overlay. Keyless entries (e.g. FarmView) render first.
+## MenuSelectionRow — the bottom row's page controls, in the same SelectionButtonRow chrome
+## as the other action bar rows: Farm, ‹, ›, System. The arrows step the worn hat's pages
+## (the comma and period keys); each is captioned with the page it would land on.
 
 
-## Button id → menu entry. Lets us look up the overlay name on selection.
+## Button id → {menu entry} or {"step": -1 | 1}.
 var _entry_by_id: Dictionary = {}
 
 var overlay_manager: Node = null
+var _rebuild_queued := false
 
 
 func _ready() -> void:
-	compact = true  # emoji chips; a small caption box under each names the menu
+	compact = true  # emoji chips; a small caption box under each names it
 	alignment = BoxContainer.ALIGNMENT_END
 	super._ready()
 	_rebuild_buttons()
@@ -27,20 +27,32 @@ func set_overlay_manager(mgr: Node) -> void:
 	overlay_manager = mgr
 	if overlay_manager and overlay_manager.has_signal("overlay_changed"):
 		overlay_manager.overlay_changed.connect(_on_overlay_changed)
+	if overlay_manager and overlay_manager.has_signal("page_changed"):
+		overlay_manager.page_changed.connect(_queue_rebuild)
+	_queue_rebuild()
 
 
-func _on_overlay_changed(overlay_name: String, is_open: bool) -> void:
-	for btn_id in _entry_by_id:
-		if str(_entry_by_id[btn_id].get("overlay_name", "")) == overlay_name:
-			set_selected(btn_id if is_open else -1)
-			return
-	set_selected(-1)
+func _on_overlay_changed(_overlay_name: String, _is_open: bool) -> void:
+	_queue_rebuild()
+
+
+## Coalesced, and after the page has settled on its frame.
+func _queue_rebuild() -> void:
+	if _rebuild_queued:
+		return
+	_rebuild_queued = true
+	_rebuild_now.call_deferred()
+
+
+func _rebuild_now() -> void:
+	_rebuild_queued = false
+	_rebuild_buttons()
 
 
 const UIProgression = preload("res://UI/Core/UIProgression.gd")
 
 
-## Re-derive menu visibility from story progress and rebuild the row.
+## Captions and visibility follow story progress.
 func refresh_progression() -> void:
 	_rebuild_buttons()
 
@@ -48,55 +60,77 @@ func refresh_progression() -> void:
 func _rebuild_buttons() -> void:
 	_entry_by_id.clear()
 	var specs: Array[Dictionary] = []
-	var idx := 0
 
-	# Emoji-only chips; the name + key live in the tooltip (Apple-minimal).
-	# Keyless entries first (e.g. FarmView), then strict ZXCVBNM order, then the
-	# bracket key ("[" Graph) that sits beside M for mouse / touch players.
-	for entry in MenuRegistry.TOP_LEVEL_MENUS:
-		if str(entry.get("key_label", "")) != "":
-			continue
-		if not UIProgression.is_menu_visible(str(entry.get("id", ""))):
-			continue
-		var emoji := str(entry.get("button_emoji", ""))
-		var display := str(entry.get("display_name", ""))
-		var caption := str(entry.get("caption", display))
-		specs.append({"id": idx, "text": emoji if emoji != "" else display,
-				"enabled": true, "tooltip": display, "caption": caption})
-		_entry_by_id[idx] = entry
-		idx += 1
-
-	var key_order: Array = ["Z", "X", "C", "V", "B", "N", "M", "["]
-	var by_key: Dictionary = {}
-	for entry in MenuRegistry.TOP_LEVEL_MENUS:
-		by_key[str(entry.get("key_label", ""))] = entry
-	for key in key_order:
-		if not by_key.has(key):
-			continue
-		var entry: Dictionary = by_key[key]
-		if not UIProgression.is_menu_visible(str(entry.get("id", ""))):
-			continue
-		var emoji := str(entry.get("button_emoji", ""))
-		var display := str(entry.get("display_name", ""))
-		var caption := str(entry.get("caption", display))
-		specs.append({"id": idx, "text": emoji if emoji != "" else key,
-				"enabled": true, "tooltip": "%s [%s]" % [display, key],
+	_add_menu_chip(specs, "play")
+	for direction in [-1, 1]:
+		var id := specs.size()
+		var caption := _step_caption(direction)
+		_entry_by_id[id] = {"step": direction}
+		specs.append({"id": id, "text": "‹" if direction < 0 else "›", "enabled": true,
+				"tooltip": "%s [%s]" % [caption,
+						MenuRegistry.STEP_PREV_KEY if direction < 0 else MenuRegistry.STEP_NEXT_KEY],
 				"caption": caption})
-		_entry_by_id[idx] = entry
-		idx += 1
+	_add_menu_chip(specs, "system")
 
 	build_buttons(specs)
+	for i in range(buttons.size()):
+		if _entry_by_id[i].has("step"):
+			var chip: Control = buttons[i].container
+			var hit: float = OverlayChrome.touch_hit(self) if is_inside_tree() else 44.0
+			chip.custom_minimum_size = chip.custom_minimum_size.max(Vector2(hit, hit))
+			buttons[i].label.add_theme_font_size_override("font_size", 24)
+	var open := ""
+	if overlay_manager != null and overlay_manager.has_method("get_active_overlay"):
+		open = _registry_name(overlay_manager.get_active_overlay())
+	for id in _entry_by_id:
+		if str(_entry_by_id[id].get("overlay_name", "")) == open and open != "":
+			set_selected(id)
 
 
-## The visible glyph node for key_label (e.g. "X"/"C") — the Label, NOT the
-## icon TextureRect: MenuSelectionRow's specs never set icon_path (only
-## "text"), so icon_rect stays permanently hidden and the emoji is rendered
-## through the label instead. null if that menu isn't currently visible
-## (progressive disclosure) or the key is unrecognized. Used by
-## ObjectiveSpotlight to pulse "press me next".
+func _registry_name(overlay) -> String:
+	if overlay == null or not ("overlays" in overlay_manager):
+		return ""
+	var reg = overlay_manager.overlays.find_key(overlay)
+	return "" if reg == null else str(reg)
+
+
+func _add_menu_chip(specs: Array[Dictionary], menu_id: String) -> void:
+	for entry in MenuRegistry.TOP_LEVEL_MENUS:
+		if str(entry.get("id", "")) != menu_id or not UIProgression.is_menu_visible(menu_id):
+			continue
+		var id := specs.size()
+		var display := str(entry.get("display_name", ""))
+		var key := str(entry.get("key_label", ""))
+		specs.append({"id": id, "text": str(entry.get("button_emoji", "")), "enabled": true,
+				"tooltip": display if key == "" else "%s [%s]" % [display, key],
+				"caption": str(entry.get("caption", display))})
+		_entry_by_id[id] = entry
+
+
+## The page an arrow would land on, with what is waiting on it.
+func _step_caption(direction: int) -> String:
+	var fallback := "Prev" if direction < 0 else "Next"
+	if overlay_manager == null or not overlay_manager.has_method("page_beside") \
+			or overlay_manager.page_id() == "":
+		return fallback
+	var page: String = overlay_manager.page_beside(direction)
+	if page == MenuRegistry.FARM:
+		return "Farm"
+	var badge: String = overlay_manager.page_badge(page)
+	var label := MenuRegistry.page_label(page)
+	return label if badge == "" else "%s %s" % [label, badge]
+
+
+## The visible glyph node a key names: the step keys are the arrows, the system menu's key
+## its chip. The Label, not the icon TextureRect (these specs set only "text"). null for any
+## other key. Used by ObjectiveSpotlight to pulse "press me next".
 func get_button_pulse_target(key_label: String) -> Control:
 	for btn_id in _entry_by_id:
-		if str(_entry_by_id[btn_id].get("key_label", "")) == key_label:
+		var entry: Dictionary = _entry_by_id[btn_id]
+		var key := str(entry.get("key_label", ""))
+		if entry.has("step"):
+			key = MenuRegistry.STEP_NEXT_KEY if int(entry.step) > 0 else MenuRegistry.STEP_PREV_KEY
+		if key != "" and key == key_label:
 			if btn_id < 0 or btn_id >= buttons.size():
 				return null
 			return buttons[btn_id].get("label", null)
@@ -107,14 +141,11 @@ func _on_button_selected(button_id: int) -> void:
 	if not overlay_manager or not _entry_by_id.has(button_id):
 		return
 	var entry: Dictionary = _entry_by_id[button_id]
-	# "play" group: close all registered overlays → FarmView becomes top.
-	if str(entry.get("menu_group", "")) == "play":
-		if overlay_manager.has_method("close_all_overlays"):
-			overlay_manager.close_all_overlays()
-		return  # _on_overlay_changed fires for each closed overlay → clears selection
-	var overlay_name := str(entry.get("overlay_name", ""))
-	if overlay_name == "":
+	if entry.has("step"):
+		overlay_manager.step_page(int(entry.step))
 		return
-	if overlay_manager.has_method("toggle_overlay"):
-		overlay_manager.toggle_overlay(overlay_name)
-	# Selection state is set reactively by _on_overlay_changed.
+	# "play": close all registered overlays → FarmView becomes top.
+	if str(entry.get("menu_group", "")) == "play":
+		overlay_manager.close_all_overlays()
+		return
+	overlay_manager.toggle_overlay(str(entry.get("overlay_name", "")))

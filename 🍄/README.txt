@@ -30,7 +30,7 @@ Quick Start (keyboard rig)
      c.clear_rig_files(preserve_live_sentinel=False)
      proc = c.start_listener(scenario_id="demos_normal")
      c.wait_for_ready(proc, timeout_s=300)
-     c.run_turn(1, "press_key", key="5", settle_frames=5)   # Icon hat
+     c.run_turn(1, "press_key", key="4", settle_frames=5)   # Icon hat
      c.run_turn(2, "instrument_state")                      # read state back
      c.run_turn(99, "stop"); c.terminate_listener(proc)
 

@@ -5,7 +5,7 @@ extends SceneTree
 ##
 ## Proves the F/R/Q contract (owner ruling 2026-07-11, commit a933613d "Ace
 ## speaks F/R/Q" — the silent strike-time auto-bind is deleted):
-##   - Ace ToolConfig mapping: Q=Extract(pop) / E=Pause("") / R=Strike(measure) / F=fast_forward
+##   - Ace ToolConfig mapping: Q=Back(play_back) / E=Pause / R=Strike(measure) / F=Play(play_forward)
 ##   - Selection never auto-binds a terminal (pool stays full until Attend)
 ##   - Strike on an unattended plot refuses honestly (not_attended, blocked)
 ##   - Attend (action_attend) binds the terminal; Strike then collapses it
@@ -35,13 +35,14 @@ func _run() -> void:
 	print("======================================================================\n")
 
 	# --- Pure ToolConfig assertions (no farm needed) ---
-	print("[ToolConfig] Ace QERF mapping:")
-	_check(str(ToolConfig.get_action("ace", "Q").get("action", "")) == "pop", "Q → pop (Extract)")
-	_check(str(ToolConfig.get_action("ace", "Q").get("label", "")) == "Gather", "Q labelled 'Gather'")
-	_check(str(ToolConfig.get_action("ace", "E").get("action", "")) == "", "E → '' (Pause, no tool verb)")
+	print("[ToolConfig] Ace and Captain QERF mapping:")
+	_check(str(ToolConfig.get_action("ace", "Q").get("action", "")) == "play_back", "Ace Q → play_back (Back)")
+	_check(str(ToolConfig.get_action("ace", "E").get("action", "")) == "pause", "Ace E → pause")
 	_check(str(ToolConfig.get_action("ace", "R").get("action", "")) == "measure", "R → measure (Strike)")
 	_check(str(ToolConfig.get_action("ace", "R").get("label", "")) == "Strike", "R labelled 'Strike'")
-	_check(str(ToolConfig.get_action("ace", "F").get("action", "")) == "fast_forward", "F → fast_forward")
+	_check(str(ToolConfig.get_action("ace", "F").get("action", "")) == "play_forward", "F → play_forward")
+	_check(str(ToolConfig.get_action("captain", "Q").get("action", "")) == "pop", "Captain Q → pop (Gather)")
+	_check(str(ToolConfig.get_action("captain", "F").get("action", "")) == "attend", "Captain F → attend")
 	# Plant must be gone from Ace.
 	var ace_actions := {}
 	for k in ["Q", "E", "R", "F"]:
@@ -55,31 +56,15 @@ func _run() -> void:
 	_check(InputBindingRegistry.get_label_for_keycode(KEY_MINUS) == "-", "KEY_MINUS → '-' (time control)")
 	_check(InputBindingRegistry.get_label_for_keycode(KEY_APOSTROPHE) == "'", "KEY_APOSTROPHE → \"'\"")
 
-	# --- Boot a farm with StarterForest ---
+	# --- Boot a fresh farm: the tree charts its root alone ---
 	var gsm = root.get_node_or_null("/root/GameStateManager")
 	if gsm == null:
 		printerr("no gsm"); quit(2); return
 	var state = gsm.save_load.new_game()
 	if state == null:
 		printerr("no state"); quit(3); return
-	state.unlocked_biomes.clear()
-	state.unlocked_biomes.append("StarterForest")
-	state.unexplored_biome_pool.clear()
-	state.active_biome_name = "StarterForest"
 	gsm.current_state = state
 	gsm.current_scenario_id = "new_game_easy"
-
-	var observation_frame = root.get_node_or_null("/root/ObservationFrame")
-	if observation_frame:
-		observation_frame.BIOME_ORDER.clear()
-		observation_frame.BIOME_ORDER.append("StarterForest")
-		if observation_frame.has_method("set_neutral_biome"):
-			observation_frame.set_neutral_biome("StarterForest")
-	var abm = root.get_node_or_null("/root/ActiveBiomeManager")
-	if abm and abm.has_method("set_biome_order"):
-		abm.set_biome_order(["StarterForest"])
-		if abm.has_method("set_active_biome"):
-			abm.set_active_biome("StarterForest")
 
 	gsm.active_farm = gsm.session_lifecycle.create_farm()
 	var farm = gsm.active_farm
@@ -113,9 +98,10 @@ func _run() -> void:
 	for i in range(10):
 		await process_frame
 
-	# A live register position in StarterForest (plot_idx ≡ register_id).
-	var positions = farm.grid.get_plot_positions_for_biome("StarterForest")
-	_check(not positions.is_empty(), "StarterForest has live register positions (%d)" % positions.size())
+	# A live register position in the place you stand (plot_idx ≡ register_id).
+	var here: String = farm.world_tree.root_name()
+	var positions = farm.grid.get_plot_positions_for_biome(here)
+	_check(not positions.is_empty(), "%s has live register positions (%d)" % [here, positions.size()])
 	if positions.is_empty():
 		_finish(); return
 	var gp: Vector2i = positions[0]
@@ -145,7 +131,7 @@ func _run() -> void:
 	_check(farm.grid.get_plot(gp) == null or farm.grid.get_plot(gp).terminal == null, "refused strike bound no terminal")
 
 	# F = Attend mounts the expedition and binds the terminal.
-	var attended = farm.instrument.action_attend("StarterForest", gp)
+	var attended = farm.instrument.action_attend(here, gp)
 	var attended_plot = farm.grid.get_plot(gp)
 	var attended_terminal = attended_plot.terminal if attended_plot else null
 	_check(attended.get("success", false), "Attend (action_attend) succeeds: %s" % str(attended.get("message", "")))
