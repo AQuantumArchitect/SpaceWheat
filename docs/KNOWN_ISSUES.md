@@ -32,6 +32,24 @@ doc for full context.
   does not happen. Main has the same pump and bar. It is a side beat: the ending
   does not wait on it, and no number was changed. Measurements and the owner's
   options: `docs/history/2026-12-28-island-stops-asking-reach.md`.
+- **Three open places do not dissipate.** ZenoLatch, ShrineOfAshes and
+  NullingChamber are marked `regime: open` and carry `atom_components`, but each
+  builds no Lindblad operators and logs "is OPEN with atom_components but zero
+  Lindblad operators built" when it loads. Each seats one register, and every
+  static jump in its data has an end that register does not hold, so none is
+  built. Loaded on a fresh game and skipped 200 phrames, this tree and main
+  (3cbd2eff) print the line for all three and read the same, unchanged:
+
+  | Place | Register | Purity, step 0 and 200 | Populations, step 0 and 200 |
+  |---|---|---|---|
+  | ZenoLatch | 🪔/📯 | 1.000000, 1.000000 | 0.4380/0.5620, 0.4380/0.5620 |
+  | ShrineOfAshes | 💀/⚱ | 1.000000, 1.000000 | 1.0000/0.0000, 1.0000/0.0000 |
+  | NullingChamber | 🔭/📍 | 0.999550, 0.999550 | 0.0002/0.9998, 0.0002/0.9998 |
+
+  ShrineOfAshes' one gated jump (💀→⚱, gated on ⚱) does have both ends, but its
+  gate reads 0 in that state. So the drain and dark-state behaviour these places'
+  descriptions tell of does not happen at load. Which registers they should seat,
+  or what their data should say, is undecided; no physics was changed.
 - **Three action chips read fully silent**: spark.R (act 6), operator.F
   (act 7), druid.F (act 8). Not yet confirmed real vs. a phantom (see the
   project's own precedent for that diagnosis in `docs/design/PRE_LAUNCH_GAPS.md`) —
